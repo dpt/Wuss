@@ -111,62 +111,11 @@ static const signed char texturing_light[8][2] =
 
 /* ----------------------------------------------------------------------- */
 
-/* Lattice value 0..255 at cell (cx,cy) of a lattice 2^log2nx cells across
- * and 2^log2ny down that wraps. */
-static int texturing_lattice(uint32_t seed,
-                             int      cx,
-                             int      cy,
-                             int      log2nx,
-                             int      log2ny)
-{
-  int maskx, masky;
-
-  maskx = (1 << log2nx) - 1;
-  masky = (1 << log2ny) - 1;
-
-  return (int) (rng_hash32(seed, ((cy & masky) << log2nx) | (cx & maskx)) &
-                255);
-}
-
-/* Smoothstep over a 0..256 fraction. */
-static int texturing_ease(int f)
-{
-  return f * f * (768 - 2 * f) >> 16;
-}
-
-/* Bilinear smooth value noise, 0..255, on a lattice 2^log2nx cells across
- * the tile and 2^log2ny down. */
-static int texturing_noise_xy(uint32_t seed,
-                              int      x,
-                              int      y,
-                              int      log2nx,
-                              int      log2ny)
-{
-  int log2cx, log2cy, cx, cy, fx, fy, a, b, c, d, top, bot;
-
-  log2cx = TEXTURING_LOG2_SIZE - log2nx; /* log2 of the cell size in pixels */
-  log2cy = TEXTURING_LOG2_SIZE - log2ny;
-  cx     = x >> log2cx;
-  cy     = y >> log2cy;
-  fx     = texturing_ease(((x & ((1 << log2cx) - 1)) << 8) >> log2cx);
-  fy     = texturing_ease(((y & ((1 << log2cy) - 1)) << 8) >> log2cy);
-
-  a = texturing_lattice(seed, cx,     cy,     log2nx, log2ny);
-  b = texturing_lattice(seed, cx + 1, cy,     log2nx, log2ny);
-  c = texturing_lattice(seed, cx,     cy + 1, log2nx, log2ny);
-  d = texturing_lattice(seed, cx + 1, cy + 1, log2nx, log2ny);
-
-  top = a + ((b - a) * fx >> 8);
-  bot = c + ((d - c) * fx >> 8);
-
-  return top + ((bot - top) * fy >> 8);
-}
-
 /* Bilinear smooth value noise, 0..255, on a 2^log2n lattice across the
  * tile. */
 static int texturing_noise(uint32_t seed, int x, int y, int log2n)
 {
-  return texturing_noise_xy(seed, x, y, log2n, log2n);
+  return rng_noise2d(seed, x, y, TEXTURING_LOG2_SIZE, log2n, log2n);
 }
 
 /* Fractal sum of up to octaves noise octaves, 0..255, starting from a
@@ -392,8 +341,8 @@ static int texturing_veins(uint32_t seed,
   m = TEXTURING_SIZE - 1;
   u = stretch ? (x + y) & m : x;
   w = stretch ? (x - y) & m : y;
-  n = texturing_noise_xy(seed, u, w, log2n,
-                         MIN(log2n + stretch, TEXTURING_LOG2_SIZE));
+  n = rng_noise2d(seed, u, w, TEXTURING_LOG2_SIZE, log2n,
+                  MIN(log2n + stretch, TEXTURING_LOG2_SIZE));
 
   return 112 + (abs(n - 128) < width ? 55 : 0) +
          ((texturing_fbm(seed ^ 0x77u, x, y, 5, 3) - 128) * dark >> 8);
