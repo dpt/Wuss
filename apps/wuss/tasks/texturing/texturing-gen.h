@@ -35,7 +35,8 @@ enum
   TEXTURING_NODE_TONE = TEXTURING_NKINDS, /* grain, level; one input */
   TEXTURING_NODE_BLEND,                   /* amount; inputs A and B */
   TEXTURING_NODE_FILL,                    /* level; no inputs */
-  TEXTURING_NODE_OUTPUT,                  /* an image into the pixels */
+  TEXTURING_NODE_MATHS,                   /* operation; inputs A and B */
+  TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
   TEXTURING_NODE_COLOURS,                 /* scheme; no inputs */
   TEXTURING_NODE_SEED,                    /* seed; no inputs */
   TEXTURING_NODE_COLOURISE,               /* values, scheme to an image */
@@ -60,6 +61,20 @@ enum
  * seed input reads as zero. */
 #define TEXTURING_GENERATOR_SEED 0
 #define TEXTURING_TONE_SEED      1
+
+/* Maths's operations, its params[0]. Values run 0..255, so Multiply and
+ * Screen scale their products back into that range. */
+enum
+{
+  TEXTURING_MATHS_ADD,
+  TEXTURING_MATHS_SUBTRACT,
+  TEXTURING_MATHS_MULTIPLY,
+  TEXTURING_MATHS_SCREEN,
+  TEXTURING_MATHS_DIFFERENCE,
+  TEXTURING_MATHS_MIN,
+  TEXTURING_MATHS_MAX,
+  TEXTURING_NMATHS
+};
 
 /* Tone's parameters, laid out as a node's params[]: per-pixel grain, the
  * noise amplitude it adds to a value, and a level added to every value. */

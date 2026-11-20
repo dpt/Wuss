@@ -203,6 +203,78 @@ exit:
   return rc;
 }
 
+/* A Maths node of Fills 200 and 100 gives each operation's value, and with
+ * B unlinked reads it as 128. */
+static result_t texturinggen_maths(void)
+{
+  static const int a_level[TEXTURING_NPARAMS] = { 200 };
+  static const int b_level[TEXTURING_NPARAMS] = { 100 };
+  static const int want[TEXTURING_NMATHS] =
+  {
+    300, 100, 78, 222, 100, 100, 200 /* add .. max */
+  };
+
+  result_t          rc;
+  texturing_ctx_t   ctx;
+  nodegraph_t      *graph;
+  nodegraph_node_t  a, b, m;
+  texturing_node_t *n;
+  int               op;
+
+  memset(&ctx, 0, sizeof(ctx));
+
+  rc = nodegraph_create(&graph);
+  if (rc != result_OK)
+    return rc;
+
+  rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_FILL, a_level, 0, 0,
+                          &a);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_FILL, b_level, 0, 0,
+                            &b);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_MATHS, NULL, 0, 0,
+                            &m);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, a, m, 0);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, b, m, 1);
+  if (rc != result_OK)
+    goto exit;
+
+  n = texturing_node(graph, m);
+  for (op = 0; op < TEXTURING_NMATHS; op++)
+  {
+    n->params[0] = op;
+    nodegraph_dirty(graph, m);
+    rc = nodegraph_evaluate(graph);
+    if (rc != result_OK)
+      goto exit;
+    if (n->out.values[0] != want[op] ||
+        n->out.values[TEXTURING_NPIXELS - 1] != want[op])
+    {
+      printf("texturinggen: Maths %d gave %d, not %d\n", op,
+             n->out.values[0], want[op]);
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+  }
+
+  n->params[0] = TEXTURING_MATHS_SUBTRACT;
+  rc = nodegraph_unlink(graph, m, 1);
+  if (rc == result_OK)
+    rc = nodegraph_evaluate(graph);
+  if (rc == result_OK && n->out.values[0] != 200 - 128)
+  {
+    printf("texturinggen: Maths unlinked B gave %d\n", n->out.values[0]);
+    rc = result_TEST_FAILED;
+  }
+
+exit:
+  nodegraph_destroy(graph);
+  return rc;
+}
+
 static const int fill_low[TEXTURING_NPARAMS]  = { 40 };
 static const int fill_high[TEXTURING_NPARAMS] = { 300 };
 
@@ -248,6 +320,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_flat(got, want, fill_high, 255); /* clamped */
   if (rc == result_OK)
     rc = texturinggen_picture(got, resources);
+  if (rc == result_OK)
+    rc = texturinggen_maths();
 
 exit:
   free(want);

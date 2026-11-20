@@ -24,8 +24,8 @@
 const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
-  "Gradient", "Tone", "Blend", "Fill", "Output", "Colours", "Seed", "Colourise",
-  "Effects", "Picture"
+  "Gradient", "Tone", "Blend", "Fill", "Maths", "Output", "Colours", "Seed",
+  "Colourise", "Effects", "Picture"
 };
 
 const texturing_scheme_t texturing_schemes[TEXTURING_NSCHEMES] =
@@ -72,6 +72,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 48,  0                }, /* Tone: grain, level */
   { 50                    }, /* Blend: amount, % of B */
   { 128                   }, /* Fill: level */
+  { TEXTURING_MATHS_ADD   }, /* Maths: operation */
   { 0                     }, /* Output */
   { TEXTURING_SCHEME_SKY  }, /* Colours: scheme */
   { 0                     }, /* Seed: seed, as an int */
@@ -568,6 +569,45 @@ static result_t texturing_effects(texturing_node_t          *n,
   return n->ctx->effect(n->client, in, n->out.image);
 }
 
+/* Combine a and b by op into out. An unlinked input reads as 128, as
+ * Blend's do. Products are scaled by 257/65536, near enough /255 without a
+ * divide per pixel. */
+static void texturing_maths(int op, const int *a, const int *b, int *out)
+{
+  int i, va, vb, v;
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    va = a ? a[i] : 128;
+    vb = b ? b[i] : 128;
+    switch (op)
+    {
+    case TEXTURING_MATHS_SUBTRACT:
+      v = va - vb;
+      break;
+    case TEXTURING_MATHS_MULTIPLY:
+      v = (va * vb * 257 + 32768) >> 16;
+      break;
+    case TEXTURING_MATHS_SCREEN:
+      v = 255 - (((255 - va) * (255 - vb) * 257 + 32768) >> 16);
+      break;
+    case TEXTURING_MATHS_DIFFERENCE:
+      v = abs(va - vb);
+      break;
+    case TEXTURING_MATHS_MIN:
+      v = MIN(va, vb);
+      break;
+    case TEXTURING_MATHS_MAX:
+      v = MAX(va, vb);
+      break;
+    default:
+      v = va + vb;
+      break;
+    }
+    out[i] = v;
+  }
+}
+
 /* nodegraph_evaluate_t for every kind */
 static result_t texturing_evaluate(void       *state,
                                    void *const inputs[],
@@ -602,6 +642,10 @@ static result_t texturing_evaluate(void       *state,
   case TEXTURING_NODE_FILL:
     for (i = 0; i < TEXTURING_NPIXELS; i++)
       n->out.values[i] = n->params[0];
+    break;
+
+  case TEXTURING_NODE_MATHS:
+    texturing_maths(n->params[0], a, b, n->out.values);
     break;
 
   case TEXTURING_NODE_OUTPUT:
@@ -669,6 +713,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Fill", 0, { 0 }, TEXTURING_TYPE_VALUES, texturing_evaluate,
     texturing_destroy },
+  { "Maths", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },
+    TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Output", 1, { TEXTURING_TYPE_IMAGE }, nodegraph_NO_OUTPUT,
     texturing_evaluate, texturing_destroy },
   { "Colours", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,

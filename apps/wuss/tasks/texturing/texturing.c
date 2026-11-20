@@ -41,8 +41,8 @@
 
 /* Fills the content area with a procedural texture that tiles seamlessly:
  * every noise lattice wraps at the tile edge. The texture is the output of a
- * node graph (see texturing-gen.h): generators and constant Fills feed Tone
- * and Blend nodes, whose values a Colourise node turns into an image in the
+ * node graph (see texturing-gen.h): generators and constant Fills feed Tone,
+ * Blend and Maths nodes, whose values a Colourise node turns into an image in the
  * scheme of the Colours node linked to it. Effects nodes each run their own
  * effect stack (see effectstack.h) over an image, so may be chained, and the
  * one Output node's image is what the window shows and Save writes. Seed
@@ -87,6 +87,12 @@ static const int texturing_grain_presets[] = { 0, 48, 96 };
 
 /* A dialogue per kind of node bar the Output, which has none. */
 #define TEXTURING_NCONFS TEXTURING_NODE_OUTPUT
+
+/* Maths's operations, in TEXTURING_MATHS_* order */
+static const char *const texturing_maths_names[TEXTURING_NMATHS] =
+{
+  "Add", "Subtract", "Multiply", "Screen", "Difference", "Min", "Max"
+};
 
 static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
 {
@@ -168,6 +174,10 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
   },
   { /* Fill: one value everywhere, so one colour of the scheme */
     { "Level",      0, 255, 0, TEXTURING_PARAM(0) }
+  },
+  { /* Maths */
+    { "Operation",  0, TEXTURING_NMATHS - 1, 0, TEXTURING_PARAM(0),
+      texturing_maths_names }
   }
 };
 
@@ -193,7 +203,8 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_KIND_GRADIENT, 4),
   TEXTURING_CONF(TEXTURING_NODE_TONE,   2),
   TEXTURING_CONF(TEXTURING_NODE_BLEND,  1),
-  TEXTURING_CONF(TEXTURING_NODE_FILL,   1)
+  TEXTURING_CONF(TEXTURING_NODE_FILL,   1),
+  TEXTURING_CONF(TEXTURING_NODE_MATHS,  1)
 };
 
 enum
@@ -232,7 +243,7 @@ texturing_add_groups[] =
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
       TEXTURING_KIND_GRADIENT } },
   { "Adjust",   1, { TEXTURING_NODE_TONE } },
-  { "Combine",  1, { TEXTURING_NODE_BLEND } },
+  { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    2, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS } }
 };
 
@@ -793,12 +804,16 @@ static result_t texturing_next_grain(texturing_task_t *task)
 }
 
 /* Nudge *v by up to TEXTURING_MUTATE percent of the row's range, in whole
- * snap steps and at least one, keeping it within the range. */
+ * snap steps and at least one, keeping it within the range. A string set
+ * row is a choice, not an amount, so it is left alone. */
 static void texturing_nudge(texturing_task_t    *task,
                             const confdlg_row_t *row,
                             int                 *v)
 {
   int unit, d;
+
+  if (row->strings != NULL)
+    return;
 
   unit = row->step ? row->step : 1;
   d    = MAX(1, (row->max - row->min) / unit * TEXTURING_MUTATE / 100);
@@ -1226,6 +1241,7 @@ static result_t texturing_handle(wuss_window_t      *window,
 
   case wuss_EVENT_ICON:
   case wuss_EVENT_RELAYOUT:
+  case wuss_EVENT_MENU_CLOSED:
     for (k = 0; k < TEXTURING_NCONFS; k++)
     {
       rc = confdlg_event(&task->confs[k], window, event);
@@ -1274,6 +1290,13 @@ static result_t texturing_handle(wuss_window_t      *window,
     return texturing_key(task, event->data.key.code);
 
   case wuss_EVENT_MENU_SELECT:
+    /* a dialogue's string set ignores every menu but its own */
+    for (k = 0; k < TEXTURING_NCONFS; k++)
+    {
+      rc = confdlg_event(&task->confs[k], window, event);
+      if (rc != result_OK)
+        return rc;
+    }
     return texturing_menu_select(task, event);
 
   case wuss_EVENT_MESSAGE:
@@ -1427,6 +1450,8 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Blend");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_FILL].dialogue);
   wuss_window_set_title(win, "Fill");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_MATHS].dialogue);
+  wuss_window_set_title(win, "Maths");
 
   return result_OK;
 }
