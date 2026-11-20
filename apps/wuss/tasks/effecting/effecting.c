@@ -172,15 +172,9 @@ static result_t effecting_show(effecting_task_t *ec, const char *path)
   char     name[EFFECTING_MAX_NAME_LEN];
   bitmap_t next;
 
-  if (!task_image_name(path, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  rc = bitmap_load_deep(&next, path, pixelfmt_rgba8888);
+  rc = task_image_load(path, name, sizeof(name), &next, "effecting");
   if (rc != result_OK)
-  {
-    logf_warning("effecting: cannot load \"%s\" (rc=0x%X)", path, rc);
     return rc;
-  }
 
   return effecting_take(ec, &next, path, name);
 }

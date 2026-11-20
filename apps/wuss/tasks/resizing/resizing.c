@@ -195,15 +195,9 @@ static result_t resizing_show(resizing_task_t *rt, const char *path)
   char     name[RESIZING_MAX_NAME_LEN];
   bitmap_t next;
 
-  if (!task_image_name(path, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  rc = bitmap_load_deep(&next, path, pixelfmt_rgba8888);
+  rc = task_image_load(path, name, sizeof(name), &next, "resizing");
   if (rc != result_OK)
-  {
-    logf_warning("resizing: cannot load \"%s\" (rc=0x%X)", path, rc);
     return rc;
-  }
 
   return resizing_take(rt, &next, path, name);
 }

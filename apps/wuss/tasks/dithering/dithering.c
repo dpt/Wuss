@@ -516,15 +516,9 @@ static result_t dithering_show(dithering_task_t *dt, const char *path)
   char     name[DITHERING_MAX_NAME_LEN];
   bitmap_t next;
 
-  if (!task_image_name(path, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  rc = bitmap_load_deep(&next, path, pixelfmt_rgba8888);
+  rc = task_image_load(path, name, sizeof(name), &next, "dithering");
   if (rc != result_OK)
-  {
-    logf_warning("dithering: cannot load \"%s\" (rc=0x%X)", path, rc);
     return rc;
-  }
 
   return dithering_take(dt, &next, path, name);
 }

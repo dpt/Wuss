@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/debug.h"
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "framebuf/bmfont.h"
@@ -271,6 +272,27 @@ static inline int task_image_name(const char *path, char *name, size_t cap)
       return 1;
 
   return 0;
+}
+
+/* load the PNG or JPEG at path into *bm as RGBA8888, with its name as
+ * task_image_name gives. result_BAD_ARG if path is not such an image; a load
+ * failure is logged under who and returned */
+static inline result_t task_image_load(const char *path,
+                                       char       *name,
+                                       size_t      cap,
+                                       bitmap_t   *bm,
+                                       const char *who)
+{
+  result_t rc;
+
+  if (!task_image_name(path, name, cap))
+    return result_BAD_ARG;
+
+  rc = bitmap_load_deep(bm, path, pixelfmt_rgba8888);
+  if (rc != result_OK)
+    logf_warning("%s: cannot load \"%s\" (rc=0x%X)", who, path, rc);
+
+  return rc;
 }
 
 /* smallest width of a button labelled text inside a border of the given
