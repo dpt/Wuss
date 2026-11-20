@@ -49,8 +49,13 @@ result_t wuss__window_resize(wuss_window_t *window, size2d_t size)
 
   /* Cap at what fits the screen from the window's top-left, as
    * wuss_window_create does (floored at WUSS_MIN_CONTENT, so a window jammed
-   * against the far edge may still overhang). */
-  wuss__max_content_on_screen(window, &max);
+   * against the far edge may still overhang). An attached window is placed
+   * by its parent's layout afterwards (a bottom-aligned toolbar grows
+   * upwards), so cap it only at what fits anywhere on the screen. */
+  if (window->toolbar.parent != NULL)
+    wuss__max_content_anywhere_on_screen(window, &max);
+  else
+    wuss__max_content_on_screen(window, &max);
   size.w = MIN(size.w, max.w);
   size.h = MIN(size.h, max.h);
 
