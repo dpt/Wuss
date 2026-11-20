@@ -17,6 +17,7 @@
 #include "geom/size.h"
 #include "io/filetype.h"
 #include "io/path.h"
+#include "wuss/component/colourmenu.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
 #include "wuss/task.h"
@@ -171,6 +172,53 @@ static inline int task_key_is_plain(wuss_task_t        *task,
 
   return (key->data.key.modifiers &
           (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0;
+}
+
+/* a confdlg applied callback's work for a square window "size" pixels across:
+ * resize it if size has moved off old_size, then redraw. A NULL window
+ * (closed while its dialogue lingers) is left alone */
+static inline result_t task_resize_square(wuss_window_t *window,
+                                          int            old_size,
+                                          int            size)
+{
+  result_t rc;
+
+  if (window == NULL)
+    return result_OK;
+
+  if (size != old_size)
+  {
+    rc = wuss_window_resize(window, SIZE2D(size, size));
+    if (rc != result_OK)
+      return rc;
+    rc = wuss_window_set_doc(window, SIZE2D(size, size));
+    if (rc != result_OK)
+      return rc;
+  }
+
+  wuss_window_invalidate_visible(window);
+
+  return result_OK;
+}
+
+/* answer a wuss_EVENT_PRE_SUBMENU_OPEN: colours' leaves retarget the shared
+ * colourmenu; every other leaf opens its own submenu unchanged */
+static inline result_t task_pre_submenu_open(wuss_colourlist_t  *colours,
+                                             const wuss_t       *wuss,
+                                             const wuss_event_t *event)
+{
+  result_t           rc;
+  wuss_menu_handle_t handle;
+  int                index;
+
+  if (wuss_colourlist_pre_open(colours, wuss, event, &rc))
+    return rc;
+
+  handle = event->data.pre_submenu_open.handle;
+  index  = event->data.pre_submenu_open.index;
+
+  return wuss_menu_open_submenu_now(handle, index,
+                                    wuss_menu_handle_menu(handle)->items[index].submenu);
 }
 
 /* pixel width of text in the desktop font, for sizing stack leaves; 0 for

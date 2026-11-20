@@ -781,23 +781,6 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
   return result_OK;
 }
 
-/* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN -- "Model" too, which
- * opens unchanged. The foreground is the wireframe's edge colour. */
-static result_t sofa_pre_submenu_open(sofa_task_t        *sc,
-                                      const wuss_event_t *event)
-{
-  result_t rc;
-  int      index;
-
-  if (wuss_colourlist_pre_open(&sc->colours, sc->base.wuss, event, &rc))
-    return rc;
-
-  index = event->data.pre_submenu_open.index;
-
-  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle, index,
-                                    sc->menu_items[index].submenu);
-}
-
 static result_t sofa_handle(wuss_window_t      *window,
                             const wuss_event_t *event,
                             void               *task_data)
@@ -833,7 +816,7 @@ static result_t sofa_handle(wuss_window_t      *window,
   }
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    return sofa_pre_submenu_open(sc, event);
+    return task_pre_submenu_open(&sc->colours, sc->base.wuss, event);
 
   case wuss_EVENT_MENU_SELECT:
     return sofa_menu_select(sc, event);

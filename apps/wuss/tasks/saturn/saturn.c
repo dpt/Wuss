@@ -440,40 +440,7 @@ static result_t saturn_key(saturn_task_t *task,
  * old_size, else just redraws. */
 static result_t saturn_resize(saturn_task_t *task, int old_size)
 {
-  result_t rc;
-  int      size_value;
-
-  if (task->base.window == NULL)
-    return result_OK; /* planet window closed while the dialogue lingers */
-
-  size_value = task->config.size;
-  if (size_value == old_size)
-  {
-    wuss_window_invalidate_visible(task->base.window); /* iterations changed */
-    return result_OK;
-  }
-
-  rc = wuss_window_resize(task->base.window, SIZE2D(size_value, size_value));
-  if (rc != result_OK)
-    return rc;
-  return wuss_window_set_doc(task->base.window, SIZE2D(size_value, size_value));
-}
-
-/* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN, not just the colour
- * pair's -- the rest open their own submenu unchanged. */
-static result_t saturn_pre_submenu_open(saturn_task_t      *task,
-                                        const wuss_event_t *event)
-{
-  result_t rc;
-  int      index;
-
-  if (wuss_colourlist_pre_open(&task->colours, task->base.wuss, event, &rc))
-    return rc;
-
-  index = event->data.pre_submenu_open.index;
-
-  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle, index,
-                                    task->menu_items[index].submenu);
+  return task_resize_square(task->base.window, old_size, task->config.size);
 }
 
 /* Unless Menu > Pause is ticked: a fresh sketch every null event. The
@@ -565,7 +532,7 @@ static result_t saturn_handle(wuss_window_t      *window,
     return confdlg_event(&task->conf, window, event);
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    return saturn_pre_submenu_open(task, event);
+    return task_pre_submenu_open(&task->colours, task->base.wuss, event);
 
   case wuss_EVENT_MENU_SELECT:
     return saturn_menu_select(task, event);
