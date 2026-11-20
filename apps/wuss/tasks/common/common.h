@@ -138,20 +138,11 @@ static inline result_t task_close_adjust(wuss_t             *wuss,
                                          const char         *path,
                                          const wuss_event_t *event)
 {
-  const char *leaf;
-  size_t      len;
-  char        dir[DPTLIB_MAXPATH];
+  char dir[DPTLIB_MAXPATH];
 
-  leaf = path_leaf(path);
-  if (leaf != path)
-  {
-    len = (size_t) (leaf - path - 1);
-    if (len == 0)
-      len = 1; /* the directory of "/a" is "/" */
-    snprintf(dir, sizeof(dir), "%.*s", (int) len, path);
+  if (path_parent(path, dir, sizeof(dir)))
     (void) wuss_send(wuss, task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
                      dir, strlen(dir) + 1, 0);
-  }
 
   if (event->data.close_adjust.modifiers & wuss_KEY_MOD_SHIFT)
     return result_OK;
