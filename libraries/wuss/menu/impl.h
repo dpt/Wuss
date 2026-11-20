@@ -41,6 +41,10 @@ struct wuss__menu_session
 struct wuss__menu *wuss__menu_node_for(wuss_t              *wuss,
                                        const wuss_window_t *window);
 
+/* The root of the chain `handle` belongs to, or NULL if `handle` is NULL or
+ * stale (its chain is no longer the open one). */
+struct wuss__menu *wuss__menu_live_root(wuss_menu_handle_t handle);
+
 /* Close `node` and everything it opened, leaf-first. The caller clears any
  * parent's child pointer. */
 void wuss__menu_close_from(struct wuss__menu *node);
