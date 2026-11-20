@@ -364,6 +364,14 @@ const box_t *paintingdoc_selection_outline(const paintingdoc_t *doc, int *n);
  * with result_BAD_ARG if there is no selection, or result_OOM */
 result_t paintingdoc_lift(paintingdoc_t *doc);
 
+/* 0 if nothing is lifted, 1 if the selected pixels are lifted or 2 if they
+ * float. if lifted, *d is set to where they were last placed, relative to
+ * where they were lifted */
+int paintingdoc_lifted(const paintingdoc_t *doc, point_t *d);
+
+/* end any lift, floating pixels included, leaving them where last placed */
+void paintingdoc_commit(paintingdoc_t *doc);
+
 /* place the lifted pixels dx,dy from where they were lifted, filling where
  * they were with *leave, or leaving them there as a copy if leave is NULL,
  * and move the selection with them. pixels moved off the canvas are lost

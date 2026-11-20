@@ -178,7 +178,8 @@ Direct keys:
 | painting                            | `[` `]`             | Size down / up                                          |
 | painting                            | `+` `=` / `-`       | Zoom in / out                                           |
 | painting                            | `1`                 | Actual size                                             |
-| painting                            | Escape              | Drop selection                                          |
+| painting                            | Return              | Commit moved pixels where they lie                      |
+| painting                            | Escape              | Put moved pixels back, else drop selection              |
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
 | painting                            | Space + drag        | Pan the view                                            |
 | painting                            | Tab                 | Hide all toolbars, or restore those it last hid         |

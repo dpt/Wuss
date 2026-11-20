@@ -1370,7 +1370,22 @@ result_t paintingdoc_lift(paintingdoc_t *doc)
     return result_OOM;
 
   canvas = canvas_box(doc);
+  doc->d = POINT(0, 0);
   return region_translate(doc->sel, 0, 0, &canvas, &doc->lifted);
+}
+
+int paintingdoc_lifted(const paintingdoc_t *doc, point_t *d)
+{
+  if (doc->lifted == NULL)
+    return 0;
+
+  *d = doc->d;
+  return doc->floating.base != NULL ? 2 : 1;
+}
+
+void paintingdoc_commit(paintingdoc_t *doc)
+{
+  lift_end(doc);
 }
 
 box_t paintingdoc_place(paintingdoc_t  *doc,
@@ -1501,7 +1516,6 @@ box_t paintingdoc_nudge(paintingdoc_t  *doc,
   {
     if (paintingdoc_lift(doc) != result_OK)
       return (box_t) BOX_INIT;
-    doc->d = POINT(0, 0);
   }
 
   dirty = paintingdoc_place(doc, doc->d.x + dx, doc->d.y + dy, leave);

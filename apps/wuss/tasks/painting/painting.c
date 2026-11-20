@@ -765,6 +765,7 @@ static result_t painting_mouse(painting_task_t    *pt,
   box_t    old;
   point_t  p;
   colour_t colour;
+  point_t  d;
   int      i;
 
   p = POINT(FLOOR_DIV(event->data.mouse.point.x - pt->page.x, pt->zoom),
@@ -825,7 +826,16 @@ static result_t painting_mouse(painting_task_t    *pt,
       return result_OK;
 
     case painting_TOOL_MOVE:
-      /* a drag anywhere moves the selection, as long as there is one */
+      /* a drag anywhere moves the selection, as long as there is one. a
+       * SELECT drag carries on the lift that earlier drags or nudges left,
+       * so it can bring back pixels dragged off the canvas; an ADJUST drag
+       * commits that and copies afresh */
+      if (pt->held == wuss_BUTTON_SELECT &&
+          paintingdoc_lifted(pt->doc, &d))
+      {
+        pt->anchor = POINT(p.x - d.x, p.y - d.y);
+        return result_OK;
+      }
       if (paintingdoc_lift(pt->doc) != result_OK)
         pt->held = 0;
       return result_OK;
@@ -937,8 +947,10 @@ static result_t painting_mouse(painting_task_t    *pt,
     }
     else if (pt->tool == painting_TOOL_MOVE)
     {
+      /* moved pixels stay lifted until committed; a copy lands now */
       dirty = painting_place(pt, p);
-      paintingdoc_drop(pt->doc);
+      if (pt->held == wuss_BUTTON_ADJUST)
+        paintingdoc_drop(pt->doc);
     }
     else if (painting_is_path(pt))
     {
@@ -1305,12 +1317,14 @@ static result_t painting_nudge(painting_task_t *pt, int code, int mods)
 
 /* B, H, E, L, R, X, C, D, N, M, F, G, P, S, O, W and I pick the matching
  * tool, [ and ] step the size down and up, + and - zoom, 1 returns to
- * actual size, Space held lets a drag pan, Escape drops the selection and
- * the arrow keys nudge it. Anything else is passed back unclaimed */
+ * actual size, Space held lets a drag pan, Return commits moved pixels,
+ * Escape puts them back or else drops the selection and the arrow keys
+ * nudge it. Anything else is passed back unclaimed */
 static result_t painting_key(painting_task_t *pt, int code, int mods)
 {
   painting_tool_t tool;
   box_t           box;
+  point_t         d;
 
   switch (code)
   {
@@ -1339,7 +1353,21 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case '-':           return painting_zoom(pt, -1);
   case '1':           return painting_zoom(pt, 0);
   case ' ':           pt->space = 1;                     return result_OK;
+  case wuss_KEY_RETURN:
+    paintingdoc_commit(pt->doc);
+    return result_OK;
   case wuss_KEY_ESCAPE:
+    if (pt->held)
+      return result_OK;
+    /* lifted pixels go back where they were lifted from, still selected */
+    if (paintingdoc_lifted(pt->doc, &d) == 1)
+    {
+      box = paintingdoc_place(pt->doc, 0, 0, &pt->bg);
+      paintingdoc_commit(pt->doc);
+      painting_invalidate_box(pt, &box);
+      painting_title(pt);
+      return result_OK;
+    }
     box = paintingdoc_selection_bounds(pt->doc);
     paintingdoc_select_none(pt->doc);
     painting_invalidate_box(pt, &box);
