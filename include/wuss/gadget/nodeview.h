@@ -10,7 +10,8 @@
  * Each node is a rounded box titled with its class name and numbered, at the
  * title's right, by its handle plus one, which the graph never reuses, its
  * input ports as discs on its left edge and its output port on its right; a
- * sink (output type nodegraph_NO_OUTPUT) has none. Links are straight lines
+ * sink (output type nodegraph_NO_OUTPUT) has none. Its body can list its
+ * settings; see \ref wuss_nodeview_set_describe. Links are straight lines
  * from output to input. Ports and links can be coloured by type; see \ref
  * wuss_nodeview_set_type_colours.
  *
@@ -34,6 +35,8 @@
 extern "C"
 {
 #endif
+
+#include <stddef.h>
 
 #include "base/result.h"
 #include "datastruct/nodegraph.h"
@@ -66,6 +69,29 @@ typedef void (wuss_nodeview_activate_fn_t)(wuss_nodeview_t *nodeview,
  * \param[in] opaque   As passed to \ref wuss_nodeview_create.
  */
 typedef void (wuss_nodeview_changed_fn_t)(wuss_nodeview_t *nodeview,
+                                          void            *opaque);
+
+/**
+ * Describe callback: fill one line of a node's settings, shown in its body
+ * with the label at the left and the value at the right. Called with line 0,
+ * 1, ... until it returns 0, and again whenever the node is laid out or
+ * drawn, so it must be cheap.
+ *
+ * \param[in]  nodeview The gadget.
+ * \param[in]  node     The node.
+ * \param[in]  line     Line number, from 0.
+ * \param[out] label    Filled with the line's label, or "" for none.
+ * \param[out] value    Filled with the line's value, or "" for none.
+ * \param[in]  size     Bytes in each of \p label and \p value.
+ * \param[in]  opaque   As passed to \ref wuss_nodeview_create.
+ * \return 1 if the line was filled, 0 if the node has no such line.
+ */
+typedef int (wuss_nodeview_describe_fn_t)(wuss_nodeview_t *nodeview,
+                                          nodegraph_node_t node,
+                                          int              line,
+                                          char            *label,
+                                          char            *value,
+                                          size_t           size,
                                           void            *opaque);
 
 /* ----------------------------------------------------------------------- */
@@ -153,6 +179,17 @@ void wuss_nodeview_select(wuss_nodeview_t *nodeview, nodegraph_node_t node);
 void wuss_nodeview_set_type_colours(wuss_nodeview_t *nodeview,
                                     const colour_t  *colours,
                                     int              ncolours);
+
+/**
+ * Show each node's settings in its body, as lines from \p describe; the body
+ * grows to fit them. Call \ref wuss_nodeview_refresh after the settings
+ * change.
+ *
+ * \param[in] nodeview Handle.
+ * \param[in] describe Fills a node's lines, or NULL for none.
+ */
+void wuss_nodeview_set_describe(wuss_nodeview_t             *nodeview,
+                                wuss_nodeview_describe_fn_t *describe);
 
 #ifdef __cplusplus
 }

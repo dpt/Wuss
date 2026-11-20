@@ -424,7 +424,7 @@ static void texturing_unbind_all(texturing_task_t *task)
 }
 
 /* Evaluate what changed and show it. */
-static result_t texturing_update(texturing_task_t *task)
+static result_t texturing_show(texturing_task_t *task)
 {
   result_t rc;
 
@@ -433,6 +433,15 @@ static result_t texturing_update(texturing_task_t *task)
     wuss_window_invalidate_extent(task->base.window);
 
   return rc;
+}
+
+/* As texturing_show, after settings changed, so the graph shows them too. */
+static result_t texturing_update(texturing_task_t *task)
+{
+  if (task->nodeview != NULL)
+    wuss_nodeview_refresh(task->nodeview);
+
+  return texturing_show(task);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -930,7 +939,58 @@ static void texturing_changed(wuss_nodeview_t *nodeview, void *opaque)
 {
   NOT_USED(nodeview);
 
-  (void) texturing_update(opaque);
+  /* the gadget has repainted the link itself */
+  (void) texturing_show(opaque);
+}
+
+/* wuss_nodeview_describe_fn_t: a line per dialogue row, a Colours node's
+ * scheme or a Seed node's seed. A string set row shows only its string, as
+ * the label would crowd it out. */
+static int texturing_describe(wuss_nodeview_t *nodeview,
+                              nodegraph_node_t node,
+                              int              line,
+                              char            *label,
+                              char            *value,
+                              size_t           size,
+                              void            *opaque)
+{
+  texturing_task_t       *task;
+  const texturing_node_t *n;
+  const confdlg_row_t    *row;
+  int                     v;
+
+  NOT_USED(nodeview);
+
+  task     = opaque;
+  n        = texturing_node(task->graph, node);
+  label[0] = '\0';
+
+  if (n->kind == TEXTURING_NODE_COLOURS || n->kind == TEXTURING_NODE_SEED)
+  {
+    if (line > 0)
+      return 0;
+    if (n->kind == TEXTURING_NODE_COLOURS)
+      snprintf(value, size, "%s", texturing_schemes[n->params[0]].name);
+    else
+      snprintf(value, size, "%08X", (unsigned int) n->params[0]);
+    return 1;
+  }
+
+  if (n->kind >= TEXTURING_NCONFS || line >= texturing_confs[n->kind].nrows)
+    return 0;
+
+  row = &texturing_rows[n->kind][line];
+  v   = *(const int *) ((const char *) n->params + row->offset);
+  if (row->strings != NULL)
+  {
+    snprintf(value, size, "%s", row->strings[v - row->min]);
+  }
+  else
+  {
+    snprintf(label, size, "%s", row->label);
+    snprintf(value, size, "%d", v);
+  }
+  return 1;
 }
 
 static result_t texturing_open_graph(texturing_task_t *task)
@@ -965,6 +1025,7 @@ static result_t texturing_open_graph(texturing_task_t *task)
   task->type_colours[TEXTURING_TYPE_IMAGE]  = colour_rgb(0x00, 0x87, 0x51);
   wuss_nodeview_set_type_colours(task->nodeview, task->type_colours,
                                  TEXTURING_NTYPES);
+  wuss_nodeview_set_describe(task->nodeview, texturing_describe);
   return result_OK;
 }
 

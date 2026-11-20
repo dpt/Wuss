@@ -33,6 +33,8 @@
 #define NODEVIEW_PITCH    20  /* vertical spacing of input ports */
 #define NODEVIEW_PAD      6   /* space round the title and the ports */
 #define NODEVIEW_SLOP     2   /* extra pixels round a port that still hit */
+#define NODEVIEW_MAX_LINES 8  /* most lines of settings a node shows */
+#define NODEVIEW_TEXT     32  /* bytes in a settings label or value */
 #define NODEVIEW_DOC_W    1024
 #define NODEVIEW_DOC_H    768
 
@@ -58,14 +60,45 @@ struct wuss_nodeview
   point_t                      drag_point; /* MOVE: grab offset; LINK: end */
   const colour_t              *type_colours; /* borrowed, or NULL */
   int                          ntype_colours;
+  wuss_nodeview_describe_fn_t *describe; /* or NULL */
 };
 
 /* ----------------------------------------------------------------------- */
 
+static int nodeview_line_h(const wuss_nodeview_t *nv)
+{
+  return wuss__fontset_height(&nv->window->task->wuss->fonts, 0);
+}
+
 static int nodeview_title_h(const wuss_nodeview_t *nv)
 {
-  return wuss__fontset_height(&nv->window->task->wuss->fonts, 0) +
-         NODEVIEW_PAD;
+  return nodeview_line_h(nv) + NODEVIEW_PAD;
+}
+
+/* Fill line of n's settings; 0 if it has no such line. */
+static int nodeview_describe(const wuss_nodeview_t *nv,
+                             nodegraph_node_t       n,
+                             int                    line,
+                             char                   label[NODEVIEW_TEXT],
+                             char                   value[NODEVIEW_TEXT])
+{
+  if (nv->describe == NULL || line >= NODEVIEW_MAX_LINES)
+    return 0;
+  return nv->describe((wuss_nodeview_t *) nv, n, line, label, value,
+                      NODEVIEW_TEXT, nv->opaque);
+}
+
+/* Lines of settings n shows. */
+static int nodeview_nlines(const wuss_nodeview_t *nv, nodegraph_node_t n)
+{
+  char label[NODEVIEW_TEXT];
+  char value[NODEVIEW_TEXT];
+  int  nlines;
+
+  nlines = 0;
+  while (nodeview_describe(nv, n, nlines, label, value))
+    nlines++;
+  return nlines;
 }
 
 /* Node's box in document coordinates. */
@@ -73,12 +106,14 @@ static box_t nodeview_node_box(const wuss_nodeview_t *nv, nodegraph_node_t n)
 {
   const nodegraph_class_t *cls;
   int                      x, y;
+  int                      body_h;
 
   cls = nodegraph_class(nv->graph, n);
   (void) nodegraph_get_pos(nv->graph, n, &x, &y);
+  body_h = MAX(MAX(cls->ninputs, 1) * NODEVIEW_PITCH,
+               nodeview_nlines(nv, n) * nodeview_line_h(nv));
   return (box_t) BOX_POS_SIZE(x, y, NODEVIEW_NODE_W,
-                              nodeview_title_h(nv) +
-                              MAX(cls->ninputs, 1) * NODEVIEW_PITCH +
+                              nodeview_title_h(nv) + body_h +
                               NODEVIEW_PAD * 2);
 }
 
@@ -252,16 +287,22 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   bmfont_t                *font;
   box_t                    box, title, body, clip;
   screen_t                 clipped;
-  colour_t                 fg, title_bg;
+  colour_t                 fg, body_bg, title_bg;
   point_t                  pos;
   int                      ascent, i;
   char                     number[12];
+  int                      line_h;
+  char                     label[NODEVIEW_TEXT];
+  char                     value[NODEVIEW_TEXT];
+  int                      value_x;
 
-  wuss = nv->window->task->wuss;
-  scr  = event->data.redraw.scr;
-  cls  = nodegraph_class(nv->graph, n);
-  font = wuss->fonts.fonts[0];
-  fg   = wuss->palette[wuss->button.fg];
+  wuss    = nv->window->task->wuss;
+  scr     = event->data.redraw.scr;
+  cls     = nodegraph_class(nv->graph, n);
+  font    = wuss->fonts.fonts[0];
+  fg      = wuss->palette[wuss->button.fg];
+  body_bg = wuss->palette[wuss->button.bg];
+  ascent  = 0;
 
   box = nodeview_node_box(nv, n);
   box_translated(&box, origin.x, origin.y, &box);
@@ -275,16 +316,18 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   body     = box;
   body.y0  = title.y1;
   nodeview_fill_part(scr, &box, &title, title_bg);
-  nodeview_fill_part(scr, &box, &body, wuss->palette[wuss->button.bg]);
+  nodeview_fill_part(scr, &box, &body, body_bg);
   screen_draw_rounded_rect(scr, box.x0, box.y0,
                            SIZE2D(box.x1 - box.x0, box.y1 - box.y0),
                            NODEVIEW_RADIUS, wuss->palette[wuss->bevel.dark]);
+
+  if (font != NULL)
+    bmfont_get_info(font, NULL, NULL, &ascent, NULL);
 
   if (font != NULL && !box_intersection(&scr->clip, &title, &clip))
   {
     clipped      = *scr;
     clipped.clip = clip;
-    bmfont_get_info(font, NULL, NULL, &ascent, NULL);
     pos.x = title.x0 + NODEVIEW_PAD;
     pos.y = title.y0 + NODEVIEW_PAD / 2 + ascent;
     (void) wuss__text_draw_str(wuss, font, &clipped, cls->name, fg,
@@ -297,6 +340,34 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
     (void) wuss__text_draw_str(wuss, font, &clipped, number, fg,
                                wuss__text_ground(wuss, title_bg), &pos,
                                NULL);
+  }
+
+  /* settings: values at the right, labels at the left clipped short of
+   * them, both clear of the ports */
+  if (font != NULL && !box_intersection(&scr->clip, &body, &clip))
+  {
+    line_h = nodeview_line_h(nv);
+    for (i = 0; nodeview_describe(nv, n, i, label, value); i++)
+    {
+      pos.y = body.y0 + NODEVIEW_PAD + i * line_h + ascent;
+
+      clipped      = *scr;
+      clipped.clip = clip;
+      value_x      = body.x1 - NODEVIEW_PAD - NODEVIEW_PORT / 2 -
+                     wuss__text_width(font, value);
+      pos.x        = value_x;
+      (void) wuss__text_draw_str(wuss, font, &clipped, value, fg,
+                                 wuss__text_ground(wuss, body_bg), &pos,
+                                 NULL);
+
+      clipped.clip.x1 = MIN(clip.x1, value_x - NODEVIEW_PAD);
+      if (box_is_empty(&clipped.clip))
+        continue;
+      pos.x = body.x0 + NODEVIEW_PAD + NODEVIEW_PORT / 2;
+      (void) wuss__text_draw_str(wuss, font, &clipped, label, fg,
+                                 wuss__text_ground(wuss, body_bg), &pos,
+                                 NULL);
+    }
   }
 
   for (i = 0; i < cls->ninputs; i++)
@@ -512,6 +583,7 @@ result_t wuss_nodeview_create(wuss_nodeview_t            **out,
   nv->drag_node     = nodegraph_NONE;
   nv->type_colours  = NULL;
   nv->ntype_colours = 0;
+  nv->describe      = NULL;
 
   /* cannot fail: both sizes are positive */
   (void) wuss_window_set_doc(window, SIZE2D(NODEVIEW_DOC_W, NODEVIEW_DOC_H));
@@ -592,5 +664,12 @@ void wuss_nodeview_set_type_colours(wuss_nodeview_t *nv,
 {
   nv->type_colours  = colours;
   nv->ntype_colours = colours != NULL ? ncolours : 0;
+  nodeview_invalidate(nv);
+}
+
+void wuss_nodeview_set_describe(wuss_nodeview_t             *nv,
+                                wuss_nodeview_describe_fn_t *describe)
+{
+  nv->describe = describe;
   nodeview_invalidate(nv);
 }
