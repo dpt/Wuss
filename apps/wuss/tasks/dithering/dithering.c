@@ -116,6 +116,7 @@ enum
 {
   DITHERING_MENU_SAVE,
   DITHERING_MENU_DISPLAY,
+  DITHERING_MENU_COMPARE,
   DITHERING_MENU_PALETTE,
   DITHERING_MENU_METHOD,
   DITHERING_MENU_STRENGTH,
@@ -140,6 +141,10 @@ typedef struct dithering_task
   bitmap_t          *dithered; /* owned; NULL if the last dither failed */
   dither_scratch_t   scratch;  /* kept for re-dithering without allocating */
   int                show_original;
+  int                compare;  /* split view: the original left of
+                                * compare_x, the dither right of it */
+  int                compare_x; /* the split, in document x, following
+                                 * the pointer */
   colour_t           target[256]; /* the palette dithered to; ntarget is 0
                                    * if the last dither failed */
   int                ntarget;
@@ -885,6 +890,8 @@ static result_t dithering_init(dithering_task_t *task)
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->dither.display);
+  WUSS_MENU_ITEM(task->menu_items, DITHERING_MENU_COMPARE, "Compare",
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_PALETTE, "Palette",
                       wuss_MENU_ITEM_NONE, &task->palette_menu);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_METHOD, "Method",
@@ -1057,6 +1064,53 @@ static int dithering_screen_shows(const dithering_task_t *dt,
   return 1;
 }
 
+/* Compare: draw the original left of the split and the dither right of it,
+ * each clipped to its side, with the image's top left at x,y. */
+static result_t dithering_redraw_compare(dithering_task_t *dt,
+                                         screen_t         *scr,
+                                         int               x,
+                                         int               y)
+{
+  result_t rc;
+  int      split;
+  screen_t side;
+
+  split = x + dt->compare_x;
+
+  side         = *scr;
+  side.clip.x1 = MIN(scr->clip.x1, split);
+  if (!box_is_empty(&side.clip))
+  {
+    rc = dithermenu_draw(&side, x, y, &dt->source, dt->scale, dt->dithering);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  side         = *scr;
+  side.clip.x0 = MAX(scr->clip.x0, split);
+  if (box_is_empty(&side.clip))
+    return result_OK;
+
+  return dithermenu_draw(&side, x, y, dt->dithered, dt->scale,
+                         dt->dithering);
+}
+
+/* Compare: move the split to document x, repainting what lies between. */
+static void dithering_compare_move(dithering_task_t *dt, int x)
+{
+  box_t band;
+
+  if (x == dt->compare_x)
+    return;
+
+  band.x0       = MIN(x, dt->compare_x);
+  band.x1       = MAX(x, dt->compare_x);
+  band.y0       = 0;
+  band.y1       = dt->source.size.h * dt->scale / 100 + 1;
+  dt->compare_x = x;
+  wuss_window_invalidate(dt->base.window, &band);
+}
+
 static result_t dithering_redraw(dithering_task_t   *dt,
                                  wuss_window_t      *window,
                                  const wuss_event_t *event)
@@ -1083,8 +1137,11 @@ static result_t dithering_redraw(dithering_task_t   *dt,
   bm = (dt->show_original || dt->dithered == NULL) ? &dt->source
                                                        : dt->dithered;
 
-  x  = bounds->x0 - event->data.redraw.scroll.x;
-  y  = bounds->y0 - event->data.redraw.scroll.y;
+  x = bounds->x0 - event->data.redraw.scroll.x;
+  y = bounds->y0 - event->data.redraw.scroll.y;
+  if (dt->compare && dt->dithered != NULL)
+    return dithering_redraw_compare(dt, event->data.redraw.scr, x, y);
+
   rc = dithermenu_draw(event->data.redraw.scr, x, y, bm, dt->scale,
                        dt->dithering);
   if (rc != result_OK)
@@ -1191,6 +1248,8 @@ static result_t dithering_menu_open(dithering_task_t *dt)
     return rc;
 
   ticks = 0;
+  if (dt->compare)
+    ticks |= 1u << DITHERING_MENU_COMPARE;
   if (!dt->animate)
     ticks |= 1u << DITHERING_MENU_PAUSE;
 
@@ -1215,6 +1274,15 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     wuss_menu_tick_item_live(dt->base.menu_handle, menu, index,
                              dt->palette_window != NULL);
     return rc;
+  }
+
+  if (menu == &dt->base.menu && index == DITHERING_MENU_COMPARE)
+  {
+    dt->compare   = !dt->compare;
+    dt->compare_x = dt->source.size.w * dt->scale / 200; /* the middle */
+    wuss_menu_tick_item_live(dt->base.menu_handle, menu, index, dt->compare);
+    wuss_window_invalidate_visible(dt->base.window);
+    return result_OK;
   }
 
   if (menu == &dt->base.menu && index == DITHERING_MENU_PAUSE)
@@ -1378,6 +1446,13 @@ static result_t dithering_handle(wuss_window_t      *window,
     return dithering_redraw(dt, window, event);
 
   case wuss_EVENT_MOUSE:
+    if (event->data.mouse.action == wuss_MOUSE_MOVE &&
+        window == dt->base.window && dt->compare)
+    {
+      dithering_compare_move(dt, event->data.mouse.point.x);
+      return result_OK;
+    }
+
     if (event->data.mouse.action != wuss_MOUSE_DOWN)
       return result_OK;
 
