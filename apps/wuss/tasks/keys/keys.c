@@ -163,10 +163,8 @@ static result_t keys_mouse(keys_task_t *kt, const wuss_event_t *event)
     return result_OK;
 
   /* Clear has nothing to do with an empty history */
-  if (kt->nkeys > 0)
-    kt->menu_items[KEYS_MENU_CLEAR].flags &= ~wuss_MENU_ITEM_DISABLED;
-  else
-    kt->menu_items[KEYS_MENU_CLEAR].flags |= wuss_MENU_ITEM_DISABLED;
+  wuss_menu_disable_item_live(NULL, &kt->base.menu, KEYS_MENU_CLEAR,
+                              kt->nkeys == 0);
 
   return wuss_menu_open_at_pointer(kt->base.delegate, &kt->base.menu,
                                    &kt->base.menu_handle);
