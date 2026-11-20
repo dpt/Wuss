@@ -152,22 +152,6 @@ static void edit_row_specs(const wuss_t     *wuss,
                             buf, WUSS_SLIDER_ROW_BUF);
 }
 
-/* widest of two values' text, for a row's value box */
-static int edit_value_width(const wuss_t *wuss,
-                            const char   *fmt,
-                            int           min,
-                            int           max)
-{
-  char buf[WUSS_SLIDER_ROW_BUF];
-  int  w;
-
-  snprintf(buf, sizeof(buf), fmt, min);
-  w = task_text_width(wuss, buf);
-  snprintf(buf, sizeof(buf), fmt, max);
-
-  return MAX(w, task_text_width(wuss, buf));
-}
-
 /* ----- blur ----- */
 
 static result_t edit_blur_fillout(void *opaque)
@@ -210,8 +194,8 @@ static result_t edit_blur_create(effectstack_edit_t *edit)
   wuss = edit->stack->base->wuss;
 
   label_w = task_text_width(wuss, "Radius");
-  value_w = edit_value_width(wuss, "%d", effects_blur_MIN_AMOUNT,
-                             effects_blur_MAX_AMOUNT);
+  value_w = wuss_slider_row_value_width(wuss, "%d", effects_blur_MIN_AMOUNT,
+                                        effects_blur_MAX_AMOUNT);
   radio_w = wuss_STD_GLYPH_SIZE + wuss_STD_GAP +
             MAX(task_text_width(wuss, "Box"), task_text_width(wuss, "Gaussian"));
   width   = 2 * wuss_STD_INSET + label_w + EDIT_SLIDER_W + value_w +
@@ -321,8 +305,8 @@ static result_t edit_level_create(effectstack_edit_t *edit)
   wuss = edit->stack->base->wuss;
 
   label_w = task_text_width(wuss, "Level");
-  value_w = edit_value_width(wuss, "%d%%", EFFECTSTACK_LEVEL_MIN,
-                             EFFECTSTACK_LEVEL_MAX);
+  value_w = wuss_slider_row_value_width(wuss, "%d%%", EFFECTSTACK_LEVEL_MIN,
+                                        EFFECTSTACK_LEVEL_MAX);
   width   = 2 * wuss_STD_INSET + label_w + EDIT_SLIDER_W + value_w +
             2 * wuss_STD_GAP;
   height  = 2 * wuss_STD_INSET + wuss_std_height(wuss, wuss_STD_SLIDER);
@@ -467,7 +451,7 @@ static result_t edit_tone_create(effectstack_edit_t *edit)
   label_w = 0;
   for (i = 0; i < EDIT_NTONE; i++)
     label_w = MAX(label_w, task_text_width(wuss, g_tone_rows[i].label));
-  value_w = edit_value_width(wuss, "%d", 0, 290);
+  value_w = wuss_slider_row_value_width(wuss, "%d", 0, 290);
 
   radios_w = 0;
   for (i = 0; i < EDIT_NCHANNELS; i++)

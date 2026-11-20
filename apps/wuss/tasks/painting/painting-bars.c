@@ -219,7 +219,6 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   const char      *label;
   int              w;
   box_t            control;
-  char             widest[WUSS_SLIDER_ROW_BUF];
   int              rw;
   int              row_h;
   int              line_h;
@@ -307,12 +306,9 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     }
     else
     {
-      /* size the readout to its widest value, the max, so a short one
-       * leaves no gap */
-      snprintf(widest, sizeof(widest),
-               painting_settings[s].fmt ? painting_settings[s].fmt : "%d",
-               painting_settings[s].max);
-      rw = task_text_width(pt->base.wuss, widest) + 2;
+      rw = wuss_slider_row_value_width(pt->base.wuss, painting_settings[s].fmt,
+                                       painting_settings[s].min,
+                                       painting_settings[s].max);
 
       wuss_icon_spec_slider_row(&specs[n], &specs[n + 1],
                                 (box_t) BOX_POS_SIZE(x, y,

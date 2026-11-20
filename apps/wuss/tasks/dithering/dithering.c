@@ -596,15 +596,16 @@ static result_t dithering_colours_fillout(void *opaque)
 }
 
 /* Build a slider dialogue titled and labelled title: the label, a min..max
- * slider and its value echo (fmt, sized to fit widest) in one row. Hover on
- * the menu row opens it as a submenu; every drag re-dithers at once. */
+ * slider and its value echo (fmt, sized to fit 0..shown_max, the values it
+ * shows) in one row. Hover on the menu row opens it as a submenu; every drag
+ * re-dithers at once. */
 static result_t dithering_slider_create(dithering_task_t           *dt,
                                         const char                 *title,
                                         int                         min,
                                         int                         max,
                                         int                         value,
                                         const char                 *fmt,
-                                        const char                 *widest,
+                                        int                         shown_max,
                                         wuss_dialogue_fillout_fn_t *fillout,
                                         wuss_dialogue_t           **dialogue,
                                         wuss_slider_row_t          *row)
@@ -617,9 +618,7 @@ static result_t dithering_slider_create(dithering_task_t           *dt,
   box_t            label_box, slider_box, value_box;
 
   label_w  = task_text_width(dt->base.wuss, title);
-  /* +2: a label insets its text a pixel either side, and an overhang would
-   * be left behind when the text shrinks */
-  value_w  = task_text_width(dt->base.wuss, widest) + 2;
+  value_w  = wuss_slider_row_value_width(dt->base.wuss, fmt, 0, shown_max);
   slider_h = wuss_std_height(dt->base.wuss, wuss_STD_SLIDER);
   width    = 2 * wuss_STD_INSET + label_w + DITHERING_SLIDER_W + value_w +
              2 * wuss_STD_GAP;
@@ -905,7 +904,7 @@ static result_t dithering_init(dithering_task_t *task)
                   DITHERING_MENU__LIMIT);
 
   rc = dithering_slider_create(task, "Strength", 0, 100, task->strength,
-                               "%d%%", "100%", dithering_strength_fillout,
+                               "%d%%", 100, dithering_strength_fillout,
                                &task->strength_dialogue, &task->strength_row);
   if (rc != result_OK)
     return rc;
@@ -915,7 +914,7 @@ static result_t dithering_init(dithering_task_t *task)
   /* 2..256 colours; the fillout replaces the position echo with the size */
   rc = dithering_slider_create(task, "Colours", 1 * DITHERING_COLOURS_STEPS,
                                8 * DITHERING_COLOURS_STEPS, task->colours_pos,
-                               "%d", "256", dithering_colours_fillout,
+                               "%d", 256, dithering_colours_fillout,
                                &task->colours_dialogue, &task->colours_row);
   if (rc != result_OK)
     return rc;

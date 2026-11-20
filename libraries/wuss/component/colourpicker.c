@@ -532,11 +532,10 @@ static result_t cp_task_handle(wuss_window_t      *window,
  * Cancel and OK. */
 static void cp_layout(const wuss_t *wuss, cp_boxes_t *b)
 {
-  int  radio_h, slider_h, field_h, primary, secondary;
-  int  label_w, value_w, radio_w, radios_w;
-  int  m, i, x, y;
-  char digit[2];
-  int  cancel_w, ok_w, width;
+  int radio_h, slider_h, field_h, primary, secondary;
+  int label_w, value_w, radio_w, radios_w;
+  int m, i, x, y;
+  int cancel_w, ok_w, width;
 
   radio_h   = MAX(wuss_std_height(wuss, wuss_STD_FIELD), wuss_STD_GLYPH_SIZE);
   slider_h  = wuss_std_height(wuss, wuss_STD_SLIDER);
@@ -551,13 +550,9 @@ static void cp_layout(const wuss_t *wuss, cp_boxes_t *b)
       label_w = MAX(label_w, cp_text_width(wuss,
                                            cp_models[m].channels[i].label));
 
-  /* room for a sign and three of the widest digit: a hidden row's text
-   * must not spill past its box, or hiding it leaves the spill behind */
-  value_w  = 0;
-  digit[1] = '\0';
-  for (digit[0] = '0'; digit[0] <= '9'; digit[0]++)
-    value_w = MAX(value_w, cp_text_width(wuss, digit));
-  value_w = cp_text_width(wuss, "-") + 3 * value_w;
+  /* room for a sign and three digits: a hidden row's text must not spill
+   * past its box, or hiding it leaves the spill behind */
+  value_w = wuss_slider_row_value_width(wuss, NULL, -999, 999);
 
   /* model radios */
   x = wuss_STD_INSET;

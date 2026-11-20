@@ -171,9 +171,7 @@ static result_t compositing_alpha_create(compositing_task_t *task)
   box_t            label_box, slider_box, value_box;
 
   label_w  = task_text_width(task->base.wuss, title);
-  /* +2: a label insets its text a pixel either side, and an overhang would
-   * be left behind when the text shrinks */
-  value_w  = task_text_width(task->base.wuss, "255") + 2;
+  value_w  = wuss_slider_row_value_width(task->base.wuss, "%d", 0, 255);
   slider_h = wuss_std_height(task->base.wuss, wuss_STD_SLIDER);
   width    = 2 * wuss_STD_INSET + label_w + PD_SLIDER_W + value_w +
              2 * wuss_STD_GAP;

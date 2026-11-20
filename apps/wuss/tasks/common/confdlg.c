@@ -138,7 +138,6 @@ static result_t confdlg_solve(const confdlg_t *conf,
 {
   result_t             rc;
   stack_item_t         items[ST_MAX];
-  char                 text[WUSS_SLIDER_ROW_BUF];
   wuss_t              *wuss;
   int                  label_h;
   int                  slider_h;
@@ -165,10 +164,7 @@ static result_t confdlg_solve(const confdlg_t *conf,
     r  = &conf->desc->rows[row];
     st = 1 + row * ST_PER_ROW;
 
-    snprintf(text, sizeof(text), "%d", r->max);
-    value_w = task_text_width(wuss, text);
-    snprintf(text, sizeof(text), "%d", r->min);
-    value_w = MAX(value_w, task_text_width(wuss, text));
+    value_w = wuss_slider_row_value_width(wuss, NULL, r->min, r->max);
 
     items[st]     = (stack_item_t) STACK_HBOX(0, slider_h, wuss_STD_GAP, stack_ALIGN_START);
     items[st + 1] = (stack_item_t) STACK_LEAF_GROUP(st, task_text_width(wuss, r->label), label_h, stack_ALIGN_CENTRE, ST_G_LABEL);

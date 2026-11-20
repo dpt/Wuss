@@ -279,7 +279,6 @@ static void orbing_strip_items(const wuss_t *wuss, stack_item_t *items)
   int     slider_h;
   int     which;
   int     item;
-  char    text[WUSS_SLIDER_ROW_BUF];
   int     row;
 
   memcpy(items, orbing_strip, sizeof(orbing_strip));
@@ -307,10 +306,9 @@ static void orbing_strip_items(const wuss_t *wuss, stack_item_t *items)
 
     items[item + 1].axis_size = task_text_width(wuss, orbing_rows[row].label);
 
-    snprintf(text, sizeof(text),
-             orbing_rows[row].fmt ? orbing_rows[row].fmt : "%d",
-             orbing_rows[row].max);
-    items[item + 3].axis_size = task_text_width(wuss, text);
+    items[item + 3].axis_size =
+      wuss_slider_row_value_width(wuss, orbing_rows[row].fmt, 0,
+                                  orbing_rows[row].max);
   }
 
   items[SS_ON_LINE].axis_size   = MAX(wuss_std_height(wuss, wuss_STD_FIELD),
