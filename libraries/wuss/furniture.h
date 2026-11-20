@@ -249,8 +249,6 @@ void wuss__vscroll_down_box(const wuss_window_t *window, box_t *out);
 void wuss__vscroll_down_hit_box(const wuss_window_t *window, box_t *out);
 void wuss__vscroll_well_box(const wuss_window_t *window, box_t *out);
 void wuss__vscroll_well_hit_box(const wuss_window_t *window, box_t *out);
-void wuss__vscroll_sausage_box(const wuss_window_t *window, box_t *out);
-int  wuss__vscroll_well_px(const wuss_window_t *window);
 
 /* geometry: horizontal scrollbar */
 void wuss__hscroll_left_box(const wuss_window_t *window, box_t *out);
@@ -259,8 +257,24 @@ void wuss__hscroll_right_box(const wuss_window_t *window, box_t *out);
 void wuss__hscroll_right_hit_box(const wuss_window_t *window, box_t *out);
 void wuss__hscroll_well_box(const wuss_window_t *window, box_t *out);
 void wuss__hscroll_well_hit_box(const wuss_window_t *window, box_t *out);
-void wuss__hscroll_sausage_box(const wuss_window_t *window, box_t *out);
-int  wuss__hscroll_well_px(const wuss_window_t *window);
+
+/* geometry: the sausage's travel along one bar ("horizontal" picks which) */
+typedef struct
+{
+  box_t well;     /* the well */
+  int   end_gap;  /* cosmetic gap left at each end of the well */
+  int   track_px; /* pixels the sausage travels: the well less both gaps */
+  int   content;  /* visible extent along the bar */
+  int   doc;      /* document extent along the bar, at least "content" */
+}
+wuss__scroll_track_t;
+
+void wuss__scroll_track(const wuss_window_t  *window,
+                        int                   horizontal,
+                        wuss__scroll_track_t *out);
+void wuss__scroll_sausage_box(const wuss_window_t *window,
+                              int                  horizontal,
+                              box_t               *out);
 
 /* actions */
 void wuss__furniture_toggle_size(wuss_window_t *window, int safe);

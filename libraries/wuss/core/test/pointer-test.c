@@ -87,7 +87,7 @@ result_t wuss_pointer_test(const char *resources)
          "ADJUST pages back, and neither arms a sausage drag\n");
   {
     wuss__vscroll_well_box(win, &well);
-    wuss__vscroll_sausage_box(win, &sausage);
+    wuss__scroll_sausage_box(win, 0, &sausage);
     page = MAX((content.y1 - content.y0) - WUSS_SCROLL_STEP, 1);
     at   = POINT((well.x0 + well.x1) / 2, well.y1 - 1);
 
@@ -110,7 +110,7 @@ result_t wuss_pointer_test(const char *resources)
          "right\n");
   {
     wuss__hscroll_well_box(win, &well);
-    wuss__hscroll_sausage_box(win, &sausage);
+    wuss__scroll_sausage_box(win, 1, &sausage);
     page = MAX((content.x1 - content.x0) - WUSS_SCROLL_STEP, 1);
     at   = POINT(well.x1 - 1, (well.y0 + well.y1) / 2);
 

@@ -43,17 +43,15 @@ void wuss__furniture_hold(wuss_window_t          *win,
 static void invalidate_sausages(wuss_window_t *win)
 {
   box_t sausage;
+  int   horizontal;
 
-  if (win->flags & wuss_WINDOW_VSCROLL)
+  for (horizontal = 0; horizontal < 2; horizontal++)
   {
-    wuss__vscroll_sausage_box(win, &sausage);
-    wuss__invalidate_clipped(win, &sausage);
-  }
-
-  if (win->flags & wuss_WINDOW_HSCROLL)
-  {
-    wuss__hscroll_sausage_box(win, &sausage);
-    wuss__invalidate_clipped(win, &sausage);
+    if (win->flags & (horizontal ? wuss_WINDOW_HSCROLL : wuss_WINDOW_VSCROLL))
+    {
+      wuss__scroll_sausage_box(win, horizontal, &sausage);
+      wuss__invalidate_clipped(win, &sausage);
+    }
   }
 }
 

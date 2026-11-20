@@ -3,41 +3,15 @@
 #include "../core/types.h"
 #include "../core/geometry.h"
 
-/* The pixels the sausage travels along one bar ("track_px"), the document's
- * size along it and the furthest it scrolls. Returns zero when the sausage
+/* Fills in the sausage's track along one bar. Returns zero when the sausage
  * cannot move: no track, or the document fits. */
-static int sausage_track(const wuss_window_t *window,
-                         int                  horizontal,
-                         int                 *track_px,
-                         int                 *doc_size,
-                         int                 *max_scroll)
+static int sausage_track(const wuss_window_t  *window,
+                         int                   horizontal,
+                         wuss__scroll_track_t *t)
 {
-  box_t content;
-  int   well_px, end_gap, content_size;
+  wuss__scroll_track(window, horizontal, t);
 
-  wuss__content_box(window, &content);
-
-  if (horizontal)
-  {
-    well_px      = wuss__hscroll_well_px(window);
-    content_size = content.x1 - content.x0;
-    *doc_size    = window->doc.w;
-  }
-  else
-  {
-    well_px      = wuss__vscroll_well_px(window);
-    content_size = content.y1 - content.y0;
-    *doc_size    = window->doc.h;
-  }
-
-  /* Sausage travels over the well minus the cosmetic end gaps; must match
-   * wuss__*scroll_sausage_box so drag tracks the pointer 1:1. */
-  end_gap   = (well_px > 2 * WUSS_SCROLL_END_GAP + WUSS_MIN_SAUSAGE) ? WUSS_SCROLL_END_GAP : 0;
-  *track_px = well_px - 2 * end_gap;
-
-  *max_scroll = MAX(*doc_size - content_size, 0);
-
-  return *track_px > 0 && *doc_size > content_size;
+  return t->track_px > 0 && t->doc > t->content;
 }
 
 void wuss__furniture_drag_sausage(wuss_window_t *window,
@@ -45,14 +19,15 @@ void wuss__furniture_drag_sausage(wuss_window_t *window,
                                   int            scroll_start,
                                   int            horizontal)
 {
-  int track_px, doc_size, max_scroll, new_scroll;
+  wuss__scroll_track_t t;
+  int                  new_scroll;
 
-  if (sausage_track(window, horizontal, &track_px, &doc_size, &max_scroll))
-    new_scroll = scroll_start + delta_px * doc_size / track_px;
+  if (sausage_track(window, horizontal, &t))
+    new_scroll = scroll_start + delta_px * t.doc / t.track_px;
   else
     new_scroll = 0;
 
-  new_scroll = CLAMP(new_scroll, 0, max_scroll);
+  new_scroll = CLAMP(new_scroll, 0, t.doc - t.content);
 
   if (horizontal)
     wuss_window_set_scroll(window, POINT(new_scroll, window->scroll.y));
@@ -70,16 +45,16 @@ static void sausage_reach(const wuss_window_t *window,
                           int                 *lo,
                           int                 *hi)
 {
-  int track_px, doc_size, max_scroll;
+  wuss__scroll_track_t t;
 
-  if (!sausage_track(window, horizontal, &track_px, &doc_size, &max_scroll))
+  if (!sausage_track(window, horizontal, &t))
   {
     *lo = *hi = 0;
     return;
   }
 
-  *lo = -DIVIDE_ROUNDING_UP(scroll_start * track_px, doc_size);
-  *hi = DIVIDE_ROUNDING_UP((max_scroll - scroll_start) * track_px, doc_size);
+  *lo = -DIVIDE_ROUNDING_UP(scroll_start * t.track_px, t.doc);
+  *hi = DIVIDE_ROUNDING_UP((t.doc - t.content - scroll_start) * t.track_px, t.doc);
 }
 
 void wuss__furniture_sausage_bounds(const wuss_window_t       *window,

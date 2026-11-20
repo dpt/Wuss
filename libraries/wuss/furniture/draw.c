@@ -233,14 +233,14 @@ void wuss__furniture_draw(wuss_t        *wuss,
    * are computed live rather than cached */
   if (window->flags & wuss_WINDOW_VSCROLL)
   {
-    wuss__vscroll_sausage_box(window, &sausage);
+    wuss__scroll_sausage_box(window, 0, &sausage);
     fill_furniture_rect(wuss, window, &sausage, full,
                         sausage_colour(wuss, window, wuss_FURNITURE_DRAG_VSCROLL_SAUSAGE));
   }
 
   if (window->flags & wuss_WINDOW_HSCROLL)
   {
-    wuss__hscroll_sausage_box(window, &sausage);
+    wuss__scroll_sausage_box(window, 1, &sausage);
     fill_furniture_rect(wuss, window, &sausage, full,
                         sausage_colour(wuss, window, wuss_FURNITURE_DRAG_HSCROLL_SAUSAGE));
   }

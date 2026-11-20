@@ -4,8 +4,8 @@
  * fixed-breadth strip down the right / along the bottom of the visible box,
  * an arrow at each end and the well between them, with a proportional sausage
  * in the well. Everything here is written once against a "horizontal" flag;
- * the ten public wuss__vscroll_ / wuss__hscroll_ entry points are thin
- * wrappers that pin the flag. */
+ * the wuss__vscroll_ / wuss__hscroll_ entry points are thin wrappers that pin
+ * the flag, for the furniture element table. */
 
 #include "../core/types.h"
 #include "../core/geometry.h"
@@ -162,67 +162,77 @@ static void scroll_well(const wuss_window_t *window,
   scroll_middle_slice(&strip, horizontal, wuss__button_size(window) + WUSS_DIVIDER_PX, out);
 }
 
-/* The sausage: a proportional handle in the well, offset by the scroll
- * position. Must track wuss__furniture_drag_sausage's maths so a drag follows
- * the pointer 1:1. */
-static void scroll_sausage(const wuss_window_t *window,
-                           int                  horizontal,
-                           box_t               *out)
+/* The sausage's travel: shared by the drawn sausage and the drag maths
+ * (wuss__furniture_drag_sausage) so a drag follows the pointer 1:1. */
+void wuss__scroll_track(const wuss_window_t  *window,
+                        int                   horizontal,
+                        wuss__scroll_track_t *out)
 {
-  box_t well, content;
-  int   well_px, track_px, end_gap, content_size, doc_size;
-  int   sausage_px, sausage_lo, inset, scroll;
+  box_t content;
+  int   well_px;
 
-  scroll_well(window, horizontal, &well);
+  scroll_well(window, horizontal, &out->well);
   wuss__content_box(window, &content);
 
   if (horizontal)
   {
-    well_px      = well.x1 - well.x0;
-    content_size = content.x1 - content.x0;
-    doc_size     = window->doc.w;
+    well_px      = out->well.x1 - out->well.x0;
+    out->content = content.x1 - content.x0;
+    out->doc     = window->doc.w;
   }
   else
   {
-    well_px      = well.y1 - well.y0;
-    content_size = content.y1 - content.y0;
-    doc_size     = window->doc.h;
+    well_px      = out->well.y1 - out->well.y0;
+    out->content = content.y1 - content.y0;
+    out->doc     = window->doc.h;
   }
 
   /* Leave a cosmetic gap at each end of the well; drop it if the well is
    * too short to spare two gaps plus a minimum sausage. */
-  end_gap  = (well_px > 2 * WUSS_SCROLL_END_GAP + WUSS_MIN_SAUSAGE) ? WUSS_SCROLL_END_GAP : 0;
-  track_px = well_px - 2 * end_gap;
+  out->end_gap  = (well_px > 2 * WUSS_SCROLL_END_GAP + WUSS_MIN_SAUSAGE) ? WUSS_SCROLL_END_GAP : 0;
+  out->track_px = well_px - 2 * out->end_gap;
 
-  doc_size = MAX(doc_size, content_size);
+  out->doc = MAX(out->doc, out->content);
+}
 
-  sausage_px = (doc_size > 0) ? track_px * content_size / doc_size : track_px;
-  sausage_px = CLAMP(sausage_px, WUSS_MIN_SAUSAGE, MAX(WUSS_MIN_SAUSAGE, track_px));
+/* The sausage: a proportional handle in the well, offset by the scroll
+ * position. */
+void wuss__scroll_sausage_box(const wuss_window_t *window,
+                              int                  horizontal,
+                              box_t               *out)
+{
+  wuss__scroll_track_t t;
+  int                  sausage_px, sausage_lo, inset, scroll;
+
+  wuss__scroll_track(window, horizontal, &t);
+
+  sausage_px = (t.doc > 0) ? t.track_px * t.content / t.doc : t.track_px;
+  sausage_px = CLAMP(sausage_px, WUSS_MIN_SAUSAGE, MAX(WUSS_MIN_SAUSAGE, t.track_px));
 
   scroll = horizontal ? window->scroll.x : window->scroll.y;
 
-  if (doc_size > content_size && track_px > sausage_px)
-    sausage_lo = end_gap + (track_px - sausage_px) * scroll / (doc_size - content_size);
+  if (t.doc > t.content && t.track_px > sausage_px)
+    sausage_lo = t.end_gap + (t.track_px - sausage_px) * scroll / (t.doc - t.content);
   else
-    sausage_lo = end_gap;
+    sausage_lo = t.end_gap;
 
   if (horizontal)
   {
     /* Inset the sausage from the well's long edges, but only while that
      * leaves something to draw: a tiny titlebar font can make the well
      * narrower than two insets, which would invert the box. */
-    inset = (well.y1 - well.y0 > 2 * WUSS_SCROLL_INSET) ? WUSS_SCROLL_INSET : 0;
-    out->y0 = well.y0 + inset;
-    out->y1 = well.y1 - inset;
-    out->x0 = well.x0 + sausage_lo;
+    inset = (t.well.y1 - t.well.y0 > 2 * WUSS_SCROLL_INSET) ? WUSS_SCROLL_INSET : 0;
+    out->y0 = t.well.y0 + inset;
+    out->y1 = t.well.y1 - inset;
+    out->x0 = t.well.x0 + sausage_lo;
     out->x1 = out->x0 + sausage_px;
   }
   else
   {
-    inset = (well.x1 - well.x0 > 2 * WUSS_SCROLL_INSET) ? WUSS_SCROLL_INSET : 0;
-    out->x0 = well.x0 + inset;
-    out->x1 = well.x1 - inset;
-    out->y0 = well.y0 + sausage_lo;
+    inset = (t.well.x1 - t.well.x0 > 2 * WUSS_SCROLL_INSET) ? WUSS_SCROLL_INSET : 0;
+    out->x0 = t.well.x0 + inset;
+    out->x1 = t.well.x1 - inset;
+    out->y0 = t.well.y0 + sausage_lo;
     out->y1 = out->y0 + sausage_px;
   }
 }
@@ -248,20 +258,6 @@ void wuss__vscroll_down_box(const wuss_window_t *window, box_t *out)
 void wuss__vscroll_well_box(const wuss_window_t *window, box_t *out)
 {
   scroll_well(window, 0, out);
-}
-
-int wuss__vscroll_well_px(const wuss_window_t *window)
-{
-  box_t well;
-
-  wuss__vscroll_well_box(window, &well);
-
-  return well.y1 - well.y0;
-}
-
-void wuss__vscroll_sausage_box(const wuss_window_t *window, box_t *out)
-{
-  scroll_sausage(window, 0, out);
 }
 
 void wuss__vscroll_up_hit_box(const wuss_window_t *window, box_t *out)
@@ -309,20 +305,6 @@ void wuss__hscroll_right_box(const wuss_window_t *window, box_t *out)
 void wuss__hscroll_well_box(const wuss_window_t *window, box_t *out)
 {
   scroll_well(window, 1, out);
-}
-
-int wuss__hscroll_well_px(const wuss_window_t *window)
-{
-  box_t well;
-
-  wuss__hscroll_well_box(window, &well);
-
-  return well.x1 - well.x0;
-}
-
-void wuss__hscroll_sausage_box(const wuss_window_t *window, box_t *out)
-{
-  scroll_sausage(window, 1, out);
 }
 
 void wuss__hscroll_left_hit_box(const wuss_window_t *window, box_t *out)
