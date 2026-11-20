@@ -12,18 +12,42 @@
 #include "impl.h"
 
 #if defined(WUSS_FURNITURE) || defined(WUSS_ICONS)
-/* Range-check the bevel colours and the backdrop against the palette. Shared
- * by the furniture and icons-only paths so the accepted range and the error
- * code stay in one place. */
-static result_t validate_bevel_backdrop(const wuss_t *w,
-                                        wuss_colour_t blight,
-                                        wuss_colour_t bdark,
-                                        wuss_colour_t bdivider,
-                                        wuss_colour_t btnbg,
-                                        wuss_colour_t btnfg,
-                                        wuss_colour_t btnpressed,
-                                        wuss_colour_t accent)
+/* Resolve the bevel, button and accent colours from config (NULL: defaults),
+ * range-check them and the backdrop against the palette, then store them.
+ * Shared by the furniture and icons-only paths. Nothing is stored on
+ * failure. */
+static result_t apply_bevel(wuss_t *w, const wuss_config_t *config)
 {
+  wuss_colour_t blight, bdark, bdivider;
+  wuss_colour_t btnbg, btnfg, btnpressed, accent;
+
+  if (config != NULL)
+  {
+    blight     = wuss__resolve_colour(w, config->bevel.light);
+    bdark      = wuss__resolve_colour(w, config->bevel.dark);
+    bdivider   = (config->bevel.divider == wuss_NO_BACKGROUND)
+               ? blight
+               : wuss__resolve_colour(w, config->bevel.divider);
+    btnbg      = (config->button.bg == wuss_NO_BACKGROUND)
+               ? blight
+               : wuss__resolve_colour(w, config->button.bg);
+    btnfg      = wuss__resolve_colour(w, config->button.fg);
+    btnpressed = (config->button.pressed == wuss_NO_BACKGROUND)
+               ? bdark
+               : wuss__resolve_colour(w, config->button.pressed);
+    accent     = wuss__resolve_colour(w, config->accent.colour);
+  }
+  else
+  {
+    blight     = 0;
+    bdark      = 0;
+    bdivider   = 0;
+    btnbg      = 0;
+    btnfg      = (w->npalette > 1) ? 1 : 0;
+    btnpressed = 0;
+    accent     = 0; /* default action button: the titlebar fill */
+  }
+
   if (blight      >= w->npalette ||
       bdark       >= w->npalette ||
       bdivider    >= w->npalette ||
@@ -33,6 +57,14 @@ static result_t validate_bevel_backdrop(const wuss_t *w,
       accent      >= w->npalette ||
       wuss__validate_fill(w, &w->backdrop.fill) != result_OK)
     return result_WUSS_BAD_COLOUR;
+
+  w->bevel.light    = blight;
+  w->bevel.dark     = bdark;
+  w->bevel.divider  = bdivider;
+  w->button.bg      = btnbg;
+  w->button.fg      = btnfg;
+  w->button.pressed = btnpressed;
+  w->accent         = accent;
 
   return result_OK;
 }
@@ -57,10 +89,6 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
 #ifdef WUSS_FURNITURE
   wuss_furniture_palette_t pal;
   wuss_colour_t            bg, fg;
-#endif
-#if defined(WUSS_FURNITURE) || defined(WUSS_ICONS)
-  wuss_colour_t blight, bdark, bdivider;
-  wuss_colour_t btnbg, btnfg, btnpressed, accent;
 #endif
 
   /* First pass: white/black and the named symbolic colours (BLACK..GREY).
@@ -111,19 +139,6 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
     pal.scroll.active   = (pal.scroll.active == wuss_NO_BACKGROUND)
                         ? pal.pressed
                         : wuss__resolve_colour(w, pal.scroll.active);
-    blight     = wuss__resolve_colour(w, config->bevel.light);
-    bdark      = wuss__resolve_colour(w, config->bevel.dark);
-    bdivider   = (config->bevel.divider == wuss_NO_BACKGROUND)
-               ? blight
-               : wuss__resolve_colour(w, config->bevel.divider);
-    btnbg      = (config->button.bg == wuss_NO_BACKGROUND)
-               ? blight
-               : wuss__resolve_colour(w, config->button.bg);
-    btnfg      = wuss__resolve_colour(w, config->button.fg);
-    btnpressed = (config->button.pressed == wuss_NO_BACKGROUND)
-               ? bdark
-               : wuss__resolve_colour(w, config->button.pressed);
-    accent     = wuss__resolve_colour(w, config->accent.colour);
   }
   else
   {
@@ -143,14 +158,6 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
     pal.scroll.sausages = fg;
     pal.scroll.active   = pal.title.focus_bg;
     pal.pressed         = fg;
-
-    blight     = 0;
-    bdark      = 0;
-    bdivider   = 0;
-    btnbg      = 0;
-    btnfg      = fg;
-    btnpressed = 0;
-    accent     = bg; /* default action button: the titlebar fill */
   }
 
   if (pal.title.bg        >= w->npalette ||
@@ -167,18 +174,10 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
       pal.scroll.sausages >= w->npalette ||
       pal.scroll.active   >= w->npalette ||
       pal.pressed         >= w->npalette ||
-      validate_bevel_backdrop(w, blight, bdark, bdivider,
-                              btnbg, btnfg, btnpressed, accent) != result_OK)
+      apply_bevel(w, config) != result_OK)
     return result_WUSS_BAD_COLOUR;
 
   w->furniture_colours = pal;
-  w->bevel.light       = blight;
-  w->bevel.dark        = bdark;
-  w->bevel.divider     = bdivider;
-  w->button.bg         = btnbg;
-  w->button.fg         = btnfg;
-  w->button.pressed    = btnpressed;
-  w->accent            = accent;
 
   if (config != NULL && config->titlebar_height > 0)
   {
@@ -190,42 +189,8 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
   }
 #else /* !WUSS_FURNITURE */
 #ifdef WUSS_ICONS
-  if (config != NULL)
-  {
-    blight     = wuss__resolve_colour(w, config->bevel.light);
-    bdark      = wuss__resolve_colour(w, config->bevel.dark);
-    bdivider   = (config->bevel.divider == wuss_NO_BACKGROUND)
-               ? blight
-               : wuss__resolve_colour(w, config->bevel.divider);
-    btnbg      = (config->button.bg == wuss_NO_BACKGROUND)
-               ? blight
-               : wuss__resolve_colour(w, config->button.bg);
-    btnfg      = wuss__resolve_colour(w, config->button.fg);
-    btnpressed = (config->button.pressed == wuss_NO_BACKGROUND)
-               ? bdark
-               : wuss__resolve_colour(w, config->button.pressed);
-    accent     = wuss__resolve_colour(w, config->accent.colour);
-  }
-  else
-  {
-    blight     = 0;
-    bdark      = 0;
-    bdivider   = 0;
-    btnbg      = 0;
-    btnfg      = (w->npalette > 1) ? 1 : 0;
-    btnpressed = 0;
-    accent     = 0;
-  }
-  if (validate_bevel_backdrop(w, blight, bdark, bdivider,
-                              btnbg, btnfg, btnpressed, accent) != result_OK)
+  if (apply_bevel(w, config) != result_OK)
     return result_WUSS_BAD_COLOUR;
-  w->bevel.light    = blight;
-  w->bevel.dark     = bdark;
-  w->bevel.divider  = bdivider;
-  w->button.bg      = btnbg;
-  w->button.fg      = btnfg;
-  w->button.pressed = btnpressed;
-  w->accent         = accent;
 #else
   if (wuss__validate_fill(w, &w->backdrop.fill) != result_OK)
     return result_WUSS_BAD_COLOUR;
