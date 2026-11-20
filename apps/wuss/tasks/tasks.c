@@ -551,7 +551,17 @@ const char *tasks_entry_name(int category, int index)
 
 result_t tasks_entry_spawn(int category, int index)
 {
-  return spawn_task(&g_task_categories[category].tasks[index]);
+  task_entry_t *entry;
+  bool          fresh;
+
+  entry = &g_task_categories[category].tasks[index];
+
+  /* an app already installed comes to the front; Shift opens another */
+  fresh = (wuss_get_modifiers(g_tasks.wuss) & wuss_KEY_MOD_SHIFT) != 0;
+  if (taskapp_reopen(entry->name, fresh) != result_NOT_FOUND)
+    return result_OK;
+
+  return spawn_task(entry);
 }
 
 /* Spawns every task in every category, in table order. */

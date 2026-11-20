@@ -159,6 +159,13 @@ struct taskapp_desc
  * the icon bar, calls desc->create at once instead. */
 result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc);
 
+/* Launch the installed app called name again, as SELECT on its icon does:
+ * reveal it if hidden, else bring its windows to the front, else open a new
+ * instance. With fresh, open a new instance anyway, unless desc->singleton.
+ * Returns result_NOT_FOUND if no app by that name is installed, or always
+ * without the icon bar. */
+result_t taskapp_reopen(const char *name, bool fresh);
+
 /* Allocate a zeroed block of desc->instance_size, register its task, open its
  * main window, which reaps the task when it closes, create its saveas if it
  * has one, then call desc->init. desc->handle receives the block as task_data,

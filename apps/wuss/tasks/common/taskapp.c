@@ -470,6 +470,20 @@ static result_t app_new(app_t *app)
   return rc;
 }
 
+/* what SELECT on the icon does: reveal a hidden app, else bring its windows
+ * to the front, else open a new instance. fresh opens a new instance anyway,
+ * if the app can have more than one */
+static result_t app_reopen(app_t *app, bool fresh)
+{
+  fresh = fresh && !app->desc->singleton;
+  if (!fresh && app_hidden(app)) /* only reveals; opens nothing new */
+    return app_set_hidden(app, false);
+  if (app->desc->drop_only ||
+      (!fresh && wuss_task_front(app->wuss, app->task)))
+    return result_OK;
+  return app_new(app);
+}
+
 result_t taskapp_spawn(wuss_t               *wuss,
                        const taskapp_desc_t *desc,
                        taskapp_spawn_fn_t    fn,
@@ -483,6 +497,17 @@ result_t taskapp_spawn(wuss_t               *wuss,
       return app_spawn(app, fn, param, out);
 
   NOT_USED(wuss);
+
+  return result_NOT_FOUND;
+}
+
+result_t taskapp_reopen(const char *name, bool fresh)
+{
+  app_t *app;
+
+  for (app = g.apps; app != NULL; app = app->next)
+    if (strcmp(app->desc->name, name) == 0)
+      return app_reopen(app, fresh);
 
   return result_NOT_FOUND;
 }
@@ -582,10 +607,9 @@ static result_t app_handle(wuss_window_t      *window,
       return app_menu_open(app);
     if (app_hidden(app)) /* the click only reveals; it opens nothing new */
       return app_set_hidden(app, false);
-    if ((event->data.iconbar_icon.button & wuss_BUTTON_SELECT) == 0 ||
-        wuss_task_front(app->wuss, app->task) || app->desc->drop_only)
+    if ((event->data.iconbar_icon.button & wuss_BUTTON_SELECT) == 0)
       return result_OK;
-    return app_new(app);
+    return app_reopen(app, false);
 
   case wuss_EVENT_MESSAGE:
     if (window != NULL)
@@ -775,6 +799,14 @@ result_t taskapp_spawn(wuss_t               *wuss,
   NOT_USED(desc);
 
   return fn(wuss, param, out);
+}
+
+result_t taskapp_reopen(const char *name, bool fresh)
+{
+  NOT_USED(name);
+  NOT_USED(fresh);
+
+  return result_NOT_FOUND;
 }
 
 void taskapp_reap(void)
