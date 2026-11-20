@@ -100,66 +100,53 @@ static void scroll_strip_hit(const wuss_window_t *window,
   }
 }
 
-/* One "size"-long slice off an end of "strip" along its long axis: the near
- * end (up / left arrow) when far_end is 0, the far end (down / right arrow)
- * when far_end is 1. The cross axis spans the whole strip. */
-static void scroll_end_slice(const box_t *strip,
-                             int          horizontal,
-                             int          far_end,
-                             int          size,
-                             box_t       *out)
+/* Which part of a scrollbar strip scroll_part gives. */
+enum
 {
-  *out = *strip;
+  SCROLL_NEAR, /* up / left arrow */
+  SCROLL_FAR,  /* down / right arrow */
+  SCROLL_WELL  /* between the arrows */
+};
 
-  if (horizontal)
-  {
-    if (far_end)
-      out->x0 = strip->x1 - size;
-    else
-      out->x1 = strip->x0 + size;
-  }
-  else
-  {
-    if (far_end)
-      out->y0 = strip->y1 - size;
-    else
-      out->y1 = strip->y0 + size;
-  }
-}
-
-/* The well: "strip" with a "size"-long arrow slice removed from each end. */
-static void scroll_middle_slice(const box_t *strip,
-                                int          horizontal,
-                                int          size,
-                                box_t       *out)
-{
-  *out = *strip;
-
-  if (horizontal)
-  {
-    out->x0 = strip->x0 + size;
-    out->x1 = strip->x1 - size;
-  }
-  else
-  {
-    out->y0 = strip->y0 + size;
-    out->y1 = strip->y1 - size;
-  }
-}
-
-/* The well as a standalone call: strip, then middle slice, without the
- * caller threading "size" through. The middle slice is carved back by the
- * arrow size plus a one-pixel divider gap at each end, so the arrow keeps
- * its full size x size footprint and the dividing rule occupies its own row
- * rather than overpainting the arrow's last row. */
-static void scroll_well(const wuss_window_t *window,
+/* One part of the scrollbar strip, or of its hit box if hit, cut along the
+ * long axis; the cross axis spans the whole strip. Each arrow is "size"
+ * long. The drawn well also leaves a one-pixel divider gap at each end, so
+ * the arrow keeps its full size x size footprint and the dividing rule
+ * occupies its own row rather than overpainting the arrow's last row. */
+static void scroll_part(const wuss_window_t *window,
                         int                  horizontal,
+                        int                  hit,
+                        int                  part,
                         box_t               *out)
 {
-  box_t strip;
+  int  size;
+  int *lo;
+  int *hi;
 
-  scroll_strip(window, horizontal, &strip);
-  scroll_middle_slice(&strip, horizontal, wuss__button_size(window) + WUSS_DIVIDER_PX, out);
+  if (hit)
+    scroll_strip_hit(window, horizontal, out);
+  else
+    scroll_strip(window, horizontal, out);
+
+  size = wuss__button_size(window);
+  lo   = horizontal ? &out->x0 : &out->y0;
+  hi   = horizontal ? &out->x1 : &out->y1;
+
+  if (part == SCROLL_NEAR)
+  {
+    *hi = *lo + size;
+  }
+  else if (part == SCROLL_FAR)
+  {
+    *lo = *hi - size;
+  }
+  else
+  {
+    if (!hit)
+      size += WUSS_DIVIDER_PX;
+    *lo += size;
+    *hi -= size;
+  }
 }
 
 /* The sausage's travel: shared by the drawn sausage and the drag maths
@@ -171,7 +158,7 @@ void wuss__scroll_track(const wuss_window_t  *window,
   box_t content;
   int   well_px;
 
-  scroll_well(window, horizontal, &out->well);
+  scroll_part(window, horizontal, 0, SCROLL_WELL, &out->well);
   wuss__content_box(window, &content);
 
   if (horizontal)
@@ -241,92 +228,62 @@ void wuss__scroll_sausage_box(const wuss_window_t *window,
 
 void wuss__vscroll_up_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip(window, 0, &strip);
-  scroll_end_slice(&strip, 0, 0, wuss__button_size(window), out);
+  scroll_part(window, 0, 0, SCROLL_NEAR, out);
 }
 
 void wuss__vscroll_down_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip(window, 0, &strip);
-  scroll_end_slice(&strip, 0, 1, wuss__button_size(window), out);
+  scroll_part(window, 0, 0, SCROLL_FAR, out);
 }
 
 void wuss__vscroll_well_box(const wuss_window_t *window, box_t *out)
 {
-  scroll_well(window, 0, out);
+  scroll_part(window, 0, 0, SCROLL_WELL, out);
 }
 
 void wuss__vscroll_up_hit_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip_hit(window, 0, &strip);
-  scroll_end_slice(&strip, 0, 0, wuss__button_size(window), out);
+  scroll_part(window, 0, 1, SCROLL_NEAR, out);
 }
 
 void wuss__vscroll_down_hit_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip_hit(window, 0, &strip);
-  scroll_end_slice(&strip, 0, 1, wuss__button_size(window), out);
+  scroll_part(window, 0, 1, SCROLL_FAR, out);
 }
 
 void wuss__vscroll_well_hit_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip_hit(window, 0, &strip);
-  scroll_middle_slice(&strip, 0, wuss__button_size(window), out);
+  scroll_part(window, 0, 1, SCROLL_WELL, out);
 }
 
 /* ----- horizontal scrollbar -------------------------------------------- */
 
 void wuss__hscroll_left_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip(window, 1, &strip);
-  scroll_end_slice(&strip, 1, 0, wuss__button_size(window), out);
+  scroll_part(window, 1, 0, SCROLL_NEAR, out);
 }
 
 void wuss__hscroll_right_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip(window, 1, &strip);
-  scroll_end_slice(&strip, 1, 1, wuss__button_size(window), out);
+  scroll_part(window, 1, 0, SCROLL_FAR, out);
 }
 
 void wuss__hscroll_well_box(const wuss_window_t *window, box_t *out)
 {
-  scroll_well(window, 1, out);
+  scroll_part(window, 1, 0, SCROLL_WELL, out);
 }
 
 void wuss__hscroll_left_hit_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip_hit(window, 1, &strip);
-  scroll_end_slice(&strip, 1, 0, wuss__button_size(window), out);
+  scroll_part(window, 1, 1, SCROLL_NEAR, out);
 }
 
 void wuss__hscroll_right_hit_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip_hit(window, 1, &strip);
-  scroll_end_slice(&strip, 1, 1, wuss__button_size(window), out);
+  scroll_part(window, 1, 1, SCROLL_FAR, out);
 }
 
 void wuss__hscroll_well_hit_box(const wuss_window_t *window, box_t *out)
 {
-  box_t strip;
-
-  scroll_strip_hit(window, 1, &strip);
-  scroll_middle_slice(&strip, 1, wuss__button_size(window), out);
+  scroll_part(window, 1, 1, SCROLL_WELL, out);
 }
