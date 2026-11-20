@@ -30,6 +30,7 @@
 #define NODEVIEW_RADIUS   7   /* node box corner radius: 6 rasterises as a
                                  45-degree chamfer, so looks squared off */
 #define NODEVIEW_PORT     8   /* port disc diameter */
+#define NODEVIEW_OVERHANG (NODEVIEW_PORT / 2 + 1) /* port reach past the box */
 #define NODEVIEW_PITCH    20  /* vertical spacing of input ports */
 #define NODEVIEW_PAD      6   /* space round the title and the ports */
 #define NODEVIEW_SLOP     2   /* extra pixels round a port that still hit */
@@ -219,7 +220,7 @@ static void nodeview_invalidate_node(wuss_nodeview_t *nv,
     return;
 
   box = nodeview_node_box(nv, n);
-  box_grow(&box, NODEVIEW_PORT / 2 + 1); /* ports overhang the box */
+  box_grow(&box, NODEVIEW_OVERHANG);
   wuss_window_invalidate(nv->window, &box);
 
   if (!links)
@@ -285,7 +286,7 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   screen_t                *scr;
   const nodegraph_class_t *cls;
   bmfont_t                *font;
-  box_t                    box, title, body, clip;
+  box_t                    box, reach, title, body, clip;
   screen_t                 clipped;
   colour_t                 fg, body_bg, title_bg;
   point_t                  pos;
@@ -306,7 +307,10 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
 
   box = nodeview_node_box(nv, n);
   box_translated(&box, origin.x, origin.y, &box);
-  if (box_intersection(&scr->clip, &box, &clip))
+  /* a clip holding only part of a port, which overhangs the box, must still
+   * draw it */
+  reach = box_grown(&box, NODEVIEW_OVERHANG);
+  if (box_intersection(&scr->clip, &reach, &clip))
     return;
 
   title_bg = n == nv->selected ? wuss->palette[wuss->accent]
