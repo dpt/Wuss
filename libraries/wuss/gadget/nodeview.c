@@ -148,11 +148,60 @@ static nodegraph_node_t nodeview_hit(const wuss_nodeview_t *nv,
   return hit;
 }
 
-/* ponytail: every change repaints the whole visible area; invalidate just
- * the node and link bounds if large graphs flicker */
+/* Repaint the whole visible area, for changes not worth tracking. */
 static void nodeview_invalidate(wuss_nodeview_t *nv)
 {
   wuss_window_invalidate_visible(nv->window);
+}
+
+/* Repaint the straight link from a to b.
+ * ponytail: a long diagonal link dirties its whole bounding box; split it
+ * into bands if that proves too much */
+static void nodeview_invalidate_line(wuss_nodeview_t *nv,
+                                     point_t          a,
+                                     point_t          b)
+{
+  box_t box = BOX_INIT;
+
+  box_extend(&box, a.x, a.y);
+  box_extend(&box, b.x, b.y);
+  box_grow(&box, 1);
+  wuss_window_invalidate(nv->window, &box);
+}
+
+/* Repaint node n with its ports, and every link into or out of it when
+ * links is set. */
+static void nodeview_invalidate_node(wuss_nodeview_t *nv,
+                                     nodegraph_node_t n,
+                                     int              links)
+{
+  const nodegraph_class_t *cls;
+  box_t                    box;
+  nodegraph_node_t         m, src;
+  int                      i;
+
+  if (nodegraph_class(nv->graph, n) == NULL)
+    return;
+
+  box = nodeview_node_box(nv, n);
+  box_grow(&box, NODEVIEW_PORT / 2 + 1); /* ports overhang the box */
+  wuss_window_invalidate(nv->window, &box);
+
+  if (!links)
+    return;
+
+  for (m = nodegraph_next(nv->graph, nodegraph_NONE); m != nodegraph_NONE;
+       m = nodegraph_next(nv->graph, m))
+  {
+    cls = nodegraph_class(nv->graph, m);
+    for (i = 0; i < cls->ninputs; i++)
+    {
+      src = nodegraph_source(nv->graph, m, i);
+      if (src != nodegraph_NONE && (src == n || m == n))
+        nodeview_invalidate_line(nv, nodeview_port(nv, src, -1),
+                                 nodeview_port(nv, m, i));
+    }
+  }
 }
 
 /* The colour of ports and links of port type, else fallback. */
@@ -349,11 +398,14 @@ static int nodeview_down(wuss_nodeview_t *nv,
     src = nodegraph_source(nv->graph, n, port);
     if (src == nodegraph_NONE)
       return 1;
+    nodeview_invalidate_line(nv, nodeview_port(nv, src, -1),
+                             nodeview_port(nv, n, port));
     (void) nodegraph_unlink(nv->graph, n, port);
     nodeview_changed(nv);
     nv->drag       = NODEVIEW_DRAG_LINK;
     nv->drag_node  = src;
     nv->drag_point = p;
+    nodeview_invalidate_line(nv, nodeview_port(nv, src, -1), p);
   }
   else
   {
@@ -370,30 +422,35 @@ static int nodeview_down(wuss_nodeview_t *nv,
     nv->drag_node  = n;
     nv->drag_point = POINT(p.x - x, p.y - y);
   }
-  nodeview_invalidate(nv);
   return 1;
 }
 
 static int nodeview_move(wuss_nodeview_t *nv, point_t p)
 {
+  point_t out;
+
   switch (nv->drag)
   {
   case NODEVIEW_DRAG_MOVE:
+    nodeview_invalidate_node(nv, nv->drag_node, 1);
     (void) nodegraph_set_pos(nv->graph, nv->drag_node,
                              CLAMP(p.x - nv->drag_point.x, 0,
                                    NODEVIEW_DOC_W - NODEVIEW_NODE_W),
                              CLAMP(p.y - nv->drag_point.y, 0,
                                    NODEVIEW_DOC_H - NODEVIEW_PITCH));
+    nodeview_invalidate_node(nv, nv->drag_node, 1);
     break;
 
   case NODEVIEW_DRAG_LINK:
+    out = nodeview_port(nv, nv->drag_node, -1);
+    nodeview_invalidate_line(nv, out, nv->drag_point);
     nv->drag_point = p;
+    nodeview_invalidate_line(nv, out, nv->drag_point);
     break;
 
   default:
     return 0;
   }
-  nodeview_invalidate(nv);
   return 1;
 }
 
@@ -407,14 +464,19 @@ static int nodeview_up(wuss_nodeview_t *nv, point_t p)
 
   if (nv->drag == NODEVIEW_DRAG_LINK)
   {
+    nodeview_invalidate_line(nv, nodeview_port(nv, nv->drag_node, -1),
+                             nv->drag_point);
     /* a refused link (wrong type, a cycle) is simply not made */
     n = nodeview_hit(nv, p, &port);
     if (n != nodegraph_NONE && port >= 0 &&
         nodegraph_link(nv->graph, nv->drag_node, n, port) == result_OK)
+    {
+      nodeview_invalidate_line(nv, nodeview_port(nv, nv->drag_node, -1),
+                               nodeview_port(nv, n, port));
       nodeview_changed(nv);
+    }
   }
   nv->drag = NODEVIEW_DRAG_NONE;
-  nodeview_invalidate(nv);
   return 1;
 }
 
@@ -519,8 +581,9 @@ void wuss_nodeview_select(wuss_nodeview_t *nv, nodegraph_node_t node)
   if (node == nv->selected)
     return;
 
+  nodeview_invalidate_node(nv, nv->selected, 0);
   nv->selected = node;
-  nodeview_invalidate(nv);
+  nodeview_invalidate_node(nv, node, 0);
 }
 
 void wuss_nodeview_set_type_colours(wuss_nodeview_t *nv,
