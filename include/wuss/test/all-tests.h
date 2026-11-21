@@ -48,6 +48,7 @@ extern testfn_t gridview_bench_test,
                 scaleview_test,
                 error_test,
                 colourpicker_test,
+                colourramp_test,
                 wuss_test;
 
 #endif /* WUSS_TEST_ALL_TESTS_H */

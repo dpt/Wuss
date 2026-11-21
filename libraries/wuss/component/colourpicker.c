@@ -823,6 +823,11 @@ result_t wuss_colourpicker_open(wuss_colourpicker_t *picker, colour_t colour)
   return wuss_set_focus(picker->wuss, win);
 }
 
+void wuss_colourpicker_close(wuss_colourpicker_t *picker)
+{
+  (void) wuss_dialogue_hide(picker->dialogue);
+}
+
 colour_t wuss_colourpicker_get_colour(const wuss_colourpicker_t *picker)
 {
   return picker->colour;

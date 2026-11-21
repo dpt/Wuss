@@ -136,6 +136,7 @@ if(WUSS_COMPONENTS)
     list(APPEND PUBLIC_HEADERS include/wuss/component/scaleview.h)
     list(APPEND PUBLIC_HEADERS include/wuss/component/error.h)
     list(APPEND PUBLIC_HEADERS include/wuss/component/colourpicker.h)
+    list(APPEND PUBLIC_HEADERS include/wuss/component/colourramp.h)
     list(APPEND PUBLIC_HEADERS include/wuss/gadget/colourset.h)
 endif()
 
@@ -332,6 +333,7 @@ set(WUSS_COMPONENT_SOURCES
     libraries/wuss/component/scaleview.c
     libraries/wuss/component/error.c
     libraries/wuss/component/colourpicker.c
+    libraries/wuss/component/colourramp.c
     libraries/wuss/gadget/colourset.c) # a gadget, but built on colourmenu
 
 set(WUSS_SOURCES ${WUSS_CORE_SOURCES})
@@ -434,6 +436,7 @@ if(BUILD_TESTS)
         libraries/wuss/component/test/scaleview-test.c
         libraries/wuss/component/test/error-test.c
         libraries/wuss/component/test/colourpicker-test.c
+        libraries/wuss/component/test/colourramp-test.c
         libraries/wuss/core/test/pointer-test.c
         libraries/wuss/core/test/pointer-bounds-test.c
         libraries/wuss/core/test/hourglass-test.c

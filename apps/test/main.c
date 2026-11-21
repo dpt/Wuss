@@ -73,6 +73,7 @@ static const test_t tests[] =
   { "wuss-scaleview", scaleview_test },
   { "wuss-error", error_test },
   { "wuss-colourpicker", colourpicker_test },
+  { "wuss-colourramp", colourramp_test },
 };
 
 static const int ntests = NELEMS(tests);

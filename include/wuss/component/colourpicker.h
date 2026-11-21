@@ -104,6 +104,14 @@ result_t wuss_colourpicker_open(wuss_colourpicker_t *picker,
                                 colour_t             colour);
 
 /**
+ * Hide the picker, reporting nothing. Use it when the thing being edited
+ * goes away.
+ *
+ * \param[in] picker Handle.
+ */
+void wuss_colourpicker_close(wuss_colourpicker_t *picker);
+
+/**
  * The colour currently picked, opaque.
  *
  * \param[in] picker Handle.
