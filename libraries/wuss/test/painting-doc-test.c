@@ -465,11 +465,11 @@ result_t paintingdoc_test(const char *resources)
   for (i = 0; i < 256; i++)
     ramp[i] = colour_mix_rgba(black(), red(), i, 255);
 
-  dirty = paintingdoc_gradient(doc, POINT(5, 5), POINT(5, 5), ramp);
+  dirty = paintingdoc_gradient(doc, POINT(5, 5), POINT(5, 5), ramp, 0);
   CHECK(box_is_empty(&dirty));
   CHECK(!paintingdoc_can_undo(doc));
 
-  dirty = paintingdoc_gradient(doc, POINT(5, 0), POINT(15, 0), ramp);
+  dirty = paintingdoc_gradient(doc, POINT(5, 0), POINT(15, 0), ramp, 0);
   CHECK(dirty.x0 == 0 && dirty.y0 == 0 && dirty.x1 == 20 && dirty.y1 == 20);
   CHECK(px(doc, 0, 7) == BLACK);
   CHECK(px(doc, 5, 19) == BLACK);

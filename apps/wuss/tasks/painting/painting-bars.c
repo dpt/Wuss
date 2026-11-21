@@ -71,6 +71,7 @@ painting_settings[painting_SETTING__COUNT] =
                                    NULL },
   [painting_SETTING_PERFECT]   = { "Pixel-perfect", 0, 0, NULL },
   [painting_SETTING_SNAP]      = { "Nice circles", 0, 0, NULL },
+  [painting_SETTING_RADIAL]    = { "Radial", 0, 0, NULL },
   [painting_SETTING_RAMP]      = { "Ramp", 0, 0, NULL },
   [painting_SETTING_SYMMETRY]  = { "Symmetry", 0, 0, NULL }
 };
@@ -78,6 +79,7 @@ painting_settings[painting_SETTING__COUNT] =
 /* whether the setting is an option: a tick box carrying its own label */
 #define IS_OPTION(s) ((s) == painting_SETTING_PERFECT || \
                       (s) == painting_SETTING_SNAP ||    \
+                      (s) == painting_SETTING_RADIAL ||  \
                       (s) == painting_SETTING_RAMP)
 
 /* the symmetry setting's buttons' images, by PAINTING_SYM_* */
@@ -117,7 +119,7 @@ static const unsigned int painting_tool_settings[painting_TOOL__COUNT] =
                                  SETTING(SYMMETRY),
   [painting_TOOL_PATH_FILL]    = SETTING(STABILISE) | SETTING(SYMMETRY),
   [painting_TOOL_FILL]         = SETTING(SYMMETRY),
-  [painting_TOOL_GRADIENT]     = SETTING(RAMP),
+  [painting_TOOL_GRADIENT]     = SETTING(RADIAL) | SETTING(RAMP),
   [painting_TOOL_SPRAY]        = SETTING(SIZE) | SETTING(DENSITY) |
                                  SETTING(RATE) | SETTING(STABILISE) |
                                  SETTING(SYMMETRY),
@@ -244,6 +246,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   pt->nozzle_icon    = NULL;
   pt->perfect_icon   = NULL;
   pt->snap_icon      = NULL;
+  pt->radial_icon    = NULL;
   pt->ramp_icon      = NULL;
   pt->ramp_edit_icon = NULL;
   pt->pot_icons[0]   = NULL;
@@ -405,6 +408,11 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     {
       pt->snap_icon = icons[at[s]];
       wuss_icon_set_selected(pt->sizebar, pt->snap_icon, pt->snap);
+    }
+    else if (s == painting_SETTING_RADIAL)
+    {
+      pt->radial_icon = icons[at[s]];
+      wuss_icon_set_selected(pt->sizebar, pt->radial_icon, pt->radial);
     }
     else if (s == painting_SETTING_RAMP)
     {
@@ -880,6 +888,11 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
   if (icon != NULL && icon == pt->snap_icon)
   {
     pt->snap = wuss_icon_get_selected(icon);
+    return result_OK;
+  }
+  if (icon != NULL && icon == pt->radial_icon)
+  {
+    pt->radial = wuss_icon_get_selected(icon);
     return result_OK;
   }
   if (icon != NULL && icon == pt->ramp_icon)

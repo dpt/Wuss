@@ -714,6 +714,7 @@ box_t painting_band_commit(painting_task_t *pt)
   point_t  a, b;
   colour_t ramp[256];
   int      i;
+  colour_t c;
 
   painting_band_ends(pt, &a, &b);
 
@@ -727,9 +728,15 @@ box_t painting_band_commit(painting_task_t *pt)
       for (i = 0; i < 256; i++)
         ramp[i] = colour_mix_rgba(pt->fg, pt->bg, i, 255);
 
-    return pt->held == wuss_BUTTON_ADJUST ?
-           paintingdoc_gradient(pt->doc, b, a, ramp) :
-           paintingdoc_gradient(pt->doc, a, b, ramp);
+    if (pt->held == wuss_BUTTON_ADJUST)
+      for (i = 0; i < 128; i++)
+      {
+        c             = ramp[i];
+        ramp[i]       = ramp[255 - i];
+        ramp[255 - i] = c;
+      }
+
+    return paintingdoc_gradient(pt->doc, a, b, ramp, pt->radial);
   }
 
   if (pt->tool == painting_TOOL_LINE &&
