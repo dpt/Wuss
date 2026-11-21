@@ -81,6 +81,11 @@ makes an instance of its own.
   Clear selection, Fill, Clear, Undo and Redo when they do not apply. It
   updates them while it stays open. With nothing selected, `F` picks the
   Fill tool instead.
+- Menu > Channels has Red, Green, Blue and Alpha, all ticked to begin with.
+  Untick a channel to protect it: the drawing tools, Fill and Clear then
+  leave that channel as it was. For example, tick only Alpha and paint with
+  the eraser to cut a hole without changing the colours under it. Moves,
+  pastes and transforms change every channel.
 - Line and rect show a rubber band while the button is down. They draw into
   the canvas when you release the button.
 - Shift squares a rect or ellipse. Ctrl draws it out from its centre. Some

@@ -106,6 +106,7 @@ enum
   PAINTING_MENU_EDIT,      /* submenu: PAINTING_EDIT_* */
   PAINTING_MENU_VIEW,      /* submenu: PAINTING_VIEW_* */
   PAINTING_MENU_SELECTION, /* submenu: PAINTING_SEL_* */
+  PAINTING_MENU_CHANNELS,  /* submenu: PAINTING_CHAN_* */
   PAINTING_MENU_TRANSFORM, /* submenu: PAINTING_XFORM_* */
   PAINTING_MENU_PALETTE,   /* submenu: PAINTING_PAL_* */
   PAINTING_MENU__COUNT
@@ -123,6 +124,17 @@ enum
   PAINTING_VIEW_TILED,     /* ticked while PAINTING_SYM_TILED is on */
   PAINTING_VIEW_DISPLAY,   /* submenu: dithermenu_t's Display */
   PAINTING_VIEW__COUNT
+};
+
+/* the Channels submenu's rows, each ticked while drawing may change it; also
+ * the bits of channels */
+enum
+{
+  PAINTING_CHAN_RED,
+  PAINTING_CHAN_GREEN,
+  PAINTING_CHAN_BLUE,
+  PAINTING_CHAN_ALPHA,
+  PAINTING_CHAN__COUNT
 };
 
 /* the symmetry's bits, each set in symmetry by 1 << this. the mirrors are
@@ -293,6 +305,10 @@ typedef struct painting_task
   wuss_menu_t        edit_menu;
   wuss_menu_item_t   sel_items[PAINTING_SEL__COUNT];
   wuss_menu_t        sel_menu;
+  wuss_menu_item_t   chan_items[PAINTING_CHAN__COUNT];
+  wuss_menu_t        chan_menu;
+  unsigned int       channels;  /* bit 1 << PAINTING_CHAN_* set while drawing
+                                 * may change that channel */
   wuss_menu_item_t   xform_items[PAINTING_XFORM__COUNT];
   wuss_menu_t        xform_menu;
   wuss_menu_item_t   scale_items[PAINTING_SCALE__COUNT];

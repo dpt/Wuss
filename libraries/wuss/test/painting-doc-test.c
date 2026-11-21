@@ -987,6 +987,28 @@ result_t paintingdoc_test(const char *resources)
   CHECK(px(doc, 0, 0) == RED && px(doc, 2, 0) == WHITE);
   paintingdoc_destroy(doc);
 
+  printf("test: drawing changes only the editable channels, with or without "
+         "a selection, and undo puts them back\n");
+
+  CHECK(paintingdoc_create(SIZE2D(3, 1), &doc) == result_OK);
+  paintingdoc_set_channels(doc, 0x0000FF00u); /* green alone */
+  CHECK(paintingdoc_checkpoint(doc) == result_OK);
+  paintingdoc_stroke(doc, POINT(0, 0), POINT(2, 0), 1, black());
+  CHECK(px(doc, 0, 0) == 0xFFFF00FFu && px(doc, 2, 0) == 0xFFFF00FFu);
+
+  paintingdoc_set_channels(doc, 0xFF000000u); /* alpha alone */
+  CHECK(paintingdoc_select_rect(doc, (box_t) { 0, 0, 1, 1 },
+                                paintingdoc_SELOP_REPLACE) == result_OK);
+  CHECK(paintingdoc_checkpoint(doc) == result_OK);
+  paintingdoc_stroke(doc, POINT(0, 0), POINT(2, 0), 1, clear());
+  CHECK(px(doc, 0, 0) == 0x00FF00FFu && px(doc, 1, 0) == 0xFFFF00FFu);
+
+  paintingdoc_undo(doc);
+  CHECK(px(doc, 0, 0) == 0xFFFF00FFu);
+  paintingdoc_undo(doc);
+  CHECK(px(doc, 0, 0) == WHITE);
+  paintingdoc_destroy(doc);
+
   printf("paintingdoc: all tests passed\n");
 
   return result_TEST_PASSED;

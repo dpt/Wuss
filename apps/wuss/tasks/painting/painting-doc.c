@@ -70,6 +70,9 @@ struct paintingdoc
   int       edited;
   /* paintingdoc_hold: 0 not held, 1 held, 2 held with its checkpoint taken */
   int       hold;
+  /* paintingdoc_set_channels: the pixel bits drawing may change. while not ~0
+   * pre is kept, as for a selection, to put the others back */
+  uint32_t  channels;
 };
 
 /* ----------------------------------------------------------------------- */
@@ -168,6 +171,7 @@ result_t paintingdoc_create_filled(size2d_t        size,
   d->layers[0].locked  = 0;
   d->nlayers           = 1;
   d->stale             = (box_t) BOX_INIT;
+  d->channels          = 0xFFFFFFFFu;
   layer_sync(d);
 
   *doc = d;
@@ -506,19 +510,47 @@ const box_t *paintingdoc_selection_outline(const paintingdoc_t *doc, int *n)
 }
 
 /* put back, from the last checkpoint, the pixels of dirty that lie outside the
- * selection. every drawing operation ends here, so it also marks doc edited */
+ * selection and the channels not being edited. every drawing operation ends
+ * here, so it also marks doc edited */
 static void sel_clip(paintingdoc_t *doc, box_t dirty)
 {
-  bitmap_t pre;
+  bitmap_t  pre;
+  box_t     canvas;
+  uint32_t  keep;
+  int       x, y;
+  uint32_t *now;
+  uint32_t *was;
 
   touch(doc, dirty);
 
-  if (doc->sel == NULL || doc->pre == NULL)
+  if (doc->pre == NULL)
     return;
 
   pre      = doc->bm;
   pre.base = doc->pre;
-  (void) bitmap_restore_outside_region(&doc->bm, &pre, doc->sel, &dirty);
+  if (doc->sel != NULL)
+    (void) bitmap_restore_outside_region(&doc->bm, &pre, doc->sel, &dirty);
+
+  if (doc->channels == 0xFFFFFFFFu)
+    return;
+
+  canvas = canvas_box(doc);
+  if (box_intersection(&dirty, &canvas, &dirty))
+    return; /* nothing on the canvas */
+
+  keep = ~doc->channels;
+  for (y = dirty.y0; y < dirty.y1; y++)
+  {
+    now = row_of(&doc->bm, y);
+    was = row_of(&pre, y);
+    for (x = dirty.x0; x < dirty.x1; x++)
+      now[x] = (now[x] & doc->channels) | (was[x] & keep);
+  }
+}
+
+void paintingdoc_set_channels(paintingdoc_t *doc, uint32_t mask)
+{
+  doc->channels = mask;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -659,14 +691,14 @@ static result_t checkpoint(paintingdoc_t *doc, int layer)
   /* pre is about to move on, so a lift or float must end on it */
   lift_end(doc);
 
-  if (doc->sel != NULL)
+  if (doc->sel != NULL || doc->channels != 0xFFFFFFFFu)
   {
     if (doc->pre == NULL)
       doc->pre = malloc(canvas_bytes(doc));
     if (doc->pre != NULL)
       memcpy(doc->pre, doc->bm.base, canvas_bytes(doc));
     else
-      logf_warning("painting: no memory to clip drawing to the selection");
+      logf_warning("painting: no memory to clip drawing");
   }
 
   rc = steps_push(doc, doc->undo, &doc->nundo, layer);

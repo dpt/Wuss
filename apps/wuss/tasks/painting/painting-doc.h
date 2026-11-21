@@ -3,6 +3,8 @@
 #ifndef TASKS_PAINTING_DOC_H
 #define TASKS_PAINTING_DOC_H
 
+#include <stdint.h>
+
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "framebuf/colour.h"
@@ -122,6 +124,12 @@ result_t paintingdoc_checkpoint(paintingdoc_t *doc);
 /* while held, of the operations that take their own checkpoint only the first
  * does, so several draw as one undo step: symmetry and tiling's copies */
 void paintingdoc_hold(paintingdoc_t *doc, int hold);
+
+/* limit the drawing operations to the pixel bits in mask, a bgra8888 pixel
+ * value (0xAARRGGBB) with each editable channel's bits set: the others keep
+ * their values as of the last checkpoint. ~0 edits every channel, the
+ * default. moves, pastes and transforms ignore it */
+void paintingdoc_set_channels(paintingdoc_t *doc, uint32_t mask);
 
 /* draw a stroke, rect or ellipse as paintingdoc_stroke, paintingdoc_rect and
  * paintingdoc_ellipse do, but onto any screen, for a rubber-band preview over

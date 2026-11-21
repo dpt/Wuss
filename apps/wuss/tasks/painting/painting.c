@@ -190,6 +190,16 @@ static const char *const painting_view_names[PAINTING_VIEW_GRID] =
   "Toolbox", "Size bar", "Option bar", "Layers bar"
 };
 
+/* the Channels submenu's rows and each one's bits in a bgra8888 pixel */
+static const char *const painting_chan_names[PAINTING_CHAN__COUNT] =
+{
+  "Red", "Green", "Blue", "Alpha"
+};
+static const uint32_t painting_chan_bits[PAINTING_CHAN__COUNT] =
+{
+  0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0xFF000000u
+};
+
 /* the Scale submenu's rows, as a percentage */
 static const char *const painting_scale_names[PAINTING_SCALE__COUNT] =
 {
@@ -241,6 +251,7 @@ static result_t painting_build(painting_task_t            *task,
   task->perfect   = 1;
   task->dithering = screen_DITHER_NEAREST; /* painted colours stay exact */
   task->zoom      = 1;
+  task->channels  = (1u << PAINTING_CHAN__COUNT) - 1;
 
   /* the palette starts as a copy of the desktop's, then is the document's */
   task->swatches.columns = OB_SWATCHES;
@@ -416,6 +427,14 @@ static result_t painting_build(painting_task_t            *task,
                   NELEMS(task->sel_items));
   WUSS_MENU_ITEM_MENU(task->menu_items, PAINTING_MENU_SELECTION, "Selection",
                       wuss_MENU_ITEM_NONE, &task->sel_menu);
+
+  for (i = 0; i < PAINTING_CHAN__COUNT; i++)
+    WUSS_MENU_ITEM(task->chan_items, i, painting_chan_names[i],
+                   wuss_MENU_ITEM_TICKED);
+  WUSS_MENU_TITLE(task->chan_menu, "Channels", task->chan_items,
+                  NELEMS(task->chan_items));
+  WUSS_MENU_ITEM_MENU(task->menu_items, PAINTING_MENU_CHANNELS, "Channels",
+                      wuss_MENU_ITEM_NONE, &task->chan_menu);
 
   rc = paintingnew_create(&task->resize, task->base.wuss, "Canvas size",
                           "Resize", painting_resize_accept, task);
@@ -1180,6 +1199,23 @@ static result_t painting_set_zoom(painting_task_t *pt, int zoom)
   return painting_fit(pt);
 }
 
+/* toggle a Channels menu row: whether drawing may change that channel */
+static void painting_toggle_channel(painting_task_t *pt, int row)
+{
+  uint32_t mask;
+  int      i;
+
+  pt->channels ^= 1u << row;
+  wuss_menu_tick_item_live(pt->base.menu_handle, &pt->chan_menu, row,
+                           (pt->channels >> row) & 1);
+
+  mask = 0;
+  for (i = 0; i < PAINTING_CHAN__COUNT; i++)
+    if (pt->channels & (1u << i))
+      mask |= painting_chan_bits[i];
+  paintingdoc_set_channels(pt->doc, mask);
+}
+
 /* Toggle the View menu's Tiled row. Tiling changes the stage, so as for a
  * zoom a stroke in progress is abandoned. */
 static result_t painting_toggle_tiled(painting_task_t *pt)
@@ -1680,6 +1716,11 @@ static result_t painting_handle(wuss_window_t      *window,
     }
     if (event->data.menu_select.menu == &pt->sel_menu)
       return painting_selection_op(pt, event->data.menu_select.index);
+    if (event->data.menu_select.menu == &pt->chan_menu)
+    {
+      painting_toggle_channel(pt, event->data.menu_select.index);
+      return result_OK;
+    }
     if (event->data.menu_select.menu == &pt->xform_menu)
       return painting_transform(pt, event->data.menu_select.index);
     if (event->data.menu_select.menu == &pt->pal_menu)
