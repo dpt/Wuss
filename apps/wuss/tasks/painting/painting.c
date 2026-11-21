@@ -1812,10 +1812,13 @@ static result_t painting_handle(wuss_window_t      *window,
     /* the picker is on a task of its own, so would outlive the canvas */
     wuss_colourpicker_destroy(pt->picker);
     pt->picker      = NULL;
+    wuss_colourramp_destroy(pt->ramp_editor);
+    pt->ramp_editor = NULL;
     return result_OK;
 
   case wuss_EVENT_QUIT:
     wuss_colourpicker_destroy(pt->picker);
+    wuss_colourramp_destroy(pt->ramp_editor);
     wuss_scaleview_destroy(pt->scaleview);
     paintingnew_destroy(pt->resize);
     wuss_saveas_destroy(pt->pal_saveas);

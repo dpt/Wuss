@@ -71,12 +71,14 @@ painting_settings[painting_SETTING__COUNT] =
                                    NULL },
   [painting_SETTING_PERFECT]   = { "Pixel-perfect", 0, 0, NULL },
   [painting_SETTING_SNAP]      = { "Nice circles", 0, 0, NULL },
+  [painting_SETTING_RAMP]      = { "Ramp", 0, 0, NULL },
   [painting_SETTING_SYMMETRY]  = { "Symmetry", 0, 0, NULL }
 };
 
 /* whether the setting is an option: a tick box carrying its own label */
 #define IS_OPTION(s) ((s) == painting_SETTING_PERFECT || \
-                      (s) == painting_SETTING_SNAP)
+                      (s) == painting_SETTING_SNAP ||    \
+                      (s) == painting_SETTING_RAMP)
 
 /* the symmetry setting's buttons' images, by PAINTING_SYM_* */
 static const char *const painting_sym_names[PAINTING_SYM_TILED] =
@@ -115,6 +117,7 @@ static const unsigned int painting_tool_settings[painting_TOOL__COUNT] =
                                  SETTING(SYMMETRY),
   [painting_TOOL_PATH_FILL]    = SETTING(STABILISE) | SETTING(SYMMETRY),
   [painting_TOOL_FILL]         = SETTING(SYMMETRY),
+  [painting_TOOL_GRADIENT]     = SETTING(RAMP),
   [painting_TOOL_SPRAY]        = SETTING(SIZE) | SETTING(DENSITY) |
                                  SETTING(RATE) | SETTING(STABILISE) |
                                  SETTING(SYMMETRY),
@@ -241,6 +244,8 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   pt->nozzle_icon    = NULL;
   pt->perfect_icon   = NULL;
   pt->snap_icon      = NULL;
+  pt->ramp_icon      = NULL;
+  pt->ramp_edit_icon = NULL;
   pt->pot_icons[0]   = NULL;
   for (i = 0; i < PAINTING_SYM_TILED; i++)
     pt->sym_icons[i] = NULL;
@@ -265,7 +270,20 @@ static result_t painting_sizebar_build(painting_task_t *pt)
       wuss_icon_spec_option(&specs[n++],
                             (box_t) BOX_POS_SIZE(x, SB_MARGIN, w, line_h),
                             label);
-      x += w + SB_SETTING_GAP;
+      x += w;
+
+      /* the ramp's option has its edit button beside it */
+      if (s == painting_SETTING_RAMP)
+      {
+        w = task_button_width(pt->base.wuss, "Edit",
+                              wuss_STD_SECONDARY_BUTTON_BORDER);
+        wuss_icon_spec_action(&specs[n++],
+                              (box_t) BOX_POS_SIZE(x + SB_LABEL_GAP, y,
+                                                   w, row_h),
+                              "Edit", 0);
+        x += SB_LABEL_GAP + w;
+      }
+      x += SB_SETTING_GAP;
       continue;
     }
 
@@ -387,6 +405,12 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     {
       pt->snap_icon = icons[at[s]];
       wuss_icon_set_selected(pt->sizebar, pt->snap_icon, pt->snap);
+    }
+    else if (s == painting_SETTING_RAMP)
+    {
+      pt->ramp_icon      = icons[at[s]];
+      pt->ramp_edit_icon = icons[at[s] + 1];
+      wuss_icon_set_selected(pt->sizebar, pt->ramp_icon, pt->use_ramp);
     }
     else if (s == painting_SETTING_SYMMETRY)
     {
@@ -543,6 +567,53 @@ static result_t painting_pick_chip(painting_task_t *pt, colour_t *colour)
   pt->picking = colour;
 
   return wuss_colourpicker_open(pt->picker, *colour);
+}
+
+/* start the gradient's ramp from fg to bg, if it has never been wanted */
+static void painting_ramp_seed(painting_task_t *pt)
+{
+  if (pt->nramp > 0)
+    return;
+
+  pt->ramp[0].pos    = 0;
+  pt->ramp[0].colour = pt->fg;
+  pt->ramp[1].pos    = 255;
+  pt->ramp[1].colour = pt->bg;
+  pt->nramp          = 2;
+}
+
+/* wuss_colourramp_changed_fn_t: the gradient takes the edited ramp */
+static void painting_ramp_changed(const colour_stop_t *stops,
+                                  int                  nstops,
+                                  void                *opaque)
+{
+  painting_task_t *pt;
+
+  pt = opaque;
+
+  memcpy(pt->ramp, stops, (size_t) nstops * sizeof(*stops));
+  pt->nramp = nstops;
+}
+
+/* open the ramp editor on the gradient's ramp, and switch the ramp on */
+static result_t painting_ramp_edit(painting_task_t *pt)
+{
+  result_t rc;
+
+  if (pt->ramp_editor == NULL)
+  {
+    rc = wuss_colourramp_create(&pt->ramp_editor, pt->base.wuss, NULL,
+                                painting_ramp_changed, pt);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  painting_ramp_seed(pt);
+  pt->use_ramp = 1;
+  if (pt->ramp_icon != NULL)
+    wuss_icon_set_selected(pt->sizebar, pt->ramp_icon, 1);
+
+  return wuss_colourramp_open(pt->ramp_editor, pt->ramp, pt->nramp);
 }
 
 /* ADJUST on the foreground or background chip opens the colour picker on
@@ -811,6 +882,14 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
     pt->snap = wuss_icon_get_selected(icon);
     return result_OK;
   }
+  if (icon != NULL && icon == pt->ramp_icon)
+  {
+    painting_ramp_seed(pt);
+    pt->use_ramp = wuss_icon_get_selected(icon);
+    return result_OK;
+  }
+  if (icon != NULL && icon == pt->ramp_edit_icon)
+    return painting_ramp_edit(pt);
 
   /* a click has latched the mirror button on, so flip the mirror and match
    * the button to it */

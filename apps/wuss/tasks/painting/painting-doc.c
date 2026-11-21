@@ -1339,11 +1339,10 @@ result_t paintingdoc_select_similar(paintingdoc_t      *doc,
   return sel_adopt(doc, sel, op);
 }
 
-box_t paintingdoc_gradient(paintingdoc_t *doc,
-                           point_t        a,
-                           point_t        b,
-                           colour_t       c0,
-                           colour_t       c1)
+box_t paintingdoc_gradient(paintingdoc_t  *doc,
+                           point_t         a,
+                           point_t         b,
+                           const colour_t *ramp)
 {
   box_t dirty = BOX_INIT;
 
@@ -1354,7 +1353,7 @@ box_t paintingdoc_gradient(paintingdoc_t *doc,
 
   checkpoint_or_warn(doc);
 
-  screen_fill_linear_gradient(&doc->scr, &dirty, a, b, c0, c1);
+  screen_fill_linear_gradient_ramp(&doc->scr, &dirty, a, b, ramp);
 
   sel_clip(doc, dirty);
   return dirty;

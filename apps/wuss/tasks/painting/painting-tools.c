@@ -711,16 +711,26 @@ static box_t painting_band_copy(painting_task_t *pt,
 /* draw the finished rubber band into the canvas */
 box_t painting_band_commit(painting_task_t *pt)
 {
-  point_t a, b;
+  point_t  a, b;
+  colour_t ramp[256];
+  int      i;
 
   painting_band_ends(pt, &a, &b);
 
-  /* SELECT runs from fg to bg, ADJUST the other way. it fills the whole
-   * selection, so has no copies */
+  /* SELECT runs from fg to bg, or along the ramp, ADJUST the other way. it
+   * fills the whole selection, so has no copies */
   if (pt->tool == painting_TOOL_GRADIENT)
+  {
+    if (pt->use_ramp)
+      colour_ramp(pt->ramp, pt->nramp, ramp, 256);
+    else
+      for (i = 0; i < 256; i++)
+        ramp[i] = colour_mix_rgba(pt->fg, pt->bg, i, 255);
+
     return pt->held == wuss_BUTTON_ADJUST ?
-           paintingdoc_gradient(pt->doc, a, b, pt->bg, pt->fg) :
-           paintingdoc_gradient(pt->doc, a, b, pt->fg, pt->bg);
+           paintingdoc_gradient(pt->doc, b, a, ramp) :
+           paintingdoc_gradient(pt->doc, a, b, ramp);
+  }
 
   if (pt->tool == painting_TOOL_LINE &&
       paintingdoc_checkpoint(pt->doc) != result_OK)

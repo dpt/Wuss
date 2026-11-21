@@ -13,6 +13,7 @@
 #include "wuss/icon-spec.h"
 #include "wuss/menu.h"
 #include "wuss/component/colourpicker.h"
+#include "wuss/component/colourramp.h"
 #include "wuss/component/saveas.h"
 #include "wuss/component/scaleview.h"
 #include "wuss/gadget/swatches.h"
@@ -54,6 +55,8 @@ typedef enum painting_setting
                                * option */
   painting_SETTING_SNAP,      /* the ellipses' snap to nice circle sizes, an
                                * option */
+  painting_SETTING_RAMP,      /* the gradient's ramp switch, an option, then
+                               * a button to edit the ramp */
   painting_SETTING_SYMMETRY,  /* a label, then an option per mirror */
   painting_SETTING__COUNT
 }
@@ -279,6 +282,9 @@ typedef struct painting_task
                                     * shown */
   wuss_icon_t       *snap_icon; /* the nice-circle option, or NULL if not
                                  * shown */
+  wuss_icon_t       *ramp_icon; /* the ramp option, or NULL if not shown */
+  wuss_icon_t       *ramp_edit_icon; /* the ramp's edit button, or NULL if
+                                      * not shown */
   wuss_icon_t       *sym_icons[PAINTING_SYM_TILED]; /* the mirror options by
                                  * PAINTING_SYM_*, or NULL if not shown */
   wuss_icon_t       *pot_icons[PAINTING_POT_LEVELS]; /* the pot gauge's
@@ -332,6 +338,13 @@ typedef struct painting_task
                                  * the swatch Edit and Remove act on */
   wuss_colourpicker_t *picker;  /* edits a chip; made on first use, else NULL */
   colour_t          *picking;   /* &fg or &bg: the chip the picker edits */
+  int                use_ramp;  /* non-zero: the gradient runs along ramp,
+                                 * not from fg to bg */
+  colour_stop_t      ramp[WUSS_COLOURRAMP_MAX_STOPS]; /* the gradient's ramp;
+                                 * fg to bg until edited */
+  int                nramp;     /* 0 until the ramp is first wanted */
+  wuss_colourramp_t *ramp_editor; /* edits ramp; made on first use, else
+                                   * NULL */
 }
 painting_task_t;
 

@@ -75,6 +75,7 @@ result_t paintingdoc_test(const char *resources)
   paintingdoc_wobble_t wobble;
   int                  lo, hi;
   colour_t             leave;
+  colour_t             ramp[256];
 
   printf("test: create makes a white bgra8888 canvas; a bad size is "
          "rejected\n");
@@ -458,14 +459,17 @@ result_t paintingdoc_test(const char *resources)
   CHECK(px(doc, 5, 5) == WHITE);
   CHECK(!paintingdoc_can_undo(doc));
 
-  printf("test: gradient runs from c0 to c1 across the canvas, clamps beyond "
-         "its ends, and a click does nothing\n");
+  printf("test: gradient runs along its ramp across the canvas, clamps "
+         "beyond its ends, and a click does nothing\n");
 
-  dirty = paintingdoc_gradient(doc, POINT(5, 5), POINT(5, 5), black(), red());
+  for (i = 0; i < 256; i++)
+    ramp[i] = colour_mix_rgba(black(), red(), i, 255);
+
+  dirty = paintingdoc_gradient(doc, POINT(5, 5), POINT(5, 5), ramp);
   CHECK(box_is_empty(&dirty));
   CHECK(!paintingdoc_can_undo(doc));
 
-  dirty = paintingdoc_gradient(doc, POINT(5, 0), POINT(15, 0), black(), red());
+  dirty = paintingdoc_gradient(doc, POINT(5, 0), POINT(15, 0), ramp);
   CHECK(dirty.x0 == 0 && dirty.y0 == 0 && dirty.x1 == 20 && dirty.y1 == 20);
   CHECK(px(doc, 0, 7) == BLACK);
   CHECK(px(doc, 5, 19) == BLACK);
