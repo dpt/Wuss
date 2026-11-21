@@ -1711,8 +1711,8 @@ static result_t painting_handle(wuss_window_t      *window,
   {
     result_t rc;
 
-    if (pt->shape_set != NULL)
-      (void) wuss_stringset_handle_event(pt->shape_set, event, &rc);
+    if (pt->sizebar_set != NULL)
+      (void) wuss_stringset_handle_event(pt->sizebar_set, event, &rc);
     return result_OK;
   }
 
@@ -1720,8 +1720,8 @@ static result_t painting_handle(wuss_window_t      *window,
   {
     result_t rc;
 
-    if (pt->shape_set != NULL &&
-        wuss_stringset_handle_event(pt->shape_set, event, &rc))
+    if (pt->sizebar_set != NULL &&
+        wuss_stringset_handle_event(pt->sizebar_set, event, &rc))
       return rc;
   }
     if (event->data.menu_select.menu == &pt->edit_menu)
@@ -1839,8 +1839,8 @@ static result_t painting_handle(wuss_window_t      *window,
     pt->picker      = NULL;
     wuss_colourramp_destroy(pt->ramp_editor);
     pt->ramp_editor = NULL;
-    wuss_stringset_destroy(pt->shape_set);
-    pt->shape_set   = NULL;
+    wuss_stringset_destroy(pt->sizebar_set);
+    pt->sizebar_set = NULL;
     toneedit_destroy(pt->tone_editor);
     pt->tone_editor = NULL;
     return result_OK;
@@ -1848,7 +1848,7 @@ static result_t painting_handle(wuss_window_t      *window,
   case wuss_EVENT_QUIT:
     wuss_colourpicker_destroy(pt->picker);
     wuss_colourramp_destroy(pt->ramp_editor);
-    wuss_stringset_destroy(pt->shape_set);
+    wuss_stringset_destroy(pt->sizebar_set);
     toneedit_destroy(pt->tone_editor);
     tonemap_destroy(pt->tone);
     wuss_scaleview_destroy(pt->scaleview);

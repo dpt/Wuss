@@ -49,7 +49,7 @@ const char *const painting_nozzle_names[paintingdoc_NOZZLE__COUNT] =
 };
 
 /* the size bar's settings: the label, then for a slider its range and its
- * readout's format (NULL for "%d"). The nozzle is a button instead */
+ * readout's format (NULL for "%d") */
 static const struct
 {
   const char *label;
@@ -102,13 +102,25 @@ static result_t painting_shape_changed(wuss_stringset_t *stringset,
   return result_OK;
 }
 
+/* wuss_stringset_changed_fn_t for the paintbrush's nozzle */
+static result_t painting_nozzle_changed(wuss_stringset_t *stringset,
+                                        int               index,
+                                        void             *opaque)
+{
+  NOT_USED(stringset);
+
+  ((painting_task_t *) opaque)->nozzle = (paintingdoc_nozzle_t) index;
+  return result_OK;
+}
+
 /* the symmetry setting's buttons' images, by PAINTING_SYM_* */
 static const char *const painting_sym_names[PAINTING_SYM_TILED] =
 {
   "mirror-h", "mirror-v"
 };
 
-/* whether the setting is a slider, rather than a button or options */
+/* whether the setting is a slider, rather than a string set, buttons or
+ * options */
 #define IS_SLIDER(s) ((s) != painting_SETTING_NOZZLE && !IS_OPTION(s) && \
                       (s) != painting_SETTING_SHAPE &&                   \
                       (s) != painting_SETTING_SYMMETRY)
@@ -250,29 +262,24 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   int              row_h;
   int              line_h;
   int              y;
-  int              nozzle_w;
   int              pot_at;
-  int              shape;
-  box_t            shape_box;
+  int              set;
+  box_t            set_box;
   int              level;
   wuss_icon_t     *icons[PAINTING_SIZEBAR_ICONS];
 
-  row_h    = SB_ROW_H(pt->base.wuss);
-  line_h   = SB_LINE_H(pt->base.wuss);
-  y        = SB_MARGIN + (line_h - row_h) / 2; /* centred in the line */
-  /* the nozzle button fits its widest name */
-  nozzle_w = task_button_width(pt->base.wuss, "Backslash",
-                               wuss_STD_SECONDARY_BUTTON_BORDER);
+  row_h  = SB_ROW_H(pt->base.wuss);
+  line_h = SB_LINE_H(pt->base.wuss);
+  y      = SB_MARGIN + (line_h - row_h) / 2; /* centred in the line */
 
   for (i = 0; i < pt->nsizebar_icons; i++)
     wuss_icon_delete(pt->sizebar, pt->sizebar_icons[i]);
   pt->nsizebar_icons = 0;
-  pt->nozzle_icon    = NULL;
   pt->perfect_icon   = NULL;
   pt->snap_icon      = NULL;
   pt->reflect_icon   = NULL;
-  wuss_stringset_delete(pt->shape_set);
-  pt->shape_set      = NULL;
+  wuss_stringset_delete(pt->sizebar_set);
+  pt->sizebar_set    = NULL;
   pt->ramp_icon      = NULL;
   pt->ramp_edit_icon = NULL;
   pt->tone_icon      = NULL;
@@ -286,7 +293,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   x      = SB_MARGIN;
   n      = 0;
   pot_at = -1;
-  shape  = 0;
+  set    = -1;
 
   for (s = 0; s < painting_SETTING__COUNT; s++)
   {
@@ -330,21 +337,17 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     x += w + SB_LABEL_GAP;
 
     at[s] = n;
-    if (s == painting_SETTING_NOZZLE)
+    if (s == painting_SETTING_NOZZLE || s == painting_SETTING_SHAPE)
     {
-      control = (box_t) BOX_POS_SIZE(x, y, nozzle_w, row_h);
-      wuss_icon_spec_action(&specs[n++], control,
-                            painting_nozzle_names[pt->nozzle], 0);
-      x += nozzle_w;
-    }
-    else if (s == painting_SETTING_SHAPE)
-    {
-      /* a string set, made once the other icons are */
-      w         = task_button_width(pt->base.wuss, "Square",
-                                    wuss_STD_SECONDARY_BUTTON_BORDER) +
-                  2 * wuss_STD_GAP + wuss_STD_GLYPH_SIZE;
-      shape_box = (box_t) BOX_POS_SIZE(x, y, w, row_h);
-      shape     = 1;
+      /* a string set fitting its widest name, made once the other icons
+       * are. ponytail: one per size bar, as no tool shows both */
+      w       = task_button_width(pt->base.wuss,
+                                  s == painting_SETTING_NOZZLE ? "Backslash" :
+                                  "Square",
+                                  wuss_STD_SECONDARY_BUTTON_BORDER) +
+                2 * wuss_STD_GAP + wuss_STD_GLYPH_SIZE;
+      set_box = (box_t) BOX_POS_SIZE(x, y, w, row_h);
+      set     = s;
       x += w;
     }
     else if (s == painting_SETTING_SYMMETRY)
@@ -422,14 +425,25 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     pt->sizebar_icons[i] = icons[i];
   pt->nsizebar_icons = n;
 
-  if (shape)
+  if (set == painting_SETTING_NOZZLE)
   {
-    rc = wuss_stringset_create(&pt->shape_set, pt->sizebar, shape_box,
+    rc = wuss_stringset_create(&pt->sizebar_set, pt->sizebar, set_box,
+                               "Nozzle", -1, painting_nozzle_names,
+                               paintingdoc_NOZZLE__COUNT,
+                               painting_nozzle_changed, pt);
+    if (rc == result_OK)
+      rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->nozzle);
+    if (rc != result_OK)
+      return rc;
+  }
+  else if (set == painting_SETTING_SHAPE)
+  {
+    rc = wuss_stringset_create(&pt->sizebar_set, pt->sizebar, set_box,
                                "Shape", -1, painting_gradient_names,
                                screen_GRADIENT__COUNT, painting_shape_changed,
                                pt);
     if (rc == result_OK)
-      rc = wuss_stringset_set_index(pt->shape_set, (int) pt->gradient);
+      rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->gradient);
     if (rc != result_OK)
       return rc;
   }
@@ -446,11 +460,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     if ((settings & (1u << s)) == 0)
       continue;
 
-    if (s == painting_SETTING_NOZZLE)
-    {
-      pt->nozzle_icon = icons[at[s]];
-    }
-    else if (s == painting_SETTING_PERFECT)
+    if (s == painting_SETTING_PERFECT)
     {
       pt->perfect_icon = icons[at[s]];
       wuss_icon_set_selected(pt->sizebar, pt->perfect_icon, pt->perfect);
@@ -910,16 +920,6 @@ result_t painting_set_tool(painting_task_t *pt, painting_tool_t tool)
   return painting_sizebar_build(pt);
 }
 
-/* pick the paintbrush's nozzle, keeping the size bar button in step */
-void painting_set_nozzle(painting_task_t *pt, int nozzle)
-{
-  pt->nozzle = (paintingdoc_nozzle_t) nozzle;
-
-  if (pt->nozzle_icon != NULL)
-    (void) wuss_icon_set_text(pt->sizebar, pt->nozzle_icon,
-                              painting_nozzle_names[pt->nozzle]);
-}
-
 void painting_pot_gauge(painting_task_t *pt)
 {
   int level;
@@ -942,8 +942,8 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
   wuss_icon_t *icon;
   int          i;
 
-  if (pt->shape_set != NULL &&
-      wuss_stringset_handle_event(pt->shape_set, event, &rc))
+  if (pt->sizebar_set != NULL &&
+      wuss_stringset_handle_event(pt->sizebar_set, event, &rc))
     return rc;
 
   /* only the shown sliders' rows are live: the others' icons are gone */
@@ -965,16 +965,6 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
     return result_OK;
 
   icon = event->data.icon.icon;
-
-  /* SELECT steps to the next nozzle, ADJUST back to the previous one */
-  if (icon != NULL && icon == pt->nozzle_icon)
-  {
-    painting_set_nozzle(pt, (pt->nozzle +
-                             ((event->data.icon.button & wuss_BUTTON_ADJUST) ?
-                              paintingdoc_NOZZLE__COUNT - 1 : 1)) %
-                            paintingdoc_NOZZLE__COUNT);
-    return result_OK;
-  }
 
   /* the options have already toggled themselves */
   if (icon != NULL && icon == pt->perfect_icon)

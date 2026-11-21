@@ -40,7 +40,7 @@
 typedef enum painting_setting
 {
   painting_SETTING_SIZE,      /* brush and outline width, spray radius */
-  painting_SETTING_NOZZLE,    /* the paintbrush's nozzle, a button */
+  painting_SETTING_NOZZLE,    /* the paintbrush's nozzle, a string set */
   painting_SETTING_DRY,       /* how soon the paintbrush's pot runs dry,
                                * percent; 0 never */
   painting_SETTING_DENSITY,   /* the spray's dots per call, as a percentage */
@@ -283,15 +283,14 @@ typedef struct painting_task
                                  * tool's settings, which a tool change
                                  * replaces */
   int                nsizebar_icons;
-  wuss_icon_t       *nozzle_icon; /* the nozzle button, or NULL if not shown */
   wuss_icon_t       *perfect_icon; /* the pixel-perfect option, or NULL if not
                                     * shown */
   wuss_icon_t       *snap_icon; /* the nice-circle option, or NULL if not
                                  * shown */
   wuss_icon_t       *reflect_icon; /* the reflect option, or NULL if not
                                     * shown */
-  wuss_stringset_t  *shape_set; /* the gradient's shape, or NULL if not
-                                 * shown */
+  wuss_stringset_t  *sizebar_set; /* the nozzle or the gradient's shape, or
+                                   * NULL if neither shown */
   wuss_icon_t       *ramp_icon; /* the ramp option, or NULL if not shown */
   wuss_icon_t       *ramp_edit_icon; /* the ramp's edit button, or NULL if
                                       * not shown */
