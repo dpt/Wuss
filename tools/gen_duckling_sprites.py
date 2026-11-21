@@ -21,10 +21,12 @@ SIZE = 16
 
 PALETTE = {
     ".": (0, 0, 0, 0),
-    "#": (0, 0, 0, 255),        # outline and eye
+    "#": (0, 0, 0, 255),        # outline
     "A": (255, 236, 39, 255),   # body
-    "B": (255, 163, 0, 255),    # bill and feet
+    "B": (255, 163, 0, 255),    # bill, feet and shading
     "H": (255, 241, 232, 255),  # highlights
+    "M": (126, 37, 83, 255),    # eyes and creases
+    "F": (255, 204, 170, 255),  # bill tip and wing
     "R": (171, 82, 54, 255),    # under the bill
     "W": (200, 235, 255, 255),  # ripples and glints
     "P": (41, 173, 255, 255),   # pond water
@@ -35,20 +37,21 @@ POND_W, POND_H = 64, 32
 
 BLANK = "." * SIZE
 
+# from ducklings.png, hand-drawn in Aseprite
 BODY = [
     "....####........",
-    "...#AAAA#.......",
-    "..#AAHAAA#......",
-    ".##BA#HAA#......",
-    "#BBBAAAAA#......",
-    ".#RRBAAA####..#.",
-    "..##AAAAAAAA##A#",
+    "...#HAAB#.......",
+    "..#HAHAAB#......",
+    ".##BAMHAA#......",
+    "#FBBAAAAA#......",
+    ".#RRBAAAMM##..#.",
+    "..#MAAAAAAAA##A#",
     "..#AAAAAAAAAAAA#",
-    ".#AAAA#AAAAAA#A#",
-    ".#AAAAA#AAAA#AA#",
-    ".#AAAAAA####AAA#",
-    "..#AAAAAAAAAAA#.",
-    "...##AAAAAAA##..",
+    ".#HAAAMFAAAAFMA#",
+    ".#AAAAAMFFFFMAA#",
+    ".#BAAAABMMMMBAB#",
+    "..#BAAAABBBBAB#.",
+    "...##BBBBAAB##..",
     ".....#######....",
 ]
 
@@ -75,14 +78,14 @@ WALK2 = BODY + [
 ]
 
 QUACK = replace(IDLE, {
-    3: "#BBBA#HAA#......",
+    3: "#FBBAMHAA#......",
     4: ".###AAAAA#......",
-    5: "#RRRBAAA####..#.",
-    6: ".###AAAAAAAA##A#",
+    5: "#RRRBAAAMM##..#.",
+    6: ".##MAAAAAAAA##A#",
 })
 
 # sleeping: sat down on the feet with the eye shut
-SAT = [BLANK] * 2 + replace(BODY, {3: ".##BA##AA#......"})
+SAT = [BLANK] * 2 + replace(BODY, {3: ".##BAMMAA#......"})
 SLEEP1 = SAT
 SLEEP2 = SAT
 
@@ -94,35 +97,35 @@ SWIMQUACK = [BLANK] * 3 + QUACK[:12] + ["..WWW.......WW.."]
 # seen from the front, walking towards the viewer, and from the back
 FRONT_BODY = [
     "......####......",
-    ".....#AAAA#.....",
-    "....#AAAAAA#....",
-    "....#H#AA#H#....",
-    "....#ABBBBA#....",
-    "...##ARRRRA##...",
-    "..#AA#AAAA#AA#..",
-    ".#AAAAAAAAAAAA#.",
-    ".#AA#AAAAAA#AA#.",
-    ".#A#AAAAAAAA#A#.",
-    ".##AAAAAAAAAA##.",
-    "...#AAAAAAAA#...",
-    "....##AAAA##....",
+    ".....#HAAB#.....",
+    "....#HAAAAB#....",
+    "....#AMAAMB#....",
+    "....#ABBBBB#....",
+    "...#MARRRRBM#...",
+    "..#HAMAAAAMAB#..",
+    ".#HAAAAAAAAAAB#.",
+    ".#HFMAAAAAAMFB#.",
+    ".#FMAAAAAAABMB#.",
+    ".##BBAAAAABBB##.",
+    "...#BBAAABBB#...",
+    "....##BBBB##....",
     "......####......",
 ]
 
 BACK_BODY = [
     "......####......",
-    ".....#AAAA#.....",
-    "....#AAAAAA#....",
-    "....#AAAAAA#....",
-    "....#AAAAAA#....",
-    "...#A#AAAA#A#...",
-    "..#AAABBBBAAA#..",
-    ".#AAAAAAAAAAAA#.",
-    ".#AA#AAAAAA#AA#.",
-    ".#A#AAA##AAA#A#.",
-    ".##AAA#AA#AAA##.",
-    "...#AA#AA#AA#...",
-    "....##AAAA##....",
+    ".....#HAAB#.....",
+    "....#HAAAAB#....",
+    "....#AAAAAB#....",
+    "....#AAAAAB#....",
+    "...#HMAAAAMB#...",
+    "..#HAABBBBAAB#..",
+    ".#HAAAAAAAAAAB#.",
+    ".#HFMAAAAAAMFB#.",
+    ".#FMAAAMMBABMB#.",
+    ".##BBAMAAMBBB##.",
+    "...#BBMAAMBB#...",
+    "....##BBBB##....",
     "......####......",
 ]
 
