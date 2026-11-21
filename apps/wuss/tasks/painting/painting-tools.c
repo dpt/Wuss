@@ -25,6 +25,10 @@
 #define PAINTING_ANTS_GRID  16
 #define PAINTING_ANTS_BOXES 8
 
+/* the ellipse selection's polygon vertices. ponytail: a fixed count, under
+ * a tenth of a pixel off round up to 1000 pixels across */
+#define PAINTING_ELLIPSE_POINTS 256
+
 /* rects and ellipses, outlined or filled */
 static int painting_is_shape(const painting_task_t *pt)
 {
@@ -39,13 +43,16 @@ static int painting_is_shape(const painting_task_t *pt)
 int painting_is_rubber_band(const painting_task_t *pt)
 {
   return pt->tool == painting_TOOL_LINE || painting_is_shape(pt) ||
-         pt->tool == painting_TOOL_GRADIENT || pt->tool == painting_TOOL_SELECT;
+         pt->tool == painting_TOOL_GRADIENT || pt->tool == painting_TOOL_SELECT ||
+         pt->tool == painting_TOOL_SELECT_ELLIPSE;
 }
 
-/* select and lasso make a selection rather than paint */
+/* the selects and lasso make a selection rather than paint */
 int painting_is_selector(const painting_task_t *pt)
 {
-  return pt->tool == painting_TOOL_SELECT || pt->tool == painting_TOOL_LASSO;
+  return pt->tool == painting_TOOL_SELECT ||
+         pt->tool == painting_TOOL_SELECT_ELLIPSE ||
+         pt->tool == painting_TOOL_LASSO;
 }
 
 /* the paths, outlined or filled */
@@ -502,14 +509,23 @@ void painting_select_commit(painting_task_t *pt, point_t p)
   box_t               old, now, drag;
   paintingdoc_selop_t op;
   box_t               box;
+  point_t             pts[PAINTING_ELLIPSE_POINTS];
+  int                 i;
+  double              a;
 
   old      = paintingdoc_selection_bounds(pt->doc);
   pt->last = p;
   op       = painting_selop(pt);
 
-  if (pt->tool == painting_TOOL_SELECT)
+  if (pt->tool == painting_TOOL_SELECT ||
+      pt->tool == painting_TOOL_SELECT_ELLIPSE)
   {
     drag = painting_band_box(pt);
+
+    box.x0 = MIN(pt->anchor.x, p.x);
+    box.y0 = MIN(pt->anchor.y, p.y);
+    box.x1 = MAX(pt->anchor.x, p.x) + 1;
+    box.y1 = MAX(pt->anchor.y, p.y) + 1;
 
     if (pt->anchor.x == p.x && pt->anchor.y == p.y)
     {
@@ -517,13 +533,22 @@ void painting_select_commit(painting_task_t *pt, point_t p)
       if (op == paintingdoc_SELOP_REPLACE)
         paintingdoc_select_none(pt->doc);
     }
+    else if (pt->tool == painting_TOOL_SELECT)
+    {
+      paintingdoc_select_rect(pt->doc, box, op);
+    }
     else
     {
-      box.x0 = MIN(pt->anchor.x, p.x);
-      box.y0 = MIN(pt->anchor.y, p.y);
-      box.x1 = MAX(pt->anchor.x, p.x) + 1;
-      box.y1 = MAX(pt->anchor.y, p.y) + 1;
-      paintingdoc_select_rect(pt->doc, box, op);
+      /* the ellipse through the outer pixels' centres, as a polygon */
+      for (i = 0; i < PAINTING_ELLIPSE_POINTS; i++)
+      {
+        a      = i * 8 * atan(1.0) / PAINTING_ELLIPSE_POINTS;
+        pts[i] = POINT((int) floor((box.x0 + box.x1 - 1) / 2.0 +
+                                   (box.x1 - 1 - box.x0) / 2.0 * cos(a) + 0.5),
+                       (int) floor((box.y0 + box.y1 - 1) / 2.0 +
+                                   (box.y1 - 1 - box.y0) / 2.0 * sin(a) + 0.5));
+      }
+      paintingdoc_select_poly(pt->doc, pts, PAINTING_ELLIPSE_POINTS, op);
     }
   }
   else

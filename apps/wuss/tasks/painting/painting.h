@@ -98,6 +98,7 @@ typedef enum painting_tool
   painting_TOOL_GRADIENT, /* drag a linear gradient over the selection */
   painting_TOOL_SPRAY, /* scatter dots around the pointer while held */
   painting_TOOL_SELECT, /* rubber-band a rectangular selection */
+  painting_TOOL_SELECT_ELLIPSE, /* rubber-band an elliptical selection */
   painting_TOOL_LASSO,  /* drag out a freeform selection */
   painting_TOOL_WAND,   /* select the similar colour around a click */
   painting_TOOL_PICK,   /* take the fg (SELECT) or bg (ADJUST) from the canvas */

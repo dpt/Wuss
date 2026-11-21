@@ -271,6 +271,7 @@ shortcuts[] =
   { "G",              "Gradient"            },
   { "P",              "Spray"               },
   { "S",              "Select"              },
+  { "Q",              "Ellipse select"      },
   { "O",              "Lasso"               },
   { "W",              "Magic wand"          },
   { "I",              "Pick colour"         },

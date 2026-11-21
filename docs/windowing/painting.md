@@ -43,8 +43,9 @@ makes an instance of its own.
 
   Drop a `.hex` file on the canvas to load it as the palette.
 - Tools: brush, wobbly brush, eraser (wipes to transparent), line, rect,
-  filled rect, flood fill, spray, select (rectangle), lasso, magic wand and
-  colour picker. Press `B` `K` `E` `L` `R` `X` `F` `P` `S` `O` `W` or `I` to
+  filled rect, flood fill, spray, select (rectangle), ellipse select, lasso,
+  magic wand and colour picker. Press `B` `K` `E` `L` `R` `X` `F` `P` `S`
+  `Q` `O` `W` or `I` to
   pick one. Other keys pass on to the demo's
   hotkeys. The toolbox groups its buttons: selection tools at the top, then
   painting tools, then shapes, each outline beside its filled form. The
@@ -65,7 +66,8 @@ makes an instance of its own.
   (ADJUST) colour from the canvas pixel clicked.
 - Spray scatters dots in a disc round the pointer. Dots build up while you
   hold the button still.
-- Select and lasso make a selection, shown with marching ants. The new
+- Select, ellipse select and lasso make a selection, shown with marching
+  ants. Ellipse select takes the ellipse that fits the dragged box. The new
   selection replaces the old one. Hold Shift to add the new area to the
   selection instead, or Alt to take it away. A click without a drag drops
   the selection (with Shift or Alt it does nothing). Every drawing tool

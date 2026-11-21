@@ -173,7 +173,7 @@ Direct keys:
 | painting                            | L R X               | Line, Rectangle, Filled rectangle                       |
 | painting                            | C D N M             | Ellipse, Filled ellipse, Path, Filled path              |
 | painting                            | F G P               | Fill, Gradient, Spray                                   |
-| painting                            | S O W               | Select, Lasso, Magic wand                               |
+| painting                            | S Q O W             | Select, Ellipse select, Lasso, Magic wand               |
 | painting                            | I V                 | Pick colour, Move                                       |
 | painting                            | `[` `]`             | Size down / up                                          |
 | painting                            | `+` `=` / `-`       | Zoom in / out                                           |

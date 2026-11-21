@@ -727,6 +727,8 @@ static result_t painting_redraw(painting_task_t    *pt,
       paintingdoc_draw_stroke(scr, a, b, 1, colour_rgb(0x00, 0x00, 0x00));
     else if (pt->tool == painting_TOOL_SELECT)
       paintingdoc_draw_rect(scr, a, b, 1, 0, colour_rgb(0x00, 0x00, 0x00));
+    else if (pt->tool == painting_TOOL_SELECT_ELLIPSE)
+      paintingdoc_draw_ellipse(scr, a, b, 1, 0, colour_rgb(0x00, 0x00, 0x00));
     else if (pt->tool == painting_TOOL_ELLIPSE ||
              pt->tool == painting_TOOL_ELLIPSE_FILL)
       paintingdoc_draw_ellipse(scr, a, b, size,
@@ -808,9 +810,8 @@ static result_t painting_mouse(painting_task_t    *pt,
 
     /* a locked layer takes no paint: only the tools that select or pick act
      * on it */
-    if (painting_locked(pt) &&
-        pt->tool != painting_TOOL_PICK && pt->tool != painting_TOOL_WAND &&
-        pt->tool != painting_TOOL_SELECT && pt->tool != painting_TOOL_LASSO)
+    if (painting_locked(pt) && pt->tool != painting_TOOL_PICK &&
+        pt->tool != painting_TOOL_WAND && !painting_is_selector(pt))
       return result_OK;
 
     pt->held   = (event->data.mouse.button & wuss_BUTTON_SELECT) ?
@@ -1379,6 +1380,7 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case 'g': case 'G': tool = painting_TOOL_GRADIENT;     break;
   case 'p': case 'P': tool = painting_TOOL_SPRAY;        break;
   case 's': case 'S': tool = painting_TOOL_SELECT;       break;
+  case 'q': case 'Q': tool = painting_TOOL_SELECT_ELLIPSE; break;
   case 'o': case 'O': tool = painting_TOOL_LASSO;        break;
   case 'w': case 'W': tool = painting_TOOL_WAND;         break;
   case 'i': case 'I': tool = painting_TOOL_PICK;         break;
