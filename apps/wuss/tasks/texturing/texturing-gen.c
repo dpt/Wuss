@@ -25,7 +25,7 @@ const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Tone", "Blend", "Fill", "Maths", "Output", "Colours", "Seed",
-  "Colourise", "Effects", "Picture"
+  "Colourise", "Effects", "Picture", "Ramp"
 };
 
 const texturing_scheme_t texturing_schemes[TEXTURING_NSCHEMES] =
@@ -78,7 +78,8 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 0                     }, /* Seed: seed, as an int */
   { 0                     }, /* Colourise */
   { 0                     }, /* Effects: the task's client holds them */
-  { 0                     }  /* Picture: non-zero once loaded */
+  { 0                     }, /* Picture: non-zero once loaded */
+  { 0                     }  /* Ramp: the node's stops hold it */
 };
 
 /* Presets after the RISC OS desktop textures: a kind and its parameters, the
@@ -465,38 +466,58 @@ static void texturing_clamp(const int *in, unsigned char *pixels)
     pixels[i] = (unsigned char) CLAMP(in ? in[i] : 128, 0, 255);
 }
 
-void texturing_palette(int scheme, colour_t palette[256])
+/* Fill stops[] with scheme's colours, a smooth scheme's three at 0, 128 and
+ * 255, and return how many. */
+static int texturing_scheme_stops(int scheme, colour_stop_t stops[5])
 {
-  const unsigned int *stops;
+  const unsigned int *rgb;
   int                 nstops;
-  colour_t            c[5];
   int                 i;
 
-  scheme = CLAMP(scheme, 0, TEXTURING_NSCHEMES - 1);
-  stops  = texturing_schemes[scheme].stops;
+  rgb    = texturing_schemes[scheme].stops;
   nstops = texturing_schemes[scheme].stepped ? 5 : 3;
   for (i = 0; i < nstops; i++)
-    c[i] = colour_rgb((stops[i] >> 16) & 0xFF,
-                      (stops[i] >>  8) & 0xFF,
-                       stops[i]        & 0xFF);
+  {
+    stops[i].pos    = (unsigned int) MIN(i * 128, 255);
+    stops[i].colour = colour_rgb((rgb[i] >> 16) & 0xFF,
+                                 (rgb[i] >>  8) & 0xFF,
+                                  rgb[i]        & 0xFF);
+  }
 
-  for (i = 0; i < 256; i++)
-    if (texturing_schemes[scheme].stepped)
-      palette[i] = c[i * 5 >> 8];
-    else
-      palette[i] = i < 128 ? colour_mix(c[0], c[1], (unsigned) i, 128)
-                           : colour_mix(c[1], c[2], (unsigned) i - 128, 127);
+  return nstops;
 }
 
-/* Colour in[] (NULL for a flat 128), clamped, by scheme into out[]. */
-static void texturing_colourise(int                  scheme,
+void texturing_palette(int scheme, colour_t palette[256])
+{
+  colour_stop_t stops[5];
+  int           i;
+
+  scheme = CLAMP(scheme, 0, TEXTURING_NSCHEMES - 1);
+  if (!texturing_schemes[scheme].stepped)
+  {
+    colour_ramp(stops, texturing_scheme_stops(scheme, stops), palette, 256);
+    return;
+  }
+
+  (void) texturing_scheme_stops(scheme, stops);
+  for (i = 0; i < 256; i++)
+    palette[i] = stops[i * 5 >> 8].colour;
+}
+
+/* Colour in[] (NULL for a flat 128), clamped, by palette (NULL for the
+ * first scheme) into out[]. */
+static void texturing_colourise(const colour_t      *palette,
                                 const int           *in,
                                 pixelfmt_rgba8888_t *out)
 {
-  colour_t palette[256];
+  colour_t first[256];
   int      i;
 
-  texturing_palette(scheme, palette);
+  if (palette == NULL)
+  {
+    texturing_palette(0, first);
+    palette = first;
+  }
   for (i = 0; i < TEXTURING_NPIXELS; i++)
     out[i] = palette[CLAMP(in ? in[i] : 128, 0, 255)].primary;
 }
@@ -615,7 +636,7 @@ static result_t texturing_evaluate(void       *state,
 {
   result_t          rc;
   texturing_node_t *n;
-  const int        *a, *b, *scheme;
+  const int        *a, *b;
   int               mul, i, va;
 
   rc = result_OK;
@@ -652,14 +673,21 @@ static result_t texturing_evaluate(void       *state,
     texturing_copy_image(inputs[0], n->ctx->pixels);
     break;
 
-  case TEXTURING_NODE_COLOURS:
   case TEXTURING_NODE_SEED:
     *output = n->params;
     return result_OK;
 
+  case TEXTURING_NODE_COLOURS:
+    texturing_palette(n->params[0], n->out.palette);
+    break;
+
+  case TEXTURING_NODE_RAMP:
+    colour_ramp(n->stops, n->nstops, n->out.palette, 256);
+    break;
+
   case TEXTURING_NODE_COLOURISE:
-    scheme = inputs[TEXTURING_COLOURISE_SCHEME];
-    texturing_colourise(scheme ? scheme[0] : 0, a, n->out.image);
+    texturing_colourise(inputs[TEXTURING_COLOURISE_SCHEME], a,
+                        n->out.image);
     break;
 
   case TEXTURING_NODE_EFFECTS:
@@ -726,6 +754,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   { "Effects", 1, { TEXTURING_TYPE_IMAGE }, TEXTURING_TYPE_IMAGE,
     texturing_evaluate, texturing_destroy },
   { "Picture", 0, { 0 }, TEXTURING_TYPE_IMAGE, texturing_evaluate,
+    texturing_destroy },
+  { "Ramp", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,
     texturing_destroy }
 };
 
@@ -749,6 +779,9 @@ result_t texturing_node_add(nodegraph_t           *graph,
   n->client = NULL;
   memcpy(n->params, params ? params : texturing_defaults[kind],
          sizeof(n->params));
+
+  /* a Ramp starts as Sky */
+  n->nstops = texturing_scheme_stops(TEXTURING_SCHEME_SKY, n->stops);
 
   rc = nodegraph_add(graph, &texturing_classes[kind], n, x, y, node);
   if (rc != result_OK)

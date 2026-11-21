@@ -278,6 +278,78 @@ exit:
 static const int fill_low[TEXTURING_NPARAMS]  = { 40 };
 static const int fill_high[TEXTURING_NPARAMS] = { 300 };
 
+/* A Ramp starts as Sky's palette, and a Fill of 300 colourised by it gives
+ * its last stop's colour, which follows the stops as they change. */
+static result_t texturinggen_ramp(pixelfmt_rgba8888_t *got)
+{
+  result_t          rc;
+  texturing_ctx_t   ctx;
+  nodegraph_t      *graph;
+  nodegraph_node_t  fill, ramp, col, out;
+  texturing_node_t *n;
+  colour_t          sky[256];
+  int               i;
+
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.pixels = got;
+
+  rc = nodegraph_create(&graph);
+  if (rc != result_OK)
+    return rc;
+
+  rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_FILL, fill_high, 0, 0,
+                          &fill);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_RAMP, NULL, 0, 0,
+                            &ramp);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_COLOURISE, NULL, 0,
+                            0, &col);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_OUTPUT, NULL, 0, 0,
+                            &out);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, fill, col, 0);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, ramp, col, TEXTURING_COLOURISE_SCHEME);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, col, out, 0);
+  if (rc == result_OK)
+    rc = nodegraph_evaluate(graph);
+  if (rc != result_OK)
+    goto exit;
+
+  n = texturing_node(graph, ramp);
+  texturing_palette(TEXTURING_SCHEME_SKY, sky);
+  for (i = 0; i < 256; i++)
+    if (n->out.palette[i].primary != sky[i].primary)
+    {
+      printf("texturinggen: new Ramp differs from Sky at %d\n", i);
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+  if (got[0] != sky[255].primary)
+  {
+    printf("texturinggen: Ramp colourised wrongly\n");
+    rc = result_TEST_FAILED;
+    goto exit;
+  }
+
+  n->nstops          = 2;
+  n->stops[1].colour = colour_rgb(0x00, 0x00, 0xFF);
+  nodegraph_dirty(graph, ramp);
+  rc = nodegraph_evaluate(graph);
+  if (rc == result_OK && got[0] != colour_rgb(0x00, 0x00, 0xFF).primary)
+  {
+    printf("texturinggen: changed Ramp did not reach the Output\n");
+    rc = result_TEST_FAILED;
+  }
+
+exit:
+  nodegraph_destroy(graph);
+  return rc;
+}
+
 result_t texturinggen_test(const char *resources)
 {
   result_t             rc;
@@ -322,6 +394,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_picture(got, resources);
   if (rc == result_OK)
     rc = texturinggen_maths();
+  if (rc == result_OK)
+    rc = texturinggen_ramp(got);
 
 exit:
   free(want);
