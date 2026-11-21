@@ -568,6 +568,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/effectstack-edit.h
         apps/wuss/tasks/common/taskapp.c
         apps/wuss/tasks/common/taskapp.h
+        apps/wuss/tasks/common/toneedit.c
+        apps/wuss/tasks/common/toneedit.h
         apps/wuss/tasks/common/zxtask.c)
 
     if(TARGET_RISCOS)

@@ -19,6 +19,7 @@
 #include "io/filetype.h"
 #include "io/path.h"
 #include "wuss/component/colourmenu.h"
+#include "wuss/icon-spec.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
 #include "wuss/task.h"
@@ -294,6 +295,41 @@ static inline int task_button_width(const wuss_t *wuss,
 {
   return task_text_width(wuss, text) + 4 * task_text_width(wuss, " ") +
          2 * border;
+}
+
+/* fills in one slider row's three icon specs at (x,y): a label label_w wide,
+ * right-justified, a slider slider_w wide, then a value readout value_w wide.
+ * buf holds the readout's text, WUSS_SLIDER_ROW_BUF bytes */
+static inline void task_slider_row_specs(const wuss_t     *wuss,
+                                         wuss_icon_spec_t *label,
+                                         wuss_icon_spec_t *slider,
+                                         wuss_icon_spec_t *value,
+                                         int               x,
+                                         int               y,
+                                         int               label_w,
+                                         int               slider_w,
+                                         int               value_w,
+                                         const char       *text,
+                                         int               min,
+                                         int               max,
+                                         int               current,
+                                         const char       *fmt,
+                                         char             *buf)
+{
+  int   h;
+  box_t label_box, slider_box, value_box;
+
+  h          = wuss_std_height(wuss, wuss_STD_SLIDER);
+  label_box  = (box_t) BOX_POS_SIZE(x, y, label_w, h);
+  slider_box = (box_t) BOX_POS_SIZE(x + label_w + wuss_STD_GAP, y,
+                                    slider_w, h);
+  value_box  = (box_t) BOX_POS_SIZE(x + label_w + slider_w +
+                                    2 * wuss_STD_GAP, y, value_w, h);
+
+  wuss_icon_spec_label(label, label_box, text, wuss_ICON_FLAGS_JUSTIFY_RIGHT);
+  wuss_icon_spec_slider_row(slider, value, slider_box, value_box,
+                            wuss_SLIDER_HORIZONTAL, min, max, current, fmt, 0,
+                            buf, WUSS_SLIDER_ROW_BUF);
 }
 
 /* smallest width of a field or display holding text: the text plus a space
