@@ -95,7 +95,9 @@ makes an instance of its own.
   (diamonds, dragged diagonally). Tick **Reflected** to run the colours out
   and back again before the drag's end. Tick **Ramp** to run it through many
   colours instead. **Edit** opens the ramp editor. The ramp
-  starts from the foreground to the background colour.
+  starts from the foreground to the background colour. Tick **Tone** to
+  bend the colours' spacing per channel with the effects' tone curve. Its
+  **Edit** pops up the tone editor and ticks Tone.
 - Shift squares a rect or ellipse. Ctrl draws it out from its centre. Some
   diameters (9, 10, 11, 13 and 14 pixels) draw looking like hexagons. Tick
   **Nice circles** on the ellipse tools' size bar to snap a Shift-squared

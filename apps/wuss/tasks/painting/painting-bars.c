@@ -74,14 +74,16 @@ painting_settings[painting_SETTING__COUNT] =
   [painting_SETTING_SHAPE]     = { "Shape", 0, 0, NULL },
   [painting_SETTING_REFLECT]   = { "Reflected", 0, 0, NULL },
   [painting_SETTING_RAMP]      = { "Ramp", 0, 0, NULL },
-  [painting_SETTING_SYMMETRY]  = { "Symmetry", 0, 0, NULL }
+  [painting_SETTING_TONE]      = { "Tone", 0, 0, NULL },
+  [painting_SETTING_SYMMETRY] = { "Symmetry", 0, 0, NULL }
 };
 
 /* whether the setting is an option: a tick box carrying its own label */
 #define IS_OPTION(s) ((s) == painting_SETTING_PERFECT || \
                       (s) == painting_SETTING_SNAP ||    \
                       (s) == painting_SETTING_REFLECT || \
-                      (s) == painting_SETTING_RAMP)
+                      (s) == painting_SETTING_RAMP ||    \
+                      (s) == painting_SETTING_TONE)
 
 /* the gradient's shape names, indexed by screen_gradient_t */
 static const char *const painting_gradient_names[screen_GRADIENT__COUNT] =
@@ -139,7 +141,7 @@ static const unsigned int painting_tool_settings[painting_TOOL__COUNT] =
   [painting_TOOL_PATH_FILL]    = SETTING(STABILISE) | SETTING(SYMMETRY),
   [painting_TOOL_FILL]         = SETTING(SYMMETRY),
   [painting_TOOL_GRADIENT]     = SETTING(SHAPE) | SETTING(REFLECT) |
-                                 SETTING(RAMP),
+                                 SETTING(RAMP) | SETTING(TONE),
   [painting_TOOL_SPRAY]        = SETTING(SIZE) | SETTING(DENSITY) |
                                  SETTING(RATE) | SETTING(STABILISE) |
                                  SETTING(SYMMETRY),
@@ -273,6 +275,8 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   pt->shape_set      = NULL;
   pt->ramp_icon      = NULL;
   pt->ramp_edit_icon = NULL;
+  pt->tone_icon      = NULL;
+  pt->tone_edit_icon = NULL;
   pt->pot_icons[0]   = NULL;
   for (i = 0; i < PAINTING_SYM_TILED; i++)
     pt->sym_icons[i] = NULL;
@@ -300,8 +304,8 @@ static result_t painting_sizebar_build(painting_task_t *pt)
                             label);
       x += w;
 
-      /* the ramp's option has its edit button beside it */
-      if (s == painting_SETTING_RAMP)
+      /* the ramp's and tone's options have edit buttons beside them */
+      if (s == painting_SETTING_RAMP || s == painting_SETTING_TONE)
       {
         w = task_button_width(pt->base.wuss, "Edit",
                               wuss_STD_SECONDARY_BUTTON_BORDER);
@@ -466,6 +470,12 @@ static result_t painting_sizebar_build(painting_task_t *pt)
       pt->ramp_icon      = icons[at[s]];
       pt->ramp_edit_icon = icons[at[s] + 1];
       wuss_icon_set_selected(pt->sizebar, pt->ramp_icon, pt->use_ramp);
+    }
+    else if (s == painting_SETTING_TONE)
+    {
+      pt->tone_icon      = icons[at[s]];
+      pt->tone_edit_icon = icons[at[s] + 1];
+      wuss_icon_set_selected(pt->sizebar, pt->tone_icon, pt->use_tone);
     }
     else if (s == painting_SETTING_SYMMETRY)
     {
@@ -669,6 +679,41 @@ static result_t painting_ramp_edit(painting_task_t *pt)
     wuss_icon_set_selected(pt->sizebar, pt->ramp_icon, 1);
 
   return wuss_colourramp_open(pt->ramp_editor, pt->ramp, pt->nramp);
+}
+
+/* pop up the tone editor on the gradient's tone map, and switch the tone
+ * on */
+static result_t painting_tone_edit(painting_task_t *pt)
+{
+  result_t         rc;
+  wuss_dialogue_t *dlg;
+
+  if (pt->tone == NULL)
+  {
+    pt->tone = tonemap_create();
+    if (pt->tone == NULL)
+      return result_OOM;
+  }
+  if (pt->tone_editor == NULL)
+  {
+    rc = toneedit_create(pt->base.wuss, pt->base.delegate, NULL, NULL,
+                         &pt->tone_editor);
+    if (rc != result_OK)
+      return rc;
+    toneedit_set_map(pt->tone_editor, pt->tone);
+  }
+
+  pt->use_tone = 1;
+  if (pt->tone_icon != NULL)
+    wuss_icon_set_selected(pt->sizebar, pt->tone_icon, 1);
+
+  dlg = toneedit_dialogue(pt->tone_editor);
+  rc  = wuss_dialogue_handle_pre_show(dlg);
+  if (rc != result_OK)
+    return rc;
+
+  return wuss_menu_open_window(pt->base.delegate, wuss_dialogue_window(dlg),
+                               wuss_get_pointer(pt->base.wuss), NULL);
 }
 
 /* ADJUST on the foreground or background chip opens the colour picker on
@@ -955,6 +1000,13 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
   }
   if (icon != NULL && icon == pt->ramp_edit_icon)
     return painting_ramp_edit(pt);
+  if (icon != NULL && icon == pt->tone_icon)
+  {
+    pt->use_tone = wuss_icon_get_selected(icon);
+    return result_OK;
+  }
+  if (icon != NULL && icon == pt->tone_edit_icon)
+    return painting_tone_edit(pt);
 
   /* a click has latched the mirror button on, so flip the mirror and match
    * the button to it */

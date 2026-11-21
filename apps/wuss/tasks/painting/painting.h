@@ -23,6 +23,7 @@
 
 #include "../common/dithermenu.h"
 #include "../common/taskapp.h"
+#include "../common/toneedit.h"
 
 #include "painting-doc.h"
 #include "painting-new.h"
@@ -60,6 +61,8 @@ typedef enum painting_setting
   painting_SETTING_REFLECT,   /* the gradient's reflect switch, an option */
   painting_SETTING_RAMP,      /* the gradient's ramp switch, an option, then
                                * a button to edit the ramp */
+  painting_SETTING_TONE,      /* the gradient's tone switch, an option, then
+                               * a button to edit the tone map */
   painting_SETTING_SYMMETRY,  /* a label, then an option per mirror */
   painting_SETTING__COUNT
 }
@@ -292,6 +295,9 @@ typedef struct painting_task
   wuss_icon_t       *ramp_icon; /* the ramp option, or NULL if not shown */
   wuss_icon_t       *ramp_edit_icon; /* the ramp's edit button, or NULL if
                                       * not shown */
+  wuss_icon_t       *tone_icon; /* the tone option, or NULL if not shown */
+  wuss_icon_t       *tone_edit_icon; /* the tone's edit button, or NULL if
+                                      * not shown */
   wuss_icon_t       *sym_icons[PAINTING_SYM_TILED]; /* the mirror options by
                                  * PAINTING_SYM_*, or NULL if not shown */
   wuss_icon_t       *pot_icons[PAINTING_POT_LEVELS]; /* the pot gauge's
@@ -354,6 +360,10 @@ typedef struct painting_task
   int                nramp;     /* 0 until the ramp is first wanted */
   wuss_colourramp_t *ramp_editor; /* edits ramp; made on first use, else
                                    * NULL */
+  int                use_tone;  /* non-zero: tone reshapes the gradient */
+  tonemap_t         *tone;      /* maps each channel's position along the
+                                 * gradient; made on first use, else NULL */
+  toneedit_t        *tone_editor; /* edits tone; made with it, else NULL */
 }
 painting_task_t;
 

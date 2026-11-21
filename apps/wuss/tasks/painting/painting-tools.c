@@ -711,28 +711,51 @@ static box_t painting_band_copy(painting_task_t *pt,
 /* draw the finished rubber band into the canvas */
 box_t painting_band_commit(painting_task_t *pt)
 {
-  point_t  a, b;
-  int      n;
-  colour_t ramp[256];
-  int      i;
-  colour_t c;
+  point_t                a, b;
+  colour_t               ramp[256];
+  int                    i;
+  colour_t               base[256];
+  const tonemap_table_t *tables[4];
+  int                    k;
+  colour_t               c;
 
   painting_band_ends(pt, &a, &b);
 
-  /* SELECT runs from fg to bg, or along the ramp, ADJUST the other way.
-   * reflected, it runs there in the first half and back in the second. it
-   * fills the whole selection, so has no copies */
+  /* SELECT runs from fg to bg, or along the ramp, ADJUST the other way. the
+   * tone map moves each channel's position along it. reflected, it runs
+   * there in the first half and back in the second. it fills the whole
+   * selection, so has no copies */
   if (pt->tool == painting_TOOL_GRADIENT)
   {
-    n = pt->reflect ? 128 : 256;
     if (pt->use_ramp)
-      colour_ramp(pt->ramp, pt->nramp, ramp, n);
+      colour_ramp(pt->ramp, pt->nramp, ramp, 256);
     else
-      for (i = 0; i < n; i++)
-        ramp[i] = colour_mix_rgba(pt->fg, pt->bg, i * 255 / (n - 1), 255);
+      for (i = 0; i < 256; i++)
+        ramp[i] = colour_mix_rgba(pt->fg, pt->bg, i, 255);
+
+    if (pt->use_tone && pt->tone != NULL)
+    {
+      memcpy(base, ramp, sizeof(base));
+      tonemap_get_tables(pt->tone, &tables[0], &tables[1], &tables[2],
+                         &tables[3]);
+      for (i = 0; i < 256; i++)
+      {
+        ramp[i].primary = 0;
+        for (k = 0; k < 4; k++)
+          ramp[i].primary |= base[tables[k]->level[i]].primary &
+                             (0xffu << (8 * k));
+      }
+    }
+
     if (pt->reflect)
+    {
+      memcpy(base, ramp, sizeof(base));
       for (i = 0; i < 128; i++)
+      {
+        ramp[i]       = base[i * 255 / 127];
         ramp[255 - i] = ramp[i];
+      }
+    }
 
     if (pt->held == wuss_BUTTON_ADJUST)
       for (i = 0; i < 128; i++)

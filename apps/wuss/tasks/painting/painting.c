@@ -1657,8 +1657,8 @@ static result_t painting_handle(wuss_window_t      *window,
         rc = painting_changed(pt, paintingdoc_bitmap(pt->doc)->size, &dirty);
       return rc;
     }
-    if (window == pt->toolbox || window == pt->sizebar)
-      return result_OK; /* between the buttons */
+    if (window != pt->base.window)
+      return result_OK; /* between the bars' buttons, or on the tone editor */
     if (painting_pan(pt, event))
       return result_OK;
     return painting_mouse(pt, event);
@@ -1674,6 +1674,9 @@ static result_t painting_handle(wuss_window_t      *window,
         rc = painting_changed(pt, paintingdoc_bitmap(pt->doc)->size, &dirty);
       return rc;
     }
+    if (pt->tone_editor != NULL &&
+        window == wuss_dialogue_window(toneedit_dialogue(pt->tone_editor)))
+      return toneedit_icon(pt->tone_editor, event);
     return painting_toolbar_icon(pt, event);
 
   case wuss_EVENT_RELAYOUT:
@@ -1819,6 +1822,12 @@ static result_t painting_handle(wuss_window_t      *window,
                              pt->path, event);
 
   case wuss_EVENT_CLOSE:
+    if (pt->tone_editor != NULL &&
+        window == wuss_dialogue_window(toneedit_dialogue(pt->tone_editor)))
+    {
+      wuss_dialogue_handle_close(toneedit_dialogue(pt->tone_editor), window);
+      return result_OK;
+    }
     /* the toolbars and pane belong to the canvas, so they close with it */
     pt->base.window = NULL;
     pt->toolbox     = NULL;
@@ -1832,12 +1841,16 @@ static result_t painting_handle(wuss_window_t      *window,
     pt->ramp_editor = NULL;
     wuss_stringset_destroy(pt->shape_set);
     pt->shape_set   = NULL;
+    toneedit_destroy(pt->tone_editor);
+    pt->tone_editor = NULL;
     return result_OK;
 
   case wuss_EVENT_QUIT:
     wuss_colourpicker_destroy(pt->picker);
     wuss_colourramp_destroy(pt->ramp_editor);
     wuss_stringset_destroy(pt->shape_set);
+    toneedit_destroy(pt->tone_editor);
+    tonemap_destroy(pt->tone);
     wuss_scaleview_destroy(pt->scaleview);
     paintingnew_destroy(pt->resize);
     wuss_saveas_destroy(pt->pal_saveas);
