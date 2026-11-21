@@ -106,6 +106,15 @@ result_t wuss_stringset_create(wuss_stringset_t           **out,
 void wuss_stringset_destroy(wuss_stringset_t *doomed);
 
 /**
+ * Delete a string set's icons from its window, then free it as \ref
+ * wuss_stringset_destroy does. For a gadget removed from a window that stays
+ * open. Safe to pass NULL.
+ *
+ * \param[in] doomed Handle to free, or NULL.
+ */
+void wuss_stringset_delete(wuss_stringset_t *doomed);
+
+/**
  * Lay a string set out again in a new bounding box, e.g. after a font
  * change. The title, field and arrow are placed as by \ref
  * wuss_stringset_create; a title made to fit its text is measured again.

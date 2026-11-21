@@ -128,6 +128,17 @@ void wuss_stringset_destroy(wuss_stringset_t *doomed)
   doomed->alloc.free(doomed);
 }
 
+void wuss_stringset_delete(wuss_stringset_t *doomed)
+{
+  if (doomed == NULL)
+    return;
+
+  wuss_icon_delete(doomed->window, doomed->title_icon);
+  wuss_icon_delete(doomed->window, doomed->arrow);
+  wuss_icon_delete(doomed->window, doomed->field);
+  wuss_stringset_destroy(doomed);
+}
+
 void wuss_stringset_set_bbox(wuss_stringset_t *stringset, box_t bbox)
 {
   box_t field;
