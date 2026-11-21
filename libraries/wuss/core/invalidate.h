@@ -110,6 +110,11 @@ void            wuss__invalidate_minus(wuss_t      *wuss,
 void            wuss__invalidate_uncovered(wuss_window_t *window);
 void            wuss__touch(wuss_t *wuss, const box_t *box);
 
+/* Invalidate just the four 1px edges of "box", not its filled interior --
+ * cheap enough to call twice a frame (old position, new position) without
+ * repainting whatever an outline box covers each time. */
+void            wuss__invalidate_edges(wuss_t *wuss, const box_t *box);
+
 /* The whole screen as a box at the origin. */
 void            wuss__screen_box(const wuss_t *wuss, box_t *out);
 

@@ -161,6 +161,9 @@ result_t wuss_create(screen_t               *scr,
   w->drag.drawn  = (box_t) BOX_INIT;
   w->drag.frame  = 0;
 
+  w->zoombox.from = (box_t) BOX_INIT;
+  w->zoombox.step = -1;
+
   for (s = 0; s < WUSS_STACK_COUNT; s++)
     list_init(&w->z_order[s]);
   list_init(&w->tasks);

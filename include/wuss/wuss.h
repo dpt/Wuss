@@ -1472,6 +1472,20 @@ result_t wuss_drag_start_grab(wuss_t *wuss, wuss_window_t *window);
 int wuss_is_dragging(const wuss_t *wuss);
 
 /**
+ * Arm a zoombox: a short trail of outlines that grows from \p from to the
+ * next visible window or icon bar icon created, to show where a task that is
+ * starting appears. The first such creation takes the zoom and disarms it. A
+ * launcher arms it just before it starts a task, and disarms it just after,
+ * so that a task which creates nothing does not pass the zoom to a later
+ * window.
+ *
+ * \param[in] wuss Window manager.
+ * \param[in] from Start box, screen space, such as the launcher icon. NULL
+ *                 disarms.
+ */
+void wuss_zoombox_arm(wuss_t *wuss, const box_t *from);
+
+/**
  * Whether a window holds the mouse capture. A SELECT or ADJUST press on a
  * window's plain content (not on an icon or furniture) captures the mouse:
  * that window then receives every \ref wuss_EVENT_MOUSE, with points that

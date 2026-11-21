@@ -177,6 +177,12 @@ result_t wuss_window_create(wuss_task_t        *task,
   if (!(flags & wuss_WINDOW_HIDDEN))
     wuss_invalidate(wuss, &win->visible);
 
+  /* ponytail: the zoom ends on the box at creation, so a window that is
+   * placed or resized just after it lands a little off; a hidden one never
+   * takes it. Track the window live if that shows. */
+  if (!(flags & (wuss_WINDOW_HIDDEN | wuss_WINDOW_PINNED)))
+    wuss__zoombox_take(wuss, &win->visible);
+
   *window = win;
 
   return result_OK;

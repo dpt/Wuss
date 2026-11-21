@@ -193,17 +193,31 @@ static void apps_activate(wuss_gridview_t *gridview,
                           wuss_button_t    button,
                           void            *opaque)
 {
+  result_t       rc;
   apps_window_t *aw;
-
-  NOT_USED(gridview);
+  wuss_t        *wuss;
+  box_t          content;
+  point_t        scroll;
+  box_t          from;
 
   aw = opaque;
   if (aw->category >= 0)
   {
+    /* the zoombox grows from the item's cell to the new task's window */
+    wuss = aw->owner->wuss;
+    wuss_window_get_content_bounds(aw->window, &content);
+    wuss_window_get_scroll(aw->window, &scroll);
+    from = wuss_gridview_cell_box(gridview, index);
+    box_translated(&from, content.x0 - scroll.x, content.y0 - scroll.y,
+                   &from);
+
+    wuss_zoombox_arm(wuss, &from);
+    rc = tasks_entry_spawn(aw->category, index);
+    wuss_zoombox_arm(wuss, NULL);
+
     /* as RISC OS: a task launched with a double ADJUST closes its viewer.
      * That destroys gridview; neither it nor aw's window is used after. */
-    if (tasks_entry_spawn(aw->category, index) == result_OK &&
-        (button & wuss_BUTTON_ADJUST))
+    if (rc == result_OK && (button & wuss_BUTTON_ADJUST))
       (void) wuss_window_try_close(aw->window);
     return;
   }

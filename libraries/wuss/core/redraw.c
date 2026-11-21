@@ -186,6 +186,7 @@ result_t wuss_redraw(wuss_t *wuss)
 
   wuss->scr->clip = full;
   wuss__drag_draw(wuss); /* painted last, over every window */
+  wuss__zoombox_draw(wuss);
 
   /* redraw_window narrows wuss->scr->clip to whatever it last painted;
    * reset it so anything drawing after this redraw (not least
@@ -218,6 +219,7 @@ result_t wuss_redraw_dirty(wuss_t *wuss)
      * it back to the whole dirty rect or the ants are cut to that window */
     wuss->scr->clip = wuss->dirty.box[i];
     wuss__drag_draw(wuss);
+    wuss__zoombox_draw(wuss);
   }
 
   box_reset(&wuss->scr->clip); /* see wuss_redraw's comment on the same call */

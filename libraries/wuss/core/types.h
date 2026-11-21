@@ -531,6 +531,23 @@ struct wuss
     point_t              grab_scroll;
   }
   drag;
+
+  /* ----- zoombox ----- */
+
+  struct
+  {
+    /* Box set by wuss_zoombox_arm, screen space; empty when not armed. */
+    box_t from;
+    /* Start and end of the running animation. */
+    box_t start;
+    box_t end;
+    /* Leading step of the running animation; -1 when none runs. See
+     * zoombox.c. */
+    int   step;
+    /* Frames the leading step has been held for. */
+    int   hold;
+  }
+  zoombox;
 };
 
 struct wuss_window

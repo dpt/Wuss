@@ -197,6 +197,7 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/set-time.c
     libraries/wuss/core/relayout.c
     libraries/wuss/core/result-string.c
+    libraries/wuss/core/zoombox.c
     libraries/wuss/font/font.h
     libraries/wuss/font/registry.c
     libraries/wuss/font/text.c

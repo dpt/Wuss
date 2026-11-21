@@ -43,6 +43,21 @@ void wuss__touch(wuss_t *wuss, const box_t *box)
   mark_region(wuss->touched.box, &wuss->touched.n, WUSS_MAX_DIRTY, "touched", box);
 }
 
+void wuss__invalidate_edges(wuss_t *wuss, const box_t *box)
+{
+  if (box_is_empty(box))
+    return;
+
+  wuss_invalidate(wuss, &(box_t) BOX_POS_SIZE(box->x0, box->y0,
+                                              box->x1 - box->x0, 1));
+  wuss_invalidate(wuss, &(box_t) BOX_POS_SIZE(box->x0, box->y1 - 1,
+                                              box->x1 - box->x0, 1));
+  wuss_invalidate(wuss, &(box_t) BOX_POS_SIZE(box->x0, box->y0,
+                                              1, box->y1 - box->y0));
+  wuss_invalidate(wuss, &(box_t) BOX_POS_SIZE(box->x1 - 1, box->y0,
+                                              1, box->y1 - box->y0));
+}
+
 void wuss__screen_box(const wuss_t *wuss, box_t *out)
 {
   *out = (box_t) BOX_POS_SIZE(0, 0, wuss->scr->size.w, wuss->scr->size.h);

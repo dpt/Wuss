@@ -27,6 +27,7 @@ result_t wuss_idle(wuss_t *wuss)
 
   if (wuss->drag.window != NULL)
     wuss__drag_tick(wuss);
+  wuss__zoombox_tick(wuss);
 
   rc = result_OK;
   wuss__task_walk_begin(wuss, &walk);
