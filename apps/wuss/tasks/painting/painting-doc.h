@@ -293,16 +293,16 @@ box_t paintingdoc_path(paintingdoc_t *doc,
  * the fill colour; otherwise takes its own checkpoint */
 box_t paintingdoc_fill(paintingdoc_t *doc, point_t p, colour_t colour);
 
-/* fill the selection, or the whole canvas if none, with a linear gradient,
+/* fill the selection, or the whole canvas if none, with a gradient,
  * alpha included, through ramp's 256 colours from ramp[0] at a to ramp[255]
- * at b. pixels beyond either end take that end's colour. if radial, it runs
- * out from a, as the centre, to the circle through b. does nothing, and
- * takes no checkpoint, if a == b; otherwise takes its own checkpoint */
-box_t paintingdoc_gradient(paintingdoc_t  *doc,
-                           point_t         a,
-                           point_t         b,
-                           const colour_t *ramp,
-                           int             radial);
+ * at b, in the given shape (see screen_fill_gradient_ramp). pixels beyond b
+ * take ramp[255]. does nothing, and takes no checkpoint, if a == b;
+ * otherwise takes its own checkpoint */
+box_t paintingdoc_gradient(paintingdoc_t    *doc,
+                           point_t           a,
+                           point_t           b,
+                           const colour_t   *ramp,
+                           screen_gradient_t shape);
 
 /* the colour and alpha of the canvas pixel at p, into *colour. false,
  * leaving *colour alone, if p is off the canvas */

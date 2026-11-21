@@ -712,21 +712,27 @@ static box_t painting_band_copy(painting_task_t *pt,
 box_t painting_band_commit(painting_task_t *pt)
 {
   point_t  a, b;
+  int      n;
   colour_t ramp[256];
   int      i;
   colour_t c;
 
   painting_band_ends(pt, &a, &b);
 
-  /* SELECT runs from fg to bg, or along the ramp, ADJUST the other way. it
+  /* SELECT runs from fg to bg, or along the ramp, ADJUST the other way.
+   * reflected, it runs there in the first half and back in the second. it
    * fills the whole selection, so has no copies */
   if (pt->tool == painting_TOOL_GRADIENT)
   {
+    n = pt->reflect ? 128 : 256;
     if (pt->use_ramp)
-      colour_ramp(pt->ramp, pt->nramp, ramp, 256);
+      colour_ramp(pt->ramp, pt->nramp, ramp, n);
     else
-      for (i = 0; i < 256; i++)
-        ramp[i] = colour_mix_rgba(pt->fg, pt->bg, i, 255);
+      for (i = 0; i < n; i++)
+        ramp[i] = colour_mix_rgba(pt->fg, pt->bg, i * 255 / (n - 1), 255);
+    if (pt->reflect)
+      for (i = 0; i < 128; i++)
+        ramp[255 - i] = ramp[i];
 
     if (pt->held == wuss_BUTTON_ADJUST)
       for (i = 0; i < 128; i++)
@@ -736,7 +742,7 @@ box_t painting_band_commit(painting_task_t *pt)
         ramp[255 - i] = c;
       }
 
-    return paintingdoc_gradient(pt->doc, a, b, ramp, pt->radial);
+    return paintingdoc_gradient(pt->doc, a, b, ramp, pt->gradient);
   }
 
   if (pt->tool == painting_TOOL_LINE &&

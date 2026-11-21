@@ -1704,7 +1704,23 @@ static result_t painting_handle(wuss_window_t      *window,
     pt->space = 0; /* its release goes to the new focus */
     return result_OK;
 
+  case wuss_EVENT_MENU_CLOSED:
+  {
+    result_t rc;
+
+    if (pt->shape_set != NULL)
+      (void) wuss_stringset_handle_event(pt->shape_set, event, &rc);
+    return result_OK;
+  }
+
   case wuss_EVENT_MENU_SELECT:
+  {
+    result_t rc;
+
+    if (pt->shape_set != NULL &&
+        wuss_stringset_handle_event(pt->shape_set, event, &rc))
+      return rc;
+  }
     if (event->data.menu_select.menu == &pt->edit_menu)
     {
       if (event->data.menu_select.index == PAINTING_EDIT_UNDO ||
@@ -1814,11 +1830,14 @@ static result_t painting_handle(wuss_window_t      *window,
     pt->picker      = NULL;
     wuss_colourramp_destroy(pt->ramp_editor);
     pt->ramp_editor = NULL;
+    wuss_stringset_destroy(pt->shape_set);
+    pt->shape_set   = NULL;
     return result_OK;
 
   case wuss_EVENT_QUIT:
     wuss_colourpicker_destroy(pt->picker);
     wuss_colourramp_destroy(pt->ramp_editor);
+    wuss_stringset_destroy(pt->shape_set);
     wuss_scaleview_destroy(pt->scaleview);
     paintingnew_destroy(pt->resize);
     wuss_saveas_destroy(pt->pal_saveas);

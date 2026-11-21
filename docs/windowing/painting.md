@@ -90,9 +90,11 @@ makes an instance of its own.
   the canvas when you release the button.
 - The gradient fills the selection, or the whole canvas, from the
   foreground colour at the drag's start to the background colour at its
-  end. ADJUST runs it the other way. Tick **Radial** on its size bar to run
-  it out in circles from the drag's start. Tick **Ramp** to run it
-  through many colours instead. **Edit** opens the ramp editor. The ramp
+  end. ADJUST runs it the other way. The **Shape** pop-up on its size bar
+  picks Linear, Radial (circles), Conic (a sweep round the start) or Square
+  (diamonds, dragged diagonally). Tick **Reflected** to run the colours out
+  and back again before the drag's end. Tick **Ramp** to run it through many
+  colours instead. **Edit** opens the ramp editor. The ramp
   starts from the foreground to the background colour.
 - Shift squares a rect or ellipse. Ctrl draws it out from its centre. Some
   diameters (9, 10, 11, 13 and 14 pixels) draw looking like hexagons. Tick

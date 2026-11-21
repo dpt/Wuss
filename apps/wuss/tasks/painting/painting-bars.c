@@ -71,7 +71,8 @@ painting_settings[painting_SETTING__COUNT] =
                                    NULL },
   [painting_SETTING_PERFECT]   = { "Pixel-perfect", 0, 0, NULL },
   [painting_SETTING_SNAP]      = { "Nice circles", 0, 0, NULL },
-  [painting_SETTING_RADIAL]    = { "Radial", 0, 0, NULL },
+  [painting_SETTING_SHAPE]     = { "Shape", 0, 0, NULL },
+  [painting_SETTING_REFLECT]   = { "Reflected", 0, 0, NULL },
   [painting_SETTING_RAMP]      = { "Ramp", 0, 0, NULL },
   [painting_SETTING_SYMMETRY]  = { "Symmetry", 0, 0, NULL }
 };
@@ -79,8 +80,25 @@ painting_settings[painting_SETTING__COUNT] =
 /* whether the setting is an option: a tick box carrying its own label */
 #define IS_OPTION(s) ((s) == painting_SETTING_PERFECT || \
                       (s) == painting_SETTING_SNAP ||    \
-                      (s) == painting_SETTING_RADIAL ||  \
+                      (s) == painting_SETTING_REFLECT || \
                       (s) == painting_SETTING_RAMP)
+
+/* the gradient's shape names, indexed by screen_gradient_t */
+static const char *const painting_gradient_names[screen_GRADIENT__COUNT] =
+{
+  "Linear", "Radial", "Conic", "Square"
+};
+
+/* wuss_stringset_changed_fn_t for the gradient's shape */
+static result_t painting_shape_changed(wuss_stringset_t *stringset,
+                                       int               index,
+                                       void             *opaque)
+{
+  NOT_USED(stringset);
+
+  ((painting_task_t *) opaque)->gradient = (screen_gradient_t) index;
+  return result_OK;
+}
 
 /* the symmetry setting's buttons' images, by PAINTING_SYM_* */
 static const char *const painting_sym_names[PAINTING_SYM_TILED] =
@@ -90,6 +108,7 @@ static const char *const painting_sym_names[PAINTING_SYM_TILED] =
 
 /* whether the setting is a slider, rather than a button or options */
 #define IS_SLIDER(s) ((s) != painting_SETTING_NOZZLE && !IS_OPTION(s) && \
+                      (s) != painting_SETTING_SHAPE &&                   \
                       (s) != painting_SETTING_SYMMETRY)
 
 #define SETTING(s) (1u << painting_SETTING_##s)
@@ -119,7 +138,8 @@ static const unsigned int painting_tool_settings[painting_TOOL__COUNT] =
                                  SETTING(SYMMETRY),
   [painting_TOOL_PATH_FILL]    = SETTING(STABILISE) | SETTING(SYMMETRY),
   [painting_TOOL_FILL]         = SETTING(SYMMETRY),
-  [painting_TOOL_GRADIENT]     = SETTING(RADIAL) | SETTING(RAMP),
+  [painting_TOOL_GRADIENT]     = SETTING(SHAPE) | SETTING(REFLECT) |
+                                 SETTING(RAMP),
   [painting_TOOL_SPRAY]        = SETTING(SIZE) | SETTING(DENSITY) |
                                  SETTING(RATE) | SETTING(STABILISE) |
                                  SETTING(SYMMETRY),
@@ -230,6 +250,8 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   int              y;
   int              nozzle_w;
   int              pot_at;
+  int              shape;
+  box_t            shape_box;
   int              level;
   wuss_icon_t     *icons[PAINTING_SIZEBAR_ICONS];
 
@@ -246,7 +268,9 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   pt->nozzle_icon    = NULL;
   pt->perfect_icon   = NULL;
   pt->snap_icon      = NULL;
-  pt->radial_icon    = NULL;
+  pt->reflect_icon   = NULL;
+  wuss_stringset_delete(pt->shape_set);
+  pt->shape_set      = NULL;
   pt->ramp_icon      = NULL;
   pt->ramp_edit_icon = NULL;
   pt->pot_icons[0]   = NULL;
@@ -258,6 +282,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   x      = SB_MARGIN;
   n      = 0;
   pot_at = -1;
+  shape  = 0;
 
   for (s = 0; s < painting_SETTING__COUNT; s++)
   {
@@ -307,6 +332,16 @@ static result_t painting_sizebar_build(painting_task_t *pt)
       wuss_icon_spec_action(&specs[n++], control,
                             painting_nozzle_names[pt->nozzle], 0);
       x += nozzle_w;
+    }
+    else if (s == painting_SETTING_SHAPE)
+    {
+      /* a string set, made once the other icons are */
+      w         = task_button_width(pt->base.wuss, "Square",
+                                    wuss_STD_SECONDARY_BUTTON_BORDER) +
+                  2 * wuss_STD_GAP + wuss_STD_GLYPH_SIZE;
+      shape_box = (box_t) BOX_POS_SIZE(x, y, w, row_h);
+      shape     = 1;
+      x += w;
     }
     else if (s == painting_SETTING_SYMMETRY)
     {
@@ -383,6 +418,18 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     pt->sizebar_icons[i] = icons[i];
   pt->nsizebar_icons = n;
 
+  if (shape)
+  {
+    rc = wuss_stringset_create(&pt->shape_set, pt->sizebar, shape_box,
+                               "Shape", -1, painting_gradient_names,
+                               screen_GRADIENT__COUNT, painting_shape_changed,
+                               pt);
+    if (rc == result_OK)
+      rc = wuss_stringset_set_index(pt->shape_set, (int) pt->gradient);
+    if (rc != result_OK)
+      return rc;
+  }
+
   /* the new settings start from the left, not part-scrolled away */
   wuss_window_set_scroll(pt->sizebar, POINT(0, 0));
 
@@ -409,10 +456,10 @@ static result_t painting_sizebar_build(painting_task_t *pt)
       pt->snap_icon = icons[at[s]];
       wuss_icon_set_selected(pt->sizebar, pt->snap_icon, pt->snap);
     }
-    else if (s == painting_SETTING_RADIAL)
+    else if (s == painting_SETTING_REFLECT)
     {
-      pt->radial_icon = icons[at[s]];
-      wuss_icon_set_selected(pt->sizebar, pt->radial_icon, pt->radial);
+      pt->reflect_icon = icons[at[s]];
+      wuss_icon_set_selected(pt->sizebar, pt->reflect_icon, pt->reflect);
     }
     else if (s == painting_SETTING_RAMP)
     {
@@ -844,10 +891,15 @@ void painting_pot_gauge(painting_task_t *pt)
 result_t painting_toolbar_icon(painting_task_t    *pt,
                                const wuss_event_t *event)
 {
+  result_t     rc;
   unsigned int settings;
   int          s, value;
   wuss_icon_t *icon;
   int          i;
+
+  if (pt->shape_set != NULL &&
+      wuss_stringset_handle_event(pt->shape_set, event, &rc))
+    return rc;
 
   /* only the shown sliders' rows are live: the others' icons are gone */
   settings = painting_tool_settings[pt->tool];
@@ -890,9 +942,9 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
     pt->snap = wuss_icon_get_selected(icon);
     return result_OK;
   }
-  if (icon != NULL && icon == pt->radial_icon)
+  if (icon != NULL && icon == pt->reflect_icon)
   {
-    pt->radial = wuss_icon_get_selected(icon);
+    pt->reflect = wuss_icon_get_selected(icon);
     return result_OK;
   }
   if (icon != NULL && icon == pt->ramp_icon)

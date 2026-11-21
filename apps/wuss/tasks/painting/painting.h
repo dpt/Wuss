@@ -16,6 +16,7 @@
 #include "wuss/component/colourramp.h"
 #include "wuss/component/saveas.h"
 #include "wuss/component/scaleview.h"
+#include "wuss/gadget/stringset.h"
 #include "wuss/gadget/swatches.h"
 #include "wuss/task.h"
 #include "wuss/window.h"
@@ -55,7 +56,8 @@ typedef enum painting_setting
                                * option */
   painting_SETTING_SNAP,      /* the ellipses' snap to nice circle sizes, an
                                * option */
-  painting_SETTING_RADIAL,    /* the gradient's radial switch, an option */
+  painting_SETTING_SHAPE,     /* the gradient's shape, a string set */
+  painting_SETTING_REFLECT,   /* the gradient's reflect switch, an option */
   painting_SETTING_RAMP,      /* the gradient's ramp switch, an option, then
                                * a button to edit the ramp */
   painting_SETTING_SYMMETRY,  /* a label, then an option per mirror */
@@ -283,8 +285,10 @@ typedef struct painting_task
                                     * shown */
   wuss_icon_t       *snap_icon; /* the nice-circle option, or NULL if not
                                  * shown */
-  wuss_icon_t       *radial_icon; /* the radial option, or NULL if not
-                                   * shown */
+  wuss_icon_t       *reflect_icon; /* the reflect option, or NULL if not
+                                    * shown */
+  wuss_stringset_t  *shape_set; /* the gradient's shape, or NULL if not
+                                 * shown */
   wuss_icon_t       *ramp_icon; /* the ramp option, or NULL if not shown */
   wuss_icon_t       *ramp_edit_icon; /* the ramp's edit button, or NULL if
                                       * not shown */
@@ -341,8 +345,8 @@ typedef struct painting_task
                                  * the swatch Edit and Remove act on */
   wuss_colourpicker_t *picker;  /* edits a chip; made on first use, else NULL */
   colour_t          *picking;   /* &fg or &bg: the chip the picker edits */
-  int                radial;    /* non-zero: the gradient runs out from the
-                                 * drag's start, not across */
+  screen_gradient_t  gradient;  /* the gradient's shape */
+  int                reflect;   /* non-zero: the gradient runs out and back */
   int                use_ramp;  /* non-zero: the gradient runs along ramp,
                                  * not from fg to bg */
   colour_stop_t      ramp[WUSS_COLOURRAMP_MAX_STOPS]; /* the gradient's ramp;
