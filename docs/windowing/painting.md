@@ -39,6 +39,9 @@ makes an instance of its own.
   - Edit colour: the colour picker on the selected swatch.
   - Remove colour.
   - Desktop palette: start again from the desktop's palette.
+  - Load palette: the palettes in `resources/wuss-tasks/palettes`, the
+    Palette task's set, in a submenu per number of colours, as in
+    Dithering. Painting keeps the first 32 colours of a longer palette.
   - Save palette, which writes a `.hex` file.
 
   Drop a `.hex` file on the canvas to load it as the palette.

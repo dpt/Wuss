@@ -24,6 +24,7 @@
 #include "../common/dithermenu.h"
 #include "../common/taskapp.h"
 #include "../common/toneedit.h"
+#include "../palette/palette.h"
 
 #include "painting-doc.h"
 #include "painting-new.h"
@@ -187,6 +188,7 @@ enum
   PAINTING_PAL_EDIT,    /* open the colour picker on the selected swatch */
   PAINTING_PAL_REMOVE,  /* remove the selected swatch */
   PAINTING_PAL_DESKTOP, /* replace the palette with the desktop's */
+  PAINTING_PAL_LOAD,    /* submenu: the bundled .hex palettes */
   PAINTING_PAL_SAVE,    /* leaf: Save As for a .hex palette file */
   PAINTING_PAL__COUNT
 };
@@ -336,6 +338,9 @@ typedef struct painting_task
   wuss_menu_item_t   pal_items[PAINTING_PAL__COUNT];
   wuss_menu_t        pal_menu;
   wuss_saveas_t     *pal_saveas; /* owned: Palette's "Save" leaf */
+  palette_groups_t   pals;      /* the bundled palettes, by size */
+  wuss_menu_item_t   pal_load_items[PALETTE_MAX_GROUPS];
+  wuss_menu_t        pal_load_menu;
   colour_t           palette[PAINTING_PALETTE_MAX]; /* the document's own
                                  * palette, which the swatches show */
   int                npalette;

@@ -12,6 +12,7 @@
 #include "base/utils.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
+#include "io/path.h"
 #include "utils/rng.h"
 
 #include "painting.h"
@@ -477,6 +478,18 @@ static result_t painting_build(painting_task_t            *task,
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_DESKTOP, "Desktop palette",
                  wuss_MENU_ITEM_DASHED);
+
+  /* the palettes bundled with the Palette task, a submenu per size. A
+   * missing directory leaves the submenu empty */
+  palette_groups_build(&task->pals, wuss_get_resources(task->base.wuss));
+  for (i = 0; i < task->pals.ngroups; i++)
+    WUSS_MENU_ITEM_MENU(task->pal_load_items, i, task->pals.groups[i].title,
+                        wuss_MENU_ITEM_NONE, &task->pals.groups[i].menu);
+  WUSS_MENU_TITLE(task->pal_load_menu, "Load", task->pal_load_items,
+                  task->pals.ngroups);
+  WUSS_MENU_ITEM_MENU(task->pal_items, PAINTING_PAL_LOAD, "Load palette",
+                      task->pals.ngroups ? wuss_MENU_ITEM_NONE :
+                      wuss_MENU_ITEM_DISABLED, &task->pal_load_menu);
   WUSS_MENU_ITEM_WINDOW(task->pal_items, PAINTING_PAL_SAVE, "Save palette",
                         wuss_MENU_ITEM_NONE,
                         wuss_saveas_window(task->pal_saveas));
@@ -1749,6 +1762,21 @@ static result_t painting_handle(wuss_window_t      *window,
       result_t rc;
 
       rc = painting_palette_op(pt, event->data.menu_select.index);
+      painting_palette_shade(pt);
+      return rc;
+    }
+    if (palette_groups_find(&pt->pals, event->data.menu_select.menu) >= 0)
+    {
+      result_t    rc;
+      int         group;
+      const char *path;
+
+      group = palette_groups_find(&pt->pals, event->data.menu_select.menu);
+      path  = pathf("%s/resources/wuss-tasks/palettes/%s.hex",
+                    wuss_get_resources(pt->base.wuss),
+                    pt->pals.names[pt->pals.groups[group].start +
+                                   event->data.menu_select.index]);
+      rc    = painting_palette_load(pt, path);
       painting_palette_shade(pt);
       return rc;
     }

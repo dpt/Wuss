@@ -104,6 +104,82 @@ result_t palette_load_hex(const char *resources,
 
 /* ----------------------------------------------------------------------- */
 
+void palette_groups_build(palette_groups_t *pg, const char *resources)
+{
+  int              n;
+  int              kept;
+  int              i, j;
+  colour_t         scratch[256];
+  int              count;
+  char             name[32];
+  int              counts[PALETTE_MAX_FILES];
+  palette_group_t *grp;
+
+  n = 0;
+  (void) namelist_scan(pathf("%s/resources/wuss-tasks/palettes", resources),
+                       PALETTE_HEX_EXT, pg->names[0], sizeof(pg->names[0]),
+                       PALETTE_MAX_FILES, 1 /* sorted */, &n);
+
+  /* insertion sort: name order is kept since only greater counts move */
+  kept = 0;
+  for (i = 0; i < n; i++)
+  {
+    if (palette_load_hex_n(resources, pg->names[i], scratch,
+                           NELEMS(scratch), &count) != result_OK)
+      continue;
+
+    strcpy(name, pg->names[i]);
+    for (j = kept; j > 0 && counts[j - 1] > count; j--)
+    {
+      strcpy(pg->names[j], pg->names[j - 1]);
+      counts[j] = counts[j - 1];
+    }
+    strcpy(pg->names[j], name);
+    counts[j] = count;
+    kept++;
+  }
+
+  pg->nnames  = 0;
+  pg->ngroups = 0;
+  for (i = 0; i < kept; i++)
+  {
+    if (pg->ngroups == 0 || counts[i] != pg->groups[pg->ngroups - 1].ncolours)
+    {
+      if (pg->ngroups == PALETTE_MAX_GROUPS)
+        break;
+
+      grp           = &pg->groups[pg->ngroups++];
+      grp->ncolours = counts[i];
+      grp->start    = i;
+      grp->n        = 0;
+      snprintf(grp->title, sizeof(grp->title), "%d-colour", counts[i]);
+    }
+
+    WUSS_MENU_ITEM(pg->items, i, pg->names[i], wuss_MENU_ITEM_NONE);
+    pg->groups[pg->ngroups - 1].n++;
+    pg->nnames++;
+  }
+
+  for (i = 0; i < pg->ngroups; i++)
+  {
+    grp = &pg->groups[i];
+    WUSS_MENU_TITLE(grp->menu, grp->title, &pg->items[grp->start], grp->n);
+  }
+}
+
+int palette_groups_find(const palette_groups_t *pg, const wuss_menu_t *menu)
+{
+  int i;
+
+  for (i = 0; i < pg->ngroups; i++)
+    if (menu == &pg->groups[i].menu)
+      return i;
+
+  return -1;
+}
+
+/* ----------------------------------------------------------------------- */
+
 /* where the palette windows open: the free region of the safe area nearest
  * its bottom right, else anchored there */
 static const wuss_place_t palette_place =

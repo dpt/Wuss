@@ -19,7 +19,6 @@
 #include "framebuf/octree.h"
 #include "framebuf/pixelfmt.h"
 #include "framebuf/wu.h"
-#include "io/namelist.h"
 #include "io/path.h"
 #include "wuss/component/dialogue.h"
 #include "wuss/component/saveas.h"
@@ -96,21 +95,6 @@ enum
 #define DITHERING_DIFFUSION_SERPENTINE 0
 #define DITHERING_DIFFUSION_FIRST      1
 
-/* ponytail: fixed cap on distinct *.hex sizes; files of any further size
- * are left out of the menu. Raise it if resources/palettes grows more. */
-#define DITHERING_MAX_GROUPS 8
-
-/* an "N-colour" submenu: palettes[start..start+n-1], all of ncolours */
-typedef struct dithering_group
-{
-  int         ncolours;
-  int         start;
-  int         n;
-  char        title[16]; /* "N-colour": the row's text and menu's title */
-  wuss_menu_t menu;
-}
-dithering_group_t;
-
 /* Main menu rows */
 enum
 {
@@ -172,11 +156,7 @@ typedef struct dithering_task
                                 * first DataLoad */
   char               name[DITHERING_MAX_NAME_LEN]; /* leafname of the shown
                                 * image, less ".png" */
-  char               palettes[PALETTE_MAX_FILES][32]; /* *.hex leafnames,
-                                * by entry count then name */
-  int                npalettes;
-  dithering_group_t  groups[DITHERING_MAX_GROUPS];
-  int                ngroups;
+  palette_groups_t   pals;     /* the *.hex files, grouped by size */
 
   wuss_menu_item_t   method_items[DITHERING_METHOD__LIMIT];
   wuss_menu_t        method_menu;
@@ -187,12 +167,10 @@ typedef struct dithering_task
                                 * menu is a slice */
   wuss_menu_t        ordered_menu;
   wuss_menu_t        diffusion_menu;
-  wuss_menu_item_t   hex_items[PALETTE_MAX_FILES]; /* one per palettes[];
-                                * each group's menu is a slice */
   wuss_menu_item_t   computed_items[DITHERING_COMPUTED__LIMIT];
   wuss_menu_t        computed_menu;
   wuss_menu_item_t   fixed_items[DITHERING_FIXED_FIRST_GROUP +
-                                 DITHERING_MAX_GROUPS];
+                                 PALETTE_MAX_GROUPS];
   wuss_menu_t        fixed_menu;
   wuss_menu_item_t   palette_items[DITHERING_PALETTE_ROW__LIMIT];
   wuss_menu_t        palette_menu;
@@ -387,7 +365,7 @@ static result_t dithering_dither(dithering_task_t *dt, int keep_palette)
   }
   else
   {
-    name = dt->palettes[dt->palette - DITHERING_PALETTE_FIRST_HEX];
+    name = dt->pals.names[dt->palette - DITHERING_PALETTE_FIRST_HEX];
     rc = palette_load_hex_n(wuss_get_resources(dt->base.wuss), name, palette,
                             NELEMS(palette), &ncolours);
   }
@@ -660,67 +638,17 @@ static result_t dithering_slider_create(dithering_task_t           *dt,
 
 /* ----------------------------------------------------------------------- */
 
-/* Sort palettes[] by entry count, keeping name order within a count and
- * dropping any file that won't load, then build one "N-colour" submenu per
- * count as a slice of hex_items. */
+/* group the *.hex files by entry count, then add a Fixed row per group */
 static void dithering_group_palettes(dithering_task_t *dt)
 {
-  const char        *resources;
-  int                kept;
-  int                i, j;
-  colour_t           scratch[256];
-  int                count;
-  char               name[32];
-  int                counts[PALETTE_MAX_FILES];
-  dithering_group_t *grp;
+  int              i;
+  palette_group_t *grp;
 
-  resources = wuss_get_resources(dt->base.wuss);
+  palette_groups_build(&dt->pals, wuss_get_resources(dt->base.wuss));
 
-  /* insertion sort: name order is kept since only greater counts move */
-  kept = 0;
-  for (i = 0; i < dt->npalettes; i++)
+  for (i = 0; i < dt->pals.ngroups; i++)
   {
-    if (palette_load_hex_n(resources, dt->palettes[i], scratch,
-                           NELEMS(scratch), &count) != result_OK)
-      continue;
-
-    strcpy(name, dt->palettes[i]);
-    for (j = kept; j > 0 && counts[j - 1] > count; j--)
-    {
-      strcpy(dt->palettes[j], dt->palettes[j - 1]);
-      counts[j] = counts[j - 1];
-    }
-    strcpy(dt->palettes[j], name);
-    counts[j] = count;
-    kept++;
-  }
-
-  dt->npalettes = 0;
-  dt->ngroups   = 0;
-  for (i = 0; i < kept; i++)
-  {
-    if (dt->ngroups == 0 || counts[i] != dt->groups[dt->ngroups - 1].ncolours)
-    {
-      if (dt->ngroups == DITHERING_MAX_GROUPS)
-        break;
-
-      grp           = &dt->groups[dt->ngroups++];
-      grp->ncolours = counts[i];
-      grp->start    = i;
-      grp->n        = 0;
-      snprintf(grp->title, sizeof(grp->title), "%d-colour", counts[i]);
-    }
-
-    WUSS_MENU_ITEM(dt->hex_items, i, dt->palettes[i], wuss_MENU_ITEM_NONE);
-    dt->groups[dt->ngroups - 1].n++;
-    dt->npalettes++;
-  }
-
-  for (i = 0; i < dt->ngroups; i++)
-  {
-    grp = &dt->groups[i];
-    WUSS_MENU_TITLE(grp->menu, grp->title, &dt->hex_items[grp->start],
-                    grp->n);
+    grp = &dt->pals.groups[i];
     WUSS_MENU_ITEM_MENU(dt->fixed_items, DITHERING_FIXED_FIRST_GROUP + i,
                         grp->title,
                         i == 0 ? wuss_MENU_ITEM_DASHED : wuss_MENU_ITEM_NONE,
@@ -736,9 +664,9 @@ static int dithering_current_group(const dithering_task_t *dt)
   int i;
 
   file = dt->palette - DITHERING_PALETTE_FIRST_HEX;
-  for (i = 0; i < dt->ngroups; i++)
-    if (file >= dt->groups[i].start &&
-        file < dt->groups[i].start + dt->groups[i].n)
+  for (i = 0; i < dt->pals.ngroups; i++)
+    if (file >= dt->pals.groups[i].start &&
+        file < dt->pals.groups[i].start + dt->pals.groups[i].n)
       return i;
 
   return -1;
@@ -821,11 +749,6 @@ static result_t dithering_init(dithering_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  namelist_scan(pathf("%s/resources/wuss-tasks/palettes",
-                      wuss_get_resources(task->base.wuss)),
-                ".hex", task->palettes[0], sizeof(task->palettes[0]),
-                PALETTE_MAX_FILES, 1 /* sorted */, &task->npalettes);
-
   /* a diffusion method's row sits after the option's row, the first of them
    * below a rule */
   for (i = 0; i < (int) NELEMS(dithering_family_methods); i++)
@@ -873,7 +796,7 @@ static result_t dithering_init(dithering_task_t *task)
                  wuss_MENU_ITEM_NONE);
   dithering_group_palettes(task);
   WUSS_MENU_TITLE(task->fixed_menu, "Fixed", task->fixed_items,
-                  DITHERING_FIXED_FIRST_GROUP + task->ngroups);
+                  DITHERING_FIXED_FIRST_GROUP + task->pals.ngroups);
 
   WUSS_MENU_ITEM(task->palette_items, DITHERING_PALETTE_ROW_SHOW,
                  "Show palette", wuss_MENU_ITEM_DASHED);
@@ -1228,11 +1151,11 @@ static void dithering_menu_refresh(dithering_task_t *dt)
                       dt->palette_window != NULL);
   wuss_menu_tick_exclusive(&dt->computed_menu, dithering_computed_row(dt));
   wuss_menu_tick_exclusive(&dt->fixed_menu, dithering_fixed_row(dt));
-  for (i = 0; i < dt->ngroups; i++)
-    wuss_menu_tick_exclusive(&dt->groups[i].menu,
+  for (i = 0; i < dt->pals.ngroups; i++)
+    wuss_menu_tick_exclusive(&dt->pals.groups[i].menu,
                              i == group ? dt->palette -
                                           DITHERING_PALETTE_FIRST_HEX -
-                                          dt->groups[i].start
+                                          dt->pals.groups[i].start
                                         : -1);
 }
 
@@ -1300,9 +1223,7 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     return result_OK;
   }
 
-  for (group = 0; group < dt->ngroups; group++)
-    if (menu == &dt->groups[group].menu)
-      break;
+  group = palette_groups_find(&dt->pals, menu);
 
   if (menu == &dt->method_menu && index == DITHERING_METHOD_NEAREST)
     dt->method = dither_NONE;
@@ -1324,8 +1245,8 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     dt->palette = DITHERING_PALETTE_DESKTOP;
   else if (menu == &dt->fixed_menu && index == DITHERING_FIXED_CURRENT)
     dt->palette = DITHERING_PALETTE_CURRENT;
-  else if (group < dt->ngroups)
-    dt->palette = DITHERING_PALETTE_FIRST_HEX + dt->groups[group].start +
+  else if (group >= 0)
+    dt->palette = DITHERING_PALETTE_FIRST_HEX + dt->pals.groups[group].start +
                   index;
   else
     return result_OK; /* includes a click on a submenu row */
@@ -1350,7 +1271,7 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     wuss_menu_tick_exclusive_live(dt->base.menu_handle, menu, index);
   }
   if (menu == &dt->computed_menu || menu == &dt->fixed_menu ||
-      group < dt->ngroups)
+      group >= 0)
   {
     /* the other kind's submenu is closed: refresh's data ticks cover it */
     wuss_menu_tick_exclusive_live(dt->base.menu_handle, &dt->palette_menu,
