@@ -747,6 +747,15 @@ box_t painting_band_commit(painting_task_t *pt)
       }
     }
 
+    /* reverse before reflecting, as a reflected ramp is symmetric */
+    if (pt->held == wuss_BUTTON_ADJUST)
+      for (i = 0; i < 128; i++)
+      {
+        c             = ramp[i];
+        ramp[i]       = ramp[255 - i];
+        ramp[255 - i] = c;
+      }
+
     if (pt->reflect)
     {
       memcpy(base, ramp, sizeof(base));
@@ -756,14 +765,6 @@ box_t painting_band_commit(painting_task_t *pt)
         ramp[255 - i] = ramp[i];
       }
     }
-
-    if (pt->held == wuss_BUTTON_ADJUST)
-      for (i = 0; i < 128; i++)
-      {
-        c             = ramp[i];
-        ramp[i]       = ramp[255 - i];
-        ramp[255 - i] = c;
-      }
 
     return paintingdoc_gradient(pt->doc, a, b, ramp, pt->gradient);
   }
