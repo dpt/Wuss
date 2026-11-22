@@ -8,6 +8,7 @@
 #include "base/result.h"
 #include "datastruct/nodegraph.h"
 #include "framebuf/colour.h"
+#include "framebuf/colourspace.h"
 #include "framebuf/pixelfmt.h"
 
 /* Texture edge in pixels, as a power of two so that every lattice step is a
@@ -122,6 +123,7 @@ typedef struct texturing_node
   void                  *client;
   colour_stop_t          stops[TEXTURING_RAMP_MAX_STOPS];
   int                    nstops;
+  colourspace_blend_t    blend; /* the model a Ramp's stops blend through */
   union
   {
     int                 values[TEXTURING_NPIXELS];

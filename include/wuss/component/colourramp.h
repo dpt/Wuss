@@ -10,7 +10,8 @@
  * track away from a marker, adds a stop there in the ramp's colour at that
  * point and selects it. - ADJUST on a marker deletes that stop, unless only
  * two are left. - A double-click on a marker opens a wuss_colourpicker on
- * the stop's colour.
+ * the stop's colour. - The Blend pop-up picks the colour model the stops
+ * blend through (see colourspace_ramp).
  *
  * Every change is reported at once through a callback, so the caller can
  * show it live. OK and Cancel work as in wuss_colourpicker: SELECT on OK
@@ -34,6 +35,7 @@ extern "C"
 
 #include "base/result.h"
 #include "framebuf/colour.h"
+#include "framebuf/colourspace.h"
 
 #include "wuss/wuss.h"
 
@@ -52,10 +54,12 @@ typedef struct wuss_colourramp wuss_colourramp_t;
  * \param[in] stops  The stops, in order of position; valid until the next
  *                   change.
  * \param[in] nstops Number of stops, 2 to WUSS_COLOURRAMP_MAX_STOPS.
+ * \param[in] blend  The model the stops blend through.
  * \param[in] opaque As passed to wuss_colourramp_create.
  */
 typedef void (wuss_colourramp_changed_fn_t)(const colour_stop_t *stops,
                                             int                  nstops,
+                                            colourspace_blend_t  blend,
                                             void                *opaque);
 
 /* ----------------------------------------------------------------------- */
@@ -88,19 +92,21 @@ result_t wuss_colourramp_create(wuss_colourramp_t           **out,
 void wuss_colourramp_destroy(wuss_colourramp_t *doomed);
 
 /**
- * Show the editor set to \p stops, which become the old ramp too. A hidden
- * editor opens centred on the pointer; one already shown is reset and
- * brought to the front where it is. Opening reports nothing.
+ * Show the editor set to \p stops and \p blend, which become the old ramp
+ * too. A hidden editor opens centred on the pointer; one already shown is
+ * reset and brought to the front where it is. Opening reports nothing.
  *
  * \param[in] ramp   Handle.
  * \param[in] stops  Stops, in order of position; copied.
  * \param[in] nstops Number of stops, 2 to WUSS_COLOURRAMP_MAX_STOPS.
- * \return \ref result_OK, \ref result_BAD_ARG if \p nstops is out of range,
- *         or a wuss_window_set_hidden code.
+ * \param[in] blend  The model the stops blend through.
+ * \return \ref result_OK, \ref result_BAD_ARG if \p nstops or \p blend is
+ *         out of range, \ref result_OOM, or a wuss_window_set_hidden code.
  */
 result_t wuss_colourramp_open(wuss_colourramp_t   *ramp,
                               const colour_stop_t *stops,
-                              int                  nstops);
+                              int                  nstops,
+                              colourspace_blend_t  blend);
 
 /**
  * Hide the editor and its colour picker, reporting nothing. Use it when the

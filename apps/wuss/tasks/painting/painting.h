@@ -6,6 +6,7 @@
 #ifdef WUSS_APP
 
 #include "framebuf/colour.h"
+#include "framebuf/colourspace.h"
 #include "geom/point.h"
 #include "geom/stage.h"
 #include "io/path.h"
@@ -362,6 +363,7 @@ typedef struct painting_task
                                  * not from fg to bg */
   colour_stop_t      ramp[WUSS_COLOURRAMP_MAX_STOPS]; /* the gradient's ramp;
                                  * fg to bg until edited */
+  colourspace_blend_t blend;    /* the model the ramp's stops blend through */
   int                nramp;     /* 0 until the ramp is first wanted */
   wuss_colourramp_t *ramp_editor; /* edits ramp; made on first use, else
                                    * NULL */

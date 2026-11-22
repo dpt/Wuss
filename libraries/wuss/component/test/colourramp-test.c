@@ -51,9 +51,12 @@ cr_test_state_t;
 
 static void cr_test_changed(const colour_stop_t *stops,
                             int                  nstops,
+                            colourspace_blend_t  blend,
                             void                *opaque)
 {
   cr_test_state_t *state;
+
+  NOT_USED(blend);
 
   state = opaque;
 
@@ -184,12 +187,15 @@ result_t colourramp_test(const char *resources)
   rc = wuss_colourramp_create(&ramp, wuss, NULL, cr_test_changed, &state);
   if (rc != result_OK)
     goto Failure;
-  if (wuss_colourramp_open(ramp, bw, 1) != result_BAD_ARG)
+  if (wuss_colourramp_open(ramp, bw, 1, colourspace_BLEND_RGB) !=
+      result_BAD_ARG ||
+      wuss_colourramp_open(ramp, bw, 2, colourspace_BLEND__COUNT) !=
+      result_BAD_ARG)
     goto Failure;
   rc = wuss_mouse_move(wuss, POINT(CR_TEST_W / 2, CR_TEST_H / 2), NULL);
   if (rc != result_OK)
     goto Failure;
-  rc = wuss_colourramp_open(ramp, bw, 2);
+  rc = wuss_colourramp_open(ramp, bw, 2, colourspace_BLEND_RGB);
   if (rc != result_OK)
     goto Failure;
   win = NULL;

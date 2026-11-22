@@ -753,7 +753,7 @@ box_t painting_band_commit(painting_task_t *pt)
   if (pt->tool == painting_TOOL_GRADIENT)
   {
     if (pt->use_ramp)
-      colour_ramp(pt->ramp, pt->nramp, ramp, 256);
+      colourspace_ramp(pt->ramp, pt->nramp, ramp, 256, pt->blend);
     else
       for (i = 0; i < 256; i++)
         ramp[i] = colour_mix_rgba(pt->fg, pt->bg, i, 255);

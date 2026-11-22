@@ -607,6 +607,7 @@ static void texturing_effects_close_all(texturing_task_t *task)
  * node */
 static void texturing_ramp_changed(const colour_stop_t *stops,
                                    int                  nstops,
+                                   colourspace_blend_t  blend,
                                    void                *opaque)
 {
   texturing_task_t *task;
@@ -619,6 +620,7 @@ static void texturing_ramp_changed(const colour_stop_t *stops,
   n         = texturing_node(task->graph, task->ramp_node);
   n->nstops = MIN(nstops, TEXTURING_RAMP_MAX_STOPS);
   memcpy(n->stops, stops, (size_t) n->nstops * sizeof(*stops));
+  n->blend  = blend;
   nodegraph_dirty(task->graph, task->ramp_node);
   (void) texturing_show(task);
 }
@@ -648,7 +650,8 @@ static result_t texturing_ramp_open(texturing_task_t *task,
 
   node            = texturing_node(task->graph, n);
   task->ramp_node = n;
-  return wuss_colourramp_open(task->ramp, node->stops, node->nstops);
+  return wuss_colourramp_open(task->ramp, node->stops, node->nstops,
+                              node->blend);
 }
 
 /* ponytail: any parameter change re-evaluates every node, as the dialogue

@@ -10,6 +10,7 @@
 #include "base/result.h"
 #include "base/utils.h"
 #include "framebuf/colour.h"
+#include "framebuf/colourspace.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
 
@@ -17,6 +18,7 @@
 #include "wuss/icon-spec.h"
 #include "wuss/task.h"
 #include "wuss/window.h"
+#include "wuss/gadget/stringset.h"
 
 #include "wuss/component/colourpicker.h"
 #include "wuss/component/colourramp.h"
@@ -33,6 +35,12 @@
 #define CR_MARK_W  (2 * CR_HALF + 1)
 #define CR_MARK_H  10
 
+/* the blend names, indexed by colourspace_blend_t */
+static const char *const cr_blend_names[colourspace_BLEND__COUNT] =
+{
+  "RGB", "Linear RGB", "HSV", "HSL", "OKLab"
+};
+
 struct wuss_colourramp
 {
   alloc_t                       alloc;  /* copied hooks */
@@ -47,12 +55,15 @@ struct wuss_colourramp
   int                           nstops;
   colour_stop_t                 old[WUSS_COLOURRAMP_MAX_STOPS];
   int                           nold;
+  colourspace_blend_t           blend;    /* the model stops blend through */
+  colourspace_blend_t           oldblend;
   int                           selected; /* stop index, or -1 */
   int                           editing;  /* stop the picker edits, or -1 */
   int                           dragging;
   colour_t                      ramp[CR_N];
   box_t                         strip;    /* content space, CR_N wide */
   box_t                         track;    /* the markers, under the strip */
+  wuss_stringset_t             *blend_set;
   wuss_icon_t                  *cancel;
   wuss_icon_t                  *ok;
 };
@@ -65,17 +76,19 @@ typedef struct
   size2d_t size;
   box_t    strip;
   box_t    track;
+  box_t    blend;
   box_t    cancel;
   box_t    ok;
 }
 cr_boxes_t;
 
-/* From the top: the strip, the marker track, then Cancel and OK. The strip
- * is inset by half a marker so the end markers fit. */
+/* From the top: the strip, the marker track, the Blend string set, then
+ * Cancel and OK. The strip is inset by half a marker so the end markers
+ * fit. */
 static void cr_layout(const wuss_t *wuss, cr_boxes_t *b)
 {
   int primary, secondary;
-  int cancel_w, ok_w, width;
+  int cancel_w, ok_w, blend_w, width;
   int x, y;
 
   primary   = wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
@@ -86,8 +99,15 @@ static void cr_layout(const wuss_t *wuss, cr_boxes_t *b)
   ok_w     = wuss__button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
   ok_w     = MAX(ok_w, cancel_w);
 
+  /* the title, then a field fitting the widest name, then the arrow */
+  blend_w = wuss__button_width(wuss, "Blend", 0) + 2 * wuss_STD_GAP +
+            wuss__button_width(wuss, "Linear RGB",
+                               wuss_STD_SECONDARY_BUTTON_BORDER) +
+            wuss_STD_GLYPH_SIZE;
+
   width = CR_N + 2 * CR_HALF;
   width = MAX(width, cancel_w + wuss_STD_GAP + ok_w);
+  width = MAX(width, blend_w);
   width += 2 * wuss_STD_INSET;
 
   x = wuss_STD_INSET + CR_HALF;
@@ -98,6 +118,9 @@ static void cr_layout(const wuss_t *wuss, cr_boxes_t *b)
                                   CR_MARK_H);
 
   y += CR_MARK_H + wuss_STD_GAP;
+  b->blend = (box_t) BOX_POS_SIZE(wuss_STD_INSET, y, blend_w, secondary);
+
+  y += secondary + wuss_STD_GAP;
   x  = width - wuss_STD_INSET - ok_w;
   b->cancel = (box_t) BOX_POS_SIZE(x - wuss_STD_GAP - cancel_w,
                                    y + (primary - secondary) / 2,
@@ -125,9 +148,25 @@ static void cr_invalidate(wuss_colourramp_t *ramp)
  * callback comes last: it may destroy the ramp */
 static void cr_changed(wuss_colourramp_t *ramp)
 {
-  colour_ramp(ramp->stops, ramp->nstops, ramp->ramp, CR_N);
+  colourspace_ramp(ramp->stops, ramp->nstops, ramp->ramp, CR_N, ramp->blend);
   cr_invalidate(ramp);
-  ramp->fn(ramp->stops, ramp->nstops, ramp->opaque);
+  ramp->fn(ramp->stops, ramp->nstops, ramp->blend, ramp->opaque);
+}
+
+/* wuss_stringset_changed_fn_t for the blend */
+static result_t cr_blend_changed(wuss_stringset_t *stringset,
+                                 int               index,
+                                 void             *opaque)
+{
+  wuss_colourramp_t *ramp;
+
+  NOT_USED(stringset);
+
+  ramp        = opaque;
+  ramp->blend = (colourspace_blend_t) index;
+  cr_changed(ramp);
+
+  return result_OK;
 }
 
 static void cr_set(wuss_colourramp_t   *ramp,
@@ -402,7 +441,8 @@ static result_t cr_action_ok(void *opaque, wuss_button_t button)
   if (button & wuss_BUTTON_ADJUST)
   {
     memcpy(ramp->old, ramp->stops, sizeof(ramp->old));
-    ramp->nold = ramp->nstops;
+    ramp->nold     = ramp->nstops;
+    ramp->oldblend = ramp->blend;
     return result_OK;
   }
 
@@ -418,6 +458,8 @@ static result_t cr_action_cancel(void *opaque, wuss_button_t button)
   ramp = opaque;
 
   cr_set(ramp, ramp->old, ramp->nold);
+  ramp->blend = ramp->oldblend;
+  (void) wuss_stringset_set_index(ramp->blend_set, (int) ramp->blend);
   if (!(button & wuss_BUTTON_ADJUST))
     (void) wuss_dialogue_hide(ramp->dialogue);
 
@@ -446,6 +488,7 @@ static result_t cr_relayout(wuss_colourramp_t *ramp)
   if (rc != result_OK)
     return rc;
 
+  wuss_stringset_set_bbox(ramp->blend_set, b.blend);
   wuss_icon_set_bbox(ramp->window, ramp->cancel, &b.cancel);
   wuss_icon_set_bbox(ramp->window, ramp->ok, &b.ok);
   ramp->strip = b.strip;
@@ -477,9 +520,16 @@ static result_t cr_task_handle(wuss_window_t      *window,
     return cr_mouse(ramp, event);
 
   case wuss_EVENT_ICON:
+  case wuss_EVENT_MENU_SELECT:
     rc = result_OK;
-    (void) wuss_dialogue_handle_icon(ramp->dialogue, event, &rc);
+    if (!wuss_stringset_handle_event(ramp->blend_set, event, &rc) &&
+        event->kind == wuss_EVENT_ICON)
+      (void) wuss_dialogue_handle_icon(ramp->dialogue, event, &rc);
     return rc;
+
+  case wuss_EVENT_MENU_CLOSED:
+    (void) wuss_stringset_handle_event(ramp->blend_set, event, &rc);
+    return result_OK;
 
   case wuss_EVENT_KEY:
     rc = result_WUSS_KEY_UNCLAIMED;
@@ -548,7 +598,14 @@ static result_t cr_build(wuss_colourramp_t *ramp, const char *title)
 
   wuss_dialogue_set_cancel(ramp->dialogue, actions[0].icon);
 
-  return wuss_dialogue_set_actions(ramp->dialogue, actions, NELEMS(actions));
+  rc = wuss_dialogue_set_actions(ramp->dialogue, actions, NELEMS(actions));
+  if (rc != result_OK)
+    return rc;
+
+  return wuss_stringset_create(&ramp->blend_set, ramp->window, b.blend,
+                               "Blend", 0, cr_blend_names,
+                               colourspace_BLEND__COUNT, cr_blend_changed,
+                               ramp);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -583,7 +640,7 @@ result_t wuss_colourramp_create(wuss_colourramp_t           **out,
   ramp->opaque  = opaque;
   ramp->editing = -1;
   cr_set(ramp, grey, NELEMS(grey));
-  colour_ramp(ramp->stops, ramp->nstops, ramp->ramp, CR_N);
+  colourspace_ramp(ramp->stops, ramp->nstops, ramp->ramp, CR_N, ramp->blend);
 
   desc.handle    = cr_task_handle;
   desc.task_data = ramp;
@@ -614,6 +671,7 @@ void wuss_colourramp_destroy(wuss_colourramp_t *doomed)
   alloc = doomed->alloc;
 
   wuss_colourpicker_destroy(doomed->picker);
+  wuss_stringset_destroy(doomed->blend_set);
   wuss_dialogue_destroy(doomed->dialogue);
   wuss_window_close(doomed->window); /* and its icons */
   wuss_task_destroy(doomed->task);
@@ -624,7 +682,8 @@ void wuss_colourramp_destroy(wuss_colourramp_t *doomed)
 
 result_t wuss_colourramp_open(wuss_colourramp_t   *ramp,
                               const colour_stop_t *stops,
-                              int                  nstops)
+                              int                  nstops,
+                              colourspace_blend_t  blend)
 {
   result_t       rc;
   wuss_window_t *win;
@@ -634,13 +693,19 @@ result_t wuss_colourramp_open(wuss_colourramp_t   *ramp,
   size2d_t       scr;
   point_t        at;
 
-  if (nstops < 2 || nstops > WUSS_COLOURRAMP_MAX_STOPS)
+  if (nstops < 2 || nstops > WUSS_COLOURRAMP_MAX_STOPS ||
+      (unsigned int) blend >= colourspace_BLEND__COUNT)
     return result_BAD_ARG;
 
   cr_set(ramp, stops, nstops);
   memcpy(ramp->old, ramp->stops, sizeof(ramp->old));
-  ramp->nold = ramp->nstops;
-  colour_ramp(ramp->stops, ramp->nstops, ramp->ramp, CR_N);
+  ramp->nold     = ramp->nstops;
+  ramp->blend    = blend;
+  ramp->oldblend = blend;
+  rc = wuss_stringset_set_index(ramp->blend_set, (int) blend);
+  if (rc != result_OK)
+    return rc;
+  colourspace_ramp(ramp->stops, ramp->nstops, ramp->ramp, CR_N, ramp->blend);
   cr_invalidate(ramp);
 
   win = ramp->window;

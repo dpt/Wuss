@@ -662,6 +662,7 @@ static void painting_ramp_seed(painting_task_t *pt)
 /* wuss_colourramp_changed_fn_t: the gradient takes the edited ramp */
 static void painting_ramp_changed(const colour_stop_t *stops,
                                   int                  nstops,
+                                  colourspace_blend_t  blend,
                                   void                *opaque)
 {
   painting_task_t *pt;
@@ -670,6 +671,7 @@ static void painting_ramp_changed(const colour_stop_t *stops,
 
   memcpy(pt->ramp, stops, (size_t) nstops * sizeof(*stops));
   pt->nramp = nstops;
+  pt->blend = blend;
 }
 
 /* open the ramp editor on the gradient's ramp, and switch the ramp on */
@@ -690,7 +692,8 @@ static result_t painting_ramp_edit(painting_task_t *pt)
   if (pt->ramp_icon != NULL)
     wuss_icon_set_selected(pt->sizebar, pt->ramp_icon, 1);
 
-  return wuss_colourramp_open(pt->ramp_editor, pt->ramp, pt->nramp);
+  return wuss_colourramp_open(pt->ramp_editor, pt->ramp, pt->nramp,
+                              pt->blend);
 }
 
 /* pop up the tone editor on the gradient's tone map, and switch the tone

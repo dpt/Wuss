@@ -100,7 +100,10 @@ makes an instance of its own.
   (diamonds, dragged diagonally). Tick **Reflected** to run the colours out
   and back again before the drag's end. Tick **Ramp** to run it through many
   colours instead. **Edit** opens the ramp editor. The ramp
-  starts from the foreground to the background colour. Tick **Tone** to
+  starts from the foreground to the background colour. The editor's
+  **Blend** pop-up picks the colour model the ramp's stops blend through:
+  RGB, Linear RGB (linear light, brighter in the middle), HSV or HSL (round
+  the hue wheel the shorter way) or OKLab (even perceived steps). Tick **Tone** to
   bend the colours' spacing per channel with the effects' tone curve. Its
   **Edit** pops up the tone editor and ticks Tone.
 - Shift squares a rect or ellipse. Ctrl draws it out from its centre. Some

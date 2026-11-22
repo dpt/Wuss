@@ -682,7 +682,7 @@ static result_t texturing_evaluate(void       *state,
     break;
 
   case TEXTURING_NODE_RAMP:
-    colour_ramp(n->stops, n->nstops, n->out.palette, 256);
+    colourspace_ramp(n->stops, n->nstops, n->out.palette, 256, n->blend);
     break;
 
   case TEXTURING_NODE_COLOURISE:
@@ -782,6 +782,7 @@ result_t texturing_node_add(nodegraph_t           *graph,
 
   /* a Ramp starts as Sky */
   n->nstops = texturing_scheme_stops(TEXTURING_SCHEME_SKY, n->stops);
+  n->blend  = colourspace_BLEND_RGB;
 
   rc = nodegraph_add(graph, &texturing_classes[kind], n, x, y, node);
   if (rc != result_OK)
