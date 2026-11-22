@@ -57,6 +57,7 @@ static const test_t tests[] =
   { "wuss-scroll", wuss_scroll_test },
   { "wuss-toggle", wuss_toggle_test },
   { "wuss-furniture", wuss_furniture_test },
+  { "wuss-toolsprites", wuss_toolsprites_test },
   { "wuss-iconpool", wuss_iconpool_test },
   { "wuss-icon", wuss_icon_test },
   { "wuss-icon-draw", wuss_icon_draw_test },

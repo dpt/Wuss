@@ -48,6 +48,9 @@ result_t wuss_create(screen_t               *scr,
   if (w == NULL)
     return result_OOM;
   w->alloc = al;
+#ifdef WUSS_FURNITURE
+  w->toolsprites = NULL; /* read by wuss__apply_config */
+#endif
 
   wuss__fontset_init(&w->fonts, fonts, nfonts);
 

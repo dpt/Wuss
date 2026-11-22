@@ -22,6 +22,7 @@
 #include "io/path.h"
 #include "wuss/component/fontmenu.h"
 #include "wuss/icon-spec.h"
+#include "wuss/toolsprites.h"
 
 #include "../tasks.h" /* g_tasks.swap_mouse_buttons */
 #include "../palette/palette.h" /* palette_load_hex */
@@ -1424,6 +1425,15 @@ static result_t configuring_set_theme(configuring_task_t *task,
     return rc;
 
   rc = wuss_set_palette(task->base.wuss, palette, wuss_SYSTEM_PALETTE_LENGTH);
+  if (rc != result_OK)
+    return rc;
+
+  /* before the config, which takes its titlebar height from the sprites */
+  rc = wuss_set_toolsprites(task->base.wuss,
+                            (theme.toolsprites[0] != '\0')
+                            ? pathf("%s/resources/%s", resources,
+                                    theme.toolsprites)
+                            : NULL);
   if (rc != result_OK)
     return rc;
 

@@ -18,6 +18,9 @@
  *   palette  *.hex leafname under resources/wuss-tasks/palettes
  *   titlebar titlebar height in pixels, 0 to derive it from the font
  *   icons    icon pool directory under resources
+ *   toolsprites
+ *            toolsprites sheet under resources to draw the furniture
+ *            from; it sets the titlebar height. Omit it for flat colours.
  *
  * A missing key keeps the Default theme's value. */
 typedef struct theme
@@ -27,6 +30,7 @@ typedef struct theme
   char palette[64];
   int  titlebar;
   char icons[64];
+  char toolsprites[64];
 }
 theme_t;
 

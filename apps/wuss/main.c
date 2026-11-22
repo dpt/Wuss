@@ -26,6 +26,7 @@
 #include "io/path.h"
 #include "wuss/icon.h"
 #include "wuss/task.h"
+#include "wuss/toolsprites.h"
 #include "wuss/wuss.h"
 
 #include "frontend.h"
@@ -587,6 +588,14 @@ static result_t run_wuss(const char    *resources,
       rc = wuss_iconpool_load(wuss, icons_dir);
       if (rc != result_OK)
         goto Failure;
+    }
+    if (theme->toolsprites[0] != '\0')
+    {
+      rc = wuss_set_toolsprites(wuss, pathf("%s/resources/%s", resources,
+                                            theme->toolsprites));
+      if (rc != result_OK)
+        logf_error("wuss: toolsprites '%s' unavailable -- flat furniture",
+                   theme->toolsprites);
     }
     theme_set_current(theme->name);
 

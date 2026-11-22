@@ -47,8 +47,8 @@ static void scroll_strip(const wuss_window_t *window,
     out->x0 = out->x1 - size;
     wuss__titlebar_box(window, &titlebar);
     out->y0 = titlebar.y1;
-    out->y1 = has_resize
-            ? window->visible.y1 - outline_px - size - WUSS_DIVIDER_PX /* seam then resize corner */
+    out->y1 = wuss__vscroll_short(window->wuss, window->flags)
+            ? window->visible.y1 - outline_px - size - WUSS_DIVIDER_PX /* seam then corner */
             : window->visible.y1 - outline_px;
   }
 }
@@ -61,7 +61,7 @@ static void scroll_strip(const wuss_window_t *window,
  *  - the content-facing inner edge moves in by WUSS_DIVIDER_PX to the content
  *    edge, swallowing the seam;
  *  - the far (resize-corner) end: the VERTICAL strip owns the bottom-right
- *    corner whenever there is no resize icon; the HORIZONTAL strip stops short
+ *    corner unless wuss__vscroll_short; the HORIZONTAL strip stops short
  *    of the corner whenever either a resize icon OR a vertical scrollbar is
  *    present, so the drawn-over-nothing overlap at the corner is avoided and
  *    the tiling stays gap-free. */
@@ -94,7 +94,7 @@ static void scroll_strip_hit(const wuss_window_t *window,
     out->x0 = window->visible.x1 - outline_px - carve.x; /* = content right edge */
     wuss__titlebar_box(window, &titlebar);
     out->y0 = titlebar.y1;
-    out->y1 = has_resize
+    out->y1 = wuss__vscroll_short(window->wuss, window->flags)
             ? window->visible.y1 - outline_px - size
             : window->visible.y1;
   }

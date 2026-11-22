@@ -77,6 +77,8 @@ result_t theme_load(const char *resources, const char *name, theme_t *out)
       out->titlebar = atoi(value);
     else if (strcmp(key, "icons") == 0)
       theme_copy(out->icons, sizeof(out->icons), value);
+    else if (strcmp(key, "toolsprites") == 0)
+      theme_copy(out->toolsprites, sizeof(out->toolsprites), value);
   }
 
   fclose(f);

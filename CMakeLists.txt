@@ -106,6 +106,9 @@ set(PUBLIC_HEADERS
     include/wuss/window.h
     include/wuss/wuss.h)
 
+if(WUSS_FURNITURE)
+    list(APPEND PUBLIC_HEADERS include/wuss/toolsprites.h)
+endif()
 if(WUSS_ICONBAR)
     list(APPEND PUBLIC_HEADERS include/wuss/iconbar.h)
 endif()
@@ -255,9 +258,11 @@ set(WUSS_FURNITURE_SOURCES
     libraries/wuss/furniture/resize-box.c
     libraries/wuss/furniture/scroll-action.c
     libraries/wuss/furniture/scroll-box.c
+    libraries/wuss/furniture/set-toolsprites.c
     libraries/wuss/furniture/titlebar-box.c
     libraries/wuss/furniture/toggle-action.c
     libraries/wuss/furniture/toggle-box.c
+    libraries/wuss/furniture/toolsprites.c
     libraries/wuss/furniture.h)
 
 set(WUSS_ICONBAR_SOURCES
@@ -458,6 +463,7 @@ if(BUILD_TESTS)
         libraries/wuss/core/test/toolbar-test.c
         libraries/wuss/core/test/pane-test.c
         libraries/wuss/furniture/test/furniture-test.c
+        libraries/wuss/furniture/test/toolsprites-test.c
         apps/wuss/tasks/painting/painting-doc.c
         apps/wuss/tasks/painting/painting-doc.h
         apps/wuss/tasks/texturing/texturing-gen.c

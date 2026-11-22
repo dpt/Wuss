@@ -75,6 +75,11 @@ int wuss__titlebar_height_auto(const wuss_t *w)
 {
   int font_height;
 
+  /* a sprite's top row overlies the window outline */
+  if (w->toolsprites != NULL)
+    return wuss_toolsprites_get(w->toolsprites,
+                                wuss_TOOLSPRITE_TITLE_MIDDLE)->size.h - 1;
+
   /* titles draw in the bold weight when one was supplied; size the titlebar
    * to whichever weight is taller */
   font_height = MAX(wuss__fontset_height(&w->fonts, 0),
@@ -179,7 +184,8 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
 
   w->furniture_colours = pal;
 
-  if (config != NULL && config->titlebar_height > 0)
+  /* toolsprites fix the height */
+  if (config != NULL && config->titlebar_height > 0 && w->toolsprites == NULL)
   {
     w->titlebar_height = config->titlebar_height;
   }
@@ -297,7 +303,7 @@ result_t wuss_set_config(wuss_t *wuss, const wuss_config_t *config)
     }
 
 #ifdef WUSS_FURNITURE
-    wuss__regrow_all(wuss, saved->titlebar_height);
+    wuss__regrow_all(wuss, saved->titlebar_height, wuss->toolsprites);
 #endif
   }
   wuss__free(wuss, saved);

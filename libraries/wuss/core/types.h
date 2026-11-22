@@ -28,6 +28,7 @@
 
 
 #ifdef WUSS_FURNITURE
+#include "wuss/toolsprites.h"
 #include "../furniture.h"
 #endif
 #ifdef WUSS_ICONBAR
@@ -309,6 +310,9 @@ struct wuss
   input;
 #ifdef WUSS_FURNITURE
   int                         titlebar_height;
+  /* Owned; furniture drawn from sprites, or NULL for flat colours. Sets the
+   * titlebar height and the button layout (see wuss__button_inset). */
+  wuss_toolsprites_t         *toolsprites;
 #endif
 
   /* ----- windows and tasks ----- */
