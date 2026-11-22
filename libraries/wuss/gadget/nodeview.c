@@ -533,6 +533,7 @@ static int nodeview_up(wuss_nodeview_t *nv, point_t p)
 {
   nodegraph_node_t n;
   int              port;
+  nodegraph_node_t old;
 
   if (nv->drag == NODEVIEW_DRAG_NONE)
     return 0;
@@ -541,11 +542,17 @@ static int nodeview_up(wuss_nodeview_t *nv, point_t p)
   {
     nodeview_invalidate_line(nv, nodeview_port(nv, nv->drag_node, -1),
                              nv->drag_point);
-    /* a refused link (wrong type, a cycle) is simply not made */
-    n = nodeview_hit(nv, p, &port);
+    /* a refused link (wrong type, a cycle) is simply not made; a made one
+     * replaces any link already into that input */
+    n   = nodeview_hit(nv, p, &port);
+    old = (n != nodegraph_NONE && port >= 0)
+        ? nodegraph_source(nv->graph, n, port) : nodegraph_NONE;
     if (n != nodegraph_NONE && port >= 0 &&
         nodegraph_link(nv->graph, nv->drag_node, n, port) == result_OK)
     {
+      if (old != nodegraph_NONE)
+        nodeview_invalidate_line(nv, nodeview_port(nv, old, -1),
+                                 nodeview_port(nv, n, port));
       nodeview_invalidate_line(nv, nodeview_port(nv, nv->drag_node, -1),
                                nodeview_port(nv, n, port));
       nodeview_changed(nv);
