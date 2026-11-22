@@ -38,7 +38,8 @@ void wuss__invalidate_clipped(wuss_window_t *window, const box_t *box);
  * position depends on scroll, so its well needs redrawing when its own axis
  * scrolls, but nothing else in the furniture does, and the other axis's
  * well (if any) is untouched. Narrower than wuss__chrome_repaint, which
- * invalidates the whole titlebar/outline/carve strips. */
+ * invalidates the whole titlebar/outline/carve strips. Each well is grown by
+ * its outline, which a toolsprites sausage draws over. */
 static inline void wuss__chrome_repaint_scroll(wuss_window_t *window,
                                                int            dx,
                                                int            dy)
@@ -48,12 +49,14 @@ static inline void wuss__chrome_repaint_scroll(wuss_window_t *window,
   if (dy != 0 && (window->flags & wuss_WINDOW_VSCROLL))
   {
     wuss__vscroll_well_box(window, &well);
+    box_grow(&well, WUSS_DIVIDER_PX);
     wuss__invalidate_clipped(window, &well);
   }
 
   if (dx != 0 && (window->flags & wuss_WINDOW_HSCROLL))
   {
     wuss__hscroll_well_box(window, &well);
+    box_grow(&well, WUSS_DIVIDER_PX);
     wuss__invalidate_clipped(window, &well);
   }
 }
