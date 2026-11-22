@@ -1116,9 +1116,8 @@ static result_t configuring_init(configuring_task_t *task)
            "%d", CONFIGURING_DRAG_THRESHOLD_PX_DEFAULT);
 
   /* the section glyphs live in the task's private pool */
-  rc = wuss_task_iconpool_load(delegate,
-                               pathf("%s/resources/wuss-tasks/configuring",
-                                     wuss_get_resources(task->base.wuss)));
+  rc = wuss_task_iconpool_load_resource(delegate,
+                                        wuss_get_resources(task->base.wuss));
   if (rc != result_OK)
     return rc;
 
