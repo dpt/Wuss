@@ -240,7 +240,7 @@ static void effectstack_item(int                   index,
 
 /* ----- the pane ----- */
 
-/* The pane's icon boxes for a pane width wide: Add, Edit and Delete along
+/* The pane's icon boxes for a pane width wide: Add, Edit and Delete across
  * the top, the level row under them, its slider taking the spare width, then
  * Cancel and Apply at the right. */
 static void effectstack_pane_boxes(const wuss_t *wuss,
@@ -268,12 +268,23 @@ static void effectstack_pane_boxes(const wuss_t *wuss,
                                          EFFECTSTACK_LEVEL_MAX);
   slider_h = wuss_std_height(wuss, wuss_STD_SLIDER);
 
+  /* equal shares of the width, each at least as wide as the widest text */
+  button_w = 0;
+  for (i = 0; i < (int) NELEMS(names); i++)
+    button_w = MAX(button_w,
+                   task_button_width(wuss, names[i],
+                                     wuss_STD_SECONDARY_BUTTON_BORDER));
+  button_w = MAX(button_w, (width - 2 * wuss_STD_INSET -
+                            ((int) NELEMS(names) - 1) * wuss_STD_GAP) /
+                           (int) NELEMS(names));
+
   x = wuss_STD_INSET;
   y = wuss_STD_INSET;
   for (i = 0; i < (int) NELEMS(names); i++)
   {
-    button_w = task_button_width(wuss, names[i],
-                                 wuss_STD_SECONDARY_BUTTON_BORDER);
+    /* the last takes the rounding, to end flush with the inset */
+    if (i == (int) NELEMS(names) - 1)
+      button_w = MAX(button_w, width - wuss_STD_INSET - x);
     boxes[PANE_ADD + i] = (box_t) BOX_POS_SIZE(x, y, button_w, button_h);
     x += button_w + wuss_STD_GAP;
   }
