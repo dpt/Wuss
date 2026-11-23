@@ -233,6 +233,11 @@ static result_t effecting_init(effecting_task_t *task)
   task->dithering = screen_DITHER_BLUE_NOISE;
   task->scale     = 100;
 
+  /* the effect_* glyphs for the stack */
+  rc = wuss_task_iconpool_load_resource(delegate, wuss_get_resources(wuss));
+  if (rc != result_OK)
+    return rc;
+
   rc = effectstack_init(&task->stack, &task->base, effecting_changed,
                         effecting_apply, task);
   if (rc != result_OK)

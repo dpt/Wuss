@@ -18,6 +18,7 @@
 #include "framebuf/colour.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
+#include "io/path.h"
 #include "utils/rng.h"
 #include "wuss/component/colourramp.h"
 #include "wuss/gadget/nodeview.h"
@@ -1513,6 +1514,14 @@ static result_t texturing_init(texturing_task_t *task)
   rc = bitmap_init(&task->bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL,
                    task->pixels);
+  if (rc != result_OK)
+    return rc;
+
+  /* Effects nodes' stacks show Effecting's effect_* glyphs */
+  rc = wuss_task_iconpool_load(task->base.delegate,
+                               pathf("%s/resources/wuss-tasks/%s",
+                                     wuss_get_resources(task->base.wuss),
+                                     "effecting/iconpool"));
   if (rc != result_OK)
     return rc;
 
