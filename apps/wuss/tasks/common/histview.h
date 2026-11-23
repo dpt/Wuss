@@ -27,9 +27,9 @@ enum
 
 /* A window plotting the histogram of a 32bpp bitmap above a grey ramp: luma
  * by default, or any mix of luma, red, green and blue, chosen from the
- * Components menu; unticking the last shows luma again. One component is drawn filled, several as outlines, all
- * to one scale. Cumulative plots the running totals instead, with lines at
- * the quartiles. The owner opens it beside a window, calls histview_update
+ * Components menu; unticking the last shows luma again. One component is
+ * drawn filled, several as outlines, all to one scale. Cumulative plots the
+ * running totals instead, with lines at the quartiles. The owner opens it beside a window, calls histview_update
  * when the bitmap changes and routes its events through histview_event. */
 typedef struct histview
 {
