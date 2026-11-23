@@ -564,6 +564,170 @@ static int nodeview_up(wuss_nodeview_t *nv, point_t p)
 
 /* ----------------------------------------------------------------------- */
 
+#define NODEVIEW_TIDY_MARGIN 16 /* from the document's top-left */
+#define NODEVIEW_TIDY_COL    40 /* between columns */
+#define NODEVIEW_TIDY_ROW    12 /* between nodes in a column */
+
+/* Index of n in nodes[0..count-1], or -1 if absent (as is nodegraph_NONE). */
+static int nodeview_index(const nodegraph_node_t *nodes,
+                          int                     count,
+                          nodegraph_node_t        n)
+{
+  int i;
+
+  for (i = 0; i < count; i++)
+    if (nodes[i] == n)
+      return i;
+  return -1;
+}
+
+/* Rank each node by its longest path to a node that feeds nothing: that is
+ * its column counting leftwards from the right. Return the highest rank. */
+static int nodeview_rank(const wuss_nodeview_t  *nv,
+                         const nodegraph_node_t *nodes,
+                         int                     count,
+                         int                    *rank)
+{
+  int changed;
+  int i, k, j;
+  int top;
+
+  for (i = 0; i < count; i++)
+    rank[i] = 0;
+
+  /* the graph is a DAG, so this settles in at most count passes */
+  do
+  {
+    changed = 0;
+    for (i = 0; i < count; i++)
+      for (k = 0; k < nodegraph_class(nv->graph, nodes[i])->ninputs; k++)
+      {
+        j = nodeview_index(nodes, count,
+                           nodegraph_source(nv->graph, nodes[i], k));
+        if (j >= 0 && rank[j] < rank[i] + 1)
+        {
+          rank[j] = rank[i] + 1;
+          changed = 1;
+        }
+      }
+  }
+  while (changed);
+
+  top = 0;
+  for (i = 0; i < count; i++)
+    top = MAX(top, rank[i]);
+  return top;
+}
+
+/* The top y at which nodes[i] would line its output up with the mean of the
+ * input ports it feeds, which are already placed; its own y if it feeds
+ * none. */
+static int nodeview_wanted_y(const wuss_nodeview_t  *nv,
+                             const nodegraph_node_t *nodes,
+                             int                     count,
+                             int                     i)
+{
+  int sum;
+  int nlinks;
+  int j, k;
+  int x, y;
+
+  sum    = 0;
+  nlinks = 0;
+  for (j = 0; j < count; j++)
+    for (k = 0; k < nodegraph_class(nv->graph, nodes[j])->ninputs; k++)
+      if (nodegraph_source(nv->graph, nodes[j], k) == nodes[i])
+      {
+        sum += nodeview_port(nv, nodes[j], k).y;
+        nlinks++;
+      }
+
+  if (nlinks == 0)
+  {
+    (void) nodegraph_get_pos(nv->graph, nodes[i], &x, &y);
+    return y;
+  }
+  return sum / nlinks - (nodeview_port(nv, nodes[i], -1).y -
+                         nodeview_node_box(nv, nodes[i]).y0);
+}
+
+result_t wuss_nodeview_tidy(wuss_nodeview_t *nv)
+{
+  int               count;
+  nodegraph_node_t  n;
+  int              *block;
+  nodegraph_node_t *nodes;
+  int              *rank;
+  int              *wanted;
+  int              *column;
+  int               top;
+  int               r;
+  int               m;
+  int               i, j;
+  int               t;
+  int               x, y;
+  box_t             box;
+
+  count = 0;
+  for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(nv->graph, n))
+    count++;
+  if (count == 0)
+    return result_OK;
+
+  block = nv->alloc.malloc(sizeof(*block) * 4 * count);
+  if (block == NULL)
+    return result_OOM;
+  nodes  = block;
+  rank   = block + count;
+  wanted = block + 2 * count;
+  column = block + 3 * count;
+
+  i = 0;
+  for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(nv->graph, n))
+    nodes[i++] = n;
+
+  top = nodeview_rank(nv, nodes, count, rank);
+
+  /* right to left, so each column lines up on the one it feeds */
+  for (r = 0; r <= top; r++)
+  {
+    m = 0;
+    for (i = 0; i < count; i++)
+      if (rank[i] == r)
+      {
+        wanted[i] = nodeview_wanted_y(nv, nodes, count, i);
+        /* insertion sort by wanted y */
+        for (j = m; j > 0 && wanted[column[j - 1]] > wanted[i]; j--)
+          column[j] = column[j - 1];
+        column[j] = i;
+        m++;
+      }
+
+    /* the rightmost column feeds nothing, so stacks from the top in its
+     * old order; the others sit where they want, pushed down to clear the
+     * node above */
+    x = NODEVIEW_TIDY_MARGIN + (top - r) * (NODEVIEW_NODE_W +
+                                            NODEVIEW_TIDY_COL);
+    y = NODEVIEW_TIDY_MARGIN;
+    for (j = 0; j < m; j++)
+    {
+      i = column[j];
+      t = (r == 0) ? y : MAX(wanted[i], y);
+      (void) nodegraph_set_pos(nv->graph, nodes[i], x, t);
+      box = nodeview_node_box(nv, nodes[i]);
+      y   = box.y1 + NODEVIEW_TIDY_ROW;
+    }
+  }
+
+  nv->alloc.free(block);
+  nodeview_invalidate(nv);
+  return result_OK;
+}
+
+/* ----------------------------------------------------------------------- */
+
 result_t wuss_nodeview_create(wuss_nodeview_t            **out,
                               wuss_window_t               *window,
                               nodegraph_t                 *graph,

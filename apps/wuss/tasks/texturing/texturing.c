@@ -227,6 +227,7 @@ enum
 {
   TEXTURING_GRAPH_ADD = 0,
   TEXTURING_GRAPH_DELETE,
+  TEXTURING_GRAPH_TIDY,
   TEXTURING_GRAPH__LIMIT
 };
 
@@ -1283,6 +1284,11 @@ static result_t texturing_menu_select(texturing_task_t   *task,
   {
     rc = texturing_delete(task);
   }
+  else if (wuss_menu_select_is(event, &task->graph_menu,
+                               TEXTURING_GRAPH_TIDY))
+  {
+    rc = wuss_nodeview_tidy(task->nodeview);
+  }
   else if (wuss_menu_select_is(event, &task->base.menu,
                                TEXTURING_MENU_MUTATE))
   {
@@ -1552,6 +1558,8 @@ static result_t texturing_init(texturing_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->add_menu);
   WUSS_MENU_ITEM_SHORTCUT(task->graph_items, TEXTURING_GRAPH_DELETE,
                           "Delete", wuss_MENU_ITEM_NONE, "DEL");
+  WUSS_MENU_ITEM(task->graph_items, TEXTURING_GRAPH_TIDY, "Tidy",
+                 wuss_MENU_ITEM_DASHED);
   WUSS_MENU_TITLE(task->graph_menu, "Graph", task->graph_items,
                   TEXTURING_GRAPH__LIMIT);
 

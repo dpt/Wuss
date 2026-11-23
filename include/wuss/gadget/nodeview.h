@@ -142,6 +142,17 @@ int wuss_nodeview_handle_event(wuss_nodeview_t    *nodeview,
 void wuss_nodeview_refresh(wuss_nodeview_t *nodeview);
 
 /**
+ * Lay the graph out again in columns, data flowing left to right. A node
+ * that feeds nothing goes in the rightmost column; every other node goes one
+ * column left of the leftmost node it feeds, at the height that lines its
+ * output up with the inputs it feeds. Nodes in a column never overlap.
+ *
+ * \param[in] nodeview Handle.
+ * \return \ref result_OK or \ref result_OOM.
+ */
+result_t wuss_nodeview_tidy(wuss_nodeview_t *nodeview);
+
+/**
  * \param[in] nodeview Handle.
  * \return The selected node, or nodegraph_NONE.
  */
