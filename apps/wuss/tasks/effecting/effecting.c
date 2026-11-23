@@ -34,6 +34,7 @@ static void effecting_update(effecting_task_t *ec, int rechain)
 
   ec->show_original = 0;
   wuss_window_invalidate_visible(ec->base.window);
+  histview_update(&ec->histogram, &ec->stack.result);
 }
 
 /* effectstack_changed_fn_t: opaque is the effecting_task_t */
@@ -139,6 +140,8 @@ static result_t effecting_take(effecting_task_t *ec,
   if (rc != result_OK)
     return rc;
 
+  histview_update(&ec->histogram, &ec->stack.result);
+
   opening = ec->base.window == NULL;
   rc = effecting_fit(ec);
   if (rc != result_OK)
@@ -207,6 +210,7 @@ static void effecting_build_menus(effecting_task_t *task)
 
   WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_BORROWED_SUBMENU, &task->dither.display);
+  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram", 0);
   taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
   WUSS_MENU_TITLE(task->base.menu, "Effects", task->menu_items,
@@ -233,6 +237,8 @@ static result_t effecting_init(effecting_task_t *task)
                         effecting_apply, task);
   if (rc != result_OK)
     return rc;
+
+  histview_init(&task->histogram, &task->base);
 
   rc = wuss_scaleview_create(&task->scaleview, wuss,
                              effecting_scaleview_choice, task);
@@ -304,6 +310,10 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
     return result_OK;
   }
 
+  if (menu == &ec->base.menu && index == EFFECTING_MENU_HISTOGRAM &&
+      ec->base.window != NULL)
+    return histview_open(&ec->histogram, ec->base.window, &ec->stack.result);
+
   return result_OK;
 }
 
@@ -322,11 +332,17 @@ static result_t effecting_handle(wuss_window_t      *window,
     return result_OK;
   }
 
-  /* the stack is meaningless without its image */
+  /* the stack and histogram are meaningless without their image */
   if (event->kind == wuss_EVENT_CLOSE && window == ec->base.window)
+  {
     effectstack_close(&ec->stack);
+    histview_close(&ec->histogram);
+  }
 
   if (effectstack_event(&ec->stack, window, event, &rc))
+    return rc;
+
+  if (histview_event(&ec->histogram, window, event, &rc))
     return rc;
 
   switch (event->kind)
