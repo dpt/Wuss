@@ -24,16 +24,15 @@ enum
   EFFECTING_MENU_DISPLAY,
   EFFECTING_MENU_SAVE,
   EFFECTING_MENU_STACK,
-  EFFECTING_MENU_APPLY = EFFECTING_MENU_STACK + EFFECTSTACK_NROWS,
-  EFFECTING_MENU_CANCEL,
-  EFFECTING_MENU__LIMIT
+  EFFECTING_MENU__LIMIT = EFFECTING_MENU_STACK + EFFECTSTACK_NROWS
 };
 
 /* window's task: a PNG or JPEG dropped on its icon or window (DataLoad) is
  * run through an effect stack (see effectstack.h). SELECT toggles between
  * the result and the original. Menu edits the stack, sets the dithering used
- * on paletted screens, makes the result permanent (Apply) or discards it
- * (Cancel) or writes it as a PNG. Every change re-applies at once. */
+ * on paletted screens or writes the result as a PNG. The stack window's
+ * Apply makes the result permanent and Cancel discards it. Every change
+ * re-applies at once. */
 typedef struct effecting_task
 {
   taskapp_instance_t base;

@@ -37,8 +37,6 @@ struct effectstack_edit
   wuss_icon_t        *blur_radio[2];
   wuss_slider_row_t   blur_row;
 
-  wuss_slider_row_t   level_row;
-
   toneedit_t         *tone; /* its dialogue is dlg[EFFECTSTACK_EDIT_TONE]'s */
 };
 
@@ -168,86 +166,6 @@ static result_t edit_blur_icon(effectstack_edit_t *edit,
   return result_OK;
 }
 
-/* ----- level ----- */
-
-static result_t edit_level_fillout(void *opaque)
-{
-  effectstack_dlg_t *dlg;
-
-  dlg = opaque;
-
-  return wuss_slider_row_set(wuss_dialogue_window(dlg->dialogue),
-                             &dlg->edit->level_row, dlg->edit->stack->level);
-}
-
-static result_t edit_level_create(effectstack_edit_t *edit)
-{
-  static const int detents[] = { 0, 100 }; /* no effect, full effect */
-
-  result_t           rc;
-  effectstack_dlg_t *dlg;
-  wuss_t            *wuss;
-  wuss_icon_spec_t   specs[3];
-  wuss_icon_t       *made[3];
-  char               buf[WUSS_SLIDER_ROW_BUF];
-  int                label_w, value_w, width, height;
-
-  dlg  = &edit->dlg[EFFECTSTACK_EDIT_LEVEL];
-  wuss = edit->stack->base->wuss;
-
-  label_w = task_text_width(wuss, "Level");
-  value_w = wuss_slider_row_value_width(wuss, "%d%%", EFFECTSTACK_LEVEL_MIN,
-                                        EFFECTSTACK_LEVEL_MAX);
-  width   = 2 * wuss_STD_INSET + label_w + EDIT_SLIDER_W + value_w +
-            2 * wuss_STD_GAP;
-  height  = 2 * wuss_STD_INSET + wuss_std_height(wuss, wuss_STD_SLIDER);
-
-  rc = wuss_dialogue_create(&dlg->dialogue, edit->stack->base->delegate,
-                            SIZE2D(width, height), "Level",
-                            edit_level_fillout, dlg);
-  if (rc != result_OK)
-    return rc;
-
-  wuss_dialogue_set_focusable(dlg->dialogue, 0);
-
-  task_slider_row_specs(wuss, &specs[0], &specs[1], &specs[2], wuss_STD_INSET,
-                        wuss_STD_INSET, label_w, EDIT_SLIDER_W, value_w,
-                        "Level", EFFECTSTACK_LEVEL_MIN, EFFECTSTACK_LEVEL_MAX,
-                        edit->stack->level, "%d%%", buf);
-  specs[1].u.slider.detents  = detents;
-  specs[1].u.slider.ndetents = NELEMS(detents);
-
-  rc = wuss_icon_create_array(wuss_dialogue_window(dlg->dialogue), specs,
-                              NELEMS(specs), made);
-  if (rc != result_OK)
-  {
-    wuss_dialogue_destroy(dlg->dialogue);
-    dlg->dialogue = NULL;
-    return rc;
-  }
-
-  wuss_slider_row_bind(&edit->level_row, made[1], made[2], "%d%%",
-                       EFFECTSTACK_LEVEL_MIN, EFFECTSTACK_LEVEL_MAX, 0);
-
-  return result_OK;
-}
-
-static result_t edit_level_icon(effectstack_edit_t *edit,
-                                const wuss_event_t *event)
-{
-  int value;
-
-  if (!wuss_slider_row_event(
-        wuss_dialogue_window(edit->dlg[EFFECTSTACK_EDIT_LEVEL].dialogue),
-        &edit->level_row, event, &value))
-    return result_OK;
-
-  edit->stack->level = value;
-  effectstack_changed(edit->stack, 0);
-
-  return result_OK;
-}
-
 /* ----- tone ----- */
 
 /* toneedit_changed_fn_t */
@@ -311,8 +229,6 @@ result_t effectstack_edit_create(effectstack_t       *stack,
   rc = edit_blur_create(edit);
   if (rc == result_OK)
     rc = edit_tone_create(edit);
-  if (rc == result_OK)
-    rc = edit_level_create(edit);
   if (rc != result_OK)
   {
     effectstack_edit_destroy(edit);
@@ -377,11 +293,8 @@ result_t effectstack_edit_icon(effectstack_edit_t      *edit,
   case EFFECTSTACK_EDIT_BLUR:
     return edit_blur_icon(edit, event);
 
-  case EFFECTSTACK_EDIT_TONE:
-    return edit_tone_icon(edit, event);
-
   default:
-    return edit_level_icon(edit, event);
+    return edit_tone_icon(edit, event);
   }
 }
 

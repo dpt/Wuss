@@ -36,20 +36,6 @@ static void effecting_update(effecting_task_t *ec, int rechain)
   wuss_window_invalidate_visible(ec->base.window);
 }
 
-static void effecting_menu_enable(effecting_task_t *ec, int row, int enabled)
-{
-  wuss_menu_disable_item_live(ec->base.menu_handle, &ec->base.menu, row,
-                              !enabled);
-}
-
-/* Sets the rows to match the selection and the stack. */
-static void effecting_menu_update(effecting_task_t *ec)
-{
-  effectstack_menu_update(&ec->stack);
-  effecting_menu_enable(ec, EFFECTING_MENU_APPLY, ec->stack.nelements > 0);
-  effecting_menu_enable(ec, EFFECTING_MENU_CANCEL, ec->stack.nelements > 0);
-}
-
 /* effectstack_changed_fn_t: opaque is the effecting_task_t */
 static void effecting_changed(void *opaque, int rechain)
 {
@@ -57,13 +43,18 @@ static void effecting_changed(void *opaque, int rechain)
 
   ec = opaque;
 
-  effecting_menu_update(ec);
+  effectstack_menu_update(&ec->stack);
   effecting_update(ec, rechain);
 }
 
-/* Makes the result the new source and empties the stack. */
-static void effecting_apply(effecting_task_t *ec)
+/* effectstack_apply_fn_t: makes the result the new source and empties the
+ * stack. opaque is the effecting_task_t */
+static void effecting_apply(void *opaque)
 {
+  effecting_task_t *ec;
+
+  ec = opaque;
+
   if (ec->source.base == NULL || ec->stack.result.base == NULL)
     return;
 
@@ -209,7 +200,7 @@ static result_t effecting_saveas_bitmap(bitmap_t **out, void *opaque)
 
 /* ----------------------------------------------------------------------- */
 
-/* Builds the static menus; the Edit row and flags are set per open. */
+/* Builds the static menus; the flags are set per open. */
 static void effecting_build_menus(effecting_task_t *task)
 {
   dithermenu_init(&task->dither, task->dithering);
@@ -221,14 +212,8 @@ static void effecting_build_menus(effecting_task_t *task)
                    wuss_MENU_ITEM_DASHED);
   effectstack_menu_rows(&task->stack, &task->base.menu, task->menu_items,
                         EFFECTING_MENU_STACK);
-  task->menu_items[EFFECTING_MENU_STACK + EFFECTSTACK_ROW_ADD].flags |=
+  task->menu_items[EFFECTING_MENU_STACK + EFFECTSTACK_ROW_DELETE_ALL].flags |=
     wuss_MENU_ITEM_DASHED;
-  task->menu_items[EFFECTING_MENU_STACK + EFFECTSTACK_ROW_LEVEL].flags |=
-    wuss_MENU_ITEM_DASHED;
-  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_APPLY, "Apply",
-                 wuss_MENU_ITEM_DASHED);
-  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_CANCEL, "Cancel",
-                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->base.menu, "Effects", task->menu_items,
                   NELEMS(task->menu_items));
 }
@@ -249,7 +234,8 @@ static result_t effecting_init(effecting_task_t *task)
   task->dithering = screen_DITHER_BLUE_NOISE;
   task->scale     = 100;
 
-  rc = effectstack_init(&task->stack, &task->base, effecting_changed, task);
+  rc = effectstack_init(&task->stack, &task->base, effecting_changed,
+                        effecting_apply, task);
   if (rc != result_OK)
     return rc;
 
@@ -298,7 +284,7 @@ static result_t effecting_open_menu(effecting_task_t *ec)
 {
   result_t rc;
 
-  effecting_menu_update(ec);
+  effectstack_menu_update(&ec->stack);
 
   rc = wuss_scaleview_set_percent(ec->scaleview, ec->scale);
   if (rc != result_OK)
@@ -325,22 +311,7 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
     return result_OK;
   }
 
-  if (menu != &ec->base.menu)
-    return result_OK;
-
-  switch (index)
-  {
-  case EFFECTING_MENU_APPLY:
-    effecting_apply(ec);
-    return result_OK;
-
-  case EFFECTING_MENU_CANCEL:
-    effectstack_reset(&ec->stack);
-    return result_OK;
-
-  default:
-    return result_OK;
-  }
+  return result_OK;
 }
 
 static result_t effecting_handle(wuss_window_t      *window,
@@ -396,7 +367,7 @@ static result_t effecting_handle(wuss_window_t      *window,
                                     event->data.message);
 
   case wuss_EVENT_MENU_CLOSED:
-    effecting_menu_update(ec);
+    effectstack_menu_update(&ec->stack);
     return result_OK;
 
   case wuss_EVENT_CLOSE_ADJUST:

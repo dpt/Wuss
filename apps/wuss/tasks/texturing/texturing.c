@@ -519,7 +519,7 @@ static result_t texturing_effects_attach(texturing_task_t *task,
   fx->node    = n;
   fx->rechain = 1;
   rc = effectstack_init(&fx->stack, &task->base, texturing_effects_changed,
-                        fx);
+                        NULL, fx);
   if (rc != result_OK)
   {
     free(fx);
@@ -537,7 +537,6 @@ static result_t texturing_effects_menu(texturing_task_t    *task,
   task->effects_active = fx;
   effectstack_menu_rows(&fx->stack, &task->effects_menu, task->effects_items,
                         0);
-  task->effects_items[EFFECTSTACK_ROW_LEVEL].flags |= wuss_MENU_ITEM_DASHED;
   effectstack_menu_update(&fx->stack);
 
   return wuss_menu_open_ticked(task->base.delegate, &task->effects_menu, 0,
