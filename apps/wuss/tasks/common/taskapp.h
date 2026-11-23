@@ -11,6 +11,7 @@
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "geom/size.h"
+#include "io/path.h"
 #include "wuss/component/dcs.h"
 #include "wuss/component/saveas.h"
 #include "wuss/menu.h"
@@ -38,6 +39,10 @@ struct taskapp_instance
   wuss_saveas_t        *saveas;      /* see taskapp_desc_t::save_name;
                                       * destroyed with the instance */
   int                   save_row;    /* see taskapp_save_row; -1 for none */
+  char                  path[DPTLIB_MAXPATH]; /* the task sets this: the
+                                      * document's file, "" until loaded or
+                                      * saved. The close prompt's Save writes
+                                      * here, if set */
 
   /* for desc->modified; private to taskapp */
   taskapp_instance_t   *next;        /* every live instance */

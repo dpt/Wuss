@@ -90,7 +90,7 @@ static void painting_title(painting_task_t *pt)
     return;
 
   task_set_doc_title(pt->base.window,
-                     pt->path[0] ? path_leaf(pt->path) : "<Untitled>",
+                     pt->base.path[0] ? path_leaf(pt->base.path) : "<Untitled>",
                      "Painting", paintingdoc_is_edited(pt->doc),
                      pt->zoom * 100);
 }
@@ -98,8 +98,8 @@ static void painting_title(painting_task_t *pt)
 /* the document is now the file at path */
 static void painting_set_path(painting_task_t *pt, const char *path)
 {
-  snprintf(pt->path, sizeof(pt->path), "%s", path);
-  wuss_saveas_set_leafname(pt->base.saveas, path_leaf(pt->path));
+  snprintf(pt->base.path, sizeof(pt->base.path), "%s", path);
+  wuss_saveas_set_leafname(pt->base.saveas, path_leaf(pt->base.path));
 }
 
 /* wuss_saveas_save_fn_t: opaque is the painting_task_t */
@@ -1860,7 +1860,7 @@ static result_t painting_handle(wuss_window_t      *window,
     if (window != pt->base.window)
       return result_OK;
     return task_close_adjust(pt->base.wuss, pt->base.delegate, window,
-                             pt->path, event);
+                             pt->base.path, event);
 
   case wuss_EVENT_CLOSE:
     if (pt->tone_editor != NULL &&

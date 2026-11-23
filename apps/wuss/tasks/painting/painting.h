@@ -236,8 +236,6 @@ typedef struct painting_task
                                  * the canvas */
   point_t            page;      /* the canvas's origin in the window */
   int                zoom;      /* window pixels per canvas pixel */
-  char              path[DPTLIB_MAXPATH]; /* document's file; "" until
-                                            * loaded or saved */
   colour_t           fg, bg;
   painting_tool_t    tool;
   paintingdoc_nozzle_t nozzle;  /* the paintbrush and pencil's nozzle */

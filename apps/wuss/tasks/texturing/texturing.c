@@ -313,7 +313,6 @@ struct texturing_task
   wuss_menu_item_t   group_items[TEXTURING_NGROUPS][TEXTURING_NKINDS];
   wuss_menu_t        group_menus[TEXTURING_NGROUPS]; /* Add's submenus */
   bool               modified; /* the texture changed since it was saved */
-  char               path[DPTLIB_MAXPATH]; /* where it was saved, or "" */
 };
 
 /* ----------------------------------------------------------------------- */
@@ -438,7 +437,8 @@ static void texturing_title(texturing_task_t *task)
     return;
 
   task_set_doc_title(task->base.window,
-                     task->path[0] ? path_leaf(task->path) : "<Untitled>",
+                     task->base.path[0] ? path_leaf(task->base.path)
+                                        : "<Untitled>",
                      "Texturing", task->modified, 0);
 }
 
@@ -1471,8 +1471,8 @@ static result_t texturing_saveas_save(const char *path, void *opaque)
   if (rc != result_OK)
     return rc;
 
-  snprintf(task->path, sizeof(task->path), "%s", path);
-  wuss_saveas_set_leafname(task->base.saveas, path_leaf(task->path));
+  snprintf(task->base.path, sizeof(task->base.path), "%s", path);
+  wuss_saveas_set_leafname(task->base.saveas, path_leaf(task->base.path));
   task->modified = false;
   texturing_title(task);
 

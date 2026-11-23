@@ -150,7 +150,9 @@ result_t taskapp_window_data_load(wuss_t                *wuss,
  * its main window closes. Its app asks once for all its instances before
  * quitting, and objects to a PreQuit while any is modified. */
 
-static taskapp_instance_t *g_instances; /* every live instance */
+static taskapp_instance_t   *g_instances; /* every live instance */
+
+static wuss_saveas_save_fn_t instance_save;
 
 static bool instance_modified(taskapp_instance_t *instance)
 {
@@ -174,7 +176,11 @@ static void instance_chosen(wuss_dcs_choice_t choice, void *opaque)
   else if (choice == wuss_DCS_SAVE)
   {
     instance->close_after_save = true;
-    (void) wuss_saveas_open(instance->saveas);
+    /* save over the document's file, if it has one; else, or if that
+     * fails, ask where */
+    if (instance->path[0] == '\0' ||
+        instance_save(instance->path, instance) != result_OK)
+      (void) wuss_saveas_open(instance->saveas);
   }
 }
 
