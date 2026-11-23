@@ -34,7 +34,7 @@
 
 /* ----------------------------------------------------------------------- */
 
-struct wuss_app_tasks g_tasks;
+struct wuss_app_tasks g_tasks = { .pointer_size = 1 }; /* 14 pixels */
 
 void tasks_build_screen_palette(colour_t       *out,
                                 int             nout,

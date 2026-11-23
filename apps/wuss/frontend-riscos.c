@@ -674,6 +674,19 @@ void wuss_frontend_set_busy(wuss_frontend_t *fe, bool busy)
   (void) _swix(busy ? Hourglass_On : Hourglass_Off, 0);
 }
 
+void wuss_frontend_set_cursor(wuss_frontend_t     *fe,
+                              wuss_pointer_shape_t shape,
+                              const bitmap_t      *image,
+                              point_t              hotspot)
+{
+  NOT_USED(fe);
+  NOT_USED(shape);
+  NOT_USED(image);
+  NOT_USED(hotspot);
+  /* ponytail: the OS pointer stays an arrow; define pointer shapes with
+   * OS_Word 21 if wanted */
+}
+
 void wuss_frontend_capture_mouse(wuss_frontend_t *fe, bool capture)
 {
   NOT_USED(fe);

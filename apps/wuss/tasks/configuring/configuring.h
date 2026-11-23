@@ -14,6 +14,7 @@
 #include "framebuf/pattern.h"
 #include "geom/box.h"
 #include "wuss/gadget/gridview.h"
+#include "wuss/gadget/stringset.h"
 #include "wuss/icon.h"
 #include "wuss/menu.h"
 #include "wuss/task.h"
@@ -43,7 +44,8 @@ enum
  * g_tasks.reverse_scroll, read where each frontend fills
  * wuss_input_event_t.wheel) and a "Timing" frame with three writable fields
  * (double-click interval/distance, drag threshold) applied via an "Apply"
- * action calling wuss_set_config. "Fonts" shows the system font with a
+ * action calling wuss_set_config, and a "Pointer" frame with a string set
+ * of pointer sizes (g_tasks.pointer_size), applied at once. "Fonts" shows the system font with a
  * "Choose" action opening the font menu (a pick is applied via
  * wuss_set_font). "Backdrop" has a foreground and a background colour swatch
  * row, a fill-pattern grid, a result swatch mixing the three, and a "Set
@@ -73,6 +75,8 @@ typedef struct configuring_task
   wuss_icon_t         *double_click_px_icon;
   wuss_icon_t         *drag_threshold_px_icon;
   wuss_icon_t         *apply_timing_icon;
+  wuss_stringset_t    *pointer_size;     /* g_tasks.pointer_size */
+  box_t                pointer_size_box; /* where it goes, document space */
   char                 double_click_ms_text[CONFIGURING_FIELD_BUF];
                                              /* "65535\0" */
   char                 double_click_px_text[CONFIGURING_FIELD_BUF];

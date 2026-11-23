@@ -172,6 +172,35 @@ result_t wuss_pointer_test(const char *resources)
     wuss_mouse_click(wuss, at, wuss_BUTTON_ADJUST, wuss_MOUSE_UP, NULL);
     if (wuss__icon_selected(radio)) goto Check;
   }
+
+  printf("test: the pointer shape is a caret over a writable, an arrow off "
+         "it and a grab during a grab drag\n");
+  {
+    wuss_icon_spec_t spec;
+    wuss_icon_t     *field;
+    box_t            sbox;
+
+    wuss_icon_spec_writable(&spec, (box_t) BOX_POS_SIZE(0, 40, 60, 16), "",
+                            8, 0);
+    rc = wuss_icon_create(win, &spec, &field);
+    if (rc != result_OK) goto Fail;
+
+    wuss_window_get_content_bounds(win, &content);
+    wuss_window_get_scroll(win, &scroll);
+    wuss_icon_get_bbox(field, &box);
+    wuss__icon_box_to_screen(&content, scroll, &box, &sbox);
+
+    wuss_mouse_move(wuss, POINT(sbox.x0 + 2, sbox.y0 + 2), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_CARET) goto Check;
+    wuss_mouse_move(wuss, POINT(190, 190), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+
+    rc = wuss_drag_start_grab(wuss, win);
+    if (rc != result_OK) goto Fail;
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+  }
 #endif
 
   reap_test_tasks();

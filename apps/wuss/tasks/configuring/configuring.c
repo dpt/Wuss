@@ -25,6 +25,7 @@
 #include "wuss/toolsprites.h"
 
 #include "../tasks.h" /* g_tasks.swap_mouse_buttons */
+#include "../../pointer.h" /* POINTER_NSIZES */
 #include "../palette/palette.h" /* palette_load_hex */
 
 #include "configuring.h"
@@ -98,6 +99,10 @@ enum
   CONFIGURING_ST_TIMING_BUTTON_HBOX,
   CONFIGURING_ST_TIMING_BUTTON_SPACER,
   CONFIGURING_ST_TIMING_BUTTON,
+  CONFIGURING_ST_POINTER,
+  CONFIGURING_ST_POINTER_HBOX,
+  CONFIGURING_ST_POINTER_LABEL,
+  CONFIGURING_ST_POINTER_SIZE,
   CONFIGURING_ST_BACKDROP,
   CONFIGURING_ST_FG_HBOX,
   CONFIGURING_ST_FG_LABEL,
@@ -307,6 +312,34 @@ static const stack_item_t g_configuring_stack[CONFIGURING_ST__LIMIT] =
                                          0,
                                          stack_ALIGN_FILL),
 
+  [CONFIGURING_ST_POINTER] =
+  {
+    .kind      = stack_KIND_VBOX,
+    .parent    = CONFIGURING_ST_ROOT,
+    .axis_size = STACK_HUG,
+    .gap       = 4,
+    .align     = stack_ALIGN_FILL,
+  },
+
+  [CONFIGURING_ST_POINTER_HBOX] =
+  {
+    .kind      = stack_KIND_HBOX,
+    .parent    = CONFIGURING_ST_POINTER,
+    .gap       = 4,
+    .align     = stack_ALIGN_FILL,
+  },
+
+  [CONFIGURING_ST_POINTER_LABEL] = STACK_LEAF_GROUP(CONFIGURING_ST_POINTER_HBOX,
+                                                    0,
+                                                    0,
+                                                    stack_ALIGN_FILL,
+                                                    CONFIGURING_G_LABEL),
+
+  [CONFIGURING_ST_POINTER_SIZE] = STACK_LEAF(CONFIGURING_ST_POINTER_HBOX,
+                                             0,
+                                             0,
+                                             stack_ALIGN_FILL),
+
   [CONFIGURING_ST_BACKDROP] =
   {
     .kind      = stack_KIND_VBOX,
@@ -495,6 +528,8 @@ enum
   CONFIGURING_ICON_DRAG_PX_FIELD,
   CONFIGURING_ICON_DRAG_PX_UNIT,
   CONFIGURING_ICON_APPLY_TIMING,
+  CONFIGURING_ICON_POINTER_FRAME,
+  CONFIGURING_ICON_POINTER_LABEL,
   /* Fonts */
   CONFIGURING_ICON_FONT_FRAME,
   CONFIGURING_ICON_FONT_LABEL,
@@ -524,7 +559,7 @@ typedef struct
 {
   const char *name;
   const char *glyph;      /* icon pool name */
-  int         frames[2];  /* -1 for none */
+  int         frames[3];  /* -1 for none */
   int         first_icon;
   int         last_icon;  /* exclusive */
 }
@@ -535,36 +570,47 @@ static const configuring_section_t g_configuring_sections[CONFIGURING_SECTION__L
   [CONFIGURING_SECTION_MOUSING] =
   {
     "Mousing", "mousing",
-    { CONFIGURING_ST_SYSTEM, CONFIGURING_ST_TIMING },
+    { CONFIGURING_ST_SYSTEM, CONFIGURING_ST_TIMING, CONFIGURING_ST_POINTER },
     CONFIGURING_ICON_SYSTEM_FRAME, CONFIGURING_ICON_FONT_FRAME
   },
   [CONFIGURING_SECTION_FONTS] =
   {
     "Fonts", "fonts",
-    { CONFIGURING_ST_FONT, -1 },
+    { CONFIGURING_ST_FONT, -1, -1 },
     CONFIGURING_ICON_FONT_FRAME, CONFIGURING_ICON_BACKDROP_FRAME
   },
   [CONFIGURING_SECTION_BACKDROP] =
   {
     "Backdrop", "backdrop",
-    { CONFIGURING_ST_BACKDROP, -1 },
+    { CONFIGURING_ST_BACKDROP, -1, -1 },
     CONFIGURING_ICON_BACKDROP_FRAME, CONFIGURING_ICON_THEME_FRAME
   },
   [CONFIGURING_SECTION_THEME] =
   {
     "Theme", "theme",
-    { CONFIGURING_ST_THEME, -1 },
+    { CONFIGURING_ST_THEME, -1, -1 },
     CONFIGURING_ICON_THEME_FRAME, CONFIGURING_ICON_WINDOWING_FRAME
   },
   [CONFIGURING_SECTION_WINDOWING] =
   {
     "Windowing", "windowing",
-    { CONFIGURING_ST_WINDOWING, -1 },
+    { CONFIGURING_ST_WINDOWING, -1, -1 },
     CONFIGURING_ICON_WINDOWING_FRAME, CONFIGURING_NICONS
   },
 };
 
 #define CONFIGURING_LABEL_CHARS 12
+
+/* the pointer's sizes, by height of its design grid; borrowed by the
+ * "Pointer" frame's string set */
+static const char *const g_configuring_pointer_sizes[POINTER_NSIZES] =
+{
+  "11 pixels",
+  "14 pixels",
+  "17 pixels",
+  "20 pixels",
+  "23 pixels"
+};
 
 /* The system font faces this task has handed to wuss_set_font, and their
  * names: wuss borrows both, so they live here rather than in any one
@@ -690,6 +736,10 @@ static void configuring_label_widths(const wuss_t *wuss, stack_item_t *items)
     task_text_width(wuss, "Double-click");
   items[CONFIGURING_ST_DRAG_PX_LABEL].axis_size =
     task_text_width(wuss, "Drag threshold");
+  items[CONFIGURING_ST_POINTER_LABEL].axis_size =
+    task_text_width(wuss, "Size");
+  items[CONFIGURING_ST_POINTER_SIZE].axis_size = task_field_width(wuss, "") +
+    task_text_width(wuss, "23 pixels") + wuss_STD_GAP + row_h;
   items[CONFIGURING_ST_DBL_MS_UNIT].axis_size  = task_text_width(wuss, "ms");
   items[CONFIGURING_ST_DBL_PX_UNIT].axis_size  = task_text_width(wuss, "px");
   items[CONFIGURING_ST_DRAG_PX_UNIT].axis_size = task_text_width(wuss, "px");
@@ -716,7 +766,8 @@ static int configuring_section_items(const stack_item_t *items,
     if (i == CONFIGURING_ST_ROOT)
       keep = 1;
     else if (items[i].parent == CONFIGURING_ST_ROOT)
-      keep = i == sec->frames[0] || i == sec->frames[1];
+      keep = i == sec->frames[0] || i == sec->frames[1] ||
+             i == sec->frames[2];
     else
       keep = index[items[i].parent] >= 0;
 
@@ -879,6 +930,15 @@ static void configuring_section_specs(configuring_task_t *task,
   wuss_icon_spec_action(&specs[CONFIGURING_ICON_APPLY_TIMING],
                         boxes[CONFIGURING_ST_TIMING_BUTTON],
                         "Apply", 0);
+
+  wuss_icon_spec_frame(&specs[CONFIGURING_ICON_POINTER_FRAME],
+                       boxes[CONFIGURING_ST_POINTER], "Pointer");
+
+  wuss_icon_spec_label(&specs[CONFIGURING_ICON_POINTER_LABEL],
+                       boxes[CONFIGURING_ST_POINTER_LABEL],
+                       "Size", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
+
+  task->pointer_size_box = boxes[CONFIGURING_ST_POINTER_SIZE];
 }
 
 /* Point section's icon fields at icons (indexed by CONFIGURING_ICON_*), or
@@ -997,10 +1057,24 @@ static result_t configuring_section_relayout(configuring_task_t *task,
 
   for (i = sec->first_icon; i < sec->last_icon; i++)
     wuss_icon_set_bbox(window, g_configuring_icons[i], &specs[i].bbox);
+  if (section == CONFIGURING_SECTION_MOUSING)
+    wuss_stringset_set_bbox(task->pointer_size, task->pointer_size_box);
 
   /* the swatches have no icons but may have moved */
   wuss_window_invalidate_extent(window);
 
+  return result_OK;
+}
+
+/* A pick from the "Pointer" frame's string set takes effect at once */
+static result_t configuring_pointer_size_changed(wuss_stringset_t *stringset,
+                                                 int               index,
+                                                 void             *opaque)
+{
+  NOT_USED(stringset);
+  NOT_USED(opaque);
+
+  g_tasks.pointer_size = index;
   return result_OK;
 }
 
@@ -1063,6 +1137,15 @@ static result_t configuring_section_open(configuring_task_t *task,
     wuss_get_config(task->base.wuss, &config);
     wuss_icon_set_selected(window, task->solid_drags_icon,
                            !config.mouse.outline_drags);
+
+    rc = wuss_stringset_create(&task->pointer_size, window,
+                               task->pointer_size_box, "Pointer size", -1,
+                               g_configuring_pointer_sizes,
+                               NELEMS(g_configuring_pointer_sizes),
+                               configuring_pointer_size_changed, NULL);
+    if (rc != result_OK)
+      return rc; /* the window is bound, so it stays open */
+    (void) wuss_stringset_set_index(task->pointer_size, g_tasks.pointer_size);
   }
   else if (section == CONFIGURING_SECTION_WINDOWING)
   {
@@ -1636,6 +1719,16 @@ static result_t configuring_handle(wuss_window_t      *window,
     return result_OK;
   }
 
+  if (cc->pointer_size != NULL)
+  {
+    result_t rc;
+
+    if (event->kind == wuss_EVENT_MENU_CLOSED)
+      (void) wuss_stringset_handle_event(cc->pointer_size, event, &rc);
+    else if (wuss_stringset_handle_event(cc->pointer_size, event, &rc))
+      return rc;
+  }
+
   switch (event->kind)
   {
   case wuss_EVENT_REDRAW:
@@ -1680,9 +1773,15 @@ static result_t configuring_handle(wuss_window_t      *window,
         configuring_section_bind(cc, i, NULL);
       }
     }
+    if (cc->windows[CONFIGURING_SECTION_MOUSING] == NULL)
+    {
+      wuss_stringset_destroy(cc->pointer_size);
+      cc->pointer_size = NULL;
+    }
     return result_OK;
 
   case wuss_EVENT_QUIT:
+    wuss_stringset_destroy(cc->pointer_size);
     wuss_gridview_destroy(cc->gridview);
     return result_OK;
 

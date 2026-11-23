@@ -1074,6 +1074,30 @@ result_t wuss_text_draw(const wuss_t  *wuss,
 point_t wuss_get_pointer(const wuss_t *wuss);
 
 /**
+ * The pointer shape that suits what the pointer is over or doing. Wuss draws
+ * no pointer itself: a host that draws its own reads this each frame.
+ */
+typedef enum wuss_pointer_shape
+{
+  wuss_POINTER_SHAPE_ARROW, /**< The default. */
+  wuss_POINTER_SHAPE_CARET, /**< Over a wuss_ICON_TYPE_WRITABLE. */
+  wuss_POINTER_SHAPE_MENU,  /**< Over a pop-up's "gright" or "grightc"
+                             *   arrow. */
+  wuss_POINTER_SHAPE_GRAB   /**< During wuss_drag_start_grab. */
+}
+wuss_pointer_shape_t;
+
+/**
+ * The pointer shape for the pointer's last position (see
+ * wuss_pointer_shape_t). Over an icon, the shape comes from the icon that
+ * the last wuss_mouse_move hovered.
+ *
+ * \param[in] wuss Window manager.
+ * \return Shape to draw.
+ */
+wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss);
+
+/**
  * Find the system palette entry (see wuss_create) closest to an RGB value,
  * using the same luma-weighted distance as colour_to_pixel. Alpha is
  * ignored. Ties keep the lower index.

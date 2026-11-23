@@ -152,6 +152,17 @@ bool wuss_frontend_hide_pointer(wuss_frontend_t *frontend, bool hide);
  * handler. */
 void wuss_frontend_set_busy(wuss_frontend_t *frontend, bool busy);
 
+/* Show the OS pointer as "image", hotspot at "hotspot", scaled to match the
+ * window zoom, whenever it is not busy. With no image, or if the backend
+ * can't make one from it, show the nearest system cursor to "shape" instead
+ * (SDL has no menu pointer, so that one is an arrow). Cheap to call every
+ * frame: the cursor is only rebuilt when an argument or the zoom changes.
+ * Does nothing on RISC OS. */
+void wuss_frontend_set_cursor(wuss_frontend_t     *frontend,
+                              wuss_pointer_shape_t shape,
+                              const bitmap_t      *image,
+                              point_t              hotspot);
+
 /* Capture (or release) the mouse for the duration of a core wuss drag, so
  * the pointer keeps delivering moves/the terminating up even if it leaves
  * the window. No-op on a backend with nothing to capture (RISC OS,

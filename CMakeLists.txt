@@ -161,6 +161,7 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/get-focus.c
     libraries/wuss/core/get-palette.c
     libraries/wuss/core/get-pointer.c
+    libraries/wuss/core/get-pointer-shape.c
     libraries/wuss/core/get-resources.c
     libraries/wuss/core/get-screen-size.c
     libraries/wuss/core/hourglass.c

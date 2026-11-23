@@ -157,6 +157,8 @@ static void wuss_frame(void *arg)
   bool                 move_pending;
   point_t              move_pos;
   wuss_key_modifiers_t move_mods;
+  point_t              hotspot;
+  const bitmap_t      *cursor;
   bool                 garbage;
   bool                 stress;
   bool                 redraw_all;
@@ -309,6 +311,9 @@ static void wuss_frame(void *arg)
 
   wuss_frontend_capture_mouse(c->frontend,
                               wuss_is_dragging(c->wuss) || wuss_is_capturing(c->wuss));
+  cursor = pointer_image(false, &hotspot);
+  wuss_frontend_set_cursor(c->frontend, wuss_get_pointer_shape(c->wuss),
+                           cursor, hotspot);
 
   /* the launcher's Debug picks only set flags; act on them once per frame */
   garbage    = g_tasks.debug_garbage;

@@ -12,7 +12,7 @@
 #include "../common/taskapp.h"
 
 /* window D's task: a small window, after RISC OS's Display Manager, with
- * string sets for colour depth, resolution and zoom (1x-4x), and options for
+ * string sets for colour depth, resolution and zoom (1x-8x), and options for
  * the CRT effect and Software pointer, showing the current settings. Nothing
  * takes effect until Change: it applies the zoom, options and mode (via
  * app_set_mode, which live-changes the frontend's surface and wuss's own
