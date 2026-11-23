@@ -285,9 +285,7 @@ struct texturing_task
   confdlg_t          confs[TEXTURING_NCONFS]; /* see texturing_confs */
   bitmap_t           bm;     /* wraps pixels[] */
   pixelfmt_rgba8888_t pixels[TEXTURING_NPIXELS]; /* the Output's image */
-  texturing_effects_t *effects_active; /* whose rows effects_menu holds */
-  wuss_menu_item_t   effects_items[EFFECTSTACK_NROWS];
-  wuss_menu_t        effects_menu; /* an Effects node's list window's menu */
+  texturing_effects_t *effects_active; /* whose pane last opened a menu */
   wuss_colourramp_t *ramp;   /* a Ramp node's editor, made on first use */
   nodegraph_node_t   ramp_node; /* the Ramp node it edits, or none */
   screen_dither_t    dithering; /* how the tile is blitted to the screen */
@@ -530,23 +528,9 @@ static result_t texturing_effects_attach(texturing_task_t *task,
   return result_OK;
 }
 
-/* Open the menu of fx's list window, its rows bound to fx's stack. */
-static result_t texturing_effects_menu(texturing_task_t    *task,
-                                       texturing_effects_t *fx)
-{
-  task->effects_active = fx;
-  effectstack_menu_rows(&fx->stack, &task->effects_menu, task->effects_items,
-                        0);
-  effectstack_menu_update(&fx->stack);
-
-  return wuss_menu_open_ticked(task->base.delegate, &task->effects_menu, 0,
-                               wuss_get_pointer(task->base.wuss),
-                               &task->base.menu_handle);
-}
-
 /* Hand event to the Effects nodes' stacks: menu events only to the stack
- * whose menu is open, the rest to each. Return non-zero when one claimed
- * it, with *rc set. */
+ * whose pane opened the menu, the rest to each. Return non-zero when one
+ * claimed it, with *rc set. */
 static int texturing_effects_event(texturing_task_t   *task,
                                    wuss_window_t      *window,
                                    const wuss_event_t *event,
@@ -574,14 +558,16 @@ static int texturing_effects_event(texturing_task_t   *task,
     if (fx == NULL)
       continue;
     if (effectstack_event(&fx->stack, window, event, rc))
-      return 1;
-    if (event->kind == wuss_EVENT_MOUSE && window != NULL &&
-        window == fx->stack.list_window)
     {
-      /* the stack claims all but MENU */
-      *rc = texturing_effects_menu(task, fx);
+      /* a pane button may have opened a menu for this stack */
+      if (event->kind == wuss_EVENT_ICON && window == fx->stack.pane)
+        task->effects_active = fx;
       return 1;
     }
+    /* the stack claims all but MENU, and its window has no menu */
+    if (event->kind == wuss_EVENT_MOUSE && window != NULL &&
+        window == fx->stack.list_window)
+      return 1;
   }
 
   return 0;
@@ -1511,10 +1497,6 @@ static result_t texturing_init(texturing_task_t *task)
    * menu-standard.md has it */
   WUSS_MENU_ITEM(task->menu_items, TEXTURING_MENU_GRAPH, "Graph",
                  wuss_MENU_ITEM_NONE);
-
-  /* the rows are bound to a stack as its list window's menu opens */
-  WUSS_MENU_TITLE(task->effects_menu, "Effects", task->effects_items,
-                  EFFECTSTACK_NROWS);
 
   taskapp_save_row(&task->base, task->menu_items, TEXTURING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);

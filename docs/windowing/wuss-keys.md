@@ -158,6 +158,8 @@ Direct keys:
 | doughnut                            | `,` `.`             | Minor density down / up                                 |
 | doughnut                            | `-` `=` `+`         | Tube density down / up                                  |
 | effecting                           | Delete              | Delete effect (list window)                             |
+| effecting                           | Return              | Apply the effects (stack window)                        |
+| effecting                           | Escape              | Reset the effects (stack window)                        |
 | fern                                | Left / Right        | Previous / next seed                                    |
 | greebling                           | Left / Right        | Previous / next palette (Right = ADJUST)                |
 | greebling                           | Space               | Reseed (SELECT)                                         |
@@ -195,6 +197,7 @@ Direct keys:
 | texturing                           | G                   | Next grain                                              |
 | texturing                           | Delete              | Delete node (graph window)                              |
 | texturing                           | Delete              | Delete effect (list window)                             |
+| texturing                           | Escape              | Reset the effects (stack window)                        |
 | viewing                             | Space / Shift-Space | Next / previous image                                   |
 | viewing                             | `+` `=` / `-`       | Zoom in / out (not while tiled)                         |
 | viewing                             | `1`                 | Actual size                                             |

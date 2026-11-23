@@ -43,7 +43,6 @@ static void effecting_changed(void *opaque, int rechain)
 
   ec = opaque;
 
-  effectstack_menu_update(&ec->stack);
   effecting_update(ec, rechain);
 }
 
@@ -210,10 +209,6 @@ static void effecting_build_menus(effecting_task_t *task)
                       wuss_MENU_ITEM_BORROWED_SUBMENU, &task->dither.display);
   taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
-  effectstack_menu_rows(&task->stack, &task->base.menu, task->menu_items,
-                        EFFECTING_MENU_STACK);
-  task->menu_items[EFFECTING_MENU_STACK + EFFECTSTACK_ROW_DELETE_ALL].flags |=
-    wuss_MENU_ITEM_DASHED;
   WUSS_MENU_TITLE(task->base.menu, "Effects", task->menu_items,
                   NELEMS(task->menu_items));
 }
@@ -283,8 +278,6 @@ static result_t effecting_redraw(const wuss_event_t *event, void *task_data)
 static result_t effecting_open_menu(effecting_task_t *ec)
 {
   result_t rc;
-
-  effectstack_menu_update(&ec->stack);
 
   rc = wuss_scaleview_set_percent(ec->scaleview, ec->scale);
   if (rc != result_OK)
@@ -365,10 +358,6 @@ static result_t effecting_handle(wuss_window_t      *window,
     return taskapp_window_data_load(ec->base.wuss, ec->base.delegate, ec,
                                     (taskapp_data_load_fn_t) effecting_show,
                                     event->data.message);
-
-  case wuss_EVENT_MENU_CLOSED:
-    effectstack_menu_update(&ec->stack);
-    return result_OK;
 
   case wuss_EVENT_CLOSE_ADJUST:
     if (window != ec->base.window)

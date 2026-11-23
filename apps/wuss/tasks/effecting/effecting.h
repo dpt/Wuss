@@ -18,20 +18,19 @@
 
 #define EFFECTING_MAX_NAME_LEN 64
 
-/* menu rows: the stack's rows from EFFECTING_MENU_STACK */
+/* menu rows */
 enum
 {
   EFFECTING_MENU_DISPLAY,
   EFFECTING_MENU_SAVE,
-  EFFECTING_MENU_STACK,
-  EFFECTING_MENU__LIMIT = EFFECTING_MENU_STACK + EFFECTSTACK_NROWS
+  EFFECTING_MENU__LIMIT
 };
 
 /* window's task: a PNG or JPEG dropped on its icon or window (DataLoad) is
  * run through an effect stack (see effectstack.h). SELECT toggles between
- * the result and the original. Menu edits the stack, sets the dithering used
- * on paletted screens or writes the result as a PNG. The stack window's
- * Apply makes the result permanent and Cancel discards it. Every change
+ * the result and the original. Menu sets the dithering used on paletted
+ * screens or writes the result as a PNG. The stack window edits the stack;
+ * its Apply makes the result permanent and Reset discards it. Every change
  * re-applies at once. */
 typedef struct effecting_task
 {

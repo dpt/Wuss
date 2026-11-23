@@ -36,7 +36,7 @@ enum
   PANE_LABEL,
   PANE_SLIDER,
   PANE_VALUE,
-  PANE_CANCEL,
+  PANE_RESET,
   PANE_APPLY,
   PANE__LIMIT
 };
@@ -241,10 +241,11 @@ static void effectstack_item(int                   index,
 /* ----- the pane ----- */
 
 /* The pane's icon boxes for a pane width wide: Add, Edit and Delete across
- * the top, the level row under them, its slider taking the spare width, then
- * Cancel and Apply at the right. */
+ * the top, the level row under them, its slider taking the spare width,
+ * then Reset and, if apply, Apply at the right. */
 static void effectstack_pane_boxes(const wuss_t *wuss,
                                    int           width,
+                                   int           apply,
                                    box_t         boxes[PANE__LIMIT])
 {
   static const char *const names[] = { "Add", "Edit", "Delete" };
@@ -259,8 +260,8 @@ static void effectstack_pane_boxes(const wuss_t *wuss,
   int button_w;
   int apply_w;
   int apply_h;
-  int cancel_w;
-  int cancel_h;
+  int reset_w;
+  int reset_h;
 
   button_h = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
   label_w  = task_text_width(wuss, "Level");
@@ -301,22 +302,24 @@ static void effectstack_pane_boxes(const wuss_t *wuss,
 
   apply_w  = task_button_width(wuss, "Apply", wuss_STD_PRIMARY_BUTTON_BORDER);
   apply_h  = wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
-  cancel_w = task_button_width(wuss, "Cancel",
-                               wuss_STD_SECONDARY_BUTTON_BORDER);
-  cancel_h = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
+  reset_w = task_button_width(wuss, "Reset", wuss_STD_SECONDARY_BUTTON_BORDER);
+  reset_h = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
 
-  x  = width - wuss_STD_INSET - apply_w;
+  x  = width - wuss_STD_INSET;
   y += slider_h + wuss_STD_GAP;
-  boxes[PANE_APPLY]  = (box_t) BOX_POS_SIZE(x, y, apply_w, apply_h);
-  x -= wuss_STD_GAP + cancel_w;
-  boxes[PANE_CANCEL] = (box_t) BOX_POS_SIZE(x, y + (apply_h - cancel_h) / 2,
-                                            cancel_w, cancel_h);
+  boxes[PANE_APPLY] = (box_t) BOX_POS_SIZE(x - apply_w, y, apply_w, apply_h);
+  if (apply)
+  {
+    x -= apply_w + wuss_STD_GAP;
+    y += (apply_h - reset_h) / 2;
+  }
+  boxes[PANE_RESET] = (box_t) BOX_POS_SIZE(x - reset_w, y, reset_w, reset_h);
 }
 
-/* The pane's icon count: the buttons only with an apply function. */
+/* The pane's icon count: Apply only with an apply function. */
 static int effectstack_pane_nicons(const effectstack_t *stack)
 {
-  return stack->apply != NULL ? PANE__LIMIT : PANE_CANCEL;
+  return stack->apply != NULL ? PANE__LIMIT : PANE_APPLY;
 }
 
 /* Fit the pane's icons to its width. */
@@ -330,7 +333,8 @@ static void effectstack_pane_layout(effectstack_t *stack)
     return;
 
   wuss_window_get_content_bounds(stack->pane, &content);
-  effectstack_pane_boxes(stack->base->wuss, content.x1 - content.x0, boxes);
+  effectstack_pane_boxes(stack->base->wuss, content.x1 - content.x0,
+                         stack->apply != NULL, boxes);
   for (i = 0; i < effectstack_pane_nicons(stack); i++)
     wuss_icon_set_bbox(stack->pane, stack->pane_icons[i], &boxes[i]);
 }
@@ -357,8 +361,8 @@ static effectstack_element_t *effectstack_editable(effectstack_t *stack)
 }
 
 /* Set the pane to match the stack: Edit shaded unless one element with
- * settings is selected, Delete unless any is, the level, and Cancel and
- * Apply shaded while the stack is empty. */
+ * settings is selected, Delete unless any is, the level, and Reset and Apply
+ * shaded while the stack is empty. */
 static void effectstack_pane_update(effectstack_t *stack)
 {
   if (stack->pane == NULL)
@@ -369,11 +373,11 @@ static void effectstack_pane_update(effectstack_t *stack)
   wuss_icon_set_disabled(stack->pane, stack->pane_icons[PANE_DELETE],
                          effectstack_selected(stack, NULL) == NULL);
   (void) wuss_slider_row_set(stack->pane, &stack->level_row, stack->level);
+  wuss_icon_set_disabled(stack->pane, stack->pane_icons[PANE_RESET],
+                         stack->nelements == 0);
   if (stack->apply == NULL)
     return;
 
-  wuss_icon_set_disabled(stack->pane, stack->pane_icons[PANE_CANCEL],
-                         stack->nelements == 0);
   wuss_icon_set_disabled(stack->pane, stack->pane_icons[PANE_APPLY],
                          stack->nelements == 0);
 }
@@ -394,16 +398,13 @@ static result_t effectstack_pane_create(effectstack_t *stack, int *width)
   wuss = stack->base->wuss;
 
   /* the least width: the boxes at no width, less the slider's overlap */
-  effectstack_pane_boxes(wuss, 0, boxes);
+  effectstack_pane_boxes(wuss, 0, stack->apply != NULL, boxes);
   w = EFFECTSTACK_SLIDER_W - (boxes[PANE_SLIDER].x1 - boxes[PANE_SLIDER].x0);
   w = MAX(w, boxes[PANE_DELETE].x1 + wuss_STD_INSET);
-  h = boxes[PANE_VALUE].y1 + wuss_STD_INSET;
-  if (stack->apply != NULL)
-  {
-    w = MAX(w, -boxes[PANE_CANCEL].x0 + wuss_STD_INSET);
-    h = boxes[PANE_APPLY].y1 + wuss_STD_INSET;
-  }
-  effectstack_pane_boxes(wuss, w, boxes);
+  w = MAX(w, -boxes[PANE_RESET].x0 + wuss_STD_INSET);
+  h = boxes[stack->apply != NULL ? PANE_APPLY : PANE_RESET].y1 +
+      wuss_STD_INSET;
+  effectstack_pane_boxes(wuss, w, stack->apply != NULL, boxes);
 
   rc = wuss_window_create_placed(stack->base->delegate, SIZE2D(w, h), NULL,
                                  wuss_WINDOW_NO_TITLEBAR |
@@ -427,7 +428,7 @@ static result_t effectstack_pane_create(effectstack_t *stack, int *width)
                             buf, WUSS_SLIDER_ROW_BUF);
   specs[PANE_SLIDER].u.slider.detents  = detents;
   specs[PANE_SLIDER].u.slider.ndetents = NELEMS(detents);
-  wuss_icon_spec_action(&specs[PANE_CANCEL], boxes[PANE_CANCEL], "Cancel", 0);
+  wuss_icon_spec_action(&specs[PANE_RESET], boxes[PANE_RESET], "Reset", 0);
   wuss_icon_spec_action(&specs[PANE_APPLY], boxes[PANE_APPLY], "Apply", 1);
 
   rc = wuss_icon_create_array(stack->pane, specs,
@@ -465,8 +466,8 @@ static void effectstack_list_changed(effectstack_t *stack)
     effectstack_fit_list(stack);
   }
 
-  /* the pane and an open menu must reflect the new stack and selection */
-  effectstack_menu_update(stack);
+  /* the pane must reflect the new stack and selection */
+  effectstack_pane_update(stack);
 }
 
 /* Appends an element of the given type, selects it and re-runs. */
@@ -515,7 +516,7 @@ static result_t effectstack_add(effectstack_t     *stack,
     wuss_gridview_select(stack->list, stack->nelements - 1);
 
   /* the new element is selected only now */
-  effectstack_menu_update(stack);
+  effectstack_pane_update(stack);
 
   effectstack_changed(stack, 1);
 
@@ -594,7 +595,7 @@ static void effectstack_move(effectstack_t *stack, int from, int to)
   {
     effectstack_list_changed(stack);
     wuss_gridview_select(stack->list, to);
-    effectstack_menu_update(stack);
+    effectstack_pane_update(stack);
   }
 
   effectstack_changed(stack, 1);
@@ -777,9 +778,9 @@ static result_t effectstack_pane_icon(effectstack_t      *stack,
     return effectstack_edit_selected(stack);
   else if (icon == stack->pane_icons[PANE_DELETE])
     effectstack_delete_selected(stack);
-  else if (icon == stack->pane_icons[PANE_CANCEL])
+  else if (icon == stack->pane_icons[PANE_RESET])
     effectstack_reset(stack);
-  else if (icon == stack->pane_icons[PANE_APPLY])
+  else if (stack->apply != NULL && icon == stack->pane_icons[PANE_APPLY])
     stack->apply(stack->opaque);
 
   return result_OK;
@@ -835,32 +836,9 @@ void effectstack_destroy(effectstack_t *stack)
   stack->result.base = NULL;
 }
 
-void effectstack_menu_rows(effectstack_t    *stack,
-                           wuss_menu_t      *menu,
-                           wuss_menu_item_t *items,
-                           int               first)
-{
-  stack->menu  = menu;
-  stack->first = first;
-
-  WUSS_MENU_ITEM(items, first + EFFECTSTACK_ROW_DELETE_ALL, "Delete all",
-                 wuss_MENU_ITEM_NONE);
-}
-
-void effectstack_menu_update(effectstack_t *stack)
-{
-  effectstack_pane_update(stack);
-
-  if (stack->menu == NULL)
-    return;
-
-  wuss_menu_disable_item_live(stack->base->menu_handle, stack->menu,
-                              stack->first + EFFECTSTACK_ROW_DELETE_ALL,
-                              stack->nelements == 0);
-}
-
 /* ----------------------------------------------------------------------- */
 
+/* a pick from the Add menu or, for a Clear element, the colour menu */
 static result_t effectstack_menu_select(effectstack_t      *stack,
                                         const wuss_event_t *event,
                                         int                *handled)
@@ -886,13 +864,6 @@ static result_t effectstack_menu_select(effectstack_t      *stack,
   if (event->data.menu_select.menu == &stack->add_menu)
     return effectstack_add(stack, (effectstack_type_t)
                            event->data.menu_select.index);
-
-  if (wuss_menu_select_is(event, stack->menu,
-                          stack->first + EFFECTSTACK_ROW_DELETE_ALL))
-  {
-    effectstack_delete_all(stack);
-    return result_OK;
-  }
 
   *handled = 0;
   return result_OK;
@@ -964,7 +935,7 @@ int effectstack_event(effectstack_t      *stack,
     if (stack->list != NULL)
     {
       (void) wuss_gridview_handle_event(stack->list, event);
-      effectstack_menu_update(stack);
+      effectstack_pane_update(stack);
     }
     return 0;
 
@@ -979,10 +950,28 @@ int effectstack_event(effectstack_t      *stack,
     return 1;
 
   case wuss_EVENT_KEY:
-    if (!in_list || event->data.key.code != wuss_KEY_DELETE)
+    if (!in_list && (window == NULL || window != stack->pane))
       return 0;
-    effectstack_delete_selected(stack);
-    return 1;
+    switch (event->data.key.code)
+    {
+    case wuss_KEY_DELETE:
+      effectstack_delete_selected(stack);
+      return 1;
+
+    case wuss_KEY_ESCAPE:
+      if (stack->nelements > 0)
+        effectstack_reset(stack);
+      return 1;
+
+    case wuss_KEY_RETURN:
+      if (stack->apply == NULL || stack->nelements == 0)
+        return 0;
+      stack->apply(stack->opaque);
+      return 1;
+
+    default:
+      return 0;
+    }
 
   default:
     return 0;
