@@ -227,7 +227,11 @@ static void wuss_frame(void *arg)
     switch (ev.kind)
     {
     case wuss_INPUT_QUIT:
-      g_tasks.quit = true;
+      /* a script has nobody to answer an objection, so it quits outright */
+      if (scripting)
+        g_tasks.quit = true;
+      else
+        (void) tasks_shutdown();
       break;
 
     case wuss_INPUT_MOUSE_DOWN:

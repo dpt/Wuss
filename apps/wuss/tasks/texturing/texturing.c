@@ -312,6 +312,8 @@ struct texturing_task
   wuss_menu_t        add_menu;
   wuss_menu_item_t   group_items[TEXTURING_NGROUPS][TEXTURING_NKINDS];
   wuss_menu_t        group_menus[TEXTURING_NGROUPS]; /* Add's submenus */
+  bool               modified; /* the texture changed since it was saved */
+  char               path[DPTLIB_MAXPATH]; /* where it was saved, or "" */
 };
 
 /* ----------------------------------------------------------------------- */
@@ -429,7 +431,19 @@ static void texturing_unbind_all(texturing_task_t *task)
     task->confs[k].config = task->scratch;
 }
 
-/* Evaluate what changed and show it. */
+/* "*LEAF: Texturing" when modified */
+static void texturing_title(texturing_task_t *task)
+{
+  if (task->base.window == NULL)
+    return;
+
+  task_set_doc_title(task->base.window,
+                     task->path[0] ? path_leaf(task->path) : "<Untitled>",
+                     "Texturing", task->modified, 0);
+}
+
+/* Evaluate what changed and show it. Every change to the texture comes
+ * through here, so it marks the texture modified. */
 static result_t texturing_show(texturing_task_t *task)
 {
   result_t rc;
@@ -437,6 +451,12 @@ static result_t texturing_show(texturing_task_t *task)
   rc = nodegraph_evaluate(task->graph);
   if (task->base.window != NULL)
     wuss_window_invalidate_extent(task->base.window);
+
+  if (!task->modified)
+  {
+    task->modified = true;
+    texturing_title(task);
+  }
 
   return rc;
 }
@@ -1442,11 +1462,27 @@ static result_t texturing_handle(wuss_window_t      *window,
 /* wuss_saveas_save_fn_t: opaque is the texturing_task_t; writes one tile */
 static result_t texturing_saveas_save(const char *path, void *opaque)
 {
+  result_t          rc;
   texturing_task_t *task;
 
   task = opaque;
 
-  return bitmap_save_png(&task->bm, path);
+  rc = bitmap_save_png(&task->bm, path);
+  if (rc != result_OK)
+    return rc;
+
+  snprintf(task->path, sizeof(task->path), "%s", path);
+  wuss_saveas_set_leafname(task->base.saveas, path_leaf(task->path));
+  task->modified = false;
+  texturing_title(task);
+
+  return result_OK;
+}
+
+/* taskapp_desc_t::modified: instance is the texturing_task_t */
+static bool texturing_modified(void *instance)
+{
+  return ((texturing_task_t *) instance)->modified;
 }
 
 /* wuss_saveas_bitmap_fn_t: opaque is the texturing_task_t; sends one tile */
@@ -1580,6 +1616,10 @@ static result_t texturing_init(texturing_task_t *task)
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_MATHS].dialogue);
   wuss_window_set_title(win, "Maths");
 
+  /* the starting texture is no change */
+  task->modified = false;
+  texturing_title(task);
+
   return result_OK;
 }
 
@@ -1595,7 +1635,8 @@ result_t texturing_app_create(wuss_t *wuss)
     .all_windows   = true, /* the graph window takes clicks and keys too */
     .save_name     = "texture.png",
     .save          = texturing_saveas_save,
-    .save_bitmap   = texturing_saveas_bitmap
+    .save_bitmap   = texturing_saveas_bitmap,
+    .modified      = texturing_modified
   };
 
   return taskapp_install(wuss, &desc);

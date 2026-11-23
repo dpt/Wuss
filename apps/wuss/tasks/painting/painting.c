@@ -132,6 +132,16 @@ static result_t painting_saveas_bitmap(bitmap_t **out, void *opaque)
   return bitmap_convert(paintingdoc_bitmap(pt->doc), pixelfmt_rgba8888, out);
 }
 
+/* taskapp_desc_t::modified: instance is the painting_task_t */
+static bool painting_modified(void *instance)
+{
+  painting_task_t *pt;
+
+  pt = instance;
+
+  return pt->doc != NULL && paintingdoc_is_edited(pt->doc);
+}
+
 /* load the PNG or JPEG at path as the canvas, shrinking the window to the
  * image's stage if that is smaller than the usual view. A file that is no
  * image is tried as a .hex palette. A failure keeps the current canvas and
@@ -530,7 +540,8 @@ static const taskapp_desc_t painting_desc =
   .all_windows   = true, /* the toolbars take clicks too */
   .save_name     = "painting.png",
   .save          = painting_saveas_save,
-  .save_bitmap   = painting_saveas_bitmap
+  .save_bitmap   = painting_saveas_bitmap,
+  .modified      = painting_modified
 };
 
 /* as painting_create, but with a canvas of the given size and colour */

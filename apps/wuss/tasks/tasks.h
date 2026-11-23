@@ -102,6 +102,11 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers);
  * Returns non-zero if the key was used. */
 int tasks_system_key(int code, wuss_key_modifiers_t modifiers);
 
+/* Start shutting Wuss down, as RISC OS's Task Manager does: broadcast a
+ * wuss_MESSAGE_PRE_QUIT and quit once it bounces, unless a task objects. A
+ * task that objected starts it again with wuss_MESSAGE_SHUTDOWN. */
+result_t tasks_shutdown(void);
+
 /* Destroy every app whose Quit was picked, with all its instances. Call once
  * per frame, after wuss_idle. */
 void tasks_reap_apps(void);

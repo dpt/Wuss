@@ -14,6 +14,7 @@
 #include "wuss/wuss.h"
 #include "wuss/window.h"
 #include "wuss/menu.h"
+#include "wuss/message.h"
 #include "wuss/component/proginfo.h"
 
 #include "frontend.h"
@@ -290,6 +291,17 @@ result_t task_handle_event(wuss_window_t      *window,
                                      event->data.pre_show.index);
   }
 
+  /* the shutdown protocol: see tasks_shutdown */
+  if (event->kind == wuss_EVENT_MESSAGE &&
+      event->data.message->action == wuss_MESSAGE_SHUTDOWN)
+    return tasks_shutdown();
+  if (event->kind == wuss_EVENT_MESSAGE_BOUNCED &&
+      event->data.message->action == wuss_MESSAGE_PRE_QUIT)
+  {
+    g_tasks.quit = true; /* nobody objected */
+    return result_OK;
+  }
+
   if (event->kind != wuss_EVENT_MENU_SELECT)
     return result_OK;
 
@@ -328,8 +340,7 @@ result_t task_handle_event(wuss_window_t      *window,
 #endif
 #ifndef __EMSCRIPTEN__
     case TASK_ITEM_QUIT:
-      g_tasks.quit = true;
-      break;
+      return tasks_shutdown();
 #endif
     default:
       break;
@@ -465,14 +476,14 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
     /* Ctrl-Shift-Q: quit Wuss */
     if (modifiers & wuss_KEY_MOD_SHIFT)
     {
-      g_tasks.quit = true;
+      (void) tasks_shutdown();
       return 1;
     }
 #endif
 
     /* Ctrl-Q: quit the focused app, with unsaved-data prompts */
     if (focus != NULL)
-      (void) wuss_task_close_windows(g_tasks.wuss, wuss_window_get_task(focus));
+      (void) taskapp_quit(g_tasks.wuss, wuss_window_get_task(focus));
     return 1;
   }
 
@@ -651,6 +662,12 @@ void tasks_spawn(const char *names)
     if (*p == ',')
       p++;
   }
+}
+
+result_t tasks_shutdown(void)
+{
+  return wuss_send_recorded(g_tasks.wuss, g_tasks.menu_task, NULL,
+                            wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
 }
 
 void tasks_reap_apps(void)

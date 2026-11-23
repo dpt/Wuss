@@ -93,7 +93,18 @@ enum
   /** Saver -> target: the document as a bitmap, in reply to a RAM_FETCH; see
    *  wuss_ram_transmit_t. Recorded: acknowledging it completes the transfer
    *  as a DataLoad does. */
-  wuss_MESSAGE_RAM_TRANSMIT
+  wuss_MESSAGE_RAM_TRANSMIT,
+  /** Shutdown -> broadcast, recorded: Wuss is about to quit, as RISC OS's
+   *  Message_PreQuit. A task with unsaved data objects by acknowledging it,
+   *  which stops delivery and so the shutdown, then asks its user; to go on
+   *  it sends wuss_MESSAGE_SHUTDOWN. Unacknowledged, it bounces to the
+   *  sender, which then quits. No payload. */
+  wuss_MESSAGE_PRE_QUIT,
+  /** Any -> broadcast: start a shutdown, as Ctrl-Shift-F12 does on RISC OS.
+   *  Whoever owns shutdown broadcasts wuss_MESSAGE_PRE_QUIT. A task that
+   *  objected to a PreQuit sends this once its user has agreed to quit. No
+   *  payload. */
+  wuss_MESSAGE_SHUTDOWN
 };
 
 /** Operations for wuss_pinboard_actor_t::op. */

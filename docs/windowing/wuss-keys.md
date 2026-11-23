@@ -330,8 +330,8 @@ The guide is silent on these, so macOS chords lead. Each has a function-key fall
 | Action                                           | Primary        | Fallback  | Notes                                                                                   |
 | ------------------------------------------------ | -------------- | --------- | --------------------------------------------------------------------------------------- |
 | Close window                                     | Ctrl-F2        | none      | RISC OS standard. Same path as the close icon (`wuss_window_try_close`).                |
-| Quit app (close all windows of the focused task) | Ctrl-Q         | Ctrl-F9   | Goes through `wuss_window_try_close` for each window so unsaved-data prompts still run. |
-| Quit Wuss                                        | Ctrl-Shift-Q   | none      | Replaces F4. Not on Emscripten.                                                         |
+| Quit app (close all windows of the focused task) | Ctrl-Q         | Ctrl-F9   | An icon bar app with unsaved documents asks with a Quit? dialogue first. Other tasks close each window through `wuss_window_try_close`, so their own prompts still run. |
+| Quit Wuss                                        | Ctrl-Shift-Q   | none      | Replaces F4. Not on Emscripten. Broadcasts PreQuit, so an app with unsaved documents can object. |
 | Hide app (all its windows)                       | Ctrl-H         | F11       | Uses the hidden state (see below).                                                      |
 | Hide others                                      | Ctrl-Shift-H   | Shift-F11 | Hides every task but the focused one.                                                   |
 | Show all / restore                               | none           | Ctrl-F11  | Restores every hidden task. Focus returns to the last one hidden.                       |
@@ -372,6 +372,7 @@ The guide is silent on these, so macOS chords lead. Each has a function-key fall
 - **Selection**: done for writables, as an anchor beside the caret index. There is no mouse drag, double-click or Shift-arrow selection yet.
 - **Hide and restore**: done. `wuss_task_set_hidden` hides an app's windows (never the back stack, which holds the icon bar). `wuss_task_hide_app`, `wuss_task_hide_others` and `wuss_task_show_all` sit behind Ctrl-H, Ctrl-Shift-H and Ctrl-F11, and the F11 forms. Show all focuses the frontmost window rather than the last one hidden.
 - **Cycle and raise**: done as `wuss_task_front`, `wuss_task_cycle_windows` and `wuss_cycle_tasks`, with no recency list. Next app raises the rearmost other app and previous app sends the front app behind the rest, so repeated presses walk the whole z-order. Only visible focusable regular windows take part, and an app is a task together with its child tasks.
-- **Quit app**: done as `wuss_task_close_windows`.
+- **Quit app**: done as `taskapp_quit`. An icon bar app counts its modified documents and asks with a Quit? dialogue. Any other task falls back to `wuss_task_close_windows`.
+- **Quit Wuss**: done as `tasks_shutdown`, after the RISC OS desktop shutdown protocol. The launcher broadcasts a recorded `wuss_MESSAGE_PRE_QUIT`. An app with unsaved documents acknowledges it, which stops the shutdown, and asks with a Quit? dialogue. Discard sends `wuss_MESSAGE_SHUTDOWN`, which starts the shutdown again. If nobody objects, the message bounces and Wuss quits.
 
 Build order: every step is complete except the deferred macOS fill-ins and the remaining function keys.
