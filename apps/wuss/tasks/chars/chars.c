@@ -40,8 +40,9 @@
  * font can be eyeballed at a glance. A MENU click on the window opens a menu
  * whose "Font" row is the shared wuss_fontmenu singleton over
  * resources/bmfonts, swapping the font in place, and whose "Page" row lists
- * the pages the current font has glyphs in. SELECT and ADJUST clicks step
- * to the next and previous of those pages. Menu > Save opens a Save As
+ * the pages the current font has glyphs in. A click on a glyph opens a
+ * window showing it zoomed; SELECT and ADJUST clicks elsewhere step to the
+ * next and previous of those pages. Menu > Save opens a Save As
  * dialogue (drag its icon onto a Filer window, or Save with a full path
  * already typed) that writes the grid out. */
 typedef struct chars_task
@@ -68,6 +69,8 @@ typedef struct chars_task
   char                page_labels[CHARS_MAX_PAGES][8]; /* "U+1F400" */
   unsigned long       page_bases[CHARS_MAX_PAGES]; /* page_items[i]'s page */
   wuss_menu_t         page_menu;
+  wuss_window_t      *zoom;        /* the zoomed glyph's window, or NULL */
+  unsigned long       zoom_cp;     /* codepoint zoom shows */
   wuss_menu_item_t    menu_items[3]; /* per-instance: a shared static would
                                       * leak one instance's .window pointer
                                       * into another's menu */
@@ -92,6 +95,8 @@ enum
 };
 
 #define CHARS_INDEX_FONT "Tiny Regular" /* the font for the cell numbers */
+
+#define CHARS_ZOOM_SIZE 256 /* the zoomed glyph's longer side, near enough */
 
 /* ----------------------------------------------------------------------- */
 
@@ -287,6 +292,134 @@ static bmfont_t *chars_load_font(chars_task_t *task,
   return task->fonts[idx];
 }
 
+/* ----- the zoom window ----- */
+
+/* the zoom factor for the shown font: whole pixels, at least 2 */
+static int chars_zoom_factor(chars_task_t *task)
+{
+  int fw, fh;
+
+  bmfont_get_info(task->font, &fw, &fh, NULL, NULL);
+  return MAX(2, CHARS_ZOOM_SIZE / MAX(MAX(fw, fh), 1));
+}
+
+/* the zoom window's content size for the shown font */
+static size2d_t chars_zoom_size(chars_task_t *task)
+{
+  int fw, fh, zoom;
+
+  bmfont_get_info(task->font, &fw, &fh, NULL, NULL);
+  zoom = chars_zoom_factor(task);
+  return SIZE2D(fw * zoom + wuss_STD_INSET * 2,
+                fh * zoom + wuss_STD_INSET * 2);
+}
+
+/* fit the open zoom window to task->zoom_cp in the shown font */
+static void chars_zoom_refit(chars_task_t *task)
+{
+  char title[16];
+
+  if (task->zoom == NULL)
+    return;
+
+  snprintf(title, sizeof(title), "U+%04lX", task->zoom_cp);
+  wuss_window_set_title(task->zoom, title);
+  (void) wuss_window_resize(task->zoom, chars_zoom_size(task));
+  wuss_window_invalidate_visible(task->zoom);
+}
+
+/* show codepoint cp zoomed, opening the zoom window beside the grid or
+ * bringing it to the front */
+static result_t chars_zoom_open(chars_task_t *task, unsigned long cp)
+{
+  result_t     rc;
+  wuss_place_t place;
+  size2d_t     size;
+
+  task->zoom_cp = cp;
+  if (task->zoom != NULL)
+  {
+    chars_zoom_refit(task);
+    wuss_window_restack(task->zoom, wuss_ZORDER_FRONT);
+    return result_OK;
+  }
+
+  place = task_place_after(task->base.window);
+  size  = chars_zoom_size(task);
+  rc = wuss_window_create_at(task->base.delegate, &place, size, "",
+                             wuss_WINDOW_DEFAULT &
+                             ~(wuss_WINDOW_HSCROLL | wuss_WINDOW_VSCROLL),
+                             wuss_NO_BACKDROP, size, size, &task->zoom);
+  if (rc != result_OK)
+    return rc;
+
+  chars_zoom_refit(task);
+  return result_OK;
+}
+
+/* redraw the zoom window: the glyph rendered at 1:1, then scaled up by
+ * whole pixels, with a pixel grid and a blue baseline */
+static void chars_zoom_redraw(chars_task_t *task, const wuss_event_t *event)
+{
+  screen_t      *scr;
+  const box_t   *bounds;
+  int            fw, fh, ascent, zoom;
+  int            x, y, i, len;
+  void          *pixels;
+  bitmap_t       glyph;
+  screen_t       gscr;
+  point_t        pos;
+  char           utf8[4];
+  box_t          dst;
+  screen_scale_t scale;
+
+  scr    = event->data.redraw.scr;
+  bounds = event->data.redraw.bounds;
+  bmfont_get_info(task->font, &fw, &fh, &ascent, NULL);
+  zoom = chars_zoom_factor(task);
+  x    = bounds->x0 - event->data.redraw.scroll.x + wuss_STD_INSET;
+  y    = bounds->y0 - event->data.redraw.scroll.y + wuss_STD_INSET;
+
+  screen_fill_rect(scr, bounds->x0, bounds->y0,
+                   SIZE2D(bounds->x1 - bounds->x0, bounds->y1 - bounds->y0),
+                   task->bg);
+  if (fw <= 0 || fh <= 0 || bmfont_lookup(task->font, task->zoom_cp) < 0)
+    return; /* no glyph in this font */
+
+  pixels = malloc((size_t) fw * (size_t) fh * 4);
+  if (pixels == NULL)
+    return;
+
+  if (bitmap_init(&glyph, SIZE2D(fw, fh), pixelfmt_rgba8888, fw * 4, NULL,
+                  pixels) == result_OK)
+  {
+    bitmap_clear(&glyph, task->bg);
+    screen_for_bitmap(&gscr, &glyph);
+    pos.x = 0;
+    pos.y = ascent;
+    len   = utf8_encode(task->zoom_cp, utf8);
+    (void) bmfont_draw(task->font, &gscr, utf8, len, task->fg, task->bg, NULL,
+                       &pos, NULL);
+
+    dst        = (box_t) BOX_POS_SIZE(x, y, fw * zoom, fh * zoom);
+    scale.xmul = zoom;
+    scale.ymul = zoom;
+    scale.xdiv = 1;
+    scale.ydiv = 1;
+    (void) screen_copy_bitmap_scaled(scr, &dst, &glyph, &scale);
+  }
+  free(pixels);
+
+  for (i = 0; i <= fw; i++)
+    screen_fill_rect(scr, x + i * zoom, y, SIZE2D(1, fh * zoom + 1), task->mg);
+  for (i = 0; i <= fh; i++)
+    screen_fill_rect(scr, x, y + i * zoom, SIZE2D(fw * zoom + 1, 1), task->mg);
+  screen_fill_rect(scr, x, y + ascent * zoom, SIZE2D(fw * zoom + 1, 1),
+                   colour_rgb(0x66, 0x66, 0xFF));
+}
+
+/* ----------------------------------------------------------------------- */
+
 /* the grid's cell metrics scale with the font and its row count with the
  * page, so the gridview's cell and count have to follow and the window has to
  * take the new natural size */
@@ -319,6 +452,7 @@ static result_t chars_set_font(chars_task_t *task, int idx, const char *name)
     task->page = 0;
 
   chars_resize(task);
+  chars_zoom_refit(task);
   return result_OK;
 }
 
@@ -648,11 +782,21 @@ static result_t chars_handle(wuss_window_t      *window,
                              void               *task_data)
 {
   chars_task_t *cc = task_data;
+  int           i;
+  unsigned long cp;
 
   switch (event->kind)
   {
   case wuss_EVENT_QUIT:
     chars_quit(cc);
+    return result_OK;
+
+  case wuss_EVENT_CLOSE:
+    /* the zoom window goes with the grid */
+    if (window == cc->base.window && cc->zoom != NULL)
+      wuss_window_close(cc->zoom);
+    if (window == cc->base.window || window == cc->zoom)
+      cc->zoom = NULL;
     return result_OK;
 
   case wuss_EVENT_MOUSE:
@@ -661,6 +805,18 @@ static result_t chars_handle(wuss_window_t      *window,
 
     if (event->data.mouse.button & wuss_BUTTON_MENU)
       return chars_open_menu(cc);
+    if (window != cc->base.window)
+      return result_OK;
+
+    /* a glyph zooms; elsewhere steps the page */
+    i = wuss_gridview_hit_test(cc->gv, event->data.mouse.point);
+    if (i >= 0)
+    {
+      cp = cc->page + (unsigned long) (cc->offset + i);
+      if (bmfont_lookup(cc->font, cp) >= 0)
+        return chars_zoom_open(cc, cp);
+    }
+
     if (event->data.mouse.button & wuss_BUTTON_SELECT)
       chars_step_page(cc, 1);
     else if (event->data.mouse.button & wuss_BUTTON_ADJUST)
@@ -714,6 +870,10 @@ static result_t chars_handle(wuss_window_t      *window,
     {
       (void) wuss_gridview_handle_event(cc->gv, event);
       chars_draw_grid(cc, event);
+    }
+    else if (window != NULL && window == cc->zoom)
+    {
+      chars_zoom_redraw(cc, event);
     }
     return result_OK;
 
