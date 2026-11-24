@@ -37,8 +37,11 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
   if (icon->spec.type == wuss_ICON_TYPE_WRITABLE)
     return wuss_POINTER_SHAPE_CARET;
 
+  if (icon->spec.type != wuss_ICON_TYPE_BITMAP)
+    return wuss_POINTER_SHAPE_ARROW;
+
   image = icon->spec.u.bitmap.image;
-  if (icon->spec.type == wuss_ICON_TYPE_BITMAP && image != NULL &&
+  if (image != NULL &&
       (is_pool_bitmap(wuss, image, "gright") ||
        is_pool_bitmap(wuss, image, "grightc")))
     return wuss_POINTER_SHAPE_MENU;
