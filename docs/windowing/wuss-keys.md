@@ -108,7 +108,7 @@ Menu shortcuts (fire when the task has the focus):
 
 | Key           | Action          | Tasks                                                                                                                                                                 |
 | ------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks gradient greebling oscillating orbing painting resizing saturn sofa texturing |
+| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks gradient greebling lettering oscillating orbing painting resizing saturn sofa texturing |
 | Ctrl-R        | Randomise       | checker doughnut fern gradient greebling orbing oscillating saturn sofa texturing                                                                                     |
 | R             | Reset           | checker curving doughnut fern gradient orbing oscillating saturn sofa                                                                                                 |
 | Space         | Pause           | ball dithering doughnut fern fireworks oscillating saturn sofa                                                                                                        |
@@ -121,8 +121,10 @@ Menu shortcuts (fire when the task has the focus):
 | 1-4           | Choose light    | orbing                                                                                                                                                                |
 | C             | Light colour    | orbing                                                                                                                                                                |
 | M             | Mutate          | orbing texturing                                                                                                                                                      |
-| F8            | Undo            | painting                                                                                                                                                              |
-| F9            | Redo            | painting                                                                                                                                                              |
+| F8            | Undo            | lettering painting                                                                                                                                                    |
+| F9            | Redo            | lettering painting                                                                                                                                                    |
+| Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
+| Delete Ctrl-I | Clear, Invert (glyph) | lettering                                                                                                                                                       |
 | Ctrl-X C V    | Cut, Copy, Paste (pixels) | painting                                                                                                                                                    |
 | Ctrl-A Z I    | Select all, Clear selection, Invert | painting                                                                                                                                          |
 | F Delete      | Fill, Clear selection (foreground, background) | painting                                                                                                                               |
@@ -165,6 +167,9 @@ Direct keys:
 | greebling                           | Space               | Reseed (SELECT)                                         |
 | gradient                            | S                   | Next shape                                              |
 | gradient                            | D                   | Next dither matrix                                      |
+| lettering                           | Arrows              | Nudge glyph (editor), move cursor (grid)                |
+| lettering                           | `+` `=` / `-`       | Zoom in / out (editor)                                  |
+| lettering                           | `1`                 | Actual size (editor)                                    |
 | minesweeping                        | Arrows              | Move cursor                                             |
 | minesweeping                        | Return              | Uncover (SELECT)                                        |
 | minesweeping                        | Space               | Flag (ADJUST)                                           |
