@@ -33,6 +33,17 @@ static int *confdlg_field(confdlg_t *conf, int row)
   return (int *) ((char *) conf->config + conf->desc->rows[row].offset);
 }
 
+/* the row's field, clamped to the row's range: a saved config may hold a
+ * value from outside today's range */
+static int confdlg_value(confdlg_t *conf, int row)
+{
+  const confdlg_row_t *r;
+
+  r = &conf->desc->rows[row];
+
+  return CLAMP(*confdlg_field(conf, row), r->min, r->max);
+}
+
 /* resync the rows to the config; called on every reveal */
 static result_t confdlg_fillout(void *opaque)
 {
@@ -43,14 +54,14 @@ static result_t confdlg_fillout(void *opaque)
   conf = opaque;
 
   rc = result_OK;
-  for (row = 0; row < conf->desc->nrows; row++)
+  for (row = 0; row < conf->desc->nrows && rc == result_OK; row++)
     if (conf->sets[row] != NULL)
       rc = wuss_stringset_set_index(conf->sets[row],
-                                    *confdlg_field(conf, row) -
+                                    confdlg_value(conf, row) -
                                     conf->desc->rows[row].min);
     else
       rc = wuss_slider_row_set(wuss_dialogue_window(conf->dialogue),
-                               &conf->rows[row], *confdlg_field(conf, row));
+                               &conf->rows[row], confdlg_value(conf, row));
 
   return rc;
 }
@@ -340,7 +351,7 @@ result_t confdlg_create(confdlg_t            *conf,
                               boxes[confdlg_icon_item(conf, icon + 1)],
                               boxes[confdlg_icon_item(conf, icon + 2)],
                               wuss_SLIDER_HORIZONTAL,
-                              r->min, r->max, *confdlg_field(conf, row), NULL,
+                              r->min, r->max, confdlg_value(conf, row), NULL,
                               r->step, bufs[row], sizeof(bufs[row]));
     nspecs += 2;
   }
@@ -377,7 +388,7 @@ result_t confdlg_create(confdlg_t            *conf,
       if (rc != result_OK)
         goto exit;
       rc = wuss_stringset_set_index(conf->sets[row],
-                                    *confdlg_field(conf, row) - r->min);
+                                    confdlg_value(conf, row) - r->min);
       if (rc != result_OK)
         goto exit;
     }
