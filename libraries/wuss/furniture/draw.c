@@ -256,7 +256,8 @@ static void put_bar(wuss_t           *wuss,
 }
 
 /* The sprite for the icon "region" of "window", or -1 if it has none. Its
- * pressed variant if "pressed" and the icon has one. */
+ * pressed variant if "pressed"; -1 when pressed and the icon has no pressed
+ * variant, so the flat pressed fill stands in for it. */
 static int icon_sprite(const wuss_window_t    *window,
                        wuss_furniture_region_t region,
                        int                     pressed)
@@ -273,6 +274,8 @@ static int icon_sprite(const wuss_window_t    *window,
   case wuss_FURNITURE_HSCROLL_LEFT:  sprite = wuss_TOOLSPRITE_LEFT;   break;
   case wuss_FURNITURE_HSCROLL_RIGHT: sprite = wuss_TOOLSPRITE_RIGHT;  break;
   case wuss_FURNITURE_TOGGLE_SIZE:
+    if (pressed)
+      return -1;
     return wuss__window_toggled(window) ? wuss_TOOLSPRITE_TOGGLE_SMALL
                                         : wuss_TOOLSPRITE_TOGGLE_BIG;
   default:
