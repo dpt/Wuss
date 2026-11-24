@@ -121,6 +121,13 @@ struct taskapp_desc
                                       * leaving the rest to other apps */
   bool                 no_quit;      /* the menu has no "Quit" row: a system
                                       * app that stays on the icon bar */
+  const char          *open_label;   /* optional: the menu gets a row of this
+                                      * label after "New", whose submenu
+                                      * open_menu gives each time it opens */
+  const wuss_menu_t *(*open_menu)(wuss_t *wuss);
+  result_t           (*open_select)(wuss_t             *wuss,
+                                    const wuss_event_t *event); /* a pick in
+                                      * open_menu's submenu */
 
   /* for taskapp_instance_create: */
   size_t               instance_size; /* bytes in the task's block, whose first
@@ -154,7 +161,8 @@ struct taskapp_desc
 
 /* Install the app for desc: a task with an icon bar icon (labelled name,
  * drawn with the application glyph) and a menu of Info, New (unless
- * desc->singleton or desc->drop_only), Hide and Quit (unless desc->no_quit).
+ * desc->singleton or desc->drop_only), desc->open_label (if set), Hide and
+ * Quit (unless desc->no_quit).
  * SELECT or ADJUST on
  * the icon of a hidden app shows it again. Otherwise SELECT brings every
  * window of the app to the front or, when it has none, calls desc->create

@@ -434,7 +434,7 @@ void taskapp_glyph_name(const char *name, char leaf[TASKAPP_GLYPH_NAME_MAX])
 enum
 {
   APP_MENU_INFO,
-  APP_MENU_MAX = 6
+  APP_MENU_MAX = 7
 };
 
 typedef struct app app_t;
@@ -450,6 +450,7 @@ struct app
   wuss_menu_item_t      menu_items[APP_MENU_MAX];
   wuss_menu_t           menu;
   int                   new_row;  /* menu row of "New", or -1 */
+  int                   open_row; /* menu row of desc->open_label, or -1 */
   int                   create_row; /* menu rows of the create and adjust */
   int                   adjust_row; /* entries, or -1 when no adjust */
   int                   hide_row; /* menu row of "Hide" / "Show" */
@@ -804,7 +805,8 @@ static result_t app_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MENU_SELECT:
     if (event->data.menu_select.menu != &app->menu)
-      return result_OK;
+      return app->desc->open_select != NULL ?
+             app->desc->open_select(app->wuss, event) : result_OK;
     if (event->data.menu_select.index == app->quit_row)
       return app_quit(app);
     else if (event->data.menu_select.index == app->hide_row)
@@ -820,6 +822,15 @@ static result_t app_handle(wuss_window_t      *window,
   case wuss_EVENT_MENU_CLOSED:
     app->menu_handle = NULL;
     return result_OK;
+
+  case wuss_EVENT_PRE_SUBMENU_OPEN:
+    if (event->data.pre_submenu_open.index != app->open_row ||
+        app->open_row < 0)
+      return result_OK;
+    /* fetched each time: the submenu may have been rebuilt elsewhere */
+    return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
+                                      app->open_row,
+                                      app->desc->open_menu(app->wuss));
 
   case wuss_EVENT_PRE_SHOW:
   {
@@ -893,6 +904,15 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc)
     WUSS_MENU_ITEM(app->menu_items, n,
                    desc->new_dialogue != NULL ? "New..." : "New",
                    wuss_MENU_ITEM_NONE);
+    n++;
+  }
+  app->open_row = -1;
+  if (desc->open_label != NULL)
+  {
+    app->open_row = n;
+    WUSS_MENU_ITEM_MENU(app->menu_items, n, desc->open_label,
+                        wuss_MENU_ITEM_BORROWED_SUBMENU |
+                        wuss_MENU_ITEM_PRE_OPEN, desc->open_menu(wuss));
     n++;
   }
   app->create_row = -1;

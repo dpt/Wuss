@@ -64,18 +64,29 @@ static const int lettering_zooms[] =
 enum
 {
   LT_MENU_SAVE,
-  LT_MENU_UNDO,
-  LT_MENU_REDO,
-  LT_MENU_COPY,
-  LT_MENU_PASTE,
-  LT_MENU_CLEAR,
-  LT_MENU_INVERT,
-  LT_MENU_ADD_ROW,
-  LT_MENU_RAISE,
-  LT_MENU_LOWER,
+  LT_MENU_EDIT,
   LT_MENU_PREVIEW,
-  LT_MENU_OPEN,
+  LT_MENU_FACE,
   LT_MENU__COUNT
+};
+
+enum
+{
+  LT_EDIT_UNDO,
+  LT_EDIT_REDO,
+  LT_EDIT_COPY,
+  LT_EDIT_PASTE,
+  LT_EDIT_CLEAR,
+  LT_EDIT_INVERT,
+  LT_EDIT__COUNT
+};
+
+enum
+{
+  LT_FACE_ADD_ROW,
+  LT_FACE_RAISE,
+  LT_FACE_LOWER,
+  LT_FACE__COUNT
 };
 
 /* the preview window's menu */
@@ -180,6 +191,10 @@ typedef struct lettering
   point_t             stroke_last;
 
   wuss_menu_item_t    menu_items[LT_MENU__COUNT];
+  wuss_menu_t         edit_menu;
+  wuss_menu_item_t    edit_items[LT_EDIT__COUNT];
+  wuss_menu_t         face_menu;
+  wuss_menu_item_t    face_items[LT_FACE__COUNT];
   wuss_menu_t         pv_menu;
   wuss_menu_item_t    pv_items[LT_PV__COUNT];
   wuss_menu_t         sample_menu;
@@ -238,6 +253,9 @@ static result_t lettering_new_dialogue(wuss_t *wuss);
 static result_t lettering_load(void *instance, const char *path);
 static result_t lettering_save(const char *path, void *opaque);
 static bool lettering_modified(void *instance);
+static const wuss_menu_t *lettering_fontmenu(wuss_t *wuss);
+static result_t lettering_fontmenu_select(wuss_t             *wuss,
+                                          const wuss_event_t *event);
 
 static const taskapp_desc_t lettering_desc =
 {
@@ -245,6 +263,9 @@ static const taskapp_desc_t lettering_desc =
   .purpose       = "Bitmap font editor",
   .data_load     = lettering_load,
   .new_dialogue  = lettering_new_dialogue,
+  .open_label    = "Open face",
+  .open_menu     = lettering_fontmenu,
+  .open_select   = lettering_fontmenu_select,
   .instance_size = sizeof(lettering_t),
   .handle        = lettering_handle,
   .all_windows   = true, /* the editors and the preview take clicks too */
@@ -1483,22 +1504,43 @@ static void lettering_menu_update(lettering_t *lt)
   targets = lettering_next_target(lt, &i) >= 0;
   bmfont_get_info(lt->font, NULL, NULL, &ascent, NULL);
 
-  lettering_enable(&lt->menu_items[LT_MENU_UNDO], lt->pos > 0);
-  lettering_enable(&lt->menu_items[LT_MENU_REDO], lt->pos < lt->nsteps);
-  lettering_enable(&lt->menu_items[LT_MENU_COPY], targets);
-  lettering_enable(&lt->menu_items[LT_MENU_PASTE],
+  lettering_enable(&lt->edit_items[LT_EDIT_UNDO], lt->pos > 0);
+  lettering_enable(&lt->edit_items[LT_EDIT_REDO], lt->pos < lt->nsteps);
+  lettering_enable(&lt->edit_items[LT_EDIT_COPY], targets);
+  lettering_enable(&lt->edit_items[LT_EDIT_PASTE],
                    targets && g.clip.ink != NULL);
-  lettering_enable(&lt->menu_items[LT_MENU_CLEAR], targets);
-  lettering_enable(&lt->menu_items[LT_MENU_INVERT], targets);
-  lettering_enable(&lt->menu_items[LT_MENU_RAISE], ascent > 1);
-  lettering_enable(&lt->menu_items[LT_MENU_LOWER], ascent < lt->h - 2);
+  lettering_enable(&lt->edit_items[LT_EDIT_CLEAR], targets);
+  lettering_enable(&lt->edit_items[LT_EDIT_INVERT], targets);
+  lettering_enable(&lt->face_items[LT_FACE_RAISE], ascent > 1);
+  lettering_enable(&lt->face_items[LT_FACE_LOWER], ascent < lt->h - 2);
 }
 
-static const wuss_menu_t *lettering_fontmenu(lettering_t *lt)
+/* taskapp_desc_t::open_menu: the icon bar menu's "Open face" submenu,
+ * fetched each time as the fontmenu may have been rebuilt elsewhere */
+static const wuss_menu_t *lettering_fontmenu(wuss_t *wuss)
 {
   return wuss_fontmenu_menu(pathf("%s/resources/bmfonts",
-                                  wuss_get_resources(lt->base.wuss)),
-                            "Face", lt->base.wuss, wuss_FONTMENU_NONE);
+                                  wuss_get_resources(wuss)),
+                            "Face", wuss, wuss_FONTMENU_NONE);
+}
+
+/* taskapp_desc_t::open_select: open the face picked from the fontmenu */
+static result_t lettering_fontmenu_select(wuss_t             *wuss,
+                                          const wuss_event_t *event)
+{
+  const char *label;
+  char        path[DPTLIB_MAXPATH];
+
+  label = wuss_fontmenu_selected(event);
+  if (label == NULL)
+    return result_OK;
+
+  if (bmfontfamily_label_path(pathf("%s/resources/bmfonts",
+                                    wuss_get_resources(wuss)),
+                              label, path, sizeof(path)) != result_OK)
+    return result_OK;
+
+  return lettering_open(wuss, path);
 }
 
 static void lettering_menus_build(lettering_t *lt)
@@ -1506,27 +1548,34 @@ static void lettering_menus_build(lettering_t *lt)
   wuss_menu_item_t *items;
   int               i;
 
+  items = lt->edit_items;
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_UNDO, "Undo", wuss_MENU_ITEM_NONE,
+                          "F8");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_REDO, "Redo", wuss_MENU_ITEM_NONE,
+                          "F9");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_COPY, "Copy", wuss_MENU_ITEM_DASHED,
+                          "^C");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_PASTE, "Paste", wuss_MENU_ITEM_NONE,
+                          "^V");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_CLEAR, "Clear", wuss_MENU_ITEM_DASHED,
+                          "DEL");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_INVERT, "Invert",
+                          wuss_MENU_ITEM_NONE, "^I");
+  WUSS_MENU_TITLE(lt->edit_menu, "Edit", items, LT_EDIT__COUNT);
+
+  items = lt->face_items;
+  WUSS_MENU_ITEM(items, LT_FACE_ADD_ROW, "Add row", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(items, LT_FACE_RAISE, "Raise baseline", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(items, LT_FACE_LOWER, "Lower baseline", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->face_menu, "Face", items, LT_FACE__COUNT);
+
   items = lt->menu_items;
   taskapp_save_row(&lt->base, items, LT_MENU_SAVE, wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM_SHORTCUT(items, LT_MENU_UNDO, "Undo", wuss_MENU_ITEM_NONE,
-                          "F8");
-  WUSS_MENU_ITEM_SHORTCUT(items, LT_MENU_REDO, "Redo", wuss_MENU_ITEM_NONE,
-                          "F9");
-  WUSS_MENU_ITEM_SHORTCUT(items, LT_MENU_COPY, "Copy", wuss_MENU_ITEM_DASHED,
-                          "^C");
-  WUSS_MENU_ITEM_SHORTCUT(items, LT_MENU_PASTE, "Paste", wuss_MENU_ITEM_NONE,
-                          "^V");
-  WUSS_MENU_ITEM_SHORTCUT(items, LT_MENU_CLEAR, "Clear", wuss_MENU_ITEM_NONE,
-                          "DEL");
-  WUSS_MENU_ITEM_SHORTCUT(items, LT_MENU_INVERT, "Invert",
-                          wuss_MENU_ITEM_NONE, "^I");
-  WUSS_MENU_ITEM(items, LT_MENU_ADD_ROW, "Add row", wuss_MENU_ITEM_DASHED);
-  WUSS_MENU_ITEM(items, LT_MENU_RAISE, "Raise baseline", wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(items, LT_MENU_LOWER, "Lower baseline", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_MENU(items, LT_MENU_EDIT, "Edit", wuss_MENU_ITEM_NONE,
+                      &lt->edit_menu);
   WUSS_MENU_ITEM(items, LT_MENU_PREVIEW, "Preview", wuss_MENU_ITEM_DASHED);
-  WUSS_MENU_ITEM_MENU(items, LT_MENU_OPEN, "Open face",
-                      wuss_MENU_ITEM_BORROWED_SUBMENU |
-                      wuss_MENU_ITEM_PRE_OPEN, lettering_fontmenu(lt));
+  WUSS_MENU_ITEM_MENU(items, LT_MENU_FACE, "Face", wuss_MENU_ITEM_DASHED,
+                      &lt->face_menu);
   WUSS_MENU_TITLE(lt->base.menu, "Lettering", items, LT_MENU__COUNT);
 
   for (i = 0; i < LT_SAMPLE__COUNT; i++)
@@ -1570,37 +1619,46 @@ static void lettering_pv_ticks(lettering_t *lt)
                            lt->invert);
 }
 
-static result_t lettering_main_select(lettering_t *lt, int index)
+static result_t lettering_edit_select(lettering_t *lt, int index)
 {
   switch (index)
   {
-  case LT_MENU_UNDO:
+  case LT_EDIT_UNDO:
     lettering_undo(lt);
     break;
-  case LT_MENU_REDO:
+  case LT_EDIT_REDO:
     lettering_redo(lt);
     break;
-  case LT_MENU_COPY:
+  case LT_EDIT_COPY:
     return lettering_copy(lt);
-  case LT_MENU_PASTE:
+  case LT_EDIT_PASTE:
     lettering_apply(lt, LT_OP_PASTE, 0, 0);
     break;
-  case LT_MENU_CLEAR:
+  case LT_EDIT_CLEAR:
     lettering_apply(lt, LT_OP_CLEAR, 0, 0);
     break;
-  case LT_MENU_INVERT:
+  case LT_EDIT_INVERT:
     lettering_apply(lt, LT_OP_INVERT, 0, 0);
     break;
-  case LT_MENU_ADD_ROW:
+  default:
+    break;
+  }
+
+  return result_OK;
+}
+
+static result_t lettering_face_select(lettering_t *lt, int index)
+{
+  switch (index)
+  {
+  case LT_FACE_ADD_ROW:
     return lettering_add_row(lt);
-  case LT_MENU_RAISE:
+  case LT_FACE_RAISE:
     lettering_move_baseline(lt, -1);
     break;
-  case LT_MENU_LOWER:
+  case LT_FACE_LOWER:
     lettering_move_baseline(lt, 1);
     break;
-  case LT_MENU_PREVIEW:
-    return lettering_preview_open(lt);
   default:
     break;
   }
@@ -1613,14 +1671,16 @@ static result_t lettering_menu_select(lettering_t        *lt,
 {
   const wuss_menu_t *menu;
   int                index;
-  const char        *label;
-  char               path[DPTLIB_MAXPATH];
 
   menu  = event->data.menu_select.menu;
   index = event->data.menu_select.index;
 
-  if (menu == &lt->base.menu)
-    return lettering_main_select(lt, index);
+  if (menu == &lt->edit_menu)
+    return lettering_edit_select(lt, index);
+  if (menu == &lt->face_menu)
+    return lettering_face_select(lt, index);
+  if (menu == &lt->base.menu && index == LT_MENU_PREVIEW)
+    return lettering_preview_open(lt);
 
   if (menu == &lt->sample_menu)
     lt->sample = index;
@@ -1630,27 +1690,15 @@ static result_t lettering_menu_select(lettering_t        *lt,
     lt->mono = !lt->mono;
   else if (menu == &lt->pv_menu && index == LT_PV_INVERT)
     lt->invert = !lt->invert;
-
-  if (menu == &lt->sample_menu || menu == &lt->scale_menu ||
-      menu == &lt->pv_menu)
-  {
-    bmfont_set_flags(lt->font, lt->mono ? bmfont_FLAG_MONOSPACE : 0);
-    lettering_pv_ticks(lt);
-    if (lt->preview != NULL)
-      wuss_window_invalidate_visible(lt->preview);
-    return result_OK;
-  }
-
-  label = wuss_fontmenu_selected(event);
-  if (label == NULL)
+  else if (menu != &lt->pv_menu)
     return result_OK;
 
-  if (bmfontfamily_label_path(pathf("%s/resources/bmfonts",
-                                    wuss_get_resources(lt->base.wuss)),
-                              label, path, sizeof(path)) != result_OK)
-    return result_OK;
+  bmfont_set_flags(lt->font, lt->mono ? bmfont_FLAG_MONOSPACE : 0);
+  lettering_pv_ticks(lt);
+  if (lt->preview != NULL)
+    wuss_window_invalidate_visible(lt->preview);
 
-  return lettering_open(lt->base.wuss, path);
+  return result_OK;
 }
 
 static result_t lettering_open_menu(lettering_t       *lt,
@@ -1851,13 +1899,6 @@ static result_t lettering_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MENU_SELECT:
     return lettering_menu_select(lt, event);
-
-  case wuss_EVENT_PRE_SUBMENU_OPEN:
-    if (event->data.pre_submenu_open.index != LT_MENU_OPEN)
-      return result_OK;
-    /* the fontmenu may have been rebuilt elsewhere: fetch it again */
-    return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
-                                      LT_MENU_OPEN, lettering_fontmenu(lt));
 
   case wuss_EVENT_MENU_CLOSED:
     (void) wuss_gridview_handle_event(lt->gv, event);
