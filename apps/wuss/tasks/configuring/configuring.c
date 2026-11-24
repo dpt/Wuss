@@ -1522,11 +1522,18 @@ static result_t configuring_set_theme(configuring_task_t *task,
 
   wuss_get_config(task->base.wuss, &old);
   theme_fill_config(&theme, &config);
-  config.mouse          = old.mouse;
-  config.backdrop.image = old.backdrop.image;
+  config.mouse            = old.mouse;
+  config.backdrop.image   = old.backdrop.image;
+  config.body.window_tile = theme_load_tile(resources, &theme);
   rc = wuss_set_config(task->base.wuss, &config);
   if (rc != result_OK)
+  {
+    bitmap_destroy((bitmap_t *) config.body.window_tile);
     return rc;
+  }
+
+  /* wuss no longer uses the old theme's tile */
+  bitmap_destroy((bitmap_t *) old.body.window_tile);
 
   rc = bmfontfamily_scan(pathf("%s/resources/bmfonts/%s", resources,
                                theme.font),

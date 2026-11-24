@@ -56,6 +56,35 @@ void wuss__rebuild_fills(wuss_t *wuss)
   }
 }
 
+/* Fill area with fill's tile or pattern, phased to origin. Returns 0, having
+ * drawn nothing, for a plain solid fill. */
+static int wuss__fill_textured(const wuss_t      *wuss,
+                               screen_t          *scr,
+                               const wuss_fill_t *fill,
+                               const box_t       *area,
+                               int                origin_x,
+                               int                origin_y)
+{
+  pattern_t pat;
+
+  if (fill->tile != NULL)
+  {
+    (void) screen_copy_bitmap_tiled(scr, area, fill->tile,
+                                    POINT(origin_x, origin_y));
+    return 1;
+  }
+
+  if (fill->pattern == screen_PATTERN_SOLID)
+    return 0;
+
+  pat = pattern_from_preset(fill->pattern,
+                            wuss->palette[fill->colour],
+                            wuss->palette[fill->pattern_bg]);
+  pat.origin = POINT(origin_x, origin_y);
+  screen_fill_pattern(scr, area, &pat);
+  return 1;
+}
+
 void wuss__fill_index(const wuss_t *wuss,
                       screen_t     *scr,
                       int           index,
@@ -69,15 +98,8 @@ void wuss__fill_index(const wuss_t *wuss,
   user = &wuss->fills[index];
   if (user->colour != wuss_NO_BACKGROUND)
   {
-    if (user->pattern != screen_PATTERN_SOLID)
-    {
-      pat = pattern_from_preset(user->pattern,
-                                wuss->palette[user->colour],
-                                wuss->palette[user->pattern_bg]);
-      pat.origin = POINT(origin_x, origin_y);
-      screen_fill_pattern(scr, area, &pat);
+    if (wuss__fill_textured(wuss, scr, user, area, origin_x, origin_y))
       return;
-    }
 
     index = user->colour; /* one level only: its automatic fill */
   }
@@ -129,6 +151,18 @@ void wuss__fill_colour(const wuss_t *wuss,
     screen_fill_rect(scr, area->x0, area->y0, box_size(area), colour);
 }
 
+void wuss__fill_window_body(const wuss_t *wuss,
+                            screen_t     *scr,
+                            const box_t  *area,
+                            point_t       origin)
+{
+  if (wuss->body.window_tile != NULL)
+    (void) screen_copy_bitmap_tiled(scr, area, wuss->body.window_tile,
+                                    origin);
+  else
+    wuss__fill_index(wuss, scr, wuss->body.window, area, origin.x, origin.y);
+}
+
 colour_t wuss__text_ground(const wuss_t *wuss, colour_t colour)
 {
   const wuss_fill_t *user;
@@ -138,11 +172,15 @@ colour_t wuss__text_ground(const wuss_t *wuss, colour_t colour)
   if (i < 0)
     return colour; /* wuss__fill_colour fills it solid */
 
+  /* window backgrounds of this colour are tiled */
+  if (i == wuss->body.window && wuss->body.window_tile != NULL)
+    return colour_rgba(0, 0, 0, 0);
+
   /* mirror wuss__fill_index's choice of fill */
   user = &wuss->fills[i];
   if (user->colour != wuss_NO_BACKGROUND)
   {
-    if (user->pattern != screen_PATTERN_SOLID)
+    if (user->tile != NULL || user->pattern != screen_PATTERN_SOLID)
       return colour_rgba(0, 0, 0, 0);
 
     i = user->colour;
@@ -157,22 +195,11 @@ void wuss__fill_area(const wuss_t      *wuss,
                      int                origin_x,
                      int                origin_y)
 {
-  pattern_t pat;
-
   if (fill->colour == wuss_NO_BACKGROUND)
     return;
 
-  if (fill->pattern == screen_PATTERN_SOLID)
-  {
+  if (!wuss__fill_textured(wuss, wuss->scr, fill, area, origin_x, origin_y))
     wuss__fill_index(wuss, wuss->scr, fill->colour, area, origin_x, origin_y);
-    return;
-  }
-
-  pat = pattern_from_preset(fill->pattern,
-                            wuss->palette[fill->colour],
-                            wuss->palette[fill->pattern_bg]);
-  pat.origin = POINT(origin_x, origin_y);
-  screen_fill_pattern(wuss->scr, area, &pat);
 }
 
 void wuss__fill_backdrop(const wuss_t          *wuss,

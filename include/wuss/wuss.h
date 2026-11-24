@@ -448,6 +448,15 @@ typedef struct wuss_fill
   /** Pattern background (clear-bit) colour; used only when pattern is not
    *  screen_PATTERN_SOLID. */
   wuss_colour_t    pattern_bg;
+
+  /**
+   * Optional bitmap tiled over the area instead, as a RISC OS Wimp tile, or
+   * NULL for none. Phased like pattern, so it scrolls with window content.
+   * colour must still be a valid index: it stands for the fill wherever one
+   * colour is needed (e.g. an icon's blend ground). Not owned: the caller
+   * must keep it alive for as long as it is set.
+   */
+  const bitmap_t  *tile;
 }
 wuss_fill_t;
 
@@ -474,8 +483,8 @@ wuss_backdrop_t;
 /** A flat-colour wuss_backdrop_t (or wuss_NO_BACKGROUND for none), as a
  *  compound literal -- the common case where no fill pattern is wanted. */
 #define wuss_BACKDROP_COLOUR(c) \
-  ((wuss_backdrop_t) { { (c), screen_PATTERN_SOLID, wuss_NO_BACKGROUND }, \
-                       NULL })
+  ((wuss_backdrop_t) { { (c), screen_PATTERN_SOLID, wuss_NO_BACKGROUND, \
+                         NULL }, NULL })
 
 /** wuss_BACKDROP_COLOUR(wuss_NO_BACKGROUND): no fill at all, background
  *  painting left to the task. */
@@ -484,7 +493,7 @@ wuss_backdrop_t;
 /** A patterned wuss_backdrop_t: 8x8 pattern p tiled in colour c over
  *  background colour b. */
 #define wuss_BACKDROP_PATTERN(c, p, b) \
-  ((wuss_backdrop_t) { { (c), (p), (b) }, NULL })
+  ((wuss_backdrop_t) { { (c), (p), (b), NULL }, NULL })
 
 /**
  * Optional creation-time configuration.
@@ -587,8 +596,16 @@ typedef struct wuss_config
    */
   struct
   {
-    wuss_colour_t window; /**< Work-area body fill. */
-    wuss_colour_t menu;   /**< Menu body fill. */
+    wuss_colour_t   window; /**< Work-area body fill. */
+    wuss_colour_t   menu;   /**< Menu body fill. */
+
+    /**
+     * Optional bitmap tiled over every window background that is the window
+     * body colour, as the RISC OS Wimp's tile_1, or NULL for flat colour.
+     * Icons and other fills of that colour stay flat. Not owned: the caller
+     * must keep it alive for as long as it is set.
+     */
+    const bitmap_t *window_tile;
   }
   body;
 

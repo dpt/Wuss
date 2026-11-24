@@ -289,7 +289,9 @@ struct wuss
     /* Work-area body fill. */
     wuss_colour_t window;
     /* Menu body fill. */
-    wuss_colour_t menu;
+    wuss_colour_t   menu;
+    /* Tiled over window backgrounds of the window colour, or NULL. */
+    const bitmap_t *window_tile;
   }
   body;
   /* Desktop backdrop; colour==wuss_NO_BACKGROUND: none. */

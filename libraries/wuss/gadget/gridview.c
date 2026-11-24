@@ -786,8 +786,12 @@ static void gridview_draw_cell(wuss_gridview_t    *gv,
   cell_bg = wuss_gridview_is_selected(gv, index)
           ? wuss->palette[wuss->accent]
           : wuss->palette[wuss->body.window];
-  wuss__fill_colour(wuss, &clipped, &screen_box, cell_bg,
-                    gridview_origin(event));
+  if (wuss_gridview_is_selected(gv, index))
+    wuss__fill_colour(wuss, &clipped, &screen_box, cell_bg,
+                      gridview_origin(event));
+  else
+    wuss__fill_window_body(wuss, &clipped, &screen_box,
+                           gridview_origin(event));
 
   /* a selected label is drawn inverted in its capsule */
   fg = cell_fg;
@@ -960,10 +964,12 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
 
     wuss    = gv->window->task->wuss;
     content = *event->data.redraw.content;
-    wuss__fill_colour(wuss, event->data.redraw.scr, &content,
-                      gv->has_bg ? gv->bg
-                                 : wuss->palette[wuss->body.window],
-                      gridview_origin(event));
+    if (gv->has_bg)
+      wuss__fill_colour(wuss, event->data.redraw.scr, &content, gv->bg,
+                        gridview_origin(event));
+    else
+      wuss__fill_window_body(wuss, event->data.redraw.scr, &content,
+                             gridview_origin(event));
 
     /* only the rows the clip reaches */
     clip_y0 = MAX(event->data.redraw.scr->clip.y0, content.y0);

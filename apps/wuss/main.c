@@ -449,6 +449,8 @@ static result_t run_wuss(const char    *resources,
   wuss_t          *wuss;
   wuss_frontend_t *frontend;
   int              scr_nentries;
+  bitmap_t        *tile;
+  wuss_config_t    live;
 
   palette_name = theme->palette;
   font_family  = theme->font;
@@ -458,6 +460,7 @@ static result_t run_wuss(const char    *resources,
   family    = NULL;
   frontend  = NULL;
   wuss      = NULL;
+  tile      = NULL;
 
   {
     /* palette_name names a *.hex file under resources/wuss-tasks/palettes,
@@ -571,6 +574,8 @@ static result_t run_wuss(const char    *resources,
                                 * never a text font choice */
 
     theme_fill_config(theme, &config);
+    tile                    = theme_load_tile(resources, theme);
+    config.body.window_tile = tile;
 
     for (i = 0; i < nfonts; i++)
     {
@@ -720,10 +725,18 @@ Failure:
    * every registered task node, but not the per-instance task_data block a
    * spawn_* calloc'd, so any task window left open at quit leaks that block.
    * Harmless at process exit. */
+  /* a theme change in Configuring may have swapped the tile */
+  if (wuss != NULL)
+  {
+    wuss_get_config(wuss, &live);
+    tile = (bitmap_t *) live.body.window_tile;
+  }
+
   wuss_destroy(wuss); /* also sweeps g.menu_task and closes any open chain,
                        * including the shared proginfo singleton's window */
 
   pointer_free();
+  bitmap_destroy(tile);
 
   for (i = 0; i < nfonts; i++)
     bmfont_destroy(fonts[i]);

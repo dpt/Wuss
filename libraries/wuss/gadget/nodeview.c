@@ -408,8 +408,7 @@ static void nodeview_redraw(wuss_nodeview_t *nv, const wuss_event_t *event)
                  event->data.redraw.bounds->y0 - event->data.redraw.scroll.y);
   fg     = wuss->palette[wuss->button.fg];
 
-  wuss__fill_colour(wuss, scr, event->data.redraw.content,
-                    wuss->palette[wuss->body.window], origin);
+  wuss__fill_window_body(wuss, scr, event->data.redraw.content, origin);
 
   /* links under the nodes */
   for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;

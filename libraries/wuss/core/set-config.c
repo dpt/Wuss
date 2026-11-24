@@ -117,6 +117,7 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
     w->backdrop.fill.pattern_bg = wuss__resolve_colour(w, w->backdrop.fill.pattern_bg);
     w->body.window           = wuss__resolve_colour(w, config->body.window);
     w->body.menu             = wuss__resolve_colour(w, config->body.menu);
+    w->body.window_tile      = config->body.window_tile;
   }
   else
   {
@@ -126,6 +127,7 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
     w->backdrop.image           = NULL;
     w->body.window           = wuss__resolve_colour(w, wuss_COLOUR_GREY);
     w->body.menu             = wuss__resolve_colour(w, wuss_COLOUR_WHITE);
+    w->body.window_tile      = NULL;
   }
 
   if (w->body.window >= w->npalette || w->body.menu >= w->npalette)

@@ -97,6 +97,14 @@ void wuss__fill_colour(const wuss_t *wuss,
                        colour_t      colour,
                        point_t       origin);
 
+/* Fill "area" as a window background of the window body colour: the window
+ * tile if one is set, else the body colour, phased against "origin". For
+ * gadgets that paint their own window background. */
+void wuss__fill_window_body(const wuss_t *wuss,
+                            screen_t     *scr,
+                            const box_t  *area,
+                            point_t       origin);
+
 /* The background to draw text with over a wuss__fill_colour of "colour":
  * "colour" itself when that fill is solid, else transparent so the glyph
  * cells do not blot out the pattern or dither between the glyphs. */

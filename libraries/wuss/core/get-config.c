@@ -31,9 +31,10 @@ void wuss_get_config(const wuss_t *wuss, wuss_config_t *config)
   config->slider.surround  = wuss->slider.surround;
 #endif
 
-  config->body.window = wuss->body.window;
-  config->body.menu   = wuss->body.menu;
-  config->backdrop    = wuss->backdrop;
+  config->body.window      = wuss->body.window;
+  config->body.menu        = wuss->body.menu;
+  config->body.window_tile = wuss->body.window_tile;
+  config->backdrop         = wuss->backdrop;
 
   config->mouse.double_click_ms   = wuss->input.double_click_ms;
   config->mouse.double_click_px   = wuss->input.double_click_px;
