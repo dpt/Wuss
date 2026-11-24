@@ -193,6 +193,7 @@ lettering_t;
  * every face shares */
 static struct
 {
+  int             installed; /* on the icon bar */
   letteringnew_t *new_face;
   lettering_t    *open;
   struct
@@ -2003,6 +2004,7 @@ static result_t lettering_spawn_open(wuss_t *wuss, void *param, void **out)
 
 result_t lettering_open(wuss_t *wuss, const char *path)
 {
+  result_t     rc;
   lettering_t *open;
 
   open = lettering_find(path);
@@ -2010,6 +2012,14 @@ result_t lettering_open(wuss_t *wuss, const char *path)
   {
     lettering_front(open);
     return result_OK;
+  }
+
+  /* not on the icon bar yet (another task opened a face): put it there */
+  if (!g.installed)
+  {
+    rc = lettering_app_create(wuss);
+    if (rc != result_OK)
+      return rc;
   }
 
   return taskapp_spawn(wuss, &lettering_desc, lettering_spawn_open,
@@ -2178,7 +2188,13 @@ static result_t lettering_save(const char *path, void *opaque)
 
 result_t lettering_app_create(wuss_t *wuss)
 {
-  return taskapp_install(wuss, &lettering_desc);
+  result_t rc;
+
+  rc = taskapp_install(wuss, &lettering_desc);
+  if (rc == result_OK)
+    g.installed = 1;
+
+  return rc;
 }
 
 #endif /* WUSS_APP */

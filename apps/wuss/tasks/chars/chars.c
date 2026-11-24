@@ -31,9 +31,23 @@
 #include "../apps.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
+#include "../lettering/lettering.h"
 
 #define CHARS_MAX_PAGES 16 /* "Page" submenu rows; pages past this are not
                             * offered */
+
+/* MENU click pops this menu; the item table and wuss_menu_t live
+ * per-instance in chars_task_t, not as a file-scope static, so that each
+ * window's Info row can hold its own .window pointer to the shared proginfo
+ * singleton, retargeted just before wuss_menu_open */
+enum
+{
+  CHARS_MENU_SAVE = 0,
+  CHARS_MENU_FONT,
+  CHARS_MENU_PAGE,
+  CHARS_MENU_EDIT,
+  CHARS_MENU__COUNT
+};
 
 /* displays one 256-codepoint Unicode page of a bitmap font as a grid
  * (16 columns to start; the window width sets a power-of-two count), so the
@@ -71,9 +85,10 @@ typedef struct chars_task
   wuss_menu_t         page_menu;
   wuss_window_t      *zoom;        /* the zoomed glyph's window, or NULL */
   unsigned long       zoom_cp;     /* codepoint zoom shows */
-  wuss_menu_item_t    menu_items[3]; /* per-instance: a shared static would
-                                      * leak one instance's .window pointer
-                                      * into another's menu */
+  wuss_menu_item_t    menu_items[CHARS_MENU__COUNT]; /* per-instance: a
+                                    * shared static would leak one
+                                    * instance's .window pointer into
+                                    * another's menu */
 }
 chars_task_t;
 
@@ -82,17 +97,6 @@ chars_task_t;
 
 #define CHARS_PAGE_SIZE  256
 #define CHARS_LAST_PAGE  0x1FF00ul /* scan up to the end of plane 1 */
-
-/* MENU click pops this menu; the item table and wuss_menu_t live
- * per-instance in chars_task_t, not as a file-scope static, so that each
- * window's Info row can hold its own .window pointer to the shared proginfo
- * singleton, retargeted just before wuss_menu_open */
-enum
-{
-  CHARS_MENU_SAVE = 0,
-  CHARS_MENU_FONT,
-  CHARS_MENU_PAGE
-};
 
 #define CHARS_INDEX_FONT "Tiny Regular" /* the font for the cell numbers */
 
@@ -278,6 +282,30 @@ static bmfont_t *chars_load_named(chars_task_t *task, const char *name)
     return NULL;
 
   return font;
+}
+
+/* open the font shown in Lettering: the picked one, else the wuss system
+ * font, which the picker may not list */
+static result_t chars_edit(chars_task_t *task)
+{
+  const wuss_menu_t *menu;
+  const char        *name;
+  char               filename[DPTLIB_MAXPATH];
+
+  menu = chars_fontmenu(task);
+  if (menu != NULL && task->current >= 0 && task->current < menu->nitems)
+    name = menu->items[task->current].text;
+  else
+    name = wuss_get_font_name_n(task->base.wuss, 0);
+  if (name == NULL)
+    return result_OK;
+
+  if (bmfontfamily_label_path(pathf("%s/resources/bmfonts",
+                                    wuss_get_resources(task->base.wuss)),
+                              name, filename, sizeof(filename)) != result_OK)
+    return result_OK;
+
+  return lettering_open(task->base.wuss, filename);
 }
 
 /* load fonts[idx] if not already in hand; returns it or NULL on failure.
@@ -665,6 +693,9 @@ static result_t chars_init(chars_task_t *task)
   WUSS_MENU_ITEM_MENU(task->menu_items, CHARS_MENU_PAGE, "Page",
                       wuss_MENU_ITEM_PRE_OPEN, &task->page_menu);
 
+  WUSS_MENU_ITEM(task->menu_items, CHARS_MENU_EDIT, "Edit font",
+                 wuss_MENU_ITEM_DASHED);
+
   WUSS_MENU_TITLE(task->base.menu, "Chars", task->menu_items,
                  NELEMS(task->menu_items));
 
@@ -836,6 +867,10 @@ static result_t chars_handle(wuss_window_t      *window,
 
       if (event->data.menu_select.menu == &cc->page_menu)
         return chars_set_page(cc, event);
+
+      if (event->data.menu_select.menu == &cc->base.menu &&
+          event->data.menu_select.index == CHARS_MENU_EDIT)
+        return chars_edit(cc);
 
       name = wuss_fontmenu_selected(event);
       if (name == NULL)
