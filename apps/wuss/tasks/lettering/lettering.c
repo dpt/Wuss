@@ -1959,6 +1959,7 @@ static result_t lettering_handle(wuss_window_t      *window,
   lettering_t     *lt;
   box_t            box;
   wuss_icon_spec_t arrow;
+  box_t            old;
   int              e;
 
   lt = task_data;
@@ -1989,7 +1990,12 @@ static result_t lettering_handle(wuss_window_t      *window,
     }
     else if (window != NULL && window == lt->preview && lt->field != NULL)
     {
+      /* a plain move leaves the field, and so the text's wrap, as it was */
       box = lettering_field_box(lt, &arrow);
+      wuss_icon_get_bbox(lt->field, &old);
+      if (event->kind == wuss_EVENT_OPEN && box_equal(&box, &old))
+        return result_OK;
+
       wuss_icon_set_bbox(lt->preview, lt->field, &box);
       wuss_icon_set_bbox(lt->preview, lt->arrow, &arrow.bbox);
       wuss_window_invalidate_visible(lt->preview);
