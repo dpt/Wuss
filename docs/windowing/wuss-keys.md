@@ -124,9 +124,9 @@ Menu shortcuts (fire when the task has the focus):
 | F8            | Undo            | lettering painting                                                                                                                                                    |
 | F9            | Redo            | lettering painting                                                                                                                                                    |
 | Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
-| Delete Ctrl-I | Clear, Invert (glyph) | lettering                                                                                                                                                       |
+| Delete        | Clear (glyph)   | lettering                                                                                                                                                             |
 | Ctrl-X C V    | Cut, Copy, Paste (pixels) | painting                                                                                                                                                    |
-| Ctrl-A Z I    | Select all, Clear selection, Invert | painting                                                                                                                                          |
+| Ctrl-A Z I    | Select all, Clear selection, Invert | lettering painting                                                                                                                                |
 | F Delete      | Fill, Clear selection (foreground, background) | painting                                                                                                                               |
 | Shift-H V     | Flip horizontally, vertically | painting                                                                                                                                                |
 | Shift-R L     | Rotate right, left | painting                                                                                                                                                           |

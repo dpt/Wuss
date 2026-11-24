@@ -227,6 +227,8 @@ shortcuts[] =
   { "Ctrl-C",         "Copy glyph"          },
   { "Ctrl-V",         "Paste glyph"         },
   { "Delete",         "Clear glyph"         },
+  { "Ctrl-A",         "Select all"          },
+  { "Ctrl-Z",         "Clear selection"     },
   { "Ctrl-I",         "Invert glyph"        },
   { "Arrows",         "Nudge glyph"         },
   { "+",              "Zoom in"             },

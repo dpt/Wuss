@@ -67,6 +67,7 @@ enum
   LT_MENU_EDIT,
   LT_MENU_PREVIEW,
   LT_MENU_SCALE,
+  LT_MENU_INVERT, /* the glyph object's one row, reduced into this menu */
   LT_MENU_FACE,
   LT_MENU__COUNT
 };
@@ -78,7 +79,8 @@ enum
   LT_EDIT_COPY,
   LT_EDIT_PASTE,
   LT_EDIT_CLEAR,
-  LT_EDIT_INVERT,
+  LT_EDIT_SELECT_ALL,
+  LT_EDIT_SELECT_NONE,
   LT_EDIT__COUNT
 };
 
@@ -1539,7 +1541,10 @@ static void lettering_menu_update(lettering_t *lt)
   lettering_enable(&lt->edit_items[LT_EDIT_PASTE],
                    targets && g.clip.ink != NULL);
   lettering_enable(&lt->edit_items[LT_EDIT_CLEAR], targets);
-  lettering_enable(&lt->edit_items[LT_EDIT_INVERT], targets);
+  lettering_enable(&lt->edit_items[LT_EDIT_SELECT_ALL], lt->target < 0);
+  lettering_enable(&lt->edit_items[LT_EDIT_SELECT_NONE],
+                   lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
+  lettering_enable(&lt->menu_items[LT_MENU_INVERT], targets);
   lettering_enable(&lt->face_items[LT_FACE_RAISE], ascent > 1);
   lettering_enable(&lt->face_items[LT_FACE_LOWER], ascent < lt->h - 2);
 }
@@ -1588,8 +1593,10 @@ static void lettering_menus_build(lettering_t *lt)
                           "^V");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_CLEAR, "Clear", wuss_MENU_ITEM_DASHED,
                           "DEL");
-  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_INVERT, "Invert",
-                          wuss_MENU_ITEM_NONE, "^I");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_ALL, "Select all",
+                          wuss_MENU_ITEM_DASHED, "^A");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_NONE, "Clear selection",
+                          wuss_MENU_ITEM_NONE, "^Z");
   WUSS_MENU_TITLE(lt->edit_menu, "Edit", items, LT_EDIT__COUNT);
 
   items = lt->face_items;
@@ -1605,6 +1612,8 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_ITEM(items, LT_MENU_PREVIEW, "Preview", wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(items, LT_MENU_SCALE, "Scale", wuss_MENU_ITEM_NONE,
                       &lt->grid_scale_menu);
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_MENU_INVERT, "Invert",
+                          wuss_MENU_ITEM_DASHED, "^I");
   WUSS_MENU_ITEM_MENU(items, LT_MENU_FACE, "Face", wuss_MENU_ITEM_DASHED,
                       &lt->face_menu);
   WUSS_MENU_TITLE(lt->base.menu, "Lettering", items, LT_MENU__COUNT);
@@ -1675,8 +1684,11 @@ static result_t lettering_edit_select(lettering_t *lt, int index)
   case LT_EDIT_CLEAR:
     lettering_apply(lt, LT_OP_CLEAR, 0, 0);
     break;
-  case LT_EDIT_INVERT:
-    lettering_apply(lt, LT_OP_INVERT, 0, 0);
+  case LT_EDIT_SELECT_ALL:
+    wuss_gridview_select_all(lt->gv);
+    break;
+  case LT_EDIT_SELECT_NONE:
+    wuss_gridview_clear_selection(lt->gv);
     break;
   default:
     break;
@@ -1719,6 +1731,11 @@ static result_t lettering_menu_select(lettering_t        *lt,
     return lettering_face_select(lt, index);
   if (menu == &lt->base.menu && index == LT_MENU_PREVIEW)
     return lettering_preview_open(lt);
+  if (menu == &lt->base.menu && index == LT_MENU_INVERT)
+  {
+    lettering_apply(lt, LT_OP_INVERT, 0, 0);
+    return result_OK;
+  }
   if (menu == &lt->grid_scale_menu)
   {
     lettering_set_grid_scale(lt, index + 1);
