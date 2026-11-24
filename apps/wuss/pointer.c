@@ -170,7 +170,10 @@ const bitmap_t *pointer_image(bool busy, point_t *hotspot)
     return NULL;
 
   shape = wuss_get_pointer_shape(g_pointer.wuss);
-  z     = g_tasks.pointer_size;
+  if ((int) shape < 0 || (int) shape >= (int) NELEMS(g_pointer.images))
+    shape = 0;
+  /* the size is a stringset index from Configuring */
+  z = CLAMP(g_tasks.pointer_size, 0, POINTER_NSIZES - 1);
   image = g_pointer.images[shape][z];
   if (busy && g_pointer.hourglass != NULL)
   {
