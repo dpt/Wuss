@@ -66,6 +66,7 @@ enum
   LT_MENU_SAVE,
   LT_MENU_EDIT,
   LT_MENU_PREVIEW,
+  LT_MENU_SCALE,
   LT_MENU_FACE,
   LT_MENU__COUNT
 };
@@ -156,8 +157,8 @@ typedef struct lettering
   int                 w, h;      /* the cell */
   int                 count;     /* glyphs */
   wuss_gridview_t    *gv;
-  int                 grid_scale;
-  int                 label_h;
+  int                 grid_scale; /* 1..LT_SCALES */
+  int                 label_w, label_h;
 
   lettering_editor_t  editors[LT_EDITORS];
   int                 target;    /* the editor a menu or key acts on, or -1
@@ -195,6 +196,8 @@ typedef struct lettering
   wuss_menu_item_t    edit_items[LT_EDIT__COUNT];
   wuss_menu_t         face_menu;
   wuss_menu_item_t    face_items[LT_FACE__COUNT];
+  wuss_menu_t         grid_scale_menu;
+  wuss_menu_item_t    grid_scale_items[LT_SCALES];
   wuss_menu_t         pv_menu;
   wuss_menu_item_t    pv_items[LT_PV__COUNT];
   wuss_menu_t         sample_menu;
@@ -1487,6 +1490,27 @@ static result_t lettering_preview_open(lettering_t *lt)
   return wuss_set_focus(lt->base.wuss, lt->preview);
 }
 
+/* ----- grid scale ----- */
+
+/* a grid cell: the glyph at grid_scale, under its codepoint label */
+static size2d_t lettering_grid_cell(const lettering_t *lt)
+{
+  return SIZE2D(MAX(lt->w * lt->grid_scale, lt->label_w) + 2 * LT_PAD,
+                lt->label_h + 3 * LT_PAD + lt->h * lt->grid_scale);
+}
+
+/* rescale the grid, and fit its window to the new cells */
+static void lettering_set_grid_scale(lettering_t *lt, int scale)
+{
+  lt->grid_scale = scale;
+  wuss_menu_tick_exclusive(&lt->grid_scale_menu, scale - 1);
+  if (lt->base.menu_handle != NULL)
+    wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->grid_scale_menu,
+                                  scale - 1);
+  wuss_gridview_set_cell_size(lt->gv, lettering_grid_cell(lt));
+  wuss_gridview_fit_window(lt->gv, LT_GRID_COLS, LT_GRID_ROWS, NULL);
+}
+
 /* ----- menus ----- */
 
 static void lettering_enable(wuss_menu_item_t *item, int enabled)
@@ -1579,9 +1603,18 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_ITEM_MENU(items, LT_MENU_EDIT, "Edit", wuss_MENU_ITEM_NONE,
                       &lt->edit_menu);
   WUSS_MENU_ITEM(items, LT_MENU_PREVIEW, "Preview", wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM_MENU(items, LT_MENU_SCALE, "Scale", wuss_MENU_ITEM_NONE,
+                      &lt->grid_scale_menu);
   WUSS_MENU_ITEM_MENU(items, LT_MENU_FACE, "Face", wuss_MENU_ITEM_DASHED,
                       &lt->face_menu);
   WUSS_MENU_TITLE(lt->base.menu, "Lettering", items, LT_MENU__COUNT);
+
+  for (i = 0; i < LT_SCALES; i++)
+    WUSS_MENU_ITEM(lt->grid_scale_items, i, lettering_scale_names[i],
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->grid_scale_menu, "Scale", lt->grid_scale_items,
+                  LT_SCALES);
+  wuss_menu_tick_exclusive(&lt->grid_scale_menu, lt->grid_scale - 1);
 
   for (i = 0; i < LT_SAMPLE__COUNT; i++)
     WUSS_MENU_ITEM(lt->sample_items, i, lettering_sample_names[i],
@@ -1686,6 +1719,11 @@ static result_t lettering_menu_select(lettering_t        *lt,
     return lettering_face_select(lt, index);
   if (menu == &lt->base.menu && index == LT_MENU_PREVIEW)
     return lettering_preview_open(lt);
+  if (menu == &lt->grid_scale_menu)
+  {
+    lettering_set_grid_scale(lt, index + 1);
+    return result_OK;
+  }
 
   if (menu == &lt->sample_menu)
     lt->sample = index;
@@ -1958,13 +1996,13 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   if (rc != result_OK)
     return rc;
 
-  lt->grid_scale = MAX(1, MIN(4, 32 / MAX(lt->w, lt->h)));
+  lt->grid_scale = MAX(1, MIN(LT_SCALES, 32 / MAX(lt->w, lt->h)));
   sys            = wuss_get_font(lt->base.wuss);
   bmfont_get_info(sys, NULL, &lt->label_h, NULL, NULL);
   split = 0;
   (void) bmfont_measure(sys, "0000", 4, NULL, INT_MAX, &split, &label_w);
-  cell = SIZE2D(MAX(lt->w * lt->grid_scale, label_w) + 2 * LT_PAD,
-                lt->label_h + 3 * LT_PAD + lt->h * lt->grid_scale);
+  lt->label_w = label_w;
+  cell        = lettering_grid_cell(lt);
 
   size = SIZE2D(cell.w * LT_GRID_COLS + 2 * wuss_STD_INSET,
                 cell.h * LT_GRID_ROWS + 2 * wuss_STD_INSET);
