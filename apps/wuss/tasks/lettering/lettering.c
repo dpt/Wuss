@@ -854,6 +854,50 @@ static void lettering_draw_cell(wuss_gridview_t    *gv,
         screen_fill_rect(scr, x0 + x * gs, y0 + y * gs, SIZE2D(gs, gs), ink);
 }
 
+/* the lines on the top and left edges of every cell, drawn as one rule per
+ * row and column across the whole grid, as Chars does. The last row can be
+ * short, so the rules stop at its last cell. Only those the redraw clip
+ * reaches are drawn. */
+static void lettering_draw_grid(const lettering_t  *lt,
+                                const wuss_event_t *event)
+{
+  screen_t *scr;
+  int       cols;
+  int       full, rem, rows;
+  box_t     cell;
+  int       cell_w, cell_h;
+  int       x, y;
+  int       first, last, i;
+  colour_t  mg;
+
+  scr  = event->data.redraw.scr;
+  cols = wuss_gridview_get_columns(lt->gv);
+  if (cols <= 0 || lt->count <= 0)
+    return;
+
+  full   = lt->count / cols;
+  rem    = lt->count % cols;
+  rows   = full + (rem > 0);
+  cell   = wuss_gridview_cell_box(lt->gv, 0);
+  cell_w = cell.x1 - cell.x0;
+  cell_h = cell.y1 - cell.y0;
+  x      = cell.x0 + event->data.redraw.bounds->x0 - event->data.redraw.scroll.x;
+  y      = cell.y0 + event->data.redraw.bounds->y0 - event->data.redraw.scroll.y;
+  mg     = colour_rgb(0xBB, 0xBB, 0xBB);
+
+  first = MAX((scr->clip.x0 - x) / cell_w, 0);
+  last  = MIN((scr->clip.x1 - x) / cell_w, MIN(cols, lt->count) - 1);
+  for (i = first; i <= last; i++)
+    screen_fill_rect(scr, x + i * cell_w, y,
+                     SIZE2D(1, (full + (i < rem)) * cell_h), mg);
+
+  first = MAX((scr->clip.y0 - y) / cell_h, 0);
+  last  = MIN((scr->clip.y1 - y) / cell_h, rows - 1);
+  for (i = first; i <= last; i++)
+    screen_fill_rect(scr, x, y + i * cell_h,
+                     SIZE2D((i < full ? cols : rem) * cell_w, 1), mg);
+}
+
 static result_t lettering_editor_open(lettering_t *lt, int gid);
 
 /* wuss_gridview_activate_fn_t: a double-click opens the glyph's editor */
@@ -2029,6 +2073,7 @@ static result_t lettering_handle(wuss_window_t      *window,
     if (window == lt->base.window)
     {
       (void) wuss_gridview_handle_event(lt->gv, event);
+      lettering_draw_grid(lt, event);
       return result_OK;
     }
     if (window != NULL && window == lt->preview)
