@@ -246,6 +246,13 @@ static result_t instance_handle(wuss_window_t      *window,
   if (wuss_menu_select_is(event, &instance->menu, instance->save_row))
     return wuss_saveas_open(instance->saveas);
 
+  /* a document with a file: ADJUST on close opens the file's directory.
+   * Tasks that keep their path elsewhere handle this themselves */
+  if (event->kind == wuss_EVENT_CLOSE_ADJUST &&
+      window == instance->window && instance->path[0] != '\0')
+    return task_close_adjust(instance->wuss, instance->delegate, window,
+                             instance->path, event);
+
   /* a Save As dropped on the window; the task's own handler takes the
    * DataLoad that follows, through taskapp_window_data_load */
   if (event->kind == wuss_EVENT_MESSAGE && window != NULL &&
