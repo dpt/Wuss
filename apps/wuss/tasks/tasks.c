@@ -27,6 +27,7 @@
 #include "tasks/display/display.h"
 #include "tasks/effecting/effecting.h"
 #include "tasks/filing/filing.h"
+#include "tasks/lettering/lettering.h"
 #include "tasks/painting/painting.h"
 #include "tasks/palette/palette.h"
 #include "tasks/reading/reading.h"
@@ -134,6 +135,7 @@ g_utilities_tasks[] =
   { "Clock", clock_app_create },
   { "Configuring", configuring_app_create },
   { "Jottings", jottings_app_create },
+  { "Lettering", lettering_app_create },
   { "Pooling", pooling_app_create },
   { "Shortcuts", shortcuts_app_create }
 },

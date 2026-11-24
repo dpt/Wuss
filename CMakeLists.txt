@@ -537,6 +537,10 @@ if(BUILD_APPS)
         apps/wuss/tasks/icons/icons.c
         apps/wuss/tasks/viewing/viewing.c
         apps/wuss/tasks/keys/keys.c
+        apps/wuss/tasks/lettering/lettering-new.c
+        apps/wuss/tasks/lettering/lettering-new.h
+        apps/wuss/tasks/lettering/lettering.c
+        apps/wuss/tasks/lettering/lettering.h
         apps/wuss/tasks/oscillating/oscillating.c
         apps/wuss/tasks/minesweeping/minesweeping.c
         apps/wuss/tasks/painting/painting-doc.c
