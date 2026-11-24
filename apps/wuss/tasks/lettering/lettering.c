@@ -1132,7 +1132,12 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
     {
       lt->stroke = LT_STROKE_INK;
       (void) lettering_touch(lt, ed->gid);
-      lt->stroke_ink  = !bmfont_get_ink(lt->font, ed->gid, px, py);
+      /* SELECT toggles the pixel and paints that along the drag; ADJUST
+       * always paints paper */
+      if (event->data.mouse.button & wuss_BUTTON_ADJUST)
+        lt->stroke_ink = 0;
+      else
+        lt->stroke_ink = !bmfont_get_ink(lt->font, ed->gid, px, py);
       lt->stroke_last = POINT(px, py);
       bmfont_set_ink(lt->font, ed->gid, px, py, lt->stroke_ink);
     }
