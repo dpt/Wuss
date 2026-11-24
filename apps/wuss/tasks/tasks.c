@@ -112,6 +112,7 @@ g_image_tasks[] =
 {
   { "Dithering", dithering_app_create },
   { "Effecting", effecting_app_create },
+  { "Gradient", gradient_app_create },
   { "Orbing", orbing_app_create },
   { "Painting", painting_app_create },
   { "Resizing", resizing_app_create },
@@ -126,34 +127,30 @@ g_tests_tasks[] =
 },
 g_text_tasks[] =
 {
+  { "Chars", chars_app_create },
+  { "Jottings", jottings_app_create },
+  { "Lettering", lettering_app_create },
   { "Reading", reading_app_create },
   { "Tagging", tagging_app_create }
 },
 g_utilities_tasks[] =
 {
-  { "Chars", chars_app_create },
   { "Clock", clock_app_create },
   { "Configuring", configuring_app_create },
-  { "Jottings", jottings_app_create },
-  { "Lettering", lettering_app_create },
   { "Pooling", pooling_app_create },
   { "Shortcuts", shortcuts_app_create }
 },
-g_visuals_tasks[] =
+g_toys_tasks[] =
 {
   { "Checker", checker_app_create },
   { "Curving", curving_app_create },
-  { "Gradient", gradient_app_create },
-  { "Greebling", greebling_app_create }
-},
-g_toys_tasks[] =
-{
   { "Doughnut", doughnut_app_create },
 #ifdef WUSS_ICONBAR
   { "Duckling", duckling_app_create },
 #endif
   { "Fern", fern_app_create },
   { "Fireworks", fireworks_app_create },
+  { "Greebling", greebling_app_create },
   { "Oscillating", oscillating_app_create },
   { "Saturn", saturn_app_create },
   { "Sofa", sofa_app_create }
@@ -538,7 +535,6 @@ g_task_categories[] =
   { "Toys",      g_toys_tasks,      NELEMS(g_toys_tasks)      },
   { "Text",      g_text_tasks,      NELEMS(g_text_tasks)      },
   { "Utilities", g_utilities_tasks, NELEMS(g_utilities_tasks) },
-  { "Visuals",   g_visuals_tasks,   NELEMS(g_visuals_tasks)   },
   { "System",    g_system_tasks,    NELEMS(g_system_tasks)    }
 };
 
