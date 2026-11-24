@@ -26,21 +26,25 @@
 
 /* ----------------------------------------------------------------------- */
 
-#define LN_DIGITS  3 /* the largest field value, 95, is two digits */
-#define LN_G_LABEL 1 /* label group, see stack_item_t::group */
-#define LN_FIELDS  4
+#define LN_DIGITS    3  /* the largest field value, 95, is two digits */
+#define LN_NOTE_SIZE 24 /* holds the longest note */
+#define LN_G_LABEL   1  /* label group, see stack_item_t::group */
 
-/* icons, in creation order: a label and a field per row, then the buttons */
+/* icons, in creation order: three rows of labels, fields and notes, then
+ * the buttons */
 enum
 {
-  LN_ICON_WIDTH_LABEL,
+  LN_ICON_CELL_LABEL,
   LN_ICON_WIDTH,
-  LN_ICON_HEIGHT_LABEL,
+  LN_ICON_BY,
   LN_ICON_HEIGHT,
+  LN_ICON_PIXELS,
   LN_ICON_ASCENT_LABEL,
   LN_ICON_ASCENT,
+  LN_ICON_DESCENT,
   LN_ICON_ROWS_LABEL,
   LN_ICON_ROWS,
+  LN_ICON_CHARS,
   LN_ICON_CANCEL,
   LN_ICON_CREATE,
   LN_ICON__COUNT
@@ -50,18 +54,20 @@ enum
 enum
 {
   LN_ST_ROOT,
-  LN_ST_WIDTH_ROW,
-  LN_ST_WIDTH_LABEL,
+  LN_ST_CELL_ROW,
+  LN_ST_CELL_LABEL,
   LN_ST_WIDTH,
-  LN_ST_HEIGHT_ROW,
-  LN_ST_HEIGHT_LABEL,
+  LN_ST_BY,
   LN_ST_HEIGHT,
+  LN_ST_PIXELS,
   LN_ST_ASCENT_ROW,
   LN_ST_ASCENT_LABEL,
   LN_ST_ASCENT,
+  LN_ST_DESCENT,
   LN_ST_ROWS_ROW,
   LN_ST_ROWS_LABEL,
   LN_ST_ROWS,
+  LN_ST_CHARS,
   LN_ST_BUTTONS,
   LN_ST_SPACER,
   LN_ST_CANCEL,
@@ -73,7 +79,7 @@ enum
   STACK_HBOX(LN_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_START)
 #define LN_LABEL(row) \
   STACK_LEAF_GROUP(row, 0, 0, stack_ALIGN_CENTRE, LN_G_LABEL)
-#define LN_FIELD(row) \
+#define LN_LEAF(row) \
   STACK_LEAF(row, 0, 0, stack_ALIGN_CENTRE)
 
 /* sizes are zero here: letteringnew_layout sets them from the font */
@@ -82,18 +88,20 @@ static const stack_item_t g_letteringnew_stack[LN_ST__LIMIT] =
   [LN_ST_ROOT] = { .kind = stack_KIND_VBOX, .parent = -1,
                    .gap = wuss_STD_GAP, .pad = wuss_STD_INSETS },
 
-  [LN_ST_WIDTH_ROW]    = LN_ROW,
-  [LN_ST_WIDTH_LABEL]  = LN_LABEL(LN_ST_WIDTH_ROW),
-  [LN_ST_WIDTH]        = LN_FIELD(LN_ST_WIDTH_ROW),
-  [LN_ST_HEIGHT_ROW]   = LN_ROW,
-  [LN_ST_HEIGHT_LABEL] = LN_LABEL(LN_ST_HEIGHT_ROW),
-  [LN_ST_HEIGHT]       = LN_FIELD(LN_ST_HEIGHT_ROW),
+  [LN_ST_CELL_ROW]     = LN_ROW,
+  [LN_ST_CELL_LABEL]   = LN_LABEL(LN_ST_CELL_ROW),
+  [LN_ST_WIDTH]        = LN_LEAF(LN_ST_CELL_ROW),
+  [LN_ST_BY]           = LN_LEAF(LN_ST_CELL_ROW),
+  [LN_ST_HEIGHT]       = LN_LEAF(LN_ST_CELL_ROW),
+  [LN_ST_PIXELS]       = LN_LEAF(LN_ST_CELL_ROW),
   [LN_ST_ASCENT_ROW]   = LN_ROW,
   [LN_ST_ASCENT_LABEL] = LN_LABEL(LN_ST_ASCENT_ROW),
-  [LN_ST_ASCENT]       = LN_FIELD(LN_ST_ASCENT_ROW),
+  [LN_ST_ASCENT]       = LN_LEAF(LN_ST_ASCENT_ROW),
+  [LN_ST_DESCENT]      = LN_LEAF(LN_ST_ASCENT_ROW),
   [LN_ST_ROWS_ROW]     = LN_ROW,
   [LN_ST_ROWS_LABEL]   = LN_LABEL(LN_ST_ROWS_ROW),
-  [LN_ST_ROWS]         = LN_FIELD(LN_ST_ROWS_ROW),
+  [LN_ST_ROWS]         = LN_LEAF(LN_ST_ROWS_ROW),
+  [LN_ST_CHARS]        = LN_LEAF(LN_ST_ROWS_ROW),
 
   [LN_ST_BUTTONS]      = STACK_HBOX(LN_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_END),
   [LN_ST_SPACER]       = STACK_SPACER(LN_ST_BUTTONS, 1), /* push the buttons right */
@@ -101,33 +109,36 @@ static const stack_item_t g_letteringnew_stack[LN_ST__LIMIT] =
   [LN_ST_CREATE]       = STACK_LEAF(LN_ST_BUTTONS, 0, 0, stack_ALIGN_CENTRE),
 };
 
-/* the stack item laying out each icon */
-static const int g_letteringnew_item[LN_ICON__COUNT] =
-{
-  [LN_ICON_WIDTH_LABEL]  = LN_ST_WIDTH_LABEL,
-  [LN_ICON_WIDTH]        = LN_ST_WIDTH,
-  [LN_ICON_HEIGHT_LABEL] = LN_ST_HEIGHT_LABEL,
-  [LN_ICON_HEIGHT]       = LN_ST_HEIGHT,
-  [LN_ICON_ASCENT_LABEL] = LN_ST_ASCENT_LABEL,
-  [LN_ICON_ASCENT]       = LN_ST_ASCENT,
-  [LN_ICON_ROWS_LABEL]   = LN_ST_ROWS_LABEL,
-  [LN_ICON_ROWS]         = LN_ST_ROWS,
-  [LN_ICON_CANCEL]       = LN_ST_CANCEL,
-  [LN_ICON_CREATE]       = LN_ST_CREATE
-};
-
-/* each row's label and starting value */
+/* each icon above the buttons: its stack item, its text (a field's is its
+ * starting value; a note's is its widest, to size it) and its justification.
+ * A field has text NULL */
 static const struct
 {
-  const char *label;
+  int         item;
+  const char *text;
   int         value;
+  unsigned    flags;
 }
-g_letteringnew_fields[LN_FIELDS] =
+g_letteringnew_icons[LN_ICON_CANCEL] =
 {
-  { "Cell width",  8  },
-  { "Cell height", 10 },
-  { "Baseline",    8  },
-  { "Rows",        3  }
+  [LN_ICON_CELL_LABEL]   = { LN_ST_CELL_LABEL, "Cell", 0,
+                             wuss_ICON_FLAGS_JUSTIFY_RIGHT },
+  [LN_ICON_WIDTH]        = { LN_ST_WIDTH, NULL, 8,
+                             wuss_ICON_FLAGS_JUSTIFY_CENTRE },
+  [LN_ICON_BY]           = { LN_ST_BY, "x", 0, 0 },
+  [LN_ICON_HEIGHT]       = { LN_ST_HEIGHT, NULL, 10,
+                             wuss_ICON_FLAGS_JUSTIFY_CENTRE },
+  [LN_ICON_PIXELS]       = { LN_ST_PIXELS, "pixels", 0, 0 },
+  [LN_ICON_ASCENT_LABEL] = { LN_ST_ASCENT_LABEL, "Baseline", 0,
+                             wuss_ICON_FLAGS_JUSTIFY_RIGHT },
+  [LN_ICON_ASCENT]       = { LN_ST_ASCENT, NULL, 8,
+                             wuss_ICON_FLAGS_JUSTIFY_CENTRE },
+  [LN_ICON_DESCENT]      = { LN_ST_DESCENT, "(99 descender rows)", 0, 0 },
+  [LN_ICON_ROWS_LABEL]   = { LN_ST_ROWS_LABEL, "Rows", 0,
+                             wuss_ICON_FLAGS_JUSTIFY_RIGHT },
+  [LN_ICON_ROWS]         = { LN_ST_ROWS, NULL, 3,
+                             wuss_ICON_FLAGS_JUSTIFY_CENTRE },
+  [LN_ICON_CHARS]        = { LN_ST_CHARS, "(9999 characters)", 0, 0 }
 };
 
 struct letteringnew
@@ -147,25 +158,64 @@ struct letteringnew
 
 /* ----------------------------------------------------------------------- */
 
-/* the number in field which, clamped to min..max, with the field rewritten
- * to match. Anything that is not a number reads as the minimum */
-static int letteringnew_read(const letteringnew_t *ln,
-                             int                   which,
-                             int                   min,
-                             int                   max)
+/* the number in field which, clamped to min..max. Anything that is not a
+ * number reads as the minimum */
+static int letteringnew_value(const letteringnew_t *ln,
+                              int                   which,
+                              int                   min,
+                              int                   max)
 {
-  wuss_icon_t *icon;
-  int          value;
-  char         text[LN_DIGITS + 1];
+  int value;
 
-  icon  = ln->icons[which];
-  value = (int) strtol(wuss_icon_get_text(icon), NULL, 10);
-  value = CLAMP(value, min, max);
+  value = (int) strtol(wuss_icon_get_text(ln->icons[which]), NULL, 10);
+
+  return CLAMP(value, min, max);
+}
+
+/* the fields as they would be created; each limit follows from the field
+ * before it */
+static void letteringnew_params(const letteringnew_t  *ln,
+                                letteringnew_params_t *params)
+{
+  params->width  = letteringnew_value(ln, LN_ICON_WIDTH,
+                                      LETTERINGNEW_WIDTH_MIN,
+                                      LETTERINGNEW_WIDTH_MAX);
+  params->height = letteringnew_value(ln, LN_ICON_HEIGHT,
+                                      LETTERINGNEW_HEIGHT_MIN,
+                                      params->width * 3 - 1);
+  params->ascent = letteringnew_value(ln, LN_ICON_ASCENT, 1,
+                                      params->height - 2);
+  params->rows   = letteringnew_value(ln, LN_ICON_ROWS, 1,
+                                      LETTERINGNEW_ROWS_MAX);
+}
+
+/* rewrite field which to show value */
+static void letteringnew_write(const letteringnew_t *ln,
+                               int                   which,
+                               int                   value)
+{
+  char text[LN_DIGITS + 1];
 
   snprintf(text, sizeof(text), "%d", value);
-  (void) wuss_icon_set_text(wuss_dialogue_window(ln->dialogue), icon, text);
+  (void) wuss_icon_set_text(wuss_dialogue_window(ln->dialogue),
+                            ln->icons[which], text);
+}
 
-  return value;
+/* bring the notes after the fields up to date with them */
+static void letteringnew_notes(const letteringnew_t *ln)
+{
+  letteringnew_params_t params;
+  wuss_window_t        *window;
+  char                  text[LN_NOTE_SIZE];
+
+  letteringnew_params(ln, &params);
+  window = wuss_dialogue_window(ln->dialogue);
+
+  snprintf(text, sizeof(text), "(%d descender rows)",
+           params.height - params.ascent);
+  (void) wuss_icon_set_text(window, ln->icons[LN_ICON_DESCENT], text);
+  snprintf(text, sizeof(text), "(%d characters)", params.rows * 32);
+  (void) wuss_icon_set_text(window, ln->icons[LN_ICON_CHARS], text);
 }
 
 /* close whichever chain shows the dialogue: its own, or the one it is a leaf
@@ -202,16 +252,13 @@ static result_t letteringnew_action_create(void         *opaque,
 
   ln = opaque;
 
-  /* each limit follows from the field above it */
-  params.width  = letteringnew_read(ln, LN_ICON_WIDTH, LETTERINGNEW_WIDTH_MIN,
-                                    LETTERINGNEW_WIDTH_MAX);
-  params.height = letteringnew_read(ln, LN_ICON_HEIGHT,
-                                    LETTERINGNEW_HEIGHT_MIN,
-                                    params.width * 3 - 1);
-  params.ascent = letteringnew_read(ln, LN_ICON_ASCENT, 1,
-                                    params.height - 2);
-  params.rows   = letteringnew_read(ln, LN_ICON_ROWS, 1,
-                                    LETTERINGNEW_ROWS_MAX);
+  /* show the values as clamped */
+  letteringnew_params(ln, &params);
+  letteringnew_write(ln, LN_ICON_WIDTH, params.width);
+  letteringnew_write(ln, LN_ICON_HEIGHT, params.height);
+  letteringnew_write(ln, LN_ICON_ASCENT, params.ascent);
+  letteringnew_write(ln, LN_ICON_ROWS, params.rows);
+  letteringnew_notes(ln);
 
   if (!(button & wuss_BUTTON_ADJUST))
     letteringnew_dismiss(ln);
@@ -231,22 +278,26 @@ static result_t letteringnew_layout(const wuss_t *wuss,
   int          row_h;
   int          field_w;
   int          i;
+  int          item;
+  const char  *text;
   box_t        root;
 
   memcpy(items, g_letteringnew_stack, sizeof(items));
 
-  /* rows fit a field; each label's natural width, which the label group
-   * widens to match */
+  /* rows fit a field; each label and note at its text's natural width,
+   * which the label group widens to match */
   row_h   = wuss_std_height(wuss, wuss_STD_FIELD);
   field_w = task_field_width(wuss, "9999");
-  for (i = 0; i < LN_FIELDS; i++)
+  items[LN_ST_CELL_ROW].axis_size   = row_h;
+  items[LN_ST_ASCENT_ROW].axis_size = row_h;
+  items[LN_ST_ROWS_ROW].axis_size   = row_h;
+  for (i = 0; i < LN_ICON_CANCEL; i++)
   {
-    items[LN_ST_WIDTH_ROW + i * 3].axis_size    = row_h;
-    items[LN_ST_WIDTH_LABEL + i * 3].cross_size = row_h;
-    items[LN_ST_WIDTH_LABEL + i * 3].axis_size  =
-      task_text_width(wuss, g_letteringnew_fields[i].label);
-    items[LN_ST_WIDTH + i * 3].cross_size = row_h;
-    items[LN_ST_WIDTH + i * 3].axis_size  = field_w;
+    item = g_letteringnew_icons[i].item;
+    text = g_letteringnew_icons[i].text;
+    items[item].cross_size = row_h;
+    items[item].axis_size  = text != NULL ? task_text_width(wuss, text)
+                                          : field_w;
   }
   items[LN_ST_BUTTONS].axis_size =
     wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
@@ -274,20 +325,27 @@ static result_t letteringnew_build_icons(letteringnew_t *ln,
   result_t               rc;
   wuss_icon_spec_t       specs[LN_ICON__COUNT];
   wuss_dialogue_action_t actions[2];
-  char                   texts[LN_FIELDS][LN_DIGITS + 1];
+  char                   texts[LN_ICON_CANCEL][LN_DIGITS + 1];
   int                    i;
-  int                    label;
+  box_t                  box;
 
-  for (i = 0; i < LN_FIELDS; i++)
+  /* the notes start with their widest text; letteringnew_notes then sets
+   * them */
+  for (i = 0; i < LN_ICON_CANCEL; i++)
   {
-    label = LN_ICON_WIDTH_LABEL + i * 2;
-    wuss_icon_spec_label(&specs[label], boxes[g_letteringnew_item[label]],
-                         g_letteringnew_fields[i].label,
-                         wuss_ICON_FLAGS_JUSTIFY_RIGHT);
-    snprintf(texts[i], sizeof(texts[i]), "%d", g_letteringnew_fields[i].value);
-    wuss_icon_spec_writable(&specs[label + 1],
-                            boxes[g_letteringnew_item[label + 1]], texts[i],
-                            sizeof(texts[i]), wuss_ICON_FLAGS_JUSTIFY_CENTRE);
+    box = boxes[g_letteringnew_icons[i].item];
+    if (g_letteringnew_icons[i].text != NULL)
+    {
+      wuss_icon_spec_label(&specs[i], box, g_letteringnew_icons[i].text,
+                           g_letteringnew_icons[i].flags);
+    }
+    else
+    {
+      snprintf(texts[i], sizeof(texts[i]), "%d",
+               g_letteringnew_icons[i].value);
+      wuss_icon_spec_writable(&specs[i], box, texts[i], sizeof(texts[i]),
+                              g_letteringnew_icons[i].flags);
+    }
   }
 
   wuss_icon_spec_action(&specs[LN_ICON_CANCEL], boxes[LN_ST_CANCEL],
@@ -306,6 +364,7 @@ static result_t letteringnew_build_icons(letteringnew_t *ln,
   actions[1].fn   = letteringnew_action_create;
 
   wuss_dialogue_set_cancel(ln->dialogue, ln->icons[LN_ICON_CANCEL]);
+  letteringnew_notes(ln);
 
   return wuss_dialogue_set_actions(ln->dialogue, actions, 2);
 }
@@ -328,8 +387,11 @@ static result_t letteringnew_relayout(letteringnew_t *ln)
   if (rc != result_OK)
     return rc;
 
-  for (i = 0; i < LN_ICON__COUNT; i++)
-    wuss_icon_set_bbox(window, ln->icons[i], &boxes[g_letteringnew_item[i]]);
+  for (i = 0; i < LN_ICON_CANCEL; i++)
+    wuss_icon_set_bbox(window, ln->icons[i],
+                       &boxes[g_letteringnew_icons[i].item]);
+  wuss_icon_set_bbox(window, ln->icons[LN_ICON_CANCEL], &boxes[LN_ST_CANCEL]);
+  wuss_icon_set_bbox(window, ln->icons[LN_ICON_CREATE], &boxes[LN_ST_CREATE]);
 
   return result_OK;
 }
@@ -349,6 +411,10 @@ static result_t letteringnew_handle(wuss_window_t      *window,
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
+    /* an edit to a field's text, not a pointer over it */
+    if (event->data.icon.action == wuss_MOUSE_UP &&
+        event->data.icon.button == 0)
+      letteringnew_notes(ln);
     rc = result_OK;
     (void) wuss_dialogue_handle_icon(ln->dialogue, event, &rc);
     return rc;
