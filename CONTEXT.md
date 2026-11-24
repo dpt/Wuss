@@ -29,3 +29,19 @@ The menu layer (`libraries/wuss/menu/`) owns the menu session. Core reaches it o
 **Pinboard**: the task that owns the backdrop window. It gives the desktop a menu, changes the backdrop and pins files dropped on it. A pinned file is a reference to a path, never a copy.
 
 **Jotting**: a note window owned by the Jottings task, showing Markdown text. A jotting is an ordinary middle-stack window. "Pin to backdrop" saves the note to a file in the user's permanent notes directory. It then pins that file with `wuss_MESSAGE_PINBOARD_PIN`. Otherwise a jotting has no tie to the Pinboard.
+
+**Lettering**: the task that edits bitmap fonts. Its document is one **face**. It can open an existing face or make a new, blank one. A face is open only once: opening it again shows the open copy. Distinct from **Chars**, which only views fonts.
+
+**Face**: one style of a bitmap font family, for example "GrongyUI Bold". A face is the unit that Lettering opens, edits and saves. A **family** is a set of faces that share a name. A family is only where faces live.
+
+**Glyph**: the picture of one character in a face, drawn in a fixed-size **cell**. Every cell is a glyph, even when it is blank. Glyphs are numbered in reading order.
+
+**Ink**: the pixels of a glyph that draw. The user paints ink.
+
+**Advance width**: how far the pen moves after a glyph, in pixels. Each glyph has its own advance width. The user sets it with a marker, not by painting.
+
+**Baseline**: the line that glyphs sit on. It is one setting for the whole face. Moving it does not move ink.
+
+**Edit**: one undoable change to a face. A stroke from press to release is one edit. So is a drag of the advance width, a whole-glyph operation, a move of the baseline or an added row. A run of nudges to one glyph is one edit. It ends when the user does anything else. The preview of a face refreshes when each edit ends, not during it.
+
+**cmap**: the mapping from Unicode codepoints to glyphs. Many codepoints can share one glyph. A glyph that no codepoint reaches is never drawn. Lettering shows the cmap but does not change it.
