@@ -52,7 +52,7 @@
 #define LT_PAD          2   /* inside each grid cell */
 #define LT_GRID_COLS    16  /* the grid opens this many cells wide */
 #define LT_GRID_ROWS    8   /* and no more than this many tall */
-#define LT_CUSTOM_MAX   256 /* bytes of custom preview text */
+#define LT_CUSTOM_MAX   1024 /* bytes of preview text */
 #define LT_SCALES       4   /* preview scales, 1x to 4x */
 
 static const int lettering_zooms[] =
@@ -95,7 +95,6 @@ enum
 /* the preview window's menu */
 enum
 {
-  LT_PV_SAMPLE,
   LT_PV_MONO,
   LT_PV_SCALE,
   LT_PV_INVERT,
@@ -107,7 +106,6 @@ enum
   LT_SAMPLE_LOREM,
   LT_SAMPLE_PANGRAMS,
   LT_SAMPLE_CHARSET,
-  LT_SAMPLE_CUSTOM,
   LT_SAMPLE__COUNT
 };
 
@@ -167,9 +165,9 @@ typedef struct lettering
                                   * for the grid's selection */
 
   wuss_window_t      *preview;
-  wuss_icon_t        *field;     /* the custom text */
+  wuss_icon_t        *field;     /* the text previewed */
+  wuss_icon_t        *arrow;     /* opens the sample menu, to fill field */
   char                custom[LT_CUSTOM_MAX];
-  int                 sample;
   int                 mono;
   int                 scale;     /* 1..LT_SCALES */
   int                 invert;
@@ -236,16 +234,16 @@ static const char lettering_lorem[] =
   "mollit anim id est laborum.";
 
 static const char lettering_pangrams[] =
-  "The quick brown fox jumps over the lazy dog.\n"
-  "Pack my box with five dozen liquor jugs.\n"
-  "Sphinx of black quartz, judge my vow.\n"
-  "How vexingly quick daft zebras jump!\n"
-  "THE FIVE BOXING WIZARDS JUMP QUICKLY.\n"
+  "The quick brown fox jumps over the lazy dog. "
+  "Pack my box with five dozen liquor jugs. "
+  "Sphinx of black quartz, judge my vow. "
+  "How vexingly quick daft zebras jump! "
+  "THE FIVE BOXING WIZARDS JUMP QUICKLY. "
   "0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
 static const char *const lettering_sample_names[LT_SAMPLE__COUNT] =
 {
-  "Lorem ipsum", "Pangrams", "Character set", "Custom"
+  "Lorem ipsum", "Pangrams", "Character set"
 };
 
 static const char *const lettering_scale_names[LT_SCALES] =
@@ -1254,18 +1252,16 @@ static const char *lettering_charset(lettering_t *lt)
   return s;
 }
 
-static const char *lettering_sample_text(lettering_t *lt)
+static const char *lettering_sample_text(lettering_t *lt, int sample)
 {
-  switch (lt->sample)
+  switch (sample)
   {
-  case LT_SAMPLE_LOREM:
-    return lettering_lorem;
   case LT_SAMPLE_PANGRAMS:
     return lettering_pangrams;
   case LT_SAMPLE_CHARSET:
     return lettering_charset(lt);
   default:
-    return lt->custom;
+    return lettering_lorem;
   }
 }
 
@@ -1312,22 +1308,52 @@ static int lettering_wrap(bmfont_t   *font,
   return n;
 }
 
-/* where the sample text starts, below the custom text field */
+/* where the sample text starts, below the text field */
 static int lettering_preview_top(const lettering_t *lt)
 {
   return 2 * LT_INSET + wuss_std_height(lt->base.wuss, wuss_STD_FIELD);
 }
 
-static box_t lettering_field_box(const lettering_t *lt)
+/* the text field's box, and the sample menu's arrow at its right, from the
+ * "gright" icons, or a square ">" button if the icon set lacks them */
+static box_t lettering_field_box(const lettering_t *lt,
+                                 wuss_icon_spec_t  *arrow)
 {
-  box_t content;
-  box_t box;
+  box_t           content;
+  box_t           box;
+  int             idx;
+  const bitmap_t *bm;
+  int             w, h;
 
   wuss_window_get_content_bounds(lt->preview, &content);
   box.x0 = LT_INSET;
   box.y0 = LT_INSET;
-  box.x1 = MAX(content.x1 - content.x0 - LT_INSET, LT_INSET + 16);
+  box.x1 = MAX(content.x1 - content.x0 - LT_INSET, LT_INSET + 48);
   box.y1 = LT_INSET + wuss_std_height(lt->base.wuss, wuss_STD_FIELD);
+
+  idx = wuss_iconpool_lookup(lt->base.wuss, "gright");
+  bm  = (idx >= 0) ? wuss_iconpool_bitmap(lt->base.wuss, idx) : NULL;
+  if (bm == NULL)
+  {
+    w = h = box.y1 - box.y0;
+    wuss_icon_spec_action(arrow,
+                          (box_t) BOX_POS_SIZE(box.x1 - w, box.y0, w, h),
+                          ">", 0);
+  }
+  else
+  {
+    w = bm->size.w;
+    h = bm->size.h;
+    memset(arrow, 0, sizeof(*arrow));
+    arrow->bbox  = (box_t) BOX_POS_SIZE(box.x1 - w,
+                                        box.y0 + (box.y1 - box.y0 - h) / 2,
+                                        w, h);
+    arrow->type  = wuss_ICON_TYPE_BITMAP;
+    arrow->flags = wuss_ICON_FLAGS_INTERACTIVE;
+    arrow->u.bitmap.name         = "gright";
+    arrow->u.bitmap.pressed_name = "gright-p";
+  }
+  box.x1 -= w + wuss_STD_GAP;
 
   return box;
 }
@@ -1378,7 +1404,7 @@ static void lettering_preview_redraw(lettering_t        *lt,
     screen_for_bitmap(&bscr, &bm);
     bmfont_get_info(lt->font, NULL, &fh, &ascent, NULL);
 
-    text = lettering_sample_text(lt);
+    text = lt->custom;
     len  = (int) strlen(text);
     at   = 0;
     for (y = 0; at < len && y < bh; y += fh)
@@ -1431,7 +1457,7 @@ static result_t lettering_preview_click(lettering_t *lt, point_t p)
     return result_OK;
 
   line = (p.y - top) / s / fh;
-  text = lettering_sample_text(lt);
+  text = lt->custom;
   len  = (int) strlen(text);
   at   = 0;
   for (y = 0; at < len; y++)
@@ -1463,7 +1489,8 @@ static result_t lettering_preview_open(lettering_t *lt)
 {
   result_t         rc;
   wuss_place_t     place;
-  wuss_icon_spec_t spec;
+  wuss_icon_spec_t specs[2];
+  wuss_icon_t     *icons[2];
 
   if (lt->preview != NULL)
   {
@@ -1483,11 +1510,14 @@ static result_t lettering_preview_open(lettering_t *lt)
   if (rc != result_OK)
     return rc;
 
-  wuss_icon_spec_writable(&spec, lettering_field_box(lt), lt->custom,
-                          LT_CUSTOM_MAX, 0);
-  rc = wuss_icon_create(lt->preview, &spec, &lt->field);
+  wuss_icon_spec_writable(&specs[0], lettering_field_box(lt, &specs[1]),
+                          lt->custom, LT_CUSTOM_MAX, 0);
+  rc = wuss_icon_create_array(lt->preview, specs, 2, icons);
   if (rc != result_OK)
     return rc;
+
+  lt->field = icons[0];
+  lt->arrow = icons[1];
 
   return wuss_set_focus(lt->base.wuss, lt->preview);
 }
@@ -1636,8 +1666,6 @@ static void lettering_menus_build(lettering_t *lt)
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(lt->scale_menu, "Scale", lt->scale_items, LT_SCALES);
 
-  WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SAMPLE, "Sample",
-                      wuss_MENU_ITEM_NONE, &lt->sample_menu);
   WUSS_MENU_ITEM(lt->pv_items, LT_PV_MONO, "Monospace", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SCALE, "Scale", wuss_MENU_ITEM_NONE,
                       &lt->scale_menu);
@@ -1649,15 +1677,12 @@ static void lettering_menus_build(lettering_t *lt)
 /* tick the preview's options, in the menus and, if open, on screen */
 static void lettering_pv_ticks(lettering_t *lt)
 {
-  wuss_menu_tick_exclusive(&lt->sample_menu, lt->sample);
   wuss_menu_tick_exclusive(&lt->scale_menu, lt->scale - 1);
   wuss_menu_tick_item(&lt->pv_menu, LT_PV_MONO, lt->mono);
   wuss_menu_tick_item(&lt->pv_menu, LT_PV_INVERT, lt->invert);
   if (lt->base.menu_handle == NULL)
     return;
 
-  wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->sample_menu,
-                                lt->sample);
   wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->scale_menu,
                                 lt->scale - 1);
   wuss_menu_tick_item_live(lt->base.menu_handle, &lt->pv_menu, LT_PV_MONO,
@@ -1719,6 +1744,7 @@ static result_t lettering_face_select(lettering_t *lt, int index)
 static result_t lettering_menu_select(lettering_t        *lt,
                                       const wuss_event_t *event)
 {
+  result_t           rc;
   const wuss_menu_t *menu;
   int                index;
 
@@ -1743,15 +1769,34 @@ static result_t lettering_menu_select(lettering_t        *lt,
   }
 
   if (menu == &lt->sample_menu)
-    lt->sample = index;
+  {
+    if (lt->field == NULL)
+      return result_OK;
+
+    rc = wuss_icon_set_text(lt->preview, lt->field,
+                            lettering_sample_text(lt, index));
+    if (rc != result_OK)
+      return rc;
+
+    snprintf(lt->custom, sizeof(lt->custom), "%s",
+             wuss_icon_get_text(lt->field));
+  }
   else if (menu == &lt->scale_menu)
+  {
     lt->scale = index + 1;
+  }
   else if (menu == &lt->pv_menu && index == LT_PV_MONO)
+  {
     lt->mono = !lt->mono;
+  }
   else if (menu == &lt->pv_menu && index == LT_PV_INVERT)
+  {
     lt->invert = !lt->invert;
+  }
   else if (menu != &lt->pv_menu)
+  {
     return result_OK;
+  }
 
   bmfont_set_flags(lt->font, lt->mono ? bmfont_FLAG_MONOSPACE : 0);
   lettering_pv_ticks(lt);
@@ -1817,6 +1862,7 @@ static void lettering_close(lettering_t *lt, wuss_window_t *window)
       wuss_window_close(lt->preview);
     lt->preview = NULL;
     lt->field   = NULL;
+    lt->arrow   = NULL;
     return;
   }
 
@@ -1824,10 +1870,11 @@ static void lettering_close(lettering_t *lt, wuss_window_t *window)
   {
     lt->preview = NULL;
     lt->field   = NULL;
+    lt->arrow   = NULL;
     return;
   }
 
-  i = lettering_editor_of(lt, window);
+  i =lettering_editor_of(lt, window);
   if (i < 0)
     return;
 
@@ -1909,9 +1956,10 @@ static result_t lettering_handle(wuss_window_t      *window,
                                  const wuss_event_t *event,
                                  void               *task_data)
 {
-  lettering_t *lt;
-  box_t        box;
-  int          e;
+  lettering_t     *lt;
+  box_t            box;
+  wuss_icon_spec_t arrow;
+  int              e;
 
   lt = task_data;
   if (lt->font == NULL)
@@ -1941,13 +1989,20 @@ static result_t lettering_handle(wuss_window_t      *window,
     }
     else if (window != NULL && window == lt->preview && lt->field != NULL)
     {
-      box = lettering_field_box(lt);
+      box = lettering_field_box(lt, &arrow);
       wuss_icon_set_bbox(lt->preview, lt->field, &box);
+      wuss_icon_set_bbox(lt->preview, lt->arrow, &arrow.bbox);
       wuss_window_invalidate_visible(lt->preview);
     }
     return result_OK;
 
   case wuss_EVENT_ICON:
+    if (lt->arrow != NULL && event->data.icon.icon == lt->arrow &&
+        event->data.icon.action == wuss_MOUSE_UP &&
+        (event->data.icon.button &
+         (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
+      return lettering_open_menu(lt, &lt->sample_menu);
+
     /* an edit to the field's text, not a pointer over it */
     if (lt->field != NULL && event->data.icon.icon == lt->field &&
         event->data.icon.action == wuss_MOUSE_UP &&
@@ -1955,7 +2010,6 @@ static result_t lettering_handle(wuss_window_t      *window,
     {
       snprintf(lt->custom, sizeof(lt->custom), "%s",
                wuss_icon_get_text(lt->field));
-      lt->sample = LT_SAMPLE_CUSTOM;
       wuss_window_invalidate_visible(lt->preview);
     }
     return result_OK;
@@ -2007,6 +2061,7 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   lt->stroke_editor = -1;
   lt->scale         = 1;
   lt->next          = g.open;
+  snprintf(lt->custom, sizeof(lt->custom), "%s", lettering_lorem);
   g.open            = lt;
 
   rc = lettering_alloc_pending(lt);
