@@ -715,7 +715,12 @@ result_t wuss_nodeview_tidy(wuss_nodeview_t *nv)
     {
       i = column[j];
       t = (r == 0) ? y : MAX(wanted[i], y);
-      (void) nodegraph_set_pos(nv->graph, nodes[i], x, t);
+      /* inside the document, as a drag keeps it.
+       * ponytail: a graph too big for the document piles up at its edge;
+       * grow the document to fit if graphs get that big */
+      (void) nodegraph_set_pos(nv->graph, nodes[i],
+                               MIN(x, NODEVIEW_DOC_W - NODEVIEW_NODE_W),
+                               MIN(t, NODEVIEW_DOC_H - NODEVIEW_PITCH));
       box = nodeview_node_box(nv, nodes[i]);
       y   = box.y1 + NODEVIEW_TIDY_ROW;
     }
