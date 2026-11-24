@@ -1893,7 +1893,10 @@ static result_t lettering_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_ICON:
-    if (lt->field != NULL && event->data.icon.icon == lt->field)
+    /* an edit to the field's text, not a pointer over it */
+    if (lt->field != NULL && event->data.icon.icon == lt->field &&
+        event->data.icon.action == wuss_MOUSE_UP &&
+        event->data.icon.button == 0)
     {
       snprintf(lt->custom, sizeof(lt->custom), "%s",
                wuss_icon_get_text(lt->field));
