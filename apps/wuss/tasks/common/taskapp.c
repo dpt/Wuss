@@ -319,6 +319,13 @@ void taskapp_save_row(taskapp_instance_t    *instance,
   instance->save_row = row;
 }
 
+void taskapp_set_path(taskapp_instance_t *instance, const char *path)
+{
+  snprintf(instance->path, sizeof(instance->path), "%s", path);
+  if (instance->saveas != NULL)
+    wuss_saveas_set_leafname(instance->saveas, instance->path);
+}
+
 result_t taskapp_instance_create(wuss_t               *wuss,
                                  const taskapp_desc_t *desc,
                                  void                **out)

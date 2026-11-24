@@ -223,6 +223,10 @@ void taskapp_save_row(taskapp_instance_t    *instance,
                       int                    row,
                       wuss_menu_item_flags_t flags);
 
+/* The document is now the file at path. Save As gets the full path, so its
+ * Save button writes back over the file without a drag. */
+void taskapp_set_path(taskapp_instance_t *instance, const char *path);
+
 /* Open an instance of desc's app by calling fn(wuss, param, out), as create
  * would be called: the instance becomes a child task of the app's, so Quit
  * takes it too, and it takes the focus. For a "new instance" dialogue to

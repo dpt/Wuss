@@ -312,9 +312,7 @@ static void lettering_title(lettering_t *lt)
 
 static void lettering_set_path(lettering_t *lt, const char *path)
 {
-  snprintf(lt->base.path, sizeof(lt->base.path), "%s", path);
-  if (lt->base.saveas != NULL)
-    wuss_saveas_set_leafname(lt->base.saveas, path_leaf(lt->base.path));
+  taskapp_set_path(&lt->base, path);
 }
 
 /* the face open at path, or NULL */

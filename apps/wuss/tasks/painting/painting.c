@@ -98,8 +98,7 @@ static void painting_title(painting_task_t *pt)
 /* the document is now the file at path */
 static void painting_set_path(painting_task_t *pt, const char *path)
 {
-  snprintf(pt->base.path, sizeof(pt->base.path), "%s", path);
-  wuss_saveas_set_leafname(pt->base.saveas, path_leaf(pt->base.path));
+  taskapp_set_path(&pt->base, path);
 }
 
 /* wuss_saveas_save_fn_t: opaque is the painting_task_t */

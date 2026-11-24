@@ -1472,8 +1472,7 @@ static result_t texturing_saveas_save(const char *path, void *opaque)
   if (rc != result_OK)
     return rc;
 
-  snprintf(task->base.path, sizeof(task->base.path), "%s", path);
-  wuss_saveas_set_leafname(task->base.saveas, path_leaf(task->base.path));
+  taskapp_set_path(&task->base, path);
   task->modified = false;
   texturing_title(task);
 
