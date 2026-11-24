@@ -310,6 +310,9 @@ struct wuss
   input;
 #ifdef WUSS_FURNITURE
   int                         titlebar_height;
+  /* The config's own titlebar height, or 0 for auto. Restored when
+   * toolsprites, which fix the height, are removed. */
+  int                         titlebar_height_config;
   /* Owned; furniture drawn from sprites, or NULL for flat colours. Sets the
    * titlebar height and the button layout (see wuss__button_inset). */
   wuss_toolsprites_t         *toolsprites;

@@ -185,9 +185,13 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
   w->furniture_colours = pal;
 
   /* toolsprites fix the height */
-  if (config != NULL && config->titlebar_height > 0 && w->toolsprites == NULL)
+  if (config == NULL)
+    w->titlebar_height_config = 0;
+  else if (config->titlebar_height > 0)
+    w->titlebar_height_config = config->titlebar_height;
+  if (w->titlebar_height_config > 0 && w->toolsprites == NULL)
   {
-    w->titlebar_height = config->titlebar_height;
+    w->titlebar_height = w->titlebar_height_config;
   }
   else
   {

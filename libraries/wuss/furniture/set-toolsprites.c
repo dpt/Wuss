@@ -27,8 +27,12 @@ result_t wuss_set_toolsprites(wuss_t *wuss, const char *filename)
   old_sprites = wuss->toolsprites;
   old_height  = wuss->titlebar_height;
 
-  wuss->toolsprites     = sprites;
-  wuss->titlebar_height = wuss__titlebar_height_auto(wuss);
+  wuss->toolsprites = sprites;
+  /* without sprites, back to the config's height if it set one */
+  if (sprites == NULL && wuss->titlebar_height_config > 0)
+    wuss->titlebar_height = wuss->titlebar_height_config;
+  else
+    wuss->titlebar_height = wuss__titlebar_height_auto(wuss);
   wuss__regrow_all(wuss, old_height, old_sprites);
 
   wuss_toolsprites_destroy(old_sprites);
