@@ -12,6 +12,14 @@
 #include "impl.h"
 
 #if defined(WUSS_FURNITURE) || defined(WUSS_ICONS)
+/* The default chrome colours, without a config: the titlebar fill and the
+ * text on it. The furniture and bevel defaults both derive from these. */
+#define DEFAULT_BG 0
+static wuss_colour_t default_fg(const wuss_t *w)
+{
+  return (w->npalette > 1) ? 1 : 0;
+}
+
 /* Resolve the bevel, button and accent colours from config (NULL: defaults),
  * range-check them and the backdrop against the palette, then store them.
  * Shared by the furniture and icons-only paths. Nothing is stored on
@@ -39,13 +47,13 @@ static result_t apply_bevel(wuss_t *w, const wuss_config_t *config)
   }
   else
   {
-    blight     = 0;
-    bdark      = 0;
-    bdivider   = 0;
-    btnbg      = 0;
-    btnfg      = (w->npalette > 1) ? 1 : 0;
-    btnpressed = 0;
-    accent     = 0; /* default action button: the titlebar fill */
+    blight     = DEFAULT_BG;
+    bdark      = DEFAULT_BG;
+    bdivider   = DEFAULT_BG;
+    btnbg      = DEFAULT_BG;
+    btnfg      = default_fg(w);
+    btnpressed = DEFAULT_BG;
+    accent     = DEFAULT_BG; /* default action button: the titlebar fill */
   }
 
   if (blight      >= w->npalette ||
@@ -147,8 +155,8 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
   }
   else
   {
-    bg = 0;
-    fg = (w->npalette > 1) ? 1 : 0;
+    bg = DEFAULT_BG;
+    fg = default_fg(w);
 
     pal.title.bg        = bg;
     pal.title.fg        = fg;
