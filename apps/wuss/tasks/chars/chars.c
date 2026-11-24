@@ -716,9 +716,9 @@ static void chars_quit(chars_task_t *task)
   wuss_gridview_destroy(task->gv);
 }
 
-/* the lines on the top and left edges of every cell, drawn as one rule per
- * row and column across the whole grid rather than two per cell. Only those
- * the redraw clip reaches are drawn. */
+/* the lines round every cell, drawn as one rule per row and column edge
+ * across the whole grid rather than four per cell. Only those the redraw
+ * clip reaches are drawn. */
 static void chars_draw_grid(const chars_task_t *cc,
                             const wuss_event_t *event)
 {
@@ -735,15 +735,15 @@ static void chars_draw_grid(const chars_task_t *cc,
   y      = cell.y0 + event->data.redraw.bounds->y0 - event->data.redraw.scroll.y;
 
   first = MAX((scr->clip.x0 - x) / cell_w, 0);
-  last  = MIN((scr->clip.x1 - x) / cell_w, cc->cols - 1);
+  last  = MIN((scr->clip.x1 - x) / cell_w, cc->cols);
   for (i = first; i <= last; i++)
-    screen_fill_rect(scr, x + i * cell_w, y, SIZE2D(1, cell_h * cc->rows),
+    screen_fill_rect(scr, x + i * cell_w, y, SIZE2D(1, cell_h * cc->rows + 1),
                      cc->mg);
 
   first = MAX((scr->clip.y0 - y) / cell_h, 0);
-  last  = MIN((scr->clip.y1 - y) / cell_h, cc->rows - 1);
+  last  = MIN((scr->clip.y1 - y) / cell_h, cc->rows);
   for (i = first; i <= last; i++)
-    screen_fill_rect(scr, x, y + i * cell_h, SIZE2D(cell_w * cc->cols, 1),
+    screen_fill_rect(scr, x, y + i * cell_h, SIZE2D(cell_w * cc->cols + 1, 1),
                      cc->mg);
 }
 

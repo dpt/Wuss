@@ -854,10 +854,10 @@ static void lettering_draw_cell(wuss_gridview_t    *gv,
         screen_fill_rect(scr, x0 + x * gs, y0 + y * gs, SIZE2D(gs, gs), ink);
 }
 
-/* the lines on the top and left edges of every cell, drawn as one rule per
- * row and column across the whole grid, as Chars does. The last row can be
- * short, so the rules stop at its last cell. Only those the redraw clip
- * reaches are drawn. */
+/* the lines round every cell, drawn as one rule per row and column edge
+ * across the whole grid, as Chars does. The last row can be short, so the
+ * rules stop at its last cell. Only those the redraw clip reaches are
+ * drawn. */
 static void lettering_draw_grid(const lettering_t  *lt,
                                 const wuss_event_t *event)
 {
@@ -885,17 +885,23 @@ static void lettering_draw_grid(const lettering_t  *lt,
   y      = cell.y0 + event->data.redraw.bounds->y0 - event->data.redraw.scroll.y;
   mg     = colour_rgb(0xBB, 0xBB, 0xBB);
 
+  /* column edge i borders cells i - 1 and i, so it reaches the short row
+   * when either of them is in it */
   first = MAX((scr->clip.x0 - x) / cell_w, 0);
-  last  = MIN((scr->clip.x1 - x) / cell_w, MIN(cols, lt->count) - 1);
+  last  = MIN((scr->clip.x1 - x) / cell_w, MIN(cols, lt->count));
   for (i = first; i <= last; i++)
     screen_fill_rect(scr, x + i * cell_w, y,
-                     SIZE2D(1, (full + (i < rem)) * cell_h), mg);
+                     SIZE2D(1, (full + (rem > 0 && i <= rem)) * cell_h + 1),
+                     mg);
 
+  /* row edge i borders rows i - 1 and i, so it is full width when either of
+   * them is full */
   first = MAX((scr->clip.y0 - y) / cell_h, 0);
-  last  = MIN((scr->clip.y1 - y) / cell_h, rows - 1);
+  last  = MIN((scr->clip.y1 - y) / cell_h, rows);
   for (i = first; i <= last; i++)
     screen_fill_rect(scr, x, y + i * cell_h,
-                     SIZE2D((i < full ? cols : rem) * cell_w, 1), mg);
+                     SIZE2D((full > 0 && i <= full ? cols : rem) * cell_w + 1,
+                            1), mg);
 }
 
 static result_t lettering_editor_open(lettering_t *lt, int gid);
