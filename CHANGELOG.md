@@ -8,6 +8,101 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Shaped pointers: an I-beam over a writable icon, an arrow-menu pointer
+  over a pop-up arrow and a grab hand while panning.
+  `wuss_get_pointer_shape` reports the shape. The art comes in five sizes,
+  picked by a new Pointer size setting in Configuring's Mousing section. The
+  SDL front end shows it as a colour cursor scaled to the window zoom, with
+  the system cursors as a fallback. RISC OS keeps its own pointer.
+- Unsaved documents: icon bar apps gain a modified hook. Closing a modified
+  document asks with a Discard/Cancel/Save dialogue, and Save writes over
+  the document's file (or opens Save As if it has none). An app with
+  modified documents asks before it quits. Painting and Texturing show an
+  asterisk in the title and supply the hook.
+- Desktop shutdown: quitting Wuss follows the RISC OS protocol. The launcher
+  broadcasts `wuss_MESSAGE_PRE_QUIT`. An app with unsaved documents
+  acknowledges it, which stops the shutdown, and asks its user. Discard
+  sends `wuss_MESSAGE_SHUTDOWN` to start it again. A script still quits
+  outright.
+- Toolsprites: `wuss_set_toolsprites` draws the window furniture from a
+  sprite sheet (icons with pressed variants, title bar and scroll bars).
+  The sprites set the title bar height, and windows keep their content
+  size. Themes gain a `toolsprites` key, and the RISC-OS theme uses
+  `resources/wuss/toolsprites.png`.
+- `wuss_zoombox_arm` grows a trail of outlines from a start box to the next
+  visible window or icon bar icon created. Apps arms it from the launched
+  item's cell.
+- Colour ramp editor (`wuss_colourramp_*`): edits colour stops on a strip.
+  Click to add a stop, drag to move it, ADJUST to delete it and
+  double-click to pick its colour. A Blend pop-up picks RGB, Linear RGB,
+  HSV, HSL or OKLab. Also adds `wuss_colourpicker_close`.
+- `wuss_nodeview_set_describe` lists a node's settings in its body, which
+  grows to fit. `wuss_nodeview_tidy` lays a graph out in columns, data
+  flowing left to right.
+- `wuss_slider_row_value_width` sizes a slider row's value echo from the
+  font's widest digit. Every slider row in the wuss app uses it.
+- `wuss_stringset_delete` removes a string set from a window that stays
+  open.
+- Painting: gradient shapes (Linear, Radial, Conic, Square), a Reflected
+  option, multi-colour ramps edited in the colour ramp editor and a tone
+  curve edited in the tone editor. ADJUST reverses the colours.
+- Painting: per-channel editing from a Channels submenu. Drawing changes
+  only the ticked channels.
+- Painting: an Ellipse select tool (Q).
+- Painting: the Move tool keeps moved pixels lifted, so later drags and
+  nudges continue the same lift as one undo step. Return commits them and
+  Escape puts them back.
+- Painting: Palette > Load palette lists the bundled `.hex` palettes, a
+  submenu per number of colours. The nozzle is picked from a string set.
+- Texturing: a Maths node (add, subtract, multiply, screen, difference, min
+  and max) and a Ramp node that builds its palette in the colour ramp
+  editor. The graph shows each node's settings, and Graph > Tidy lays it
+  out. Dialogue rows that carry strings show a string set.
+- Effecting: a histogram view (`histview`) of luma, red, green and blue,
+  with a Cumulative option that adds quartile lines. It stays current as
+  the stack changes.
+- Effect stack: a pane under the list holds Add, Edit and Delete buttons,
+  the Level slider and Reset and (for Effecting) Apply. Escape resets the
+  stack and Return applies it.
+- Dithering: Compare shows the original left of the pointer and the dither
+  right of it.
+- Chars: a click on a glyph opens a zoomed view of it with a pixel grid and
+  the baseline.
+- Apps: double-clicking a running app brings it forward, as SELECT on its
+  icon does. Shift-double-click opens another instance.
+- A GIF file icon.
+
+### Changed
+
+- The effect stack's pane, Reset and keys replace its menu rows and Level
+  dialogue. Effecting's menu loses its stack rows, and Texturing's list
+  window loses its Effects menu.
+- Duckling's ducklings are redrawn from new art.
+- Configuring's section icons move to
+  `resources/wuss-tasks/configuring/iconpool`, and the `effect_*` icons
+  move to `resources/wuss-tasks/effecting/iconpool`. Texturing loads
+  Effecting's pool for its Effects nodes.
+- Texturing's noise comes from DPTLib's `rng_noise2d`. Its output is
+  unchanged.
+- Display has a new icon.
+- Wuss tracks DPTLib's `develop` branch, for `effects_histogram`,
+  `colour_ramp`, `colourspace_mix` and the gradient ramp fills.
+
+### Fixed
+
+- A label whose text overhangs its box redraws the overhang.
+- Attached toolbars can grow past the space below them, so Painting's
+  layers bar near the foot of the screen keeps its full height.
+- The node view repaints only what changes while dragging, which stops the
+  flicker on RISC OS. Ports that a redraw only half covers are drawn whole,
+  and a replaced link is wiped.
+- A moved pane repaints its parent's divider.
+- A toolsprites scroll bar sausage leaves no trace on the well's outline.
+- Closing a document with ADJUST finds its directory with `path_parent`, so
+  it works on RISC OS.
+
 ## [0.26.0] - 2026-11-19
 
 ### Added
