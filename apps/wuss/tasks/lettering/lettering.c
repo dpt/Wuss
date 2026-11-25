@@ -166,6 +166,7 @@ typedef struct lettering
   int                 w, h;      /* the cell */
   int                 count;     /* glyphs */
   wuss_gridview_t    *gv;
+  int                 drag_gid;  /* the glyph dragged in the grid, or -1 */
   wuss_info_t        *info;      /* the face's statistics, from the menu */
   int                 grid_scale; /* 1..LT_SCALES */
   int                 label_w, label_h;
@@ -932,6 +933,68 @@ static void lettering_activate(wuss_gridview_t *gv,
   NOT_USED(button);
 
   (void) lettering_editor_open(opaque, index);
+}
+
+/* wuss_gridview_drag_fn_t: any glyph can be dragged, as the cell's ants */
+static int lettering_drag(wuss_gridview_t *gv, int index, void *opaque)
+{
+  lettering_t *lt;
+
+  NOT_USED(gv);
+
+  lt           = opaque;
+  lt->drag_gid = index;
+
+  return 1;
+}
+
+/* the drag ended: a drop on another cell of the grid moves the glyph there
+ * (SELECT) or copies it (ADJUST), ink and advance, as one undo step. A move
+ * leaves the source's advance, as Clear does */
+static void lettering_drop(lettering_t *lt, const wuss_event_t *event)
+{
+  int           from;
+  box_t         content;
+  point_t       scroll;
+  point_t       point;
+  int           to;
+  int           slot;
+  unsigned char ink;
+  int           x, y;
+
+  from         = lt->drag_gid;
+  lt->drag_gid = -1;
+  if (from < 0 || event->data.drag_end.cancelled ||
+      event->data.drag_end.drop != lt->base.window)
+    return;
+
+  wuss_window_get_content_bounds(lt->base.window, &content);
+  wuss_window_get_scroll(lt->base.window, &scroll);
+  point = event->data.drag_end.point;
+  point = POINT(point.x - content.x0 + scroll.x,
+                point.y - content.y0 + scroll.y);
+  to    = wuss_gridview_hit_test(lt->gv, point);
+  if (to < 0 || to == from)
+    return;
+
+  lettering_end_stroke(lt);
+  lettering_begin(lt);
+  slot = lettering_touch(lt, from);
+  (void) lettering_touch(lt, to);
+  bmfont_set_advance(lt->font, to, lt->pend_adv[slot]);
+  for (y = 0; y < lt->h; y++)
+    for (x = 0; x < lt->w; x++)
+    {
+      ink = lt->pend_ink[(size_t) slot * lettering_cell(lt) + y * lt->w + x];
+      bmfont_set_ink(lt->font, to, x, y, ink);
+      if ((event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0)
+        bmfont_set_ink(lt->font, from, x, y, 0);
+    }
+  lettering_commit(lt, 0);
+
+  wuss_gridview_clear_selection(lt->gv);
+  wuss_gridview_select(lt->gv, to);
+  lettering_refresh(lt);
 }
 
 /* redraw the glyph's cell in the grid */
@@ -2217,6 +2280,10 @@ static result_t lettering_handle(wuss_window_t      *window,
     (void) wuss_gridview_handle_event(lt->gv, event);
     return result_OK;
 
+  case wuss_EVENT_DRAG_END:
+    lettering_drop(lt, event);
+    return result_OK;
+
   case wuss_EVENT_REDRAW:
     if (window == lt->base.window)
     {
@@ -2256,6 +2323,7 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   lt->count         = bmfont_get_count(font);
   lt->target        = -1;
   lt->stroke_editor = -1;
+  lt->drag_gid      = -1;
   lt->scale         = 1;
   lt->next          = g.open;
   snprintf(lt->custom, sizeof(lt->custom), "%s", lettering_lorem);
@@ -2290,6 +2358,7 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
 
   wuss_gridview_set_layout(lt->gv, 32, 1, wuss_STD_INSET);
   wuss_gridview_set_draw(lt->gv, lettering_draw_cell, 1);
+  wuss_gridview_set_drag(lt->gv, lettering_drag);
   wuss_gridview_set_background(lt->gv, colour_rgb(0xFF, 0xFF, 0xFF));
   wuss_gridview_set_cell_size(lt->gv, cell);
   (void) wuss_window_resize(lt->base.window,
