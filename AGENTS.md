@@ -119,6 +119,7 @@ Painting task: run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --scri
 - Before you commit any `.c`/`.h` changes, run these tools on the same files, together with `wrap_protos.py` and `wrap_doxygen.py`:
   - `python3 tools/fmt/realign_decls.py <file>` (aligns declaration blocks).
   - `python3 tools/fmt/balance_braces.py <file>` (if one branch of an `if`/`else` chain has braces, it braces all branches).
+- Each `tools/fmt` script takes several paths as separate arguments: `python3 tools/fmt/realign_decls.py a.c b.h`. Check that each one exits 0. A traceback means the formatting did not run.
 
 ## Reuse DPTLib
 
