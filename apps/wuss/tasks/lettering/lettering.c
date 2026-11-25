@@ -377,6 +377,9 @@ static void lettering_refresh(lettering_t *lt)
 {
   int i;
 
+  free(lt->charset); /* an advance or new row can change the codepoints */
+  lt->charset = NULL;
+
   lettering_title(lt);
   if (lt->base.window != NULL)
     wuss_window_invalidate_visible(lt->base.window);
@@ -801,8 +804,6 @@ static result_t lettering_add_row(lettering_t *lt)
 
   lt->count     = bmfont_get_count(lt->font);
   lt->untracked = 1;
-  free(lt->charset); /* the new glyphs have new codepoints */
-  lt->charset = NULL;
 
   rc = lettering_alloc_pending(lt);
   if (rc != result_OK)
