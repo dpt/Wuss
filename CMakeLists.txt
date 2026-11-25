@@ -728,6 +728,17 @@ if(BUILD_APPS)
         target_link_libraries(TheGreatEscape PUBLIC Threads::Threads)
         target_link_libraries(wuss TheGreatEscape)
         target_compile_definitions(wuss PRIVATE WUSS_GREATESCAPE)
+
+        # Count the ports' blocks too. Safe: each port frees only the blocks
+        # it allocates. INTERFACE DPTLib puts DPTLib, which holds the counting
+        # allocator, after the port on the link line.
+        if(DPTLIB_ALLOC_COUNT)
+            foreach(port ZXSpectrum chasehq TheGreatEscape)
+                target_compile_options(${port} PRIVATE
+                    "SHELL:-include ${dptlib_SOURCE_DIR}/include/utils/alloc-redirect.h")
+                target_link_libraries(${port} INTERFACE DPTLib)
+            endforeach()
+        endif()
     endif()
 
     install(TARGETS wuss RUNTIME
