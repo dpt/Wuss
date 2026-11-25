@@ -1,7 +1,7 @@
 /* toolsprites.c -- window furniture sprites cut from a sheet */
 
 #include <assert.h>
-#include <stdlib.h>
+#include <string.h>
 
 #include "base/result.h"
 #include "base/utils.h"
@@ -9,6 +9,7 @@
 #include "framebuf/pixelfmt.h"
 #include "geom/box.h"
 #include "geom/orient.h"
+#include "utils/alloc.h"
 
 #include "wuss/toolsprites.h"
 
@@ -20,7 +21,8 @@
 
 struct wuss_toolsprites
 {
-  bitmap_t sprites[wuss_TOOLSPRITE__COUNT];
+  const alloc_t *alloc;
+  bitmap_t       sprites[wuss_TOOLSPRITE__COUNT];
 };
 
 /* the sprites in each strip, from the top of the sheet */
@@ -158,7 +160,8 @@ static int split(const bitmap_t *bm,
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_toolsprites_load(const char          *filename,
+result_t wuss_toolsprites_load(const alloc_t       *alloc,
+                               const char          *filename,
                                wuss_toolsprites_t **sprites)
 {
   result_t            rc;
@@ -177,7 +180,10 @@ result_t wuss_toolsprites_load(const char          *filename,
 
   *sprites = NULL;
 
-  rc = bitmap_load_png_deep(NULL, &sheet, filename, pixelfmt_rgba8888);
+  if (alloc == NULL)
+    alloc = &alloc_default;
+
+  rc = bitmap_load_png_deep(alloc, &sheet, filename, pixelfmt_rgba8888);
   if (rc != result_OK)
     return rc;
 
@@ -189,12 +195,14 @@ result_t wuss_toolsprites_load(const char          *filename,
     goto Failure;
   }
 
-  ts = calloc(1, sizeof(*ts));
+  ts = alloc->malloc(sizeof(*ts));
   if (ts == NULL)
   {
     rc = result_OOM;
     goto Failure;
   }
+  memset(ts, 0, sizeof(*ts));
+  ts->alloc = alloc;
 
   whole.x0 = 0;
   whole.y0 = 0;
@@ -228,7 +236,7 @@ result_t wuss_toolsprites_load(const char          *filename,
         goto Failure;
       }
 
-      rc = bitmap_extract(NULL, &sheet, &pieces[i], &cut);
+      rc = bitmap_extract(alloc, &sheet, &pieces[i], &cut);
       if (rc != result_OK)
         goto Failure;
 
@@ -239,17 +247,17 @@ result_t wuss_toolsprites_load(const char          *filename,
       }
 
       /* turn it back upright */
-      rc = bitmap_orient(NULL, &cut, orient_ROTATE_CCW,
+      rc = bitmap_orient(alloc, &cut, orient_ROTATE_CCW,
                          &ts->sprites[sheet_order[k]]);
-      free(cut.base);
-      free(cut.palette);
+      alloc->free(cut.base);
+      alloc->free(cut.palette);
       if (rc != result_OK)
         goto Failure;
     }
   }
 
-  free(sheet.base);
-  free(sheet.palette);
+  alloc->free(sheet.base);
+  alloc->free(sheet.palette);
 
   *sprites = ts;
 
@@ -257,8 +265,8 @@ result_t wuss_toolsprites_load(const char          *filename,
 
 
 Failure:
-  free(sheet.base);
-  free(sheet.palette);
+  alloc->free(sheet.base);
+  alloc->free(sheet.palette);
   wuss_toolsprites_destroy(ts);
 
   return rc;
@@ -273,11 +281,11 @@ void wuss_toolsprites_destroy(wuss_toolsprites_t *sprites)
 
   for (i = 0; i < wuss_TOOLSPRITE__COUNT; i++)
   {
-    free(sprites->sprites[i].base);
-    free(sprites->sprites[i].palette);
+    sprites->alloc->free(sprites->sprites[i].base);
+    sprites->alloc->free(sprites->sprites[i].palette);
   }
 
-  free(sprites);
+  sprites->alloc->free(sprites);
 }
 
 const bitmap_t *wuss_toolsprites_get(const wuss_toolsprites_t *sprites,

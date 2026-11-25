@@ -100,6 +100,9 @@ typedef struct wuss_toolsprites wuss_toolsprites_t;
 /**
  * Load a toolsprites sheet from a PNG file.
  *
+ * \param[in]  alloc    Allocator hooks for the sprites, or NULL for
+ *                      alloc_default. The sprites keep the pointer, so it
+ *                      must outlive them.
  * \param[in]  filename Filename of the PNG to load.
  * \param[out] sprites  Receives the new sprites.
  * \return \ref result_OK on success, \ref result_INCOMPATIBLE if the image
@@ -107,7 +110,8 @@ typedef struct wuss_toolsprites wuss_toolsprites_t;
  *         of sprites, \ref result_OOM if out of memory, or the result of
  *         loading the PNG.
  */
-result_t wuss_toolsprites_load(const char          *filename,
+result_t wuss_toolsprites_load(const alloc_t       *alloc,
+                               const char          *filename,
                                wuss_toolsprites_t **sprites);
 
 /**

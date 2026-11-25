@@ -19,7 +19,7 @@ result_t wuss_set_toolsprites(wuss_t *wuss, const char *filename)
   sprites = NULL;
   if (filename != NULL)
   {
-    rc = wuss_toolsprites_load(filename, &sprites);
+    rc = wuss_toolsprites_load(&wuss->alloc, filename, &sprites);
     if (rc != result_OK)
       return rc;
   }

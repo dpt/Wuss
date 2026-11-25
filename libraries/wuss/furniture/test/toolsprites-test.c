@@ -81,12 +81,14 @@ result_t wuss_toolsprites_test(const char *resources)
   fixture.pixels = NULL;
 
   printf("test: wuss_toolsprites_load rejects NULL arguments\n");
-  if (wuss_toolsprites_load(NULL, &ts) != result_NULL_ARG || ts != NULL)
+  if (wuss_toolsprites_load(NULL, NULL, &ts) != result_NULL_ARG ||
+      ts != NULL)
     goto Failure;
   wuss_toolsprites_destroy(NULL); /* safe */
 
   printf("test: wuss_toolsprites_load cuts the sheet into its sprites\n");
-  rc = wuss_toolsprites_load(pathf("%s/resources/wuss/toolsprites.png",
+  rc = wuss_toolsprites_load(NULL,
+                             pathf("%s/resources/wuss/toolsprites.png",
                                    resources), &ts);
   if (rc != result_OK)
     goto Failure;

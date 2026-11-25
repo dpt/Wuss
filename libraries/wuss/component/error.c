@@ -422,7 +422,7 @@ static result_t error_task_handle(wuss_window_t      *window,
     /* the wuss instance is going: reports still waiting are not answered */
     for (i = 0; i < g.used; i++)
       error_report_free(&g.queue[i]);
-    free(g.queue);
+    g.alloc.free(g.queue);
     wuss_dialogue_destroy(g.dialogue);
     memset(&g, 0, sizeof(g));
     return result_OK;
@@ -499,8 +499,8 @@ result_t wuss_error_report(wuss_t                 *wuss,
       (app_icon != NULL && report.app_icon == NULL))
     goto failure;
 
-  if (array_grow((void **) &g.queue, sizeof(*g.queue), g.used, &g.allocated,
-                 1, 4))
+  if (array_grow_alloc(&g.alloc, (void **) &g.queue, sizeof(*g.queue),
+                       g.used, &g.allocated, 1, 4))
     goto failure;
 
   g.queue[g.used++] = report;
