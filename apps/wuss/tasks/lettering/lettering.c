@@ -1418,49 +1418,6 @@ static const char *lettering_sample_text(lettering_t *lt, int sample)
   }
 }
 
-/* the line of text from *at that fits width: its length in bytes. Breaks at
- * a space if it can, else between characters, and always takes at least one
- * character. Moves *at past the line and the space or newline that ends it */
-static int lettering_wrap(bmfont_t   *font,
-                          const char *text,
-                          int         len,
-                          int        *at,
-                          int         width)
-{
-  int            start;
-  const char    *nl;
-  int            end;
-  int            split;
-  bmfont_width_t actual;
-  int            n;
-  unsigned long  cp;
-
-  start = *at;
-  nl    = memchr(text + start, '\n', (size_t) (len - start));
-  end   = nl != NULL ? (int) (nl - text) : len;
-
-  split = 0;
-  (void) bmfont_measure(font, text + start, end - start, NULL, width, &split,
-                        &actual);
-  if (split >= end - start)
-  {
-    *at = end < len ? end + 1 : len;
-    return end - start;
-  }
-
-  n = split;
-  while (n > 0 && text[start + n] != ' ')
-    n--;
-  if (n == 0)
-    n = split > 0 ? split : utf8_decode(text + start, end - start, &cp);
-
-  *at = start + n;
-  if (*at < len && text[*at] == ' ')
-    (*at)++;
-
-  return n;
-}
-
 /* where the sample text starts, below the text field */
 static int lettering_preview_top(const lettering_t *lt)
 {
@@ -1563,7 +1520,7 @@ static void lettering_preview_redraw(lettering_t        *lt,
     for (y = 0; at < len && y < bh; y += fh)
     {
       start = at;
-      n     = lettering_wrap(lt->font, text, len, &at, bw);
+      n     = bmfont_wrap(lt->font, text, len, &at, bw);
       pos   = POINT(0, y + ascent);
       if (n > 0)
         (void) bmfont_draw(lt->font, &bscr, text + start, n, fg, bg, NULL,
@@ -1616,7 +1573,7 @@ static result_t lettering_preview_click(lettering_t *lt, point_t p)
   for (y = 0; at < len; y++)
   {
     start = at;
-    n     = lettering_wrap(lt->font, text, len, &at, bw);
+    n     = bmfont_wrap(lt->font, text, len, &at, bw);
     if (y < line)
       continue;
 
