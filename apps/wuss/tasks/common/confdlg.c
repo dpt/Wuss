@@ -428,6 +428,9 @@ result_t confdlg_event(confdlg_t          *conf,
   result_t rc;
   int      row;
 
+  if (conf->dialogue == NULL)
+    return result_OK; /* gone with the document's window */
+
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
@@ -465,6 +468,17 @@ result_t confdlg_event(confdlg_t          *conf,
                                      event->data.pre_show.index);
 
   case wuss_EVENT_CLOSE:
+    /* the document is going, so its dialogue goes too. Left open, the
+     * dialogue's window would keep the instance's task, and so the
+     * instance, alive. */
+    if (window != NULL && window == conf->instance->window)
+    {
+      confdlg_destroy_sets(conf);
+      wuss_dialogue_destroy(conf->dialogue);
+      conf->dialogue = NULL;
+      return result_OK;
+    }
+
     wuss_dialogue_handle_close(conf->dialogue, window);
     return result_OK;
 
