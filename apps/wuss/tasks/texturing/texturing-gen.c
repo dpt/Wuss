@@ -799,13 +799,13 @@ result_t texturing_picture_load(texturing_node_t *n, const char *path)
   const pixelfmt_rgba8888_t *row;
   int                        x, y;
 
-  rc = bitmap_load_deep(&source, path, pixelfmt_rgba8888);
+  rc = bitmap_load_deep(NULL, &source, path, pixelfmt_rgba8888);
   if (rc != result_OK)
     return rc;
 
   /* ponytail: stretched to the square tile, not cropped; the edges still
    * meet only if the picture already tiles */
-  rc = bitmap_resize(&source, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
+  rc = bitmap_resize(NULL, &source, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                      bitmap_resample_LANCZOS3, 0, &sized);
   free(source.base);
   if (rc != result_OK)
@@ -819,7 +819,7 @@ result_t texturing_picture_load(texturing_node_t *n, const char *path)
       n->out.image[y * TEXTURING_SIZE + x] =
         row[x] | (pixelfmt_rgba8888_t) PIXELFMT_MAKE_RGBA8888(0, 0, 0, 255);
   }
-  bitmap_destroy(sized);
+  bitmap_destroy(NULL, sized);
 
   n->params[0] = 1;
   return result_OK;

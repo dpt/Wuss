@@ -75,7 +75,7 @@ static result_t effecting_saveas_save(const char *path, void *opaque)
   if (ec->stack.result.base == NULL)
     return result_BAD_ARG; /* nothing loaded yet; nothing to save */
 
-  return bitmap_save_png(&ec->stack.result, path);
+  return bitmap_save_png(NULL, &ec->stack.result, path);
 }
 
 /* Seed Save As with "<image>-effects.png". */
@@ -197,7 +197,7 @@ static result_t effecting_saveas_bitmap(bitmap_t **out, void *opaque)
   if (ec->stack.result.base == NULL)
     return result_BAD_ARG;
 
-  return bitmap_convert(&ec->stack.result, pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, &ec->stack.result, pixelfmt_rgba8888, out);
 }
 
 /* ----------------------------------------------------------------------- */

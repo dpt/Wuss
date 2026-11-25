@@ -151,7 +151,8 @@ result_t colourpicker_test(const char *resources)
   blue        = colour_rgb(0x12, 0x34, 0x56);
 
   forget_test_tasks();
-  rc = bmfont_create(pathf("%s/resources/bmfonts/Tiny/Regular.png",
+  rc = bmfont_create(NULL,
+                     pathf("%s/resources/bmfonts/Tiny/Regular.png",
                            resources), &font);
   if (rc != result_OK)
     goto Failure;
@@ -162,7 +163,7 @@ result_t colourpicker_test(const char *resources)
     rc = result_OOM;
     goto Failure;
   }
-  rc = bitmap_init(&bm, SIZE2D(CP_TEST_W, CP_TEST_H), pixelfmt_bgrx8888,
+  rc = bitmap_init(NULL, &bm, SIZE2D(CP_TEST_W, CP_TEST_H), pixelfmt_bgrx8888,
                    CP_TEST_W * 4, NULL, pixels);
   if (rc != result_OK)
     goto Failure;

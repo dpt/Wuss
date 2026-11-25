@@ -510,7 +510,7 @@ result_t wuss_furniture_test(const char *resources)
     font   = NULL;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
       goto TitleFail;
 
@@ -520,7 +520,7 @@ result_t wuss_furniture_test(const char *resources)
       rc = result_OOM;
       goto TitleFail;
     }
-    rc = bitmap_init(&bm, SIZE2D(200, 200), pixelfmt_bgrx8888, 200 * 4,
+    rc = bitmap_init(NULL, &bm, SIZE2D(200, 200), pixelfmt_bgrx8888, 200 * 4,
                      NULL, pixels);
     if (rc != result_OK)
       goto TitleFail;

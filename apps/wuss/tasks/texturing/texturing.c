@@ -486,7 +486,7 @@ static result_t texturing_effect(void                      *client,
   bitmap_t             src;
 
   fx = client;
-  rc = bitmap_init(&src, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
+  rc = bitmap_init(NULL, &src, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL, (void *) in);
   if (rc == result_OK)
     rc = effectstack_run(&fx->stack, &src, fx->rechain);
@@ -1468,7 +1468,7 @@ static result_t texturing_saveas_save(const char *path, void *opaque)
 
   task = opaque;
 
-  rc = bitmap_save_png(&task->bm, path);
+  rc = bitmap_save_png(NULL, &task->bm, path);
   if (rc != result_OK)
     return rc;
 
@@ -1492,7 +1492,7 @@ static result_t texturing_saveas_bitmap(bitmap_t **out, void *opaque)
 
   task = opaque;
 
-  return bitmap_convert(&task->bm, pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, &task->bm, pixelfmt_rgba8888, out);
 }
 
 static result_t texturing_init(texturing_task_t *task)
@@ -1510,7 +1510,7 @@ static result_t texturing_init(texturing_task_t *task)
   task->colours    = nodegraph_NONE;
   task->ramp_node  = nodegraph_NONE;
 
-  rc = bitmap_init(&task->bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
+  rc = bitmap_init(NULL, &task->bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL,
                    task->pixels);
   if (rc != result_OK)
@@ -1524,7 +1524,7 @@ static result_t texturing_init(texturing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = nodegraph_create(&task->graph);
+  rc = nodegraph_create(NULL, &task->graph);
   if (rc != result_OK)
     return rc;
 

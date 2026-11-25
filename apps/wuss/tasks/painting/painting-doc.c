@@ -87,7 +87,7 @@ static result_t canvas_make(size2d_t size, colour_t colour, bitmap_t *bm)
   if (pixels == NULL)
     return result_OOM;
 
-  rc = bitmap_init(bm, size, pixelfmt_bgra8888, size.w * 4, NULL, pixels);
+  rc = bitmap_init(NULL, bm, size, pixelfmt_bgra8888, size.w * 4, NULL, pixels);
   if (rc != result_OK)
   {
     free(pixels);
@@ -234,7 +234,7 @@ result_t paintingdoc_load(paintingdoc_t *doc, const char *path)
   bitmap_t next;
   screen_t scr;
 
-  rc = bitmap_load(&src, path);
+  rc = bitmap_load(NULL, &src, path);
   if (rc != result_OK)
     return rc;
 
@@ -400,7 +400,7 @@ static result_t sel_replace(paintingdoc_t *doc, region_t *sel)
   if (sel == NULL)
     return result_OK;
 
-  rc = region_outline(sel, &doc->outline, &doc->noutline);
+  rc = region_outline(NULL, sel, &doc->outline, &doc->noutline);
   if (rc != result_OK)
   {
     region_destroy(sel);
@@ -423,9 +423,9 @@ static result_t sel_adopt(paintingdoc_t      *doc,
   if (op != paintingdoc_SELOP_REPLACE)
   {
     if (op == paintingdoc_SELOP_ADD)
-      rc = region_union(doc->sel, sel, &combined);
+      rc = region_union(NULL, doc->sel, sel, &combined);
     else
-      rc = region_subtract(doc->sel, sel, &combined);
+      rc = region_subtract(NULL, doc->sel, sel, &combined);
     region_destroy(sel);
     if (rc != result_OK)
       return rc;
@@ -449,7 +449,7 @@ result_t paintingdoc_select_rect(paintingdoc_t      *doc,
   if (box_intersection(&box, &canvas, &r))
     r = (box_t) BOX_INIT;
 
-  rc = region_from_box(&r, &sel);
+  rc = region_from_box(NULL, &r, &sel);
   if (rc != result_OK)
     return rc;
 
@@ -469,7 +469,7 @@ result_t paintingdoc_select_invert(paintingdoc_t *doc)
   region_t *sel;
 
   canvas = canvas_box(doc);
-  rc     = region_invert(doc->sel, &canvas, &sel);
+  rc     = region_invert(NULL, doc->sel, &canvas, &sel);
   if (rc != result_OK)
     return rc;
 
@@ -486,7 +486,7 @@ result_t paintingdoc_select_poly(paintingdoc_t      *doc,
   region_t *sel;
 
   canvas = canvas_box(doc);
-  rc     = region_from_polygon(pts, n, &canvas, &sel);
+  rc     = region_from_polygon(NULL, pts, n, &canvas, &sel);
   if (rc != result_OK)
     return rc;
 
@@ -571,10 +571,10 @@ static result_t layer_snap(const paintingdoc_layer_t *l,
   memcpy(pixels, l->bm.base, bytes);
 
   *snap = *l;
-  rc    = bitmap_init(&snap->bm, l->bm.size, pixelfmt_bgra8888,
+  rc    = bitmap_init(NULL, &snap->bm, l->bm.size, pixelfmt_bgra8888,
                       l->bm.rowbytes, NULL, pixels);
   if (rc == result_OK)
-    rc = bitmap_compress(&snap->bm);
+    rc = bitmap_compress(NULL, &snap->bm);
   if (rc != result_OK)
     free(pixels);
 
@@ -638,7 +638,7 @@ static box_t steps_pop(paintingdoc_t *doc, step_t *steps, int *n)
 
   step = &steps[*n - 1];
   for (i = 0; i < step->n; i++)
-    if (bitmap_decompress(&step->layers[i].bm) != result_OK)
+    if (bitmap_decompress(NULL, &step->layers[i].bm) != result_OK)
       return (box_t) BOX_INIT;
 
   /* the selection and pre fit only a canvas of the same size */
@@ -1145,7 +1145,7 @@ box_t paintingdoc_path(paintingdoc_t *doc,
   if (fill)
   {
     canvas = canvas_box(doc);
-    if (region_from_polygon(pts, n, &canvas, &area) != result_OK)
+    if (region_from_polygon(NULL, pts, n, &canvas, &area) != result_OK)
     {
       logf_warning("painting: no memory to fill path");
       area = NULL;
@@ -1279,7 +1279,7 @@ box_t paintingdoc_fill(paintingdoc_t *doc, point_t p, colour_t colour)
 
   checkpoint_or_warn(doc);
 
-  if (bitmap_flood_fill(&doc->bm, p, colour, &dirty) != result_OK)
+  if (bitmap_flood_fill(NULL, &doc->bm, p, colour, &dirty) != result_OK)
     logf_warning("painting: no memory to finish fill");
 
   sel_clip(doc, dirty);
@@ -1332,7 +1332,7 @@ result_t paintingdoc_select_similar(paintingdoc_t      *doc,
   s.seed      = pixel_row(doc, p.y)[p.x];
   s.tolerance = tolerance;
 
-  rc = region_from_flood(p, &canvas, similar_inside, &s, &sel);
+  rc = region_from_flood(NULL, p, &canvas, similar_inside, &s, &sel);
   if (rc != result_OK)
     return rc;
 
@@ -1403,7 +1403,7 @@ result_t paintingdoc_lift(paintingdoc_t *doc)
 
   canvas = canvas_box(doc);
   doc->d = POINT(0, 0);
-  return region_translate(doc->sel, 0, 0, &canvas, &doc->lifted);
+  return region_translate(NULL, doc->sel, 0, 0, &canvas, &doc->lifted);
 }
 
 int paintingdoc_lifted(const paintingdoc_t *doc, point_t *d)
@@ -1462,7 +1462,7 @@ box_t paintingdoc_place(paintingdoc_t  *doc,
   doc->d = POINT(dx, dy);
 
   canvas = canvas_box(doc);
-  if (region_translate(doc->lifted, dx, dy, &canvas, &moved) != result_OK)
+  if (region_translate(NULL, doc->lifted, dx, dy, &canvas, &moved) != result_OK)
   {
     logf_warning("painting: no memory to move the selection");
     return dirty;
@@ -1523,7 +1523,7 @@ void paintingdoc_drop(paintingdoc_t *doc)
 
   /* floating pixels stay lifted, from where they were placed */
   if (doc->floating.base != NULL &&
-      region_translate(doc->lifted, doc->d.x, doc->d.y, &unbounded,
+      region_translate(NULL, doc->lifted, doc->d.x, doc->d.y, &unbounded,
                        &moved) == result_OK)
   {
     region_destroy(doc->lifted);
@@ -1591,9 +1591,9 @@ result_t paintingdoc_copy(const paintingdoc_t *doc, paintingdoc_clip_t *clip)
   if (pixels == NULL)
     return result_OOM;
 
-  rc = region_translate(doc->sel, -b.x0, -b.y0, &to, &mask);
+  rc = region_translate(NULL, doc->sel, -b.x0, -b.y0, &to, &mask);
   if (rc == result_OK)
-    rc = bitmap_init(&bm, size, pixelfmt_bgra8888, size.w * 4, NULL,
+    rc = bitmap_init(NULL, &bm, size, pixelfmt_bgra8888, size.w * 4, NULL,
                      pixels);
   if (rc != result_OK)
   {
@@ -1630,8 +1630,8 @@ box_t paintingdoc_paste(paintingdoc_t            *doc,
   /* the pasted pixels become the selection, so the checkpoint keeps the
    * canvas beneath them in pre */
   canvas = canvas_box(doc);
-  if (region_translate(clip->mask, p.x, p.y, &canvas, &sel) != result_OK ||
-      sel == NULL)
+  if (region_translate(NULL, clip->mask, p.x, p.y, &canvas, &sel) !=
+      result_OK || sel == NULL)
     return (box_t) BOX_INIT;
 
   paintingdoc_select_none(doc);
@@ -1645,7 +1645,7 @@ box_t paintingdoc_paste(paintingdoc_t            *doc,
   bytes  = (size_t) clip->bm.rowbytes * (size_t) clip->bm.size.h;
   pixels = malloc(bytes);
   if (doc->pre == NULL || pixels == NULL ||
-      region_translate(clip->mask, p.x, p.y, &unbounded, &lifted) !=
+      region_translate(NULL, clip->mask, p.x, p.y, &unbounded, &lifted) !=
       result_OK)
   {
     free(pixels);
@@ -1711,8 +1711,8 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
   {
     clip.bm = doc->floating;
     clip.at = POINT(doc->origin.x + doc->d.x, doc->origin.y + doc->d.y);
-    rc      = region_translate(doc->lifted, -doc->origin.x, -doc->origin.y,
-                               &unbounded, &clip.mask);
+    rc      = region_translate(NULL, doc->lifted, -doc->origin.x,
+                               -doc->origin.y, &unbounded, &clip.mask);
   }
   else
   {
@@ -1722,9 +1722,9 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
   mask    = NULL;
   bm.base = NULL;
   if (rc == result_OK)
-    rc = bitmap_orient(&clip.bm, orient, &bm);
+    rc = bitmap_orient(NULL, &clip.bm, orient, &bm);
   if (rc == result_OK)
-    rc = region_orient(clip.mask, orient, clip.bm.size, &mask);
+    rc = region_orient(NULL, clip.mask, orient, clip.bm.size, &mask);
 
   /* turn about the centre of the selection's bounds. clip is unset if the
    * copy failed */
@@ -1734,7 +1734,7 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
     size = orient_size(orient, clip.bm.size);
     o.x  = clip.at.x + (clip.bm.size.w - size.w) / 2;
     o.y  = clip.at.y + (clip.bm.size.h - size.h) / 2;
-    rc   = region_translate(mask, o.x, o.y, &unbounded, &lifted);
+    rc   = region_translate(NULL, mask, o.x, o.y, &unbounded, &lifted);
   }
 
   region_destroy(mask);
@@ -1814,7 +1814,7 @@ box_t paintingdoc_transform(paintingdoc_t *doc, orient_t orient)
 
   for (i = 0; i < doc->nlayers; i++)
   {
-    if (bitmap_orient(&doc->layers[i].bm, orient, &next[i]) != result_OK)
+    if (bitmap_orient(NULL, &doc->layers[i].bm, orient, &next[i]) != result_OK)
     {
       for (j = 0; j < i; j++)
         free(next[j].base);
@@ -1866,8 +1866,8 @@ box_t paintingdoc_scale(paintingdoc_t *doc, size2d_t size)
 
   for (i = 0; i < doc->nlayers; i++)
   {
-    if (bitmap_resize(&doc->layers[i].bm, size, bitmap_resample_NEAREST, 0,
-                      &scaled) != result_OK)
+    if (bitmap_resize(NULL, &doc->layers[i].bm, size, bitmap_resample_NEAREST,
+                      0, &scaled) != result_OK)
     {
       for (j = 0; j < i; j++)
         free(next[j].base);

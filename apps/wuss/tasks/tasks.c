@@ -265,7 +265,7 @@ result_t task_handle_event(wuss_window_t      *window,
     if (scr_nentries > 0)
     {
       tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-      bitmap_set_palette(g_tasks.bm, scr_palette);
+      bitmap_set_palette(NULL, g_tasks.bm, scr_palette);
       wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
     }
     return result_OK;

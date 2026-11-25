@@ -132,7 +132,7 @@ static result_t find_slot(wuss_t              *wuss,
   box_t          taken;
   nearest_t      n;
 
-  layout = packer_create(area);
+  layout = packer_create(NULL, area);
   if (layout == NULL)
     return result_OOM;
 

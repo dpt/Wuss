@@ -57,7 +57,7 @@ static result_t texturinggen_check(const char             *what,
   memset(&ctx, 0, sizeof(ctx));
   ctx.pixels = got;
 
-  rc = nodegraph_create(&graph);
+  rc = nodegraph_create(NULL, &graph);
   if (rc != result_OK)
     return rc;
 
@@ -98,7 +98,7 @@ static result_t texturinggen_flat(pixelfmt_rgba8888_t *got,
   memset(&ctx, 0, sizeof(ctx));
   ctx.pixels = got;
 
-  rc = nodegraph_create(&graph);
+  rc = nodegraph_create(NULL, &graph);
   if (rc != result_OK)
     return rc;
 
@@ -155,7 +155,7 @@ static result_t texturinggen_picture(pixelfmt_rgba8888_t *got,
   memset(&ctx, 0, sizeof(ctx));
   ctx.pixels = got;
 
-  rc = nodegraph_create(&graph);
+  rc = nodegraph_create(NULL, &graph);
   if (rc != result_OK)
     return rc;
 
@@ -223,7 +223,7 @@ static result_t texturinggen_maths(void)
 
   memset(&ctx, 0, sizeof(ctx));
 
-  rc = nodegraph_create(&graph);
+  rc = nodegraph_create(NULL, &graph);
   if (rc != result_OK)
     return rc;
 
@@ -293,7 +293,7 @@ static result_t texturinggen_ramp(pixelfmt_rgba8888_t *got)
   memset(&ctx, 0, sizeof(ctx));
   ctx.pixels = got;
 
-  rc = nodegraph_create(&graph);
+  rc = nodegraph_create(NULL, &graph);
   if (rc != result_OK)
     return rc;
 

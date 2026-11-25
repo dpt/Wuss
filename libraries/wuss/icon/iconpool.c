@@ -189,7 +189,7 @@ static result_t icons_push_frame(icons_load_t *st, bitmap_t *bm)
   result_t rc;
 
   /* paletted formats can't be RLE-compressed: keep those uncompressed */
-  rc = bitmap_compress(bm);
+  rc = bitmap_compress(NULL, bm);
   if (rc != result_OK && rc != result_NOT_SUPPORTED)
   {
     icons_free_bitmap(bm);
@@ -243,7 +243,7 @@ static result_t icons_split(icons_load_t               *st,
 
       /* ponytail: a paletted frame gets its own copy of the sheet's palette;
        * share one if many paletted sheets make that matter */
-      rc = bitmap_extract(sheet, &box, &frame);
+      rc = bitmap_extract(NULL, sheet, &box, &frame);
       if (rc == result_NOT_SUPPORTED) /* sub-byte cells off a byte */
       {
         logf_warning("iconpool: %s has cells off byte boundaries; skipped",
@@ -284,7 +284,7 @@ static result_t icons_load_leaf(icons_load_t *st, const char *leaf)
     return result_OK;
   }
 
-  rc = bitmap_load_png(&bm, pathf("%s/%s", st->dir, leaf));
+  rc = bitmap_load_png(NULL, &bm, pathf("%s/%s", st->dir, leaf));
   if (rc != result_OK)
     return rc;
 
@@ -367,7 +367,7 @@ static result_t icons_match_pool(pixelfmt_t            order,
 
     /* in place: icons hold pointers to these bitmap_t structs, so only
      * their pixel stores may move */
-    rc = bitmap_decompress(bm);
+    rc = bitmap_decompress(NULL, bm);
     if (rc != result_OK)
       return rc;
 
@@ -375,7 +375,7 @@ static result_t icons_match_pool(pixelfmt_t            order,
     if (rc != result_OK)
       return rc;
 
-    rc = bitmap_compress(bm);
+    rc = bitmap_compress(NULL, bm);
     if (rc != result_OK)
       return rc;
   }
@@ -457,7 +457,7 @@ static result_t icons_load(wuss_t               *wuss,
   st.leaves   = NULL;
   st.nleaves  = 0;
   st.leafcap  = 0;
-  st.names    = atom_create();
+  st.names    = atom_create(NULL);
   st.entries  = NULL;
   st.nentries = 0;
   st.entcap   = 0;

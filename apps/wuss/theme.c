@@ -171,12 +171,12 @@ bitmap_t *theme_load_tile(const char *resources, const theme_t *theme)
   if (tile == NULL)
     return NULL;
 
-  rc = bitmap_load_png(tile, pathf("%s/resources/%s", resources,
+  rc = bitmap_load_png(NULL, tile, pathf("%s/resources/%s", resources,
                                    theme->tile));
   if (rc != result_OK)
   {
     logf_error("wuss: tile '%s' unavailable -- flat windows", theme->tile);
-    bitmap_destroy(tile);
+    bitmap_destroy(NULL, tile);
     return NULL;
   }
 

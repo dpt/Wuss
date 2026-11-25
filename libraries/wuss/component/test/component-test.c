@@ -183,9 +183,9 @@ static result_t saveas_test_bitmap(bitmap_t **out, void *opaque)
 
   saveas_test_bitmap_calls++;
   memset(px, 0, sizeof(px));
-  bitmap_init(&bm, SIZE2D(3, 2), pixelfmt_bgrx8888, 3 * 4, NULL, px);
+  bitmap_init(NULL, &bm, SIZE2D(3, 2), pixelfmt_bgrx8888, 3 * 4, NULL, px);
 
-  return bitmap_convert(&bm, pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, &bm, pixelfmt_rgba8888, out);
 }
 
 typedef struct saveas_recv
@@ -248,7 +248,7 @@ static result_t saveas_recv_handle(wuss_window_t      *window,
     payload = (const wuss_ram_transmit_t *) event->data.message->data;
     if (payload->bitmap->format == pixelfmt_rgba8888)
       tc->received = payload->bitmap->size;
-    bitmap_destroy(payload->bitmap);
+    bitmap_destroy(NULL, payload->bitmap);
     (void) wuss_acknowledge(tc->wuss, tc->self, event->data.message);
   }
 
@@ -474,7 +474,7 @@ DialogueOK: ;
 
       sysfontfile = pathf("%s/resources/bmfonts/Symbols/Regular.png",
                           resources);
-      rc = bmfont_create(sysfontfile, &sysfont);
+      rc = bmfont_create(NULL, sysfontfile, &sysfont);
       if (rc != result_OK)                               goto FontMenuFail;
 
       sysdescs[0].font       = sysfont;
@@ -681,13 +681,13 @@ FontMenuOK: ;
       int                cmrowbytes;
 
       cmfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-      rc = bmfont_create(cmfontfile, &cmfont);
+      rc = bmfont_create(NULL, cmfontfile, &cmfont);
       if (rc != result_OK) goto ColourMenuFail;
 
       cmrowbytes = 200 * 4;
       cmpixels = malloc((size_t) cmrowbytes * 200);
       if (cmpixels == NULL) { rc = result_OOM; goto ColourMenuFail; }
-      rc = bitmap_init(&cmbm, SIZE2D(200, 200), pixelfmt_bgrx8888,
+      rc = bitmap_init(NULL, &cmbm, SIZE2D(200, 200), pixelfmt_bgrx8888,
                        cmrowbytes, NULL, cmpixels);
       if (rc != result_OK) { free(cmpixels); goto ColourMenuFail; }
       screen_for_bitmap(&cmscr, &cmbm);
@@ -905,12 +905,12 @@ ColourPairOK: ;
     /* the menu needs a font, and the button the icon set; the default
      * palette is just black (0) and white (1) */
     csfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(csfontfile, &csfont);
+    rc = bmfont_create(NULL, csfontfile, &csfont);
     if (rc != result_OK) goto ColourSetFail;
 
     cspixels = malloc((size_t) rowbytes * 200);
     if (cspixels == NULL) { rc = result_OOM; goto ColourSetFail; }
-    rc = bitmap_init(&csbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &csbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, cspixels);
     if (rc != result_OK) goto ColourSetFail;
     screen_for_bitmap(&csscr, &csbm);
@@ -1114,12 +1114,12 @@ ColourSetOK: ;
     if (!make_scratch_dir(sa_scratch, sizeof(sa_scratch))) goto SaveAsFail;
 
     safontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(safontfile, &safont);
+    rc = bmfont_create(NULL, safontfile, &safont);
     if (rc != result_OK) goto SaveAsFail;
 
     sapixels = malloc((size_t) rowbytes * 200);
     if (sapixels == NULL) { rc = result_OOM; goto SaveAsFail; }
-    rc = bitmap_init(&sabm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &sabm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, sapixels);
     if (rc != result_OK) goto SaveAsFail;
     screen_for_bitmap(&sascr, &sabm);

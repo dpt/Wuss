@@ -280,7 +280,7 @@ static inline result_t task_image_load(const char *path,
   if (!task_image_name(path, name, cap))
     return result_BAD_ARG;
 
-  rc = bitmap_load_deep(bm, path, pixelfmt_rgba8888);
+  rc = bitmap_load_deep(NULL, bm, path, pixelfmt_rgba8888);
   if (rc != result_OK)
     logf_warning("%s: cannot load \"%s\" (rc=0x%X)", who, path, rc);
 

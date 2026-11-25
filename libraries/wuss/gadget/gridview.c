@@ -263,7 +263,7 @@ static void gridview_free_smalls(wuss_gridview_t *gv)
   int i;
 
   for (i = 0; i < gv->nsmalls; i++)
-    bitmap_destroy(gv->smalls[i].small);
+    bitmap_destroy(NULL, gv->smalls[i].small);
 
   gv->nsmalls = 0;
 }
@@ -291,18 +291,18 @@ static const bitmap_t *gridview_small_glyph(wuss_gridview_t *gv,
   /* resize needs 32bpp: expand an RLE-compressed glyph, then a paletted one,
    * keeping its palette's alpha */
   small = NULL;
-  if (bitmap_clone(glyph, &raw) == result_OK)
+  if (bitmap_clone(NULL, glyph, &raw) == result_OK)
   {
     deep = NULL;
     if (pixelfmt_log2bpp(raw.format) == 5 ||
-        bitmap_convert(&raw, pixelfmt_bgra8888, &deep) == result_OK)
+        bitmap_convert(NULL, &raw, pixelfmt_bgra8888, &deep) == result_OK)
     {
-      if (bitmap_resize(deep != NULL ? deep : &raw,
+      if (bitmap_resize(NULL, deep != NULL ? deep : &raw,
                         gridview_small_size(glyph->size),
                         bitmap_resample_BOX, 1, &small) != result_OK)
         small = NULL;
     }
-    bitmap_destroy(deep);
+    bitmap_destroy(NULL, deep);
     free(raw.base);
     free(raw.palette);
   }
@@ -337,7 +337,7 @@ result_t wuss_gridview_create(wuss_gridview_t            **out,
   if (gv == NULL)
     return result_OOM;
 
-  gv->selected = bitvec_create((unsigned int) count);
+  gv->selected = bitvec_create(NULL, (unsigned int) count);
   if (gv->selected == NULL)
   {
     wuss->alloc.free(gv);
@@ -1169,7 +1169,7 @@ result_t wuss_gridview_set_count(wuss_gridview_t *gv, int count)
   if (count < 0)
     return result_BAD_ARG;
 
-  fresh = bitvec_create((unsigned int) count);
+  fresh = bitvec_create(NULL, (unsigned int) count);
   if (fresh == NULL)
     return result_OOM;
 

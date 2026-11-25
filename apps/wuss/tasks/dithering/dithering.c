@@ -295,7 +295,7 @@ static int dithering_colours(int pos)
 
 static void dithering_free_dithered(dithering_task_t *dt)
 {
-  bitmap_destroy(dt->dithered);
+  bitmap_destroy(NULL, dt->dithered);
   dt->dithered = NULL;
 }
 
@@ -335,13 +335,15 @@ static result_t dithering_dither(dithering_task_t *dt, int keep_palette)
   }
   else if (dt->palette == DITHERING_PALETTE_OCTREE)
   {
-    rc = octree_make_palette(&dt->source, dithering_colours(dt->colours_pos),
-                             palette, &ncolours);
+    rc = octree_make_palette(NULL, &dt->source,
+                             dithering_colours(dt->colours_pos), palette,
+                             &ncolours);
   }
   else if (dt->palette == DITHERING_PALETTE_WU)
   {
-    rc = wu_make_palette(&dt->source, dithering_colours(dt->colours_pos),
-                         palette, &ncolours);
+    rc = wu_make_palette(NULL, &dt->source,
+                         dithering_colours(dt->colours_pos), palette,
+                         &ncolours);
   }
   else if (dt->palette == DITHERING_PALETTE_DESKTOP)
   {
@@ -386,12 +388,13 @@ static result_t dithering_dither(dithering_task_t *dt, int keep_palette)
     opts.linear     = dt->linear;
     if (reuse)
     {
-      rc  = dither_bitmap_into(&dt->source, &opts, &dt->scratch, dt->dithered);
+      rc  = dither_bitmap_into(NULL, &dt->source, &opts, &dt->scratch,
+                               dt->dithered);
       out = dt->dithered;
     }
     else
     {
-      rc = dither_bitmap(&dt->source, &opts, &out);
+      rc = dither_bitmap(NULL, &dt->source, &opts, &out);
     }
   }
 
@@ -444,7 +447,7 @@ static result_t dithering_saveas_save(const char *path, void *opaque)
   if (dt->dithered == NULL)
     return result_BAD_ARG; /* the last dither failed; nothing to save */
 
-  return bitmap_save_png(dt->dithered, path);
+  return bitmap_save_png(NULL, dt->dithered, path);
 }
 
 /* Seed Save As with "<image>-dithered.png". */
@@ -530,7 +533,7 @@ static result_t dithering_saveas_bitmap(bitmap_t **out, void *opaque)
   if (dt->dithered == NULL)
     return result_BAD_ARG;
 
-  return bitmap_convert(dt->dithered, pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, dt->dithered, pixelfmt_rgba8888, out);
 }
 
 /* ----- slider dialogues ----- */
@@ -1487,7 +1490,7 @@ static result_t dithering_handle(wuss_window_t      *window,
     wuss_dialogue_destroy(dt->colours_dialogue);
     wuss_dialogue_destroy(dt->strength_dialogue);
     dithering_free_dithered(dt);
-    dither_scratch_free(&dt->scratch);
+    dither_scratch_free(NULL, &dt->scratch);
     free(dt->source.base);
     return result_OK;
 

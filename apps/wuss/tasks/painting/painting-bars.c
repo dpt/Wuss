@@ -705,7 +705,7 @@ static result_t painting_tone_edit(painting_task_t *pt)
 
   if (pt->tone == NULL)
   {
-    pt->tone = tonemap_create();
+    pt->tone = tonemap_create(NULL);
     if (pt->tone == NULL)
       return result_OOM;
   }

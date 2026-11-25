@@ -481,7 +481,8 @@ static result_t run_wuss(const char    *resources,
     /* [0] regular and [1] bold come from the font_family family (-f); bold
      * is the next heavier face than regular (regular itself if there is
      * none) */
-    rc = bmfontfamily_scan(pathf("%s/resources/bmfonts/%s", resources,
+    rc = bmfontfamily_scan(NULL,
+                           pathf("%s/resources/bmfonts/%s", resources,
                                  font_family),
                            &family);
     if (rc != result_OK)
@@ -526,7 +527,7 @@ static result_t run_wuss(const char    *resources,
         filename = font_path;
       }
       logf_info("wuss: loading font \"%s\"", filename);
-      rc = bmfont_create(filename, &fonts[i]);
+      rc = bmfont_create(NULL, filename, &fonts[i]);
       if (rc != result_OK)
       {
         logf_error("wuss: bmfont_create(\"%s\") failed, rc=0x%X (%s)", filename,
@@ -557,7 +558,7 @@ static result_t run_wuss(const char    *resources,
                              palette, NELEMS(palette));
   wuss_frontend_set_palette(frontend, scr_palette, scr_nentries);
 
-  rc = bitmap_init(&g.bm, SIZE2D(scr_width, scr_height), fmt, rowbytes,
+  rc = bitmap_init(NULL, &g.bm, SIZE2D(scr_width, scr_height), fmt, rowbytes,
                    scr_palette, pixels);
   logf_info("wuss: bitmap_init -> rc=0x%X (%s)", rc, wuss_result_string(rc));
   if (rc != result_OK)
@@ -736,7 +737,7 @@ Failure:
                        * including the shared proginfo singleton's window */
 
   pointer_free();
-  bitmap_destroy(tile);
+  bitmap_destroy(NULL, tile);
 
   for (i = 0; i < nfonts; i++)
     bmfont_destroy(fonts[i]);
@@ -771,8 +772,8 @@ result_t app_set_mode(size2d_t size, int depth)
   /* drop the old palette buffer: it's sized for the old format, and
    * bitmap_init would otherwise copy out of it (overrunning if the new
    * format has more entries) and leak it. Rebuilt below. */
-  bitmap_set_palette(&g.bm, NULL);
-  rc = bitmap_init(&g.bm, size, fmt, rowbytes, NULL, pixels);
+  bitmap_set_palette(NULL, &g.bm, NULL);
+  rc = bitmap_init(NULL, &g.bm, size, fmt, rowbytes, NULL, pixels);
   if (rc != result_OK)
     return rc;
 
@@ -781,7 +782,7 @@ result_t app_set_mode(size2d_t size, int depth)
   if (scr_nentries > 0)
   {
     tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-    bitmap_set_palette(&g.bm, scr_palette);
+    bitmap_set_palette(NULL, &g.bm, scr_palette);
     wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
   }
 
@@ -801,7 +802,7 @@ result_t app_set_mode(size2d_t size, int depth)
 
 result_t tasks_set_screen_palette(const colour_t *palette, int npalette)
 {
-  bitmap_set_palette(&g.bm, palette);
+  bitmap_set_palette(NULL, &g.bm, palette);
   wuss_frontend_set_palette(g_tasks.frontend, palette, npalette);
 
   /* same screen, new physical palette: wuss_resize rematches the fills and

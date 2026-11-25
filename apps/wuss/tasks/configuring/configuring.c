@@ -1387,7 +1387,8 @@ static result_t configuring_set_font(configuring_task_t *task,
     return rc;
 
   resources = wuss_get_resources(task->base.wuss);
-  rc = bmfontfamily_scan(pathf("%s/resources/bmfonts/%s", resources,
+  rc = bmfontfamily_scan(NULL,
+                         pathf("%s/resources/bmfonts/%s", resources,
                                family_name),
                          &family);
   if (rc != result_OK)
@@ -1528,14 +1529,15 @@ static result_t configuring_set_theme(configuring_task_t *task,
   rc = wuss_set_config(task->base.wuss, &config);
   if (rc != result_OK)
   {
-    bitmap_destroy((bitmap_t *) config.body.window_tile);
+    bitmap_destroy(NULL, (bitmap_t *) config.body.window_tile);
     return rc;
   }
 
   /* wuss no longer uses the old theme's tile */
-  bitmap_destroy((bitmap_t *) old.body.window_tile);
+  bitmap_destroy(NULL, (bitmap_t *) old.body.window_tile);
 
-  rc = bmfontfamily_scan(pathf("%s/resources/bmfonts/%s", resources,
+  rc = bmfontfamily_scan(NULL,
+                         pathf("%s/resources/bmfonts/%s", resources,
                                theme.font),
                          &family);
   if (rc != result_OK)

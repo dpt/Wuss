@@ -442,7 +442,7 @@ static result_t zxtask_redraw(zxtask_t *task, const wuss_event_t *event)
 
   /* the claimed screen is 256x192 p4, index BRIGHT * 8 + ZX colour */
   frame = zxspectrum_claim_screen(task->zx);
-  rc = bitmap_init(&bm, SIZE2D(frame->width, frame->height),
+  rc = bitmap_init(NULL, &bm, SIZE2D(frame->width, frame->height),
                    pixelfmt_p4, frame->stride, NULL, frame->pixels);
   if (rc != result_OK)
   {

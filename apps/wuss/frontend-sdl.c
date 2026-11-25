@@ -409,7 +409,7 @@ result_t wuss_frontend_open(int               width,
   *fmt = sdl_depth_to_fmt(depth);
 
   if (fe->conv.base != NULL)
-    bitmap_init(&fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
+    bitmap_init(NULL, &fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
                width * sizeof(pixelfmt_bgrx8888_t), NULL, fe->conv.base);
 
   *pixels   = fe->pixels;
@@ -494,7 +494,7 @@ result_t wuss_frontend_resize(wuss_frontend_t *fe,
 
   fe->conv.base = new_conv;
   if (new_conv != NULL)
-    bitmap_init(&fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
+    bitmap_init(NULL, &fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
                width * sizeof(pixelfmt_bgrx8888_t), NULL, new_conv);
 
   if (!fe->fullscreen)
@@ -760,7 +760,7 @@ void wuss_frontend_present(wuss_frontend_t *fe,
     if (x1 <= x0 || y1 <= y0)
       goto present;
 
-    rc = bitmap_init(&rows,
+    rc = bitmap_init(NULL, &rows,
                      SIZE2D(x1 - x0, y1 - y0),
                      bm->format,
                      bm->rowbytes,
@@ -780,7 +780,7 @@ void wuss_frontend_present(wuss_frontend_t *fe,
      * shows up in the next converted frame. `fe->conv`'s buffer is sized for
      * the full screen, so any dirty subset fits packed tightly; only its
      * size/rowbytes need to match this call's crop. */
-    bitmap_init(&out, rows.size, pixelfmt_bgrx8888,
+    bitmap_init(NULL, &out, rows.size, pixelfmt_bgrx8888,
                rows.size.w * sizeof(pixelfmt_bgrx8888_t), NULL, fe->conv.base);
 
     if (bitmap_convert_into(&rows, pixelfmt_bgrx8888, &out) == result_OK &&
@@ -862,7 +862,7 @@ bool wuss_frontend_set_crt(wuss_frontend_t *fe, bool on)
   if (on)
   {
     sdl_renderer_close(fe);
-    fe->crt = crt_create(fe->window, crt_FORMAT_BGRX8888);
+    fe->crt = crt_create(NULL, fe->window, crt_FORMAT_BGRX8888);
     if (fe->crt != NULL)
       return true;
 
@@ -940,7 +940,7 @@ static SDL_Cursor *sdl_make_cursor(wuss_frontend_t *fe,
   SDL_Surface *base;
 
   cursor = NULL;
-  if (bitmap_clone(image, &copy) != result_OK)
+  if (bitmap_clone(NULL, image, &copy) != result_OK)
     return NULL;
 
   src = NULL;

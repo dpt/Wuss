@@ -105,7 +105,8 @@ static result_t reading_load_family(reading_task_t *task,
   bmfont_t           *bold;
 
   resources = wuss_get_resources(task->base.wuss);
-  rc = bmfontfamily_scan(pathf("%s/resources/bmfonts/%s", resources, name),
+  rc = bmfontfamily_scan(NULL,
+                         pathf("%s/resources/bmfonts/%s", resources, name),
                          &family);
   if (rc != result_OK)
     return rc;

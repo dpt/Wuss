@@ -228,7 +228,7 @@ result_t toneedit_create(wuss_t                *wuss,
              TONE_PLOT_SIZE + wuss_STD_GAP +
              TONE_NROWS * (slider_h + wuss_STD_GAP) + button_h;
 
-  rc = bitmap_init(&edit->plot, SIZE2D(TONE_PLOT_SIZE, TONE_PLOT_SIZE),
+  rc = bitmap_init(NULL, &edit->plot, SIZE2D(TONE_PLOT_SIZE, TONE_PLOT_SIZE),
                    pixelfmt_rgbx8888, TONE_PLOT_SIZE * 4, NULL,
                    edit->plot_pixels);
   if (rc != result_OK)

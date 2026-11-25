@@ -85,7 +85,8 @@ result_t wuss_writable_test(const char *resources)
     goto Failure;
 
   /* the fixture's wuss has no font: swap in one that does */
-  rc = bmfont_create(pathf("%s/resources/bmfonts/Tiny/Regular.png", resources),
+  rc = bmfont_create(NULL,
+                     pathf("%s/resources/bmfonts/Tiny/Regular.png", resources),
                      &font);
   if (rc != result_OK)
     goto Failure;

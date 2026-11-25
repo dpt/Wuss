@@ -137,7 +137,8 @@ result_t error_test(const char *resources)
 
   /* the layout measures text, so the wuss needs a real font */
   forget_test_tasks();
-  rc = bmfont_create(pathf("%s/resources/bmfonts/Tiny/Regular.png",
+  rc = bmfont_create(NULL,
+                     pathf("%s/resources/bmfonts/Tiny/Regular.png",
                            resources), &font);
   if (rc != result_OK)
     goto Failure;
@@ -148,8 +149,8 @@ result_t error_test(const char *resources)
     rc = result_OOM;
     goto Failure;
   }
-  rc = bitmap_init(&bm, SIZE2D(ERROR_TEST_W, ERROR_TEST_H), pixelfmt_bgrx8888,
-                   ERROR_TEST_W * 4, NULL, pixels);
+  rc = bitmap_init(NULL, &bm, SIZE2D(ERROR_TEST_W, ERROR_TEST_H),
+                   pixelfmt_bgrx8888, ERROR_TEST_W * 4, NULL, pixels);
   if (rc != result_OK)
     goto Failure;
   screen_for_bitmap(&scr, &bm);

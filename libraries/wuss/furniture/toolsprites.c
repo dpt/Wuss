@@ -177,7 +177,7 @@ result_t wuss_toolsprites_load(const char          *filename,
 
   *sprites = NULL;
 
-  rc = bitmap_load_png_deep(&sheet, filename, pixelfmt_rgba8888);
+  rc = bitmap_load_png_deep(NULL, &sheet, filename, pixelfmt_rgba8888);
   if (rc != result_OK)
     return rc;
 
@@ -228,7 +228,7 @@ result_t wuss_toolsprites_load(const char          *filename,
         goto Failure;
       }
 
-      rc = bitmap_extract(&sheet, &pieces[i], &cut);
+      rc = bitmap_extract(NULL, &sheet, &pieces[i], &cut);
       if (rc != result_OK)
         goto Failure;
 
@@ -239,7 +239,7 @@ result_t wuss_toolsprites_load(const char          *filename,
       }
 
       /* turn it back upright */
-      rc = bitmap_orient(&cut, orient_ROTATE_CCW,
+      rc = bitmap_orient(NULL, &cut, orient_ROTATE_CCW,
                          &ts->sprites[sheet_order[k]]);
       free(cut.base);
       free(cut.palette);

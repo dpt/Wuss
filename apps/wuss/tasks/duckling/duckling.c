@@ -313,8 +313,8 @@ static result_t duckling_bubble_create(duckling_t *desk)
   if (base == NULL)
     return result_OOM;
 
-  rc = bitmap_init(&desk->bubble, size, pixelfmt_bgra8888, size.w * 4, NULL,
-                   base);
+  rc = bitmap_init(NULL, &desk->bubble, size, pixelfmt_bgra8888, size.w * 4,
+                   NULL, base);
   if (rc != result_OK)
   {
     free(base);

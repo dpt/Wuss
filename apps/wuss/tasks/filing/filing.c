@@ -139,7 +139,7 @@ static void filing_rescan(filing_window_t *fw)
 {
   dirlist_t *fresh;
 
-  if (dirlist_scan(fw->path, &fresh) != result_OK)
+  if (dirlist_scan(NULL, fw->path, &fresh) != result_OK)
     return;
 
   dirlist_destroy(fw->listing);
@@ -499,7 +499,7 @@ static result_t filing_open_path(filing_task_t       *task,
     return result_OOM;
   }
 
-  rc = dirlist_scan(path, &listing);
+  rc = dirlist_scan(NULL, path, &listing);
   if (rc != result_OK)
     return rc;
 

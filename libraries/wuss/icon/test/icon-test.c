@@ -790,7 +790,8 @@ result_t wuss_icon_test(const char *resources)
       goto Failure;
 
     /* a large font grows every extent by its height */
-    rc = bmfont_create(pathf("%s/resources/bmfonts/DPT-DigitsLg/Regular.png",
+    rc = bmfont_create(NULL,
+                       pathf("%s/resources/bmfonts/DPT-DigitsLg/Regular.png",
                              resources), &stdfont);
     if (rc != result_OK)
       goto Failure;

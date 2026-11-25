@@ -83,10 +83,11 @@ static result_t effectstack_apply_element(const effectstack_element_t *el,
     return effects_grey_apply(src, dst);
 
   case EFFECTSTACK_BLUR:
-    return effects_blur_apply(src, dst, el->u.blur.method, el->u.blur.amount);
+    return effects_blur_apply(NULL, src, dst, el->u.blur.method,
+                              el->u.blur.amount);
 
   case EFFECTSTACK_SHARPEN:
-    return effects_sharpen_apply(src, dst);
+    return effects_sharpen_apply(NULL, src, dst);
 
   case EFFECTSTACK_EXPAND:
     return effects_expand_apply(src, dst, 0);
@@ -486,7 +487,7 @@ static result_t effectstack_add(effectstack_t     *stack,
     break;
 
   case EFFECTSTACK_TONE:
-    el.u.tone = tonemap_create();
+    el.u.tone = tonemap_create(NULL);
     if (el.u.tone == NULL)
       return result_OOM;
     break;

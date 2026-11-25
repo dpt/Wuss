@@ -95,7 +95,8 @@ result_t wuss_test(const char *resources)
   if (pixels == NULL)
     goto Failure;
 
-  rc = bitmap_init(&bm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes, NULL, pixels);
+  rc = bitmap_init(NULL, &bm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+                   NULL, pixels);
   if (rc != result_OK)
     goto Failure;
 
@@ -1183,8 +1184,8 @@ result_t wuss_test(const char *resources)
   if (pixels == NULL)
     goto Failure;
 
-  rc = bitmap_init(&bm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes, NULL,
-                   pixels);
+  rc = bitmap_init(NULL, &bm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+                   NULL, pixels);
   if (rc != result_OK)
     goto Failure;
 

@@ -480,7 +480,7 @@ result_t wuss_iconbar_test(const char *resources)
     font   = NULL;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
       goto DrawFail;
 
@@ -490,7 +490,7 @@ result_t wuss_iconbar_test(const char *resources)
       rc = result_OOM;
       goto DrawFail;
     }
-    rc = bitmap_init(&bm, SIZE2D(200, 200), pixelfmt_bgrx8888, 200 * 4,
+    rc = bitmap_init(NULL, &bm, SIZE2D(200, 200), pixelfmt_bgrx8888, 200 * 4,
                      NULL, pixels);
     if (rc != result_OK)
       goto DrawFail;
@@ -505,7 +505,7 @@ result_t wuss_iconbar_test(const char *resources)
 
     for (i = 0; i < 8 * 8; i++)
       imgpx[i] = IMGCOL;
-    rc = bitmap_init(&img, SIZE2D(8, 8), pixelfmt_bgrx8888, 8 * 4, NULL,
+    rc = bitmap_init(NULL, &img, SIZE2D(8, 8), pixelfmt_bgrx8888, 8 * 4, NULL,
                      imgpx);
     if (rc != result_OK)
       goto DrawFail;

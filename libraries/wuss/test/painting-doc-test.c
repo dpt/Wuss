@@ -142,7 +142,7 @@ result_t paintingdoc_test(const char *resources)
 
   CHECK(test_tmppath(path, sizeof(path), "wuss-paintingdoc-alpha.png"));
   paintingdoc_fill(doc, POINT(0, 0), clear());
-  CHECK(bitmap_save_png(paintingdoc_bitmap(doc), path) == result_OK);
+  CHECK(bitmap_save_png(NULL, paintingdoc_bitmap(doc), path) == result_OK);
   paintingdoc_destroy(doc);
 
   CHECK(paintingdoc_create(SIZE2D(2, 2), &doc) == result_OK);
@@ -541,7 +541,7 @@ result_t paintingdoc_test(const char *resources)
   CHECK(test_tmppath(path, sizeof(path), "wuss-paintingdoc-test.png"));
   before = px(doc, 6, 5);
   after  = px(doc, 300, 400);
-  CHECK(bitmap_save_png(paintingdoc_bitmap(doc), path) == result_OK);
+  CHECK(bitmap_save_png(NULL, paintingdoc_bitmap(doc), path) == result_OK);
   paintingdoc_destroy(doc);
 
   CHECK(paintingdoc_create(SIZE2D(8, 8), &doc) == result_OK);

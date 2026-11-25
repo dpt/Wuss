@@ -58,8 +58,8 @@ result_t wuss_pointer_test(const char *resources)
   if (pixels == NULL)
     return result_TEST_FAILED;
 
-  rc = bitmap_init(&bm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes, NULL,
-                   pixels);
+  rc = bitmap_init(NULL, &bm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+                   NULL, pixels);
   if (rc != result_OK)
     goto Fail;
   screen_for_bitmap(&scr, &bm);

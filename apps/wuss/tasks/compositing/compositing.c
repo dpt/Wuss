@@ -112,7 +112,7 @@ static result_t load_demo_png(bitmap_t   *bm,
   filename = pathf("%s/resources/wuss-tasks/compositing/%s.png", resources,
                    leafname);
 
-  rc = bitmap_load_png(bm, filename);
+  rc = bitmap_load_png(NULL, bm, filename);
   if (rc != result_OK)
     return rc;
 
@@ -240,11 +240,11 @@ static result_t compositing_init(compositing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = bitmap_clone(&task->a, &task->src);
+  rc = bitmap_clone(NULL, &task->a, &task->src);
   if (rc != result_OK)
     return rc;
 
-  rc = bitmap_clone(&task->b, &task->dst);
+  rc = bitmap_clone(NULL, &task->b, &task->dst);
   if (rc != result_OK)
     return rc;
 

@@ -95,7 +95,8 @@ result_t gridview_bench_test(const char *resources)
   gv           = NULL;
   memset(&src, 0, sizeof(src));
 
-  rc = bmfont_create(pathf("%s/resources/bmfonts/Tiny/Regular.png",
+  rc = bmfont_create(NULL,
+                     pathf("%s/resources/bmfonts/Tiny/Regular.png",
                            resources), &font);
   if (rc != result_OK)
     goto failure;
@@ -108,7 +109,7 @@ result_t gridview_bench_test(const char *resources)
     goto failure;
   }
 
-  rc = bitmap_init(&bm, BENCH_SCREEN, pixelfmt_bgrx8888, rowbytes, NULL,
+  rc = bitmap_init(NULL, &bm, BENCH_SCREEN, pixelfmt_bgrx8888, rowbytes, NULL,
                    pixels);
   if (rc != result_OK)
     goto failure;
@@ -126,7 +127,7 @@ result_t gridview_bench_test(const char *resources)
   for (i = 0; i < BENCH_COUNT; i++)
     snprintf(src.labels[i], BENCH_LABEL, "Item %d", i);
 
-  rc = bitmap_init(&src.glyph, SIZE2D(BENCH_GLYPH, BENCH_GLYPH),
+  rc = bitmap_init(NULL, &src.glyph, SIZE2D(BENCH_GLYPH, BENCH_GLYPH),
                    pixelfmt_bgrx8888, BENCH_GLYPH * 4, NULL, glyph_pixels);
   if (rc != result_OK)
     goto failure;

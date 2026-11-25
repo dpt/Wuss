@@ -692,7 +692,7 @@ static result_t icons_init(icons_task_t *task)
 
   resources   = wuss_get_resources(wuss);
   sprite_path = pathf("%s/resources/wuss/ninepatch.png", resources);
-  if (bitmap_load_png(&task->sprite, sprite_path) == result_OK)
+  if (bitmap_load_png(NULL, &task->sprite, sprite_path) == result_OK)
     task->has_sprite = 1;
 
   /* the wuss-wide icon set is loaded once by wuss_create itself */

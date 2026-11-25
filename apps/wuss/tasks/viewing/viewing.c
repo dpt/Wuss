@@ -358,7 +358,7 @@ static result_t viewing_show(viewing_task_t *ic, const char *path)
   result_t rc;
   bitmap_t next;
 
-  rc = bitmap_load_deep(&next, path, pixelfmt_rgba8888);
+  rc = bitmap_load_deep(NULL, &next, path, pixelfmt_rgba8888);
   if (rc != result_OK)
   {
     logf_warning("viewing: cannot load \"%s\" (rc=0x%X)", path, rc);
@@ -396,7 +396,7 @@ static result_t viewing_page(viewing_task_t *ic, int step)
 
   if (ic->path[0] == '\0' || !path_parent(ic->path, dir, sizeof(dir)))
     return result_OK;
-  if (dirlist_scan(dir, &list) != result_OK)
+  if (dirlist_scan(NULL, dir, &list) != result_OK)
     return result_OK;
 
   leaf   = path_leaf(ic->path);

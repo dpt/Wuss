@@ -1445,7 +1445,7 @@ static void lettering_preview_redraw(lettering_t        *lt,
   if (pixels == NULL)
     return;
 
-  if (bitmap_init(&bm, SIZE2D(bw, bh), pixelfmt_rgba8888, bw * 4, NULL,
+  if (bitmap_init(NULL, &bm, SIZE2D(bw, bh), pixelfmt_rgba8888, bw * 4, NULL,
                   pixels) == result_OK)
   {
     bitmap_clear(&bm, bg);
@@ -2180,7 +2180,7 @@ static result_t lettering_load(void *instance, const char *path)
     return result_OK;
   }
 
-  rc = bmfont_create(path, &font);
+  rc = bmfont_create(NULL, path, &font);
   if (rc != result_OK)
   {
     snprintf(message, sizeof(message), "'%s' will not open as a face: %s.",
@@ -2252,8 +2252,8 @@ static result_t lettering_spawn_new(wuss_t *wuss, void *param, void **out)
 
   params = param;
 
-  rc = bmfont_create_blank(params->width, params->height, params->ascent,
-                           params->rows, &font);
+  rc = bmfont_create_blank(NULL, params->width, params->height,
+                           params->ascent, params->rows, &font);
   if (rc != result_OK)
     return rc;
 

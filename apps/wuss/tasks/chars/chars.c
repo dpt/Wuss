@@ -418,7 +418,7 @@ static void chars_zoom_redraw(chars_task_t *task, const wuss_event_t *event)
   if (pixels == NULL)
     return;
 
-  if (bitmap_init(&glyph, SIZE2D(fw, fh), pixelfmt_rgba8888, fw * 4, NULL,
+  if (bitmap_init(NULL, &glyph, SIZE2D(fw, fh), pixelfmt_rgba8888, fw * 4, NULL,
                   pixels) == result_OK)
   {
     bitmap_clear(&glyph, task->bg);

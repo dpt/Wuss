@@ -446,7 +446,7 @@ static void pinboard_reveal_selection(pinboard_t *pb)
 
 static void pinboard_drop_scaled(pinboard_t *pb)
 {
-  bitmap_destroy(pb->scaled);
+  bitmap_destroy(NULL, pb->scaled);
   pb->scaled = NULL;
 }
 
@@ -479,7 +479,7 @@ static result_t pinboard_set_image(pinboard_t *pb, const char *path)
   result_t rc;
   bitmap_t image;
 
-  rc = bitmap_load_deep(&image, path, pixelfmt_rgba8888);
+  rc = bitmap_load_deep(NULL, &image, path, pixelfmt_rgba8888);
   if (rc != result_OK)
     return rc;
 
@@ -638,8 +638,8 @@ static void pinboard_redraw(pinboard_t *pb, const wuss_event_t *event)
   if (pb->have_image && pb->image_mode == PINBOARD_IMAGE_SCALE)
   {
     if (pb->scaled == NULL)
-      (void) bitmap_resize(&pb->image, screen, bitmap_resample_BILINEAR, 0,
-                           &pb->scaled);
+      (void) bitmap_resize(NULL, &pb->image, screen, bitmap_resample_BILINEAR,
+                           0, &pb->scaled);
     if (pb->scaled != NULL)
       (void) screen_copy_bitmap_dithered(scr, 0, 0, pb->scaled,
                                          pb->dithering);

@@ -262,7 +262,7 @@ result_t wuss_drag_test(const char *resources)
 
     for (i = 0; i < 8 * 8; i++)
       green_px[i] = 0x0000FF00;
-    rc = bitmap_init(&green, SIZE2D(8, 8), pixelfmt_bgrx8888, 8 * 4, NULL,
+    rc = bitmap_init(NULL, &green, SIZE2D(8, 8), pixelfmt_bgrx8888, 8 * 4, NULL,
                      green_px);
     if (rc != result_OK)
       goto Failure;
@@ -442,7 +442,7 @@ result_t wuss_drag_test(const char *resources)
     bitmap_t         image;
 
     memset(image_px, 0, sizeof(image_px));
-    rc = bitmap_init(&image, SIZE2D(6, 5), pixelfmt_bgrx8888, 6 * 4, NULL,
+    rc = bitmap_init(NULL, &image, SIZE2D(6, 5), pixelfmt_bgrx8888, 6 * 4, NULL,
                      image_px);
     if (rc != result_OK)
       goto Failure;

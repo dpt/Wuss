@@ -192,7 +192,7 @@ result_t wuss_create(screen_t               *scr,
     return result_OOM;
   }
 
-  if (bmfontcache_create(&w->font_cache) != result_OK)
+  if (bmfontcache_create(NULL, &w->font_cache) != result_OK)
   {
     wuss__menu_session_free(w);
 #ifdef WUSS_ICONS

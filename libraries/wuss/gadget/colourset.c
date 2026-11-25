@@ -129,7 +129,7 @@ result_t wuss_colourset_create(wuss_colourset_t           **out,
     return result_OOM;
   }
 
-  rc = bitmap_init(&cs->bm, size, pixelfmt_bgrx8888, size.w * 4, NULL,
+  rc = bitmap_init(NULL, &cs->bm, size, pixelfmt_bgrx8888, size.w * 4, NULL,
                    cs->pixels);
   if (rc != result_OK)
     goto failure;
@@ -210,7 +210,8 @@ result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset, box_t bbox)
     if (pixels == NULL)
       return result_OOM;
 
-    rc = bitmap_init(&bm, size, pixelfmt_bgrx8888, size.w * 4, NULL, pixels);
+    rc = bitmap_init(NULL, &bm, size, pixelfmt_bgrx8888, size.w * 4, NULL,
+                     pixels);
     if (rc != result_OK)
     {
       colourset->alloc.free(pixels);

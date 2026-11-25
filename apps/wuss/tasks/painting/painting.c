@@ -109,7 +109,7 @@ static result_t painting_saveas_save(const char *path, void *opaque)
 
   pt = opaque;
 
-  rc = bitmap_save_png(paintingdoc_bitmap(pt->doc), path);
+  rc = bitmap_save_png(NULL, paintingdoc_bitmap(pt->doc), path);
   if (rc != result_OK)
     return rc;
 
@@ -128,7 +128,8 @@ static result_t painting_saveas_bitmap(bitmap_t **out, void *opaque)
 
   pt = opaque;
 
-  return bitmap_convert(paintingdoc_bitmap(pt->doc), pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, paintingdoc_bitmap(pt->doc), pixelfmt_rgba8888,
+                        out);
 }
 
 /* taskapp_desc_t::modified: instance is the painting_task_t */

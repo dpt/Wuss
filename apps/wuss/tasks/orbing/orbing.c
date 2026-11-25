@@ -1029,7 +1029,7 @@ static result_t orbing_paint(orbing_task_t        *task,
     }
   }
 
-  rc = bitmap_init(&bm, SIZE2D(w, h), pixelfmt_bgra8888,
+  rc = bitmap_init(NULL, &bm, SIZE2D(w, h), pixelfmt_bgra8888,
                    w * (int) sizeof(*pixels), NULL, pixels);
   if (rc == result_OK)
   {
@@ -1291,7 +1291,7 @@ static result_t orbing_render(orbing_task_t *task, bitmap_t *bm)
   }
 
   bm->base = pixels;
-  return bitmap_init(bm, SIZE2D(d, d), pixelfmt_bgra8888,
+  return bitmap_init(NULL, bm, SIZE2D(d, d), pixelfmt_bgra8888,
                      d * (int) sizeof(*pixels), NULL, pixels);
 }
 
@@ -1304,7 +1304,7 @@ static result_t orbing_save(orbing_task_t *task, const char *path)
   rc = orbing_render(task, &bm);
   if (rc == result_OK && bm.base != NULL)
   {
-    rc = bitmap_save_png(&bm, path);
+    rc = bitmap_save_png(NULL, &bm, path);
     if (rc != result_OK)
       logf_warning("orbing: saving \"%s\" failed (rc=0x%X)", path, rc);
     else
@@ -1332,7 +1332,7 @@ static result_t orbing_saveas_bitmap(bitmap_t **out, void *opaque)
   if (rc == result_OK && bm.base == NULL)
     rc = result_BAD_ARG; /* no sphere to send */
   if (rc == result_OK)
-    rc = bitmap_convert(&bm, pixelfmt_rgba8888, out);
+    rc = bitmap_convert(NULL, &bm, pixelfmt_rgba8888, out);
 
   free(bm.base);
 
