@@ -1417,11 +1417,9 @@ static result_t dithering_handle(wuss_window_t      *window,
         wuss_slider_row_event(window, &dt->colours_row, event,
                               &dt->colours_pos))
     {
-      if (dt->colours_pos == old)
-        return result_OK;
-
+      /* the row echoed the raw position, even if unchanged: relabel */
       rc = dithering_colours_label(dt);
-      if (rc != result_OK)
+      if (rc != result_OK || dt->colours_pos == old)
         return rc;
 
       return dithering_apply(dt, 0);
