@@ -808,7 +808,8 @@ static void lettering_item(int                   index,
 }
 
 /* wuss_gridview_draw_fn_t: a glyph's first codepoint above its ink. A glyph
- * no codepoint maps to is drawn grey */
+ * no codepoint maps to is drawn in a lighter grey, under the codepoint the
+ * implicit cmap would give it */
 static void lettering_draw_cell(wuss_gridview_t    *gv,
                                 const wuss_event_t *event,
                                 int                 index,
@@ -821,8 +822,9 @@ static void lettering_draw_cell(wuss_gridview_t    *gv,
   bmfont_t     *sys;
   int           sys_ascent;
   unsigned long cp;
-  char          label[12];
+  colour_t      fg;
   colour_t      ink;
+  char          label[12];
   point_t       pos;
   int           gs;
   int           x0, y0;
@@ -844,18 +846,20 @@ static void lettering_draw_cell(wuss_gridview_t    *gv,
   bmfont_get_info(sys, NULL, NULL, &sys_ascent, NULL);
   if (bmfont_get_codepoints(lt->font, index, &cp, 1) > 0)
   {
-    snprintf(label, sizeof(label), "%04lX", cp);
+    fg  = colour_rgb(0x88, 0x88, 0x88);
     ink = colour_rgb(0x00, 0x00, 0x00);
   }
   else
   {
-    snprintf(label, sizeof(label), "----");
-    ink = colour_rgb(0xBB, 0xBB, 0xBB);
+    cp  = 0x20 + (unsigned long) index; /* as the implicit cmap would map it */
+    fg  = colour_rgb(0xBB, 0xBB, 0xBB);
+    ink = fg;
   }
+  snprintf(label, sizeof(label), "%04lX", cp);
   pos.x = screen_box->x0 + LT_PAD;
   pos.y = screen_box->y0 + LT_PAD + sys_ascent;
-  (void) bmfont_draw(sys, scr, label, (int) strlen(label),
-                     colour_rgb(0x88, 0x88, 0x88), bg, NULL, &pos, NULL);
+  (void) bmfont_draw(sys, scr, label, (int) strlen(label), fg, bg, NULL, &pos,
+                     NULL);
 
   gs = lt->grid_scale;
   x0 = screen_box->x0 + LT_PAD;
