@@ -96,10 +96,31 @@ enum
 enum
 {
   LT_FACE_ADD_ROW,
+  LT_FACE_CELL,
   LT_FACE_RAISE,
   LT_FACE_LOWER,
   LT_FACE__COUNT
 };
+
+/* the cell menu: each row adds or removes a column or row at one edge */
+static const struct
+{
+  const char *label;
+  int         left, top, right, bottom;
+}
+lettering_cell_edits[] =
+{
+  { "Add column at left",     1,  0,  0,  0 },
+  { "Remove column at left", -1,  0,  0,  0 },
+  { "Add column at right",    0,  0,  1,  0 },
+  { "Remove column at right", 0,  0, -1,  0 },
+  { "Add row at top",         0,  1,  0,  0 },
+  { "Remove row at top",      0, -1,  0,  0 },
+  { "Add row at bottom",      0,  0,  0,  1 },
+  { "Remove row at bottom",   0,  0,  0, -1 }
+};
+
+#define LT_CELL_EDITS ((int) NELEMS(lettering_cell_edits))
 
 /* the preview window's menu */
 enum
@@ -209,6 +230,8 @@ typedef struct lettering
   wuss_menu_item_t    edit_items[LT_EDIT__COUNT];
   wuss_menu_t         face_menu;
   wuss_menu_item_t    face_items[LT_FACE__COUNT];
+  wuss_menu_t         cell_menu;
+  wuss_menu_item_t    cell_items[LT_CELL_EDITS];
   wuss_menu_t         grid_scale_menu;
   wuss_menu_item_t    grid_scale_items[LT_SCALES];
   wuss_menu_t         pv_menu;
@@ -1851,9 +1874,17 @@ static void lettering_menus_build(lettering_t *lt)
 
   items = lt->face_items;
   WUSS_MENU_ITEM(items, LT_FACE_ADD_ROW, "Add row", wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(items, LT_FACE_RAISE, "Raise baseline", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_MENU(items, LT_FACE_CELL, "Cell", wuss_MENU_ITEM_NONE,
+                      &lt->cell_menu);
+  WUSS_MENU_ITEM(items, LT_FACE_RAISE, "Raise baseline",
+                 wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM(items, LT_FACE_LOWER, "Lower baseline", wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(lt->face_menu, "Face", items, LT_FACE__COUNT);
+
+  for (i = 0; i < LT_CELL_EDITS; i++)
+    WUSS_MENU_ITEM(lt->cell_items, i, lettering_cell_edits[i].label,
+                   (i == 4) ? wuss_MENU_ITEM_DASHED : wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->cell_menu, "Cell", lt->cell_items, LT_CELL_EDITS);
 
   items = lt->menu_items;
   WUSS_MENU_ITEM_WINDOW(items, LT_MENU_INFO, "Info", wuss_MENU_ITEM_PRE_OPEN,
@@ -1949,6 +1980,60 @@ static result_t lettering_edit_select(lettering_t *lt, int index)
   return result_OK;
 }
 
+/* add or remove a column or row at an edge of the cell. The undo history
+ * holds cells of the old size, so it is dropped. Not undoable */
+static result_t lettering_resize(lettering_t *lt, int edit)
+{
+  result_t            rc;
+  int                 i;
+  lettering_editor_t *ed;
+  size2d_t            size;
+
+  lettering_end_stroke(lt);
+
+  rc = bmfont_resize(lt->font, lettering_cell_edits[edit].left,
+                     lettering_cell_edits[edit].top,
+                     lettering_cell_edits[edit].right,
+                     lettering_cell_edits[edit].bottom);
+  if (rc == result_BAD_ARG)
+  {
+    lettering_report(lt->base.wuss,
+                     "The cell cannot be that size: a face is 3 to 32 pixels "
+                     "wide, at most three times as tall, and keeps its "
+                     "baseline inside.");
+    return result_OK;
+  }
+  if (rc != result_OK)
+    return rc;
+
+  bmfont_get_info(lt->font, &lt->w, &lt->h, NULL, NULL);
+  for (i = 0; i < lt->nsteps; i++)
+    lettering_step_free(&lt->steps[i]);
+  lt->pos       = 0;
+  lt->nsteps    = 0;
+  lt->saved_pos = -1;
+  lt->untracked = 1;
+
+  rc = lettering_alloc_pending(lt);
+  if (rc != result_OK)
+    return rc;
+
+  for (i = 0; i < LT_EDITORS; i++)
+  {
+    ed = &lt->editors[i];
+    if (ed->window == NULL)
+      continue;
+    size = lettering_editor_size(lt, ed->zoom);
+    (void) wuss_window_set_doc(ed->window, size);
+    (void) wuss_window_resize(ed->window, size);
+  }
+
+  lettering_set_grid_scale(lt, lt->grid_scale);
+  lettering_refresh(lt);
+
+  return result_OK;
+}
+
 static result_t lettering_face_select(lettering_t *lt, int index)
 {
   switch (index)
@@ -1982,6 +2067,8 @@ static result_t lettering_menu_select(lettering_t        *lt,
     return lettering_edit_select(lt, index);
   if (menu == &lt->face_menu)
     return lettering_face_select(lt, index);
+  if (menu == &lt->cell_menu)
+    return lettering_resize(lt, index);
   if (menu == &lt->base.menu && index == LT_MENU_PREVIEW)
     return lettering_preview_open(lt);
   if (menu == &lt->glyph_menu && index == LT_GLYPH_INVERT)
