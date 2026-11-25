@@ -1606,6 +1606,38 @@ void wuss_hourglass_on(wuss_t *wuss);
  */
 void wuss_hourglass_off(wuss_t *wuss);
 
+/* ----------------------------------------------------------------------- */
+
+/**
+ * Called by wuss_oom to tell the user that memory has run out. It must not
+ * allocate: it shows something built in advance, such as the window that
+ * wuss_error_oom_prepare makes.
+ *
+ * \param[in] opaque Value passed to wuss_set_oom_handler.
+ */
+typedef void (wuss_oom_fn_t)(void *opaque);
+
+/**
+ * Register the out-of-memory handler, replacing any earlier one.
+ *
+ * \param[in] wuss   Window manager.
+ * \param[in] fn     Handler, or NULL for none.
+ * \param[in] opaque Passed to \p fn.
+ */
+void wuss_set_oom_handler(wuss_t *wuss, wuss_oom_fn_t *fn, void *opaque);
+
+/**
+ * Report that memory has run out. Call it where an allocation fails and the
+ * failure cannot be returned to a caller that would report it. A task
+ * handler that returns \ref result_OOM is reported this way already.
+ *
+ * Calls the handler, or logs the failure if there is none. It allocates
+ * nothing. A call made while the handler runs is ignored.
+ *
+ * \param[in] wuss Window manager, or NULL to do nothing.
+ */
+void wuss_oom(wuss_t *wuss);
+
 #ifdef __cplusplus
 }
 #endif

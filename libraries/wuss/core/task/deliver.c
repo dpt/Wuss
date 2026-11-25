@@ -60,6 +60,9 @@ result_t wuss__deliver(wuss_task_t        *task,
                        wuss_window_t      *win_or_null,
                        const wuss_event_t *ev)
 {
+  result_t rc;
+  wuss_t  *wuss;
+
   if (task == NULL || task->handle == NULL)
     return result_OK;
 
@@ -67,5 +70,12 @@ result_t wuss__deliver(wuss_task_t        *task,
   assert(wuss__kind_ok_for(ev->kind, win_or_null != NULL));
 #endif
 
-  return task->handle(win_or_null, ev, task->task_data);
+  /* many callers drop a handler's result, so report running out here. The
+   * handler may destroy its task, so take wuss first */
+  wuss = task->wuss;
+  rc   = task->handle(win_or_null, ev, task->task_data);
+  if (rc == result_OOM)
+    wuss_oom(wuss);
+
+  return rc;
 }

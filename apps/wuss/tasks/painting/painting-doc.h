@@ -42,6 +42,16 @@ result_t paintingdoc_create_filled(size2d_t        size,
 /* free a canvas and its undo history. doc may be NULL */
 void paintingdoc_destroy(paintingdoc_t *doc);
 
+/* called when an operation runs out of memory and carries on without what it
+ * lacked (an undo step, say), so that the user can be told. it must not
+ * allocate */
+typedef void (paintingdoc_oom_fn_t)(void *opaque);
+
+/* set the out-of-memory callback, or NULL for none (the default) */
+void paintingdoc_set_oom(paintingdoc_t        *doc,
+                         paintingdoc_oom_fn_t *fn,
+                         void                 *opaque);
+
 /* replace the canvas, every layer, with one layer holding the PNG or JPEG at
  * path, resized to match it,
  * keeping any transparency it has. discards the undo history, as it could

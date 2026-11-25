@@ -1172,7 +1172,10 @@ result_t wuss_gridview_set_count(wuss_gridview_t *gv, int count)
 
   fresh = bitvec_create(&gv->alloc, (unsigned int) count);
   if (fresh == NULL)
+  {
+    wuss_oom(gv->window->task->wuss); /* callers drop the result */
     return result_OOM;
+  }
 
   for (i = 0; i < count && i < gv->count; i++)
     if (bitvec_get(gv->selected, (bitvec_index_t) i))

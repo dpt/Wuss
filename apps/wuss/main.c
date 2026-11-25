@@ -29,6 +29,8 @@
 #include "wuss/toolsprites.h"
 #include "wuss/wuss.h"
 
+#include "wuss/component/error.h"
+
 #include "frontend.h"
 #include "options.h"
 #include "pointer.h"
@@ -149,6 +151,13 @@ static bool frame_poll(struct wuss_frame_ctx *c,
   return wuss_frontend_poll(c->frontend, ev);
 }
 
+/* the loop drops what its calls return, bar running out of memory */
+static void frame_check(wuss_t *wuss, result_t rc)
+{
+  if (rc == result_OOM)
+    wuss_oom(wuss);
+}
+
 static void wuss_frame(void *arg)
 {
   struct wuss_frame_ctx *c = arg;
@@ -208,7 +217,7 @@ static void wuss_frame(void *arg)
     if (move_pending)
     {
       wuss_set_modifiers(c->wuss, move_mods);
-      wuss_mouse_move(c->wuss, move_pos, NULL);
+      frame_check(c->wuss, wuss_mouse_move(c->wuss, move_pos, NULL));
       move_pending = false;
     }
 
@@ -238,16 +247,18 @@ static void wuss_frame(void *arg)
 
     case wuss_INPUT_MOUSE_DOWN:
       wuss_set_modifiers(c->wuss, ev.mods);
-      wuss_mouse_click(c->wuss, ev.pos, ev.button, wuss_MOUSE_DOWN, NULL);
+      frame_check(c->wuss, wuss_mouse_click(c->wuss, ev.pos, ev.button,
+                                            wuss_MOUSE_DOWN, NULL));
       break;
 
     case wuss_INPUT_MOUSE_UP:
       wuss_set_modifiers(c->wuss, ev.mods);
-      wuss_mouse_click(c->wuss, ev.pos, ev.button, wuss_MOUSE_UP, NULL);
+      frame_check(c->wuss, wuss_mouse_click(c->wuss, ev.pos, ev.button,
+                                            wuss_MOUSE_UP, NULL));
       break;
 
     case wuss_INPUT_WHEEL:
-      wuss_scroll(c->wuss, ev.pos, ev.wheel, NULL);
+      frame_check(c->wuss, wuss_scroll(c->wuss, ev.pos, ev.wheel, NULL));
       break;
 
     case wuss_INPUT_KEY:
@@ -277,22 +288,22 @@ static void wuss_frame(void *arg)
           wuss_frontend_clipboard_pull(c->frontend, c->wuss);
 
         gen = wuss_clipboard_generation(c->wuss);
-        wuss_key(c->wuss, ev.key, ev.mods, &claimed);
+        frame_check(c->wuss, wuss_key(c->wuss, ev.key, ev.mods, &claimed));
         if (wuss_clipboard_generation(c->wuss) != gen)
           wuss_frontend_clipboard_set(c->frontend, wuss_clipboard_get(c->wuss));
 
         if (!claimed)
-          (void) tasks_launcher_key(ev.key, ev.mods);
+          frame_check(c->wuss, tasks_launcher_key(ev.key, ev.mods));
       }
       break;
 
     case wuss_INPUT_KEY_UP:
-      wuss_key_up(c->wuss, ev.key, ev.mods);
+      frame_check(c->wuss, wuss_key_up(c->wuss, ev.key, ev.mods));
       break;
 
     case wuss_INPUT_RESIZE:
       /* app_set_mode leaves the screen alone if it fails */
-      (void) app_set_mode(ev.size, app_get_depth());
+      frame_check(c->wuss, app_set_mode(ev.size, app_get_depth()));
       break;
 
     default:
@@ -303,10 +314,10 @@ static void wuss_frame(void *arg)
   if (move_pending)
   {
     wuss_set_modifiers(c->wuss, move_mods);
-    wuss_mouse_move(c->wuss, move_pos, NULL);
+    frame_check(c->wuss, wuss_mouse_move(c->wuss, move_pos, NULL));
   }
 
-  wuss_idle(c->wuss);
+  frame_check(c->wuss, wuss_idle(c->wuss));
   tasks_reap_apps();
 
   wuss_frontend_capture_mouse(c->frontend,
@@ -624,7 +635,11 @@ static result_t run_wuss(const char    *resources,
       (void) wuss_set_backdrop(wuss, &config.backdrop);
 
     pointer_load(wuss);
-  }
+
+    /* built now, while there is memory, so it can show when there is not */
+    rc = wuss_error_oom_prepare(wuss);
+    if (rc != result_OK)
+      goto Failure;  }
 
   g_tasks.wuss           = wuss;
   g_tasks.frontend       = frontend;

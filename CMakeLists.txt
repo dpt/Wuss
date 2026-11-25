@@ -167,6 +167,7 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/hourglass.c
     libraries/wuss/core/idle.c
     libraries/wuss/core/impl.h
+    libraries/wuss/core/oom.c
     libraries/wuss/core/pointer-bounds.c
     libraries/wuss/core/alloc.h
     libraries/wuss/core/dispatch.h

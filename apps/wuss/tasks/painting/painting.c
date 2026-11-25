@@ -233,6 +233,12 @@ static size2d_t painting_scaled_size(painting_task_t *pt, int row)
 static paintingdoc_clip_t painting_clip;
 static int                painting_docs;
 
+/* the canvas ran out of memory, and carries on without what it lacked */
+static void painting_oom(void *opaque)
+{
+  wuss_oom(opaque);
+}
+
 /* build the canvas and its windows; on failure the caller reaps the task */
 static result_t painting_build(painting_task_t            *task,
                                const paintingnew_params_t *params)
@@ -274,6 +280,7 @@ static result_t painting_build(painting_task_t            *task,
   rc = paintingdoc_create_filled(params->size, params->bg, &task->doc);
   if (rc != result_OK)
     return rc;
+  paintingdoc_set_oom(task->doc, painting_oom, task->base.wuss);
   painting_docs++;
 
   stageconfig_init(&task->stagecfg);

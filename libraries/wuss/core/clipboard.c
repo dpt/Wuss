@@ -19,7 +19,10 @@ result_t wuss_clipboard_set(wuss_t *wuss, const char *utf8)
   {
     copy = alloc_strdup(&wuss->alloc, utf8);
     if (copy == NULL)
+    {
+      wuss_oom(wuss); /* callers drop the result */
       return result_OOM;
+    }
   }
 
   wuss__free(wuss, wuss->clipboard);

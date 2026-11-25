@@ -202,7 +202,10 @@ int painting_lasso_add(painting_task_t *pt, point_t p)
 
   if (array_grow((void **) &pt->lasso, sizeof(*pt->lasso), pt->nlasso,
                  &pt->caplasso, 1, 256))
+  {
+    wuss_oom(pt->base.wuss);
     return 0;
+  }
 
   pt->lasso[pt->nlasso++] = p;
 
@@ -435,7 +438,10 @@ static box_t painting_path_copy(painting_task_t *pt,
 
   points = malloc(sizeof(*points) * (size_t) pt->nlasso);
   if (points == NULL)
+  {
+    wuss_oom(pt->base.wuss);
     return (box_t) BOX_INIT;
+  }
 
   for (i = 0; i < pt->nlasso; i++)
   {

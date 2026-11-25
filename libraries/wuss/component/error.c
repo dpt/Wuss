@@ -566,6 +566,8 @@ result_t wuss_error_report(wuss_t                 *wuss,
     if (rc != result_OK)
     {
       memset(&g, 0, sizeof(g));
+      if (rc == result_OOM)
+        wuss_oom(wuss);
       return rc;
     }
     created = 1;
@@ -615,6 +617,10 @@ failure:
     wuss_task_destroy(g.task); /* its QUIT drops the rest of g */
   }
 
+  /* callers drop the result: a report that could not be made is still told */
+  if (rc == result_OOM)
+    wuss_oom(wuss);
+
   return rc;
 }
 
@@ -624,4 +630,163 @@ int wuss_error_pending(const wuss_t *wuss)
     return 0;
 
   return g.used;
+}
+
+/* ----------------------------------------------------------------------- */
+
+/* The out-of-memory window. Built whole, hidden, by wuss_error_oom_prepare,
+ * so that showing it allocates nothing. Apart from the report singleton: a
+ * report needs memory to queue.
+ *
+ * ponytail: laid out once, so a later font or theme change leaves it sized
+ * for the old one; re-solve on wuss_EVENT_RELAYOUT if that matters */
+static struct
+{
+  wuss_t          *wuss;
+  wuss_task_t     *task;
+  wuss_dialogue_t *dialogue;
+  size2d_t         size;
+  int              shown;
+}
+oom;
+
+static const error_report_t oom_report =
+{
+  (char *) "Out of memory",
+  NULL,
+  (char *) "Memory has run out. Close something and try again.",
+  wuss_ERROR_BUTTONS_OK,
+  NULL,
+  NULL
+};
+
+static result_t oom_action_ok(void *opaque, wuss_button_t button)
+{
+  NOT_USED(opaque);
+  NOT_USED(button);
+
+  oom.shown = 0;
+
+  return wuss_dialogue_hide(oom.dialogue);
+}
+
+/* centre the window when it comes up; one already up stays where it is */
+static void oom_show(void *opaque)
+{
+  wuss_window_t *win;
+  size2d_t       scr;
+
+  NOT_USED(opaque);
+
+  win = wuss_dialogue_window(oom.dialogue);
+  if (!oom.shown)
+  {
+    scr = wuss_get_screen_size(oom.wuss);
+    wuss_window_move(win, POINT((scr.w - oom.size.w) / 2,
+                                (scr.h - oom.size.h) / 2));
+    if (wuss_window_set_hidden(win, 0) == result_OK)
+      oom.shown = 1;
+  }
+  wuss_window_restack(win, wuss_ZORDER_FRONT);
+}
+
+static result_t oom_task_handle(wuss_window_t      *window,
+                                const wuss_event_t *event,
+                                void               *task_data)
+{
+  result_t rc;
+
+  NOT_USED(window);
+  NOT_USED(task_data);
+
+  switch (event->kind)
+  {
+  case wuss_EVENT_ICON:
+    rc = result_OK;
+    (void) wuss_dialogue_handle_icon(oom.dialogue, event, &rc);
+    return rc;
+
+  case wuss_EVENT_KEY:
+    rc = result_WUSS_KEY_UNCLAIMED;
+    (void) wuss_dialogue_handle_key(oom.dialogue, event, &rc);
+    return rc;
+
+  case wuss_EVENT_PRE_CLOSE:
+    return wuss_dialogue_handle_pre_close(oom.dialogue);
+
+  case wuss_EVENT_QUIT:
+    wuss_set_oom_handler(oom.wuss, NULL, NULL);
+    wuss_dialogue_destroy(oom.dialogue);
+    memset(&oom, 0, sizeof(oom));
+    return result_OK;
+
+  default:
+    return result_OK;
+  }
+}
+
+result_t wuss_error_oom_prepare(wuss_t *wuss)
+{
+  result_t               rc;
+  wuss_task_desc_t       desc;
+  size2d_t               size;
+  box_t                  boxes[ERROR_ST__LIMIT];
+  wuss_icon_spec_t       specs[3];
+  wuss_icon_t           *icons[3];
+  wuss_dialogue_action_t action;
+
+  if (wuss == NULL)
+    return result_NULL_ARG;
+  if (oom.wuss != NULL)
+    return oom.wuss == wuss ? result_OK : result_BAD_ARG;
+
+  rc = error_solve(wuss, &oom_report, &size, boxes);
+  if (rc != result_OK)
+    return rc;
+
+  oom.wuss = wuss;
+  oom.size = size;
+
+  desc.handle    = oom_task_handle;
+  desc.task_data = NULL;
+  desc.name      = "Out of memory";
+  rc = wuss_task_create(wuss, &desc, &oom.task);
+  if (rc != result_OK)
+    goto failure;
+
+  rc = wuss_dialogue_create(&oom.dialogue, oom.task, size, oom_report.title,
+                            NULL, NULL);
+  if (rc != result_OK)
+    goto failure;
+
+  /* one line: a message too long for that is cut, not wrapped */
+  memset(&specs[0], 0, sizeof(specs[0]));
+  specs[0].bbox          = boxes[ERROR_ST_IMAGE];
+  specs[0].type          = wuss_ICON_TYPE_BITMAP;
+  specs[0].u.bitmap.name = ERROR_IMAGE_NAME;
+  wuss_icon_spec_label(&specs[1], boxes[ERROR_ST_MESSAGE], oom_report.message,
+                       0);
+  wuss_icon_spec_action(&specs[2], boxes[ERROR_ST_OK], "OK", 1);
+  rc = wuss_icon_create_array(wuss_dialogue_window(oom.dialogue), specs, 3,
+                              icons);
+  if (rc != result_OK)
+    goto failure;
+
+  action.icon = icons[2];
+  action.fn   = oom_action_ok;
+  wuss_dialogue_set_cancel(oom.dialogue, icons[2]);
+  rc = wuss_dialogue_set_actions(oom.dialogue, &action, 1);
+  if (rc != result_OK)
+    goto failure;
+
+  wuss_set_oom_handler(wuss, oom_show, NULL);
+
+  return result_OK;
+
+failure:
+  if (oom.task != NULL)
+    wuss_task_destroy(oom.task); /* its QUIT drops the rest of oom */
+  memset(&oom, 0, sizeof(oom));
+
+  return rc;
 }

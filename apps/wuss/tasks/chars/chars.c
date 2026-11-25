@@ -416,7 +416,10 @@ static void chars_zoom_redraw(chars_task_t *task, const wuss_event_t *event)
 
   pixels = malloc((size_t) fw * (size_t) fh * 4);
   if (pixels == NULL)
+  {
+    wuss_oom(task->base.wuss);
     return;
+  }
 
   if (bitmap_init(NULL, &glyph, SIZE2D(fw, fh), pixelfmt_rgba8888, fw * 4, NULL,
                   pixels) == result_OK)

@@ -424,6 +424,14 @@ struct wuss
     void                *opaque;
   }
   hourglass;
+  /* Out-of-memory handler, and whether it is running; see oom.c. */
+  struct
+  {
+    int            busy;
+    wuss_oom_fn_t *fn;
+    void          *opaque;
+  }
+  oom;
 #ifdef WUSS_ICONS
   /* Button icon held down; released on any MOUSE_UP even if a new window now
    * covers its owner. */

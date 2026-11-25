@@ -78,7 +78,10 @@ result_t wuss_icon_set_text(wuss_window_t *window,
   {
     dup = alloc_strdup(&w->alloc, text);
     if (dup == NULL)
+    {
+      wuss_oom(w); /* callers drop the result */
       return result_OOM;
+    }
 
     wuss__free(w, (char *) icon->spec.text);
     icon->spec.text = dup;

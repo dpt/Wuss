@@ -557,6 +557,7 @@ static void lettering_commit(lettering_t *lt, int nudge)
     lettering_step_free(&step);
     lt->untracked = 1;
     lt->npend     = 0;
+    wuss_oom(lt->base.wuss); /* the edit stands, but cannot be undone */
     return;
   }
 
@@ -1392,7 +1393,10 @@ static const char *lettering_charset(lettering_t *lt)
 
   s = malloc((size_t) lt->count * 4 + 1);
   if (s == NULL)
+  {
+    wuss_oom(lt->base.wuss);
     return "";
+  }
 
   len = 0;
   for (gid = 0; gid < lt->count; gid++)
@@ -1505,7 +1509,10 @@ static void lettering_preview_redraw(lettering_t        *lt,
 
   pixels = malloc((size_t) bw * (size_t) bh * 4);
   if (pixels == NULL)
+  {
+    wuss_oom(lt->base.wuss);
     return;
+  }
 
   if (bitmap_init(NULL, &bm, SIZE2D(bw, bh), pixelfmt_rgba8888, bw * 4, NULL,
                   pixels) == result_OK)

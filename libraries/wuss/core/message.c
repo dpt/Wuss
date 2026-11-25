@@ -34,7 +34,10 @@ static result_t enqueue(wuss_t *wuss, const wuss_message_t *msg)
   if (array_grow_alloc(&wuss->alloc, (void **) &wuss->msg.queue,
                        sizeof(*wuss->msg.queue), wuss->msg.count,
                        &wuss->msg.cap, 1, 8) != 0)
+  {
+    wuss_oom(wuss); /* senders drop the result */
     return result_OOM;
+  }
 
   wuss->msg.queue[wuss->msg.count++] = *msg;
 
