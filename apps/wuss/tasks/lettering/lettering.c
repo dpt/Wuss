@@ -23,6 +23,7 @@
 #include "text/utf8.h"
 #include "wuss/component/error.h"
 #include "wuss/component/fontmenu.h"
+#include "wuss/component/info.h"
 #include "wuss/gadget/gridview.h"
 #include "wuss/icon.h"
 #include "wuss/icon-spec.h"
@@ -60,16 +61,24 @@ static const int lettering_zooms[] =
   1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64
 };
 
-/* the main menu, opened on the grid or an editor */
+/* the main menu, opened on the grid */
 enum
 {
+  LT_MENU_INFO,
   LT_MENU_SAVE,
   LT_MENU_EDIT,
   LT_MENU_PREVIEW,
   LT_MENU_SCALE,
-  LT_MENU_INVERT, /* the glyph object's one row, reduced into this menu */
   LT_MENU_FACE,
   LT_MENU__COUNT
+};
+
+/* a glyph editor's menu */
+enum
+{
+  LT_GLYPH_EDIT,
+  LT_GLYPH_INVERT,
+  LT_GLYPH__COUNT
 };
 
 enum
@@ -157,6 +166,7 @@ typedef struct lettering
   int                 w, h;      /* the cell */
   int                 count;     /* glyphs */
   wuss_gridview_t    *gv;
+  wuss_info_t        *info;      /* the face's statistics, from the menu */
   int                 grid_scale; /* 1..LT_SCALES */
   int                 label_w, label_h;
 
@@ -192,6 +202,8 @@ typedef struct lettering
   point_t             stroke_last;
 
   wuss_menu_item_t    menu_items[LT_MENU__COUNT];
+  wuss_menu_t         glyph_menu;
+  wuss_menu_item_t    glyph_items[LT_GLYPH__COUNT];
   wuss_menu_t         edit_menu;
   wuss_menu_item_t    edit_items[LT_EDIT__COUNT];
   wuss_menu_t         face_menu;
@@ -1053,9 +1065,9 @@ static void lettering_editor_zoom(lettering_t        *lt,
   wuss_window_invalidate_visible(ed->window);
 }
 
-/* the advance strip above the cell, with the advance in blue; the cell, with
- * the pixel grid from LT_GRID_ZOOM; the baseline and the advance as blue
- * rules */
+/* the cell, with the pixel grid from LT_GRID_ZOOM; the baseline and the
+ * advance as blue rules; the advance strip below the cell, with the advance
+ * in blue */
 static void lettering_editor_redraw(lettering_t              *lt,
                                     const lettering_editor_t *ed,
                                     const wuss_event_t       *event)
@@ -1076,8 +1088,8 @@ static void lettering_editor_redraw(lettering_t              *lt,
   bmfont_get_info(lt->font, NULL, NULL, &ascent, NULL);
   adv = bmfont_get_advance(lt->font, ed->gid);
   cx  = bounds->x0 - event->data.redraw.scroll.x + LT_INSET;
-  sy  = bounds->y0 - event->data.redraw.scroll.y + LT_INSET;
-  cy  = sy + LT_INSET + LT_STRIP;
+  cy  = bounds->y0 - event->data.redraw.scroll.y + LT_INSET;
+  sy  = cy + lt->h * z + LT_INSET;
 
   white = colour_rgb(0xFF, 0xFF, 0xFF);
   black = colour_rgb(0x00, 0x00, 0x00);
@@ -1153,13 +1165,15 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   point_t             p;
   int                 z;
   int                 px, py;
+  int                 sy;
   bmfont_width_t      adv;
 
   ed = &lt->editors[e];
   p  = event->data.mouse.point;
   z  = lettering_zooms[ed->zoom];
   px = FLOOR_DIV(p.x - LT_INSET, z);
-  py = FLOOR_DIV(p.y - 2 * LT_INSET - LT_STRIP, z);
+  py = FLOOR_DIV(p.y - LT_INSET, z);
+  sy = lt->h * z + 2 * LT_INSET;
 
   switch (event->data.mouse.action)
   {
@@ -1172,7 +1186,7 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
     lettering_begin(lt);
     lt->stroke_editor = e;
 
-    if (p.y >= LT_INSET && p.y < LT_INSET + LT_STRIP)
+    if (p.y >= sy && p.y < sy + LT_STRIP)
     {
       lt->stroke = LT_STROKE_ADVANCE;
       (void) lettering_touch(lt, ed->gid);
@@ -1591,18 +1605,115 @@ static void lettering_set_grid_scale(lettering_t *lt, int scale)
   wuss_gridview_fit_window(lt->gv, LT_GRID_COLS, LT_GRID_ROWS, NULL);
 }
 
-/* ----- menus ----- */
+/* ----- face info ----- */
 
-static void lettering_enable(wuss_menu_item_t *item, int enabled)
+enum
 {
-  if (enabled)
-    item->flags &= ~wuss_MENU_ITEM_DISABLED;
-  else
-    item->flags |= wuss_MENU_ITEM_DISABLED;
+  LT_INFO_FACE,
+  LT_INFO_CELL,
+  LT_INFO_ASCENT,
+  LT_INFO_DESCENT,
+  LT_INFO_GLYPHS,
+  LT_INFO_CHARS,
+  LT_INFO_INKED,
+  LT_INFO_ADVANCE,
+  LT_INFO__COUNT
+};
+
+#define LT_INFO_VALUE 32 /* bytes of each value but the face's leaf */
+
+/* whether the glyph has any ink */
+static int lettering_inked(const lettering_t *lt, int gid)
+{
+  int x, y;
+
+  for (y = 0; y < lt->h; y++)
+    for (x = 0; x < lt->w; x++)
+      if (bmfont_get_ink(lt->font, gid, x, y))
+        return 1;
+
+  return 0;
 }
 
-/* grey out what does nothing for the target, before the menu opens or a
- * shortcut is dispatched */
+/* make the info dialogue, or refill it with the face as it is now */
+static result_t lettering_info_update(lettering_t *lt)
+{
+  static const char *const labels[LT_INFO__COUNT] =
+  {
+    "Face", "Cell size", "Baseline", "Descender rows", "Glyphs", "Characters",
+    "Inked glyphs", "Advance widths"
+  };
+
+  wuss_info_row_t rows[LT_INFO__COUNT];
+  char            values[LT_INFO__COUNT][LT_INFO_VALUE];
+  int             ascent;
+  int             chars;
+  int             inked;
+  int             lo, hi;
+  int             gid;
+  bmfont_width_t  adv;
+  int             i;
+
+  bmfont_get_info(lt->font, NULL, NULL, &ascent, NULL);
+
+  chars = 0;
+  inked = 0;
+  lo    = INT_MAX;
+  hi    = 0;
+  for (gid = 0; gid < lt->count; gid++)
+  {
+    chars += bmfont_get_codepoints(lt->font, gid, NULL, 0);
+    inked += lettering_inked(lt, gid);
+    adv    = bmfont_get_advance(lt->font, gid);
+    if (adv > 0)
+    {
+      lo = MIN(lo, adv);
+      hi = MAX(hi, adv);
+    }
+  }
+
+  snprintf(values[LT_INFO_CELL], LT_INFO_VALUE, "%d x %d pixels", lt->w,
+           lt->h);
+  snprintf(values[LT_INFO_ASCENT], LT_INFO_VALUE, "%d", ascent);
+  snprintf(values[LT_INFO_DESCENT], LT_INFO_VALUE, "%d", lt->h - ascent);
+  snprintf(values[LT_INFO_GLYPHS], LT_INFO_VALUE, "%d", lt->count);
+  snprintf(values[LT_INFO_CHARS], LT_INFO_VALUE, "%d", chars);
+  snprintf(values[LT_INFO_INKED], LT_INFO_VALUE, "%d", inked);
+  if (hi == 0)
+    snprintf(values[LT_INFO_ADVANCE], LT_INFO_VALUE, "None");
+  else if (lo == hi)
+    snprintf(values[LT_INFO_ADVANCE], LT_INFO_VALUE, "%d", lo);
+  else
+    snprintf(values[LT_INFO_ADVANCE], LT_INFO_VALUE, "%d to %d", lo, hi);
+
+  for (i = 0; i < LT_INFO__COUNT; i++)
+  {
+    rows[i].label = labels[i];
+    rows[i].value = values[i];
+  }
+  rows[LT_INFO_FACE].value = lt->base.path[0] ? path_leaf(lt->base.path) :
+                             "<Untitled>";
+
+  if (lt->info == NULL)
+    return wuss_info_create(&lt->info, lt->base.delegate, "Face information",
+                            rows, LT_INFO__COUNT);
+
+  return wuss_info_set_rows(lt->info, rows, LT_INFO__COUNT);
+}
+
+/* ----- menus ----- */
+
+/* shade the row, for the next open and, if open, on screen */
+static void lettering_enable(lettering_t       *lt,
+                             const wuss_menu_t *menu,
+                             int                index,
+                             int                enabled)
+{
+  wuss_menu_disable_item_live(lt->base.menu_handle, menu, index, !enabled);
+}
+
+/* grey out what does nothing for the target, before the menu opens, after a
+ * pick (an ADJUST pick leaves it open) or before a shortcut is dispatched */
 static void lettering_menu_update(lettering_t *lt)
 {
   int i;
@@ -1613,18 +1724,18 @@ static void lettering_menu_update(lettering_t *lt)
   targets = lettering_next_target(lt, &i) >= 0;
   bmfont_get_info(lt->font, NULL, NULL, &ascent, NULL);
 
-  lettering_enable(&lt->edit_items[LT_EDIT_UNDO], lt->pos > 0);
-  lettering_enable(&lt->edit_items[LT_EDIT_REDO], lt->pos < lt->nsteps);
-  lettering_enable(&lt->edit_items[LT_EDIT_COPY], targets);
-  lettering_enable(&lt->edit_items[LT_EDIT_PASTE],
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_UNDO, lt->pos > 0);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_REDO, lt->pos < lt->nsteps);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_COPY, targets);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_PASTE,
                    targets && g.clip.ink != NULL);
-  lettering_enable(&lt->edit_items[LT_EDIT_CLEAR], targets);
-  lettering_enable(&lt->edit_items[LT_EDIT_SELECT_ALL], lt->target < 0);
-  lettering_enable(&lt->edit_items[LT_EDIT_SELECT_NONE],
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_CLEAR, targets);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_ALL, lt->target < 0);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_NONE,
                    lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
-  lettering_enable(&lt->menu_items[LT_MENU_INVERT], targets);
-  lettering_enable(&lt->face_items[LT_FACE_RAISE], ascent > 1);
-  lettering_enable(&lt->face_items[LT_FACE_LOWER], ascent < lt->h - 2);
+  lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_INVERT, targets);
+  lettering_enable(lt, &lt->face_menu, LT_FACE_RAISE, ascent > 1);
+  lettering_enable(lt, &lt->face_menu, LT_FACE_LOWER, ascent < lt->h - 2);
 }
 
 /* taskapp_desc_t::open_menu: the icon bar menu's "Open face" submenu,
@@ -1684,17 +1795,24 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_TITLE(lt->face_menu, "Face", items, LT_FACE__COUNT);
 
   items = lt->menu_items;
+  WUSS_MENU_ITEM_WINDOW(items, LT_MENU_INFO, "Info", wuss_MENU_ITEM_PRE_OPEN,
+                        wuss_info_window(lt->info));
   taskapp_save_row(&lt->base, items, LT_MENU_SAVE, wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(items, LT_MENU_EDIT, "Edit", wuss_MENU_ITEM_NONE,
                       &lt->edit_menu);
   WUSS_MENU_ITEM(items, LT_MENU_PREVIEW, "Preview", wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(items, LT_MENU_SCALE, "Scale", wuss_MENU_ITEM_NONE,
                       &lt->grid_scale_menu);
-  WUSS_MENU_ITEM_SHORTCUT(items, LT_MENU_INVERT, "Invert",
-                          wuss_MENU_ITEM_DASHED, "^I");
   WUSS_MENU_ITEM_MENU(items, LT_MENU_FACE, "Face", wuss_MENU_ITEM_DASHED,
                       &lt->face_menu);
   WUSS_MENU_TITLE(lt->base.menu, "Lettering", items, LT_MENU__COUNT);
+
+  items = lt->glyph_items;
+  WUSS_MENU_ITEM_MENU(items, LT_GLYPH_EDIT, "Edit", wuss_MENU_ITEM_NONE,
+                      &lt->edit_menu);
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_INVERT, "Invert",
+                          wuss_MENU_ITEM_DASHED, "^I");
+  WUSS_MENU_TITLE(lt->glyph_menu, "Glyph", items, LT_GLYPH__COUNT);
 
   for (i = 0; i < LT_SCALES; i++)
     WUSS_MENU_ITEM(lt->grid_scale_items, i, lettering_scale_names[i],
@@ -1805,7 +1923,7 @@ static result_t lettering_menu_select(lettering_t        *lt,
     return lettering_face_select(lt, index);
   if (menu == &lt->base.menu && index == LT_MENU_PREVIEW)
     return lettering_preview_open(lt);
-  if (menu == &lt->base.menu && index == LT_MENU_INVERT)
+  if (menu == &lt->glyph_menu && index == LT_GLYPH_INVERT)
   {
     lettering_apply(lt, LT_OP_INVERT, 0, 0);
     return result_OK;
@@ -1911,6 +2029,8 @@ static void lettering_close(lettering_t *lt, wuss_window_t *window)
     lt->preview = NULL;
     lt->field   = NULL;
     lt->arrow   = NULL;
+    wuss_info_destroy(lt->info); /* or the face never runs out of windows */
+    lt->info = NULL;
     return;
   }
 
@@ -1962,7 +2082,7 @@ static result_t lettering_mouse(lettering_t        *lt,
       (void) wuss_gridview_handle_event(lt->gv, event);
     lt->target = e;
     lettering_menu_update(lt);
-    return lettering_open_menu(lt, &lt->base.menu);
+    return lettering_open_menu(lt, e >= 0 ? &lt->glyph_menu : &lt->base.menu);
   }
 
   if (e >= 0)
@@ -1987,6 +2107,15 @@ static result_t lettering_key(lettering_t        *lt,
   e          = lettering_editor_of(lt, window);
   lt->target = e;
   lettering_menu_update(lt);
+
+  /* an editor's own menu first, then the main menu's Save and the rest */
+  if (e >= 0)
+  {
+    rc = wuss_menu_dispatch_shortcut(lt->base.delegate, &lt->glyph_menu,
+                                     event);
+    if (rc != result_WUSS_KEY_UNCLAIMED)
+      return rc;
+  }
   if (!task_key_is_plain(lt->base.delegate, &lt->base.menu, event, &rc))
     return rc;
 
@@ -2004,6 +2133,7 @@ static result_t lettering_handle(wuss_window_t      *window,
                                  const wuss_event_t *event,
                                  void               *task_data)
 {
+  result_t         rc;
   lettering_t     *lt;
   box_t            box;
   wuss_icon_spec_t arrow;
@@ -2068,8 +2198,22 @@ static result_t lettering_handle(wuss_window_t      *window,
     }
     return result_OK;
 
+  case wuss_EVENT_PRE_SHOW:
+    if (lt->info != NULL && window == wuss_info_window(lt->info))
+    {
+      rc = lettering_info_update(lt);
+      if (rc != result_OK)
+        return rc;
+    }
+    if (event->data.pre_show.handle == NULL)
+      return result_OK;
+    return wuss_menu_open_window_now(event->data.pre_show.handle,
+                                     event->data.pre_show.index);
+
   case wuss_EVENT_MENU_SELECT:
-    return lettering_menu_select(lt, event);
+    rc = lettering_menu_select(lt, event);
+    lettering_menu_update(lt);
+    return rc;
 
   case wuss_EVENT_MENU_CLOSED:
     (void) wuss_gridview_handle_event(lt->gv, event);
@@ -2153,6 +2297,10 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   (void) wuss_window_resize(lt->base.window,
                             wuss_gridview_natural_size(lt->gv, LT_GRID_COLS,
                                                        LT_GRID_ROWS));
+
+  rc = lettering_info_update(lt);
+  if (rc != result_OK)
+    return rc;
 
   lettering_menus_build(lt);
   lettering_title(lt);
