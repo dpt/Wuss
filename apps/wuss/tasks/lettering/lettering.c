@@ -1615,11 +1615,8 @@ enum
 {
   LT_INFO_FACE,
   LT_INFO_CELL,
-  LT_INFO_ASCENT,
-  LT_INFO_DESCENT,
   LT_INFO_GLYPHS,
   LT_INFO_CHARS,
-  LT_INFO_INKED,
   LT_INFO_ADVANCE,
   LT_INFO__COUNT
 };
@@ -1644,8 +1641,7 @@ static result_t lettering_info_update(lettering_t *lt)
 {
   static const char *const labels[LT_INFO__COUNT] =
   {
-    "Face", "Cell size", "Baseline", "Descender rows", "Glyphs", "Characters",
-    "Inked glyphs", "Advance widths"
+    "Face", "Cell size", "Glyphs", "Characters", "Advance widths"
   };
 
   wuss_info_row_t rows[LT_INFO__COUNT];
@@ -1676,13 +1672,11 @@ static result_t lettering_info_update(lettering_t *lt)
     }
   }
 
-  snprintf(values[LT_INFO_CELL], LT_INFO_VALUE, "%d x %d pixels", lt->w,
-           lt->h);
-  snprintf(values[LT_INFO_ASCENT], LT_INFO_VALUE, "%d", ascent);
-  snprintf(values[LT_INFO_DESCENT], LT_INFO_VALUE, "%d", lt->h - ascent);
-  snprintf(values[LT_INFO_GLYPHS], LT_INFO_VALUE, "%d", lt->count);
-  snprintf(values[LT_INFO_CHARS], LT_INFO_VALUE, "%d", chars);
-  snprintf(values[LT_INFO_INKED], LT_INFO_VALUE, "%d", inked);
+  snprintf(values[LT_INFO_CELL], LT_INFO_VALUE, "%d x %d, baseline %d",
+           lt->w, lt->h, ascent);
+  snprintf(values[LT_INFO_GLYPHS], LT_INFO_VALUE, "%d defined of %d", inked,
+           lt->count);
+  snprintf(values[LT_INFO_CHARS], LT_INFO_VALUE, "%d mapped", chars);
   if (hi == 0)
     snprintf(values[LT_INFO_ADVANCE], LT_INFO_VALUE, "None");
   else if (lo == hi)
