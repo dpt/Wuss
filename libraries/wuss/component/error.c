@@ -1,5 +1,6 @@
 /* wuss/component/error.c -- error report window */
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,8 +34,13 @@
 #define ERROR_IMAGE_NAME "error"
 #define ERROR_IMAGE_SIZE 34
 
+/* the message wraps to this fraction of the screen width, in at most this
+ * many lines; the last line takes whatever is left */
+#define ERROR_WRAP_DIVISOR 2
+#define ERROR_MAX_LINES    8
+
 /* icons, in creation order; an absent Cancel or application icon leaves its
- * slot out and the later ones move up */
+ * slot out and the later ones move up. The message has an icon per line */
 enum
 {
   ERROR_ICON_IMAGE,
@@ -44,6 +50,8 @@ enum
   ERROR_ICON_APP,
   ERROR_ICON__COUNT
 };
+
+#define ERROR_ICON_LIMIT (ERROR_ICON__COUNT + ERROR_MAX_LINES - 1)
 
 /* layout items, in creation order: a VBOX of a row above a row of buttons.
  * The first row has the image and the message and, at its right end, the
@@ -108,8 +116,10 @@ static struct
   alloc_t          alloc;
   wuss_task_t     *task;
   wuss_dialogue_t *dialogue;
-  wuss_icon_t     *icons[ERROR_ICON__COUNT];
+  wuss_icon_t     *icons[ERROR_ICON_LIMIT];
   int              nicons;
+  char            *lines; /* the message's lines, each NUL-terminated, as
+                             the message icons show them */
   int              shown;
   error_report_t  *queue;
   int              used;
@@ -198,6 +208,48 @@ static const bitmap_t *error_app_bitmap(const wuss_t         *wuss,
                                                          report->app_icon));
 }
 
+/* wrap the message to a fraction of the screen width: the start and length
+ * of each line, in bytes. Returns the number of lines, and the widest in
+ * *width */
+static int error_wrap(const wuss_t *wuss,
+                      const char   *message,
+                      int           starts[ERROR_MAX_LINES],
+                      int           lens[ERROR_MAX_LINES],
+                      int          *width)
+{
+  bmfont_t      *font;
+  int            wrap;
+  int            len;
+  int            at;
+  int            n;
+  bmfont_width_t w;
+
+  font   = wuss_get_font(wuss);
+  wrap   = wuss_get_screen_size(wuss).w / ERROR_WRAP_DIVISOR;
+  len    = (int) strlen(message);
+  at     = 0;
+  *width = 0;
+  for (n = 0; n < ERROR_MAX_LINES && (n == 0 || at < len); n++)
+  {
+    starts[n] = at;
+    if (n == ERROR_MAX_LINES - 1)
+    {
+      lens[n] = len - at;
+      at      = len;
+    }
+    else
+    {
+      lens[n] = bmfont_wrap(font, message, len, &at, wrap);
+    }
+
+    (void) wuss__text_measure(font, message + starts[n], lens[n], INT_MAX,
+                              NULL, &w);
+    *width = MAX(*width, (int) w);
+  }
+
+  return n;
+}
+
 /* solve the layout for a report: the window size, and a box for every item
  * (empty for those left out) */
 static result_t error_solve(const wuss_t         *wuss,
@@ -213,6 +265,8 @@ static result_t error_solve(const wuss_t         *wuss,
   int             cancel, n, i;
   stack_item_t    item;
   int             field, primary;
+  int             starts[ERROR_MAX_LINES], lens[ERROR_MAX_LINES];
+  int             nlines, width;
   box_t           root;
 
   app    = error_app_bitmap(wuss, report);
@@ -238,10 +292,12 @@ static result_t error_solve(const wuss_t         *wuss,
   field   = wuss_std_height(wuss, wuss_STD_FIELD);
   primary = wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
 
-  items[map[ERROR_ST_BODY]].axis_size     = MAX(ERROR_IMAGE_SIZE, field);
-  items[map[ERROR_ST_MESSAGE]].axis_size  =
-    (int) wuss__text_width(wuss_get_font(wuss), report->message);
-  items[map[ERROR_ST_MESSAGE]].cross_size = field;
+  nlines = error_wrap(wuss, report->message, starts, lens, &width);
+
+  items[map[ERROR_ST_BODY]].axis_size     = MAX(ERROR_IMAGE_SIZE,
+                                                field * nlines);
+  items[map[ERROR_ST_MESSAGE]].axis_size  = width;
+  items[map[ERROR_ST_MESSAGE]].cross_size = field * nlines;
   items[map[ERROR_ST_BUTTONS]].axis_size  = primary;
   items[map[ERROR_ST_OK]].axis_size       =
     wuss__button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
@@ -281,14 +337,27 @@ static result_t error_build_icons(const error_report_t *report,
                                   const box_t           boxes[ERROR_ST__LIMIT])
 {
   result_t               rc;
-  wuss_icon_spec_t       specs[ERROR_ICON__COUNT];
-  wuss_icon_t           *icons[ERROR_ICON__COUNT];
+  wuss_icon_spec_t       specs[ERROR_ICON_LIMIT];
+  wuss_icon_t           *icons[ERROR_ICON_LIMIT];
   wuss_dialogue_action_t actions[2];
   wuss_window_t         *win;
   int                    cancel, n, ok, cancel_icon, i;
+  int                    starts[ERROR_MAX_LINES], lens[ERROR_MAX_LINES];
+  int                    nlines, width;
+  char                  *lines;
+  char                  *line;
+  box_t                  box;
+  int                    field;
 
   cancel = report->buttons == wuss_ERROR_BUTTONS_OK_CANCEL;
   win    = wuss_dialogue_window(g.dialogue);
+
+  /* the icons borrow their text, so each line is copied out to end in a
+   * NUL */
+  nlines = error_wrap(g.wuss, report->message, starts, lens, &width);
+  lines  = g.alloc.malloc(strlen(report->message) + (size_t) nlines);
+  if (lines == NULL)
+    return result_OOM;
 
   n = 0;
   memset(&specs[n], 0, sizeof(specs[n]));
@@ -297,8 +366,20 @@ static result_t error_build_icons(const error_report_t *report,
   specs[n].u.bitmap.name = ERROR_IMAGE_NAME;
   n++;
 
-  wuss_icon_spec_label(&specs[n++], boxes[ERROR_ST_MESSAGE], report->message,
-                       0);
+  field = (boxes[ERROR_ST_MESSAGE].y1 - boxes[ERROR_ST_MESSAGE].y0) / nlines;
+  line  = lines;
+  for (i = 0; i < nlines; i++)
+  {
+    memcpy(line, report->message + starts[i], (size_t) lens[i]);
+    line[lens[i]] = '\0';
+
+    box     = boxes[ERROR_ST_MESSAGE];
+    box.y0 += field * i;
+    box.y1  = box.y0 + field;
+    wuss_icon_spec_label(&specs[n++], box, line, 0);
+
+    line += lens[i] + 1;
+  }
 
   ok = n;
   wuss_icon_spec_action(&specs[n++], boxes[ERROR_ST_OK], "OK", 1);
@@ -321,12 +402,17 @@ static result_t error_build_icons(const error_report_t *report,
 
   rc = wuss_icon_create_array(win, specs, n, icons);
   if (rc != result_OK)
+  {
+    g.alloc.free(lines);
     return rc;
+  }
 
   for (i = 0; i < g.nicons; i++)
     wuss_icon_delete(win, g.icons[i]);
   memcpy(g.icons, icons, sizeof(*icons) * (size_t) n);
   g.nicons = n;
+  g.alloc.free(g.lines);
+  g.lines = lines;
 
   actions[0].icon = icons[ok];
   actions[0].fn   = error_action_ok;
@@ -424,6 +510,7 @@ static result_t error_task_handle(wuss_window_t      *window,
       error_report_free(&g.queue[i]);
     g.alloc.free(g.queue);
     wuss_dialogue_destroy(g.dialogue);
+    g.alloc.free(g.lines);
     memset(&g, 0, sizeof(g));
     return result_OK;
 
