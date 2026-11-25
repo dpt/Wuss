@@ -124,7 +124,8 @@ typedef struct minesweeping_task
     colour_t cell_revealed;
     colour_t cell_hidden;
     colour_t cell_border;
-    colour_t hud_fg;
+    colour_t mines_fg;      /* mines-remaining counter */
+    colour_t timer_fg;      /* elapsed-seconds timer */
     colour_t hud_bg;
     colour_t fill;          /* HUD strip and board frame */
     colour_t dead_bg;       /* banner background on death */
@@ -242,7 +243,8 @@ static void minesweeping_prepare_colours(minesweeping_task_t *ms)
   ms->colours.cell_revealed = colour_rgb(0xE0, 0xE0, 0xE0);
   ms->colours.cell_hidden   = colour_rgb(0xC0, 0xC0, 0xC0);
   ms->colours.cell_border   = colour_rgb(0x80, 0x80, 0x80);
-  ms->colours.hud_fg        = colour_rgb(0xFF, 0x00, 0x00);
+  ms->colours.mines_fg      = colour_rgb(0xFF, 0x00, 0x00);
+  ms->colours.timer_fg      = colour_rgb(0xFF, 0xFF, 0x00);
   ms->colours.hud_bg        = colour_rgba(0x00, 0x00, 0x00, 0x00);
   ms->colours.fill          = colour_rgb(0x80, 0x80, 0x80);
   ms->colours.dead_bg       = colour_rgb(0x80, 0x00, 0x00);
@@ -598,21 +600,22 @@ static void minesweeping_draw_hud(minesweeping_task_t *ms,
 {
   char     buf[8];
   point_t  pos;
-  colour_t fg, bg;
+  colour_t bg;
   int      ascent;
 
-  fg = ms->colours.hud_fg;
   bg = ms->colours.hud_bg;
   bmfont_get_info(ms->hud_font, NULL, NULL, &ascent, NULL);
 
   snprintf(buf, sizeof(buf), "%03d", ms->mines - ms->flags);
   pos.x = bounds->x0 + MS_BORDER;
   pos.y = bounds->y0 + MS_BORDER + ascent;
-  bmfont_draw(ms->hud_font, scr, buf, 3, fg, bg, NULL, &pos, NULL);
+  bmfont_draw(ms->hud_font, scr, buf, 3, ms->colours.mines_fg, bg, NULL, &pos,
+              NULL);
 
   snprintf(buf, sizeof(buf), "%03d", ms->elapsed);
   pos.x = bounds->x0 + MS_TIMER_X0(ms);
-  bmfont_draw(ms->hud_font, scr, buf, 3, fg, bg, NULL, &pos, NULL);
+  bmfont_draw(ms->hud_font, scr, buf, 3, ms->colours.timer_fg, bg, NULL, &pos,
+              NULL);
 }
 
 /* draws a banner strip across the middle of the grid, no wider than it;
