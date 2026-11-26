@@ -769,18 +769,54 @@ static result_t app_pre_quit(app_t *app, const wuss_message_t *msg)
   return app_ask_quit(app, n, true);
 }
 
+/* Set the icon bar menu's Hide label and shading from the windows, for the
+ * next open and in place on any level now open, as an ADJUST pick leaves the
+ * menu open. Hide has nothing to do with no windows. */
+static void app_menu_update(app_t *app)
+{
+  (void) app_hidden(app);
+  wuss_menu_disable_item_live(app->menu_handle, &app->menu, app->hide_row,
+                              !wuss_task_has_windows(app->wuss, app->task));
+}
+
 static result_t app_menu_open(app_t *app)
 {
   const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC(app->desc->name, app->desc->purpose);
 
-  (void) app_hidden(app);
   wuss_proginfo_set_desc(&desc);
   app->menu_items[APP_MENU_INFO].window = wuss_proginfo_window(app->task);
-  wuss_menu_disable_item_live(NULL, &app->menu, app->hide_row,
-                              !wuss_task_has_windows(app->wuss, app->task));
+  app_menu_update(app);
 
   return wuss_iconbar_menu_open(app->task, &app->menu, &app->menu_handle);
+}
+
+/* a pick that opens a window unshades Hide */
+static result_t app_menu_select(app_t *app, const wuss_event_t *event)
+{
+  result_t rc;
+  int      index;
+
+  index = event->data.menu_select.index;
+  if (event->data.menu_select.menu != &app->menu)
+    rc = app->desc->open_select != NULL ?
+         app->desc->open_select(app->wuss, event) : result_OK;
+  else if (index == app->quit_row)
+    return app_quit(app); /* app may be gone */
+  else if (index == app->hide_row)
+    rc = app_set_hidden(app, !app_hidden(app));
+  else if (index == app->new_row)
+    rc = app_new(app);
+  else if (index == app->create_row)
+    rc = app_spawn_instance(app, NULL);
+  else if (index == app->adjust_row)
+    rc = app_spawn(app, app_adjust_adapter, app, NULL);
+  else
+    return result_OK;
+
+  app_menu_update(app);
+
+  return rc;
 }
 
 static result_t app_handle(wuss_window_t      *window,
@@ -818,20 +854,7 @@ static result_t app_handle(wuss_window_t      *window,
     return app_data_load(app, event->data.message);
 
   case wuss_EVENT_MENU_SELECT:
-    if (event->data.menu_select.menu != &app->menu)
-      return app->desc->open_select != NULL ?
-             app->desc->open_select(app->wuss, event) : result_OK;
-    if (event->data.menu_select.index == app->quit_row)
-      return app_quit(app);
-    else if (event->data.menu_select.index == app->hide_row)
-      return app_set_hidden(app, !app_hidden(app));
-    else if (event->data.menu_select.index == app->new_row)
-      return app_new(app);
-    else if (event->data.menu_select.index == app->create_row)
-      return app_spawn_instance(app, NULL);
-    else if (event->data.menu_select.index == app->adjust_row)
-      return app_spawn(app, app_adjust_adapter, app, NULL);
-    return result_OK;
+    return app_menu_select(app, event);
 
   case wuss_EVENT_MENU_CLOSED:
     app->menu_handle = NULL;
