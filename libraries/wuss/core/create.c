@@ -109,6 +109,9 @@ result_t wuss_create(screen_t               *scr,
   w->hourglass.depth    = 0;
   w->hourglass.fn       = NULL;
   w->hourglass.opaque   = NULL;
+  w->oom.busy           = 0;
+  w->oom.fn             = NULL;
+  w->oom.opaque         = NULL;
 #ifdef WUSS_ICONS
   w->pressed.icon       = NULL;
   w->pressed.window     = NULL;
