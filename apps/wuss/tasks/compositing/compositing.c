@@ -375,6 +375,19 @@ static result_t compositing_redraw(const wuss_event_t *event,
                      pd->fg, pd->bg, NULL, &pos, NULL);
 }
 
+/* set every tick from the task's state, for the next open and in place on
+ * any level now open, as an ADJUST pick leaves the menu open */
+static void compositing_menu_update(compositing_task_t *pd)
+{
+  wuss_menu_handle_t h;
+
+  h = pd->base.menu_handle;
+  wuss_menu_tick_item_live(h, &pd->base.menu, COMPOSITING_MENU_SWAP,
+                           pd->swapped);
+  wuss_menu_tick_exclusive_live(h, &pd->rule_menu, pd->rule);
+  wuss_menu_tick_exclusive_live(h, &pd->dither.menu, (int) pd->dithering);
+}
+
 /* step the rule by dir (+1 or -1), wrapping round */
 static result_t compositing_mouse(wuss_window_t *window,
                                   int            dir,
@@ -385,6 +398,7 @@ static result_t compositing_mouse(wuss_window_t *window,
   pd = task_data;
 
   pd->rule = (pd->rule + composite_RULE__LIMIT + dir) % composite_RULE__LIMIT;
+  compositing_menu_update(pd);
 
   wuss_window_invalidate_visible(window);
 
@@ -422,8 +436,7 @@ static result_t compositing_swap(compositing_task_t *pd)
 
   wuss_window_invalidate_visible(pd->base.window);
 
-  wuss_menu_tick_item_live(pd->base.menu_handle, &pd->base.menu,
-                           COMPOSITING_MENU_SWAP, pd->swapped);
+  compositing_menu_update(pd);
 
   return result_OK;
 }
@@ -434,7 +447,7 @@ static result_t compositing_pick_rule(compositing_task_t *pd,
 {
   pd->rule = (composite_rule_t) event->data.menu_select.index;
 
-  wuss_menu_tick_exclusive_live(pd->base.menu_handle, &pd->rule_menu, pd->rule);
+  compositing_menu_update(pd);
 
   wuss_window_invalidate_visible(pd->base.window);
 
@@ -464,9 +477,7 @@ static result_t compositing_handle(wuss_window_t      *window,
       return result_OK;
     if (event->data.mouse.button & wuss_BUTTON_MENU)
     {
-      wuss_menu_tick_item(&pd->base.menu, COMPOSITING_MENU_SWAP, pd->swapped);
-      wuss_menu_tick_exclusive(&pd->rule_menu, pd->rule);
-      wuss_menu_tick_exclusive(&pd->dither.menu, (int) pd->dithering);
+      compositing_menu_update(pd);
 
       return wuss_menu_open_at_pointer(pd->base.delegate, &pd->base.menu,
                                        &pd->base.menu_handle);
