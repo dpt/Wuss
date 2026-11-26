@@ -215,6 +215,14 @@ static result_t checker_redraw(const wuss_event_t *event, void *task_data)
   return result_OK;
 }
 
+/* set the menu's tick from the task's state, for the next open and in place
+ * on any level now open, as an ADJUST pick leaves the menu open */
+static void checker_menu_update(checker_task_t *cc)
+{
+  wuss_menu_tick_exclusive_live(cc->base.menu_handle, &cc->pattern_menu,
+                                cc->pattern);
+}
+
 /* step the pattern by dir (+1 or -1), wrapping round */
 static result_t checker_mouse(int dir, void *task_data)
 {
@@ -224,6 +232,7 @@ static result_t checker_mouse(int dir, void *task_data)
 
   cc->pattern = (cc->pattern + checker_PATTERN__COUNT + dir) %
                 checker_PATTERN__COUNT;
+  checker_menu_update(cc);
 
   wuss_window_invalidate_visible(cc->base.window);
 
@@ -268,8 +277,7 @@ static result_t checker_menu_select(checker_task_t     *cc,
   if (event->data.menu_select.menu == &cc->pattern_menu)
   {
     cc->pattern = event->data.menu_select.index;
-    wuss_menu_tick_exclusive_live(cc->base.menu_handle, &cc->pattern_menu,
-                                  event->data.menu_select.index);
+    checker_menu_update(cc);
     wuss_window_invalidate_visible(cc->base.window);
     return result_OK;
   }
@@ -283,8 +291,7 @@ static result_t checker_menu_select(checker_task_t     *cc,
     else
       checker_defaults(cc);
 
-    wuss_menu_tick_exclusive_live(cc->base.menu_handle, &cc->pattern_menu,
-                                  cc->pattern);
+    checker_menu_update(cc);
     wuss_window_invalidate_visible(cc->base.window);
     return result_OK;
   }
@@ -325,7 +332,7 @@ static result_t checker_handle(wuss_window_t      *window,
       return result_OK;
     if (event->data.mouse.button & wuss_BUTTON_MENU)
     {
-      wuss_menu_tick_exclusive(&cc->pattern_menu, cc->pattern);
+      checker_menu_update(cc);
 
       return wuss_menu_open_at_pointer(cc->base.delegate, &cc->base.menu,
                                        &cc->base.menu_handle);
