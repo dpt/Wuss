@@ -705,12 +705,8 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   wuss_menu_disable_item_live(ic->base.menu_handle, menu,
                               VIEWING_MENU_RESET_ORIGIN, !ic->tile);
 
-  /* "Display"'s "Scale view": its submenu is not open alongside this one, so
-   * shading the row it is built from is enough */
-  if (ic->tile)
-    ic->dither.display_items[DITHERMENU_SCALE].flags |= wuss_MENU_ITEM_DISABLED;
-  else
-    ic->dither.display_items[DITHERMENU_SCALE].flags &= ~wuss_MENU_ITEM_DISABLED;
+  wuss_menu_disable_item_live(ic->base.menu_handle, &ic->dither.display,
+                              DITHERMENU_SCALE, ic->tile);
 
   /* a resize stops at the screen's edge, so start from its top left */
   if (ic->tile)
