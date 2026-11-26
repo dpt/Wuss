@@ -1550,7 +1550,8 @@ static result_t configuring_open_fontmenu(configuring_task_t *task)
         ticked = i;
 
   wuss_fontmenu_set_ticked(ticked);
-  return wuss_menu_open_at_pointer(task->base.delegate, menu, NULL);
+  return wuss_menu_open_at_pointer(task->base.delegate, menu,
+                                   &task->base.menu_handle);
 }
 
 /* Make the face labelled name ("Family Style") the system font, and the next
@@ -1666,7 +1667,8 @@ static result_t configuring_open_thememenu(configuring_task_t *task)
   WUSS_MENU_TITLE(task->theme_menu, "Theme", task->theme_items,
                   task->ntheme_names);
 
-  return wuss_menu_open_at_pointer(task->base.delegate, &task->theme_menu, NULL);
+  return wuss_menu_open_at_pointer(task->base.delegate, &task->theme_menu,
+                                   &task->base.menu_handle);
 }
 
 /* Apply theme "name": its palette, chrome colours, titlebar height and
@@ -1952,18 +1954,29 @@ static result_t configuring_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MENU_SELECT:
     {
+      result_t    rc;
       const char *name;
       int         index;
 
+      /* an ADJUST pick leaves the menu open: move its tick too */
       index = wuss_menu_select_index(event, &cc->theme_menu);
       if (index >= 0 && index < cc->ntheme_names)
-        return configuring_set_theme(cc, cc->theme_names[index]);
+      {
+        rc = configuring_set_theme(cc, cc->theme_names[index]);
+        wuss_menu_tick_exclusive_live(cc->base.menu_handle, &cc->theme_menu,
+                                      index);
+        return rc;
+      }
 
       name = wuss_fontmenu_selected(event);
       if (name == NULL)
         return result_OK;
 
-      return configuring_set_font(cc, name);
+      rc = configuring_set_font(cc, name);
+      wuss_menu_tick_exclusive_live(cc->base.menu_handle,
+                                    event->data.menu_select.menu,
+                                    event->data.menu_select.index);
+      return rc;
     }
 
   case wuss_EVENT_CLOSE:
