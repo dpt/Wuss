@@ -1652,10 +1652,8 @@ static size2d_t lettering_grid_cell(const lettering_t *lt)
 static void lettering_set_grid_scale(lettering_t *lt, int scale)
 {
   lt->grid_scale = scale;
-  wuss_menu_tick_exclusive(&lt->grid_scale_menu, scale - 1);
-  if (lt->base.menu_handle != NULL)
-    wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->grid_scale_menu,
-                                  scale - 1);
+  wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->grid_scale_menu,
+                                scale - 1);
   wuss_gridview_set_cell_size(lt->gv, lettering_grid_cell(lt));
   wuss_gridview_fit_window(lt->gv, LT_GRID_COLS, LT_GRID_ROWS, NULL);
 }
@@ -1900,12 +1898,6 @@ static void lettering_menus_build(lettering_t *lt)
 /* tick the preview's options, in the menus and, if open, on screen */
 static void lettering_pv_ticks(lettering_t *lt)
 {
-  wuss_menu_tick_exclusive(&lt->scale_menu, lt->scale - 1);
-  wuss_menu_tick_item(&lt->pv_menu, LT_PV_MONO, lt->mono);
-  wuss_menu_tick_item(&lt->pv_menu, LT_PV_INVERT, lt->invert);
-  if (lt->base.menu_handle == NULL)
-    return;
-
   wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->scale_menu,
                                 lt->scale - 1);
   wuss_menu_tick_item_live(lt->base.menu_handle, &lt->pv_menu, LT_PV_MONO,
