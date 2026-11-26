@@ -4,7 +4,7 @@ Unreleased. Changes since 0.26.0; see `CHANGELOG.md` for the full list.
 
 ## Breaking
 
-- Wuss tracks DPTLib's `develop` branch until DPTLib's next release.
+- Wuss needs DPTLib 0.11.0.
 - `wuss_toolsprites_load()` takes an allocator.
 
 ## Window manager

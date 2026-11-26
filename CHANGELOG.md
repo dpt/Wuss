@@ -123,8 +123,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Texturing's noise comes from DPTLib's `rng_noise2d`. Its output is
   unchanged.
 - Display has a new icon.
-- Wuss tracks DPTLib's `develop` branch, for `effects_histogram`,
-  `colour_ramp`, `colourspace_mix` and the gradient ramp fills.
+- Wuss needs DPTLib 0.11.0, for `effects_histogram`, `colour_ramp`,
+  `colourspace_mix`, the gradient ramp fills and the allocator parameters.
 
 ### Fixed
 
