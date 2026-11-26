@@ -587,7 +587,7 @@ static const configuring_section_t g_configuring_sections[CONFIGURING_SECTION__L
   },
   [CONFIGURING_SECTION_THEME] =
   {
-    "Theme", "theme",
+    "Theming", "theme",
     { CONFIGURING_ST_THEME, -1, -1 },
     CONFIGURING_ICON_THEME_FRAME, CONFIGURING_ICON_WINDOWING_FRAME
   },
