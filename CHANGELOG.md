@@ -73,8 +73,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Apps: double-clicking a running app brings it forward, as SELECT on its
   icon does. Shift-double-click opens another instance.
 - A GIF file icon.
+- Lettering: a new Text task that edits a bitmap font face in place. A grid
+  shows every glyph, ruled between cells. A double-click opens a zoomable
+  glyph editor with a pencil (ADJUST paints paper), an advance width strip
+  and arrow-key nudges. A SELECT drag in the grid moves a glyph and an
+  ADJUST drag copies it. A preview window sets the face's text, picked
+  from a pop-up of samples beside its field. Face > Cell adds or removes a
+  row or column at any edge. An Info dialogue lists the face's metrics.
+  Scale sets the grid's zoom from 1x to 4x. Edits undo per face, up to 100
+  steps. Save writes the PNG, and Save As also copies the `.map` sidecar.
+- Chars: Edit font opens the shown font in Lettering.
+- Window background tiles: `wuss_config_t` gains `body.window_tile`, which
+  tiles every window background of the window body colour, as the RISC OS
+  Wimp's `tile_1` does. `wuss_fill_t` gains an optional tile. Themes take a
+  `tile` key, and the RISC-OS theme tiles `resources/wuss/tile_1.png`.
+- Out of memory: `wuss_oom` shows an 'Out of memory' window built hidden at
+  startup, so it needs no allocation. `wuss_set_oom_handler` replaces it.
+  Wuss reports running out of memory where it used to drop the error.
+- `wuss_stringset_set_suffix` puts a label, such as a unit, after a string
+  set's arrow. Configuring's Pointer size uses it.
+- Configuring: a jack-in-the-box in Mousing > Timing tries out the
+  double-click and drag settings.
+- ADJUST on the close icon opens the directory of a Lettering, Painting,
+  Texturing or Jottings document, as the other tasks already did.
 
 ### Changed
+
+- **Breaking:** `wuss_toolsprites_load` takes a leading `const alloc_t *`,
+  `NULL` for the default allocator.
+- Wuss passes its allocator to DPTLib, so the counting allocator sees the
+  font cache, window packer, icon pool and gridview blocks. The game ports
+  count their allocations too.
+- Long error messages wrap, in up to eight lines.
+- Apps regroups its categories: Chars, Jottings and Lettering in Text,
+  Gradient in Image and Checker, Curving and Greebling in Toys. Visuals is
+  gone.
+- Configuring's Theme section is now Theming, with a new icon.
+- Minesweeping draws its board with an even gutter and a sunken bevel, the
+  mine counter in red and the timer in yellow.
 
 - The effect stack's pane, Reset and keys replace its menu rows and Level
   dialogue. Effecting's menu loses its stack rows, and Texturing's list
@@ -102,6 +138,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A toolsprites scroll bar sausage leaves no trace on the well's outline.
 - Closing a document with ADJUST finds its directory with `path_parent`, so
   it works on RISC OS.
+- Save writes back to a Painting, Texturing or Lettering document's file
+  without a drag, as Save As now gets the full path.
+- Closing a document window closes its configuration dialogues too, so the
+  task can quit.
+- A saved config value outside a dialogue row's range is clamped, not
+  refused.
+- The pointer shape checks its icon is a bitmap and bounds its shape and
+  size.
+- Tidied nodes stay inside the node view's document.
+- With toolsprites, the toggle icon shows pressed, and removing the sprites
+  restores the configured title bar height.
+- Dithering's Colours slider keeps showing the palette size after a wheel
+  step or short drag.
 
 ## [0.26.0] - 2026-11-19
 
