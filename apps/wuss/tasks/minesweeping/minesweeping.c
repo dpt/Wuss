@@ -856,6 +856,37 @@ static void minesweeping_invalidate_cursor(minesweeping_task_t *ms)
   wuss_window_invalidate(ms->base.window, &local);
 }
 
+/* Set every tick and shade from the game's state, for the next open and in
+ * place on any level now open, as an ADJUST pick leaves the menu open. Give
+ * up only makes sense while a game is in progress. */
+static void minesweeping_menu_update(minesweeping_task_t *ms)
+{
+  wuss_menu_handle_t h;
+  bool               disabled;
+
+  h        = ms->base.menu_handle;
+  disabled = !(ms->placed && !ms->dead && !ms->won);
+  wuss_menu_disable_item_live(h, &ms->base.menu, MINESWEEPING_MENU_GIVE_UP,
+                              disabled);
+  wuss_menu_tick_exclusive_live(h, &ms->size_menu, ms->size);
+  wuss_menu_tick_exclusive_live(h, &ms->difficulty_menu, ms->difficulty);
+}
+
+/* Act on (r,c) from a key: a menu can be open, unlike for a click, so keep
+ * its Give up shading right as the game starts or ends. */
+static result_t minesweeping_key_act(minesweeping_task_t *ms,
+                                     int                  r,
+                                     int                  c,
+                                     wuss_button_t        button)
+{
+  result_t rc;
+
+  rc = minesweeping_act(ms, r, c, button);
+  minesweeping_menu_update(ms);
+
+  return rc;
+}
+
 /* arrows move the cursor (clamped at the edges), Return acts as SELECT and
  * Space as ADJUST on the cursor cell; everything else is passed back
  * unclaimed */
@@ -872,8 +903,8 @@ static result_t minesweeping_key(minesweeping_task_t *ms, int code)
   case wuss_KEY_DOWN:  r++; break;
   case wuss_KEY_LEFT:  c--; break;
   case wuss_KEY_RIGHT: c++; break;
-  case 13:             return minesweeping_act(ms, r, c, wuss_BUTTON_SELECT);
-  case ' ':            return minesweeping_act(ms, r, c, wuss_BUTTON_ADJUST);
+  case 13:             return minesweeping_key_act(ms, r, c, wuss_BUTTON_SELECT);
+  case ' ':            return minesweeping_key_act(ms, r, c, wuss_BUTTON_ADJUST);
   default:             return result_WUSS_KEY_UNCLAIMED;
   }
 
@@ -890,17 +921,6 @@ static result_t minesweeping_key(minesweeping_task_t *ms, int code)
   return result_OK;
 }
 
-/* Give up only makes sense while a game is in progress. Also shades the
- * open menu, if any, so an ADJUST pick shows it at once. */
-static void minesweeping_menu_update(minesweeping_task_t *ms)
-{
-  bool disabled;
-
-  disabled = !(ms->placed && !ms->dead && !ms->won);
-  wuss_menu_disable_item_live(ms->base.menu_handle, &ms->base.menu,
-                              MINESWEEPING_MENU_GIVE_UP, disabled);
-}
-
 static result_t minesweeping_mouse(minesweeping_task_t *ms,
                                    point_t              point,
                                    wuss_button_t        button)
@@ -909,8 +929,6 @@ static result_t minesweeping_mouse(minesweeping_task_t *ms,
 
   if (button & wuss_BUTTON_MENU)
   {
-    wuss_menu_tick_exclusive(&ms->size_menu, ms->size);
-    wuss_menu_tick_exclusive(&ms->difficulty_menu, ms->difficulty);
     minesweeping_menu_update(ms);
 
     return wuss_menu_open_at_pointer(ms->base.delegate, &ms->base.menu,
@@ -993,16 +1011,12 @@ static result_t minesweeping_handle(wuss_window_t      *window,
     {
       minesweeping_set_size(ms, (minesweeping_size_t)
                            event->data.menu_select.index);
-      wuss_menu_tick_exclusive_live(ms->base.menu_handle, &ms->size_menu,
-                                    ms->size);
     }
     else if (event->data.menu_select.menu == &ms->difficulty_menu)
     {
       ms->difficulty = (minesweeping_difficulty_t)
                        event->data.menu_select.index;
       minesweeping_set_size(ms, ms->size); /* re-derive the mine count */
-      wuss_menu_tick_exclusive_live(ms->base.menu_handle, &ms->difficulty_menu,
-                                    ms->difficulty);
     }
     else if (event->data.menu_select.index == MINESWEEPING_MENU_GIVE_UP)
     {
