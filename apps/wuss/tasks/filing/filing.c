@@ -905,21 +905,31 @@ static void filing_menu_update(filing_task_t *task)
 #endif
 }
 
+/* Set the icon bar menu's label and shading from the windows, for the next
+ * open and in place on any level now open, as an ADJUST pick leaves the menu
+ * open. Close all and Hide have nothing to do with no windows. */
+static void filing_ib_menu_update(filing_task_t *task)
+{
+  int none;
+
+  (void) filing_hidden(task);
+
+  none = !wuss_task_has_windows(task->wuss, task->delegate);
+  wuss_menu_disable_item_live(task->menu_handle, &task->ib_menu,
+                              FILING_IB_MENU_CLOSE_ALL, none);
+  wuss_menu_disable_item_live(task->menu_handle, &task->ib_menu,
+                              FILING_IB_MENU_HIDE, none);
+}
+
 static result_t filing_iconbar_menu_open(filing_task_t *task)
 {
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("Filing", "Directory display and file save target");
 
-  int none;
-
-  (void) filing_hidden(task);
   wuss_proginfo_set_desc(&desc);
   task->ib_menu_items[FILING_IB_MENU_INFO].window =
     wuss_proginfo_window(task->delegate);
-  none = !wuss_task_has_windows(task->wuss, task->delegate);
-  wuss_menu_disable_item_live(NULL, &task->ib_menu, FILING_IB_MENU_CLOSE_ALL,
-                              none);
-  wuss_menu_disable_item_live(NULL, &task->ib_menu, FILING_IB_MENU_HIDE, none);
+  filing_ib_menu_update(task);
 
   return wuss_iconbar_menu_open(task->delegate, &task->ib_menu,
                                 &task->menu_handle);
@@ -1094,6 +1104,7 @@ result_t filing_handle(wuss_window_t      *window,
         for (i = 0; i < task->nwindows; i++)
           if (task->windows[i].window != NULL)
             (void) wuss_window_try_close(task->windows[i].window);
+        filing_ib_menu_update(task);
         return result_OK;
       }
       if (event->data.menu_select.index == FILING_IB_MENU_HIDE)
@@ -1273,7 +1284,10 @@ result_t filing_handle(wuss_window_t      *window,
 
     fw = filing_find_by_window(task, window);
     if (fw != NULL && wuss_gridview_handle_event(fw->gridview, event))
+    {
+      filing_menu_update(task); /* an arrow or Return moves the selection */
       return result_OK;
+    }
 
     task->menu_window = window;
     filing_menu_update(task);
