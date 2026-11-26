@@ -1094,15 +1094,6 @@ static result_t dithering_redraw(dithering_task_t   *dt,
                         colour_rgb(0xFF, 0xFF, 0xFF), &pos, NULL);
 }
 
-/* Set or clear item's disabled flag. */
-static void dithering_menu_disable(wuss_menu_item_t *item, int disable)
-{
-  if (disable)
-    item->flags |= wuss_MENU_ITEM_DISABLED;
-  else
-    item->flags &= ~wuss_MENU_ITEM_DISABLED;
-}
-
 /* the Error diffusion submenu row of a method, or -1 if it has none */
 static int dithering_diffusion_row(dither_method_t method)
 {
@@ -1115,51 +1106,58 @@ static int dithering_diffusion_row(dither_method_t method)
   return family - DITHERING_NORDERED + DITHERING_DIFFUSION_FIRST;
 }
 
-/* Set the submenus' ticks and the rows' disabled states from the task. Run
- * on open and after every pick: a submenu reopened within the same chain
- * (hover away and back) is built afresh from these items, so the live ticks
- * alone would go stale. Colours only applies to the computed palettes,
- * Serpentine only to methods which scan rows and Current only to a paletted
- * screen mode, so each is disabled otherwise. */
+/* Set the submenus' ticks and the rows' disabled states from the task, in
+ * the items for the next open and in place on any level now open, as an
+ * ADJUST pick leaves the menu open. Run on open and after every pick.
+ * Colours only applies to the computed palettes, Serpentine only to methods
+ * which scan rows and Current only to a paletted screen mode, so each is
+ * disabled otherwise. */
 static void dithering_menu_refresh(dithering_task_t *dt)
 {
-  int family;
-  int group;
-  int i;
+  wuss_menu_handle_t h;
+  int                family;
+  int                group;
+  int                i;
 
-  dithering_menu_disable(&dt->computed_items[DITHERING_COMPUTED_COLOURS],
-                         dithering_computed_row(dt) < 0);
-  dithering_menu_disable(&dt->fixed_items[DITHERING_FIXED_CURRENT],
-                         g_tasks.bm->palette == NULL);
-  dithering_menu_disable(&dt->family_items[DITHERING_NORDERED +
-                                           DITHERING_DIFFUSION_SERPENTINE],
-                         !dithering_rows(dt->method));
+  h = dt->base.menu_handle;
+
+  wuss_menu_disable_item_live(h, &dt->computed_menu,
+                              DITHERING_COMPUTED_COLOURS,
+                              dithering_computed_row(dt) < 0);
+  wuss_menu_disable_item_live(h, &dt->fixed_menu, DITHERING_FIXED_CURRENT,
+                              g_tasks.bm->palette == NULL);
+  wuss_menu_disable_item_live(h, &dt->diffusion_menu,
+                              DITHERING_DIFFUSION_SERPENTINE,
+                              !dithering_rows(dt->method));
 
   /* a method's tick shows on both its row and its family's row */
   family = dithering_family_index(dt->method);
-  wuss_menu_tick_exclusive(&dt->method_menu,
-                           dithering_method_row(dt->method));
-  wuss_menu_tick_item(&dt->method_menu, DITHERING_METHOD_LINEAR, dt->linear);
-  wuss_menu_tick_exclusive(&dt->ordered_menu,
-                           family < DITHERING_NORDERED ? family : -1);
-  wuss_menu_tick_exclusive(&dt->diffusion_menu,
-                           dithering_diffusion_row(dt->method));
-  wuss_menu_tick_item(&dt->diffusion_menu, DITHERING_DIFFUSION_SERPENTINE,
-                      dt->serpentine);
+  wuss_menu_tick_exclusive_live(h, &dt->method_menu,
+                                dithering_method_row(dt->method));
+  wuss_menu_tick_item_live(h, &dt->method_menu, DITHERING_METHOD_LINEAR,
+                           dt->linear);
+  wuss_menu_tick_exclusive_live(h, &dt->ordered_menu,
+                                family < DITHERING_NORDERED ? family : -1);
+  wuss_menu_tick_exclusive_live(h, &dt->diffusion_menu,
+                                dithering_diffusion_row(dt->method));
+  wuss_menu_tick_item_live(h, &dt->diffusion_menu,
+                           DITHERING_DIFFUSION_SERPENTINE, dt->serpentine);
 
   /* a palette's tick shows on its own row and on every row leading to it */
   group = dithering_current_group(dt);
-  wuss_menu_tick_exclusive(&dt->palette_menu, dithering_palette_row(dt));
-  wuss_menu_tick_item(&dt->palette_menu, DITHERING_PALETTE_ROW_SHOW,
-                      dt->palette_window != NULL);
-  wuss_menu_tick_exclusive(&dt->computed_menu, dithering_computed_row(dt));
-  wuss_menu_tick_exclusive(&dt->fixed_menu, dithering_fixed_row(dt));
+  wuss_menu_tick_exclusive_live(h, &dt->palette_menu,
+                                dithering_palette_row(dt));
+  wuss_menu_tick_item_live(h, &dt->palette_menu, DITHERING_PALETTE_ROW_SHOW,
+                           dt->palette_window != NULL);
+  wuss_menu_tick_exclusive_live(h, &dt->computed_menu,
+                                dithering_computed_row(dt));
+  wuss_menu_tick_exclusive_live(h, &dt->fixed_menu, dithering_fixed_row(dt));
   for (i = 0; i < dt->pals.ngroups; i++)
-    wuss_menu_tick_exclusive(&dt->pals.groups[i].menu,
-                             i == group ? dt->palette -
-                                          DITHERING_PALETTE_FIRST_HEX -
-                                          dt->pals.groups[i].start
-                                        : -1);
+    wuss_menu_tick_exclusive_live(h, &dt->pals.groups[i].menu,
+                                  i == group ? dt->palette -
+                                               DITHERING_PALETTE_FIRST_HEX -
+                                               dt->pals.groups[i].start
+                                             : -1);
 }
 
 static result_t dithering_menu_open(dithering_task_t *dt)
@@ -1255,51 +1253,12 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     return result_OK; /* includes a click on a submenu row */
 
   dithering_menu_refresh(dt);
-  wuss_menu_disable_item_live(dt->base.menu_handle, &dt->computed_menu,
-                              DITHERING_COMPUTED_COLOURS,
-                              dithering_computed_row(dt) < 0);
-  wuss_menu_disable_item_live(dt->base.menu_handle, &dt->diffusion_menu,
-                              DITHERING_DIFFUSION_SERPENTINE,
-                              !dithering_rows(dt->method));
-  if (menu == &dt->diffusion_menu)
-  {
-    /* the method's tick and the option's tick are independent */
-    wuss_menu_tick_exclusive_live(dt->base.menu_handle, menu,
-                                  dithering_diffusion_row(dt->method));
-    wuss_menu_tick_item_live(dt->base.menu_handle, menu,
-                             DITHERING_DIFFUSION_SERPENTINE, dt->serpentine);
-  }
-  else if (menu != &dt->method_menu)
-  {
-    wuss_menu_tick_exclusive_live(dt->base.menu_handle, menu, index);
-  }
-  if (menu == &dt->computed_menu || menu == &dt->fixed_menu ||
-      group >= 0)
-  {
-    /* the other kind's submenu is closed: refresh's data ticks cover it */
-    wuss_menu_tick_exclusive_live(dt->base.menu_handle, &dt->palette_menu,
-                                  dithering_palette_row(dt));
-    wuss_menu_tick_item_live(dt->base.menu_handle, &dt->palette_menu,
-                             DITHERING_PALETTE_ROW_SHOW,
-                             dt->palette_window != NULL);
-    wuss_menu_tick_exclusive_live(dt->base.menu_handle, &dt->fixed_menu,
-                                  dithering_fixed_row(dt));
-  }
-  if (menu == &dt->method_menu || menu == &dt->ordered_menu ||
-      menu == &dt->diffusion_menu)
-  {
-    /* Linear light's tick is independent of the method's */
-    wuss_menu_tick_exclusive_live(dt->base.menu_handle, &dt->method_menu,
-                                  dithering_method_row(dt->method));
-    wuss_menu_tick_item_live(dt->base.menu_handle, &dt->method_menu,
-                             DITHERING_METHOD_LINEAR, dt->linear);
 
-    /* a method and its options don't affect the palette: keep it, sparing
-     * a rebuild and any edits */
-    return dithering_apply(dt, 1);
-  }
-
-  return dithering_apply(dt, 0);
+  /* a method and its options don't affect the palette: keep it, sparing a
+   * rebuild and any edits */
+  return dithering_apply(dt, menu == &dt->method_menu ||
+                             menu == &dt->ordered_menu ||
+                             menu == &dt->diffusion_menu);
 }
 
 /* True if the Current palette no longer matches the screen's: a mode or
