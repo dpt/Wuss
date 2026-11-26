@@ -1059,12 +1059,8 @@ static void painting_palette_shade(painting_task_t *pt)
                                  pt->npalette == 1;
 
   for (i = 0; i < PAINTING_PAL_DESKTOP; i++)
-  {
-    pt->pal_items[i].flags = disable[i] ? wuss_MENU_ITEM_DISABLED :
-                                          wuss_MENU_ITEM_NONE;
     wuss_menu_disable_item_live(pt->base.menu_handle, &pt->pal_menu, i,
                                 disable[i]);
-  }
 }
 
 static void painting_menu_shade(painting_task_t *pt)
@@ -1086,22 +1082,11 @@ static void painting_menu_shade(painting_task_t *pt)
   disable[PAINTING_EDIT_CLEAR] = no_sel;
 
   for (i = 0; i < PAINTING_EDIT__COUNT; i++)
-  {
-    pt->edit_items[i].flags = (pt->edit_items[i].flags &
-                               wuss_MENU_ITEM_DASHED) |
-                              (disable[i] ? wuss_MENU_ITEM_DISABLED :
-                                            wuss_MENU_ITEM_NONE);
     wuss_menu_disable_item_live(pt->base.menu_handle, &pt->edit_menu, i,
                                 disable[i]);
-  }
 
-  pt->sel_items[PAINTING_SEL_NONE].flags = no_sel ? wuss_MENU_ITEM_DISABLED :
-                                                    wuss_MENU_ITEM_NONE;
-  wuss_menu_disable_item_live(pt->base.menu_handle, &pt->sel_menu, PAINTING_SEL_NONE,
-                              no_sel);
-  pt->xform_items[PAINTING_XFORM_CROP].flags = wuss_MENU_ITEM_DASHED |
-                                          (no_sel ? wuss_MENU_ITEM_DISABLED :
-                                                    wuss_MENU_ITEM_NONE);
+  wuss_menu_disable_item_live(pt->base.menu_handle, &pt->sel_menu,
+                              PAINTING_SEL_NONE, no_sel);
   wuss_menu_disable_item_live(pt->base.menu_handle, &pt->xform_menu,
                               PAINTING_XFORM_CROP, no_sel);
 
@@ -1110,8 +1095,6 @@ static void painting_menu_shade(painting_task_t *pt)
   {
     size = painting_scaled_size(pt, i);
     big  = size.w > PAINTINGNEW_SIZE_MAX || size.h > PAINTINGNEW_SIZE_MAX;
-    pt->scale_items[i].flags = big ? wuss_MENU_ITEM_DISABLED :
-                                     wuss_MENU_ITEM_NONE;
     wuss_menu_disable_item_live(pt->base.menu_handle, &pt->scale_menu, i, big);
   }
 
