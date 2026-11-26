@@ -3,6 +3,7 @@
 #ifdef WUSS_APP
 
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -20,6 +21,7 @@
 #include "io/dirlist.h"
 #include "io/path.h"
 #include "wuss/component/colourmenu.h"
+#include "wuss/component/info.h"
 #include "wuss/component/scaleview.h"
 #include "wuss/menu.h"
 #include "wuss/menu-desc.h"
@@ -69,6 +71,8 @@ typedef struct viewing_task
   int            scale;     /* percent; tiling ignores it */
   wuss_scaleview_t *scaleview; /* owned: "Scale view" dialogue, a leaf of
                                 * the "Display" submenu; freed at QUIT */
+  wuss_info_t   *info;      /* owned: "Info" box, refilled as each image
+                             * loads; freed at QUIT */
 }
 viewing_task_t;
 
@@ -86,6 +90,7 @@ static const int viewing_zooms[] =
 /* rows of the main menu (its caption is not a row) */
 enum
 {
+  VIEWING_MENU_INFO,
   VIEWING_MENU_DISPLAY,
   VIEWING_MENU_COLOURS,
   VIEWING_MENU_STAGE,
@@ -154,8 +159,9 @@ static result_t viewing_init(viewing_task_t *task)
     "Pasteboard", "Paper", "Shadow", "Border"
   };
 
-  result_t  rc;
-  colour_t *colour_fields[4];
+  result_t        rc;
+  colour_t       *colour_fields[4];
+  wuss_info_row_t row;
 
   /* No autoclose: QUIT is delivered at wuss_destroy instead. Closing the
    * main window early leaks this block until then -- fine for a demo. The
@@ -187,7 +193,11 @@ static result_t viewing_init(viewing_task_t *task)
   dithermenu_init(&task->dither, task->dithering);
   dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
 
-  return result_OK;
+  /* filled by viewing_info_update as each image loads */
+  row.label = "Name";
+  row.value = "";
+  return wuss_info_create(&task->info, task->base.delegate, "Image information",
+                          &row, 1);
 }
 
 /* Draw the image, zoomed, at (x, y), over checks if it has transparent
@@ -330,6 +340,82 @@ static void viewing_title(viewing_task_t *ic)
                      ic->tile ? 100 : ic->scale);
 }
 
+/* rows of the Info box */
+enum
+{
+  VIEWING_INFO_NAME,
+  VIEWING_INFO_FORMAT,
+  VIEWING_INFO_DIMENSIONS,
+  VIEWING_INFO_TRANSPARENCY,
+  VIEWING_INFO_FILE_SIZE,
+  VIEWING_INFO_MEMORY,
+  VIEWING_INFO__LIMIT
+};
+
+#define VIEWING_INFO_VALUE 32 /* bytes of each value but the name */
+
+/* Refill the Info box for the image shown. The format and file size come
+ * from the file, so a RAM transfer, which has none, shows them as unknown. */
+static result_t viewing_info_update(viewing_task_t *ic)
+{
+  static const char *const labels[VIEWING_INFO__LIMIT] =
+  {
+    "Name", "Format", "Dimensions", "Transparency", "File size", "Memory"
+  };
+
+  wuss_info_row_t rows[VIEWING_INFO__LIMIT];
+  char            values[VIEWING_INFO__LIMIT][VIEWING_INFO_VALUE];
+  const char     *format;
+  long            size;
+  FILE           *f;
+  unsigned char   magic[4];
+  int             i;
+
+  format = "Unknown";
+  size   = -1;
+  f      = path_is_full(ic->path) ? fopen(ic->path, "rb") : NULL;
+  if (f != NULL)
+  {
+    /* name the format from its signature, not the leaf's extension, which
+     * RISC OS has none of */
+    memset(magic, 0, sizeof(magic));
+    (void) fread(magic, 1, sizeof(magic), f);
+    if (magic[0] == 0x89 && magic[1] == 'P' && magic[2] == 'N' &&
+        magic[3] == 'G')
+      format = "PNG";
+    else if (magic[0] == 0xFF && magic[1] == 0xD8)
+      format = "JPEG";
+    else if (magic[0] == 'G' && magic[1] == 'I' && magic[2] == 'F')
+      format = "GIF";
+
+    if (fseek(f, 0, SEEK_END) == 0)
+      size = ftell(f);
+    fclose(f);
+  }
+
+  snprintf(values[VIEWING_INFO_FORMAT], VIEWING_INFO_VALUE, "%s", format);
+  snprintf(values[VIEWING_INFO_DIMENSIONS], VIEWING_INFO_VALUE,
+           "%d x %d pixels", ic->bitmap.size.w, ic->bitmap.size.h);
+  snprintf(values[VIEWING_INFO_TRANSPARENCY], VIEWING_INFO_VALUE, "%s",
+           ic->alpha ? "Yes" : "No");
+  if (size < 0)
+    snprintf(values[VIEWING_INFO_FILE_SIZE], VIEWING_INFO_VALUE, "Unknown");
+  else
+    snprintf(values[VIEWING_INFO_FILE_SIZE], VIEWING_INFO_VALUE, "%ld bytes",
+             size);
+  snprintf(values[VIEWING_INFO_MEMORY], VIEWING_INFO_VALUE, "%ld bytes",
+           (long) ic->bitmap.rowbytes * ic->bitmap.size.h);
+
+  for (i = 0; i < VIEWING_INFO__LIMIT; i++)
+  {
+    rows[i].label = labels[i];
+    rows[i].value = values[i];
+  }
+  rows[VIEWING_INFO_NAME].value = path_leaf(ic->path);
+
+  return wuss_info_set_rows(ic->info, rows, VIEWING_INFO__LIMIT);
+}
+
 /* Show next, an rgba8888 bitmap whose pixels it takes, named path, resizing
  * the window to fit */
 static result_t viewing_take(viewing_task_t *ic,
@@ -348,7 +434,7 @@ static result_t viewing_take(viewing_task_t *ic,
 
   snprintf(ic->path, sizeof(ic->path), "%s", path);
   viewing_title(ic);
-  return result_OK;
+  return viewing_info_update(ic);
 }
 
 /* Load the PNG, JPEG or GIF at path and show it, resizing the window to fit.
@@ -607,7 +693,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
   int          i;
 
   rc = wuss_menu_create_from_desc(&m,
-         "Viewing, Display, Colours, !~Stage, !Tile, ~Reset origin",
+         "Viewing, Info, Display, Colours, !~Stage, !Tile, ~Reset origin",
          ic->stage, ic->tile, ic->tile, !ic->tile);
   if (rc != result_OK)
     return rc;
@@ -631,6 +717,11 @@ static result_t viewing_open_menu(viewing_task_t *ic)
 
     if (it->text == NULL)
       continue;
+    if (strcmp(it->text, "Info") == 0)
+    {
+      it->window = wuss_info_window(ic->info); /* borrowed, as below */
+      continue;
+    }
     if (strcmp(it->text, "Display") == 0)
       it->submenu = &ic->dither.display;
     else if (strcmp(it->text, "Colours") == 0)
@@ -794,6 +885,7 @@ static result_t viewing_handle(wuss_window_t      *window,
   case wuss_EVENT_QUIT:
     wuss_menu_destroy(ic->menu);
     wuss_scaleview_destroy(ic->scaleview);
+    wuss_info_destroy(ic->info);
     free(ic->bitmap.base);
     return result_OK;
 
