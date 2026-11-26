@@ -688,10 +688,11 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
   WUSS_MENU_TITLE(task->access_menu, "Access", task->access_menu_items,
                   NELEMS(task->access_menu_items));
 
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_COPY, "Copy...",
-                 wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_RENAME, "Rename...",
-                 wuss_MENU_ITEM_NONE);
+  /* the name box and Info rows get their windows from filing_prompt_create */
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_COPY, "Copy",
+                        wuss_MENU_ITEM_PRE_OPEN, NULL);
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_RENAME,
+                        "Rename", wuss_MENU_ITEM_PRE_OPEN, NULL);
   WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_DELETE, "Delete",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->sel_menu_items, FILING_SEL_MENU_ACCESS, "Access",
@@ -700,12 +701,12 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_HELP, "Help",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_INFO, "Info",
-                 wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_FIND, "Find...",
-                 wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_SET_TYPE,
-                 "Set type...", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_INFO, "Info",
+                        wuss_MENU_ITEM_PRE_OPEN, NULL);
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_FIND, "Find",
+                        wuss_MENU_ITEM_PRE_OPEN, NULL);
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_SET_TYPE,
+                        "Set type", wuss_MENU_ITEM_PRE_OPEN, NULL);
   WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_STAMP, "Stamp",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->sel_menu, "Selection", task->sel_menu_items,
@@ -756,8 +757,8 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
                  "Clear selection", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, FILING_MENU_OPTIONS, "Options",
                       wuss_MENU_ITEM_NONE, &task->options_menu);
-  WUSS_MENU_ITEM(task->menu_items, FILING_MENU_NEW_DIRECTORY,
-                 "New directory...", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_WINDOW(task->menu_items, FILING_MENU_NEW_DIRECTORY,
+                        "New directory", wuss_MENU_ITEM_PRE_OPEN, NULL);
   WUSS_MENU_ITEM(task->menu_items, FILING_MENU_OPEN_PARENT, "Open parent",
                  wuss_MENU_ITEM_NONE);
   task->menu_items[FILING_MENU_OPEN_PARENT].shortcut = "^" WUSS_MENU_SHIFT "UP";
@@ -1150,20 +1151,34 @@ static void filing_confirm(filing_task_t *task, filing_window_t *fw, int op)
                            task);
 }
 
-/* report the first selected item's type, size, access and date */
-static void filing_show_info(filing_task_t *task, filing_window_t *fw)
+/* fill the Info box with the first selected item's name, type, size, access
+ * and date */
+static result_t filing_info_fill(filing_task_t *task, filing_window_t *fw)
 {
+  enum
+  {
+    FILING_INFO_NAME,
+    FILING_INFO_TYPE,
+    FILING_INFO_SIZE,
+    FILING_INFO_ACCESS,
+    FILING_INFO_DATE,
+    FILING_INFO__LIMIT
+  };
+
   const dirlist_entry_t *entry;
   char                   path[DPTLIB_MAXPATH];
   unsigned int           a;
   char                   type[16];
+  char                   size[32];
+  char                   access[8];
   char                   date[24];
+  wuss_info_row_t        rows[FILING_INFO__LIMIT];
 
   entry = filing_first_selected(fw);
   if (entry == NULL ||
       filing_join(path, sizeof(path), fw->path, entry->leaf) >=
       (int) sizeof(path))
-    return;
+    return result_OK;
 
   if (fileops_get_access(path, &a) != result_OK)
     a = 0;
@@ -1175,25 +1190,42 @@ static void filing_show_info(filing_task_t *task, filing_window_t *fw)
   else
     snprintf(type, sizeof(type), "&%03X", entry->type.riscos & 0xFFFu);
 
-  date[0] = '\0';
+  snprintf(size, sizeof(size), "%lld bytes", entry->size);
+
+  /* access as the RISC OS Filer shows it: LWR/wr */
+  snprintf(access, sizeof(access), "%s%s%s/%s%s",
+           (a & fileops_LOCKED)       ? "L" : "",
+           (a & fileops_OWNER_WRITE)  ? "W" : "",
+           (a & fileops_OWNER_READ)   ? "R" : "",
+           (a & fileops_PUBLIC_WRITE) ? "w" : "",
+           (a & fileops_PUBLIC_READ)  ? "r" : "");
+
+  snprintf(date, sizeof(date), "Unknown");
   if (entry->mtime != 0)
     strftime(date, sizeof(date), "%H:%M:%S %d-%b-%Y",
              localtime(&entry->mtime));
 
-  /* access as the RISC OS Filer shows it: LWR/wr */
-  filing_report(task, "Info", "'%s'  %s  %lld bytes  %s%s%s/%s%s  %s",
-                entry->leaf, type, entry->size,
-                (a & fileops_LOCKED)       ? "L" : "",
-                (a & fileops_OWNER_WRITE)  ? "W" : "",
-                (a & fileops_OWNER_READ)   ? "R" : "",
-                (a & fileops_PUBLIC_WRITE) ? "w" : "",
-                (a & fileops_PUBLIC_READ)  ? "r" : "",
-                date);
+  rows[FILING_INFO_NAME].label   = "Name";
+  rows[FILING_INFO_NAME].value   = entry->leaf;
+  rows[FILING_INFO_TYPE].label   = "Type";
+  rows[FILING_INFO_TYPE].value   = type;
+  rows[FILING_INFO_SIZE].label   = "Size";
+  rows[FILING_INFO_SIZE].value   = size;
+  rows[FILING_INFO_ACCESS].label = "Access";
+  rows[FILING_INFO_ACCESS].value = access;
+  rows[FILING_INFO_DATE].label   = "Date";
+  rows[FILING_INFO_DATE].value   = date;
+
+  return wuss_info_set_rows(task->info, rows, FILING_INFO__LIMIT);
 }
 
-/* open the first selected directory's help file, as RISC OS runs an
- * application's !Help, or say there is none */
-static void filing_show_help(filing_task_t *task, filing_window_t *fw)
+/* Find the help file of the directory entry in fw, as RISC OS runs an
+ * application's !Help. Fills path (capacity DPTLIB_MAXPATH) and type and
+ * returns 1 if there is one, else returns 0. */
+static int filing_help_path(const filing_window_t *fw,
+                            const dirlist_entry_t *entry,
+                            char                  *path,
+                            filetype_t            *type)
 {
   static const struct
   {
@@ -1207,34 +1239,45 @@ static void filing_show_help(filing_task_t *task, filing_window_t *fw)
     { "README",    filetype_RISCOS_TEXT     }
   };
 
-  const dirlist_entry_t *entry;
-  char                   dir[DPTLIB_MAXPATH];
-  char                   path[DPTLIB_MAXPATH];
-  size_t                 i;
+  char   dir[DPTLIB_MAXPATH];
+  size_t i;
 
-  entry = filing_first_selected(fw);
-  if (entry == NULL ||
+  if (entry == NULL || !entry->is_dir ||
       filing_join(dir, sizeof(dir), fw->path, entry->leaf) >=
       (int) sizeof(dir))
-    return;
+    return 0;
 
-  if (entry->is_dir)
-    for (i = 0; i < NELEMS(helps); i++)
-      if (filing_join(path, sizeof(path), dir, helps[i].leaf) <
-          (int) sizeof(path) && path_exists(path))
-      {
-        filing_send_open(task, path, filetype_from_riscos(helps[i].type),
-                         NULL);
-        return;
-      }
+  for (i = 0; i < NELEMS(helps); i++)
+    if (filing_join(path, DPTLIB_MAXPATH, dir, helps[i].leaf) <
+        DPTLIB_MAXPATH && path_exists(path))
+    {
+      *type = filetype_from_riscos(helps[i].type);
+      return 1;
+    }
 
-  filing_report(task, "Help", "No help for '%s'", entry->leaf);
+  return 0;
+}
+
+/* open the first selected directory's help file. The menu shades Help when
+ * there is none. */
+static void filing_show_help(filing_task_t *task, filing_window_t *fw)
+{
+  char       path[DPTLIB_MAXPATH];
+  filetype_t type;
+
+  if (filing_help_path(fw, filing_first_selected(fw), path, &type))
+    filing_send_open(task, path, type, NULL);
 }
 
 /* ----------------------------------------------------------------------- */
 
 /* the name box's prompt_row for New directory, which is not a selection row */
 #define FILING_PROMPT_NEW_DIRECTORY FILING_SEL_MENU__LIMIT
+
+static void filing_menu_update(filing_task_t *task);
+static result_t filing_prompt_fill(filing_task_t   *task,
+                                   filing_window_t *fw,
+                                   int              row);
 
 /* lay the name box out for the current desktop font */
 static result_t filing_prompt_solve(const wuss_t *wuss,
@@ -1274,10 +1317,11 @@ static result_t filing_prompt_solve(const wuss_t *wuss,
   return stack_solve(items, NELEMS(items), &root, boxes);
 }
 
+/* close the menu chain the name box hangs off */
 static void filing_prompt_dismiss(filing_task_t *task)
 {
-  wuss_menu_close(task->prompt_handle);
-  task->prompt_handle = NULL;
+  wuss_menu_close(task->menu_handle);
+  task->menu_handle = NULL;
 }
 
 static result_t filing_prompt_cancel(void *opaque, wuss_button_t button)
@@ -1505,6 +1549,8 @@ static result_t filing_prompt_ok(void *opaque, wuss_button_t button)
     filing_prompt_dismiss(task);
 
   filing_prompt_run(task, text);
+  filing_menu_update(task); /* ADJUST left the menu up; the run cleared the
+                             * selection */
 
   return result_OK;
 }
@@ -1534,14 +1580,16 @@ static result_t filing_prompt_relayout(filing_task_t *task)
   return result_OK;
 }
 
-/* the name box's own task. Its QUIT frees the dialogue, and the task block
- * too if the Filer's QUIT has already run. */
+/* the name box and Info box's own task. Its QUIT frees both, and the task
+ * block too if the Filer's QUIT has already run. */
 static result_t filing_prompt_handle(wuss_window_t      *window,
                                      const wuss_event_t *event,
                                      void               *task_data)
 {
-  result_t       rc;
-  filing_task_t *task;
+  result_t         rc;
+  filing_task_t   *task;
+  filing_window_t *fw;
+  int              row;
 
   task = task_data;
 
@@ -1561,15 +1609,43 @@ static result_t filing_prompt_handle(wuss_window_t      *window,
     wuss_dialogue_handle_close(task->prompt, window);
     return result_OK;
 
-  case wuss_EVENT_MENU_CLOSED:
-    task->prompt_handle = NULL; /* wuss closed the chain under us */
+  case wuss_EVENT_PRE_SHOW:
+    if (event->data.pre_show.handle == NULL)
+      return result_OK;
+    fw = filing_find_by_window(task, task->menu_window);
+    if (fw == NULL)
+      return result_OK; /* nothing to act on: the row stays inert */
+    /* filing_menu_update fills the Info box */
+    if (window == wuss_dialogue_window(task->prompt))
+    {
+      /* the name box hangs off New directory in the main menu and off
+       * selection rows, whose indices never equal New directory's */
+      row = event->data.pre_show.index;
+      if (row == FILING_MENU_NEW_DIRECTORY)
+        row = FILING_PROMPT_NEW_DIRECTORY;
+      rc = filing_prompt_fill(task, fw, row);
+      if (rc != result_OK)
+        return rc;
+    }
+    return wuss_menu_open_window_now(event->data.pre_show.handle,
+                                     event->data.pre_show.index);
+
+  case wuss_EVENT_SHOW:
+    /* not on PRE_SHOW: a still-hidden window cannot take the focus */
+    if (window == wuss_dialogue_window(task->prompt))
+      (void) wuss_icon_set_caret(window,
+                                 task->prompt_icons[FILING_PROMPT_FIELD], -1);
     return result_OK;
 
   case wuss_EVENT_RELAYOUT:
+    if (window != wuss_dialogue_window(task->prompt))
+      return result_OK; /* the Info box resizes as it next fills */
     return filing_prompt_relayout(task);
 
   case wuss_EVENT_QUIT:
     wuss_dialogue_destroy(task->prompt);
+    wuss_info_destroy(task->info);
+    task->info        = NULL;
     task->prompt      = NULL;
     task->prompt_task = NULL;
     if (task->delegate == NULL)
@@ -1589,6 +1665,11 @@ static result_t filing_prompt_create(filing_task_t *task)
   box_t                  boxes[FILING_ST__LIMIT];
   wuss_icon_spec_t       specs[FILING_PROMPT__LIMIT];
   wuss_dialogue_action_t actions[2];
+  wuss_info_row_t        row;
+  wuss_window_t         *window;
+
+  row.label = "Name";
+  row.value = "";
 
   desc.handle    = filing_prompt_handle;
   desc.task_data = task;
@@ -1625,27 +1706,38 @@ static result_t filing_prompt_create(filing_task_t *task)
   wuss_dialogue_set_cancel(task->prompt,
                            task->prompt_icons[FILING_PROMPT_CANCEL]);
 
-  return wuss_dialogue_set_actions(task->prompt, actions, 2);
+  rc = wuss_dialogue_set_actions(task->prompt, actions, 2);
+  if (rc != result_OK)
+    return rc;
+
+  /* filled for the selection as it shows */
+  rc = wuss_info_create(&task->info, task->prompt_task, "Info", &row, 1);
+  if (rc != result_OK)
+    return rc;
+
+  window = wuss_dialogue_window(task->prompt);
+  task->menu_items[FILING_MENU_NEW_DIRECTORY].window  = window;
+  task->sel_menu_items[FILING_SEL_MENU_COPY].window     = window;
+  task->sel_menu_items[FILING_SEL_MENU_RENAME].window   = window;
+  task->sel_menu_items[FILING_SEL_MENU_FIND].window     = window;
+  task->sel_menu_items[FILING_SEL_MENU_SET_TYPE].window = window;
+  task->sel_menu_items[FILING_SEL_MENU_INFO].window     =
+    wuss_info_window(task->info);
+
+  return result_OK;
 }
 
-/* Show the name box at the pointer for row (a FILING_SEL_MENU_x row, or
- * FILING_PROMPT_NEW_DIRECTORY), acting on fw and its first selected item. */
-static result_t filing_prompt_open(filing_task_t   *task,
+/* Fill the name box for row (a FILING_SEL_MENU_x row, or
+ * FILING_PROMPT_NEW_DIRECTORY), acting on fw and its first selected item,
+ * before it shows as that row's submenu. */
+static result_t filing_prompt_fill(filing_task_t   *task,
                                    filing_window_t *fw,
                                    int              row)
 {
-  result_t               rc;
   const dirlist_entry_t *entry;
   const char            *title;
   char                   text[FILING_PROMPT_LEN + 1];
   wuss_window_t         *win;
-
-  if (task->prompt == NULL)
-  {
-    rc = filing_prompt_create(task);
-    if (rc != result_OK)
-      return rc;
-  }
 
   entry = filing_first_selected(fw);
 
@@ -1694,18 +1786,8 @@ static result_t filing_prompt_open(filing_task_t   *task,
   win = wuss_dialogue_window(task->prompt);
   wuss_window_set_title(win, title);
 
-  rc = wuss_icon_set_text(win, task->prompt_icons[FILING_PROMPT_FIELD], text);
-  if (rc != result_OK)
-    return rc;
-
-  rc = wuss_menu_open_window(task->prompt_task, win,
-                             wuss_get_pointer(task->wuss),
-                             &task->prompt_handle);
-  if (rc != result_OK)
-    return rc;
-
-  return wuss_icon_set_caret(win, task->prompt_icons[FILING_PROMPT_FIELD],
-                             -1);
+  return wuss_icon_set_text(win, task->prompt_icons[FILING_PROMPT_FIELD],
+                            text);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -1724,6 +1806,8 @@ static void filing_menu_update(filing_task_t *task)
   const dirlist_entry_t *first;
   unsigned int           access;
   char                   path[DPTLIB_MAXPATH];
+  char                   help[DPTLIB_MAXPATH];
+  filetype_t             help_type;
   int                    i;
 
   fw       = filing_find_by_window(task, task->menu_window);
@@ -1753,9 +1837,15 @@ static void filing_menu_update(filing_task_t *task)
   wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
                               FILING_SEL_MENU_RENAME, selected != 1);
   wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
-                              FILING_SEL_MENU_HELP, selected != 1);
+                              FILING_SEL_MENU_HELP,
+                              selected != 1 ||
+                              !filing_help_path(fw, first, help, &help_type));
   wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
                               FILING_SEL_MENU_INFO, selected != 1);
+  /* filled now, not on PRE_SHOW: wuss places the box by its size before
+   * PRE_SHOW, so a box that grows there runs off the screen */
+  if (selected == 1 && task->info != NULL)
+    (void) filing_info_fill(task, fw);
   wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
                               FILING_SEL_MENU_SET_TYPE,
                               selected != 1 || first == NULL || first->is_dir);
@@ -1813,6 +1903,15 @@ static result_t filing_iconbar_menu_open(filing_task_t *task)
 
 static result_t filing_menu_open(filing_task_t *task, wuss_window_t *window)
 {
+  result_t rc;
+
+  if (task->prompt == NULL)
+  {
+    rc = filing_prompt_create(task); /* the windows some rows open */
+    if (rc != result_OK)
+      return rc;
+  }
+
   task->menu_window = window;
   filing_menu_update(task);
 
@@ -2013,12 +2112,6 @@ result_t filing_handle(wuss_window_t      *window,
 
       switch (event->data.menu_select.index)
       {
-      case FILING_SEL_MENU_COPY:
-      case FILING_SEL_MENU_RENAME:
-      case FILING_SEL_MENU_FIND:
-      case FILING_SEL_MENU_SET_TYPE:
-        return filing_prompt_open(task, fw, event->data.menu_select.index);
-
       case FILING_SEL_MENU_DELETE:
       case FILING_SEL_MENU_STAMP:
         filing_confirm(task, fw, event->data.menu_select.index);
@@ -2030,10 +2123,6 @@ result_t filing_handle(wuss_window_t      *window,
 
       case FILING_SEL_MENU_HELP:
         filing_show_help(task, fw);
-        break;
-
-      case FILING_SEL_MENU_INFO:
-        filing_show_info(task, fw);
         break;
 
       default:
@@ -2078,11 +2167,6 @@ result_t filing_handle(wuss_window_t      *window,
 
     switch (event->data.menu_select.index)
     {
-    case FILING_MENU_NEW_DIRECTORY:
-      if (fw != NULL)
-        return filing_prompt_open(task, fw, FILING_PROMPT_NEW_DIRECTORY);
-      return result_OK;
-
     case FILING_MENU_SELECT_ALL:
       if (fw != NULL)
       {

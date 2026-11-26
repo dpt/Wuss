@@ -11,6 +11,7 @@
 #include "io/filetype.h"
 #include "io/path.h"
 #include "wuss/component/dialogue.h"
+#include "wuss/component/info.h"
 #include "wuss/gadget/gridview.h"
 #include "wuss/iconbar.h"
 #include "wuss/menu.h"
@@ -219,13 +220,14 @@ struct filing_task
   int                    confirm_op;     /* FILING_SEL_MENU_DELETE or
                                           * _STAMP */
 
-  /* the name box, made on first use on a task of its own (a dialogue cannot
-   * live on a task with other windows to hide), for the rows that ask for a
-   * name: New directory, Copy, Rename, Find and Set type */
+  /* the name box, made as the menu first opens on a task of its own (a
+   * dialogue cannot live on a task with other windows to hide), shown as the
+   * submenu of the rows that ask for a name: New directory, Copy, Rename, Find
+   * and Set type. The Info box lives on the same task. */
   wuss_task_t           *prompt_task;
   wuss_dialogue_t       *prompt;
   wuss_icon_t           *prompt_icons[3]; /* field, Cancel, OK */
-  wuss_menu_handle_t     prompt_handle;   /* live only while shown */
+  wuss_info_t           *info;            /* Info's submenu */
   int                    prompt_row;      /* the row that showed it */
   wuss_window_t         *prompt_window;   /* the Filer window it acts on */
   char                   prompt_leaf[256]; /* selected leaf it acts on */
