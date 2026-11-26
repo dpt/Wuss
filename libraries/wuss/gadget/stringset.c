@@ -39,8 +39,11 @@ struct wuss_stringset
   wuss_icon_t                 *field;
   wuss_icon_t                 *arrow;
   wuss_icon_t                 *title_icon; /* NULL if none */
+  wuss_icon_t                 *suffix_icon; /* NULL if none */
+  box_t                        bbox;
   const char                  *title;
   int                          title_width;
+  const char                  *suffix; /* NULL if none */
   const char *const           *strings;
   int                          count;
   int                          index;
@@ -106,8 +109,11 @@ result_t wuss_stringset_create(wuss_stringset_t           **out,
   ss->field       = icons[0];
   ss->arrow       = icons[1];
   ss->title_icon  = (nspecs > 2) ? icons[2] : NULL;
+  ss->suffix_icon = NULL;
+  ss->bbox        = bbox;
   ss->title       = title;
   ss->title_width = title_width;
+  ss->suffix      = NULL;
   ss->strings     = strings;
   ss->count       = count;
   ss->index       = 0;
@@ -133,20 +139,84 @@ void wuss_stringset_delete(wuss_stringset_t *doomed)
   if (doomed == NULL)
     return;
 
+  wuss_icon_delete(doomed->window, doomed->suffix_icon);
   wuss_icon_delete(doomed->window, doomed->title_icon);
   wuss_icon_delete(doomed->window, doomed->arrow);
   wuss_icon_delete(doomed->window, doomed->field);
   wuss_stringset_destroy(doomed);
 }
 
+/* Split bbox into the suffix's box at its right edge, fitted to the text,
+ * and the rest for the title, field and arrow. Without a suffix "rest" is
+ * all of bbox. */
+static void stringset_split(const wuss_stringset_t *ss,
+                            box_t                   bbox,
+                            box_t                  *rest,
+                            box_t                  *suffix)
+{
+  bmfont_t *font;
+  int       w;
+
+  *rest   = bbox;
+  *suffix = bbox;
+
+  font = ss->window->task->wuss->fonts.fonts[0];
+  if (ss->suffix == NULL || font == NULL)
+    return;
+
+  w          = (int) wuss__text_width(font, ss->suffix) +
+               2 * WUSS_LABEL_TEXT_PAD;
+  suffix->x0 = bbox.x1 - w;
+  rest->x1   = suffix->x0 - wuss_STD_GAP;
+}
+
 void wuss_stringset_set_bbox(wuss_stringset_t *stringset, box_t bbox)
 {
+  box_t rest;
+  box_t suffix;
   box_t field;
 
-  wuss__popup_relayout(stringset->window, bbox, stringset->title,
+  stringset->bbox = bbox;
+  stringset_split(stringset, bbox, &rest, &suffix);
+
+  wuss__popup_relayout(stringset->window, rest, stringset->title,
                        stringset->title_width, "gright", "gright-p",
                        stringset->arrow, stringset->title_icon, &field);
   wuss_icon_set_bbox(stringset->window, stringset->field, &field);
+  if (stringset->suffix_icon != NULL)
+    wuss_icon_set_bbox(stringset->window, stringset->suffix_icon, &suffix);
+}
+
+result_t wuss_stringset_set_suffix(wuss_stringset_t *stringset,
+                                   const char       *suffix)
+{
+  result_t         rc;
+  box_t            rest;
+  box_t            box;
+  wuss_icon_spec_t spec;
+
+  if (suffix != NULL && suffix[0] == '\0')
+    suffix = NULL;
+
+  wuss_icon_delete(stringset->window, stringset->suffix_icon);
+  stringset->suffix_icon = NULL;
+  stringset->suffix      = suffix;
+
+  if (stringset->suffix != NULL)
+  {
+    stringset_split(stringset, stringset->bbox, &rest, &box);
+    wuss_icon_spec_label(&spec, box, stringset->suffix, 0);
+    rc = wuss_icon_create(stringset->window, &spec, &stringset->suffix_icon);
+    if (rc != result_OK)
+    {
+      stringset->suffix = NULL;
+      wuss_stringset_set_bbox(stringset, stringset->bbox);
+      return rc;
+    }
+  }
+
+  wuss_stringset_set_bbox(stringset, stringset->bbox);
+  return result_OK;
 }
 
 /* ----------------------------------------------------------------------- */

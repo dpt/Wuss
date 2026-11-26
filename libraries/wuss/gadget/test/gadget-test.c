@@ -197,6 +197,7 @@ result_t wuss_gadget_test(const char *resources)
     wuss_window_t    *sswin;
     wuss_stringset_t *ss;
     wuss_icon_t      *arrow;
+    box_t             ssbox;
     wuss_event_t      ev;
     box_t             sscontent;
     result_t          ssrc;
@@ -296,6 +297,15 @@ result_t wuss_gadget_test(const char *resources)
     if (wuss__icon_hit_test(sswin, POINT(8 + 130 - 2, 50 + 15)) != arrow)
       goto StringSetFail;
     if (wuss_stringset_get_index(ss) != 1) goto StringSetFail;
+
+    /* a suffix takes the right edge, moving the arrow left of it; removing
+     * it gives the edge back */
+    if (wuss_stringset_set_suffix(ss, "px") != result_OK) goto StringSetFail;
+    wuss_icon_get_bbox(arrow, &ssbox);
+    if (ssbox.x1 >= 8 + 130 - wuss_STD_GAP) goto StringSetFail;
+    if (wuss_stringset_set_suffix(ss, NULL) != result_OK) goto StringSetFail;
+    if (wuss__icon_hit_test(sswin, POINT(8 + 130 - 2, 50 + 15)) != arrow)
+      goto StringSetFail;
 
     /* destroying it closes the menu */
     wuss_stringset_destroy(ss);

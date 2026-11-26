@@ -7,9 +7,10 @@
  * strings, with a pop-up arrow button at its right edge that opens a menu of
  * them -- the RISC OS Toolbox StringSet in miniature.
  *
- * The gadget is up to three icons on the caller's window: an optional title
+ * The gadget is up to four icons on the caller's window: an optional title
  * (see \ref wuss_icon_spec_label), the field (see \ref
- * wuss_icon_spec_display) and the arrow, drawn from the "gright" /
+ * wuss_icon_spec_display), an optional suffix label (see \ref
+ * wuss_stringset_set_suffix) and the arrow, drawn from the "gright" /
  * "gright-p" icon-set entries, or as an ACTION button labelled ">" when the
  * icon set lacks them. The icons belong to the window and are freed with it.
  *
@@ -123,6 +124,21 @@ void wuss_stringset_delete(wuss_stringset_t *doomed);
  * \param[in] bbox      New bounding box, virtual document space.
  */
 void wuss_stringset_set_bbox(wuss_stringset_t *stringset, box_t bbox);
+
+/**
+ * Give a string set a suffix label after its arrow, e.g. a unit such as
+ * "pixels", so its entries can stay short. The suffix takes the right edge
+ * of the bounding box, fitted to its text, less wuss_STD_GAP before it; the
+ * title, field and arrow lay out in the rest. Replaces any earlier suffix.
+ *
+ * \param[in] stringset Gadget to label.
+ * \param[in] suffix    Suffix text; NULL or "" removes the suffix. Borrowed;
+ *                      must outlive the gadget.
+ * \return \ref result_OK, or a wuss_icon_create code (the gadget is then
+ *         left without a suffix).
+ */
+result_t wuss_stringset_set_suffix(wuss_stringset_t *stringset,
+                                   const char       *suffix);
 
 /**
  * Offer an event from the task's own handler: a wuss_EVENT_ICON on the

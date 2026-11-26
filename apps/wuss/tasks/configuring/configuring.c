@@ -605,11 +605,11 @@ static const configuring_section_t g_configuring_sections[CONFIGURING_SECTION__L
  * "Pointer" frame's string set */
 static const char *const g_configuring_pointer_sizes[POINTER_NSIZES] =
 {
-  "11 pixels",
-  "14 pixels",
-  "17 pixels",
-  "20 pixels",
-  "23 pixels"
+  "11",
+  "14",
+  "17",
+  "20",
+  "23"
 };
 
 /* The system font faces this task has handed to wuss_set_font, and their
@@ -738,8 +738,9 @@ static void configuring_label_widths(const wuss_t *wuss, stack_item_t *items)
     task_text_width(wuss, "Drag threshold");
   items[CONFIGURING_ST_POINTER_LABEL].axis_size =
     task_text_width(wuss, "Size");
-  items[CONFIGURING_ST_POINTER_SIZE].axis_size = task_field_width(wuss, "") +
-    task_text_width(wuss, "23 pixels") + wuss_STD_GAP + row_h;
+  items[CONFIGURING_ST_POINTER_SIZE].axis_size = task_field_width(wuss, "23") +
+    wuss_STD_GAP + row_h + wuss_STD_GAP + task_text_width(wuss, "pixels") +
+    2 * task_text_width(wuss, " ");
   items[CONFIGURING_ST_DBL_MS_UNIT].axis_size  = task_text_width(wuss, "ms");
   items[CONFIGURING_ST_DBL_PX_UNIT].axis_size  = task_text_width(wuss, "px");
   items[CONFIGURING_ST_DRAG_PX_UNIT].axis_size = task_text_width(wuss, "px");
@@ -1145,6 +1146,9 @@ static result_t configuring_section_open(configuring_task_t *task,
                                configuring_pointer_size_changed, NULL);
     if (rc != result_OK)
       return rc; /* the window is bound, so it stays open */
+    rc = wuss_stringset_set_suffix(task->pointer_size, "pixels");
+    if (rc != result_OK)
+      return rc;
     (void) wuss_stringset_set_index(task->pointer_size, g_tasks.pointer_size);
   }
   else if (section == CONFIGURING_SECTION_WINDOWING)
