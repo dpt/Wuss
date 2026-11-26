@@ -794,7 +794,8 @@ static void texturing_tick_scheme(texturing_task_t  *task,
                                 stepped ? -1 : scheme - TEXTURING_NSTEPPED);
 }
 
-/* Set Colours node n's scheme. */
+/* Set Colours node n's scheme, keeping its Colours menu's ticks right if
+ * that menu is open, whichever route the change came by. */
 static result_t texturing_set_scheme(texturing_task_t *task,
                                      nodegraph_node_t  n,
                                      int               scheme)
@@ -804,6 +805,8 @@ static result_t texturing_set_scheme(texturing_task_t *task,
 
   texturing_node(task->graph, n)->params[0] = scheme;
   nodegraph_dirty(task->graph, n);
+  if (n == task->colours)
+    texturing_tick_scheme(task, task->base.menu_handle, scheme);
 
   return texturing_update(task);
 }
@@ -1294,7 +1297,6 @@ static result_t texturing_menu_select(texturing_task_t   *task,
     if (event->data.menu_select.menu == &task->smooth_menu)
       scheme += TEXTURING_NSTEPPED;
     rc = texturing_set_scheme(task, task->colours, scheme);
-    texturing_tick_scheme(task, task->base.menu_handle, scheme);
   }
   else if (event->data.menu_select.menu == &task->preset_menu)
   {
