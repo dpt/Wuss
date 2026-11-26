@@ -281,12 +281,29 @@ static result_t oscillating_redraw(const wuss_event_t *event,
   return result_OK;
 }
 
+/* set every tick from the task's state, for the next open and in place on
+ * any level now open, as an ADJUST pick leaves the menu open */
+static void oscillating_menu_update(oscillating_task_t *lc)
+{
+  wuss_menu_handle_t h;
+
+  h = lc->base.menu_handle;
+  wuss_menu_tick_item_live(h, &lc->base.menu, OSCILLATING_MENU_PAUSE,
+                           lc->paused);
+  wuss_menu_tick_item_live(h, &lc->base.menu, OSCILLATING_MENU_REVERSALS,
+                           lc->reversals);
+  wuss_menu_tick_exclusive_live(h, &lc->ratio_menu, lc->freq_index);
+  wuss_menu_tick_exclusive_live(h, &lc->easing_menu, lc->easing_index);
+  wuss_menu_tick_exclusive_live(h, &lc->decay_menu, lc->decay_index);
+}
+
 /* switch to the given entry of oscillating_freqs */
 static void oscillating_set_freq(oscillating_task_t *lc, int index)
 {
   lc->freq_index = index;
   lc->a          = oscillating_freqs[index].a;
   lc->b          = oscillating_freqs[index].b;
+  oscillating_menu_update(lc);
   wuss_window_invalidate_visible(lc->base.window); /* whole figure changes */
 }
 
@@ -303,12 +320,7 @@ static result_t oscillating_mouse(wuss_mouse_action_t action,
 
   if (button & wuss_BUTTON_MENU)
   {
-    wuss_menu_tick_item(&lc->base.menu, OSCILLATING_MENU_PAUSE, lc->paused);
-    wuss_menu_tick_item(&lc->base.menu, OSCILLATING_MENU_REVERSALS,
-                        lc->reversals);
-    wuss_menu_tick_exclusive(&lc->ratio_menu, lc->freq_index);
-    wuss_menu_tick_exclusive(&lc->easing_menu, lc->easing_index);
-    wuss_menu_tick_exclusive(&lc->decay_menu, lc->decay_index);
+    oscillating_menu_update(lc);
 
     return wuss_menu_open_at_pointer(lc->base.delegate, &lc->base.menu,
                                      &lc->base.menu_handle);
@@ -426,14 +438,7 @@ static result_t oscillating_menu_select(oscillating_task_t *lc,
     else
       oscillating_defaults(lc);
 
-    wuss_menu_tick_exclusive_live(lc->base.menu_handle, &lc->ratio_menu,
-                                  lc->freq_index);
-    wuss_menu_tick_exclusive_live(lc->base.menu_handle, &lc->easing_menu,
-                                  lc->easing_index);
-    wuss_menu_tick_exclusive_live(lc->base.menu_handle, &lc->decay_menu,
-                                  lc->decay_index);
-    wuss_menu_tick_item_live(lc->base.menu_handle, &lc->base.menu,
-                             OSCILLATING_MENU_REVERSALS, lc->reversals);
+    oscillating_menu_update(lc);
     wuss_window_invalidate_visible(lc->base.window);
     return result_OK;
   }
@@ -441,24 +446,20 @@ static result_t oscillating_menu_select(oscillating_task_t *lc,
   if (event->data.menu_select.menu == &lc->ratio_menu)
   {
     oscillating_set_freq(lc, event->data.menu_select.index);
-    wuss_menu_tick_exclusive_live(lc->base.menu_handle, &lc->ratio_menu,
-                                  lc->freq_index);
     return result_OK;
   }
 
   if (event->data.menu_select.menu == &lc->decay_menu)
   {
     lc->decay_index = event->data.menu_select.index;
-    wuss_menu_tick_exclusive_live(lc->base.menu_handle, &lc->decay_menu,
-                                  lc->decay_index);
+    oscillating_menu_update(lc);
     return result_OK;
   }
 
   if (event->data.menu_select.menu == &lc->easing_menu)
   {
     lc->easing_index = event->data.menu_select.index;
-    wuss_menu_tick_exclusive_live(lc->base.menu_handle, &lc->easing_menu,
-                                  lc->easing_index);
+    oscillating_menu_update(lc);
     return result_OK;
   }
 
@@ -468,16 +469,13 @@ static result_t oscillating_menu_select(oscillating_task_t *lc,
   return result_OK;
 }
 
-/* The "Pause" row: stop or restart the idle animation. An ADJUST pick keeps
- * the menu open, so retick the live row; a SELECT pick has already closed
- * it. */
+/* The "Pause" row: stop or restart the idle animation. */
 static result_t oscillating_toggle_pause(oscillating_task_t *lc,
                                          const wuss_event_t *event)
 {
   lc->paused = !lc->paused;
 
-  wuss_menu_tick_item_live(lc->base.menu_handle, &lc->base.menu, OSCILLATING_MENU_PAUSE,
-                           lc->paused);
+  oscillating_menu_update(lc);
 
   return result_OK;
 }
@@ -523,8 +521,7 @@ static result_t oscillating_handle(wuss_window_t      *window,
     if (wuss_menu_select_is(event, &lc->base.menu, OSCILLATING_MENU_REVERSALS))
     {
       lc->reversals = !lc->reversals;
-      wuss_menu_tick_item_live(lc->base.menu_handle, &lc->base.menu,
-                               OSCILLATING_MENU_REVERSALS, lc->reversals);
+      oscillating_menu_update(lc);
       return result_OK;
     }
     return oscillating_menu_select(lc, event);
