@@ -487,28 +487,33 @@ static unsigned int tagging_display_ticks(const tagging_task_t *tt)
   return ticks;
 }
 
-/* Set the Display ticks and the Tag row from the task, ahead of opening the
- * menu or dispatching a shortcut through it. */
+/* Set the Display ticks and the Tag row from the task, in the items for the
+ * next open and in place on any level now open, as an ADJUST pick leaves the
+ * menu open. Run ahead of opening the menu or dispatching a shortcut through
+ * it, and after every pick. */
 static void tagging_menu_refresh(tagging_task_t *tt)
 {
-  wuss_menu_tick_set(&tt->display_menu, tagging_display_ticks(tt));
+  wuss_menu_handle_t h;
+  int                none;
+  int                i;
 
-  if (tt->current >= 0)
-  {
-    snprintf(tt->tag_text, sizeof(tt->tag_text), "Tag '%s'",
-             tt->tags[tt->current].name);
-    tt->menu_items[TAGGING_MENU_TAG].flags &= ~wuss_MENU_ITEM_DISABLED;
-  }
-  else
-  {
-    snprintf(tt->tag_text, sizeof(tt->tag_text), "Tag ''");
-    tt->menu_items[TAGGING_MENU_TAG].flags |= wuss_MENU_ITEM_DISABLED;
-  }
+  h    = tt->menu_handle;
+  none = tt->current < 0;
+
+  wuss_menu_tick_set_live(h, &tt->display_menu, tagging_display_ticks(tt));
+
+  snprintf(tt->tag_text, sizeof(tt->tag_text), "Tag '%s'",
+           none ? "" : tt->tags[tt->current].name);
+  wuss_menu_set_item_text_live(h, &tt->menu, TAGGING_MENU_TAG, tt->tag_text);
+  wuss_menu_disable_item_live(h, &tt->menu, TAGGING_MENU_TAG, none);
+  for (i = 0; i < TAGGING_TAG__LIMIT; i++)
+    wuss_menu_disable_item_live(h, &tt->tag_menu, i, none);
 }
 
 static result_t tagging_menu_select(tagging_task_t     *tt,
                                     const wuss_event_t *event)
 {
+  result_t           rc;
   const wuss_menu_t *menu;
   int                index;
 
@@ -522,7 +527,11 @@ static result_t tagging_menu_select(tagging_task_t     *tt,
     return tagging_name_open(tt, tt->current);
 
   if (menu == &tt->tag_menu && index == TAGGING_TAG_DELETE)
-    return tagging_delete(tt, tt->current);
+  {
+    rc = tagging_delete(tt, tt->current);
+    tagging_menu_refresh(tt);
+    return rc;
+  }
 
   if (menu != &tt->display_menu)
     return result_OK;
@@ -556,8 +565,6 @@ static result_t tagging_menu_select(tagging_task_t     *tt,
 
   wuss_tagcloud_set_options(tt->tagcloud, &tt->options);
   tagging_menu_refresh(tt);
-  wuss_menu_tick_set_live(tt->menu_handle, &tt->display_menu,
-                          tagging_display_ticks(tt));
 
   return result_OK;
 }
