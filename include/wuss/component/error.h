@@ -83,7 +83,8 @@ typedef void (wuss_error_choice_fn_t)(wuss_error_choice_t choice,
  * \return \ref result_OK, \ref result_OOM, \ref result_NULL_ARG if \p wuss
  *         or \p message is NULL, or a wuss_task_create / wuss_window_create
  *         / wuss_icon_create code. On failure nothing is queued and \p fn is
- *         not called.
+ *         not called, but the message shows in the reserved window if there
+ *         is one (see wuss_error_reserve).
  */
 result_t wuss_error_report(wuss_t                 *wuss,
                            const char             *app_icon,
@@ -102,10 +103,13 @@ result_t wuss_error_report(wuss_t                 *wuss,
 int wuss_error_pending(const wuss_t *wuss);
 
 /**
- * Build the out-of-memory window, hidden, and register it as the wuss
+ * Build the reserved error window, hidden, and register it as the wuss
  * instance's out-of-memory handler (see wuss_set_oom_handler). A report
- * cannot be queued once memory has run out, so this window is made in
- * advance, complete, and wuss_oom then shows it without allocating. It is
+ * cannot be made once memory has run out, nor when its window fails, so this
+ * window is made in advance, complete, and shows without allocating.
+ * wuss_oom shows it with an out-of-memory message. A wuss_error_report that
+ * fails shows its own title and message in it, cut to one line, but offers
+ * only OK and calls no function. It holds one message, the latest, and is
  * kept for the life of the wuss instance.
  *
  * Call it once, early, after the icon pool has loaded. A second call for the
@@ -116,7 +120,7 @@ int wuss_error_pending(const wuss_t *wuss);
  *         another wuss instance has the window, or a wuss_task_create /
  *         wuss_dialogue_create / wuss_icon_create_array code.
  */
-result_t wuss_error_oom_prepare(wuss_t *wuss);
+result_t wuss_error_reserve(wuss_t *wuss);
 
 #ifdef __cplusplus
 }

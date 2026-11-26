@@ -388,8 +388,8 @@ result_t error_test(const char *resources)
   if (wuss_error_pending(wuss) != 0)
     goto Failure;
 
-  printf("test: wuss_error_oom_prepare shows without allocating\n");
-  rc = wuss_error_oom_prepare(wuss);
+  printf("test: wuss_error_reserve shows without allocating\n");
+  rc = wuss_error_reserve(wuss);
   if (rc != result_OK)
     goto Failure;
   saved = wuss->alloc;
@@ -414,7 +414,24 @@ result_t error_test(const char *resources)
   if (rc != result_OK)
     goto Failure;
   if ((win->flags & wuss_WINDOW_HIDDEN) == 0 ||
-      wuss_error_oom_prepare(wuss) != result_OK)
+      wuss_error_reserve(wuss) != result_OK)
+    goto Failure;
+
+  printf("test: a report that cannot be made shows in the reserve\n");
+  wuss->alloc.malloc  = error_test_nomem_malloc;
+  wuss->alloc.realloc = error_test_nomem_realloc;
+  rc = wuss_error_report(wuss, NULL, "Lost", "Not made", wuss_ERROR_BUTTONS_OK,
+                         error_test_choice, &state);
+  wuss->alloc = saved;
+  win         = error_test_window(wuss);
+  if (rc != result_OOM || win == NULL ||
+      strcmp(wuss_window_get_title(win), "Lost") != 0 ||
+      error_test_icon(win, "Not made") == NULL)
+    goto Failure;
+  rc = error_test_click(wuss, win, "OK");
+  if (rc != result_OK)
+    goto Failure;
+  if ((win->flags & wuss_WINDOW_HIDDEN) == 0)
     goto Failure;
 
   printf("test: wuss_destroy with a report waiting answers nothing\n");

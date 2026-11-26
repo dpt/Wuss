@@ -1611,7 +1611,7 @@ void wuss_hourglass_off(wuss_t *wuss);
 /**
  * Called by wuss_oom to tell the user that memory has run out. It must not
  * allocate: it shows something built in advance, such as the window that
- * wuss_error_oom_prepare makes.
+ * wuss_error_reserve makes.
  *
  * \param[in] opaque Value passed to wuss_set_oom_handler.
  */

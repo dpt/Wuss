@@ -637,7 +637,7 @@ static result_t run_wuss(const char    *resources,
     pointer_load(wuss);
 
     /* built now, while there is memory, so it can show when there is not */
-    rc = wuss_error_oom_prepare(wuss);
+    rc = wuss_error_reserve(wuss);
     if (rc != result_OK)
       goto Failure;  }
 
