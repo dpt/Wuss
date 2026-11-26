@@ -8,6 +8,7 @@
 #include "base/result.h"
 #include "datastruct/nodegraph.h"
 #include "framebuf/colour.h"
+#include "framebuf/colourspace.h"
 #include "framebuf/pixelfmt.h"
 
 /* Texture edge in pixels, as a power of two so that every lattice step is a
@@ -35,31 +36,50 @@ enum
   TEXTURING_NODE_TONE = TEXTURING_NKINDS, /* grain, level; one input */
   TEXTURING_NODE_BLEND,                   /* amount; inputs A and B */
   TEXTURING_NODE_FILL,                    /* level; no inputs */
-  TEXTURING_NODE_OUTPUT,                  /* an image into the pixels */
+  TEXTURING_NODE_MATHS,                   /* operation; inputs A and B */
+  TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
   TEXTURING_NODE_COLOURS,                 /* scheme; no inputs */
   TEXTURING_NODE_SEED,                    /* seed; no inputs */
   TEXTURING_NODE_COLOURISE,               /* values, scheme to an image */
   TEXTURING_NODE_EFFECTS,                 /* an image through effects */
   TEXTURING_NODE_PICTURE,                 /* an image from a file */
+  TEXTURING_NODE_RAMP,                    /* stops to a scheme; no inputs */
   TEXTURING_NNODES
 };
 
-/* Port types: a tile of unclamped values, a colour scheme, a seed and a
- * tile of rgba8888 pixels. */
+/* Port types: a tile of unclamped values, a colour scheme (256 colours, one
+ * per value), a seed and a tile of rgba8888 pixels. */
 #define TEXTURING_TYPE_VALUES 0
 #define TEXTURING_TYPE_SCHEME 1
 #define TEXTURING_TYPE_SEED   2
 #define TEXTURING_TYPE_IMAGE  3
 #define TEXTURING_NTYPES      4
 
-/* Colourise's input for the colour scheme, from a Colours node. An unlinked
- * scheme input reads as the first scheme. */
+/* Colourise's input for the colour scheme, from a Colours or Ramp node. An
+ * unlinked scheme input reads as the first scheme. */
 #define TEXTURING_COLOURISE_SCHEME 1
+
+/* Most stops a Ramp node holds. */
+#define TEXTURING_RAMP_MAX_STOPS 16
 
 /* The seed input of a generator, and of a Tone for its grain. An unlinked
  * seed input reads as zero. */
 #define TEXTURING_GENERATOR_SEED 0
 #define TEXTURING_TONE_SEED      1
+
+/* Maths's operations, its params[0]. Values run 0..255, so Multiply and
+ * Screen scale their products back into that range. */
+enum
+{
+  TEXTURING_MATHS_ADD,
+  TEXTURING_MATHS_SUBTRACT,
+  TEXTURING_MATHS_MULTIPLY,
+  TEXTURING_MATHS_SCREEN,
+  TEXTURING_MATHS_DIFFERENCE,
+  TEXTURING_MATHS_MIN,
+  TEXTURING_MATHS_MAX,
+  TEXTURING_NMATHS
+};
 
 /* Tone's parameters, laid out as a node's params[]: per-pixel grain, the
  * noise amplitude it adds to a value, and a level added to every value. */
@@ -92,18 +112,23 @@ typedef struct texturing_ctx
 texturing_ctx_t;
 
 /* A node's state. Its output is values[], unclamped, so a level added
- * downstream sees what a clamp would have lost, or for Colourise and
- * Effects an image. An Effects node's client is set by the task. */
+ * downstream sees what a clamp would have lost, for Colourise and Effects
+ * an image, or for Colours and Ramp a palette. An Effects node's client is
+ * set by the task. A Ramp node keeps its stops, in order of position. */
 typedef struct texturing_node
 {
   const texturing_ctx_t *ctx;
   int                    kind;
   int                    params[TEXTURING_NPARAMS];
   void                  *client;
+  colour_stop_t          stops[TEXTURING_RAMP_MAX_STOPS];
+  int                    nstops;
+  colourspace_blend_t    blend; /* the model a Ramp's stops blend through */
   union
   {
     int                 values[TEXTURING_NPIXELS];
     pixelfmt_rgba8888_t image[TEXTURING_NPIXELS];
+    colour_t            palette[256];
   }
   out;
 }

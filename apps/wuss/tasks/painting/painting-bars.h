@@ -15,7 +15,7 @@
 #define TB_TOOL_SIZE 24  /* button size, including its bevel */
 #define TB_GROUP_GAP 2   /* extra space between groups */
 #define TB_COLUMNS   2
-#define TB_ROWS      10  /* rows used by painting_tool_cells */
+#define TB_ROWS      11  /* rows used by painting_tool_cells */
 #define TB_GROUPS    3   /* groups used by painting_tool_cells */
 #define TB_W         (TB_MARGIN + TB_COLUMNS * TB_TOOL_CELL - \
                       (TB_TOOL_CELL - TB_TOOL_SIZE) + TB_MARGIN)
@@ -132,9 +132,6 @@ result_t painting_palette_op(painting_task_t *pt, int op);
 
 /* switch tool, showing its settings on the size bar */
 result_t painting_set_tool(painting_task_t *pt, painting_tool_t tool);
-
-/* pick the paintbrush's nozzle, keeping the size bar in step */
-void painting_set_nozzle(painting_task_t *pt, int nozzle);
 
 /* show on the pot gauge how full the paintbrush's pot is */
 void painting_pot_gauge(painting_task_t *pt);

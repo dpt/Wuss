@@ -259,23 +259,6 @@ static result_t checker_key(checker_task_t *cc, int code)
   }
 }
 
-/* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN; only the Ink and
- * Paper rows retarget the shared colourmenu. */
-static result_t checker_pre_submenu_open(checker_task_t     *cc,
-                                         const wuss_event_t *event)
-{
-  result_t rc;
-  int      index;
-
-  if (wuss_colourlist_pre_open(&cc->colours, cc->base.wuss, event, &rc))
-    return rc;
-
-  index = event->data.pre_submenu_open.index;
-
-  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle, index,
-                                    cc->menu_items[index].submenu);
-}
-
 /* A colourmenu pick lands in whichever colour last opened it. */
 static result_t checker_menu_select(checker_task_t     *cc,
                                     const wuss_event_t *event)
@@ -367,7 +350,7 @@ static result_t checker_handle(wuss_window_t      *window,
   }
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    return checker_pre_submenu_open(cc, event);
+    return task_pre_submenu_open(&cc->colours, cc->base.wuss, event);
 
   case wuss_EVENT_MENU_SELECT:
     return checker_menu_select(cc, event);

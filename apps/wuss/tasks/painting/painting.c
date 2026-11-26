@@ -12,6 +12,7 @@
 #include "base/utils.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
+#include "io/path.h"
 #include "utils/rng.h"
 
 #include "painting.h"
@@ -89,7 +90,7 @@ static void painting_title(painting_task_t *pt)
     return;
 
   task_set_doc_title(pt->base.window,
-                     pt->path[0] ? path_leaf(pt->path) : "<Untitled>",
+                     pt->base.path[0] ? path_leaf(pt->base.path) : "<Untitled>",
                      "Painting", paintingdoc_is_edited(pt->doc),
                      pt->zoom * 100);
 }
@@ -97,8 +98,7 @@ static void painting_title(painting_task_t *pt)
 /* the document is now the file at path */
 static void painting_set_path(painting_task_t *pt, const char *path)
 {
-  snprintf(pt->path, sizeof(pt->path), "%s", path);
-  wuss_saveas_set_leafname(pt->base.saveas, path_leaf(pt->path));
+  taskapp_set_path(&pt->base, path);
 }
 
 /* wuss_saveas_save_fn_t: opaque is the painting_task_t */
@@ -109,7 +109,7 @@ static result_t painting_saveas_save(const char *path, void *opaque)
 
   pt = opaque;
 
-  rc = bitmap_save_png(paintingdoc_bitmap(pt->doc), path);
+  rc = bitmap_save_png(NULL, paintingdoc_bitmap(pt->doc), path);
   if (rc != result_OK)
     return rc;
 
@@ -128,7 +128,18 @@ static result_t painting_saveas_bitmap(bitmap_t **out, void *opaque)
 
   pt = opaque;
 
-  return bitmap_convert(paintingdoc_bitmap(pt->doc), pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, paintingdoc_bitmap(pt->doc), pixelfmt_rgba8888,
+                        out);
+}
+
+/* taskapp_desc_t::modified: instance is the painting_task_t */
+static bool painting_modified(void *instance)
+{
+  painting_task_t *pt;
+
+  pt = instance;
+
+  return pt->doc != NULL && paintingdoc_is_edited(pt->doc);
 }
 
 /* load the PNG or JPEG at path as the canvas, shrinking the window to the
@@ -190,6 +201,16 @@ static const char *const painting_view_names[PAINTING_VIEW_GRID] =
   "Toolbox", "Size bar", "Option bar", "Layers bar"
 };
 
+/* the Channels submenu's rows and each one's bits in a bgra8888 pixel */
+static const char *const painting_chan_names[PAINTING_CHAN__COUNT] =
+{
+  "Red", "Green", "Blue", "Alpha"
+};
+static const uint32_t painting_chan_bits[PAINTING_CHAN__COUNT] =
+{
+  0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0xFF000000u
+};
+
 /* the Scale submenu's rows, as a percentage */
 static const char *const painting_scale_names[PAINTING_SCALE__COUNT] =
 {
@@ -211,6 +232,12 @@ static size2d_t painting_scaled_size(painting_task_t *pt, int row)
  * and the number of canvases, the last of which empties it */
 static paintingdoc_clip_t painting_clip;
 static int                painting_docs;
+
+/* the canvas ran out of memory, and carries on without what it lacked */
+static void painting_oom(void *opaque)
+{
+  wuss_oom(opaque);
+}
 
 /* build the canvas and its windows; on failure the caller reaps the task */
 static result_t painting_build(painting_task_t            *task,
@@ -241,6 +268,7 @@ static result_t painting_build(painting_task_t            *task,
   task->perfect   = 1;
   task->dithering = screen_DITHER_NEAREST; /* painted colours stay exact */
   task->zoom      = 1;
+  task->channels  = (1u << PAINTING_CHAN__COUNT) - 1;
 
   /* the palette starts as a copy of the desktop's, then is the document's */
   task->swatches.columns = OB_SWATCHES;
@@ -252,6 +280,7 @@ static result_t painting_build(painting_task_t            *task,
   rc = paintingdoc_create_filled(params->size, params->bg, &task->doc);
   if (rc != result_OK)
     return rc;
+  paintingdoc_set_oom(task->doc, painting_oom, task->base.wuss);
   painting_docs++;
 
   stageconfig_init(&task->stagecfg);
@@ -417,6 +446,14 @@ static result_t painting_build(painting_task_t            *task,
   WUSS_MENU_ITEM_MENU(task->menu_items, PAINTING_MENU_SELECTION, "Selection",
                       wuss_MENU_ITEM_NONE, &task->sel_menu);
 
+  for (i = 0; i < PAINTING_CHAN__COUNT; i++)
+    WUSS_MENU_ITEM(task->chan_items, i, painting_chan_names[i],
+                   wuss_MENU_ITEM_TICKED);
+  WUSS_MENU_TITLE(task->chan_menu, "Channels", task->chan_items,
+                  NELEMS(task->chan_items));
+  WUSS_MENU_ITEM_MENU(task->menu_items, PAINTING_MENU_CHANNELS, "Channels",
+                      wuss_MENU_ITEM_NONE, &task->chan_menu);
+
   rc = paintingnew_create(&task->resize, task->base.wuss, "Canvas size",
                           "Resize", painting_resize_accept, task);
   if (rc != result_OK)
@@ -458,6 +495,18 @@ static result_t painting_build(painting_task_t            *task,
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_DESKTOP, "Desktop palette",
                  wuss_MENU_ITEM_DASHED);
+
+  /* the palettes bundled with the Palette task, a submenu per size. A
+   * missing directory leaves the submenu empty */
+  palette_groups_build(&task->pals, wuss_get_resources(task->base.wuss));
+  for (i = 0; i < task->pals.ngroups; i++)
+    WUSS_MENU_ITEM_MENU(task->pal_load_items, i, task->pals.groups[i].title,
+                        wuss_MENU_ITEM_NONE, &task->pals.groups[i].menu);
+  WUSS_MENU_TITLE(task->pal_load_menu, "Load", task->pal_load_items,
+                  task->pals.ngroups);
+  WUSS_MENU_ITEM_MENU(task->pal_items, PAINTING_PAL_LOAD, "Load palette",
+                      task->pals.ngroups ? wuss_MENU_ITEM_NONE :
+                      wuss_MENU_ITEM_DISABLED, &task->pal_load_menu);
   WUSS_MENU_ITEM_WINDOW(task->pal_items, PAINTING_PAL_SAVE, "Save palette",
                         wuss_MENU_ITEM_NONE,
                         wuss_saveas_window(task->pal_saveas));
@@ -498,7 +547,8 @@ static const taskapp_desc_t painting_desc =
   .all_windows   = true, /* the toolbars take clicks too */
   .save_name     = "painting.png",
   .save          = painting_saveas_save,
-  .save_bitmap   = painting_saveas_bitmap
+  .save_bitmap   = painting_saveas_bitmap,
+  .modified      = painting_modified
 };
 
 /* as painting_create, but with a canvas of the given size and colour */
@@ -708,6 +758,8 @@ static result_t painting_redraw(painting_task_t    *pt,
       paintingdoc_draw_stroke(scr, a, b, 1, colour_rgb(0x00, 0x00, 0x00));
     else if (pt->tool == painting_TOOL_SELECT)
       paintingdoc_draw_rect(scr, a, b, 1, 0, colour_rgb(0x00, 0x00, 0x00));
+    else if (pt->tool == painting_TOOL_SELECT_ELLIPSE)
+      paintingdoc_draw_ellipse(scr, a, b, 1, 0, colour_rgb(0x00, 0x00, 0x00));
     else if (pt->tool == painting_TOOL_ELLIPSE ||
              pt->tool == painting_TOOL_ELLIPSE_FILL)
       paintingdoc_draw_ellipse(scr, a, b, size,
@@ -765,6 +817,7 @@ static result_t painting_mouse(painting_task_t    *pt,
   box_t    old;
   point_t  p;
   colour_t colour;
+  point_t  d;
   int      i;
 
   p = POINT(FLOOR_DIV(event->data.mouse.point.x - pt->page.x, pt->zoom),
@@ -788,9 +841,8 @@ static result_t painting_mouse(painting_task_t    *pt,
 
     /* a locked layer takes no paint: only the tools that select or pick act
      * on it */
-    if (painting_locked(pt) &&
-        pt->tool != painting_TOOL_PICK && pt->tool != painting_TOOL_WAND &&
-        pt->tool != painting_TOOL_SELECT && pt->tool != painting_TOOL_LASSO)
+    if (painting_locked(pt) && pt->tool != painting_TOOL_PICK &&
+        pt->tool != painting_TOOL_WAND && !painting_is_selector(pt))
       return result_OK;
 
     pt->held   = (event->data.mouse.button & wuss_BUTTON_SELECT) ?
@@ -825,7 +877,16 @@ static result_t painting_mouse(painting_task_t    *pt,
       return result_OK;
 
     case painting_TOOL_MOVE:
-      /* a drag anywhere moves the selection, as long as there is one */
+      /* a drag anywhere moves the selection, as long as there is one. a
+       * SELECT drag carries on the lift that earlier drags or nudges left,
+       * so it can bring back pixels dragged off the canvas; an ADJUST drag
+       * commits that and copies afresh */
+      if (pt->held == wuss_BUTTON_SELECT &&
+          paintingdoc_lifted(pt->doc, &d))
+      {
+        pt->anchor = POINT(p.x - d.x, p.y - d.y);
+        return result_OK;
+      }
       if (paintingdoc_lift(pt->doc) != result_OK)
         pt->held = 0;
       return result_OK;
@@ -937,8 +998,10 @@ static result_t painting_mouse(painting_task_t    *pt,
     }
     else if (pt->tool == painting_TOOL_MOVE)
     {
+      /* moved pixels stay lifted until committed; a copy lands now */
       dirty = painting_place(pt, p);
-      paintingdoc_drop(pt->doc);
+      if (pt->held == wuss_BUTTON_ADJUST)
+        paintingdoc_drop(pt->doc);
     }
     else if (painting_is_path(pt))
     {
@@ -1168,6 +1231,23 @@ static result_t painting_set_zoom(painting_task_t *pt, int zoom)
   return painting_fit(pt);
 }
 
+/* toggle a Channels menu row: whether drawing may change that channel */
+static void painting_toggle_channel(painting_task_t *pt, int row)
+{
+  uint32_t mask;
+  int      i;
+
+  pt->channels ^= 1u << row;
+  wuss_menu_tick_item_live(pt->base.menu_handle, &pt->chan_menu, row,
+                           (pt->channels >> row) & 1);
+
+  mask = 0;
+  for (i = 0; i < PAINTING_CHAN__COUNT; i++)
+    if (pt->channels & (1u << i))
+      mask |= painting_chan_bits[i];
+  paintingdoc_set_channels(pt->doc, mask);
+}
+
 /* Toggle the View menu's Tiled row. Tiling changes the stage, so as for a
  * zoom a stroke in progress is abandoned. */
 static result_t painting_toggle_tiled(painting_task_t *pt)
@@ -1305,12 +1385,14 @@ static result_t painting_nudge(painting_task_t *pt, int code, int mods)
 
 /* B, H, E, L, R, X, C, D, N, M, F, G, P, S, O, W and I pick the matching
  * tool, [ and ] step the size down and up, + and - zoom, 1 returns to
- * actual size, Space held lets a drag pan, Escape drops the selection and
- * the arrow keys nudge it. Anything else is passed back unclaimed */
+ * actual size, Space held lets a drag pan, Return commits moved pixels,
+ * Escape puts them back or else drops the selection and the arrow keys
+ * nudge it. Anything else is passed back unclaimed */
 static result_t painting_key(painting_task_t *pt, int code, int mods)
 {
   painting_tool_t tool;
   box_t           box;
+  point_t         d;
 
   switch (code)
   {
@@ -1329,6 +1411,7 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case 'g': case 'G': tool = painting_TOOL_GRADIENT;     break;
   case 'p': case 'P': tool = painting_TOOL_SPRAY;        break;
   case 's': case 'S': tool = painting_TOOL_SELECT;       break;
+  case 'q': case 'Q': tool = painting_TOOL_SELECT_ELLIPSE; break;
   case 'o': case 'O': tool = painting_TOOL_LASSO;        break;
   case 'w': case 'W': tool = painting_TOOL_WAND;         break;
   case 'i': case 'I': tool = painting_TOOL_PICK;         break;
@@ -1339,7 +1422,21 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case '-':           return painting_zoom(pt, -1);
   case '1':           return painting_zoom(pt, 0);
   case ' ':           pt->space = 1;                     return result_OK;
+  case wuss_KEY_RETURN:
+    paintingdoc_commit(pt->doc);
+    return result_OK;
   case wuss_KEY_ESCAPE:
+    if (pt->held)
+      return result_OK;
+    /* lifted pixels go back where they were lifted from, still selected */
+    if (paintingdoc_lifted(pt->doc, &d) == 1)
+    {
+      box = paintingdoc_place(pt->doc, 0, 0, &pt->bg);
+      paintingdoc_commit(pt->doc);
+      painting_invalidate_box(pt, &box);
+      painting_title(pt);
+      return result_OK;
+    }
     box = paintingdoc_selection_bounds(pt->doc);
     paintingdoc_select_none(pt->doc);
     painting_invalidate_box(pt, &box);
@@ -1593,8 +1690,8 @@ static result_t painting_handle(wuss_window_t      *window,
         rc = painting_changed(pt, paintingdoc_bitmap(pt->doc)->size, &dirty);
       return rc;
     }
-    if (window == pt->toolbox || window == pt->sizebar)
-      return result_OK; /* between the buttons */
+    if (window != pt->base.window)
+      return result_OK; /* between the bars' buttons, or on the tone editor */
     if (painting_pan(pt, event))
       return result_OK;
     return painting_mouse(pt, event);
@@ -1610,6 +1707,9 @@ static result_t painting_handle(wuss_window_t      *window,
         rc = painting_changed(pt, paintingdoc_bitmap(pt->doc)->size, &dirty);
       return rc;
     }
+    if (pt->tone_editor != NULL &&
+        window == wuss_dialogue_window(toneedit_dialogue(pt->tone_editor)))
+      return toneedit_icon(pt->tone_editor, event);
     return painting_toolbar_icon(pt, event);
 
   case wuss_EVENT_RELAYOUT:
@@ -1640,7 +1740,23 @@ static result_t painting_handle(wuss_window_t      *window,
     pt->space = 0; /* its release goes to the new focus */
     return result_OK;
 
+  case wuss_EVENT_MENU_CLOSED:
+  {
+    result_t rc;
+
+    if (pt->sizebar_set != NULL)
+      (void) wuss_stringset_handle_event(pt->sizebar_set, event, &rc);
+    return result_OK;
+  }
+
   case wuss_EVENT_MENU_SELECT:
+  {
+    result_t rc;
+
+    if (pt->sizebar_set != NULL &&
+        wuss_stringset_handle_event(pt->sizebar_set, event, &rc))
+      return rc;
+  }
     if (event->data.menu_select.menu == &pt->edit_menu)
     {
       if (event->data.menu_select.index == PAINTING_EDIT_UNDO ||
@@ -1652,6 +1768,11 @@ static result_t painting_handle(wuss_window_t      *window,
     }
     if (event->data.menu_select.menu == &pt->sel_menu)
       return painting_selection_op(pt, event->data.menu_select.index);
+    if (event->data.menu_select.menu == &pt->chan_menu)
+    {
+      painting_toggle_channel(pt, event->data.menu_select.index);
+      return result_OK;
+    }
     if (event->data.menu_select.menu == &pt->xform_menu)
       return painting_transform(pt, event->data.menu_select.index);
     if (event->data.menu_select.menu == &pt->pal_menu)
@@ -1659,6 +1780,21 @@ static result_t painting_handle(wuss_window_t      *window,
       result_t rc;
 
       rc = painting_palette_op(pt, event->data.menu_select.index);
+      painting_palette_shade(pt);
+      return rc;
+    }
+    if (palette_groups_find(&pt->pals, event->data.menu_select.menu) >= 0)
+    {
+      result_t    rc;
+      int         group;
+      const char *path;
+
+      group = palette_groups_find(&pt->pals, event->data.menu_select.menu);
+      path  = pathf("%s/resources/wuss-tasks/palettes/%s.hex",
+                    wuss_get_resources(pt->base.wuss),
+                    pt->pals.names[pt->pals.groups[group].start +
+                                   event->data.menu_select.index]);
+      rc    = painting_palette_load(pt, path);
       painting_palette_shade(pt);
       return rc;
     }
@@ -1731,9 +1867,15 @@ static result_t painting_handle(wuss_window_t      *window,
     if (window != pt->base.window)
       return result_OK;
     return task_close_adjust(pt->base.wuss, pt->base.delegate, window,
-                             pt->path, event);
+                             pt->base.path, event);
 
   case wuss_EVENT_CLOSE:
+    if (pt->tone_editor != NULL &&
+        window == wuss_dialogue_window(toneedit_dialogue(pt->tone_editor)))
+    {
+      wuss_dialogue_handle_close(toneedit_dialogue(pt->tone_editor), window);
+      return result_OK;
+    }
     /* the toolbars and pane belong to the canvas, so they close with it */
     pt->base.window = NULL;
     pt->toolbox     = NULL;
@@ -1743,10 +1885,20 @@ static result_t painting_handle(wuss_window_t      *window,
     /* the picker is on a task of its own, so would outlive the canvas */
     wuss_colourpicker_destroy(pt->picker);
     pt->picker      = NULL;
+    wuss_colourramp_destroy(pt->ramp_editor);
+    pt->ramp_editor = NULL;
+    wuss_stringset_destroy(pt->sizebar_set);
+    pt->sizebar_set = NULL;
+    toneedit_destroy(pt->tone_editor);
+    pt->tone_editor = NULL;
     return result_OK;
 
   case wuss_EVENT_QUIT:
     wuss_colourpicker_destroy(pt->picker);
+    wuss_colourramp_destroy(pt->ramp_editor);
+    wuss_stringset_destroy(pt->sizebar_set);
+    toneedit_destroy(pt->tone_editor);
+    tonemap_destroy(pt->tone);
     wuss_scaleview_destroy(pt->scaleview);
     paintingnew_destroy(pt->resize);
     wuss_saveas_destroy(pt->pal_saveas);

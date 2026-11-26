@@ -39,21 +39,21 @@ void wuss__furniture_hold(wuss_window_t          *win,
 }
 
 /* Repaint both sausages, so a sausage drag starting or ending shows or clears
- * its active colour even when the scroll offset never moved. */
+ * its active colour even when the scroll offset never moved. Each is grown by
+ * the well's outline, which a toolsprites sausage draws over. */
 static void invalidate_sausages(wuss_window_t *win)
 {
   box_t sausage;
+  int   horizontal;
 
-  if (win->flags & wuss_WINDOW_VSCROLL)
+  for (horizontal = 0; horizontal < 2; horizontal++)
   {
-    wuss__vscroll_sausage_box(win, &sausage);
-    wuss__invalidate_clipped(win, &sausage);
-  }
-
-  if (win->flags & wuss_WINDOW_HSCROLL)
-  {
-    wuss__hscroll_sausage_box(win, &sausage);
-    wuss__invalidate_clipped(win, &sausage);
+    if (win->flags & (horizontal ? wuss_WINDOW_HSCROLL : wuss_WINDOW_VSCROLL))
+    {
+      wuss__scroll_sausage_box(win, horizontal, &sausage);
+      box_grow(&sausage, WUSS_DIVIDER_PX);
+      wuss__invalidate_clipped(win, &sausage);
+    }
   }
 }
 

@@ -81,7 +81,7 @@ LAYER 7 - APPS & POLISH (needs most of the above)
 - Orbing: bump textures, arrays of spheres, saved presets
 - 8x8 icon libraries - share the greeble code with other parts of wuss
 - magic: joining up tasks like unix pipes so we can CHQ-with-dither
-- Zoomboxing / App bouncing to hint to user when apps start
+- App bouncing to hint to user when apps start (zoomboxing done)
 - Double click an already-started app - what do we do? pop to front?
 
 

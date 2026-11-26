@@ -41,7 +41,7 @@ static result_t snapshot_render(wuss_window_t    *window,
   if (pixels == NULL)
     return result_OOM;
 
-  rc = bitmap_init(bm, size, pixelfmt_bgrx8888, size.w * 4, NULL, pixels);
+  rc = bitmap_init(NULL, bm, size, pixelfmt_bgrx8888, size.w * 4, NULL, pixels);
   if (rc != result_OK)
     return rc;
 
@@ -81,7 +81,7 @@ result_t snapshot_save_png(wuss_window_t    *window,
   rc = snapshot_render(window, handle, task_data, &bm);
   if (rc == result_OK)
   {
-    rc = bitmap_save_png(&bm, filename);
+    rc = bitmap_save_png(NULL, &bm, filename);
     if (rc != result_OK)
       logf_warning("snapshot: saving \"%s\" failed (rc=0x%X)", filename, rc);
     else
@@ -105,7 +105,7 @@ result_t snapshot_bitmap(wuss_window_t    *window,
 
   rc = snapshot_render(window, handle, task_data, &bm);
   if (rc == result_OK)
-    rc = bitmap_convert(&bm, pixelfmt_rgba8888, out);
+    rc = bitmap_convert(NULL, &bm, pixelfmt_rgba8888, out);
 
   free(bm.base);
   return rc;

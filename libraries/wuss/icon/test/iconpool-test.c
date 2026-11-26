@@ -37,7 +37,7 @@ static int iconpool_test_grey(const bitmap_t *bm, int x, int y)
   bitmap_t raw;
   int      grey;
 
-  if (bitmap_clone(bm, &raw) != result_OK)
+  if (bitmap_clone(NULL, bm, &raw) != result_OK)
     return -1;
 
   grey = ((unsigned char *) raw.base)[y * raw.rowbytes + x * 4];
@@ -231,7 +231,7 @@ result_t wuss_iconpool_test(const char *resources)
       if (fmt32 != pixelfmt_bgra8888 && fmt32 != pixelfmt_bgrx8888)
         goto Failure;
 
-      rc = bitmap_init(&p4bm, SIZE2D(200, 200), pixelfmt_p4, 100, NULL,
+      rc = bitmap_init(NULL, &p4bm, SIZE2D(200, 200), pixelfmt_p4, 100, NULL,
                        p4pixels);
       if (rc != result_OK)
         goto Failure;
@@ -538,14 +538,14 @@ result_t wuss_iconpool_test(const char *resources)
     rle_blob = malloc(sizeof(rgba_px));
     if (rle_blob == NULL) goto Failure;
     memcpy(rle_blob, rgba_px, sizeof(rgba_px));
-    rc = bitmap_init(&rle_bm, SIZE2D(10, 10), pixelfmt_rgba8888,
+    rc = bitmap_init(NULL, &rle_bm, SIZE2D(10, 10), pixelfmt_rgba8888,
                      10 * (int) sizeof(rgba_px[0]), NULL, rle_blob);
     if (rc != result_OK) { free(rle_blob); goto Failure; }
-    rc = bitmap_compress(&rle_bm);
+    rc = bitmap_compress(NULL, &rle_bm);
     if (rc != result_OK) { free(rle_blob); goto Failure; }
 
     /* a plain opaque blue bitmap in the screen's own format draws fine */
-    rc = bitmap_init(&plain_bm, SIZE2D(10, 10), pixelfmt_bgrx8888,
+    rc = bitmap_init(NULL, &plain_bm, SIZE2D(10, 10), pixelfmt_bgrx8888,
                      10 * (int) sizeof(bgrx_px[0]), NULL, bgrx_px);
     if (rc != result_OK) { free(rle_bm.base); goto Failure; }
     bitmap_clear(&plain_bm, colour_rgb(0, 0, 255));

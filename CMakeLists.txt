@@ -12,7 +12,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build, options are: Debug Release RelWithDebInfo MinSizeRel." FORCE)
 endif()
 
-project(Wuss VERSION 0.26.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
+project(Wuss VERSION 0.27.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
 
 # The values set in the toolchain file aren't available until this point.
 if(TARGET_RISCOS)
@@ -57,7 +57,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(dptlib
                      GIT_REPOSITORY https://github.com/dpt/DPTLib.git
-                     GIT_TAG 0.10.0)
+                     GIT_TAG 0.11.0)
 FetchContent_MakeAvailable(dptlib)
 
 # The demo and the tests load bitmap fonts from resources/bmfonts, which are
@@ -89,7 +89,7 @@ endif()
 add_library(WussLib)
 
 set_target_properties(WussLib PROPERTIES
-    VERSION 0.26.0
+    VERSION 0.27.0
     DESCRIPTION "Wuss window manager library"
     C_STANDARD 99
     PREFIX ""  # remove 'lib' prefix
@@ -106,6 +106,9 @@ set(PUBLIC_HEADERS
     include/wuss/window.h
     include/wuss/wuss.h)
 
+if(WUSS_FURNITURE)
+    list(APPEND PUBLIC_HEADERS include/wuss/toolsprites.h)
+endif()
 if(WUSS_ICONBAR)
     list(APPEND PUBLIC_HEADERS include/wuss/iconbar.h)
 endif()
@@ -136,6 +139,7 @@ if(WUSS_COMPONENTS)
     list(APPEND PUBLIC_HEADERS include/wuss/component/scaleview.h)
     list(APPEND PUBLIC_HEADERS include/wuss/component/error.h)
     list(APPEND PUBLIC_HEADERS include/wuss/component/colourpicker.h)
+    list(APPEND PUBLIC_HEADERS include/wuss/component/colourramp.h)
     list(APPEND PUBLIC_HEADERS include/wuss/gadget/colourset.h)
 endif()
 
@@ -157,11 +161,13 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/get-focus.c
     libraries/wuss/core/get-palette.c
     libraries/wuss/core/get-pointer.c
+    libraries/wuss/core/get-pointer-shape.c
     libraries/wuss/core/get-resources.c
     libraries/wuss/core/get-screen-size.c
     libraries/wuss/core/hourglass.c
     libraries/wuss/core/idle.c
     libraries/wuss/core/impl.h
+    libraries/wuss/core/oom.c
     libraries/wuss/core/pointer-bounds.c
     libraries/wuss/core/alloc.h
     libraries/wuss/core/dispatch.h
@@ -196,6 +202,7 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/set-time.c
     libraries/wuss/core/relayout.c
     libraries/wuss/core/result-string.c
+    libraries/wuss/core/zoombox.c
     libraries/wuss/font/font.h
     libraries/wuss/font/registry.c
     libraries/wuss/font/text.c
@@ -253,9 +260,11 @@ set(WUSS_FURNITURE_SOURCES
     libraries/wuss/furniture/resize-box.c
     libraries/wuss/furniture/scroll-action.c
     libraries/wuss/furniture/scroll-box.c
+    libraries/wuss/furniture/set-toolsprites.c
     libraries/wuss/furniture/titlebar-box.c
     libraries/wuss/furniture/toggle-action.c
     libraries/wuss/furniture/toggle-box.c
+    libraries/wuss/furniture/toolsprites.c
     libraries/wuss/furniture.h)
 
 set(WUSS_ICONBAR_SOURCES
@@ -332,6 +341,7 @@ set(WUSS_COMPONENT_SOURCES
     libraries/wuss/component/scaleview.c
     libraries/wuss/component/error.c
     libraries/wuss/component/colourpicker.c
+    libraries/wuss/component/colourramp.c
     libraries/wuss/gadget/colourset.c) # a gadget, but built on colourmenu
 
 set(WUSS_SOURCES ${WUSS_CORE_SOURCES})
@@ -434,6 +444,7 @@ if(BUILD_TESTS)
         libraries/wuss/component/test/scaleview-test.c
         libraries/wuss/component/test/error-test.c
         libraries/wuss/component/test/colourpicker-test.c
+        libraries/wuss/component/test/colourramp-test.c
         libraries/wuss/core/test/pointer-test.c
         libraries/wuss/core/test/pointer-bounds-test.c
         libraries/wuss/core/test/hourglass-test.c
@@ -454,6 +465,7 @@ if(BUILD_TESTS)
         libraries/wuss/core/test/toolbar-test.c
         libraries/wuss/core/test/pane-test.c
         libraries/wuss/furniture/test/furniture-test.c
+        libraries/wuss/furniture/test/toolsprites-test.c
         apps/wuss/tasks/painting/painting-doc.c
         apps/wuss/tasks/painting/painting-doc.h
         apps/wuss/tasks/texturing/texturing-gen.c
@@ -526,6 +538,10 @@ if(BUILD_APPS)
         apps/wuss/tasks/icons/icons.c
         apps/wuss/tasks/viewing/viewing.c
         apps/wuss/tasks/keys/keys.c
+        apps/wuss/tasks/lettering/lettering-new.c
+        apps/wuss/tasks/lettering/lettering-new.h
+        apps/wuss/tasks/lettering/lettering.c
+        apps/wuss/tasks/lettering/lettering.h
         apps/wuss/tasks/oscillating/oscillating.c
         apps/wuss/tasks/minesweeping/minesweeping.c
         apps/wuss/tasks/painting/painting-doc.c
@@ -563,8 +579,12 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/effectstack.h
         apps/wuss/tasks/common/effectstack-edit.c
         apps/wuss/tasks/common/effectstack-edit.h
+        apps/wuss/tasks/common/histview.c
+        apps/wuss/tasks/common/histview.h
         apps/wuss/tasks/common/taskapp.c
         apps/wuss/tasks/common/taskapp.h
+        apps/wuss/tasks/common/toneedit.c
+        apps/wuss/tasks/common/toneedit.h
         apps/wuss/tasks/common/zxtask.c)
 
     if(TARGET_RISCOS)
@@ -709,6 +729,17 @@ if(BUILD_APPS)
         target_link_libraries(TheGreatEscape PUBLIC Threads::Threads)
         target_link_libraries(wuss TheGreatEscape)
         target_compile_definitions(wuss PRIVATE WUSS_GREATESCAPE)
+
+        # Count the ports' blocks too. Safe: each port frees only the blocks
+        # it allocates. INTERFACE DPTLib puts DPTLib, which holds the counting
+        # allocator, after the port on the link line.
+        if(DPTLIB_ALLOC_COUNT)
+            foreach(port ZXSpectrum chasehq TheGreatEscape)
+                target_compile_options(${port} PRIVATE
+                    "SHELL:-include ${dptlib_SOURCE_DIR}/include/utils/alloc-redirect.h")
+                target_link_libraries(${port} INTERFACE DPTLib)
+            endforeach()
+        endif()
     endif()
 
     install(TARGETS wuss RUNTIME

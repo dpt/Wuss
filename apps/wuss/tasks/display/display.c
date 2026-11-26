@@ -519,9 +519,9 @@ static result_t display_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_MENU_CLOSED:
-    /* both sets must see it, and neither consumes it */
+    /* every set must see it, and none consumes it */
     (void) wuss_stringset_handle_event(dc->zoom, event, &rc);
-  (void) wuss_stringset_handle_event(dc->colours, event, &rc);
+    (void) wuss_stringset_handle_event(dc->colours, event, &rc);
     (void) wuss_stringset_handle_event(dc->resolution, event, &rc);
     return result_OK;
 

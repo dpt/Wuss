@@ -57,7 +57,7 @@ static result_t texturinggen_check(const char             *what,
   memset(&ctx, 0, sizeof(ctx));
   ctx.pixels = got;
 
-  rc = nodegraph_create(&graph);
+  rc = nodegraph_create(NULL, &graph);
   if (rc != result_OK)
     return rc;
 
@@ -98,7 +98,7 @@ static result_t texturinggen_flat(pixelfmt_rgba8888_t *got,
   memset(&ctx, 0, sizeof(ctx));
   ctx.pixels = got;
 
-  rc = nodegraph_create(&graph);
+  rc = nodegraph_create(NULL, &graph);
   if (rc != result_OK)
     return rc;
 
@@ -155,7 +155,7 @@ static result_t texturinggen_picture(pixelfmt_rgba8888_t *got,
   memset(&ctx, 0, sizeof(ctx));
   ctx.pixels = got;
 
-  rc = nodegraph_create(&graph);
+  rc = nodegraph_create(NULL, &graph);
   if (rc != result_OK)
     return rc;
 
@@ -203,8 +203,152 @@ exit:
   return rc;
 }
 
+/* A Maths node of Fills 200 and 100 gives each operation's value, and with
+ * B unlinked reads it as 128. */
+static result_t texturinggen_maths(void)
+{
+  static const int a_level[TEXTURING_NPARAMS] = { 200 };
+  static const int b_level[TEXTURING_NPARAMS] = { 100 };
+  static const int want[TEXTURING_NMATHS] =
+  {
+    300, 100, 78, 222, 100, 100, 200 /* add .. max */
+  };
+
+  result_t          rc;
+  texturing_ctx_t   ctx;
+  nodegraph_t      *graph;
+  nodegraph_node_t  a, b, m;
+  texturing_node_t *n;
+  int               op;
+
+  memset(&ctx, 0, sizeof(ctx));
+
+  rc = nodegraph_create(NULL, &graph);
+  if (rc != result_OK)
+    return rc;
+
+  rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_FILL, a_level, 0, 0,
+                          &a);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_FILL, b_level, 0, 0,
+                            &b);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_MATHS, NULL, 0, 0,
+                            &m);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, a, m, 0);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, b, m, 1);
+  if (rc != result_OK)
+    goto exit;
+
+  n = texturing_node(graph, m);
+  for (op = 0; op < TEXTURING_NMATHS; op++)
+  {
+    n->params[0] = op;
+    nodegraph_dirty(graph, m);
+    rc = nodegraph_evaluate(graph);
+    if (rc != result_OK)
+      goto exit;
+    if (n->out.values[0] != want[op] ||
+        n->out.values[TEXTURING_NPIXELS - 1] != want[op])
+    {
+      printf("texturinggen: Maths %d gave %d, not %d\n", op,
+             n->out.values[0], want[op]);
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+  }
+
+  n->params[0] = TEXTURING_MATHS_SUBTRACT;
+  rc = nodegraph_unlink(graph, m, 1);
+  if (rc == result_OK)
+    rc = nodegraph_evaluate(graph);
+  if (rc == result_OK && n->out.values[0] != 200 - 128)
+  {
+    printf("texturinggen: Maths unlinked B gave %d\n", n->out.values[0]);
+    rc = result_TEST_FAILED;
+  }
+
+exit:
+  nodegraph_destroy(graph);
+  return rc;
+}
+
 static const int fill_low[TEXTURING_NPARAMS]  = { 40 };
 static const int fill_high[TEXTURING_NPARAMS] = { 300 };
+
+/* A Ramp starts as Sky's palette, and a Fill of 300 colourised by it gives
+ * its last stop's colour, which follows the stops as they change. */
+static result_t texturinggen_ramp(pixelfmt_rgba8888_t *got)
+{
+  result_t          rc;
+  texturing_ctx_t   ctx;
+  nodegraph_t      *graph;
+  nodegraph_node_t  fill, ramp, col, out;
+  texturing_node_t *n;
+  colour_t          sky[256];
+  int               i;
+
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.pixels = got;
+
+  rc = nodegraph_create(NULL, &graph);
+  if (rc != result_OK)
+    return rc;
+
+  rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_FILL, fill_high, 0, 0,
+                          &fill);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_RAMP, NULL, 0, 0,
+                            &ramp);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_COLOURISE, NULL, 0,
+                            0, &col);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_OUTPUT, NULL, 0, 0,
+                            &out);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, fill, col, 0);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, ramp, col, TEXTURING_COLOURISE_SCHEME);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, col, out, 0);
+  if (rc == result_OK)
+    rc = nodegraph_evaluate(graph);
+  if (rc != result_OK)
+    goto exit;
+
+  n = texturing_node(graph, ramp);
+  texturing_palette(TEXTURING_SCHEME_SKY, sky);
+  for (i = 0; i < 256; i++)
+    if (n->out.palette[i].primary != sky[i].primary)
+    {
+      printf("texturinggen: new Ramp differs from Sky at %d\n", i);
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+  if (got[0] != sky[255].primary)
+  {
+    printf("texturinggen: Ramp colourised wrongly\n");
+    rc = result_TEST_FAILED;
+    goto exit;
+  }
+
+  n->nstops          = 2;
+  n->stops[1].colour = colour_rgb(0x00, 0x00, 0xFF);
+  nodegraph_dirty(graph, ramp);
+  rc = nodegraph_evaluate(graph);
+  if (rc == result_OK && got[0] != colour_rgb(0x00, 0x00, 0xFF).primary)
+  {
+    printf("texturinggen: changed Ramp did not reach the Output\n");
+    rc = result_TEST_FAILED;
+  }
+
+exit:
+  nodegraph_destroy(graph);
+  return rc;
+}
 
 result_t texturinggen_test(const char *resources)
 {
@@ -248,6 +392,10 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_flat(got, want, fill_high, 255); /* clamped */
   if (rc == result_OK)
     rc = texturinggen_picture(got, resources);
+  if (rc == result_OK)
+    rc = texturinggen_maths();
+  if (rc == result_OK)
+    rc = texturinggen_ramp(got);
 
 exit:
   free(want);

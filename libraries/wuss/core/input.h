@@ -22,6 +22,14 @@ void wuss__drag_end(wuss_t        *wuss,
 void wuss__drag_forget_window(wuss_t *wuss, wuss_window_t *window);
 void wuss__drag_draw(wuss_t *wuss);
 
+/* Zoombox (zoombox.c): wuss__zoombox_take starts a zoom from the armed box
+ * to "to" (screen space) and disarms; it does nothing when not armed. Called
+ * from window/create.c and iconbar/create.c. The tick and draw hooks are
+ * called from idle.c and redraw.c. */
+void wuss__zoombox_take(wuss_t *wuss, const box_t *to);
+void wuss__zoombox_tick(wuss_t *wuss);
+void wuss__zoombox_draw(wuss_t *wuss);
+
 /* Double-click detection (double-click.c): called for each MOUSE_DOWN with the
  * window it hit. Returns "button" with wuss_BUTTON_DOUBLE added when this press
  * completes a double-click, else unchanged; owns the wuss_t::last_down record. */

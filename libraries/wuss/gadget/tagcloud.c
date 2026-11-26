@@ -494,13 +494,12 @@ int wuss_tagcloud_handle_event(wuss_tagcloud_t    *tc,
 
   case wuss_EVENT_REDRAW:
     wuss = tc->window->task->wuss;
-    wuss__fill_colour(wuss, event->data.redraw.scr,
-                      event->data.redraw.content,
-                      wuss->palette[wuss->body.window],
-                      POINT(event->data.redraw.bounds->x0 -
-                            event->data.redraw.scroll.x,
-                            event->data.redraw.bounds->y0 -
-                            event->data.redraw.scroll.y));
+    wuss__fill_window_body(wuss, event->data.redraw.scr,
+                           event->data.redraw.content,
+                           POINT(event->data.redraw.bounds->x0 -
+                                 event->data.redraw.scroll.x,
+                                 event->data.redraw.bounds->y0 -
+                                 event->data.redraw.scroll.y));
     for (i = 0; i < tc->ntags; i++)
       tagcloud_draw_entry(tc, event, &tc->entries[i]);
     return 1;

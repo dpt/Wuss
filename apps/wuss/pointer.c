@@ -1,6 +1,7 @@
 /* wuss/pointer.c -- software pointer for the Wuss demo */
 
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -20,10 +21,25 @@
 
 /* ----------------------------------------------------------------------- */
 
+/* icon pool names, indexed by wuss_pointer_shape_t; each has one entry per
+ * size, e.g. "ptr_caret14" */
+static const char *const g_pointer_shapes[] =
+{
+  "arrow", "caret", "menu", "grab"
+};
+
+static const int g_pointer_sizes[POINTER_NSIZES] = { 11, 14, 17, 20, 23 };
+
+/* the menu pointer's hotspot is the left end of its arrow's shaft, this far
+ * down, per size */
+static const int g_pointer_menu_y[POINTER_NSIZES] = { 2, 2, 2, 3, 3 };
+
 static struct
 {
-  const bitmap_t *image;    /* the arrow, from the icon pool; hotspot at
-                             * its top-left; NULL if the pool lacks it */
+  wuss_t         *wuss;     /* asked for the shape each frame */
+  const bitmap_t *images[NELEMS(g_pointer_shapes)][POINTER_NSIZES];
+                            /* from the icon pool; an arrow if the pool
+                             * lacks one */
   const bitmap_t *hourglass; /* shown instead while busy; hotspot at its
                               * centre; NULL if the pool lacks it */
   bool           busy;      /* see pointer_set_busy */
@@ -41,34 +57,50 @@ g_pointer;
 
 void pointer_load(wuss_t *wuss)
 {
-  size2d_t most;
+  size2d_t        most;
+  int             s;
+  int             z;
+  char            name[16];
+  const bitmap_t *image;
 
-  g_pointer.image     = wuss_iconpool_bitmap(wuss,
-                          wuss_iconpool_lookup(wuss, "pointer"));
+  g_pointer.wuss      = wuss;
   g_pointer.hourglass = wuss_iconpool_bitmap(wuss,
                           wuss_iconpool_lookup(wuss, "hourglass"));
-  if (g_pointer.image == NULL)
-  {
-    logf_error("wuss: icon 'pointer' unavailable -- "
-               "software pointer unavailable");
-  }
-  else
-  {
-    if (g_pointer.hourglass == NULL)
-      logf_warning("wuss: icon 'hourglass' unavailable -- "
-                   "software pointer stays an arrow while busy");
+  most = g_pointer.hourglass ? g_pointer.hourglass->size : SIZE2D(0, 0);
 
-    /* under holds the bytes beneath either image at any depth: at most 4
-     * per pixel, which also covers a sub-byte format's extra partial byte */
-    most = g_pointer.image->size;
-    if (g_pointer.hourglass != NULL)
+  /* arrows first: every other shape falls back to one */
+  for (s = 0; s < (int) NELEMS(g_pointer_shapes); s++)
+  {
+    for (z = 0; z < POINTER_NSIZES; z++)
     {
-      most.w = MAX(most.w, g_pointer.hourglass->size.w);
-      most.h = MAX(most.h, g_pointer.hourglass->size.h);
+      snprintf(name, sizeof(name), "ptr_%s%d", g_pointer_shapes[s],
+               g_pointer_sizes[z]);
+      image = wuss_iconpool_bitmap(wuss, wuss_iconpool_lookup(wuss, name));
+      if (image == NULL)
+      {
+        if (s == 0)
+        {
+          logf_error("wuss: icon '%s' unavailable -- "
+                     "software pointer unavailable", name);
+          return;
+        }
+        logf_warning("wuss: icon '%s' unavailable -- arrow instead", name);
+        image = g_pointer.images[0][z];
+      }
+      g_pointer.images[s][z] = image;
+      most.w = MAX(most.w, image->size.w);
+      most.h = MAX(most.h, image->size.h);
     }
-    g_pointer.under  = malloc((size_t) most.w * 4 * most.h);
-    g_pointer.loaded = (g_pointer.under != NULL);
   }
+
+  if (g_pointer.hourglass == NULL)
+    logf_warning("wuss: icon 'hourglass' unavailable -- "
+                 "software pointer stays an arrow while busy");
+
+  /* under holds the bytes beneath any image at any depth: at most 4 per
+   * pixel, which also covers a sub-byte format's extra partial byte */
+  g_pointer.under  = malloc((size_t) most.w * 4 * most.h);
+  g_pointer.loaded = (g_pointer.under != NULL);
 }
 
 void pointer_free(void)
@@ -126,6 +158,41 @@ bool pointer_undraw(bitmap_t *bm, box_t *box)
   return true;
 }
 
+const bitmap_t *pointer_image(bool busy, point_t *hotspot)
+{
+  wuss_pointer_shape_t shape;
+  int                  z;
+  const bitmap_t      *image;
+
+  hotspot->x = 0;
+  hotspot->y = 0;
+  if (!g_pointer.loaded)
+    return NULL;
+
+  shape = wuss_get_pointer_shape(g_pointer.wuss);
+  if ((int) shape < 0 || (int) shape >= (int) NELEMS(g_pointer.images))
+    shape = 0;
+  /* the size is a stringset index from Configuring */
+  z = CLAMP(g_tasks.pointer_size, 0, POINTER_NSIZES - 1);
+  image = g_pointer.images[shape][z];
+  if (busy && g_pointer.hourglass != NULL)
+  {
+    image      = g_pointer.hourglass;
+    hotspot->x = image->size.w / 2;
+    hotspot->y = image->size.h / 2;
+  }
+  else if (shape == wuss_POINTER_SHAPE_MENU)
+  {
+    hotspot->y = g_pointer_menu_y[z];
+  }
+  else if (shape != wuss_POINTER_SHAPE_ARROW)
+  {
+    hotspot->x = image->size.w / 2;
+    hotspot->y = image->size.h / 2;
+  }
+  return image;
+}
+
 bool pointer_draw(bitmap_t *bm, box_t *box)
 {
   const bitmap_t *image;
@@ -137,14 +204,11 @@ bool pointer_draw(bitmap_t *bm, box_t *box)
   if (!g_tasks.pointer || !g_pointer.in_window)
     return false;
 
-  image = g_pointer.image;
-  at    = g_pointer.pos;
-  if (g_pointer.busy && g_pointer.hourglass != NULL)
-  {
-    image = g_pointer.hourglass;
-    at.x -= image->size.w / 2;
-    at.y -= image->size.h / 2;
-  }
+  image = pointer_image(g_pointer.busy, &at);
+  if (image == NULL)
+    return false;
+  at.x = g_pointer.pos.x - at.x;
+  at.y = g_pointer.pos.y - at.y;
 
   whole.x0  = at.x;
   whole.y0  = at.y;

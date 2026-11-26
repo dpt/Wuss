@@ -25,6 +25,10 @@
 #define PAINTING_ANTS_GRID  16
 #define PAINTING_ANTS_BOXES 8
 
+/* the ellipse selection's polygon vertices. ponytail: a fixed count, under
+ * a tenth of a pixel off round up to 1000 pixels across */
+#define PAINTING_ELLIPSE_POINTS 256
+
 /* rects and ellipses, outlined or filled */
 static int painting_is_shape(const painting_task_t *pt)
 {
@@ -39,13 +43,16 @@ static int painting_is_shape(const painting_task_t *pt)
 int painting_is_rubber_band(const painting_task_t *pt)
 {
   return pt->tool == painting_TOOL_LINE || painting_is_shape(pt) ||
-         pt->tool == painting_TOOL_GRADIENT || pt->tool == painting_TOOL_SELECT;
+         pt->tool == painting_TOOL_GRADIENT || pt->tool == painting_TOOL_SELECT ||
+         pt->tool == painting_TOOL_SELECT_ELLIPSE;
 }
 
-/* select and lasso make a selection rather than paint */
+/* the selects and lasso make a selection rather than paint */
 int painting_is_selector(const painting_task_t *pt)
 {
-  return pt->tool == painting_TOOL_SELECT || pt->tool == painting_TOOL_LASSO;
+  return pt->tool == painting_TOOL_SELECT ||
+         pt->tool == painting_TOOL_SELECT_ELLIPSE ||
+         pt->tool == painting_TOOL_LASSO;
 }
 
 /* the paths, outlined or filled */
@@ -195,7 +202,10 @@ int painting_lasso_add(painting_task_t *pt, point_t p)
 
   if (array_grow((void **) &pt->lasso, sizeof(*pt->lasso), pt->nlasso,
                  &pt->caplasso, 1, 256))
+  {
+    wuss_oom(pt->base.wuss);
     return 0;
+  }
 
   pt->lasso[pt->nlasso++] = p;
 
@@ -428,7 +438,10 @@ static box_t painting_path_copy(painting_task_t *pt,
 
   points = malloc(sizeof(*points) * (size_t) pt->nlasso);
   if (points == NULL)
+  {
+    wuss_oom(pt->base.wuss);
     return (box_t) BOX_INIT;
+  }
 
   for (i = 0; i < pt->nlasso; i++)
   {
@@ -502,14 +515,23 @@ void painting_select_commit(painting_task_t *pt, point_t p)
   box_t               old, now, drag;
   paintingdoc_selop_t op;
   box_t               box;
+  point_t             pts[PAINTING_ELLIPSE_POINTS];
+  int                 i;
+  double              a;
 
   old      = paintingdoc_selection_bounds(pt->doc);
   pt->last = p;
   op       = painting_selop(pt);
 
-  if (pt->tool == painting_TOOL_SELECT)
+  if (pt->tool == painting_TOOL_SELECT ||
+      pt->tool == painting_TOOL_SELECT_ELLIPSE)
   {
     drag = painting_band_box(pt);
+
+    box.x0 = MIN(pt->anchor.x, p.x);
+    box.y0 = MIN(pt->anchor.y, p.y);
+    box.x1 = MAX(pt->anchor.x, p.x) + 1;
+    box.y1 = MAX(pt->anchor.y, p.y) + 1;
 
     if (pt->anchor.x == p.x && pt->anchor.y == p.y)
     {
@@ -517,13 +539,22 @@ void painting_select_commit(painting_task_t *pt, point_t p)
       if (op == paintingdoc_SELOP_REPLACE)
         paintingdoc_select_none(pt->doc);
     }
+    else if (pt->tool == painting_TOOL_SELECT)
+    {
+      paintingdoc_select_rect(pt->doc, box, op);
+    }
     else
     {
-      box.x0 = MIN(pt->anchor.x, p.x);
-      box.y0 = MIN(pt->anchor.y, p.y);
-      box.x1 = MAX(pt->anchor.x, p.x) + 1;
-      box.y1 = MAX(pt->anchor.y, p.y) + 1;
-      paintingdoc_select_rect(pt->doc, box, op);
+      /* the ellipse through the outer pixels' centres, as a polygon */
+      for (i = 0; i < PAINTING_ELLIPSE_POINTS; i++)
+      {
+        a      = i * 8 * atan(1.0) / PAINTING_ELLIPSE_POINTS;
+        pts[i] = POINT((int) floor((box.x0 + box.x1 - 1) / 2.0 +
+                                   (box.x1 - 1 - box.x0) / 2.0 * cos(a) + 0.5),
+                       (int) floor((box.y0 + box.y1 - 1) / 2.0 +
+                                   (box.y1 - 1 - box.y0) / 2.0 * sin(a) + 0.5));
+      }
+      paintingdoc_select_poly(pt->doc, pts, PAINTING_ELLIPSE_POINTS, op);
     }
   }
   else
@@ -711,16 +742,63 @@ static box_t painting_band_copy(painting_task_t *pt,
 /* draw the finished rubber band into the canvas */
 box_t painting_band_commit(painting_task_t *pt)
 {
-  point_t a, b;
+  point_t                a, b;
+  colour_t               ramp[256];
+  int                    i;
+  colour_t               base[256];
+  const tonemap_table_t *tables[4];
+  int                    k;
+  colour_t               c;
 
   painting_band_ends(pt, &a, &b);
 
-  /* SELECT runs from fg to bg, ADJUST the other way. it fills the whole
+  /* SELECT runs from fg to bg, or along the ramp, ADJUST the other way. the
+   * tone map moves each channel's position along it. reflected, it runs
+   * there in the first half and back in the second. it fills the whole
    * selection, so has no copies */
   if (pt->tool == painting_TOOL_GRADIENT)
-    return pt->held == wuss_BUTTON_ADJUST ?
-           paintingdoc_gradient(pt->doc, a, b, pt->bg, pt->fg) :
-           paintingdoc_gradient(pt->doc, a, b, pt->fg, pt->bg);
+  {
+    if (pt->use_ramp)
+      colourspace_ramp(pt->ramp, pt->nramp, ramp, 256, pt->blend);
+    else
+      for (i = 0; i < 256; i++)
+        ramp[i] = colour_mix_rgba(pt->fg, pt->bg, i, 255);
+
+    if (pt->use_tone && pt->tone != NULL)
+    {
+      memcpy(base, ramp, sizeof(base));
+      tonemap_get_tables(pt->tone, &tables[0], &tables[1], &tables[2],
+                         &tables[3]);
+      for (i = 0; i < 256; i++)
+      {
+        ramp[i].primary = 0;
+        for (k = 0; k < 4; k++)
+          ramp[i].primary |= base[tables[k]->level[i]].primary &
+                             (0xffu << (8 * k));
+      }
+    }
+
+    /* reverse before reflecting, as a reflected ramp is symmetric */
+    if (pt->held == wuss_BUTTON_ADJUST)
+      for (i = 0; i < 128; i++)
+      {
+        c             = ramp[i];
+        ramp[i]       = ramp[255 - i];
+        ramp[255 - i] = c;
+      }
+
+    if (pt->reflect)
+    {
+      memcpy(base, ramp, sizeof(base));
+      for (i = 0; i < 128; i++)
+      {
+        ramp[i]       = base[i * 255 / 127];
+        ramp[255 - i] = ramp[i];
+      }
+    }
+
+    return paintingdoc_gradient(pt->doc, a, b, ramp, pt->gradient);
+  }
 
   if (pt->tool == painting_TOOL_LINE &&
       paintingdoc_checkpoint(pt->doc) != result_OK)

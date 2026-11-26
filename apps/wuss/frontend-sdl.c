@@ -91,8 +91,17 @@ struct wuss_frontend
   const char          *text_pos; /* next code point in text to hand out */
   wuss_key_modifiers_t text_mods;
   Uint64               next_frame; /* SDL_GetTicksNS() deadline for the next present */
-  SDL_Cursor          *wait_cursor; /* made on first use; see
-                                     * wuss_frontend_set_busy */
+  SDL_Cursor          *cursors[5]; /* by wuss_pointer_shape_t, then the
+                                    * busy one; each made on first use */
+  bool                 busy;       /* see wuss_frontend_set_busy */
+  wuss_pointer_shape_t shape;      /* see wuss_frontend_set_cursor */
+  SDL_Cursor          *art;        /* made from art_image, else NULL to use
+                                    * cursors[] */
+  const bitmap_t      *art_image;  /* the last wuss_frontend_set_cursor
+                                    * image, hotspot, zoom and density */
+  point_t              art_hotspot;
+  int                  art_scale;
+  float                art_density;
 };
 
 /* ----------------------------------------------------------------------- */
@@ -400,7 +409,7 @@ result_t wuss_frontend_open(int               width,
   *fmt = sdl_depth_to_fmt(depth);
 
   if (fe->conv.base != NULL)
-    bitmap_init(&fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
+    bitmap_init(NULL, &fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
                width * sizeof(pixelfmt_bgrx8888_t), NULL, fe->conv.base);
 
   *pixels   = fe->pixels;
@@ -485,7 +494,7 @@ result_t wuss_frontend_resize(wuss_frontend_t *fe,
 
   fe->conv.base = new_conv;
   if (new_conv != NULL)
-    bitmap_init(&fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
+    bitmap_init(NULL, &fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
                width * sizeof(pixelfmt_bgrx8888_t), NULL, new_conv);
 
   if (!fe->fullscreen)
@@ -751,7 +760,7 @@ void wuss_frontend_present(wuss_frontend_t *fe,
     if (x1 <= x0 || y1 <= y0)
       goto present;
 
-    rc = bitmap_init(&rows,
+    rc = bitmap_init(NULL, &rows,
                      SIZE2D(x1 - x0, y1 - y0),
                      bm->format,
                      bm->rowbytes,
@@ -771,7 +780,7 @@ void wuss_frontend_present(wuss_frontend_t *fe,
      * shows up in the next converted frame. `fe->conv`'s buffer is sized for
      * the full screen, so any dirty subset fits packed tightly; only its
      * size/rowbytes need to match this call's crop. */
-    bitmap_init(&out, rows.size, pixelfmt_bgrx8888,
+    bitmap_init(NULL, &out, rows.size, pixelfmt_bgrx8888,
                rows.size.w * sizeof(pixelfmt_bgrx8888_t), NULL, fe->conv.base);
 
     if (bitmap_convert_into(&rows, pixelfmt_bgrx8888, &out) == result_OK &&
@@ -853,7 +862,7 @@ bool wuss_frontend_set_crt(wuss_frontend_t *fe, bool on)
   if (on)
   {
     sdl_renderer_close(fe);
-    fe->crt = crt_create(fe->window, crt_FORMAT_BGRX8888);
+    fe->crt = crt_create(NULL, fe->window, crt_FORMAT_BGRX8888);
     if (fe->crt != NULL)
       return true;
 
@@ -881,13 +890,122 @@ bool wuss_frontend_hide_pointer(wuss_frontend_t *fe, bool hide)
   return hide;
 }
 
+/* Show the cursor for fe's busy state and shape */
+static void sdl_update_cursor(wuss_frontend_t *fe)
+{
+  static const SDL_SystemCursor ids[NELEMS(fe->cursors)] =
+  {
+    SDL_SYSTEM_CURSOR_DEFAULT, /* wuss_POINTER_SHAPE_ARROW */
+    SDL_SYSTEM_CURSOR_TEXT,    /* wuss_POINTER_SHAPE_CARET */
+    SDL_SYSTEM_CURSOR_DEFAULT, /* wuss_POINTER_SHAPE_MENU: none native */
+    SDL_SYSTEM_CURSOR_MOVE,    /* wuss_POINTER_SHAPE_GRAB: a closed hand on
+                                * macOS */
+    SDL_SYSTEM_CURSOR_WAIT     /* busy */
+  };
+  int i;
+
+  if (!fe->busy && fe->art != NULL)
+  {
+    (void) SDL_SetCursor(fe->art);
+    return;
+  }
+
+  i = fe->busy ? (int) NELEMS(fe->cursors) - 1 : (int) fe->shape;
+  if (fe->cursors[i] == NULL)
+    fe->cursors[i] = SDL_CreateSystemCursor(ids[i]);
+
+  (void) SDL_SetCursor(fe->cursors[i] != NULL ? fe->cursors[i]
+                                              : SDL_GetDefaultCursor());
+}
+
 void wuss_frontend_set_busy(wuss_frontend_t *fe, bool busy)
 {
-  if (busy && fe->wait_cursor == NULL)
-    fe->wait_cursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_WAIT);
+  fe->busy = busy;
+  sdl_update_cursor(fe);
+}
 
-  (void) SDL_SetCursor(busy && fe->wait_cursor != NULL ? fe->wait_cursor
-                                                       : SDL_GetDefaultCursor());
+/* Make a colour cursor from "image", magnified by the zoom. SDL sizes a
+ * cursor in window units, so on a high-density display the device-pixel
+ * image goes in as the alternate of one shrunk to window units. NULL on
+ * failure, e.g. a paletted image. */
+static SDL_Cursor *sdl_make_cursor(wuss_frontend_t *fe,
+                                   const bitmap_t  *image,
+                                   point_t          hotspot,
+                                   float            density)
+{
+  SDL_Cursor  *cursor;
+  bitmap_t     copy;
+  SDL_Surface *src;
+  SDL_Surface *full;
+  SDL_Surface *base;
+
+  cursor = NULL;
+  if (bitmap_clone(NULL, image, &copy) != result_OK)
+    return NULL;
+
+  src = NULL;
+  if (bitmap_convert_in_place(&copy, pixelfmt_bgra8888) == result_OK)
+    src = SDL_CreateSurfaceFrom(copy.size.w, copy.size.h,
+                                SDL_PIXELFORMAT_ARGB8888, copy.base,
+                                copy.rowbytes);
+  full = NULL;
+  if (src != NULL)
+    full = SDL_ScaleSurface(src, src->w * fe->scale, src->h * fe->scale,
+                            SDL_SCALEMODE_NEAREST);
+  if (full != NULL)
+  {
+    base = full;
+    if (density > 1.0f)
+    {
+      base = SDL_ScaleSurface(full, (int) SDL_ceilf(full->w / density),
+                              (int) SDL_ceilf(full->h / density),
+                              SDL_SCALEMODE_NEAREST);
+      if (base != NULL)
+        (void) SDL_AddSurfaceAlternateImage(base, full);
+    }
+    if (base != NULL)
+      cursor = SDL_CreateColorCursor(base,
+                                     (int) (hotspot.x * fe->scale / density),
+                                     (int) (hotspot.y * fe->scale / density));
+    if (base != full)
+      SDL_DestroySurface(base);
+    SDL_DestroySurface(full);
+  }
+
+  SDL_DestroySurface(src);
+  free(copy.base);
+  free(copy.palette);
+  return cursor;
+}
+
+void wuss_frontend_set_cursor(wuss_frontend_t     *fe,
+                              wuss_pointer_shape_t shape,
+                              const bitmap_t      *image,
+                              point_t              hotspot)
+{
+  float density;
+  bool  remake;
+
+  density = MAX(SDL_GetWindowPixelDensity(fe->window), 1.0f);
+  remake  = image != fe->art_image ||
+            hotspot.x != fe->art_hotspot.x ||
+            hotspot.y != fe->art_hotspot.y ||
+            fe->scale != fe->art_scale || density != fe->art_density;
+  if (!remake && shape == fe->shape)
+    return;
+
+  fe->shape = shape;
+  if (remake)
+  {
+    SDL_DestroyCursor(fe->art);
+    fe->art         = image ? sdl_make_cursor(fe, image, hotspot, density)
+                            : NULL;
+    fe->art_image   = image;
+    fe->art_hotspot = hotspot;
+    fe->art_scale   = fe->scale;
+    fe->art_density = density;
+  }
+  sdl_update_cursor(fe);
 }
 
 unsigned int wuss_frontend_ms(wuss_frontend_t *fe)
@@ -933,12 +1051,16 @@ void wuss_frontend_set_palette(wuss_frontend_t *fe,
 
 void wuss_frontend_close(wuss_frontend_t *fe)
 {
+  int i;
+
   if (fe == NULL)
     return;
 
   crt_destroy(fe->crt, fe->window);
   sdl_renderer_close(fe);
-  SDL_DestroyCursor(fe->wait_cursor);
+  for (i = 0; i < (int) NELEMS(fe->cursors); i++)
+    SDL_DestroyCursor(fe->cursors[i]);
+  SDL_DestroyCursor(fe->art);
   SDL_DestroyWindow(fe->window);
   SDL_Quit();
 

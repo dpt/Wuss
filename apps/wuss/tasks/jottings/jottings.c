@@ -25,6 +25,7 @@
 #include "wuss/window.h"
 
 #include "../apps.h"
+#include "../common/common.h"
 #include "../common/taskapp.h"
 
 /* Jottings: notes are Markdown, kept in the per-user "Notes" directory once
@@ -912,6 +913,10 @@ static result_t jotting_handle(wuss_window_t      *window,
     note->md.font = wuss_get_font(note->wuss);
     wuss_window_invalidate_visible(note->window);
     return result_OK;
+
+  case wuss_EVENT_CLOSE_ADJUST:
+    return task_close_adjust(note->wuss, note->delegate, window, note->path,
+                             event);
 
   case wuss_EVENT_MESSAGE_BOUNCED:
     if (event->data.message->action == wuss_MESSAGE_PINBOARD_PIN)

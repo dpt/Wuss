@@ -42,6 +42,9 @@ extern struct wuss_app_tasks
                          * current by tasks_set_crt */
   bool             pointer; /* software pointer on: requested by --pointer,
                              * then kept current by tasks_set_pointer */
+  int              pointer_size; /* which of the software pointer's
+                                  * POINTER_NSIZES sizes; set by the
+                                  * Configuring task */
   bool             grey; /* 8bpp screen holds a 256-grey ramp, not colours;
                           * set by app_set_mode(.., app_DEPTH_GREY256) */
   bool             debug_redraw_all;   /* set by the launcher's Debug picks */
@@ -75,8 +78,8 @@ result_t app_set_mode(size2d_t size, int depth);
 int app_get_depth(void);
 
 /* Turn the software pointer on or off, hiding or showing the OS pointer to
- * match. Returns whether it is now on: false if the "pointer" icon pool entry
- * failed to load or the frontend keeps its own pointer (RISC OS). */
+ * match. Returns whether it is now on: false if the pointers' icon pool
+ * entries failed to load or the frontend keeps its own pointer (RISC OS). */
 bool app_set_pointer(bool on);
 
 /* the menu-task event handler: dispatches every wuss_EVENT_MENU_SELECT and
@@ -101,6 +104,11 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers);
  * Wuss), offered before the focused window so no task can swallow them.
  * Returns non-zero if the key was used. */
 int tasks_system_key(int code, wuss_key_modifiers_t modifiers);
+
+/* Start shutting Wuss down, as RISC OS's Task Manager does: broadcast a
+ * wuss_MESSAGE_PRE_QUIT and quit once it bounces, unless a task objects. A
+ * task that objected starts it again with wuss_MESSAGE_SHUTDOWN. */
+result_t tasks_shutdown(void);
 
 /* Destroy every app whose Quit was picked, with all its instances. Call once
  * per frame, after wuss_idle. */

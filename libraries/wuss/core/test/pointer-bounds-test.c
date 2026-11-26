@@ -188,7 +188,7 @@ result_t wuss_pointer_bounds_test(const char *resources)
 
   wuss_window_set_scroll(window, POINT(0, 20));
   wuss__vscroll_well_box(window, &well);
-  wuss__vscroll_sausage_box(window, &sausage);
+  wuss__scroll_sausage_box(window, 0, &sausage);
   x = (sausage.x0 + sausage.x1) / 2;
   press(wuss, POINT(x, (sausage.y0 + sausage.y1) / 2));
   if (!wuss_get_pointer_bounds(wuss, &bounds))
@@ -215,9 +215,12 @@ result_t wuss_pointer_bounds_test(const char *resources)
   if (size.w != min.w || size.h != min.h)
     FAIL("resize minimum bound");
   /* the titlebar icons hold the width above the hscroll's own floor */
-  if (wuss__vscroll_well_px(window) != WUSS_MIN_WELL ||
-      wuss__hscroll_well_px(window) < WUSS_MIN_WELL)
-    FAIL("scroll wells at the resize minimum");
+  wuss__vscroll_well_box(window, &well);
+  if (well.y1 - well.y0 != WUSS_MIN_WELL)
+    FAIL("vscroll well at the resize minimum");
+  wuss__hscroll_well_box(window, &well);
+  if (well.x1 - well.x0 < WUSS_MIN_WELL)
+    FAIL("hscroll well at the resize minimum");
   size = content_size_at(wuss, window, POINT(bounds.x1 - 1, bounds.y1 - 1));
   if (size.w != 160 || size.h != 120)
     FAIL("resize maximum bound");

@@ -50,11 +50,12 @@ static void redraw_window(wuss_t        *wuss,
                           const box_t   *full,
                           result_t      *rc)
 {
-  box_t clipped;
-  box_t visible_clipped;
-  box_t content;
-  box_t pieces[WUSS_MAX_INVALIDATE_PIECES];
-  int   npieces, i;
+  box_t           clipped;
+  box_t           visible_clipped;
+  box_t           content;
+  box_t           pieces[WUSS_MAX_INVALIDATE_PIECES];
+  int             npieces, i;
+  wuss_backdrop_t bg;
 
   if (win->flags & wuss_WINDOW_HIDDEN)
     return; /* not drawn while hidden */
@@ -91,11 +92,20 @@ static void redraw_window(wuss_t        *wuss,
      * content rather than crawling as the window scrolls; the backdrop
      * window shows the desktop backdrop, phased to the screen */
     if (win->flags & wuss_WINDOW_BACKDROP)
+    {
       wuss__fill_backdrop(wuss, &wuss->backdrop, &content, 0, 0);
+    }
     else
-      wuss__fill_backdrop(wuss, &win->bg, &content,
+    {
+      /* a plain window-colour background takes the window tile, if any */
+      bg = win->bg;
+      if (bg.fill.colour == wuss->body.window &&
+          bg.fill.pattern == screen_PATTERN_SOLID && bg.fill.tile == NULL)
+        bg.fill.tile = wuss->body.window_tile;
+      wuss__fill_backdrop(wuss, &bg, &content,
                           content.x0 - win->scroll.x,
                           content.y0 - win->scroll.y);
+    }
 
     /* NO_REDRAW: the backdrop fill above plus the icons below are the
      * window's whole appearance, so skip the client redraw entirely */
@@ -186,6 +196,7 @@ result_t wuss_redraw(wuss_t *wuss)
 
   wuss->scr->clip = full;
   wuss__drag_draw(wuss); /* painted last, over every window */
+  wuss__zoombox_draw(wuss);
 
   /* redraw_window narrows wuss->scr->clip to whatever it last painted;
    * reset it so anything drawing after this redraw (not least
@@ -218,6 +229,7 @@ result_t wuss_redraw_dirty(wuss_t *wuss)
      * it back to the whole dirty rect or the ants are cut to that window */
     wuss->scr->clip = wuss->dirty.box[i];
     wuss__drag_draw(wuss);
+    wuss__zoombox_draw(wuss);
   }
 
   box_reset(&wuss->scr->clip); /* see wuss_redraw's comment on the same call */

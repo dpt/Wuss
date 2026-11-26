@@ -302,46 +302,9 @@ static result_t fern_idle(fern_task_t *task)
   return result_OK;
 }
 
-/* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN; only the colour
- * pair's retargets the shared colourmenu. */
-static result_t fern_pre_submenu_open(fern_task_t        *task,
-                                      const wuss_event_t *event)
-{
-  result_t rc;
-  int      index;
-
-  if (wuss_colourlist_pre_open(&task->colours, task->base.wuss, event, &rc))
-    return rc;
-
-  index = event->data.pre_submenu_open.index;
-
-  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle, index,
-                                    task->menu_items[index].submenu);
-}
-
-/* resize the window if config.size has moved off old_size, then redraw */
 static result_t fern_resize(fern_task_t *task, int old_size)
 {
-  result_t rc;
-  int      size;
-
-  if (task->base.window == NULL)
-    return result_OK; /* fern window closed while the dialogue lingers */
-
-  size = task->config.size;
-  if (size != old_size)
-  {
-    rc = wuss_window_resize(task->base.window, SIZE2D(size, size));
-    if (rc != result_OK)
-      return rc;
-    rc = wuss_window_set_doc(task->base.window, SIZE2D(size, size));
-    if (rc != result_OK)
-      return rc;
-  }
-
-  wuss_window_invalidate_visible(task->base.window);
-
-  return result_OK;
+  return task_resize_square(task->base.window, old_size, task->config.size);
 }
 
 static result_t fern_menu_select(fern_task_t        *task,
@@ -420,7 +383,7 @@ static result_t fern_handle(wuss_window_t      *window,
     return confdlg_event(&task->conf, window, event);
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    return fern_pre_submenu_open(task, event);
+    return task_pre_submenu_open(&task->colours, task->base.wuss, event);
 
   case wuss_EVENT_MENU_SELECT:
     return fern_menu_select(task, event);

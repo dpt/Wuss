@@ -32,6 +32,7 @@ extern testfn_t gridview_bench_test,
                 wuss_scroll_test,
                 wuss_toggle_test,
                 wuss_furniture_test,
+                wuss_toolsprites_test,
                 wuss_iconpool_test,
                 wuss_icon_test,
                 wuss_icon_draw_test,
@@ -48,6 +49,7 @@ extern testfn_t gridview_bench_test,
                 scaleview_test,
                 error_test,
                 colourpicker_test,
+                colourramp_test,
                 wuss_test;
 
 #endif /* WUSS_TEST_ALL_TESTS_H */

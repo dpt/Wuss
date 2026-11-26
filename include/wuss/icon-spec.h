@@ -68,6 +68,26 @@ typedef struct wuss_slider_row
 wuss_slider_row_t;
 
 /**
+ * Width of a value label wide enough for every value of a slider row.
+ *
+ * Formats \p min and \p max with \p fmt, swaps each digit for the font's
+ * widest digit and measures the wider result, plus the label's text padding.
+ * In a proportional font a middle value can be wider than either end ("88"
+ * against "100"), so measuring the ends alone is not enough.
+ *
+ * \param[in] wuss Window manager, for the system font.
+ * \param[in] fmt  printf-style format with one "%d" conversion; NULL means
+ *                 "%d".
+ * \param[in] min  Value at one end of the slider.
+ * \param[in] max  Value at the other end.
+ * \return Width in pixels for the value label's bbox.
+ */
+int wuss_slider_row_value_width(const wuss_t *wuss,
+                                const char   *fmt,
+                                int           min,
+                                int           max);
+
+/**
  * Fill \p slider_spec and \p value_spec as a wuss_ICON_TYPE_SLIDER and its
  * paired wuss_ICON_TYPE_LABEL value echo, ready for \ref
  * wuss_icon_create_array alongside the row's own text label (built

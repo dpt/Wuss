@@ -355,63 +355,43 @@ static void icons_add_pattern(icons_layout_t *lay)
  * a PLAIN-bordered one: a 1px fg outline, as a writable draws. */
 static void icons_add_borders(icons_layout_t *lay)
 {
-  wuss_icon_spec_t *s;
+  static const struct
+  {
+    int                y;
+    int                h;
+    const char        *text;
+    wuss_icon_border_t border;
+  }
+  rows[] =
+  {
+    {  20, 22, "Groove",  wuss_ICON_BORDER_GROOVE  },
+    {  46, 22, "Ridge",   wuss_ICON_BORDER_RIDGE   },
+    {  72, 34, "Action",  wuss_ICON_BORDER_ACTION  },
+    { 110, 30, "Divider", wuss_ICON_BORDER_DIVIDER },
+    { 144, 22, "Plain",   wuss_ICON_BORDER_PLAIN   }
+  };
+
   int               top;
+  size_t            i;
+  wuss_icon_spec_t *s;
 
   top = lay->y;
   wuss_icon_spec_frame(&lay->specs[lay->n++],
                        (box_t) BOX_POS_SIZE(ICONS_MARGIN, top, 200, 176),
                        "Borders");
 
-  s         = &lay->specs[lay->n];
-  s->bbox   = (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + 20, 180, 22);
-  s->type   = wuss_ICON_TYPE_LABEL;
-  s->text   = "Groove";
-  s->fg     = lay->black;
-  s->bg     = lay->window;
-  s->u.label.border = wuss_ICON_BORDER_GROOVE;
-  s->flags  = wuss_ICON_FLAGS_JUSTIFY_CENTRE;
-  lay->n++;
-
-  s         = &lay->specs[lay->n];
-  s->bbox   = (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + 46, 180, 22);
-  s->type   = wuss_ICON_TYPE_LABEL;
-  s->text   = "Ridge";
-  s->fg     = lay->black;
-  s->bg     = lay->window;
-  s->u.label.border = wuss_ICON_BORDER_RIDGE;
-  s->flags  = wuss_ICON_FLAGS_JUSTIFY_CENTRE;
-  lay->n++;
-
-  s         = &lay->specs[lay->n];
-  s->bbox   = (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + 72, 180, 34);
-  s->type   = wuss_ICON_TYPE_LABEL;
-  s->text   = "Action";
-  s->fg     = lay->black;
-  s->bg     = lay->window;
-  s->u.label.border = wuss_ICON_BORDER_ACTION;
-  s->flags  = wuss_ICON_FLAGS_JUSTIFY_CENTRE;
-  lay->n++;
-
-  s         = &lay->specs[lay->n];
-  s->bbox   = (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + 110, 180, 30);
-  s->type   = wuss_ICON_TYPE_LABEL;
-  s->text   = "Divider";
-  s->fg     = lay->black;
-  s->bg     = lay->window;
-  s->u.label.border = wuss_ICON_BORDER_DIVIDER;
-  s->flags  = wuss_ICON_FLAGS_JUSTIFY_CENTRE;
-  lay->n++;
-
-  s         = &lay->specs[lay->n];
-  s->bbox   = (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + 144, 180, 22);
-  s->type   = wuss_ICON_TYPE_LABEL;
-  s->text   = "Plain";
-  s->fg     = lay->black;
-  s->bg     = lay->window;
-  s->u.label.border = wuss_ICON_BORDER_PLAIN;
-  s->flags  = wuss_ICON_FLAGS_JUSTIFY_CENTRE;
-  lay->n++;
+  for (i = 0; i < NELEMS(rows); i++)
+  {
+    s         = &lay->specs[lay->n++];
+    s->bbox   = (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + rows[i].y, 180,
+                                     rows[i].h);
+    s->type   = wuss_ICON_TYPE_LABEL;
+    s->text   = rows[i].text;
+    s->fg     = lay->black;
+    s->bg     = lay->window;
+    s->u.label.border = rows[i].border;
+    s->flags  = wuss_ICON_FLAGS_JUSTIFY_CENTRE;
+  }
 
   lay->y = top + 192;
 }
@@ -712,7 +692,7 @@ static result_t icons_init(icons_task_t *task)
 
   resources   = wuss_get_resources(wuss);
   sprite_path = pathf("%s/resources/wuss/ninepatch.png", resources);
-  if (bitmap_load_png(&task->sprite, sprite_path) == result_OK)
+  if (bitmap_load_png(NULL, &task->sprite, sprite_path) == result_OK)
     task->has_sprite = 1;
 
   /* the wuss-wide icon set is loaded once by wuss_create itself */

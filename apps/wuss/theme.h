@@ -18,6 +18,12 @@
  *   palette  *.hex leafname under resources/wuss-tasks/palettes
  *   titlebar titlebar height in pixels, 0 to derive it from the font
  *   icons    icon pool directory under resources
+ *   toolsprites
+ *            toolsprites sheet under resources to draw the furniture
+ *            from; it sets the titlebar height. Omit it for flat colours.
+ *   tile     PNG under resources tiled over window backgrounds of the
+ *            window body colour, as the RISC OS Wimp's tile_1. Omit it for
+ *            flat colour.
  *
  * A missing key keeps the Default theme's value. */
 typedef struct theme
@@ -27,6 +33,8 @@ typedef struct theme
   char palette[64];
   int  titlebar;
   char icons[64];
+  char toolsprites[64];
+  char tile[64];
 }
 theme_t;
 
@@ -37,6 +45,11 @@ result_t theme_load(const char *resources, const char *name, theme_t *out);
  * keyed by the palette: "RISC-OS" takes the Wimp colours, anything else the
  * PICO-8 ones. Fields left at 0 take wuss's defaults. */
 void theme_fill_config(const theme_t *theme, wuss_config_t *config);
+
+/* Load theme's tile, for wuss_config_t body.window_tile. Returns NULL if the
+ * theme has none or it will not load. Free it with bitmap_destroy once wuss
+ * no longer uses it. */
+bitmap_t *theme_load_tile(const char *resources, const theme_t *theme);
 
 /* Collect the theme names under resources into names, sorted. */
 result_t theme_list(const char *resources,

@@ -193,6 +193,19 @@ result_t wuss_toolbar_test(const char *resources)
     if (vr.x0 != pv.x1 - 1 || cr.y1 != pc.y1 || vr.x1 - vr.x0 != 16 + 2)
       goto Failure;
 
+    /* a bottom-aligned toolbar near the foot of the screen grows upwards to
+     * its full size, not just to the room below its old top-left */
+    wuss_window_move(parent, POINT(100, 230));
+    rc = wuss_window_resize(right, SIZE2D(16, 80));
+    if (rc != result_OK) goto Failure;
+    wuss_window_get_content_bounds(parent, &pc);
+    wuss_window_get_content_bounds(right, &cr);
+    if (cr.y1 - cr.y0 != 80 || cr.y1 != pc.y1) goto Failure;
+    rc = wuss_window_resize(right, SIZE2D(16, 20));
+    if (rc != result_OK) goto Failure;
+    wuss_window_move(parent, POINT(100, 100));
+    wuss_window_get_visible_bounds(parent, &pv);
+
     /* resizing a toolbar re-lays out its siblings */
     rc = wuss_window_resize(left1, SIZE2D(30, 30));
     if (rc != result_OK) goto Failure;

@@ -25,12 +25,17 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config);
 #ifdef WUSS_FURNITURE
 /* Titlebar height derived from w's current fonts: the taller of the regular
  * and bold faces plus a margin, or WUSS_DEFAULT_TITLEBAR_HEIGHT if both
- * slots are empty. Used when the config gives no explicit height. */
+ * slots are empty. Used when the config gives no explicit height. With
+ * toolsprites, the sprites' height less the outline instead. */
 int wuss__titlebar_height_auto(const wuss_t *w);
 
 /* Keep each window's content size across a titlebar height change from
- * old_height to wuss->titlebar_height. */
-void wuss__regrow_all(wuss_t *wuss, int old_height);
+ * old_height to wuss->titlebar_height, and a toolsprites change from
+ * old_sprites to wuss->toolsprites. old_sprites is only compared, never
+ * read through. */
+void wuss__regrow_all(wuss_t             *wuss,
+                      int                 old_height,
+                      wuss_toolsprites_t *old_sprites);
 #endif
 
 /* Concrete 0..npalette-1 palette index for any wuss_colour_t: a symbolic
@@ -91,6 +96,14 @@ void wuss__fill_colour(const wuss_t *wuss,
                        const box_t  *area,
                        colour_t      colour,
                        point_t       origin);
+
+/* Fill "area" as a window background of the window body colour: the window
+ * tile if one is set, else the body colour, phased against "origin". For
+ * gadgets that paint their own window background. */
+void wuss__fill_window_body(const wuss_t *wuss,
+                            screen_t     *scr,
+                            const box_t  *area,
+                            point_t       origin);
 
 /* The background to draw text with over a wuss__fill_colour of "colour":
  * "colour" itself when that fill is solid, else transparent so the glyph

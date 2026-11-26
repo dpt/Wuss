@@ -10,20 +10,26 @@
 /* Keep "window"'s content size across a titlebar height change: its visible
  * box grows or shrinks from the top-left by however much the chrome (the
  * titlebar itself, and the scrollbar/resize carve sized from it) did. */
-static void regrow(wuss_window_t *window, int old_height)
+static void regrow(wuss_window_t      *window,
+                   int                 old_height,
+                   wuss_toolsprites_t *old_sprites)
 {
-  wuss_t *wuss;
-  int     new_height;
-  box_t   before;
-  box_t   after;
-  int     dx, dy;
+  wuss_t             *wuss;
+  int                 new_height;
+  wuss_toolsprites_t *new_sprites;
+  box_t               before;
+  box_t               after;
+  int                 dx, dy;
 
-  wuss       = window->wuss;
-  new_height = wuss->titlebar_height;
+  wuss        = window->wuss;
+  new_height  = wuss->titlebar_height;
+  new_sprites = wuss->toolsprites;
 
   wuss->titlebar_height = old_height;
+  wuss->toolsprites     = old_sprites;
   wuss__content_box(window, &before);
   wuss->titlebar_height = new_height;
+  wuss->toolsprites     = new_sprites;
   wuss__content_box(window, &after);
 
   dx = (before.x1 - before.x0) - (after.x1 - after.x0);
@@ -41,15 +47,17 @@ static void regrow(wuss_window_t *window, int old_height)
   wuss__chrome_invalidate_layout(window);
 }
 
-void wuss__regrow_all(wuss_t *wuss, int old_height)
+void wuss__regrow_all(wuss_t             *wuss,
+                      int                 old_height,
+                      wuss_toolsprites_t *old_sprites)
 {
   wuss_window_t *win;
 
-  if (wuss->titlebar_height == old_height)
+  if (wuss->titlebar_height == old_height && wuss->toolsprites == old_sprites)
     return;
 
   for (win = wuss__z_first(wuss); win != NULL; win = wuss__z_below(win))
-    regrow(win, old_height);
+    regrow(win, old_height, old_sprites);
 }
 #endif
 
@@ -85,7 +93,7 @@ result_t wuss_set_font(wuss_t *wuss, int index, const wuss_font_desc_t *desc)
   if (old_height == auto_height)
   {
     wuss->titlebar_height = wuss__titlebar_height_auto(wuss);
-    wuss__regrow_all(wuss, old_height);
+    wuss__regrow_all(wuss, old_height, wuss->toolsprites);
   }
 #endif
 

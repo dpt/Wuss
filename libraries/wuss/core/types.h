@@ -28,6 +28,7 @@
 
 
 #ifdef WUSS_FURNITURE
+#include "wuss/toolsprites.h"
 #include "../furniture.h"
 #endif
 #ifdef WUSS_ICONBAR
@@ -288,7 +289,9 @@ struct wuss
     /* Work-area body fill. */
     wuss_colour_t window;
     /* Menu body fill. */
-    wuss_colour_t menu;
+    wuss_colour_t   menu;
+    /* Tiled over window backgrounds of the window colour, or NULL. */
+    const bitmap_t *window_tile;
   }
   body;
   /* Desktop backdrop; colour==wuss_NO_BACKGROUND: none. */
@@ -309,6 +312,12 @@ struct wuss
   input;
 #ifdef WUSS_FURNITURE
   int                         titlebar_height;
+  /* The config's own titlebar height, or 0 for auto. Restored when
+   * toolsprites, which fix the height, are removed. */
+  int                         titlebar_height_config;
+  /* Owned; furniture drawn from sprites, or NULL for flat colours. Sets the
+   * titlebar height and the button layout (see wuss__button_inset). */
+  wuss_toolsprites_t         *toolsprites;
 #endif
 
   /* ----- windows and tasks ----- */
@@ -415,6 +424,14 @@ struct wuss
     void                *opaque;
   }
   hourglass;
+  /* Out-of-memory handler, and whether it is running; see oom.c. */
+  struct
+  {
+    int            busy;
+    wuss_oom_fn_t *fn;
+    void          *opaque;
+  }
+  oom;
 #ifdef WUSS_ICONS
   /* Button icon held down; released on any MOUSE_UP even if a new window now
    * covers its owner. */
@@ -531,6 +548,23 @@ struct wuss
     point_t              grab_scroll;
   }
   drag;
+
+  /* ----- zoombox ----- */
+
+  struct
+  {
+    /* Box set by wuss_zoombox_arm, screen space; empty when not armed. */
+    box_t from;
+    /* Start and end of the running animation. */
+    box_t start;
+    box_t end;
+    /* Leading step of the running animation; -1 when none runs. See
+     * zoombox.c. */
+    int   step;
+    /* Frames the leading step has been held for. */
+    int   hold;
+  }
+  zoombox;
 };
 
 struct wuss_window

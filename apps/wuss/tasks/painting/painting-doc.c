@@ -70,7 +70,31 @@ struct paintingdoc
   int       edited;
   /* paintingdoc_hold: 0 not held, 1 held, 2 held with its checkpoint taken */
   int       hold;
+  /* paintingdoc_set_channels: the pixel bits drawing may change. while not ~0
+   * pre is kept, as for a selection, to put the others back */
+  uint32_t  channels;
+  /* paintingdoc_set_oom: told when an operation runs out of memory */
+  paintingdoc_oom_fn_t *oom;
+  void                 *oom_opaque;
 };
+
+/* ----------------------------------------------------------------------- */
+
+/* an operation ran out of memory, and carries on without what it lacked */
+static void doc_oom(paintingdoc_t *doc, const char *what)
+{
+  logf_warning("painting: no memory %s", what);
+  if (doc->oom != NULL)
+    doc->oom(doc->oom_opaque);
+}
+
+void paintingdoc_set_oom(paintingdoc_t        *doc,
+                         paintingdoc_oom_fn_t *fn,
+                         void                 *opaque)
+{
+  doc->oom        = fn;
+  doc->oom_opaque = opaque;
+}
 
 /* ----------------------------------------------------------------------- */
 
@@ -84,7 +108,7 @@ static result_t canvas_make(size2d_t size, colour_t colour, bitmap_t *bm)
   if (pixels == NULL)
     return result_OOM;
 
-  rc = bitmap_init(bm, size, pixelfmt_bgra8888, size.w * 4, NULL, pixels);
+  rc = bitmap_init(NULL, bm, size, pixelfmt_bgra8888, size.w * 4, NULL, pixels);
   if (rc != result_OK)
   {
     free(pixels);
@@ -168,6 +192,7 @@ result_t paintingdoc_create_filled(size2d_t        size,
   d->layers[0].locked  = 0;
   d->nlayers           = 1;
   d->stale             = (box_t) BOX_INIT;
+  d->channels          = 0xFFFFFFFFu;
   layer_sync(d);
 
   *doc = d;
@@ -230,7 +255,7 @@ result_t paintingdoc_load(paintingdoc_t *doc, const char *path)
   bitmap_t next;
   screen_t scr;
 
-  rc = bitmap_load(&src, path);
+  rc = bitmap_load(NULL, &src, path);
   if (rc != result_OK)
     return rc;
 
@@ -300,7 +325,7 @@ const bitmap_t *paintingdoc_bitmap(paintingdoc_t *doc)
     pixels = malloc(canvas_bytes(doc));
     if (pixels == NULL)
     {
-      logf_warning("painting: no memory to composite the layers");
+      doc_oom(doc, "to composite the layers");
       return &doc->bm;
     }
     free(doc->flat.base);
@@ -396,7 +421,7 @@ static result_t sel_replace(paintingdoc_t *doc, region_t *sel)
   if (sel == NULL)
     return result_OK;
 
-  rc = region_outline(sel, &doc->outline, &doc->noutline);
+  rc = region_outline(NULL, sel, &doc->outline, &doc->noutline);
   if (rc != result_OK)
   {
     region_destroy(sel);
@@ -419,9 +444,9 @@ static result_t sel_adopt(paintingdoc_t      *doc,
   if (op != paintingdoc_SELOP_REPLACE)
   {
     if (op == paintingdoc_SELOP_ADD)
-      rc = region_union(doc->sel, sel, &combined);
+      rc = region_union(NULL, doc->sel, sel, &combined);
     else
-      rc = region_subtract(doc->sel, sel, &combined);
+      rc = region_subtract(NULL, doc->sel, sel, &combined);
     region_destroy(sel);
     if (rc != result_OK)
       return rc;
@@ -445,7 +470,7 @@ result_t paintingdoc_select_rect(paintingdoc_t      *doc,
   if (box_intersection(&box, &canvas, &r))
     r = (box_t) BOX_INIT;
 
-  rc = region_from_box(&r, &sel);
+  rc = region_from_box(NULL, &r, &sel);
   if (rc != result_OK)
     return rc;
 
@@ -465,7 +490,7 @@ result_t paintingdoc_select_invert(paintingdoc_t *doc)
   region_t *sel;
 
   canvas = canvas_box(doc);
-  rc     = region_invert(doc->sel, &canvas, &sel);
+  rc     = region_invert(NULL, doc->sel, &canvas, &sel);
   if (rc != result_OK)
     return rc;
 
@@ -482,7 +507,7 @@ result_t paintingdoc_select_poly(paintingdoc_t      *doc,
   region_t *sel;
 
   canvas = canvas_box(doc);
-  rc     = region_from_polygon(pts, n, &canvas, &sel);
+  rc     = region_from_polygon(NULL, pts, n, &canvas, &sel);
   if (rc != result_OK)
     return rc;
 
@@ -506,19 +531,47 @@ const box_t *paintingdoc_selection_outline(const paintingdoc_t *doc, int *n)
 }
 
 /* put back, from the last checkpoint, the pixels of dirty that lie outside the
- * selection. every drawing operation ends here, so it also marks doc edited */
+ * selection and the channels not being edited. every drawing operation ends
+ * here, so it also marks doc edited */
 static void sel_clip(paintingdoc_t *doc, box_t dirty)
 {
-  bitmap_t pre;
+  bitmap_t  pre;
+  box_t     canvas;
+  uint32_t  keep;
+  int       x, y;
+  uint32_t *now;
+  uint32_t *was;
 
   touch(doc, dirty);
 
-  if (doc->sel == NULL || doc->pre == NULL)
+  if (doc->pre == NULL)
     return;
 
   pre      = doc->bm;
   pre.base = doc->pre;
-  (void) bitmap_restore_outside_region(&doc->bm, &pre, doc->sel, &dirty);
+  if (doc->sel != NULL)
+    (void) bitmap_restore_outside_region(&doc->bm, &pre, doc->sel, &dirty);
+
+  if (doc->channels == 0xFFFFFFFFu)
+    return;
+
+  canvas = canvas_box(doc);
+  if (box_intersection(&dirty, &canvas, &dirty))
+    return; /* nothing on the canvas */
+
+  keep = ~doc->channels;
+  for (y = dirty.y0; y < dirty.y1; y++)
+  {
+    now = row_of(&doc->bm, y);
+    was = row_of(&pre, y);
+    for (x = dirty.x0; x < dirty.x1; x++)
+      now[x] = (now[x] & doc->channels) | (was[x] & keep);
+  }
+}
+
+void paintingdoc_set_channels(paintingdoc_t *doc, uint32_t mask)
+{
+  doc->channels = mask;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -539,10 +592,10 @@ static result_t layer_snap(const paintingdoc_layer_t *l,
   memcpy(pixels, l->bm.base, bytes);
 
   *snap = *l;
-  rc    = bitmap_init(&snap->bm, l->bm.size, pixelfmt_bgra8888,
+  rc    = bitmap_init(NULL, &snap->bm, l->bm.size, pixelfmt_bgra8888,
                       l->bm.rowbytes, NULL, pixels);
   if (rc == result_OK)
-    rc = bitmap_compress(&snap->bm);
+    rc = bitmap_compress(NULL, &snap->bm);
   if (rc != result_OK)
     free(pixels);
 
@@ -606,7 +659,7 @@ static box_t steps_pop(paintingdoc_t *doc, step_t *steps, int *n)
 
   step = &steps[*n - 1];
   for (i = 0; i < step->n; i++)
-    if (bitmap_decompress(&step->layers[i].bm) != result_OK)
+    if (bitmap_decompress(NULL, &step->layers[i].bm) != result_OK)
       return (box_t) BOX_INIT;
 
   /* the selection and pre fit only a canvas of the same size */
@@ -659,14 +712,14 @@ static result_t checkpoint(paintingdoc_t *doc, int layer)
   /* pre is about to move on, so a lift or float must end on it */
   lift_end(doc);
 
-  if (doc->sel != NULL)
+  if (doc->sel != NULL || doc->channels != 0xFFFFFFFFu)
   {
     if (doc->pre == NULL)
       doc->pre = malloc(canvas_bytes(doc));
     if (doc->pre != NULL)
       memcpy(doc->pre, doc->bm.base, canvas_bytes(doc));
     else
-      logf_warning("painting: no memory to clip drawing to the selection");
+      doc_oom(doc, "to clip drawing");
   }
 
   rc = steps_push(doc, doc->undo, &doc->nundo, layer);
@@ -685,7 +738,7 @@ result_t paintingdoc_checkpoint(paintingdoc_t *doc)
 static void checkpoint_all(paintingdoc_t *doc)
 {
   if (checkpoint(doc, -1) != result_OK)
-    logf_warning("painting: no memory for an undo step");
+    doc_oom(doc, "for an undo step");
 }
 
 /* a drawing operation that takes its own checkpoint, but still draws if it
@@ -698,7 +751,7 @@ static void checkpoint_or_warn(paintingdoc_t *doc)
     doc->hold = 2;
 
   if (paintingdoc_checkpoint(doc) != result_OK)
-    logf_warning("painting: no memory for an undo step");
+    doc_oom(doc, "for an undo step");
 }
 
 void paintingdoc_hold(paintingdoc_t *doc, int hold)
@@ -721,7 +774,7 @@ box_t paintingdoc_undo(paintingdoc_t *doc)
   /* ponytail: no memory to keep the redo step undoes all the same */
   if (steps_push(doc, doc->redo, &doc->nredo,
                  doc->undo[doc->nundo - 1].layer) != result_OK)
-    logf_warning("painting: no memory for a redo step");
+    doc_oom(doc, "for a redo step");
 
   return steps_pop(doc, doc->undo, &doc->nundo);
 }
@@ -740,7 +793,7 @@ box_t paintingdoc_redo(paintingdoc_t *doc)
 
   if (steps_push(doc, doc->undo, &doc->nundo,
                  doc->redo[doc->nredo - 1].layer) != result_OK)
-    logf_warning("painting: no memory for an undo step");
+    doc_oom(doc, "for an undo step");
 
   return steps_pop(doc, doc->redo, &doc->nredo);
 }
@@ -1113,9 +1166,9 @@ box_t paintingdoc_path(paintingdoc_t *doc,
   if (fill)
   {
     canvas = canvas_box(doc);
-    if (region_from_polygon(pts, n, &canvas, &area) != result_OK)
+    if (region_from_polygon(NULL, pts, n, &canvas, &area) != result_OK)
     {
-      logf_warning("painting: no memory to fill path");
+      doc_oom(doc, "to fill path");
       area = NULL;
     }
 
@@ -1247,8 +1300,8 @@ box_t paintingdoc_fill(paintingdoc_t *doc, point_t p, colour_t colour)
 
   checkpoint_or_warn(doc);
 
-  if (bitmap_flood_fill(&doc->bm, p, colour, &dirty) != result_OK)
-    logf_warning("painting: no memory to finish fill");
+  if (bitmap_flood_fill(NULL, &doc->bm, p, colour, &dirty) != result_OK)
+    doc_oom(doc, "to finish fill");
 
   sel_clip(doc, dirty);
   return dirty;
@@ -1300,18 +1353,18 @@ result_t paintingdoc_select_similar(paintingdoc_t      *doc,
   s.seed      = pixel_row(doc, p.y)[p.x];
   s.tolerance = tolerance;
 
-  rc = region_from_flood(p, &canvas, similar_inside, &s, &sel);
+  rc = region_from_flood(NULL, p, &canvas, similar_inside, &s, &sel);
   if (rc != result_OK)
     return rc;
 
   return sel_adopt(doc, sel, op);
 }
 
-box_t paintingdoc_gradient(paintingdoc_t *doc,
-                           point_t        a,
-                           point_t        b,
-                           colour_t       c0,
-                           colour_t       c1)
+box_t paintingdoc_gradient(paintingdoc_t    *doc,
+                           point_t           a,
+                           point_t           b,
+                           const colour_t   *ramp,
+                           screen_gradient_t shape)
 {
   box_t dirty = BOX_INIT;
 
@@ -1322,7 +1375,7 @@ box_t paintingdoc_gradient(paintingdoc_t *doc,
 
   checkpoint_or_warn(doc);
 
-  screen_fill_linear_gradient(&doc->scr, &dirty, a, b, c0, c1);
+  screen_fill_gradient_ramp(&doc->scr, &dirty, a, b, shape, ramp);
 
   sel_clip(doc, dirty);
   return dirty;
@@ -1370,7 +1423,22 @@ result_t paintingdoc_lift(paintingdoc_t *doc)
     return result_OOM;
 
   canvas = canvas_box(doc);
-  return region_translate(doc->sel, 0, 0, &canvas, &doc->lifted);
+  doc->d = POINT(0, 0);
+  return region_translate(NULL, doc->sel, 0, 0, &canvas, &doc->lifted);
+}
+
+int paintingdoc_lifted(const paintingdoc_t *doc, point_t *d)
+{
+  if (doc->lifted == NULL)
+    return 0;
+
+  *d = doc->d;
+  return doc->floating.base != NULL ? 2 : 1;
+}
+
+void paintingdoc_commit(paintingdoc_t *doc)
+{
+  lift_end(doc);
 }
 
 box_t paintingdoc_place(paintingdoc_t  *doc,
@@ -1415,9 +1483,9 @@ box_t paintingdoc_place(paintingdoc_t  *doc,
   doc->d = POINT(dx, dy);
 
   canvas = canvas_box(doc);
-  if (region_translate(doc->lifted, dx, dy, &canvas, &moved) != result_OK)
+  if (region_translate(NULL, doc->lifted, dx, dy, &canvas, &moved) != result_OK)
   {
-    logf_warning("painting: no memory to move the selection");
+    doc_oom(doc, "to move the selection");
     return dirty;
   }
 
@@ -1464,7 +1532,7 @@ box_t paintingdoc_place(paintingdoc_t  *doc,
   }
 
   if (sel_replace(doc, moved) != result_OK)
-    logf_warning("painting: no memory to outline the selection");
+    doc_oom(doc, "to outline the selection");
 
   touch(doc, dirty);
   return dirty;
@@ -1476,7 +1544,7 @@ void paintingdoc_drop(paintingdoc_t *doc)
 
   /* floating pixels stay lifted, from where they were placed */
   if (doc->floating.base != NULL &&
-      region_translate(doc->lifted, doc->d.x, doc->d.y, &unbounded,
+      region_translate(NULL, doc->lifted, doc->d.x, doc->d.y, &unbounded,
                        &moved) == result_OK)
   {
     region_destroy(doc->lifted);
@@ -1501,7 +1569,6 @@ box_t paintingdoc_nudge(paintingdoc_t  *doc,
   {
     if (paintingdoc_lift(doc) != result_OK)
       return (box_t) BOX_INIT;
-    doc->d = POINT(0, 0);
   }
 
   dirty = paintingdoc_place(doc, doc->d.x + dx, doc->d.y + dy, leave);
@@ -1545,9 +1612,9 @@ result_t paintingdoc_copy(const paintingdoc_t *doc, paintingdoc_clip_t *clip)
   if (pixels == NULL)
     return result_OOM;
 
-  rc = region_translate(doc->sel, -b.x0, -b.y0, &to, &mask);
+  rc = region_translate(NULL, doc->sel, -b.x0, -b.y0, &to, &mask);
   if (rc == result_OK)
-    rc = bitmap_init(&bm, size, pixelfmt_bgra8888, size.w * 4, NULL,
+    rc = bitmap_init(NULL, &bm, size, pixelfmt_bgra8888, size.w * 4, NULL,
                      pixels);
   if (rc != result_OK)
   {
@@ -1584,26 +1651,34 @@ box_t paintingdoc_paste(paintingdoc_t            *doc,
   /* the pasted pixels become the selection, so the checkpoint keeps the
    * canvas beneath them in pre */
   canvas = canvas_box(doc);
-  if (region_translate(clip->mask, p.x, p.y, &canvas, &sel) != result_OK ||
-      sel == NULL)
+  if (region_translate(NULL, clip->mask, p.x, p.y, &canvas, &sel) !=
+      result_OK)
+  {
+    doc_oom(doc, "to paste");
+    return (box_t) BOX_INIT;
+  }
+  if (sel == NULL)
     return (box_t) BOX_INIT;
 
   paintingdoc_select_none(doc);
   if (sel_replace(doc, sel) != result_OK)
+  {
+    doc_oom(doc, "to paste");
     return (box_t) BOX_INIT;
+  }
   /* a step of its own even mid-stroke: checkpoint_or_warn would skip it when
    * held, leaving pre unmade */
   if (checkpoint(doc, doc->cur) != result_OK)
-    logf_warning("painting: no memory for an undo step");
+    doc_oom(doc, "for an undo step");
 
   bytes  = (size_t) clip->bm.rowbytes * (size_t) clip->bm.size.h;
   pixels = malloc(bytes);
   if (doc->pre == NULL || pixels == NULL ||
-      region_translate(clip->mask, p.x, p.y, &unbounded, &lifted) !=
+      region_translate(NULL, clip->mask, p.x, p.y, &unbounded, &lifted) !=
       result_OK)
   {
     free(pixels);
-    logf_warning("painting: no memory to paste");
+    doc_oom(doc, "to paste");
     return (box_t) BOX_INIT;
   }
 
@@ -1665,8 +1740,8 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
   {
     clip.bm = doc->floating;
     clip.at = POINT(doc->origin.x + doc->d.x, doc->origin.y + doc->d.y);
-    rc      = region_translate(doc->lifted, -doc->origin.x, -doc->origin.y,
-                               &unbounded, &clip.mask);
+    rc      = region_translate(NULL, doc->lifted, -doc->origin.x,
+                               -doc->origin.y, &unbounded, &clip.mask);
   }
   else
   {
@@ -1676,9 +1751,9 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
   mask    = NULL;
   bm.base = NULL;
   if (rc == result_OK)
-    rc = bitmap_orient(&clip.bm, orient, &bm);
+    rc = bitmap_orient(NULL, &clip.bm, orient, &bm);
   if (rc == result_OK)
-    rc = region_orient(clip.mask, orient, clip.bm.size, &mask);
+    rc = region_orient(NULL, clip.mask, orient, clip.bm.size, &mask);
 
   /* turn about the centre of the selection's bounds. clip is unset if the
    * copy failed */
@@ -1688,7 +1763,7 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
     size = orient_size(orient, clip.bm.size);
     o.x  = clip.at.x + (clip.bm.size.w - size.w) / 2;
     o.y  = clip.at.y + (clip.bm.size.h - size.h) / 2;
-    rc   = region_translate(mask, o.x, o.y, &unbounded, &lifted);
+    rc   = region_translate(NULL, mask, o.x, o.y, &unbounded, &lifted);
   }
 
   region_destroy(mask);
@@ -1708,7 +1783,7 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
   {
     free(bm.base);
     region_destroy(lifted);
-    logf_warning("painting: no memory to transform the selection");
+    doc_oom(doc, "to transform the selection");
     return (box_t) BOX_INIT;
   }
 
@@ -1768,11 +1843,11 @@ box_t paintingdoc_transform(paintingdoc_t *doc, orient_t orient)
 
   for (i = 0; i < doc->nlayers; i++)
   {
-    if (bitmap_orient(&doc->layers[i].bm, orient, &next[i]) != result_OK)
+    if (bitmap_orient(NULL, &doc->layers[i].bm, orient, &next[i]) != result_OK)
     {
       for (j = 0; j < i; j++)
         free(next[j].base);
-      logf_warning("painting: no memory to transform the canvas");
+      doc_oom(doc, "to transform the canvas");
       return (box_t) BOX_INIT;
     }
   }
@@ -1799,7 +1874,7 @@ box_t paintingdoc_resize(paintingdoc_t *doc, box_t box, colour_t fill)
     {
       for (j = 0; j < i; j++)
         free(next[j].base);
-      logf_warning("painting: no memory to resize the canvas");
+      doc_oom(doc, "to resize the canvas");
       return (box_t) BOX_INIT;
     }
   }
@@ -1820,12 +1895,12 @@ box_t paintingdoc_scale(paintingdoc_t *doc, size2d_t size)
 
   for (i = 0; i < doc->nlayers; i++)
   {
-    if (bitmap_resize(&doc->layers[i].bm, size, bitmap_resample_NEAREST, 0,
-                      &scaled) != result_OK)
+    if (bitmap_resize(NULL, &doc->layers[i].bm, size, bitmap_resample_NEAREST,
+                      0, &scaled) != result_OK)
     {
       for (j = 0; j < i; j++)
         free(next[j].base);
-      logf_warning("painting: no memory to scale the canvas");
+      doc_oom(doc, "to scale the canvas");
       return (box_t) BOX_INIT;
     }
     next[i] = *scaled; /* keep its pixels, which canvas_make's match */

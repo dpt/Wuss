@@ -39,12 +39,16 @@ makes an instance of its own.
   - Edit colour: the colour picker on the selected swatch.
   - Remove colour.
   - Desktop palette: start again from the desktop's palette.
+  - Load palette: the palettes in `resources/wuss-tasks/palettes`, the
+    Palette task's set, in a submenu per number of colours, as in
+    Dithering. Painting keeps the first 32 colours of a longer palette.
   - Save palette, which writes a `.hex` file.
 
   Drop a `.hex` file on the canvas to load it as the palette.
 - Tools: brush, wobbly brush, eraser (wipes to transparent), line, rect,
-  filled rect, flood fill, spray, select (rectangle), lasso, magic wand and
-  colour picker. Press `B` `K` `E` `L` `R` `X` `F` `P` `S` `O` `W` or `I` to
+  filled rect, flood fill, spray, select (rectangle), ellipse select, lasso,
+  magic wand and colour picker. Press `B` `K` `E` `L` `R` `X` `F` `P` `S`
+  `Q` `O` `W` or `I` to
   pick one. Other keys pass on to the demo's
   hotkeys. The toolbox groups its buttons: selection tools at the top, then
   painting tools, then shapes, each outline beside its filled form. The
@@ -65,7 +69,8 @@ makes an instance of its own.
   (ADJUST) colour from the canvas pixel clicked.
 - Spray scatters dots in a disc round the pointer. Dots build up while you
   hold the button still.
-- Select and lasso make a selection, shown with marching ants. The new
+- Select, ellipse select and lasso make a selection, shown with marching
+  ants. Ellipse select takes the ellipse that fits the dragged box. The new
   selection replaces the old one. Hold Shift to add the new area to the
   selection instead, or Alt to take it away. A click without a drag drops
   the selection (with Shift or Alt it does nothing). Every drawing tool
@@ -81,8 +86,26 @@ makes an instance of its own.
   Clear selection, Fill, Clear, Undo and Redo when they do not apply. It
   updates them while it stays open. With nothing selected, `F` picks the
   Fill tool instead.
+- Menu > Channels has Red, Green, Blue and Alpha, all ticked to begin with.
+  Untick a channel to protect it: the drawing tools, Fill and Clear then
+  leave that channel as it was. For example, tick only Alpha and paint with
+  the eraser to cut a hole without changing the colours under it. Moves,
+  pastes and transforms change every channel.
 - Line and rect show a rubber band while the button is down. They draw into
   the canvas when you release the button.
+- The gradient fills the selection, or the whole canvas, from the
+  foreground colour at the drag's start to the background colour at its
+  end. ADJUST runs it the other way. The **Shape** pop-up on its size bar
+  picks Linear, Radial (circles), Conic (a sweep round the start) or Square
+  (diamonds, dragged diagonally). Tick **Reflected** to run the colours out
+  and back again before the drag's end. Tick **Ramp** to run it through many
+  colours instead. **Edit** opens the ramp editor. The ramp
+  starts from the foreground to the background colour. The editor's
+  **Blend** pop-up picks the colour model the ramp's stops blend through:
+  RGB, Linear RGB (linear light, brighter in the middle), HSV or HSL (round
+  the hue wheel the shorter way) or OKLab (even perceived steps). Tick **Tone** to
+  bend the colours' spacing per channel with the effects' tone curve. Its
+  **Edit** pops up the tone editor and ticks Tone.
 - Shift squares a rect or ellipse. Ctrl draws it out from its centre. Some
   diameters (9, 10, 11, 13 and 14 pixels) draw looking like hexagons. Tick
   **Nice circles** on the ellipse tools' size bar to snap a Shift-squared

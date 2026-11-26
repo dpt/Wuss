@@ -514,7 +514,7 @@ static void saveas_ram_transmit(wuss_saveas_t *sa)
                             wuss_MESSAGE_RAM_TRANSMIT, &payload,
                             sizeof(payload), 0, &sa->load_ref) != result_OK)
   {
-    bitmap_destroy(payload.bitmap);
+    bitmap_destroy(NULL, payload.bitmap);
     sa->transfer_active = 0;
   }
 }
@@ -606,7 +606,7 @@ static int saveas_handle_bounced(wuss_saveas_t      *sa,
    * dialogue is dropped, leaking it; free it in the queue purge if seen */
   if (msg->action == wuss_MESSAGE_RAM_TRANSMIT &&
       msg->size >= sizeof(wuss_ram_transmit_t))
-    bitmap_destroy(((const wuss_ram_transmit_t *) msg->data)->bitmap);
+    bitmap_destroy(NULL, ((const wuss_ram_transmit_t *) msg->data)->bitmap);
 
   sa->transfer_active = 0;
 

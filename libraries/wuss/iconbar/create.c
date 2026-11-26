@@ -11,6 +11,7 @@
 #include "../core/geometry.h"
 #include "../core/alloc.h"
 #include "../core/invalidate.h"
+#include "../core/input.h"
 
 #ifdef WUSS_ICONBAR
 
@@ -203,6 +204,15 @@ result_t wuss_iconbar_icon_create(wuss_t                         *wuss,
   /* the whole bar: a full bar re-lays out (strip mode) when an icon is added */
   wuss__iconbar_box(wuss, &slot);
   wuss__invalidate_clipped(wuss->iconbar.window, &slot);
+
+  /* the zoom ends on the image as iconbar_draw_icon centres it in its box */
+  wuss__iconbar_icon_box(wuss, pos, &slot);
+  if (it->spec.image != NULL)
+  {
+    slot.x0 += (slot.x1 - slot.x0 - it->spec.image->size.w) / 2;
+    slot.x1  = slot.x0 + it->spec.image->size.w;
+  }
+  wuss__zoombox_take(wuss, &slot);
 
   if (icon != NULL)
     *icon = it;

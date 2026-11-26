@@ -62,10 +62,10 @@ result_t wuss__furniture_press_well(wuss_window_t                   *win,
   sign     = (button & wuss_BUTTON_ADJUST) ? -1 : 1;
 
   wuss__content_box(win, &content);
+  wuss__scroll_sausage_box(win, !vertical, &sausage);
 
   if (vertical)
   {
-    wuss__vscroll_sausage_box(win, &sausage);
     page = (content.y1 - content.y0) - WUSS_SCROLL_STEP;
     pos  = p.y;
     lo   = sausage.y0;
@@ -73,7 +73,6 @@ result_t wuss__furniture_press_well(wuss_window_t                   *win,
   }
   else
   {
-    wuss__hscroll_sausage_box(win, &sausage);
     page = (content.x1 - content.x0) - WUSS_SCROLL_STEP;
     pos  = p.x;
     lo   = sausage.x0;

@@ -132,5 +132,8 @@ void wuss_destroy(wuss_t *doomed)
   wuss__menu_session_free(doomed);
   wuss__free(doomed, doomed->palette);
   wuss__free(doomed, doomed->clipboard);
+#ifdef WUSS_FURNITURE
+  wuss_toolsprites_destroy(doomed->toolsprites);
+#endif
   wuss__free(doomed, doomed); /* reads doomed->alloc.free before freeing */
 }

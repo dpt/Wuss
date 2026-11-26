@@ -169,7 +169,8 @@ result_t wuss_icon_draw_test(const char *resources)
     goto Failure;
 
   /* the fixture's wuss has no font: swap in one that does, so text draws */
-  rc = bmfont_create(pathf("%s/resources/bmfonts/Tiny/Regular.png", resources),
+  rc = bmfont_create(NULL,
+                     pathf("%s/resources/bmfonts/Tiny/Regular.png", resources),
                      &font);
   if (rc != result_OK)
     goto Failure;
@@ -547,7 +548,7 @@ result_t wuss_icon_draw_test(const char *resources)
     bitmap_t                   black_bm;
 
     black_px = colour_rgb(0, 0, 0).primary;
-    bitmap_init(&black_bm, SIZE2D(1, 1), pixelfmt_rgba8888,
+    bitmap_init(NULL, &black_bm, SIZE2D(1, 1), pixelfmt_rgba8888,
                 (int) sizeof(black_px), NULL, &black_px);
 
     /* the window is the ground: a bitmap's bg (black here, as a zeroed spec

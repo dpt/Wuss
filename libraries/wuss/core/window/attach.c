@@ -161,8 +161,8 @@ static void layout_edge(wuss_window_t *parent,
 /* Put "pane" at "box". A pure shift is a move, which carries the parent's
  * own cached layout along with it. Anything else sets the footprint
  * directly, without wuss_window_resize's screen cap, as the pane's size is
- * the parent's to choose; its divider is drawn by the parent, so that is
- * repainted where it was and where it goes. */
+ * the parent's to choose. Either way its divider is drawn by the parent, so
+ * that is repainted where it was and where it goes. */
 static void place_pane(wuss_window_t *parent,
                        wuss_window_t *pane,
                        const box_t   *box)
@@ -175,14 +175,6 @@ static void place_pane(wuss_window_t *parent,
   if (box_equal(&pane->visible, box))
     return;
 
-  want = box_size(box);
-  have = box_size(&pane->visible);
-  if (want.w == have.w && want.h == have.h)
-  {
-    wuss__window_move(pane, POINT(box->x0, box->y0));
-    return;
-  }
-
   hidden = (parent->flags & wuss_WINDOW_HIDDEN) != 0;
   before = pane->visible;
 
@@ -190,9 +182,23 @@ static void place_pane(wuss_window_t *parent,
   {
     wuss__pane_divider_box(&before, pane->toolbar.edge, &divider);
     wuss__invalidate_clipped(parent, &divider);
-    if (!(pane->flags & wuss_WINDOW_HIDDEN))
-      wuss__invalidate_clipped(pane, &before);
   }
+
+  want = box_size(box);
+  have = box_size(&before);
+  if (want.w == have.w && want.h == have.h)
+  {
+    wuss__window_move(pane, POINT(box->x0, box->y0));
+    if (!hidden)
+    {
+      wuss__pane_divider_box(box, pane->toolbar.edge, &divider);
+      wuss__invalidate_clipped(parent, &divider);
+    }
+    return;
+  }
+
+  if (!hidden && !(pane->flags & wuss_WINDOW_HIDDEN))
+    wuss__invalidate_clipped(pane, &before);
 
   pane->visible = *box;
   pane->scroll  = wuss__toolbar_scroll_clamp(pane, pane->scroll);

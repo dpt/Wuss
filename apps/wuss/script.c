@@ -301,15 +301,15 @@ result_t script_save_png(const bitmap_t *bm, const char *filename)
   if (pixelfmt_paletted_nentries(bm->format) > 0 ||
       bm->format == pixelfmt_bgrx8888)
   {
-    rc = bitmap_save_png(bm, filename);
+    rc = bitmap_save_png(NULL, bm, filename);
   }
   else
   {
-    rc = bitmap_convert(bm, pixelfmt_bgrx8888, &deep);
+    rc = bitmap_convert(NULL, bm, pixelfmt_bgrx8888, &deep);
     if (rc == result_OK)
     {
-      rc = bitmap_save_png(deep, filename);
-      bitmap_destroy(deep);
+      rc = bitmap_save_png(NULL, deep, filename);
+      bitmap_destroy(NULL, deep);
     }
   }
 

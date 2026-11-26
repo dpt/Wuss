@@ -227,7 +227,7 @@ result_t wuss_fixture_open(wuss_fixture_t *fixture,
   if (fixture->pixels == NULL)
     return result_OOM;
 
-  rc = bitmap_init(&fixture->bm, SIZE2D(width, height), pixelfmt_bgrx8888,
+  rc = bitmap_init(NULL, &fixture->bm, SIZE2D(width, height), pixelfmt_bgrx8888,
                    rowbytes, NULL, fixture->pixels);
   if (rc != result_OK)
     return rc;

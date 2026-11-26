@@ -531,7 +531,6 @@ static result_t fireworks_strength_solve(fireworks_task_t *task,
   int          slider_h;
   int          button_h;
   int          button_w;
-  char         widest[WUSS_SLIDER_ROW_BUF];
   box_t        root;
 
   memcpy(items, g_fireworks_strength_stack, sizeof(items));
@@ -556,10 +555,12 @@ static result_t fireworks_strength_solve(fireworks_task_t *task,
   /* each label/value's natural width; the size groups widen the rest to match */
   items[PST_LABL].axis_size  = task_text_width(wuss, "Strength");
   items[PST_LABL2].axis_size = task_text_width(wuss, "Range");
-  snprintf(widest, sizeof(widest), "%d", FIREWORKS_STRENGTH_MAX);
-  items[PST_VAL].axis_size   = task_text_width(wuss, widest);
-  snprintf(widest, sizeof(widest), "%d", FIREWORKS_RANGE_MAX);
-  items[PST_VAL2].axis_size  = task_text_width(wuss, widest);
+  items[PST_VAL].axis_size   =
+    wuss_slider_row_value_width(wuss, NULL, FIREWORKS_STRENGTH_MIN,
+                                FIREWORKS_STRENGTH_MAX);
+  items[PST_VAL2].axis_size  =
+    wuss_slider_row_value_width(wuss, NULL, FIREWORKS_RANGE_MIN,
+                                FIREWORKS_RANGE_MAX);
 
   /* the buttons share the widest label's width */
   button_w = task_button_width(wuss, "Cancel",

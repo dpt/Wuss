@@ -23,6 +23,10 @@ static wuss_furniture_region_t nearest_edge_region(const wuss_window_t *window,
   has_h     = (window->flags & wuss_WINDOW_HSCROLL) != 0;
   has_title = (window->flags & wuss_WINDOW_NO_TITLEBAR) == 0;
 
+  /* the blank corner where two sprite scrollbars meet: frame */
+  if (p.y >= content.y1 && p.x >= content.x1)
+    return has_title ? wuss_FURNITURE_TITLE : wuss_FURNITURE_CONTENT;
+
   /* bottom edge: the hscroll strip runs its full width */
   if (p.y >= content.y1)
     return has_h    ? wuss_FURNITURE_HSCROLL_WELL

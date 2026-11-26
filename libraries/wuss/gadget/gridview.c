@@ -263,7 +263,7 @@ static void gridview_free_smalls(wuss_gridview_t *gv)
   int i;
 
   for (i = 0; i < gv->nsmalls; i++)
-    bitmap_destroy(gv->smalls[i].small);
+    bitmap_destroy(&gv->alloc, gv->smalls[i].small);
 
   gv->nsmalls = 0;
 }
@@ -291,20 +291,21 @@ static const bitmap_t *gridview_small_glyph(wuss_gridview_t *gv,
   /* resize needs 32bpp: expand an RLE-compressed glyph, then a paletted one,
    * keeping its palette's alpha */
   small = NULL;
-  if (bitmap_clone(glyph, &raw) == result_OK)
+  if (bitmap_clone(&gv->alloc, glyph, &raw) == result_OK)
   {
     deep = NULL;
     if (pixelfmt_log2bpp(raw.format) == 5 ||
-        bitmap_convert(&raw, pixelfmt_bgra8888, &deep) == result_OK)
+        bitmap_convert(&gv->alloc, &raw, pixelfmt_bgra8888, &deep) ==
+        result_OK)
     {
-      if (bitmap_resize(deep != NULL ? deep : &raw,
+      if (bitmap_resize(&gv->alloc, deep != NULL ? deep : &raw,
                         gridview_small_size(glyph->size),
                         bitmap_resample_BOX, 1, &small) != result_OK)
         small = NULL;
     }
-    bitmap_destroy(deep);
-    free(raw.base);
-    free(raw.palette);
+    bitmap_destroy(&gv->alloc, deep);
+    gv->alloc.free(raw.base);
+    gv->alloc.free(raw.palette);
   }
 
   gv->smalls[gv->nsmalls].src   = glyph;
@@ -337,7 +338,7 @@ result_t wuss_gridview_create(wuss_gridview_t            **out,
   if (gv == NULL)
     return result_OOM;
 
-  gv->selected = bitvec_create((unsigned int) count);
+  gv->selected = bitvec_create(&wuss->alloc, (unsigned int) count);
   if (gv->selected == NULL)
   {
     wuss->alloc.free(gv);
@@ -786,8 +787,12 @@ static void gridview_draw_cell(wuss_gridview_t    *gv,
   cell_bg = wuss_gridview_is_selected(gv, index)
           ? wuss->palette[wuss->accent]
           : wuss->palette[wuss->body.window];
-  wuss__fill_colour(wuss, &clipped, &screen_box, cell_bg,
-                    gridview_origin(event));
+  if (wuss_gridview_is_selected(gv, index))
+    wuss__fill_colour(wuss, &clipped, &screen_box, cell_bg,
+                      gridview_origin(event));
+  else
+    wuss__fill_window_body(wuss, &clipped, &screen_box,
+                           gridview_origin(event));
 
   /* a selected label is drawn inverted in its capsule */
   fg = cell_fg;
@@ -960,10 +965,12 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
 
     wuss    = gv->window->task->wuss;
     content = *event->data.redraw.content;
-    wuss__fill_colour(wuss, event->data.redraw.scr, &content,
-                      gv->has_bg ? gv->bg
-                                 : wuss->palette[wuss->body.window],
-                      gridview_origin(event));
+    if (gv->has_bg)
+      wuss__fill_colour(wuss, event->data.redraw.scr, &content, gv->bg,
+                        gridview_origin(event));
+    else
+      wuss__fill_window_body(wuss, event->data.redraw.scr, &content,
+                             gridview_origin(event));
 
     /* only the rows the clip reaches */
     clip_y0 = MAX(event->data.redraw.scr->clip.y0, content.y0);
@@ -1163,9 +1170,12 @@ result_t wuss_gridview_set_count(wuss_gridview_t *gv, int count)
   if (count < 0)
     return result_BAD_ARG;
 
-  fresh = bitvec_create((unsigned int) count);
+  fresh = bitvec_create(&gv->alloc, (unsigned int) count);
   if (fresh == NULL)
+  {
+    wuss_oom(gv->window->task->wuss); /* callers drop the result */
     return result_OOM;
+  }
 
   for (i = 0; i < count && i < gv->count; i++)
     if (bitvec_get(gv->selected, (bitvec_index_t) i))

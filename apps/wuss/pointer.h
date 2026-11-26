@@ -20,8 +20,13 @@
  * afresh and redraws it once wuss is done. app_set_pointer (tasks.h) switches
  * it on and off. */
 
-/* Fetch the arrow from wuss's icon pool and allocate its backing store. Logs
- * and leaves the pointer unavailable if the pool lacks it. */
+/* The pointer comes in this many sizes, 11 to 23 pixels; g_tasks.pointer_size
+ * picks one. */
+#define POINTER_NSIZES 5
+
+/* Fetch the pointers from wuss's icon pool, one per wuss_pointer_shape_t and
+ * size, and allocate their backing store. Logs and leaves the pointer
+ * unavailable if the pool lacks an arrow. */
 void pointer_load(wuss_t *wuss);
 
 /* Free what pointer_load allocated. */
@@ -34,6 +39,12 @@ void pointer_left(void);
 /* Put back the pixels under the pointer in bm, if drawn. Returns whether it
  * was, setting *box to where, for the caller to present. */
 bool pointer_undraw(bitmap_t *bm, box_t *box);
+
+/* The image for the pointer's current shape and size (the hourglass instead
+ * if "busy" and the pool has one), setting *hotspot to its hotspot from the
+ * image's top left. NULL if the pointers failed to load. The hardware
+ * pointer uses it too. */
+const bitmap_t *pointer_image(bool busy, point_t *hotspot);
 
 /* Save what's under the pointer's position in bm and draw it there, if it's
  * on and over the window. Returns whether it drew, setting *box to where. */

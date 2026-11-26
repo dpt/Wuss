@@ -4,7 +4,7 @@ This file gives guidance to coding agents (Claude Code, Codex, etc.) that work w
 
 ## Overview
 
-Wuss is a minimal window manager in C99. It handles window creation, z-ordering, mouse routing, dirty-region redraw and client-delegated content. Its layers are core, furniture, icons, menus, gadgets and components, under `libraries/wuss/`. The interactive `wuss` demo and its tasks live under `apps/wuss/`. Wuss targets desktop (Linux/macOS/Windows), WebAssembly and RISC OS (through GCCSDK).
+Wuss is a minimal window manager in C99. It handles window creation, z-ordering, mouse routing, dirty-region redraw and client-delegated content. Its layers are core, furniture, icons, menus, gadgets and components, under `libraries/wuss/`. The interactive `wuss` app and its tasks live under `apps/wuss/`. Wuss targets desktop (Linux/macOS/Windows), WebAssembly and RISC OS (through GCCSDK).
 
 Wuss began as part of [DPTLib](https://github.com/dpt/DPTLib). It uses DPTLib for everything below the window manager (bitmaps, bmfont, geometry, regions, streams, `result_t`, debug macros).
 
@@ -22,7 +22,7 @@ Each config has its own build directory. There is **no** plain `build/`. Never r
 - `build-sdl/` — Release, ASan on, tests and apps on (`BUILD_APPS=ON`). Use it for the interactive `wuss` app (target `wuss`) and for anything under `apps/wuss/tasks/`.
 - `build-wuss-min/` — Release, tests with `WUSS_FURNITURE=OFF`. It checks that the subsystem options still build when trimmed. If it is missing, configure with `cmake -B build-wuss-min -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=YES -DWUSS_FURNITURE=OFF -DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
 - RISC OS: GCCSDK cross build through `cmake/riscos.cmake`. No build directory exists for it. Leave it alone unless you work on RISC OS.
-- `build-emscripten/` — WebAssembly build of the demo. If it is missing, follow these steps:
+- `build-emscripten/` — WebAssembly build of the `wuss` app. If it is missing, follow these steps:
   1. Configure with `emcmake cmake -B build-emscripten -G Ninja -DBUILD_APPS=ON -DBUILD_TESTS=OFF`.
   2. Build with `cmake --build build-emscripten --target wuss`.
   3. Serve the directory (e.g. `python3 -m http.server -d build-emscripten`) and open `wuss.html`.
@@ -32,7 +32,7 @@ Each config has its own build directory. There is **no** plain `build/`. Never r
 CMake options:
 
 - `BUILD_TESTS`.
-- `BUILD_APPS`: the `wuss` demo. It needs `WUSS_FURNITURE` and `WUSS_COMPONENTS`, and SDL3 off RISC OS.
+- `BUILD_APPS`: the `wuss` app. It needs `WUSS_FURNITURE` and `WUSS_COMPONENTS`, and SDL3 off RISC OS.
 - `USE_ASAN`: ASan + UBSan. DPTLib reads the same cache variable.
 - Subsystems, all default ON: `WUSS_FURNITURE`, `WUSS_ICONBAR`, `WUSS_ICONS`, `WUSS_MENUS` (implies icons), `WUSS_GADGETS` (implies menus), `WUSS_COMPONENTS` (implies gadgets).
 - DPTLib's own options (`USE_FORTIFY`, `DPTLIB_IMAGES_READ_ONLY`) pass through.
@@ -72,14 +72,14 @@ The binary name has a per-config suffix. Debug directories (`build-asan/`) make 
 
 On success the binary prints `++ Tests completed in Ns: N of N tests passed.`
 
-To drive the real demo headless:
+To drive the real `wuss` app headless:
 
 1. Write a script. The commands are `move`, `click`, `key`, `wait N`, `dump`, `png FILE` and `quit`. See `apps/wuss/script.h`.
 2. From the repo root, run `SDL_VIDEODRIVER=dummy build-sdl/wuss --script FILE`.
 
 `png` dumps the framebuffer, not the desktop.
 
-Painting demo: run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --script FILE`. To open a canvas, use `click select 447 450`, `wait 5`, `click select 578 411`, `wait 10`. The canvas content starts at y=121. The size bar pane is 222,90–622,120. Slider end caps ignore clicks, so click inside the trough. Crop and zoom screenshots with `sips` (no PIL).
+Painting task: run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --script FILE`. To open a canvas, use `click select 447 450`, `wait 5`, `click select 578 411`, `wait 10`. The canvas content starts at y=121. The size bar pane is 222,90–622,120. Slider end caps ignore clicks, so click inside the trough. Crop and zoom screenshots with `sips` (no PIL).
 
 ### Adding a new test
 
@@ -104,7 +104,7 @@ Painting demo: run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --scri
 
 **Docs.** `docs/windowing/` (start at `wuss.md`), `docs/adr/` for decisions, `CONTEXT.md` for the domain glossary.
 
-**RISC OS.** The toolchain file sets `TARGET_RISCOS`. That makes DPTLib fetch and build zlib, libpng and libjpeg-turbo from source. It also links OSLib from `$GCCSDK_INSTALL_ENV` and applies `riscos_set_flags()`. The demo uses `apps/wuss/frontend-riscos.c` instead of SDL.
+**RISC OS.** The toolchain file sets `TARGET_RISCOS`. That makes DPTLib fetch and build zlib, libpng and libjpeg-turbo from source. It also links OSLib from `$GCCSDK_INSTALL_ENV` and applies `riscos_set_flags()`. The `wuss` app uses `apps/wuss/frontend-riscos.c` instead of SDL.
 
 ## Code style
 
@@ -119,6 +119,7 @@ Painting demo: run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --scri
 - Before you commit any `.c`/`.h` changes, run these tools on the same files, together with `wrap_protos.py` and `wrap_doxygen.py`:
   - `python3 tools/fmt/realign_decls.py <file>` (aligns declaration blocks).
   - `python3 tools/fmt/balance_braces.py <file>` (if one branch of an `if`/`else` chain has braces, it braces all branches).
+- Each `tools/fmt` script takes several paths as separate arguments: `python3 tools/fmt/realign_decls.py a.c b.h`. Check that each one exits 0. A traceback means the formatting did not run.
 
 ## Reuse DPTLib
 
@@ -137,7 +138,7 @@ Before you write your own code, grep DPTLib's `include/` (the fetched copy, or `
   - A leaf can contain `.` (for example, an entry in a directory listing). `pathf` damages such a leaf. To join a directory and such a leaf, use the host separator (see `filing_join` in `filing.c`).
 - Errors: `result_t` codes and `check` / `sentinel` (`base/result.h`, `base/debug.h`).
 
-A new helper that does not depend on wuss belongs in DPTLib. Put it in the matching library area, with a test. Do not put it in Wuss, a demo or a task.
+A new helper that does not depend on wuss belongs in DPTLib. Put it in the matching library area, with a test. Do not put it in Wuss, the `wuss` app or a task.
 
 ## Keyboard shortcuts
 

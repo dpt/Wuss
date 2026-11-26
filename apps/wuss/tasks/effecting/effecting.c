@@ -34,20 +34,7 @@ static void effecting_update(effecting_task_t *ec, int rechain)
 
   ec->show_original = 0;
   wuss_window_invalidate_visible(ec->base.window);
-}
-
-static void effecting_menu_enable(effecting_task_t *ec, int row, int enabled)
-{
-  wuss_menu_disable_item_live(ec->base.menu_handle, &ec->base.menu, row,
-                              !enabled);
-}
-
-/* Sets the rows to match the selection and the stack. */
-static void effecting_menu_update(effecting_task_t *ec)
-{
-  effectstack_menu_update(&ec->stack);
-  effecting_menu_enable(ec, EFFECTING_MENU_APPLY, ec->stack.nelements > 0);
-  effecting_menu_enable(ec, EFFECTING_MENU_CANCEL, ec->stack.nelements > 0);
+  histview_update(&ec->histogram, &ec->stack.result);
 }
 
 /* effectstack_changed_fn_t: opaque is the effecting_task_t */
@@ -57,13 +44,17 @@ static void effecting_changed(void *opaque, int rechain)
 
   ec = opaque;
 
-  effecting_menu_update(ec);
   effecting_update(ec, rechain);
 }
 
-/* Makes the result the new source and empties the stack. */
-static void effecting_apply(effecting_task_t *ec)
+/* effectstack_apply_fn_t: makes the result the new source and empties the
+ * stack. opaque is the effecting_task_t */
+static void effecting_apply(void *opaque)
 {
+  effecting_task_t *ec;
+
+  ec = opaque;
+
   if (ec->source.base == NULL || ec->stack.result.base == NULL)
     return;
 
@@ -84,7 +75,7 @@ static result_t effecting_saveas_save(const char *path, void *opaque)
   if (ec->stack.result.base == NULL)
     return result_BAD_ARG; /* nothing loaded yet; nothing to save */
 
-  return bitmap_save_png(&ec->stack.result, path);
+  return bitmap_save_png(NULL, &ec->stack.result, path);
 }
 
 /* Seed Save As with "<image>-effects.png". */
@@ -149,6 +140,8 @@ static result_t effecting_take(effecting_task_t *ec,
   if (rc != result_OK)
     return rc;
 
+  histview_update(&ec->histogram, &ec->stack.result);
+
   opening = ec->base.window == NULL;
   rc = effecting_fit(ec);
   if (rc != result_OK)
@@ -172,15 +165,9 @@ static result_t effecting_show(effecting_task_t *ec, const char *path)
   char     name[EFFECTING_MAX_NAME_LEN];
   bitmap_t next;
 
-  if (!task_image_name(path, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  rc = bitmap_load_deep(&next, path, pixelfmt_rgba8888);
+  rc = task_image_load(path, name, sizeof(name), &next, "effecting");
   if (rc != result_OK)
-  {
-    logf_warning("effecting: cannot load \"%s\" (rc=0x%X)", path, rc);
     return rc;
-  }
 
   return effecting_take(ec, &next, path, name);
 }
@@ -210,12 +197,12 @@ static result_t effecting_saveas_bitmap(bitmap_t **out, void *opaque)
   if (ec->stack.result.base == NULL)
     return result_BAD_ARG;
 
-  return bitmap_convert(&ec->stack.result, pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, &ec->stack.result, pixelfmt_rgba8888, out);
 }
 
 /* ----------------------------------------------------------------------- */
 
-/* Builds the static menus; the Edit row and flags are set per open. */
+/* Builds the static menus; the flags are set per open. */
 static void effecting_build_menus(effecting_task_t *task)
 {
   dithermenu_init(&task->dither, task->dithering);
@@ -223,18 +210,9 @@ static void effecting_build_menus(effecting_task_t *task)
 
   WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_BORROWED_SUBMENU, &task->dither.display);
+  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram", 0);
   taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
-  effectstack_menu_rows(&task->stack, &task->base.menu, task->menu_items,
-                        EFFECTING_MENU_STACK);
-  task->menu_items[EFFECTING_MENU_STACK + EFFECTSTACK_ROW_ADD].flags |=
-    wuss_MENU_ITEM_DASHED;
-  task->menu_items[EFFECTING_MENU_STACK + EFFECTSTACK_ROW_LEVEL].flags |=
-    wuss_MENU_ITEM_DASHED;
-  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_APPLY, "Apply",
-                 wuss_MENU_ITEM_DASHED);
-  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_CANCEL, "Cancel",
-                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->base.menu, "Effects", task->menu_items,
                   NELEMS(task->menu_items));
 }
@@ -255,9 +233,17 @@ static result_t effecting_init(effecting_task_t *task)
   task->dithering = screen_DITHER_BLUE_NOISE;
   task->scale     = 100;
 
-  rc = effectstack_init(&task->stack, &task->base, effecting_changed, task);
+  /* the effect_* glyphs for the stack */
+  rc = wuss_task_iconpool_load_resource(delegate, wuss_get_resources(wuss));
   if (rc != result_OK)
     return rc;
+
+  rc = effectstack_init(&task->stack, &task->base, effecting_changed,
+                        effecting_apply, task);
+  if (rc != result_OK)
+    return rc;
+
+  histview_init(&task->histogram, &task->base);
 
   rc = wuss_scaleview_create(&task->scaleview, wuss,
                              effecting_scaleview_choice, task);
@@ -304,8 +290,6 @@ static result_t effecting_open_menu(effecting_task_t *ec)
 {
   result_t rc;
 
-  effecting_menu_update(ec);
-
   rc = wuss_scaleview_set_percent(ec->scaleview, ec->scale);
   if (rc != result_OK)
     return rc;
@@ -331,22 +315,11 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
     return result_OK;
   }
 
-  if (menu != &ec->base.menu)
-    return result_OK;
+  if (menu == &ec->base.menu && index == EFFECTING_MENU_HISTOGRAM &&
+      ec->base.window != NULL)
+    return histview_open(&ec->histogram, ec->base.window, &ec->stack.result);
 
-  switch (index)
-  {
-  case EFFECTING_MENU_APPLY:
-    effecting_apply(ec);
-    return result_OK;
-
-  case EFFECTING_MENU_CANCEL:
-    effectstack_reset(&ec->stack);
-    return result_OK;
-
-  default:
-    return result_OK;
-  }
+  return result_OK;
 }
 
 static result_t effecting_handle(wuss_window_t      *window,
@@ -364,11 +337,17 @@ static result_t effecting_handle(wuss_window_t      *window,
     return result_OK;
   }
 
-  /* the stack is meaningless without its image */
+  /* the stack and histogram are meaningless without their image */
   if (event->kind == wuss_EVENT_CLOSE && window == ec->base.window)
+  {
     effectstack_close(&ec->stack);
+    histview_close(&ec->histogram);
+  }
 
   if (effectstack_event(&ec->stack, window, event, &rc))
+    return rc;
+
+  if (histview_event(&ec->histogram, window, event, &rc))
     return rc;
 
   switch (event->kind)
@@ -400,10 +379,6 @@ static result_t effecting_handle(wuss_window_t      *window,
     return taskapp_window_data_load(ec->base.wuss, ec->base.delegate, ec,
                                     (taskapp_data_load_fn_t) effecting_show,
                                     event->data.message);
-
-  case wuss_EVENT_MENU_CLOSED:
-    effecting_menu_update(ec);
-    return result_OK;
 
   case wuss_EVENT_CLOSE_ADJUST:
     if (window != ec->base.window)

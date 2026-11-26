@@ -26,7 +26,10 @@
 #include "io/path.h"
 #include "wuss/icon.h"
 #include "wuss/task.h"
+#include "wuss/toolsprites.h"
 #include "wuss/wuss.h"
+
+#include "wuss/component/error.h"
 
 #include "frontend.h"
 #include "options.h"
@@ -148,6 +151,13 @@ static bool frame_poll(struct wuss_frame_ctx *c,
   return wuss_frontend_poll(c->frontend, ev);
 }
 
+/* the loop drops what its calls return, bar running out of memory */
+static void frame_check(wuss_t *wuss, result_t rc)
+{
+  if (rc == result_OOM)
+    wuss_oom(wuss);
+}
+
 static void wuss_frame(void *arg)
 {
   struct wuss_frame_ctx *c = arg;
@@ -156,6 +166,8 @@ static void wuss_frame(void *arg)
   bool                 move_pending;
   point_t              move_pos;
   wuss_key_modifiers_t move_mods;
+  point_t              hotspot;
+  const bitmap_t      *cursor;
   bool                 garbage;
   bool                 stress;
   bool                 redraw_all;
@@ -205,7 +217,7 @@ static void wuss_frame(void *arg)
     if (move_pending)
     {
       wuss_set_modifiers(c->wuss, move_mods);
-      wuss_mouse_move(c->wuss, move_pos, NULL);
+      frame_check(c->wuss, wuss_mouse_move(c->wuss, move_pos, NULL));
       move_pending = false;
     }
 
@@ -226,21 +238,27 @@ static void wuss_frame(void *arg)
     switch (ev.kind)
     {
     case wuss_INPUT_QUIT:
-      g_tasks.quit = true;
+      /* a script has nobody to answer an objection, so it quits outright */
+      if (scripting)
+        g_tasks.quit = true;
+      else
+        (void) tasks_shutdown();
       break;
 
     case wuss_INPUT_MOUSE_DOWN:
       wuss_set_modifiers(c->wuss, ev.mods);
-      wuss_mouse_click(c->wuss, ev.pos, ev.button, wuss_MOUSE_DOWN, NULL);
+      frame_check(c->wuss, wuss_mouse_click(c->wuss, ev.pos, ev.button,
+                                            wuss_MOUSE_DOWN, NULL));
       break;
 
     case wuss_INPUT_MOUSE_UP:
       wuss_set_modifiers(c->wuss, ev.mods);
-      wuss_mouse_click(c->wuss, ev.pos, ev.button, wuss_MOUSE_UP, NULL);
+      frame_check(c->wuss, wuss_mouse_click(c->wuss, ev.pos, ev.button,
+                                            wuss_MOUSE_UP, NULL));
       break;
 
     case wuss_INPUT_WHEEL:
-      wuss_scroll(c->wuss, ev.pos, ev.wheel, NULL);
+      frame_check(c->wuss, wuss_scroll(c->wuss, ev.pos, ev.wheel, NULL));
       break;
 
     case wuss_INPUT_KEY:
@@ -270,22 +288,22 @@ static void wuss_frame(void *arg)
           wuss_frontend_clipboard_pull(c->frontend, c->wuss);
 
         gen = wuss_clipboard_generation(c->wuss);
-        wuss_key(c->wuss, ev.key, ev.mods, &claimed);
+        frame_check(c->wuss, wuss_key(c->wuss, ev.key, ev.mods, &claimed));
         if (wuss_clipboard_generation(c->wuss) != gen)
           wuss_frontend_clipboard_set(c->frontend, wuss_clipboard_get(c->wuss));
 
         if (!claimed)
-          (void) tasks_launcher_key(ev.key, ev.mods);
+          frame_check(c->wuss, tasks_launcher_key(ev.key, ev.mods));
       }
       break;
 
     case wuss_INPUT_KEY_UP:
-      wuss_key_up(c->wuss, ev.key, ev.mods);
+      frame_check(c->wuss, wuss_key_up(c->wuss, ev.key, ev.mods));
       break;
 
     case wuss_INPUT_RESIZE:
       /* app_set_mode leaves the screen alone if it fails */
-      (void) app_set_mode(ev.size, app_get_depth());
+      frame_check(c->wuss, app_set_mode(ev.size, app_get_depth()));
       break;
 
     default:
@@ -296,14 +314,17 @@ static void wuss_frame(void *arg)
   if (move_pending)
   {
     wuss_set_modifiers(c->wuss, move_mods);
-    wuss_mouse_move(c->wuss, move_pos, NULL);
+    frame_check(c->wuss, wuss_mouse_move(c->wuss, move_pos, NULL));
   }
 
-  wuss_idle(c->wuss);
+  frame_check(c->wuss, wuss_idle(c->wuss));
   tasks_reap_apps();
 
   wuss_frontend_capture_mouse(c->frontend,
                               wuss_is_dragging(c->wuss) || wuss_is_capturing(c->wuss));
+  cursor = pointer_image(false, &hotspot);
+  wuss_frontend_set_cursor(c->frontend, wuss_get_pointer_shape(c->wuss),
+                           cursor, hotspot);
 
   /* the launcher's Debug picks only set flags; act on them once per frame */
   garbage    = g_tasks.debug_garbage;
@@ -439,6 +460,8 @@ static result_t run_wuss(const char    *resources,
   wuss_t          *wuss;
   wuss_frontend_t *frontend;
   int              scr_nentries;
+  bitmap_t        *tile;
+  wuss_config_t    live;
 
   palette_name = theme->palette;
   font_family  = theme->font;
@@ -448,6 +471,7 @@ static result_t run_wuss(const char    *resources,
   family    = NULL;
   frontend  = NULL;
   wuss      = NULL;
+  tile      = NULL;
 
   {
     /* palette_name names a *.hex file under resources/wuss-tasks/palettes,
@@ -468,7 +492,8 @@ static result_t run_wuss(const char    *resources,
     /* [0] regular and [1] bold come from the font_family family (-f); bold
      * is the next heavier face than regular (regular itself if there is
      * none) */
-    rc = bmfontfamily_scan(pathf("%s/resources/bmfonts/%s", resources,
+    rc = bmfontfamily_scan(NULL,
+                           pathf("%s/resources/bmfonts/%s", resources,
                                  font_family),
                            &family);
     if (rc != result_OK)
@@ -513,7 +538,7 @@ static result_t run_wuss(const char    *resources,
         filename = font_path;
       }
       logf_info("wuss: loading font \"%s\"", filename);
-      rc = bmfont_create(filename, &fonts[i]);
+      rc = bmfont_create(NULL, filename, &fonts[i]);
       if (rc != result_OK)
       {
         logf_error("wuss: bmfont_create(\"%s\") failed, rc=0x%X (%s)", filename,
@@ -544,7 +569,7 @@ static result_t run_wuss(const char    *resources,
                              palette, NELEMS(palette));
   wuss_frontend_set_palette(frontend, scr_palette, scr_nentries);
 
-  rc = bitmap_init(&g.bm, SIZE2D(scr_width, scr_height), fmt, rowbytes,
+  rc = bitmap_init(NULL, &g.bm, SIZE2D(scr_width, scr_height), fmt, rowbytes,
                    scr_palette, pixels);
   logf_info("wuss: bitmap_init -> rc=0x%X (%s)", rc, wuss_result_string(rc));
   if (rc != result_OK)
@@ -561,6 +586,8 @@ static result_t run_wuss(const char    *resources,
                                 * never a text font choice */
 
     theme_fill_config(theme, &config);
+    tile                    = theme_load_tile(resources, theme);
+    config.body.window_tile = tile;
 
     for (i = 0; i < nfonts; i++)
     {
@@ -588,6 +615,14 @@ static result_t run_wuss(const char    *resources,
       if (rc != result_OK)
         goto Failure;
     }
+    if (theme->toolsprites[0] != '\0')
+    {
+      rc = wuss_set_toolsprites(wuss, pathf("%s/resources/%s", resources,
+                                            theme->toolsprites));
+      if (rc != result_OK)
+        logf_error("wuss: toolsprites '%s' unavailable -- flat furniture",
+                   theme->toolsprites);
+    }
     theme_set_current(theme->name);
 
     /* the desktop logo and the pointer arrow live in the icon pool, which
@@ -600,7 +635,11 @@ static result_t run_wuss(const char    *resources,
       (void) wuss_set_backdrop(wuss, &config.backdrop);
 
     pointer_load(wuss);
-  }
+
+    /* built now, while there is memory, so it can show when there is not */
+    rc = wuss_error_oom_prepare(wuss);
+    if (rc != result_OK)
+      goto Failure;  }
 
   g_tasks.wuss           = wuss;
   g_tasks.frontend       = frontend;
@@ -702,10 +741,18 @@ Failure:
    * every registered task node, but not the per-instance task_data block a
    * spawn_* calloc'd, so any task window left open at quit leaks that block.
    * Harmless at process exit. */
+  /* a theme change in Configuring may have swapped the tile */
+  if (wuss != NULL)
+  {
+    wuss_get_config(wuss, &live);
+    tile = (bitmap_t *) live.body.window_tile;
+  }
+
   wuss_destroy(wuss); /* also sweeps g.menu_task and closes any open chain,
                        * including the shared proginfo singleton's window */
 
   pointer_free();
+  bitmap_destroy(NULL, tile);
 
   for (i = 0; i < nfonts; i++)
     bmfont_destroy(fonts[i]);
@@ -740,8 +787,8 @@ result_t app_set_mode(size2d_t size, int depth)
   /* drop the old palette buffer: it's sized for the old format, and
    * bitmap_init would otherwise copy out of it (overrunning if the new
    * format has more entries) and leak it. Rebuilt below. */
-  bitmap_set_palette(&g.bm, NULL);
-  rc = bitmap_init(&g.bm, size, fmt, rowbytes, NULL, pixels);
+  bitmap_set_palette(NULL, &g.bm, NULL);
+  rc = bitmap_init(NULL, &g.bm, size, fmt, rowbytes, NULL, pixels);
   if (rc != result_OK)
     return rc;
 
@@ -750,7 +797,7 @@ result_t app_set_mode(size2d_t size, int depth)
   if (scr_nentries > 0)
   {
     tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-    bitmap_set_palette(&g.bm, scr_palette);
+    bitmap_set_palette(NULL, &g.bm, scr_palette);
     wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
   }
 
@@ -770,7 +817,7 @@ result_t app_set_mode(size2d_t size, int depth)
 
 result_t tasks_set_screen_palette(const colour_t *palette, int npalette)
 {
-  bitmap_set_palette(&g.bm, palette);
+  bitmap_set_palette(NULL, &g.bm, palette);
   wuss_frontend_set_palette(g_tasks.frontend, palette, npalette);
 
   /* same screen, new physical palette: wuss_resize rematches the fills and

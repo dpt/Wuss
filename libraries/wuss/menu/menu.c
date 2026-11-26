@@ -490,19 +490,27 @@ result_t wuss_menu_open_at_pointer(wuss_task_t        *task,
   return wuss_menu_open(task, menu, wuss_get_pointer(task->wuss), out);
 }
 
-void wuss_menu_close(wuss_menu_handle_t handle)
+struct wuss__menu *wuss__menu_live_root(wuss_menu_handle_t handle)
 {
   struct wuss__menu *root;
 
   if (handle == NULL)
-    return;
+    return NULL;
 
   root = handle;
   while (root->parent != NULL)
     root = root->parent;
 
-  if (root->wuss->menu->chain != root)
-    return; /* stale handle */
+  return (root->wuss->menu->chain == root) ? root : NULL;
+}
+
+void wuss_menu_close(wuss_menu_handle_t handle)
+{
+  struct wuss__menu *root;
+
+  root = wuss__menu_live_root(handle);
+  if (root == NULL)
+    return;
 
   root->wuss->menu->chain = NULL;
   wuss__menu_close_from(root);
@@ -512,31 +520,14 @@ void wuss_menu_dismiss(wuss_menu_handle_t handle)
 {
   struct wuss__menu *root;
 
-  if (handle == NULL)
-    return;
-
-  root = handle;
-  while (root->parent != NULL)
-    root = root->parent;
-
-  if (root->wuss->menu->chain != root)
-    return; /* stale handle */
-
-  wuss__menu_abandon(root->wuss);
+  root = wuss__menu_live_root(handle);
+  if (root != NULL)
+    wuss__menu_abandon(root->wuss);
 }
 
 int wuss_menu_is_open(wuss_menu_handle_t handle)
 {
-  struct wuss__menu *root;
-
-  if (handle == NULL)
-    return 0;
-
-  root = handle;
-  while (root->parent != NULL)
-    root = root->parent;
-
-  return root->wuss->menu->chain == root;
+  return wuss__menu_live_root(handle) != NULL;
 }
 
 const wuss_menu_t *wuss_menu_handle_menu(wuss_menu_handle_t handle)

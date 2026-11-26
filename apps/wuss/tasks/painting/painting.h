@@ -6,6 +6,7 @@
 #ifdef WUSS_APP
 
 #include "framebuf/colour.h"
+#include "framebuf/colourspace.h"
 #include "geom/point.h"
 #include "geom/stage.h"
 #include "io/path.h"
@@ -13,14 +14,18 @@
 #include "wuss/icon-spec.h"
 #include "wuss/menu.h"
 #include "wuss/component/colourpicker.h"
+#include "wuss/component/colourramp.h"
 #include "wuss/component/saveas.h"
 #include "wuss/component/scaleview.h"
+#include "wuss/gadget/stringset.h"
 #include "wuss/gadget/swatches.h"
 #include "wuss/task.h"
 #include "wuss/window.h"
 
 #include "../common/dithermenu.h"
 #include "../common/taskapp.h"
+#include "../common/toneedit.h"
+#include "../palette/palette.h"
 
 #include "painting-doc.h"
 #include "painting-new.h"
@@ -37,7 +42,7 @@
 typedef enum painting_setting
 {
   painting_SETTING_SIZE,      /* brush and outline width, spray radius */
-  painting_SETTING_NOZZLE,    /* the paintbrush's nozzle, a button */
+  painting_SETTING_NOZZLE,    /* the paintbrush's nozzle, a string set */
   painting_SETTING_DRY,       /* how soon the paintbrush's pot runs dry,
                                * percent; 0 never */
   painting_SETTING_DENSITY,   /* the spray's dots per call, as a percentage */
@@ -54,6 +59,12 @@ typedef enum painting_setting
                                * option */
   painting_SETTING_SNAP,      /* the ellipses' snap to nice circle sizes, an
                                * option */
+  painting_SETTING_SHAPE,     /* the gradient's shape, a string set */
+  painting_SETTING_REFLECT,   /* the gradient's reflect switch, an option */
+  painting_SETTING_RAMP,      /* the gradient's ramp switch, an option, then
+                               * a button to edit the ramp */
+  painting_SETTING_TONE,      /* the gradient's tone switch, an option, then
+                               * a button to edit the tone map */
   painting_SETTING_SYMMETRY,  /* a label, then an option per mirror */
   painting_SETTING__COUNT
 }
@@ -89,6 +100,7 @@ typedef enum painting_tool
   painting_TOOL_GRADIENT, /* drag a linear gradient over the selection */
   painting_TOOL_SPRAY, /* scatter dots around the pointer while held */
   painting_TOOL_SELECT, /* rubber-band a rectangular selection */
+  painting_TOOL_SELECT_ELLIPSE, /* rubber-band an elliptical selection */
   painting_TOOL_LASSO,  /* drag out a freeform selection */
   painting_TOOL_WAND,   /* select the similar colour around a click */
   painting_TOOL_PICK,   /* take the fg (SELECT) or bg (ADJUST) from the canvas */
@@ -106,6 +118,7 @@ enum
   PAINTING_MENU_EDIT,      /* submenu: PAINTING_EDIT_* */
   PAINTING_MENU_VIEW,      /* submenu: PAINTING_VIEW_* */
   PAINTING_MENU_SELECTION, /* submenu: PAINTING_SEL_* */
+  PAINTING_MENU_CHANNELS,  /* submenu: PAINTING_CHAN_* */
   PAINTING_MENU_TRANSFORM, /* submenu: PAINTING_XFORM_* */
   PAINTING_MENU_PALETTE,   /* submenu: PAINTING_PAL_* */
   PAINTING_MENU__COUNT
@@ -123,6 +136,17 @@ enum
   PAINTING_VIEW_TILED,     /* ticked while PAINTING_SYM_TILED is on */
   PAINTING_VIEW_DISPLAY,   /* submenu: dithermenu_t's Display */
   PAINTING_VIEW__COUNT
+};
+
+/* the Channels submenu's rows, each ticked while drawing may change it; also
+ * the bits of channels */
+enum
+{
+  PAINTING_CHAN_RED,
+  PAINTING_CHAN_GREEN,
+  PAINTING_CHAN_BLUE,
+  PAINTING_CHAN_ALPHA,
+  PAINTING_CHAN__COUNT
 };
 
 /* the symmetry's bits, each set in symmetry by 1 << this. the mirrors are
@@ -165,6 +189,7 @@ enum
   PAINTING_PAL_EDIT,    /* open the colour picker on the selected swatch */
   PAINTING_PAL_REMOVE,  /* remove the selected swatch */
   PAINTING_PAL_DESKTOP, /* replace the palette with the desktop's */
+  PAINTING_PAL_LOAD,    /* submenu: the bundled .hex palettes */
   PAINTING_PAL_SAVE,    /* leaf: Save As for a .hex palette file */
   PAINTING_PAL__COUNT
 };
@@ -211,8 +236,6 @@ typedef struct painting_task
                                  * the canvas */
   point_t            page;      /* the canvas's origin in the window */
   int                zoom;      /* window pixels per canvas pixel */
-  char              path[DPTLIB_MAXPATH]; /* document's file; "" until
-                                            * loaded or saved */
   colour_t           fg, bg;
   painting_tool_t    tool;
   paintingdoc_nozzle_t nozzle;  /* the paintbrush and pencil's nozzle */
@@ -262,11 +285,20 @@ typedef struct painting_task
                                  * tool's settings, which a tool change
                                  * replaces */
   int                nsizebar_icons;
-  wuss_icon_t       *nozzle_icon; /* the nozzle button, or NULL if not shown */
   wuss_icon_t       *perfect_icon; /* the pixel-perfect option, or NULL if not
                                     * shown */
   wuss_icon_t       *snap_icon; /* the nice-circle option, or NULL if not
                                  * shown */
+  wuss_icon_t       *reflect_icon; /* the reflect option, or NULL if not
+                                    * shown */
+  wuss_stringset_t  *sizebar_set; /* the nozzle or the gradient's shape, or
+                                   * NULL if neither shown */
+  wuss_icon_t       *ramp_icon; /* the ramp option, or NULL if not shown */
+  wuss_icon_t       *ramp_edit_icon; /* the ramp's edit button, or NULL if
+                                      * not shown */
+  wuss_icon_t       *tone_icon; /* the tone option, or NULL if not shown */
+  wuss_icon_t       *tone_edit_icon; /* the tone's edit button, or NULL if
+                                      * not shown */
   wuss_icon_t       *sym_icons[PAINTING_SYM_TILED]; /* the mirror options by
                                  * PAINTING_SYM_*, or NULL if not shown */
   wuss_icon_t       *pot_icons[PAINTING_POT_LEVELS]; /* the pot gauge's
@@ -293,6 +325,10 @@ typedef struct painting_task
   wuss_menu_t        edit_menu;
   wuss_menu_item_t   sel_items[PAINTING_SEL__COUNT];
   wuss_menu_t        sel_menu;
+  wuss_menu_item_t   chan_items[PAINTING_CHAN__COUNT];
+  wuss_menu_t        chan_menu;
+  unsigned int       channels;  /* bit 1 << PAINTING_CHAN_* set while drawing
+                                 * may change that channel */
   wuss_menu_item_t   xform_items[PAINTING_XFORM__COUNT];
   wuss_menu_t        xform_menu;
   wuss_menu_item_t   scale_items[PAINTING_SCALE__COUNT];
@@ -301,6 +337,9 @@ typedef struct painting_task
   wuss_menu_item_t   pal_items[PAINTING_PAL__COUNT];
   wuss_menu_t        pal_menu;
   wuss_saveas_t     *pal_saveas; /* owned: Palette's "Save" leaf */
+  palette_groups_t   pals;      /* the bundled palettes, by size */
+  wuss_menu_item_t   pal_load_items[PALETTE_MAX_GROUPS];
+  wuss_menu_t        pal_load_menu;
   colour_t           palette[PAINTING_PALETTE_MAX]; /* the document's own
                                  * palette, which the swatches show */
   int                npalette;
@@ -316,6 +355,20 @@ typedef struct painting_task
                                  * the swatch Edit and Remove act on */
   wuss_colourpicker_t *picker;  /* edits a chip; made on first use, else NULL */
   colour_t          *picking;   /* &fg or &bg: the chip the picker edits */
+  screen_gradient_t  gradient;  /* the gradient's shape */
+  int                reflect;   /* non-zero: the gradient runs out and back */
+  int                use_ramp;  /* non-zero: the gradient runs along ramp,
+                                 * not from fg to bg */
+  colour_stop_t      ramp[WUSS_COLOURRAMP_MAX_STOPS]; /* the gradient's ramp;
+                                 * fg to bg until edited */
+  colourspace_blend_t blend;    /* the model the ramp's stops blend through */
+  int                nramp;     /* 0 until the ramp is first wanted */
+  wuss_colourramp_t *ramp_editor; /* edits ramp; made on first use, else
+                                   * NULL */
+  int                use_tone;  /* non-zero: tone reshapes the gradient */
+  tonemap_t         *tone;      /* maps each channel's position along the
+                                 * gradient; made on first use, else NULL */
+  toneedit_t        *tone_editor; /* edits tone; made with it, else NULL */
 }
 painting_task_t;
 

@@ -154,7 +154,10 @@ result_t wuss_colourmenu_set_title(const char *title)
 
   copy = alloc_strdup(&g.alloc, title ? title : "Colour");
   if (copy == NULL)
+  {
+    wuss_oom((wuss_t *) g.wuss); /* callers drop the result */
     return result_OOM;
+  }
 
   g.alloc.free(g.title);
   g.title       = copy;

@@ -312,7 +312,7 @@ result_t wuss_lifecycle_test(const char *resources)
     wuss_window_t *win_fit, *win_over;
 
     /* a 100x100 view onto the same pixels (rowbytes stays 200 wide) */
-    rc = bitmap_init(&small_bm, SIZE2D(100, 100), pixelfmt_bgrx8888,
+    rc = bitmap_init(NULL, &small_bm, SIZE2D(100, 100), pixelfmt_bgrx8888,
                      rowbytes, NULL, fixture.pixels);
     if (rc != result_OK)
       goto Failure;
@@ -504,6 +504,7 @@ result_t wuss_lifecycle_test(const char *resources)
     fill.colour     = 0;
     fill.pattern    = screen_PATTERN_GREY50;
     fill.pattern_bg = 1;
+    fill.tile       = NULL;
     rc = wuss_set_colour_fill(bw, 2, &fill);
     if (rc == result_OK)
       rc = wuss_set_backdrop(bw, &wuss_BACKDROP_COLOUR(2));
@@ -522,9 +523,31 @@ result_t wuss_lifecycle_test(const char *resources)
     if (rc != result_OK || PATTERNED || PX(0, 0) == red)
       goto BackdropFail;
 
+    /* red given a tile of red and white checks: the red backdrop tiles it */
+    image_px[0] = image_px[3] = red;
+    image_px[1] = image_px[2] = 0xFFFFFFFF;
+    rc = bitmap_init(NULL, &image, SIZE2D(2, 2), pixelfmt_bgrx8888, 8, NULL,
+                     image_px);
+    if (rc != result_OK)
+      goto BackdropFail;
+    fill.colour     = 2;
+    fill.pattern    = screen_PATTERN_SOLID;
+    fill.pattern_bg = wuss_NO_BACKGROUND;
+    fill.tile       = &image;
+    rc = wuss_set_colour_fill(bw, 2, &fill);
+    if (rc == result_OK)
+      rc = wuss_redraw(bw);
+    if (rc != result_OK || PX(0, 0) != red || PX(1, 0) == red ||
+        PX(2, 0) != red || PX(0, 1) == red)
+      goto BackdropFail;
+    fill.colour = wuss_NO_BACKGROUND; /* drop the override */
+    rc = wuss_set_colour_fill(bw, 2, &fill);
+    if (rc != result_OK)
+      goto BackdropFail;
+
     /* a red image centred over a black backdrop */
     image_px[0] = image_px[1] = image_px[2] = image_px[3] = red;
-    rc = bitmap_init(&image, SIZE2D(2, 2), pixelfmt_bgrx8888, 8, NULL,
+    rc = bitmap_init(NULL, &image, SIZE2D(2, 2), pixelfmt_bgrx8888, 8, NULL,
                      image_px);
     if (rc != result_OK)
       goto BackdropFail;
@@ -568,10 +591,12 @@ BackdropOK: ;
 
     small = NULL;
     tall  = NULL;
-    rc = bmfont_create(pathf("%s/resources/bmfonts/Tiny/Regular.png",
+    rc = bmfont_create(NULL,
+                       pathf("%s/resources/bmfonts/Tiny/Regular.png",
                              resources), &small);
     if (rc == result_OK)
-      rc = bmfont_create(pathf("%s/resources/bmfonts/DPT-CookeTall/Regular.png",
+      rc = bmfont_create(NULL,
+                         pathf("%s/resources/bmfonts/DPT-CookeTall/Regular.png",
                                resources), &tall);
     if (rc != result_OK)
       goto Failure;

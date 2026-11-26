@@ -96,7 +96,7 @@ typedef struct minesweeping_task
   bmfont_t                *hud_font; /* owned; draws the mines/timer HUD */
   int                      hud_font_h; /* hud_font's glyph cell height */
   int                      hud_field_w; /* pixel width of a "999" field in
-                                         * hud_font, plus a small margin */
+                                         * hud_font */
   const bitmap_t          *mine_bm; /* private pool "mine"; drawn on a revealed
                                      * mine cell */
   const bitmap_t          *flag_bm; /* private pool "flag"; drawn on a flagged
@@ -124,29 +124,34 @@ typedef struct minesweeping_task
     colour_t cell_revealed;
     colour_t cell_hidden;
     colour_t cell_border;
-    colour_t hud_fg;
+    colour_t mines_fg;      /* mines-remaining counter */
+    colour_t timer_fg;      /* elapsed-seconds timer */
     colour_t hud_bg;
     colour_t fill;          /* HUD strip and board frame */
     colour_t dead_bg;       /* banner background on death */
     colour_t won_bg;        /* banner background on win */
     colour_t banner_fg;
     colour_t cursor;        /* keyboard cursor outline */
+    colour_t bevel_light;   /* board indent, bottom/right */
+    colour_t bevel_dark;    /* board indent, top/left */
   }                          colours;
 
   fireball_t               boom; /* death explosion over the board */
 }
 minesweeping_task_t;
 
-#define MS_BORDER MINESWEEPING_CELL /* one grid unit all round */
+/* one gutter width all round: around the board, above the HUD and between the
+ * HUD and the board */
+#define MS_BORDER (MINESWEEPING_CELL / 2)
 
 #define MS_BOOM_PARTICLES (MAX_PARTICLES / 2) /* particles per detonation */
 
 /* the HUD strip's height and the mines/timer fields' width are sized off the
  * HUD font's own metrics (DPT-Digits-Bold-Lg), not MINESWEEPING_CELL -- that
- * only sizes the board grid. MS_HUD_FIELD_W covers "999" plus a small margin,
- * measured (not guessed) at font-load time: see minesweeping_init. */
-#define MS_HUD_V_PAD 4 /* pixels above+below the glyph cell in the strip */
-#define MS_HUD_H(ms) ((ms)->hud_font_h)
+ * only sizes the board grid. hud_field_w is the width of "999", measured (not
+ * guessed) at font-load time: see minesweeping_init. The strip includes the
+ * gutter above the digits. */
+#define MS_HUD_H(ms) (MS_BORDER + (ms)->hud_font_h)
 
 /* board geometry depends on the current grid size, so these are functions
  * rather than macros; MS_GRID_W/H, MS_WIDTH/HEIGHT below are their obvious
@@ -221,6 +226,12 @@ enum
  * wuss_EVENT_PALETTE fires, in case colour_to_pixel results have changed */
 static void minesweeping_prepare_colours(minesweeping_task_t *ms)
 {
+  wuss_config_t   config;
+  const colour_t *palette;
+
+  wuss_get_config(ms->base.wuss, &config);
+  palette = wuss_get_palette(ms->base.wuss, NULL);
+
   ms->colours.number[1]     = colour_rgb(0x00, 0x00, 0xFF);
   ms->colours.number[2]     = colour_rgb(0x00, 0x80, 0x00);
   ms->colours.number[3]     = colour_rgb(0xFF, 0x00, 0x00);
@@ -232,13 +243,16 @@ static void minesweeping_prepare_colours(minesweeping_task_t *ms)
   ms->colours.cell_revealed = colour_rgb(0xE0, 0xE0, 0xE0);
   ms->colours.cell_hidden   = colour_rgb(0xC0, 0xC0, 0xC0);
   ms->colours.cell_border   = colour_rgb(0x80, 0x80, 0x80);
-  ms->colours.hud_fg        = colour_rgb(0xFF, 0x00, 0x00);
+  ms->colours.mines_fg      = colour_rgb(0xFF, 0x00, 0x00);
+  ms->colours.timer_fg      = colour_rgb(0xFF, 0xFF, 0x00);
   ms->colours.hud_bg        = colour_rgba(0x00, 0x00, 0x00, 0x00);
   ms->colours.fill          = colour_rgb(0x80, 0x80, 0x80);
   ms->colours.dead_bg       = colour_rgb(0x80, 0x00, 0x00);
   ms->colours.won_bg        = colour_rgb(0x00, 0x60, 0x00);
   ms->colours.banner_fg     = colour_rgb(0xFF, 0xFF, 0xFF);
   ms->colours.cursor        = colour_rgb(0xFF, 0x80, 0x00);
+  ms->colours.bevel_light   = palette[config.bevel.light];
+  ms->colours.bevel_dark    = palette[config.bevel.dark];
 }
 
 /* ----------------------------------------------------------------------- */
@@ -462,7 +476,7 @@ static result_t minesweeping_init(minesweeping_task_t *task)
     bmfont_get_info(task->hud_font, NULL, &task->hud_font_h, NULL, NULL);
     bmfont_measure(task->hud_font, "999", 3, NULL, INT_MAX, NULL,
                    &field_width);
-    task->hud_field_w = (int) field_width + MS_HUD_V_PAD;
+    task->hud_field_w = (int) field_width;
   }
 
   /* mine and flag live in the task's private pool, not the shared one */
@@ -586,24 +600,25 @@ static void minesweeping_draw_hud(minesweeping_task_t *ms,
 {
   char     buf[8];
   point_t  pos;
-  colour_t fg, bg;
-  int      fh, ascent;
+  colour_t bg;
+  int      ascent;
 
-  fg = ms->colours.hud_fg;
   bg = ms->colours.hud_bg;
-  bmfont_get_info(ms->hud_font, NULL, &fh, &ascent, NULL);
+  bmfont_get_info(ms->hud_font, NULL, NULL, &ascent, NULL);
 
   snprintf(buf, sizeof(buf), "%03d", ms->mines - ms->flags);
   pos.x = bounds->x0 + MS_BORDER;
-  pos.y = bounds->y0 + (MS_HUD_H(ms) - fh) / 2 + ascent;
-  bmfont_draw(ms->hud_font, scr, buf, 3, fg, bg, NULL, &pos, NULL);
+  pos.y = bounds->y0 + MS_BORDER + ascent;
+  bmfont_draw(ms->hud_font, scr, buf, 3, ms->colours.mines_fg, bg, NULL, &pos,
+              NULL);
 
   snprintf(buf, sizeof(buf), "%03d", ms->elapsed);
   pos.x = bounds->x0 + MS_TIMER_X0(ms);
-  bmfont_draw(ms->hud_font, scr, buf, 3, fg, bg, NULL, &pos, NULL);
+  bmfont_draw(ms->hud_font, scr, buf, 3, ms->colours.timer_fg, bg, NULL, &pos,
+              NULL);
 }
 
-/* draws a translucent-looking banner strip across the middle of the board;
+/* draws a banner strip across the middle of the grid, no wider than it;
  * bmfont has no alpha blend here so the strip is drawn solid first */
 static void minesweeping_draw_banner(minesweeping_task_t *ms,
                                      screen_t            *scr,
@@ -620,9 +635,10 @@ static void minesweeping_draw_banner(minesweeping_task_t *ms,
   bmfont_measure(ms->font, text, len, NULL, INT_MAX, NULL, &width);
   bmfont_get_info(ms->font, NULL, &fh, &ascent, NULL);
 
-  strip_y = bounds->y0 + MS_HUD_H(ms) +
-           (MS_GRID_H(ms) + 2 * MS_BORDER - fh) / 2 - 2;
-  screen_fill_rect(scr, bounds->x0, strip_y, SIZE2D(MS_WIDTH(ms), fh + 4), bg);
+  strip_y = bounds->y0 + MS_HUD_H(ms) + MS_BORDER +
+           (MS_GRID_H(ms) - fh) / 2 - 2;
+  screen_fill_rect(scr, bounds->x0 + MS_BORDER, strip_y,
+                   SIZE2D(MS_GRID_W(ms), fh + 4), bg);
 
   pos.x = bounds->x0 + (MS_WIDTH(ms) - width) / 2;
   pos.y = strip_y + 2 + ascent;
@@ -683,6 +699,18 @@ static result_t minesweeping_redraw(const wuss_event_t *event,
   screen_fill_rect(scr, bounds->x0, board_y0,
                    SIZE2D(MS_WIDTH(ms), MS_HEIGHT(ms) - MS_HUD_H(ms)),
                    ms->colours.fill);
+
+  /* sunken 2px indent just outside the grid, in the gutter */
+  {
+    box_t indent;
+
+    indent.x0 = bounds->x0 + MS_BORDER - 2;
+    indent.y0 = board_y0 + MS_BORDER - 2;
+    indent.x1 = bounds->x0 + MS_BORDER + MS_GRID_W(ms) + 2;
+    indent.y1 = board_y0 + MS_BORDER + MS_GRID_H(ms) + 2;
+    screen_draw_bevel_edge(scr, &indent, ms->colours.bevel_dark,
+                           ms->colours.bevel_light);
+  }
 
   /* only the cells overlapping the dirty rect need redrawing */
   r0 = MAX(0, (clip->y0 - board_y0 - MS_BORDER) / MINESWEEPING_CELL);

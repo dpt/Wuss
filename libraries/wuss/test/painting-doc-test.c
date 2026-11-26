@@ -75,6 +75,7 @@ result_t paintingdoc_test(const char *resources)
   paintingdoc_wobble_t wobble;
   int                  lo, hi;
   colour_t             leave;
+  colour_t             ramp[256];
 
   printf("test: create makes a white bgra8888 canvas; a bad size is "
          "rejected\n");
@@ -141,7 +142,7 @@ result_t paintingdoc_test(const char *resources)
 
   CHECK(test_tmppath(path, sizeof(path), "wuss-paintingdoc-alpha.png"));
   paintingdoc_fill(doc, POINT(0, 0), clear());
-  CHECK(bitmap_save_png(paintingdoc_bitmap(doc), path) == result_OK);
+  CHECK(bitmap_save_png(NULL, paintingdoc_bitmap(doc), path) == result_OK);
   paintingdoc_destroy(doc);
 
   CHECK(paintingdoc_create(SIZE2D(2, 2), &doc) == result_OK);
@@ -458,14 +459,19 @@ result_t paintingdoc_test(const char *resources)
   CHECK(px(doc, 5, 5) == WHITE);
   CHECK(!paintingdoc_can_undo(doc));
 
-  printf("test: gradient runs from c0 to c1 across the canvas, clamps beyond "
-         "its ends, and a click does nothing\n");
+  printf("test: gradient runs along its ramp across the canvas, clamps "
+         "beyond its ends, and a click does nothing\n");
 
-  dirty = paintingdoc_gradient(doc, POINT(5, 5), POINT(5, 5), black(), red());
+  for (i = 0; i < 256; i++)
+    ramp[i] = colour_mix_rgba(black(), red(), i, 255);
+
+  dirty = paintingdoc_gradient(doc, POINT(5, 5), POINT(5, 5), ramp,
+                               screen_GRADIENT_LINEAR);
   CHECK(box_is_empty(&dirty));
   CHECK(!paintingdoc_can_undo(doc));
 
-  dirty = paintingdoc_gradient(doc, POINT(5, 0), POINT(15, 0), black(), red());
+  dirty = paintingdoc_gradient(doc, POINT(5, 0), POINT(15, 0), ramp,
+                               screen_GRADIENT_LINEAR);
   CHECK(dirty.x0 == 0 && dirty.y0 == 0 && dirty.x1 == 20 && dirty.y1 == 20);
   CHECK(px(doc, 0, 7) == BLACK);
   CHECK(px(doc, 5, 19) == BLACK);
@@ -535,7 +541,7 @@ result_t paintingdoc_test(const char *resources)
   CHECK(test_tmppath(path, sizeof(path), "wuss-paintingdoc-test.png"));
   before = px(doc, 6, 5);
   after  = px(doc, 300, 400);
-  CHECK(bitmap_save_png(paintingdoc_bitmap(doc), path) == result_OK);
+  CHECK(bitmap_save_png(NULL, paintingdoc_bitmap(doc), path) == result_OK);
   paintingdoc_destroy(doc);
 
   CHECK(paintingdoc_create(SIZE2D(8, 8), &doc) == result_OK);
@@ -985,6 +991,28 @@ result_t paintingdoc_test(const char *resources)
   paintingdoc_layer_select(doc, 0);
   paintingdoc_stroke(doc, POINT(0, 0), POINT(2, 0), 1, red());
   CHECK(px(doc, 0, 0) == RED && px(doc, 2, 0) == WHITE);
+  paintingdoc_destroy(doc);
+
+  printf("test: drawing changes only the editable channels, with or without "
+         "a selection, and undo puts them back\n");
+
+  CHECK(paintingdoc_create(SIZE2D(3, 1), &doc) == result_OK);
+  paintingdoc_set_channels(doc, 0x0000FF00u); /* green alone */
+  CHECK(paintingdoc_checkpoint(doc) == result_OK);
+  paintingdoc_stroke(doc, POINT(0, 0), POINT(2, 0), 1, black());
+  CHECK(px(doc, 0, 0) == 0xFFFF00FFu && px(doc, 2, 0) == 0xFFFF00FFu);
+
+  paintingdoc_set_channels(doc, 0xFF000000u); /* alpha alone */
+  CHECK(paintingdoc_select_rect(doc, (box_t) { 0, 0, 1, 1 },
+                                paintingdoc_SELOP_REPLACE) == result_OK);
+  CHECK(paintingdoc_checkpoint(doc) == result_OK);
+  paintingdoc_stroke(doc, POINT(0, 0), POINT(2, 0), 1, clear());
+  CHECK(px(doc, 0, 0) == 0x00FF00FFu && px(doc, 1, 0) == 0xFFFF00FFu);
+
+  paintingdoc_undo(doc);
+  CHECK(px(doc, 0, 0) == 0xFFFF00FFu);
+  paintingdoc_undo(doc);
+  CHECK(px(doc, 0, 0) == WHITE);
   paintingdoc_destroy(doc);
 
   printf("paintingdoc: all tests passed\n");

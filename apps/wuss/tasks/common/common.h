@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/debug.h"
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "framebuf/bmfont.h"
@@ -17,6 +18,8 @@
 #include "geom/size.h"
 #include "io/filetype.h"
 #include "io/path.h"
+#include "wuss/component/colourmenu.h"
+#include "wuss/icon-spec.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
 #include "wuss/task.h"
@@ -136,20 +139,11 @@ static inline result_t task_close_adjust(wuss_t             *wuss,
                                          const char         *path,
                                          const wuss_event_t *event)
 {
-  const char *leaf;
-  size_t      len;
-  char        dir[DPTLIB_MAXPATH];
+  char dir[DPTLIB_MAXPATH];
 
-  leaf = path_leaf(path);
-  if (leaf != path)
-  {
-    len = (size_t) (leaf - path - 1);
-    if (len == 0)
-      len = 1; /* the directory of "/a" is "/" */
-    snprintf(dir, sizeof(dir), "%.*s", (int) len, path);
+  if (path_parent(path, dir, sizeof(dir)))
     (void) wuss_send(wuss, task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
                      dir, strlen(dir) + 1, 0);
-  }
 
   if (event->data.close_adjust.modifiers & wuss_KEY_MOD_SHIFT)
     return result_OK;
@@ -171,6 +165,53 @@ static inline int task_key_is_plain(wuss_task_t        *task,
 
   return (key->data.key.modifiers &
           (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0;
+}
+
+/* a confdlg applied callback's work for a square window "size" pixels across:
+ * resize it if size has moved off old_size, then redraw. A NULL window
+ * (closed while its dialogue lingers) is left alone */
+static inline result_t task_resize_square(wuss_window_t *window,
+                                          int            old_size,
+                                          int            size)
+{
+  result_t rc;
+
+  if (window == NULL)
+    return result_OK;
+
+  if (size != old_size)
+  {
+    rc = wuss_window_resize(window, SIZE2D(size, size));
+    if (rc != result_OK)
+      return rc;
+    rc = wuss_window_set_doc(window, SIZE2D(size, size));
+    if (rc != result_OK)
+      return rc;
+  }
+
+  wuss_window_invalidate_visible(window);
+
+  return result_OK;
+}
+
+/* answer a wuss_EVENT_PRE_SUBMENU_OPEN: colours' leaves retarget the shared
+ * colourmenu; every other leaf opens its own submenu unchanged */
+static inline result_t task_pre_submenu_open(wuss_colourlist_t  *colours,
+                                             const wuss_t       *wuss,
+                                             const wuss_event_t *event)
+{
+  result_t           rc;
+  wuss_menu_handle_t handle;
+  int                index;
+
+  if (wuss_colourlist_pre_open(colours, wuss, event, &rc))
+    return rc;
+
+  handle = event->data.pre_submenu_open.handle;
+  index  = event->data.pre_submenu_open.index;
+
+  return wuss_menu_open_submenu_now(handle, index,
+                                    wuss_menu_handle_menu(handle)->items[index].submenu);
 }
 
 /* pixel width of text in the desktop font, for sizing stack leaves; 0 for
@@ -225,6 +266,27 @@ static inline int task_image_name(const char *path, char *name, size_t cap)
   return 0;
 }
 
+/* load the PNG or JPEG at path into *bm as RGBA8888, with its name as
+ * task_image_name gives. result_BAD_ARG if path is not such an image; a load
+ * failure is logged under who and returned */
+static inline result_t task_image_load(const char *path,
+                                       char       *name,
+                                       size_t      cap,
+                                       bitmap_t   *bm,
+                                       const char *who)
+{
+  result_t rc;
+
+  if (!task_image_name(path, name, cap))
+    return result_BAD_ARG;
+
+  rc = bitmap_load_deep(NULL, bm, path, pixelfmt_rgba8888);
+  if (rc != result_OK)
+    logf_warning("%s: cannot load \"%s\" (rc=0x%X)", who, path, rc);
+
+  return rc;
+}
+
 /* smallest width of a button labelled text inside a border of the given
  * width: the text plus two spaces either side */
 static inline int task_button_width(const wuss_t *wuss,
@@ -233,6 +295,41 @@ static inline int task_button_width(const wuss_t *wuss,
 {
   return task_text_width(wuss, text) + 4 * task_text_width(wuss, " ") +
          2 * border;
+}
+
+/* fills in one slider row's three icon specs at (x,y): a label label_w wide,
+ * right-justified, a slider slider_w wide, then a value readout value_w wide.
+ * buf holds the readout's text, WUSS_SLIDER_ROW_BUF bytes */
+static inline void task_slider_row_specs(const wuss_t     *wuss,
+                                         wuss_icon_spec_t *label,
+                                         wuss_icon_spec_t *slider,
+                                         wuss_icon_spec_t *value,
+                                         int               x,
+                                         int               y,
+                                         int               label_w,
+                                         int               slider_w,
+                                         int               value_w,
+                                         const char       *text,
+                                         int               min,
+                                         int               max,
+                                         int               current,
+                                         const char       *fmt,
+                                         char             *buf)
+{
+  int   h;
+  box_t label_box, slider_box, value_box;
+
+  h          = wuss_std_height(wuss, wuss_STD_SLIDER);
+  label_box  = (box_t) BOX_POS_SIZE(x, y, label_w, h);
+  slider_box = (box_t) BOX_POS_SIZE(x + label_w + wuss_STD_GAP, y,
+                                    slider_w, h);
+  value_box  = (box_t) BOX_POS_SIZE(x + label_w + slider_w +
+                                    2 * wuss_STD_GAP, y, value_w, h);
+
+  wuss_icon_spec_label(label, label_box, text, wuss_ICON_FLAGS_JUSTIFY_RIGHT);
+  wuss_icon_spec_slider_row(slider, value, slider_box, value_box,
+                            wuss_SLIDER_HORIZONTAL, min, max, current, fmt, 0,
+                            buf, WUSS_SLIDER_ROW_BUF);
 }
 
 /* smallest width of a field or display holding text: the text plus a space

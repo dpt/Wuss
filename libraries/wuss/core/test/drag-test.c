@@ -64,6 +64,7 @@ result_t wuss_drag_test(const char *resources)
   box_t          box_a, box_b;
   wuss_window_t *win_a, *win_b;
   wuss_window_t *hit;
+  int            i;
 
   NOT_USED(resources);
 
@@ -261,7 +262,7 @@ result_t wuss_drag_test(const char *resources)
 
     for (i = 0; i < 8 * 8; i++)
       green_px[i] = 0x0000FF00;
-    rc = bitmap_init(&green, SIZE2D(8, 8), pixelfmt_bgrx8888, 8 * 4, NULL,
+    rc = bitmap_init(NULL, &green, SIZE2D(8, 8), pixelfmt_bgrx8888, 8 * 4, NULL,
                      green_px);
     if (rc != result_OK)
       goto Failure;
@@ -441,7 +442,7 @@ result_t wuss_drag_test(const char *resources)
     bitmap_t         image;
 
     memset(image_px, 0, sizeof(image_px));
-    rc = bitmap_init(&image, SIZE2D(6, 5), pixelfmt_bgrx8888, 6 * 4, NULL,
+    rc = bitmap_init(NULL, &image, SIZE2D(6, 5), pixelfmt_bgrx8888, 6 * 4, NULL,
                      image_px);
     if (rc != result_OK)
       goto Failure;
@@ -688,6 +689,41 @@ result_t wuss_drag_test(const char *resources)
 
   wuss_window_close(win_a);
   if (wuss_is_capturing(wuss))
+    goto Failure;
+
+  printf("test: an armed zoombox runs to the next window created, then "
+         "stops; a disarmed one does not start\n");
+
+  wuss_zoombox_arm(wuss, &(box_t) BOX_POS_SIZE(10, 10, 10, 10));
+  rc = wuss_window_create(delegate_b, &box_a, "C", wuss_WINDOW_DEFAULT,
+                          wuss_NO_BACKDROP, box_size(&box_a), SIZE2D(0, 0),
+                          &win_a);
+  if (rc != result_OK)
+    goto Failure;
+  if (wuss->zoombox.step != 0 || !box_is_empty(&wuss->zoombox.from))
+    goto Failure;
+
+  for (i = 0; i < 1000 && wuss->zoombox.step >= 0; i++)
+  {
+    rc = wuss_idle(wuss);
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_redraw_dirty(wuss);
+    if (rc != result_OK)
+      goto Failure;
+  }
+  if (wuss->zoombox.step >= 0)
+    goto Failure;
+  wuss_window_close(win_a);
+
+  wuss_zoombox_arm(wuss, &(box_t) BOX_POS_SIZE(10, 10, 10, 10));
+  wuss_zoombox_arm(wuss, NULL);
+  rc = wuss_window_create(delegate_b, &box_a, "D", wuss_WINDOW_DEFAULT,
+                          wuss_NO_BACKDROP, box_size(&box_a), SIZE2D(0, 0),
+                          &win_a);
+  if (rc != result_OK)
+    goto Failure;
+  if (wuss->zoombox.step >= 0)
     goto Failure;
 
   wuss_fixture_close(&fixture);

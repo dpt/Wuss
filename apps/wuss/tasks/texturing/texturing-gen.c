@@ -24,8 +24,8 @@
 const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
-  "Gradient", "Tone", "Blend", "Fill", "Output", "Colours", "Seed", "Colourise",
-  "Effects", "Picture"
+  "Gradient", "Tone", "Blend", "Fill", "Maths", "Output", "Colours", "Seed",
+  "Colourise", "Effects", "Picture", "Ramp"
 };
 
 const texturing_scheme_t texturing_schemes[TEXTURING_NSCHEMES] =
@@ -72,12 +72,14 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 48,  0                }, /* Tone: grain, level */
   { 50                    }, /* Blend: amount, % of B */
   { 128                   }, /* Fill: level */
+  { TEXTURING_MATHS_ADD   }, /* Maths: operation */
   { 0                     }, /* Output */
   { TEXTURING_SCHEME_SKY  }, /* Colours: scheme */
   { 0                     }, /* Seed: seed, as an int */
   { 0                     }, /* Colourise */
   { 0                     }, /* Effects: the task's client holds them */
-  { 0                     }  /* Picture: non-zero once loaded */
+  { 0                     }, /* Picture: non-zero once loaded */
+  { 0                     }  /* Ramp: the node's stops hold it */
 };
 
 /* Presets after the RISC OS desktop textures: a kind and its parameters, the
@@ -111,62 +113,11 @@ static const signed char texturing_light[8][2] =
 
 /* ----------------------------------------------------------------------- */
 
-/* Lattice value 0..255 at cell (cx,cy) of a lattice 2^log2nx cells across
- * and 2^log2ny down that wraps. */
-static int texturing_lattice(uint32_t seed,
-                             int      cx,
-                             int      cy,
-                             int      log2nx,
-                             int      log2ny)
-{
-  int maskx, masky;
-
-  maskx = (1 << log2nx) - 1;
-  masky = (1 << log2ny) - 1;
-
-  return (int) (rng_hash32(seed, ((cy & masky) << log2nx) | (cx & maskx)) &
-                255);
-}
-
-/* Smoothstep over a 0..256 fraction. */
-static int texturing_ease(int f)
-{
-  return f * f * (768 - 2 * f) >> 16;
-}
-
-/* Bilinear smooth value noise, 0..255, on a lattice 2^log2nx cells across
- * the tile and 2^log2ny down. */
-static int texturing_noise_xy(uint32_t seed,
-                              int      x,
-                              int      y,
-                              int      log2nx,
-                              int      log2ny)
-{
-  int log2cx, log2cy, cx, cy, fx, fy, a, b, c, d, top, bot;
-
-  log2cx = TEXTURING_LOG2_SIZE - log2nx; /* log2 of the cell size in pixels */
-  log2cy = TEXTURING_LOG2_SIZE - log2ny;
-  cx     = x >> log2cx;
-  cy     = y >> log2cy;
-  fx     = texturing_ease(((x & ((1 << log2cx) - 1)) << 8) >> log2cx);
-  fy     = texturing_ease(((y & ((1 << log2cy) - 1)) << 8) >> log2cy);
-
-  a = texturing_lattice(seed, cx,     cy,     log2nx, log2ny);
-  b = texturing_lattice(seed, cx + 1, cy,     log2nx, log2ny);
-  c = texturing_lattice(seed, cx,     cy + 1, log2nx, log2ny);
-  d = texturing_lattice(seed, cx + 1, cy + 1, log2nx, log2ny);
-
-  top = a + ((b - a) * fx >> 8);
-  bot = c + ((d - c) * fx >> 8);
-
-  return top + ((bot - top) * fy >> 8);
-}
-
 /* Bilinear smooth value noise, 0..255, on a 2^log2n lattice across the
  * tile. */
 static int texturing_noise(uint32_t seed, int x, int y, int log2n)
 {
-  return texturing_noise_xy(seed, x, y, log2n, log2n);
+  return rng_noise2d(seed, x, y, TEXTURING_LOG2_SIZE, log2n, log2n);
 }
 
 /* Fractal sum of up to octaves noise octaves, 0..255, starting from a
@@ -392,8 +343,8 @@ static int texturing_veins(uint32_t seed,
   m = TEXTURING_SIZE - 1;
   u = stretch ? (x + y) & m : x;
   w = stretch ? (x - y) & m : y;
-  n = texturing_noise_xy(seed, u, w, log2n,
-                         MIN(log2n + stretch, TEXTURING_LOG2_SIZE));
+  n = rng_noise2d(seed, u, w, TEXTURING_LOG2_SIZE, log2n,
+                  MIN(log2n + stretch, TEXTURING_LOG2_SIZE));
 
   return 112 + (abs(n - 128) < width ? 55 : 0) +
          ((texturing_fbm(seed ^ 0x77u, x, y, 5, 3) - 128) * dark >> 8);
@@ -515,38 +466,58 @@ static void texturing_clamp(const int *in, unsigned char *pixels)
     pixels[i] = (unsigned char) CLAMP(in ? in[i] : 128, 0, 255);
 }
 
-void texturing_palette(int scheme, colour_t palette[256])
+/* Fill stops[] with scheme's colours, a smooth scheme's three at 0, 128 and
+ * 255, and return how many. */
+static int texturing_scheme_stops(int scheme, colour_stop_t stops[5])
 {
-  const unsigned int *stops;
+  const unsigned int *rgb;
   int                 nstops;
-  colour_t            c[5];
   int                 i;
 
-  scheme = CLAMP(scheme, 0, TEXTURING_NSCHEMES - 1);
-  stops  = texturing_schemes[scheme].stops;
+  rgb    = texturing_schemes[scheme].stops;
   nstops = texturing_schemes[scheme].stepped ? 5 : 3;
   for (i = 0; i < nstops; i++)
-    c[i] = colour_rgb((stops[i] >> 16) & 0xFF,
-                      (stops[i] >>  8) & 0xFF,
-                       stops[i]        & 0xFF);
+  {
+    stops[i].pos    = (unsigned int) MIN(i * 128, 255);
+    stops[i].colour = colour_rgb((rgb[i] >> 16) & 0xFF,
+                                 (rgb[i] >>  8) & 0xFF,
+                                  rgb[i]        & 0xFF);
+  }
 
-  for (i = 0; i < 256; i++)
-    if (texturing_schemes[scheme].stepped)
-      palette[i] = c[i * 5 >> 8];
-    else
-      palette[i] = i < 128 ? colour_mix(c[0], c[1], (unsigned) i, 128)
-                           : colour_mix(c[1], c[2], (unsigned) i - 128, 127);
+  return nstops;
 }
 
-/* Colour in[] (NULL for a flat 128), clamped, by scheme into out[]. */
-static void texturing_colourise(int                  scheme,
+void texturing_palette(int scheme, colour_t palette[256])
+{
+  colour_stop_t stops[5];
+  int           i;
+
+  scheme = CLAMP(scheme, 0, TEXTURING_NSCHEMES - 1);
+  if (!texturing_schemes[scheme].stepped)
+  {
+    colour_ramp(stops, texturing_scheme_stops(scheme, stops), palette, 256);
+    return;
+  }
+
+  (void) texturing_scheme_stops(scheme, stops);
+  for (i = 0; i < 256; i++)
+    palette[i] = stops[i * 5 >> 8].colour;
+}
+
+/* Colour in[] (NULL for a flat 128), clamped, by palette (NULL for the
+ * first scheme) into out[]. */
+static void texturing_colourise(const colour_t      *palette,
                                 const int           *in,
                                 pixelfmt_rgba8888_t *out)
 {
-  colour_t palette[256];
+  colour_t first[256];
   int      i;
 
-  texturing_palette(scheme, palette);
+  if (palette == NULL)
+  {
+    texturing_palette(0, first);
+    palette = first;
+  }
   for (i = 0; i < TEXTURING_NPIXELS; i++)
     out[i] = palette[CLAMP(in ? in[i] : 128, 0, 255)].primary;
 }
@@ -619,6 +590,45 @@ static result_t texturing_effects(texturing_node_t          *n,
   return n->ctx->effect(n->client, in, n->out.image);
 }
 
+/* Combine a and b by op into out. An unlinked input reads as 128, as
+ * Blend's do. Products are scaled by 257/65536, near enough /255 without a
+ * divide per pixel. */
+static void texturing_maths(int op, const int *a, const int *b, int *out)
+{
+  int i, va, vb, v;
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    va = a ? a[i] : 128;
+    vb = b ? b[i] : 128;
+    switch (op)
+    {
+    case TEXTURING_MATHS_SUBTRACT:
+      v = va - vb;
+      break;
+    case TEXTURING_MATHS_MULTIPLY:
+      v = (va * vb * 257 + 32768) >> 16;
+      break;
+    case TEXTURING_MATHS_SCREEN:
+      v = 255 - (((255 - va) * (255 - vb) * 257 + 32768) >> 16);
+      break;
+    case TEXTURING_MATHS_DIFFERENCE:
+      v = abs(va - vb);
+      break;
+    case TEXTURING_MATHS_MIN:
+      v = MIN(va, vb);
+      break;
+    case TEXTURING_MATHS_MAX:
+      v = MAX(va, vb);
+      break;
+    default:
+      v = va + vb;
+      break;
+    }
+    out[i] = v;
+  }
+}
+
 /* nodegraph_evaluate_t for every kind */
 static result_t texturing_evaluate(void       *state,
                                    void *const inputs[],
@@ -626,7 +636,7 @@ static result_t texturing_evaluate(void       *state,
 {
   result_t          rc;
   texturing_node_t *n;
-  const int        *a, *b, *scheme;
+  const int        *a, *b;
   int               mul, i, va;
 
   rc = result_OK;
@@ -655,18 +665,29 @@ static result_t texturing_evaluate(void       *state,
       n->out.values[i] = n->params[0];
     break;
 
+  case TEXTURING_NODE_MATHS:
+    texturing_maths(n->params[0], a, b, n->out.values);
+    break;
+
   case TEXTURING_NODE_OUTPUT:
     texturing_copy_image(inputs[0], n->ctx->pixels);
     break;
 
-  case TEXTURING_NODE_COLOURS:
   case TEXTURING_NODE_SEED:
     *output = n->params;
     return result_OK;
 
+  case TEXTURING_NODE_COLOURS:
+    texturing_palette(n->params[0], n->out.palette);
+    break;
+
+  case TEXTURING_NODE_RAMP:
+    colourspace_ramp(n->stops, n->nstops, n->out.palette, 256, n->blend);
+    break;
+
   case TEXTURING_NODE_COLOURISE:
-    scheme = inputs[TEXTURING_COLOURISE_SCHEME];
-    texturing_colourise(scheme ? scheme[0] : 0, a, n->out.image);
+    texturing_colourise(inputs[TEXTURING_COLOURISE_SCHEME], a,
+                        n->out.image);
     break;
 
   case TEXTURING_NODE_EFFECTS:
@@ -720,6 +741,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Fill", 0, { 0 }, TEXTURING_TYPE_VALUES, texturing_evaluate,
     texturing_destroy },
+  { "Maths", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },
+    TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Output", 1, { TEXTURING_TYPE_IMAGE }, nodegraph_NO_OUTPUT,
     texturing_evaluate, texturing_destroy },
   { "Colours", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,
@@ -731,6 +754,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   { "Effects", 1, { TEXTURING_TYPE_IMAGE }, TEXTURING_TYPE_IMAGE,
     texturing_evaluate, texturing_destroy },
   { "Picture", 0, { 0 }, TEXTURING_TYPE_IMAGE, texturing_evaluate,
+    texturing_destroy },
+  { "Ramp", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,
     texturing_destroy }
 };
 
@@ -755,6 +780,10 @@ result_t texturing_node_add(nodegraph_t           *graph,
   memcpy(n->params, params ? params : texturing_defaults[kind],
          sizeof(n->params));
 
+  /* a Ramp starts as Sky */
+  n->nstops = texturing_scheme_stops(TEXTURING_SCHEME_SKY, n->stops);
+  n->blend  = colourspace_BLEND_RGB;
+
   rc = nodegraph_add(graph, &texturing_classes[kind], n, x, y, node);
   if (rc != result_OK)
     free(n);
@@ -770,13 +799,13 @@ result_t texturing_picture_load(texturing_node_t *n, const char *path)
   const pixelfmt_rgba8888_t *row;
   int                        x, y;
 
-  rc = bitmap_load_deep(&source, path, pixelfmt_rgba8888);
+  rc = bitmap_load_deep(NULL, &source, path, pixelfmt_rgba8888);
   if (rc != result_OK)
     return rc;
 
   /* ponytail: stretched to the square tile, not cropped; the edges still
    * meet only if the picture already tiles */
-  rc = bitmap_resize(&source, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
+  rc = bitmap_resize(NULL, &source, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                      bitmap_resample_LANCZOS3, 0, &sized);
   free(source.base);
   if (rc != result_OK)
@@ -790,7 +819,7 @@ result_t texturing_picture_load(texturing_node_t *n, const char *path)
       n->out.image[y * TEXTURING_SIZE + x] =
         row[x] | (pixelfmt_rgba8888_t) PIXELFMT_MAKE_RGBA8888(0, 0, 0, 255);
   }
-  bitmap_destroy(sized);
+  bitmap_destroy(NULL, sized);
 
   n->params[0] = 1;
   return result_OK;

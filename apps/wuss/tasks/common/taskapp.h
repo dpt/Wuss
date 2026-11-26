@@ -11,6 +11,8 @@
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "geom/size.h"
+#include "io/path.h"
+#include "wuss/component/dcs.h"
 #include "wuss/component/saveas.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
@@ -20,10 +22,12 @@
 
 typedef struct taskapp_desc taskapp_desc_t;
 
+typedef struct taskapp_instance taskapp_instance_t;
+
 /* The first member of an instance block that taskapp owns: see
  * taskapp_desc_t::instance_size. Filled in by taskapp, apart from what the
  * comments say the task sets. */
-typedef struct taskapp_instance
+struct taskapp_instance
 {
   wuss_t               *wuss;
   const taskapp_desc_t *desc;
@@ -35,8 +39,19 @@ typedef struct taskapp_instance
   wuss_saveas_t        *saveas;      /* see taskapp_desc_t::save_name;
                                       * destroyed with the instance */
   int                   save_row;    /* see taskapp_save_row; -1 for none */
-}
-taskapp_instance_t;
+  char                  path[DPTLIB_MAXPATH]; /* the task sets this: the
+                                      * document's file, "" until loaded or
+                                      * saved. The close prompt's Save writes
+                                      * here, if set */
+
+  /* for desc->modified; private to taskapp */
+  taskapp_instance_t   *next;        /* every live instance */
+  wuss_dcs_t           *dcs;         /* the close prompt, made when first
+                                      * needed */
+  bool                  discard;     /* close without asking */
+  bool                  close_after_save; /* Save picked in the prompt */
+  bool                  close_now;   /* saved: close at the next idle */
+};
 
 /* Open an instance as desc->create does for a task that manages its own
  * block. Such a block is owned by its window and freed from the task's
@@ -106,6 +121,13 @@ struct taskapp_desc
                                       * leaving the rest to other apps */
   bool                 no_quit;      /* the menu has no "Quit" row: a system
                                       * app that stays on the icon bar */
+  const char          *open_label;   /* optional: the menu gets a row of this
+                                      * label after "New", whose submenu
+                                      * open_menu gives each time it opens */
+  const wuss_menu_t *(*open_menu)(wuss_t *wuss);
+  result_t           (*open_select)(wuss_t             *wuss,
+                                    const wuss_event_t *event); /* a pick in
+                                      * open_menu's submenu */
 
   /* for taskapp_instance_create: */
   size_t               instance_size; /* bytes in the task's block, whose first
@@ -131,17 +153,26 @@ struct taskapp_desc
   taskapp_data_load_bitmap_fn_t data_load_bitmap; /* optional, with
                                       * data_load: takes a RAM transfer in
                                       * place of a scrap file */
+  bool               (*modified)(void *instance); /* optional, with save:
+                                      * whether the document has unsaved
+                                      * changes; see taskapp_instance_create
+                                      * and taskapp_quit */
 };
 
 /* Install the app for desc: a task with an icon bar icon (labelled name,
  * drawn with the application glyph) and a menu of Info, New (unless
- * desc->singleton or desc->drop_only), Hide and Quit (unless desc->no_quit).
+ * desc->singleton or desc->drop_only), desc->open_label (if set), Hide and
+ * Quit (unless desc->no_quit).
  * SELECT or ADJUST on
  * the icon of a hidden app shows it again. Otherwise SELECT brings every
  * window of the app to the front or, when it has none, calls desc->create
  * for an instance of the main window and focuses it, each instance a child
  * task of the app's, so no window opens until asked for; ADJUST does
  * nothing.
+ * Quit asks Discard or Cancel first when any instance is modified (see
+ * desc->modified). So does a wuss_MESSAGE_PRE_QUIT, which the app then
+ * objects to; Discard quits the app and sends wuss_MESSAGE_SHUTDOWN to start
+ * the shutdown again.
  * A wuss_MESSAGE_DATA_LOAD sent to the icon (a file dropped on it) opens an
  * instance the same way and passes it the path through desc->data_load; it
  * is acknowledged only if that returns result_OK. A wuss_MESSAGE_DATA_OPEN
@@ -159,6 +190,13 @@ struct taskapp_desc
  * the icon bar, calls desc->create at once instead. */
 result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc);
 
+/* Launch the installed app called name again, as SELECT on its icon does:
+ * reveal it if hidden, else bring its windows to the front, else open a new
+ * instance. With fresh, open a new instance anyway, unless desc->singleton.
+ * Returns result_NOT_FOUND if no app by that name is installed, or always
+ * without the icon bar. */
+result_t taskapp_reopen(const char *name, bool fresh);
+
 /* Allocate a zeroed block of desc->instance_size, register its task, open its
  * main window, which reaps the task when it closes, create its saveas if it
  * has one, then call desc->init. desc->handle receives the block as task_data,
@@ -168,7 +206,11 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc);
  * which opens the saveas instead.
  * taskapp clears menu_handle on wuss_EVENT_MENU_CLOSED first and, after handle
  * returns, clears window on its wuss_EVENT_CLOSE and destroys saveas and frees
- * the block on wuss_EVENT_QUIT. */
+ * the block on wuss_EVENT_QUIT.
+ * With desc->modified, closing the main window of a modified instance asks
+ * Discard, Cancel or Save first, vetoing the close. Discard closes it; Save
+ * opens the Save As and closes it once saved. The task shows the modified
+ * state itself, as an asterisk in the title (see task_set_doc_title). */
 result_t taskapp_instance_create(wuss_t               *wuss,
                                  const taskapp_desc_t *desc,
                                  void                **out);
@@ -180,6 +222,10 @@ void taskapp_save_row(taskapp_instance_t    *instance,
                       wuss_menu_item_t      *items,
                       int                    row,
                       wuss_menu_item_flags_t flags);
+
+/* The document is now the file at path. Save As gets the full path, so its
+ * Save button writes back over the file without a drag. */
+void taskapp_set_path(taskapp_instance_t *instance, const char *path);
 
 /* Open an instance of desc's app by calling fn(wuss, param, out), as create
  * would be called: the instance becomes a child task of the app's, so Quit
@@ -218,6 +264,12 @@ void taskapp_glyph_name(const char *name, char leaf[TASKAPP_GLYPH_NAME_MAX]);
  * generic "file_app". Looked up through task's pools; NULL if neither is
  * there. Icon bar builds only. */
 const bitmap_t *taskapp_glyph(const wuss_task_t *task, const char *name);
+
+/* Quit the app that task belongs to, as its menu's Quit row does: when any of
+ * its instances is modified (see taskapp_desc_t::modified), ask first. A task
+ * of no app, or of one that cannot quit, just has its windows closed, as
+ * wuss_task_close_windows does. Always the latter without the icon bar. */
+result_t taskapp_quit(wuss_t *wuss, wuss_task_t *task);
 
 /* Destroy every app whose Quit was picked, with its instances. Call it after
  * wuss_idle, never from inside it: destroying an app takes its child tasks

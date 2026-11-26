@@ -21,6 +21,7 @@
 #include "wuss/icon-spec.h"
 #include "wuss/gadget/stringset.h"
 #include "wuss/gadget/gridview.h"
+#include "wuss/gadget/nodeview.h"
 #include "wuss/gadget/rubberband.h"
 #include "wuss/gadget/swatches.h"
 #include "wuss/gadget/tagcloud.h"
@@ -196,6 +197,7 @@ result_t wuss_gadget_test(const char *resources)
     wuss_window_t    *sswin;
     wuss_stringset_t *ss;
     wuss_icon_t      *arrow;
+    box_t             ssbox;
     wuss_event_t      ev;
     box_t             sscontent;
     result_t          ssrc;
@@ -205,12 +207,12 @@ result_t wuss_gadget_test(const char *resources)
     /* a menu needs a font, and the arrow the icon set, so neither the
      * shared fontless wuss nor a resource-less one will do */
     ssfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(ssfontfile, &ssfont);
+    rc = bmfont_create(NULL, ssfontfile, &ssfont);
     if (rc != result_OK) goto StringSetFail;
 
     sspixels = malloc((size_t) rowbytes * 200);
     if (sspixels == NULL) { rc = result_OOM; goto StringSetFail; }
-    rc = bitmap_init(&ssbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &ssbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, sspixels);
     if (rc != result_OK) goto StringSetFail;
     screen_for_bitmap(&ssscr, &ssbm);
@@ -296,6 +298,15 @@ result_t wuss_gadget_test(const char *resources)
       goto StringSetFail;
     if (wuss_stringset_get_index(ss) != 1) goto StringSetFail;
 
+    /* a suffix takes the right edge, moving the arrow left of it; removing
+     * it gives the edge back */
+    if (wuss_stringset_set_suffix(ss, "px") != result_OK) goto StringSetFail;
+    wuss_icon_get_bbox(arrow, &ssbox);
+    if (ssbox.x1 >= 8 + 130 - wuss_STD_GAP) goto StringSetFail;
+    if (wuss_stringset_set_suffix(ss, NULL) != result_OK) goto StringSetFail;
+    if (wuss__icon_hit_test(sswin, POINT(8 + 130 - 2, 50 + 15)) != arrow)
+      goto StringSetFail;
+
     /* destroying it closes the menu */
     wuss_stringset_destroy(ss);
     if (wuss__menu_chain(sswuss) != NULL) goto StringSetFail;
@@ -370,12 +381,12 @@ StringSetOK: ;
     int              activated;
 
     gvfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(gvfontfile, &gvfont);
+    rc = bmfont_create(NULL, gvfontfile, &gvfont);
     if (rc != result_OK) goto GridViewFail;
 
     gvpixels = malloc((size_t) rowbytes * 200);
     if (gvpixels == NULL) { rc = result_OOM; goto GridViewFail; }
-    rc = bitmap_init(&gvbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &gvbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, gvpixels);
     if (rc != result_OK) goto GridViewFail;
     screen_for_bitmap(&gvscr, &gvbm);
@@ -790,8 +801,8 @@ StringSetOK: ;
       /* fitting three of the wide cells across the screen drops to the
        * columns that fit; glyphs draw above the labels */
       memset(glyph_px, 0xFF, sizeof(glyph_px));
-      rc = bitmap_init(&glyph, SIZE2D(4, 4), pixelfmt_bgrx8888, 4 * 4, NULL,
-                       glyph_px);
+      rc = bitmap_init(NULL, &glyph, SIZE2D(4, 4), pixelfmt_bgrx8888, 4 * 4,
+                       NULL, glyph_px);
       if (rc != result_OK) goto GridViewFail;
       rc = wuss_gridview_window_create(&glyph_gv, gvowner, NULL, "Grid",
                                        NELEMS(gridview_test_labels),
@@ -1042,12 +1053,12 @@ GridViewOK: ;
     int                     toggled;
 
     tcfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(tcfontfile, &tcfont);
+    rc = bmfont_create(NULL, tcfontfile, &tcfont);
     if (rc != result_OK) goto TagCloudFail;
 
     tcpixels = malloc((size_t) rowbytes * 200);
     if (tcpixels == NULL) { rc = result_OOM; goto TagCloudFail; }
-    rc = bitmap_init(&tcbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &tcbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, tcpixels);
     if (rc != result_OK) goto TagCloudFail;
     screen_for_bitmap(&tcscr, &tcbm);
@@ -1135,16 +1146,16 @@ TagCloudOK: ;
     int              min_w;
 
     rlfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(rlfontfile, &rlfont);
+    rc = bmfont_create(NULL, rlfontfile, &rlfont);
     if (rc != result_OK) goto RelayoutFail;
 
     rlpixels      = malloc((size_t) rowbytes * 300);
     rlsmallpixels = malloc((size_t) rowbytes * 100);
     if (rlpixels == NULL || rlsmallpixels == NULL) { rc = result_OOM; goto RelayoutFail; }
-    rc = bitmap_init(&rlbm, SIZE2D(300, 300), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &rlbm, SIZE2D(300, 300), pixelfmt_bgrx8888, rowbytes,
                      NULL, rlpixels);
     if (rc != result_OK) goto RelayoutFail;
-    rc = bitmap_init(&rlsmallbm, SIZE2D(100, 100), pixelfmt_bgrx8888,
+    rc = bitmap_init(NULL, &rlsmallbm, SIZE2D(100, 100), pixelfmt_bgrx8888,
                      rowbytes, NULL, rlsmallpixels);
     if (rc != result_OK) goto RelayoutFail;
     screen_for_bitmap(&rlscr, &rlbm);
@@ -1204,6 +1215,82 @@ RelayoutFail:
     printf("wuss_test: gridview relayout check failed\n");
     return result_TEST_FAILED;
 RelayoutOK: ;
+  }
+
+  printf("test: wuss_nodeview_tidy lays nodes out in columns\n");
+  {
+    static const nodegraph_class_t ntsrc  = { "Src", 0, { 0 }, 0, NULL,
+                                              NULL };
+    static const nodegraph_class_t ntmid  = { "Mid", 1, { 0 }, 0, NULL,
+                                              NULL };
+    static const nodegraph_class_t ntsink = { "Sink", 2, { 0, 0 },
+                                              nodegraph_NO_OUTPUT, NULL,
+                                              NULL };
+
+    wuss_task_t     *ntowner;
+    box_t            ntbounds;
+    wuss_window_t   *ntwin;
+    nodegraph_t     *ntgraph;
+    nodegraph_node_t a, b, c, d;
+    wuss_nodeview_t *ntnv;
+    int              xa, ya, xb, yb, xc, yc, xd, yd;
+
+    ntwin   = NULL;
+    ntgraph = NULL;
+    ntnv    = NULL;
+
+    ntowner = mk_task(wuss, gridview_forward, NULL);
+    if (ntowner == NULL) { rc = result_OOM; goto TidyFail; }
+
+    ntbounds = (box_t) BOX_POS_SIZE(10, 10, 180, 180);
+    rc = wuss_window_create(ntowner, &ntbounds, "NT", wuss_WINDOW_DEFAULT,
+                            wuss_NO_BACKDROP, SIZE2D(180, 180),
+                            SIZE2D(0, 0), &ntwin);
+    if (rc != result_OK) goto TidyFail;
+
+    /* a feeds b; b and d feed c's two inputs; all start piled at 300,300 */
+    rc = nodegraph_create(NULL, &ntgraph);
+    if (rc != result_OK) goto TidyFail;
+    if (nodegraph_add(ntgraph, &ntsrc, NULL, 300, 300, &a) != result_OK ||
+        nodegraph_add(ntgraph, &ntmid, NULL, 300, 300, &b) != result_OK ||
+        nodegraph_add(ntgraph, &ntsink, NULL, 300, 300, &c) != result_OK ||
+        nodegraph_add(ntgraph, &ntsrc, NULL, 300, 300, &d) != result_OK ||
+        nodegraph_link(ntgraph, a, b, 0) != result_OK ||
+        nodegraph_link(ntgraph, b, c, 0) != result_OK ||
+        nodegraph_link(ntgraph, d, c, 1) != result_OK)
+      goto TidyFail;
+
+    rc = wuss_nodeview_create(&ntnv, ntwin, ntgraph, NULL, NULL, NULL);
+    if (rc != result_OK) goto TidyFail;
+    rc = wuss_nodeview_tidy(ntnv);
+    if (rc != result_OK) goto TidyFail;
+
+    (void) nodegraph_get_pos(ntgraph, a, &xa, &ya);
+    (void) nodegraph_get_pos(ntgraph, b, &xb, &yb);
+    (void) nodegraph_get_pos(ntgraph, c, &xc, &yc);
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+
+    /* columns a | b d | c; a and b line up on c's first input; d, wanting
+     * c's second, is pushed below b */
+    if (!(xa < xb && xb == xd && xd < xc)) goto TidyFail;
+    if (ya != yb || yb != yc) goto TidyFail;
+    if (yd <= yb) goto TidyFail;
+    if (wuss_nodeview_node_at(ntnv, POINT(xd + 1, yd + 1)) != d)
+      goto TidyFail;
+    if (wuss_nodeview_node_at(ntnv, POINT(xd + 1, yd - 1)) == b)
+      goto TidyFail; /* no overlap */
+
+    wuss_nodeview_destroy(ntnv);
+    nodegraph_destroy(ntgraph);
+    wuss_window_close(ntwin);
+    goto TidyOK;
+
+TidyFail:
+    printf("wuss_test: nodeview tidy check failed\n");
+    wuss_nodeview_destroy(ntnv);
+    nodegraph_destroy(ntgraph);
+    goto Failure;
+TidyOK: ;
   }
 
   printf("test: wuss_swatches hit-tests cells and misses gaps\n");

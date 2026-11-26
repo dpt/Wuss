@@ -402,7 +402,8 @@ static result_t doughnut_redraw(const wuss_event_t *event,
 
   /* one clipped blit of the whole shade buffer, rather than a clip test per
    * pixel */
-  rc = bitmap_init(&bm, SIZE2D(width, height), pixelfmt_p8, width, NULL, shade);
+  rc = bitmap_init(NULL, &bm, SIZE2D(width, height), pixelfmt_p8, width, NULL,
+                   shade);
   if (rc != result_OK)
     return rc;
 
@@ -613,23 +614,6 @@ static result_t doughnut_menu_select(doughnut_task_t    *task,
   return result_OK;
 }
 
-/* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN -- "Tube" too, which
- * opens unchanged. */
-static result_t doughnut_pre_submenu_open(doughnut_task_t    *task,
-                                          const wuss_event_t *event)
-{
-  result_t rc;
-  int      index;
-
-  if (wuss_colourlist_pre_open(&task->colours, task->base.wuss, event, &rc))
-    return rc;
-
-  index = event->data.pre_submenu_open.index;
-
-  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle, index,
-                                    task->menu_items[index].submenu);
-}
-
 static result_t doughnut_handle(wuss_window_t      *window,
                                 const wuss_event_t *event,
                                 void               *task_data)
@@ -665,7 +649,7 @@ static result_t doughnut_handle(wuss_window_t      *window,
   }
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    return doughnut_pre_submenu_open(task, event);
+    return task_pre_submenu_open(&task->colours, task->base.wuss, event);
 
   case wuss_EVENT_MENU_SELECT:
     return doughnut_menu_select(task, event);

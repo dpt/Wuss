@@ -112,7 +112,7 @@ static result_t load_demo_png(bitmap_t   *bm,
   filename = pathf("%s/resources/wuss-tasks/compositing/%s.png", resources,
                    leafname);
 
-  rc = bitmap_load_png(bm, filename);
+  rc = bitmap_load_png(NULL, bm, filename);
   if (rc != result_OK)
     return rc;
 
@@ -171,9 +171,7 @@ static result_t compositing_alpha_create(compositing_task_t *task)
   box_t            label_box, slider_box, value_box;
 
   label_w  = task_text_width(task->base.wuss, title);
-  /* +2: a label insets its text a pixel either side, and an overhang would
-   * be left behind when the text shrinks */
-  value_w  = task_text_width(task->base.wuss, "255") + 2;
+  value_w  = wuss_slider_row_value_width(task->base.wuss, "%d", 0, 255);
   slider_h = wuss_std_height(task->base.wuss, wuss_STD_SLIDER);
   width    = 2 * wuss_STD_INSET + label_w + PD_SLIDER_W + value_w +
              2 * wuss_STD_GAP;
@@ -242,11 +240,11 @@ static result_t compositing_init(compositing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = bitmap_clone(&task->a, &task->src);
+  rc = bitmap_clone(NULL, &task->a, &task->src);
   if (rc != result_OK)
     return rc;
 
-  rc = bitmap_clone(&task->b, &task->dst);
+  rc = bitmap_clone(NULL, &task->b, &task->dst);
   if (rc != result_OK)
     return rc;
 

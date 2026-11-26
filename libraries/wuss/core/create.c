@@ -48,6 +48,10 @@ result_t wuss_create(screen_t               *scr,
   if (w == NULL)
     return result_OOM;
   w->alloc = al;
+#ifdef WUSS_FURNITURE
+  w->toolsprites            = NULL; /* read by wuss__apply_config */
+  w->titlebar_height_config = 0;    /* likewise */
+#endif
 
   wuss__fontset_init(&w->fonts, fonts, nfonts);
 
@@ -161,6 +165,9 @@ result_t wuss_create(screen_t               *scr,
   w->drag.drawn  = (box_t) BOX_INIT;
   w->drag.frame  = 0;
 
+  w->zoombox.from = (box_t) BOX_INIT;
+  w->zoombox.step = -1;
+
   for (s = 0; s < WUSS_STACK_COUNT; s++)
     list_init(&w->z_order[s]);
   list_init(&w->tasks);
@@ -185,7 +192,7 @@ result_t wuss_create(screen_t               *scr,
     return result_OOM;
   }
 
-  if (bmfontcache_create(&w->font_cache) != result_OK)
+  if (bmfontcache_create(&w->alloc, &w->font_cache) != result_OK)
   {
     wuss__menu_session_free(w);
 #ifdef WUSS_ICONS

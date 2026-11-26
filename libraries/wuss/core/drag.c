@@ -5,24 +5,6 @@
 
 #include "impl.h"
 
-/* Invalidate just the four 1px edges of "box", not its filled interior --
- * cheap enough to call twice a frame (old position, new position) without
- * repainting whatever the ants box covers each time. */
-static void invalidate_edges(wuss_t *wuss, const box_t *box)
-{
-  if (box_is_empty(box))
-    return;
-
-  wuss_invalidate(wuss, &(box_t) BOX_POS_SIZE(box->x0, box->y0,
-                                              box->x1 - box->x0, 1));
-  wuss_invalidate(wuss, &(box_t) BOX_POS_SIZE(box->x0, box->y1 - 1,
-                                              box->x1 - box->x0, 1));
-  wuss_invalidate(wuss, &(box_t) BOX_POS_SIZE(box->x0, box->y0,
-                                              1, box->y1 - box->y0));
-  wuss_invalidate(wuss, &(box_t) BOX_POS_SIZE(box->x1 - 1, box->y0,
-                                              1, box->y1 - box->y0));
-}
-
 /* Whether the drag shows its solid image rather than the ants. Read live, so
  * wuss_set_config can flip it mid-drag (it invalidates the whole screen). */
 static int drag_is_solid(const wuss_t *wuss)
@@ -37,7 +19,7 @@ static void invalidate_drawn(wuss_t *wuss, const box_t *box)
   if (drag_is_solid(wuss))
     wuss_invalidate(wuss, box);
   else
-    invalidate_edges(wuss, box);
+    wuss__invalidate_edges(wuss, box);
 }
 
 static void box_for_pointer(const wuss_t *wuss, point_t p, box_t *out)
@@ -285,7 +267,7 @@ void wuss__drag_draw(wuss_t *wuss)
   /* Each dash pattern is anchored outside "box" (box.x0 - phase, etc.) so it
    * marches continuously; screen_draw_dashed_line only clips to the screen
    * and the caller's existing clip, neither of which stops it painting past
-   * the box's own edge into pixels invalidate_edges() never marks dirty.
+   * the box's own edge into pixels wuss__invalidate_edges() never marks dirty.
    * Pin the clip to box, intersected with whatever the caller (wuss_redraw /
    * wuss_redraw_dirty) already set, and restore it afterwards. */
   saved_clip = wuss->scr->clip;

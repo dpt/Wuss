@@ -7,6 +7,8 @@
 #include "fortify/fortify.h"
 #endif
 
+#include "utils/array.h"
+
 #include "wuss/message.h"
 
 #include "impl.h"
@@ -32,7 +34,10 @@ static result_t enqueue(wuss_t *wuss, const wuss_message_t *msg)
   if (array_grow_alloc(&wuss->alloc, (void **) &wuss->msg.queue,
                        sizeof(*wuss->msg.queue), wuss->msg.count,
                        &wuss->msg.cap, 1, 8) != 0)
+  {
+    wuss_oom(wuss); /* senders drop the result */
     return result_OOM;
+  }
 
   wuss->msg.queue[wuss->msg.count++] = *msg;
 
@@ -297,6 +302,18 @@ void wuss__message_leave(wuss_t *wuss)
     wuss__message_drain(wuss);
 }
 
+/* remove queue entry i, returning it */
+static wuss_message_t take(wuss_t *wuss, int i)
+{
+  wuss_message_t msg;
+
+  msg = wuss->msg.queue[i];
+  array_delete_element(wuss->msg.queue, sizeof(*wuss->msg.queue),
+                       wuss->msg.count--, i);
+
+  return msg;
+}
+
 void wuss__message_drain(wuss_t *wuss)
 {
   int ndelivered;
@@ -316,11 +333,7 @@ void wuss__message_drain(wuss_t *wuss)
       break;
     }
 
-    msg = wuss->msg.queue[0];
-    memmove(&wuss->msg.queue[0], &wuss->msg.queue[1],
-           (size_t) (wuss->msg.count - 1) * sizeof(*wuss->msg.queue));
-    wuss->msg.count--;
-
+    msg = take(wuss, 0);
     deliver(wuss, &msg);
     ndelivered++;
   }
@@ -348,59 +361,39 @@ void wuss__message_purge_task(wuss_t *wuss, wuss_task_t *task)
   for (i = 0; i < wuss->msg.count; )
   {
     if (wuss->msg.queue[i].sender == task)
+      (void) take(wuss, i);
+    else
+      i++;
+  }
+}
+
+/* bounce every queued message addressed to target: its window, or its icon
+ * if by_icon */
+static void purge_bounce(wuss_t *wuss, const void *target, int by_icon)
+{
+  int            i;
+  wuss_message_t doomed;
+
+  for (i = 0; i < wuss->msg.count; )
+  {
+    if ((by_icon ? wuss->msg.queue[i].icon
+                 : (const void *) wuss->msg.queue[i].window) != target)
     {
-      memmove(&wuss->msg.queue[i], &wuss->msg.queue[i + 1],
-             (size_t) (wuss->msg.count - i - 1) * sizeof(*wuss->msg.queue));
-      wuss->msg.count--;
+      i++;
       continue;
     }
 
-    i++;
+    doomed = take(wuss, i);
+    bounce(wuss, &doomed);
   }
 }
 
 void wuss__message_purge_window(wuss_t *wuss, wuss_window_t *window)
 {
-  int i;
-
-  for (i = 0; i < wuss->msg.count; )
-  {
-    if (wuss->msg.queue[i].window == window)
-    {
-      wuss_message_t doomed;
-
-      doomed = wuss->msg.queue[i];
-      memmove(&wuss->msg.queue[i], &wuss->msg.queue[i + 1],
-             (size_t) (wuss->msg.count - i - 1) * sizeof(*wuss->msg.queue));
-      wuss->msg.count--;
-
-      bounce(wuss, &doomed);
-      continue;
-    }
-
-    i++;
-  }
+  purge_bounce(wuss, window, 0);
 }
 
 void wuss__message_purge_icon(wuss_t *wuss, const void *icon)
 {
-  int i;
-
-  for (i = 0; i < wuss->msg.count; )
-  {
-    if (wuss->msg.queue[i].icon == icon)
-    {
-      wuss_message_t doomed;
-
-      doomed = wuss->msg.queue[i];
-      memmove(&wuss->msg.queue[i], &wuss->msg.queue[i + 1],
-             (size_t) (wuss->msg.count - i - 1) * sizeof(*wuss->msg.queue));
-      wuss->msg.count--;
-
-      bounce(wuss, &doomed);
-      continue;
-    }
-
-    i++;
-  }
+  purge_bounce(wuss, icon, 1);
 }

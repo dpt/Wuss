@@ -19,7 +19,6 @@
 #include "framebuf/octree.h"
 #include "framebuf/pixelfmt.h"
 #include "framebuf/wu.h"
-#include "io/namelist.h"
 #include "io/path.h"
 #include "wuss/component/dialogue.h"
 #include "wuss/component/saveas.h"
@@ -96,26 +95,12 @@ enum
 #define DITHERING_DIFFUSION_SERPENTINE 0
 #define DITHERING_DIFFUSION_FIRST      1
 
-/* ponytail: fixed cap on distinct *.hex sizes; files of any further size
- * are left out of the menu. Raise it if resources/palettes grows more. */
-#define DITHERING_MAX_GROUPS 8
-
-/* an "N-colour" submenu: palettes[start..start+n-1], all of ncolours */
-typedef struct dithering_group
-{
-  int         ncolours;
-  int         start;
-  int         n;
-  char        title[16]; /* "N-colour": the row's text and menu's title */
-  wuss_menu_t menu;
-}
-dithering_group_t;
-
 /* Main menu rows */
 enum
 {
   DITHERING_MENU_SAVE,
   DITHERING_MENU_DISPLAY,
+  DITHERING_MENU_COMPARE,
   DITHERING_MENU_PALETTE,
   DITHERING_MENU_METHOD,
   DITHERING_MENU_STRENGTH,
@@ -140,6 +125,10 @@ typedef struct dithering_task
   bitmap_t          *dithered; /* owned; NULL if the last dither failed */
   dither_scratch_t   scratch;  /* kept for re-dithering without allocating */
   int                show_original;
+  int                compare;  /* split view: the original left of
+                                * compare_x, the dither right of it */
+  int                compare_x; /* the split, in document x, following
+                                 * the pointer */
   colour_t           target[256]; /* the palette dithered to; ntarget is 0
                                    * if the last dither failed */
   int                ntarget;
@@ -167,11 +156,7 @@ typedef struct dithering_task
                                 * first DataLoad */
   char               name[DITHERING_MAX_NAME_LEN]; /* leafname of the shown
                                 * image, less ".png" */
-  char               palettes[PALETTE_MAX_FILES][32]; /* *.hex leafnames,
-                                * by entry count then name */
-  int                npalettes;
-  dithering_group_t  groups[DITHERING_MAX_GROUPS];
-  int                ngroups;
+  palette_groups_t   pals;     /* the *.hex files, grouped by size */
 
   wuss_menu_item_t   method_items[DITHERING_METHOD__LIMIT];
   wuss_menu_t        method_menu;
@@ -182,12 +167,10 @@ typedef struct dithering_task
                                 * menu is a slice */
   wuss_menu_t        ordered_menu;
   wuss_menu_t        diffusion_menu;
-  wuss_menu_item_t   hex_items[PALETTE_MAX_FILES]; /* one per palettes[];
-                                * each group's menu is a slice */
   wuss_menu_item_t   computed_items[DITHERING_COMPUTED__LIMIT];
   wuss_menu_t        computed_menu;
   wuss_menu_item_t   fixed_items[DITHERING_FIXED_FIRST_GROUP +
-                                 DITHERING_MAX_GROUPS];
+                                 PALETTE_MAX_GROUPS];
   wuss_menu_t        fixed_menu;
   wuss_menu_item_t   palette_items[DITHERING_PALETTE_ROW__LIMIT];
   wuss_menu_t        palette_menu;
@@ -312,7 +295,7 @@ static int dithering_colours(int pos)
 
 static void dithering_free_dithered(dithering_task_t *dt)
 {
-  bitmap_destroy(dt->dithered);
+  bitmap_destroy(NULL, dt->dithered);
   dt->dithered = NULL;
 }
 
@@ -352,13 +335,15 @@ static result_t dithering_dither(dithering_task_t *dt, int keep_palette)
   }
   else if (dt->palette == DITHERING_PALETTE_OCTREE)
   {
-    rc = octree_make_palette(&dt->source, dithering_colours(dt->colours_pos),
-                             palette, &ncolours);
+    rc = octree_make_palette(NULL, &dt->source,
+                             dithering_colours(dt->colours_pos), palette,
+                             &ncolours);
   }
   else if (dt->palette == DITHERING_PALETTE_WU)
   {
-    rc = wu_make_palette(&dt->source, dithering_colours(dt->colours_pos),
-                         palette, &ncolours);
+    rc = wu_make_palette(NULL, &dt->source,
+                         dithering_colours(dt->colours_pos), palette,
+                         &ncolours);
   }
   else if (dt->palette == DITHERING_PALETTE_DESKTOP)
   {
@@ -382,7 +367,7 @@ static result_t dithering_dither(dithering_task_t *dt, int keep_palette)
   }
   else
   {
-    name = dt->palettes[dt->palette - DITHERING_PALETTE_FIRST_HEX];
+    name = dt->pals.names[dt->palette - DITHERING_PALETTE_FIRST_HEX];
     rc = palette_load_hex_n(wuss_get_resources(dt->base.wuss), name, palette,
                             NELEMS(palette), &ncolours);
   }
@@ -403,12 +388,13 @@ static result_t dithering_dither(dithering_task_t *dt, int keep_palette)
     opts.linear     = dt->linear;
     if (reuse)
     {
-      rc  = dither_bitmap_into(&dt->source, &opts, &dt->scratch, dt->dithered);
+      rc  = dither_bitmap_into(NULL, &dt->source, &opts, &dt->scratch,
+                               dt->dithered);
       out = dt->dithered;
     }
     else
     {
-      rc = dither_bitmap(&dt->source, &opts, &out);
+      rc = dither_bitmap(NULL, &dt->source, &opts, &out);
     }
   }
 
@@ -461,7 +447,7 @@ static result_t dithering_saveas_save(const char *path, void *opaque)
   if (dt->dithered == NULL)
     return result_BAD_ARG; /* the last dither failed; nothing to save */
 
-  return bitmap_save_png(dt->dithered, path);
+  return bitmap_save_png(NULL, dt->dithered, path);
 }
 
 /* Seed Save As with "<image>-dithered.png". */
@@ -516,15 +502,9 @@ static result_t dithering_show(dithering_task_t *dt, const char *path)
   char     name[DITHERING_MAX_NAME_LEN];
   bitmap_t next;
 
-  if (!task_image_name(path, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  rc = bitmap_load_deep(&next, path, pixelfmt_rgba8888);
+  rc = task_image_load(path, name, sizeof(name), &next, "dithering");
   if (rc != result_OK)
-  {
-    logf_warning("dithering: cannot load \"%s\" (rc=0x%X)", path, rc);
     return rc;
-  }
 
   return dithering_take(dt, &next, path, name);
 }
@@ -553,7 +533,7 @@ static result_t dithering_saveas_bitmap(bitmap_t **out, void *opaque)
   if (dt->dithered == NULL)
     return result_BAD_ARG;
 
-  return bitmap_convert(dt->dithered, pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, dt->dithered, pixelfmt_rgba8888, out);
 }
 
 /* ----- slider dialogues ----- */
@@ -596,15 +576,16 @@ static result_t dithering_colours_fillout(void *opaque)
 }
 
 /* Build a slider dialogue titled and labelled title: the label, a min..max
- * slider and its value echo (fmt, sized to fit widest) in one row. Hover on
- * the menu row opens it as a submenu; every drag re-dithers at once. */
+ * slider and its value echo (fmt, sized to fit 0..shown_max, the values it
+ * shows) in one row. Hover on the menu row opens it as a submenu; every drag
+ * re-dithers at once. */
 static result_t dithering_slider_create(dithering_task_t           *dt,
                                         const char                 *title,
                                         int                         min,
                                         int                         max,
                                         int                         value,
                                         const char                 *fmt,
-                                        const char                 *widest,
+                                        int                         shown_max,
                                         wuss_dialogue_fillout_fn_t *fillout,
                                         wuss_dialogue_t           **dialogue,
                                         wuss_slider_row_t          *row)
@@ -617,9 +598,7 @@ static result_t dithering_slider_create(dithering_task_t           *dt,
   box_t            label_box, slider_box, value_box;
 
   label_w  = task_text_width(dt->base.wuss, title);
-  /* +2: a label insets its text a pixel either side, and an overhang would
-   * be left behind when the text shrinks */
-  value_w  = task_text_width(dt->base.wuss, widest) + 2;
+  value_w  = wuss_slider_row_value_width(dt->base.wuss, fmt, 0, shown_max);
   slider_h = wuss_std_height(dt->base.wuss, wuss_STD_SLIDER);
   width    = 2 * wuss_STD_INSET + label_w + DITHERING_SLIDER_W + value_w +
              2 * wuss_STD_GAP;
@@ -662,67 +641,17 @@ static result_t dithering_slider_create(dithering_task_t           *dt,
 
 /* ----------------------------------------------------------------------- */
 
-/* Sort palettes[] by entry count, keeping name order within a count and
- * dropping any file that won't load, then build one "N-colour" submenu per
- * count as a slice of hex_items. */
+/* group the *.hex files by entry count, then add a Fixed row per group */
 static void dithering_group_palettes(dithering_task_t *dt)
 {
-  const char        *resources;
-  int                kept;
-  int                i, j;
-  colour_t           scratch[256];
-  int                count;
-  char               name[32];
-  int                counts[PALETTE_MAX_FILES];
-  dithering_group_t *grp;
+  int              i;
+  palette_group_t *grp;
 
-  resources = wuss_get_resources(dt->base.wuss);
+  palette_groups_build(&dt->pals, wuss_get_resources(dt->base.wuss));
 
-  /* insertion sort: name order is kept since only greater counts move */
-  kept = 0;
-  for (i = 0; i < dt->npalettes; i++)
+  for (i = 0; i < dt->pals.ngroups; i++)
   {
-    if (palette_load_hex_n(resources, dt->palettes[i], scratch,
-                           NELEMS(scratch), &count) != result_OK)
-      continue;
-
-    strcpy(name, dt->palettes[i]);
-    for (j = kept; j > 0 && counts[j - 1] > count; j--)
-    {
-      strcpy(dt->palettes[j], dt->palettes[j - 1]);
-      counts[j] = counts[j - 1];
-    }
-    strcpy(dt->palettes[j], name);
-    counts[j] = count;
-    kept++;
-  }
-
-  dt->npalettes = 0;
-  dt->ngroups   = 0;
-  for (i = 0; i < kept; i++)
-  {
-    if (dt->ngroups == 0 || counts[i] != dt->groups[dt->ngroups - 1].ncolours)
-    {
-      if (dt->ngroups == DITHERING_MAX_GROUPS)
-        break;
-
-      grp           = &dt->groups[dt->ngroups++];
-      grp->ncolours = counts[i];
-      grp->start    = i;
-      grp->n        = 0;
-      snprintf(grp->title, sizeof(grp->title), "%d-colour", counts[i]);
-    }
-
-    WUSS_MENU_ITEM(dt->hex_items, i, dt->palettes[i], wuss_MENU_ITEM_NONE);
-    dt->groups[dt->ngroups - 1].n++;
-    dt->npalettes++;
-  }
-
-  for (i = 0; i < dt->ngroups; i++)
-  {
-    grp = &dt->groups[i];
-    WUSS_MENU_TITLE(grp->menu, grp->title, &dt->hex_items[grp->start],
-                    grp->n);
+    grp = &dt->pals.groups[i];
     WUSS_MENU_ITEM_MENU(dt->fixed_items, DITHERING_FIXED_FIRST_GROUP + i,
                         grp->title,
                         i == 0 ? wuss_MENU_ITEM_DASHED : wuss_MENU_ITEM_NONE,
@@ -738,9 +667,9 @@ static int dithering_current_group(const dithering_task_t *dt)
   int i;
 
   file = dt->palette - DITHERING_PALETTE_FIRST_HEX;
-  for (i = 0; i < dt->ngroups; i++)
-    if (file >= dt->groups[i].start &&
-        file < dt->groups[i].start + dt->groups[i].n)
+  for (i = 0; i < dt->pals.ngroups; i++)
+    if (file >= dt->pals.groups[i].start &&
+        file < dt->pals.groups[i].start + dt->pals.groups[i].n)
       return i;
 
   return -1;
@@ -823,11 +752,6 @@ static result_t dithering_init(dithering_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  namelist_scan(pathf("%s/resources/wuss-tasks/palettes",
-                      wuss_get_resources(task->base.wuss)),
-                ".hex", task->palettes[0], sizeof(task->palettes[0]),
-                PALETTE_MAX_FILES, 1 /* sorted */, &task->npalettes);
-
   /* a diffusion method's row sits after the option's row, the first of them
    * below a rule */
   for (i = 0; i < (int) NELEMS(dithering_family_methods); i++)
@@ -875,7 +799,7 @@ static result_t dithering_init(dithering_task_t *task)
                  wuss_MENU_ITEM_NONE);
   dithering_group_palettes(task);
   WUSS_MENU_TITLE(task->fixed_menu, "Fixed", task->fixed_items,
-                  DITHERING_FIXED_FIRST_GROUP + task->ngroups);
+                  DITHERING_FIXED_FIRST_GROUP + task->pals.ngroups);
 
   WUSS_MENU_ITEM(task->palette_items, DITHERING_PALETTE_ROW_SHOW,
                  "Show palette", wuss_MENU_ITEM_DASHED);
@@ -892,6 +816,8 @@ static result_t dithering_init(dithering_task_t *task)
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->dither.display);
+  WUSS_MENU_ITEM(task->menu_items, DITHERING_MENU_COMPARE, "Compare",
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_PALETTE, "Palette",
                       wuss_MENU_ITEM_NONE, &task->palette_menu);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_METHOD, "Method",
@@ -905,7 +831,7 @@ static result_t dithering_init(dithering_task_t *task)
                   DITHERING_MENU__LIMIT);
 
   rc = dithering_slider_create(task, "Strength", 0, 100, task->strength,
-                               "%d%%", "100%", dithering_strength_fillout,
+                               "%d%%", 100, dithering_strength_fillout,
                                &task->strength_dialogue, &task->strength_row);
   if (rc != result_OK)
     return rc;
@@ -915,7 +841,7 @@ static result_t dithering_init(dithering_task_t *task)
   /* 2..256 colours; the fillout replaces the position echo with the size */
   rc = dithering_slider_create(task, "Colours", 1 * DITHERING_COLOURS_STEPS,
                                8 * DITHERING_COLOURS_STEPS, task->colours_pos,
-                               "%d", "256", dithering_colours_fillout,
+                               "%d", 256, dithering_colours_fillout,
                                &task->colours_dialogue, &task->colours_row);
   if (rc != result_OK)
     return rc;
@@ -1064,6 +990,53 @@ static int dithering_screen_shows(const dithering_task_t *dt,
   return 1;
 }
 
+/* Compare: draw the original left of the split and the dither right of it,
+ * each clipped to its side, with the image's top left at x,y. */
+static result_t dithering_redraw_compare(dithering_task_t *dt,
+                                         screen_t         *scr,
+                                         int               x,
+                                         int               y)
+{
+  result_t rc;
+  int      split;
+  screen_t side;
+
+  split = x + dt->compare_x;
+
+  side         = *scr;
+  side.clip.x1 = MIN(scr->clip.x1, split);
+  if (!box_is_empty(&side.clip))
+  {
+    rc = dithermenu_draw(&side, x, y, &dt->source, dt->scale, dt->dithering);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  side         = *scr;
+  side.clip.x0 = MAX(scr->clip.x0, split);
+  if (box_is_empty(&side.clip))
+    return result_OK;
+
+  return dithermenu_draw(&side, x, y, dt->dithered, dt->scale,
+                         dt->dithering);
+}
+
+/* Compare: move the split to document x, repainting what lies between. */
+static void dithering_compare_move(dithering_task_t *dt, int x)
+{
+  box_t band;
+
+  if (x == dt->compare_x)
+    return;
+
+  band.x0       = MIN(x, dt->compare_x);
+  band.x1       = MAX(x, dt->compare_x);
+  band.y0       = 0;
+  band.y1       = dt->source.size.h * dt->scale / 100 + 1;
+  dt->compare_x = x;
+  wuss_window_invalidate(dt->base.window, &band);
+}
+
 static result_t dithering_redraw(dithering_task_t   *dt,
                                  wuss_window_t      *window,
                                  const wuss_event_t *event)
@@ -1090,8 +1063,11 @@ static result_t dithering_redraw(dithering_task_t   *dt,
   bm = (dt->show_original || dt->dithered == NULL) ? &dt->source
                                                        : dt->dithered;
 
-  x  = bounds->x0 - event->data.redraw.scroll.x;
-  y  = bounds->y0 - event->data.redraw.scroll.y;
+  x = bounds->x0 - event->data.redraw.scroll.x;
+  y = bounds->y0 - event->data.redraw.scroll.y;
+  if (dt->compare && dt->dithered != NULL)
+    return dithering_redraw_compare(dt, event->data.redraw.scr, x, y);
+
   rc = dithermenu_draw(event->data.redraw.scr, x, y, bm, dt->scale,
                        dt->dithering);
   if (rc != result_OK)
@@ -1178,11 +1154,11 @@ static void dithering_menu_refresh(dithering_task_t *dt)
                       dt->palette_window != NULL);
   wuss_menu_tick_exclusive(&dt->computed_menu, dithering_computed_row(dt));
   wuss_menu_tick_exclusive(&dt->fixed_menu, dithering_fixed_row(dt));
-  for (i = 0; i < dt->ngroups; i++)
-    wuss_menu_tick_exclusive(&dt->groups[i].menu,
+  for (i = 0; i < dt->pals.ngroups; i++)
+    wuss_menu_tick_exclusive(&dt->pals.groups[i].menu,
                              i == group ? dt->palette -
                                           DITHERING_PALETTE_FIRST_HEX -
-                                          dt->groups[i].start
+                                          dt->pals.groups[i].start
                                         : -1);
 }
 
@@ -1198,6 +1174,8 @@ static result_t dithering_menu_open(dithering_task_t *dt)
     return rc;
 
   ticks = 0;
+  if (dt->compare)
+    ticks |= 1u << DITHERING_MENU_COMPARE;
   if (!dt->animate)
     ticks |= 1u << DITHERING_MENU_PAUSE;
 
@@ -1224,6 +1202,15 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     return rc;
   }
 
+  if (menu == &dt->base.menu && index == DITHERING_MENU_COMPARE)
+  {
+    dt->compare   = !dt->compare;
+    dt->compare_x = dt->source.size.w * dt->scale / 200; /* the middle */
+    wuss_menu_tick_item_live(dt->base.menu_handle, menu, index, dt->compare);
+    wuss_window_invalidate_visible(dt->base.window);
+    return result_OK;
+  }
+
   if (menu == &dt->base.menu && index == DITHERING_MENU_PAUSE)
   {
     dt->animate = !dt->animate;
@@ -1239,9 +1226,7 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     return result_OK;
   }
 
-  for (group = 0; group < dt->ngroups; group++)
-    if (menu == &dt->groups[group].menu)
-      break;
+  group = palette_groups_find(&dt->pals, menu);
 
   if (menu == &dt->method_menu && index == DITHERING_METHOD_NEAREST)
     dt->method = dither_NONE;
@@ -1263,8 +1248,8 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     dt->palette = DITHERING_PALETTE_DESKTOP;
   else if (menu == &dt->fixed_menu && index == DITHERING_FIXED_CURRENT)
     dt->palette = DITHERING_PALETTE_CURRENT;
-  else if (group < dt->ngroups)
-    dt->palette = DITHERING_PALETTE_FIRST_HEX + dt->groups[group].start +
+  else if (group >= 0)
+    dt->palette = DITHERING_PALETTE_FIRST_HEX + dt->pals.groups[group].start +
                   index;
   else
     return result_OK; /* includes a click on a submenu row */
@@ -1289,7 +1274,7 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     wuss_menu_tick_exclusive_live(dt->base.menu_handle, menu, index);
   }
   if (menu == &dt->computed_menu || menu == &dt->fixed_menu ||
-      group < dt->ngroups)
+      group >= 0)
   {
     /* the other kind's submenu is closed: refresh's data ticks cover it */
     wuss_menu_tick_exclusive_live(dt->base.menu_handle, &dt->palette_menu,
@@ -1385,6 +1370,13 @@ static result_t dithering_handle(wuss_window_t      *window,
     return dithering_redraw(dt, window, event);
 
   case wuss_EVENT_MOUSE:
+    if (event->data.mouse.action == wuss_MOUSE_MOVE &&
+        window == dt->base.window && dt->compare)
+    {
+      dithering_compare_move(dt, event->data.mouse.point.x);
+      return result_OK;
+    }
+
     if (event->data.mouse.action != wuss_MOUSE_DOWN)
       return result_OK;
 
@@ -1425,11 +1417,9 @@ static result_t dithering_handle(wuss_window_t      *window,
         wuss_slider_row_event(window, &dt->colours_row, event,
                               &dt->colours_pos))
     {
-      if (dt->colours_pos == old)
-        return result_OK;
-
+      /* the row echoed the raw position, even if unchanged: relabel */
       rc = dithering_colours_label(dt);
-      if (rc != result_OK)
+      if (rc != result_OK || dt->colours_pos == old)
         return rc;
 
       return dithering_apply(dt, 0);
@@ -1498,7 +1488,7 @@ static result_t dithering_handle(wuss_window_t      *window,
     wuss_dialogue_destroy(dt->colours_dialogue);
     wuss_dialogue_destroy(dt->strength_dialogue);
     dithering_free_dithered(dt);
-    dither_scratch_free(&dt->scratch);
+    dither_scratch_free(NULL, &dt->scratch);
     free(dt->source.base);
     return result_OK;
 

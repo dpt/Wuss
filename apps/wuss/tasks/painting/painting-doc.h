@@ -3,6 +3,8 @@
 #ifndef TASKS_PAINTING_DOC_H
 #define TASKS_PAINTING_DOC_H
 
+#include <stdint.h>
+
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "framebuf/colour.h"
@@ -39,6 +41,16 @@ result_t paintingdoc_create_filled(size2d_t        size,
 
 /* free a canvas and its undo history. doc may be NULL */
 void paintingdoc_destroy(paintingdoc_t *doc);
+
+/* called when an operation runs out of memory and carries on without what it
+ * lacked (an undo step, say), so that the user can be told. it must not
+ * allocate */
+typedef void (paintingdoc_oom_fn_t)(void *opaque);
+
+/* set the out-of-memory callback, or NULL for none (the default) */
+void paintingdoc_set_oom(paintingdoc_t        *doc,
+                         paintingdoc_oom_fn_t *fn,
+                         void                 *opaque);
 
 /* replace the canvas, every layer, with one layer holding the PNG or JPEG at
  * path, resized to match it,
@@ -122,6 +134,12 @@ result_t paintingdoc_checkpoint(paintingdoc_t *doc);
 /* while held, of the operations that take their own checkpoint only the first
  * does, so several draw as one undo step: symmetry and tiling's copies */
 void paintingdoc_hold(paintingdoc_t *doc, int hold);
+
+/* limit the drawing operations to the pixel bits in mask, a bgra8888 pixel
+ * value (0xAARRGGBB) with each editable channel's bits set: the others keep
+ * their values as of the last checkpoint. ~0 edits every channel, the
+ * default. moves, pastes and transforms ignore it */
+void paintingdoc_set_channels(paintingdoc_t *doc, uint32_t mask);
 
 /* draw a stroke, rect or ellipse as paintingdoc_stroke, paintingdoc_rect and
  * paintingdoc_ellipse do, but onto any screen, for a rubber-band preview over
@@ -285,15 +303,16 @@ box_t paintingdoc_path(paintingdoc_t *doc,
  * the fill colour; otherwise takes its own checkpoint */
 box_t paintingdoc_fill(paintingdoc_t *doc, point_t p, colour_t colour);
 
-/* fill the selection, or the whole canvas if none, with a linear gradient,
- * alpha included, from c0 at a to c1 at b. pixels beyond either end take
- * that end's colour. does nothing, and takes no checkpoint, if a == b;
+/* fill the selection, or the whole canvas if none, with a gradient,
+ * alpha included, through ramp's 256 colours from ramp[0] at a to ramp[255]
+ * at b, in the given shape (see screen_fill_gradient_ramp). pixels beyond b
+ * take ramp[255]. does nothing, and takes no checkpoint, if a == b;
  * otherwise takes its own checkpoint */
-box_t paintingdoc_gradient(paintingdoc_t *doc,
-                           point_t        a,
-                           point_t        b,
-                           colour_t       c0,
-                           colour_t       c1);
+box_t paintingdoc_gradient(paintingdoc_t    *doc,
+                           point_t           a,
+                           point_t           b,
+                           const colour_t   *ramp,
+                           screen_gradient_t shape);
 
 /* the colour and alpha of the canvas pixel at p, into *colour. false,
  * leaving *colour alone, if p is off the canvas */
@@ -363,6 +382,14 @@ const box_t *paintingdoc_selection_outline(const paintingdoc_t *doc, int *n);
 /* lift the selected pixels to move them, taking a checkpoint first. fails
  * with result_BAD_ARG if there is no selection, or result_OOM */
 result_t paintingdoc_lift(paintingdoc_t *doc);
+
+/* 0 if nothing is lifted, 1 if the selected pixels are lifted or 2 if they
+ * float. if lifted, *d is set to where they were last placed, relative to
+ * where they were lifted */
+int paintingdoc_lifted(const paintingdoc_t *doc, point_t *d);
+
+/* end any lift, floating pixels included, leaving them where last placed */
+void paintingdoc_commit(paintingdoc_t *doc);
 
 /* place the lifted pixels dx,dy from where they were lifted, filling where
  * they were with *leave, or leaving them there as a copy if leave is NULL,

@@ -10,7 +10,7 @@ void wuss__back_box(const wuss_window_t *window, box_t *out)
 
   wuss__titlebar_box(window, &titlebar);
 
-  inset = WUSS_BUTTON_INSET;
+  inset = wuss__button_inset(window->wuss);
   size  = wuss__button_size(window);
 
   out->x0 = titlebar.x0 + inset;

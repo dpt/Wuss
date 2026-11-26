@@ -14,6 +14,7 @@
 #include "wuss/wuss.h"
 #include "wuss/window.h"
 #include "wuss/menu.h"
+#include "wuss/message.h"
 #include "wuss/component/proginfo.h"
 
 #include "frontend.h"
@@ -26,6 +27,7 @@
 #include "tasks/display/display.h"
 #include "tasks/effecting/effecting.h"
 #include "tasks/filing/filing.h"
+#include "tasks/lettering/lettering.h"
 #include "tasks/painting/painting.h"
 #include "tasks/palette/palette.h"
 #include "tasks/reading/reading.h"
@@ -33,7 +35,7 @@
 
 /* ----------------------------------------------------------------------- */
 
-struct wuss_app_tasks g_tasks;
+struct wuss_app_tasks g_tasks = { .pointer_size = 1 }; /* 14 pixels */
 
 void tasks_build_screen_palette(colour_t       *out,
                                 int             nout,
@@ -110,6 +112,7 @@ g_image_tasks[] =
 {
   { "Dithering", dithering_app_create },
   { "Effecting", effecting_app_create },
+  { "Gradient", gradient_app_create },
   { "Orbing", orbing_app_create },
   { "Painting", painting_app_create },
   { "Resizing", resizing_app_create },
@@ -124,33 +127,30 @@ g_tests_tasks[] =
 },
 g_text_tasks[] =
 {
+  { "Chars", chars_app_create },
+  { "Jottings", jottings_app_create },
+  { "Lettering", lettering_app_create },
   { "Reading", reading_app_create },
   { "Tagging", tagging_app_create }
 },
 g_utilities_tasks[] =
 {
-  { "Chars", chars_app_create },
   { "Clock", clock_app_create },
   { "Configuring", configuring_app_create },
-  { "Jottings", jottings_app_create },
   { "Pooling", pooling_app_create },
   { "Shortcuts", shortcuts_app_create }
 },
-g_visuals_tasks[] =
+g_toys_tasks[] =
 {
   { "Checker", checker_app_create },
   { "Curving", curving_app_create },
-  { "Gradient", gradient_app_create },
-  { "Greebling", greebling_app_create }
-},
-g_toys_tasks[] =
-{
   { "Doughnut", doughnut_app_create },
 #ifdef WUSS_ICONBAR
   { "Duckling", duckling_app_create },
 #endif
   { "Fern", fern_app_create },
   { "Fireworks", fireworks_app_create },
+  { "Greebling", greebling_app_create },
   { "Oscillating", oscillating_app_create },
   { "Saturn", saturn_app_create },
   { "Sofa", sofa_app_create }
@@ -265,7 +265,7 @@ result_t task_handle_event(wuss_window_t      *window,
     if (scr_nentries > 0)
     {
       tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-      bitmap_set_palette(g_tasks.bm, scr_palette);
+      bitmap_set_palette(NULL, g_tasks.bm, scr_palette);
       wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
     }
     return result_OK;
@@ -288,6 +288,17 @@ result_t task_handle_event(wuss_window_t      *window,
 
     return wuss_menu_open_window_now(event->data.pre_show.handle,
                                      event->data.pre_show.index);
+  }
+
+  /* the shutdown protocol: see tasks_shutdown */
+  if (event->kind == wuss_EVENT_MESSAGE &&
+      event->data.message->action == wuss_MESSAGE_SHUTDOWN)
+    return tasks_shutdown();
+  if (event->kind == wuss_EVENT_MESSAGE_BOUNCED &&
+      event->data.message->action == wuss_MESSAGE_PRE_QUIT)
+  {
+    g_tasks.quit = true; /* nobody objected */
+    return result_OK;
   }
 
   if (event->kind != wuss_EVENT_MENU_SELECT)
@@ -328,8 +339,7 @@ result_t task_handle_event(wuss_window_t      *window,
 #endif
 #ifndef __EMSCRIPTEN__
     case TASK_ITEM_QUIT:
-      g_tasks.quit = true;
-      break;
+      return tasks_shutdown();
 #endif
     default:
       break;
@@ -465,14 +475,14 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
     /* Ctrl-Shift-Q: quit Wuss */
     if (modifiers & wuss_KEY_MOD_SHIFT)
     {
-      g_tasks.quit = true;
+      (void) tasks_shutdown();
       return 1;
     }
 #endif
 
     /* Ctrl-Q: quit the focused app, with unsaved-data prompts */
     if (focus != NULL)
-      (void) wuss_task_close_windows(g_tasks.wuss, wuss_window_get_task(focus));
+      (void) taskapp_quit(g_tasks.wuss, wuss_window_get_task(focus));
     return 1;
   }
 
@@ -525,7 +535,6 @@ g_task_categories[] =
   { "Toys",      g_toys_tasks,      NELEMS(g_toys_tasks)      },
   { "Text",      g_text_tasks,      NELEMS(g_text_tasks)      },
   { "Utilities", g_utilities_tasks, NELEMS(g_utilities_tasks) },
-  { "Visuals",   g_visuals_tasks,   NELEMS(g_visuals_tasks)   },
   { "System",    g_system_tasks,    NELEMS(g_system_tasks)    }
 };
 
@@ -551,7 +560,17 @@ const char *tasks_entry_name(int category, int index)
 
 result_t tasks_entry_spawn(int category, int index)
 {
-  return spawn_task(&g_task_categories[category].tasks[index]);
+  task_entry_t *entry;
+  bool          fresh;
+
+  entry = &g_task_categories[category].tasks[index];
+
+  /* an app already installed comes to the front; Shift opens another */
+  fresh = (wuss_get_modifiers(g_tasks.wuss) & wuss_KEY_MOD_SHIFT) != 0;
+  if (taskapp_reopen(entry->name, fresh) != result_NOT_FOUND)
+    return result_OK;
+
+  return spawn_task(entry);
 }
 
 /* Spawns every task in every category, in table order. */
@@ -641,6 +660,12 @@ void tasks_spawn(const char *names)
     if (*p == ',')
       p++;
   }
+}
+
+result_t tasks_shutdown(void)
+{
+  return wuss_send_recorded(g_tasks.wuss, g_tasks.menu_task, NULL,
+                            wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
 }
 
 void tasks_reap_apps(void)

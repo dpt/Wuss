@@ -111,6 +111,28 @@ static result_t error_test_click(wuss_t        *wuss,
   return wuss_mouse_click(wuss, p, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
 }
 
+/* an allocator with no memory, and the calls made to it */
+static int error_test_nomem_calls;
+
+static void *error_test_nomem_malloc(size_t size)
+{
+  NOT_USED(size);
+
+  error_test_nomem_calls++;
+
+  return NULL;
+}
+
+static void *error_test_nomem_realloc(void *ptr, size_t size)
+{
+  NOT_USED(ptr);
+  NOT_USED(size);
+
+  error_test_nomem_calls++;
+
+  return NULL;
+}
+
 /* ----------------------------------------------------------------------- */
 
 result_t error_test(const char *resources)
@@ -126,6 +148,8 @@ result_t error_test(const char *resources)
   error_test_state_t state;
   box_t              content;
   int                claimed, width;
+  alloc_t            saved;
+  int                calls;
 
   state.wuss  = NULL;
   state.calls = 0;
@@ -137,7 +161,8 @@ result_t error_test(const char *resources)
 
   /* the layout measures text, so the wuss needs a real font */
   forget_test_tasks();
-  rc = bmfont_create(pathf("%s/resources/bmfonts/Tiny/Regular.png",
+  rc = bmfont_create(NULL,
+                     pathf("%s/resources/bmfonts/Tiny/Regular.png",
                            resources), &font);
   if (rc != result_OK)
     goto Failure;
@@ -148,8 +173,8 @@ result_t error_test(const char *resources)
     rc = result_OOM;
     goto Failure;
   }
-  rc = bitmap_init(&bm, SIZE2D(ERROR_TEST_W, ERROR_TEST_H), pixelfmt_bgrx8888,
-                   ERROR_TEST_W * 4, NULL, pixels);
+  rc = bitmap_init(NULL, &bm, SIZE2D(ERROR_TEST_W, ERROR_TEST_H),
+                   pixelfmt_bgrx8888, ERROR_TEST_W * 4, NULL, pixels);
   if (rc != result_OK)
     goto Failure;
   screen_for_bitmap(&scr, &bm);
@@ -361,6 +386,35 @@ result_t error_test(const char *resources)
   if (rc != result_OK)
     goto Failure;
   if (wuss_error_pending(wuss) != 0)
+    goto Failure;
+
+  printf("test: wuss_error_oom_prepare shows without allocating\n");
+  rc = wuss_error_oom_prepare(wuss);
+  if (rc != result_OK)
+    goto Failure;
+  saved = wuss->alloc;
+  wuss->alloc.malloc     = error_test_nomem_malloc;
+  wuss->alloc.realloc    = error_test_nomem_realloc;
+  error_test_nomem_calls = 0;
+  if (wuss_error_report(wuss, NULL, NULL, "No memory for this",
+                        wuss_ERROR_BUTTONS_OK, NULL, NULL) != result_OOM)
+  {
+    wuss->alloc = saved;
+    goto Failure;
+  }
+  wuss_oom(wuss); /* again, while up */
+  calls       = error_test_nomem_calls;
+  wuss->alloc = saved;
+  win         = error_test_window(wuss);
+  /* the failed report's strdups are the only calls */
+  if (calls == 0 || calls > 3 || win == NULL ||
+      strcmp(wuss_window_get_title(win), "Out of memory") != 0)
+    goto Failure;
+  rc = error_test_click(wuss, win, "OK");
+  if (rc != result_OK)
+    goto Failure;
+  if ((win->flags & wuss_WINDOW_HIDDEN) == 0 ||
+      wuss_error_oom_prepare(wuss) != result_OK)
     goto Failure;
 
   printf("test: wuss_destroy with a report waiting answers nothing\n");

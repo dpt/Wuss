@@ -36,6 +36,7 @@ static const char *painting_tool_names[painting_TOOL__COUNT] =
   "gradient",
   "spray",
   "select",
+  "select-ellipse",
   "lasso",
   "wand",
   "pick",
@@ -49,7 +50,7 @@ const char *const painting_nozzle_names[paintingdoc_NOZZLE__COUNT] =
 };
 
 /* the size bar's settings: the label, then for a slider its range and its
- * readout's format (NULL for "%d"). The nozzle is a button instead */
+ * readout's format (NULL for "%d") */
 static const struct
 {
   const char *label;
@@ -71,12 +72,47 @@ painting_settings[painting_SETTING__COUNT] =
                                    NULL },
   [painting_SETTING_PERFECT]   = { "Pixel-perfect", 0, 0, NULL },
   [painting_SETTING_SNAP]      = { "Nice circles", 0, 0, NULL },
-  [painting_SETTING_SYMMETRY]  = { "Symmetry", 0, 0, NULL }
+  [painting_SETTING_SHAPE]     = { "Shape", 0, 0, NULL },
+  [painting_SETTING_REFLECT]   = { "Reflected", 0, 0, NULL },
+  [painting_SETTING_RAMP]      = { "Ramp", 0, 0, NULL },
+  [painting_SETTING_TONE]      = { "Tone", 0, 0, NULL },
+  [painting_SETTING_SYMMETRY] = { "Symmetry", 0, 0, NULL }
 };
 
 /* whether the setting is an option: a tick box carrying its own label */
 #define IS_OPTION(s) ((s) == painting_SETTING_PERFECT || \
-                      (s) == painting_SETTING_SNAP)
+                      (s) == painting_SETTING_SNAP ||    \
+                      (s) == painting_SETTING_REFLECT || \
+                      (s) == painting_SETTING_RAMP ||    \
+                      (s) == painting_SETTING_TONE)
+
+/* the gradient's shape names, indexed by screen_gradient_t */
+static const char *const painting_gradient_names[screen_GRADIENT__COUNT] =
+{
+  "Linear", "Radial", "Conic", "Square"
+};
+
+/* wuss_stringset_changed_fn_t for the gradient's shape */
+static result_t painting_shape_changed(wuss_stringset_t *stringset,
+                                       int               index,
+                                       void             *opaque)
+{
+  NOT_USED(stringset);
+
+  ((painting_task_t *) opaque)->gradient = (screen_gradient_t) index;
+  return result_OK;
+}
+
+/* wuss_stringset_changed_fn_t for the paintbrush's nozzle */
+static result_t painting_nozzle_changed(wuss_stringset_t *stringset,
+                                        int               index,
+                                        void             *opaque)
+{
+  NOT_USED(stringset);
+
+  ((painting_task_t *) opaque)->nozzle = (paintingdoc_nozzle_t) index;
+  return result_OK;
+}
 
 /* the symmetry setting's buttons' images, by PAINTING_SYM_* */
 static const char *const painting_sym_names[PAINTING_SYM_TILED] =
@@ -84,8 +120,10 @@ static const char *const painting_sym_names[PAINTING_SYM_TILED] =
   "mirror-h", "mirror-v"
 };
 
-/* whether the setting is a slider, rather than a button or options */
+/* whether the setting is a slider, rather than a string set, buttons or
+ * options */
 #define IS_SLIDER(s) ((s) != painting_SETTING_NOZZLE && !IS_OPTION(s) && \
+                      (s) != painting_SETTING_SHAPE &&                   \
                       (s) != painting_SETTING_SYMMETRY)
 
 #define SETTING(s) (1u << painting_SETTING_##s)
@@ -115,6 +153,8 @@ static const unsigned int painting_tool_settings[painting_TOOL__COUNT] =
                                  SETTING(SYMMETRY),
   [painting_TOOL_PATH_FILL]    = SETTING(STABILISE) | SETTING(SYMMETRY),
   [painting_TOOL_FILL]         = SETTING(SYMMETRY),
+  [painting_TOOL_GRADIENT]     = SETTING(SHAPE) | SETTING(REFLECT) |
+                                 SETTING(RAMP) | SETTING(TONE),
   [painting_TOOL_SPRAY]        = SETTING(SIZE) | SETTING(DENSITY) |
                                  SETTING(RATE) | SETTING(STABILISE) |
                                  SETTING(SYMMETRY),
@@ -133,27 +173,28 @@ static const struct
 }
 painting_tool_cells[painting_TOOL__COUNT] =
 {
-  [painting_TOOL_SELECT]       = { 0, 0, 0 },
-  [painting_TOOL_LASSO]        = { 1, 0, 0 },
-  [painting_TOOL_WAND]         = { 0, 1, 0 },
-  [painting_TOOL_MOVE]         = { 1, 1, 0 },
+  [painting_TOOL_SELECT]         = { 0, 0, 0 },
+  [painting_TOOL_SELECT_ELLIPSE] = { 1, 0, 0 },
+  [painting_TOOL_LASSO]          = { 0, 1, 0 },
+  [painting_TOOL_WAND]           = { 1, 1, 0 },
+  [painting_TOOL_MOVE]           = { 0, 2, 0 },
 
-  [painting_TOOL_PENCIL]       = { 0, 2, 1 },
-  [painting_TOOL_PAINTBRUSH]   = { 1, 2, 1 },
-  [painting_TOOL_WOBBLE]       = { 0, 3, 1 },
-  [painting_TOOL_SPRAY]        = { 1, 3, 1 },
-  [painting_TOOL_FILL]         = { 0, 4, 1 },
-  [painting_TOOL_GRADIENT]     = { 1, 4, 1 },
-  [painting_TOOL_ERASER]       = { 0, 5, 1 },
-  [painting_TOOL_PICK]         = { 1, 5, 1 },
+  [painting_TOOL_PENCIL]         = { 0, 3, 1 },
+  [painting_TOOL_PAINTBRUSH]     = { 1, 3, 1 },
+  [painting_TOOL_WOBBLE]         = { 0, 4, 1 },
+  [painting_TOOL_SPRAY]          = { 1, 4, 1 },
+  [painting_TOOL_FILL]           = { 0, 5, 1 },
+  [painting_TOOL_GRADIENT]       = { 1, 5, 1 },
+  [painting_TOOL_ERASER]         = { 0, 6, 1 },
+  [painting_TOOL_PICK]           = { 1, 6, 1 },
 
-  [painting_TOOL_LINE]         = { 0, 6, 2 },
-  [painting_TOOL_RECT]         = { 0, 7, 2 },
-  [painting_TOOL_RECT_FILL]    = { 1, 7, 2 },
-  [painting_TOOL_ELLIPSE]      = { 0, 8, 2 },
-  [painting_TOOL_ELLIPSE_FILL] = { 1, 8, 2 },
-  [painting_TOOL_PATH]         = { 0, 9, 2 },
-  [painting_TOOL_PATH_FILL]    = { 1, 9, 2 }
+  [painting_TOOL_LINE]           = { 0, 7, 2 },
+  [painting_TOOL_RECT]           = { 0, 8, 2 },
+  [painting_TOOL_RECT_FILL]      = { 1, 8, 2 },
+  [painting_TOOL_ELLIPSE]        = { 0, 9, 2 },
+  [painting_TOOL_ELLIPSE_FILL]   = { 1, 9, 2 },
+  [painting_TOOL_PATH]           = { 0, 10, 2 },
+  [painting_TOOL_PATH_FILL]      = { 1, 10, 2 }
 };
 
 /* the tool's button box in toolbox content space */
@@ -219,29 +260,32 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   const char      *label;
   int              w;
   box_t            control;
-  char             widest[WUSS_SLIDER_ROW_BUF];
   int              rw;
   int              row_h;
   int              line_h;
   int              y;
-  int              nozzle_w;
   int              pot_at;
+  int              set;
+  box_t            set_box;
   int              level;
   wuss_icon_t     *icons[PAINTING_SIZEBAR_ICONS];
 
-  row_h    = SB_ROW_H(pt->base.wuss);
-  line_h   = SB_LINE_H(pt->base.wuss);
-  y        = SB_MARGIN + (line_h - row_h) / 2; /* centred in the line */
-  /* the nozzle button fits its widest name */
-  nozzle_w = task_button_width(pt->base.wuss, "Backslash",
-                               wuss_STD_SECONDARY_BUTTON_BORDER);
+  row_h  = SB_ROW_H(pt->base.wuss);
+  line_h = SB_LINE_H(pt->base.wuss);
+  y      = SB_MARGIN + (line_h - row_h) / 2; /* centred in the line */
 
   for (i = 0; i < pt->nsizebar_icons; i++)
     wuss_icon_delete(pt->sizebar, pt->sizebar_icons[i]);
   pt->nsizebar_icons = 0;
-  pt->nozzle_icon    = NULL;
   pt->perfect_icon   = NULL;
   pt->snap_icon      = NULL;
+  pt->reflect_icon   = NULL;
+  wuss_stringset_delete(pt->sizebar_set);
+  pt->sizebar_set    = NULL;
+  pt->ramp_icon      = NULL;
+  pt->ramp_edit_icon = NULL;
+  pt->tone_icon      = NULL;
+  pt->tone_edit_icon = NULL;
   pt->pot_icons[0]   = NULL;
   for (i = 0; i < PAINTING_SYM_TILED; i++)
     pt->sym_icons[i] = NULL;
@@ -251,6 +295,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   x      = SB_MARGIN;
   n      = 0;
   pot_at = -1;
+  set    = -1;
 
   for (s = 0; s < painting_SETTING__COUNT; s++)
   {
@@ -266,7 +311,20 @@ static result_t painting_sizebar_build(painting_task_t *pt)
       wuss_icon_spec_option(&specs[n++],
                             (box_t) BOX_POS_SIZE(x, SB_MARGIN, w, line_h),
                             label);
-      x += w + SB_SETTING_GAP;
+      x += w;
+
+      /* the ramp's and tone's options have edit buttons beside them */
+      if (s == painting_SETTING_RAMP || s == painting_SETTING_TONE)
+      {
+        w = task_button_width(pt->base.wuss, "Edit",
+                              wuss_STD_SECONDARY_BUTTON_BORDER);
+        wuss_icon_spec_action(&specs[n++],
+                              (box_t) BOX_POS_SIZE(x + SB_LABEL_GAP, y,
+                                                   w, row_h),
+                              "Edit", 0);
+        x += SB_LABEL_GAP + w;
+      }
+      x += SB_SETTING_GAP;
       continue;
     }
 
@@ -281,12 +339,18 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     x += w + SB_LABEL_GAP;
 
     at[s] = n;
-    if (s == painting_SETTING_NOZZLE)
+    if (s == painting_SETTING_NOZZLE || s == painting_SETTING_SHAPE)
     {
-      control = (box_t) BOX_POS_SIZE(x, y, nozzle_w, row_h);
-      wuss_icon_spec_action(&specs[n++], control,
-                            painting_nozzle_names[pt->nozzle], 0);
-      x += nozzle_w;
+      /* a string set fitting its widest name, made once the other icons
+       * are. ponytail: one per size bar, as no tool shows both */
+      w       = task_button_width(pt->base.wuss,
+                                  s == painting_SETTING_NOZZLE ? "Backslash" :
+                                  "Square",
+                                  wuss_STD_SECONDARY_BUTTON_BORDER) +
+                2 * wuss_STD_GAP + wuss_STD_GLYPH_SIZE;
+      set_box = (box_t) BOX_POS_SIZE(x, y, w, row_h);
+      set     = s;
+      x += w;
     }
     else if (s == painting_SETTING_SYMMETRY)
     {
@@ -307,12 +371,9 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     }
     else
     {
-      /* size the readout to its widest value, the max, so a short one
-       * leaves no gap */
-      snprintf(widest, sizeof(widest),
-               painting_settings[s].fmt ? painting_settings[s].fmt : "%d",
-               painting_settings[s].max);
-      rw = task_text_width(pt->base.wuss, widest) + 2;
+      rw = wuss_slider_row_value_width(pt->base.wuss, painting_settings[s].fmt,
+                                       painting_settings[s].min,
+                                       painting_settings[s].max);
 
       wuss_icon_spec_slider_row(&specs[n], &specs[n + 1],
                                 (box_t) BOX_POS_SIZE(x, y,
@@ -366,6 +427,29 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     pt->sizebar_icons[i] = icons[i];
   pt->nsizebar_icons = n;
 
+  if (set == painting_SETTING_NOZZLE)
+  {
+    rc = wuss_stringset_create(&pt->sizebar_set, pt->sizebar, set_box,
+                               "Nozzle", -1, painting_nozzle_names,
+                               paintingdoc_NOZZLE__COUNT,
+                               painting_nozzle_changed, pt);
+    if (rc == result_OK)
+      rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->nozzle);
+    if (rc != result_OK)
+      return rc;
+  }
+  else if (set == painting_SETTING_SHAPE)
+  {
+    rc = wuss_stringset_create(&pt->sizebar_set, pt->sizebar, set_box,
+                               "Shape", -1, painting_gradient_names,
+                               screen_GRADIENT__COUNT, painting_shape_changed,
+                               pt);
+    if (rc == result_OK)
+      rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->gradient);
+    if (rc != result_OK)
+      return rc;
+  }
+
   /* the new settings start from the left, not part-scrolled away */
   wuss_window_set_scroll(pt->sizebar, POINT(0, 0));
 
@@ -378,11 +462,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     if ((settings & (1u << s)) == 0)
       continue;
 
-    if (s == painting_SETTING_NOZZLE)
-    {
-      pt->nozzle_icon = icons[at[s]];
-    }
-    else if (s == painting_SETTING_PERFECT)
+    if (s == painting_SETTING_PERFECT)
     {
       pt->perfect_icon = icons[at[s]];
       wuss_icon_set_selected(pt->sizebar, pt->perfect_icon, pt->perfect);
@@ -391,6 +471,23 @@ static result_t painting_sizebar_build(painting_task_t *pt)
     {
       pt->snap_icon = icons[at[s]];
       wuss_icon_set_selected(pt->sizebar, pt->snap_icon, pt->snap);
+    }
+    else if (s == painting_SETTING_REFLECT)
+    {
+      pt->reflect_icon = icons[at[s]];
+      wuss_icon_set_selected(pt->sizebar, pt->reflect_icon, pt->reflect);
+    }
+    else if (s == painting_SETTING_RAMP)
+    {
+      pt->ramp_icon      = icons[at[s]];
+      pt->ramp_edit_icon = icons[at[s] + 1];
+      wuss_icon_set_selected(pt->sizebar, pt->ramp_icon, pt->use_ramp);
+    }
+    else if (s == painting_SETTING_TONE)
+    {
+      pt->tone_icon      = icons[at[s]];
+      pt->tone_edit_icon = icons[at[s] + 1];
+      wuss_icon_set_selected(pt->sizebar, pt->tone_icon, pt->use_tone);
     }
     else if (s == painting_SETTING_SYMMETRY)
     {
@@ -547,6 +644,91 @@ static result_t painting_pick_chip(painting_task_t *pt, colour_t *colour)
   pt->picking = colour;
 
   return wuss_colourpicker_open(pt->picker, *colour);
+}
+
+/* start the gradient's ramp from fg to bg, if it has never been wanted */
+static void painting_ramp_seed(painting_task_t *pt)
+{
+  if (pt->nramp > 0)
+    return;
+
+  pt->ramp[0].pos    = 0;
+  pt->ramp[0].colour = pt->fg;
+  pt->ramp[1].pos    = 255;
+  pt->ramp[1].colour = pt->bg;
+  pt->nramp          = 2;
+}
+
+/* wuss_colourramp_changed_fn_t: the gradient takes the edited ramp */
+static void painting_ramp_changed(const colour_stop_t *stops,
+                                  int                  nstops,
+                                  colourspace_blend_t  blend,
+                                  void                *opaque)
+{
+  painting_task_t *pt;
+
+  pt = opaque;
+
+  memcpy(pt->ramp, stops, (size_t) nstops * sizeof(*stops));
+  pt->nramp = nstops;
+  pt->blend = blend;
+}
+
+/* open the ramp editor on the gradient's ramp, and switch the ramp on */
+static result_t painting_ramp_edit(painting_task_t *pt)
+{
+  result_t rc;
+
+  if (pt->ramp_editor == NULL)
+  {
+    rc = wuss_colourramp_create(&pt->ramp_editor, pt->base.wuss, NULL,
+                                painting_ramp_changed, pt);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  painting_ramp_seed(pt);
+  pt->use_ramp = 1;
+  if (pt->ramp_icon != NULL)
+    wuss_icon_set_selected(pt->sizebar, pt->ramp_icon, 1);
+
+  return wuss_colourramp_open(pt->ramp_editor, pt->ramp, pt->nramp,
+                              pt->blend);
+}
+
+/* pop up the tone editor on the gradient's tone map, and switch the tone
+ * on */
+static result_t painting_tone_edit(painting_task_t *pt)
+{
+  result_t         rc;
+  wuss_dialogue_t *dlg;
+
+  if (pt->tone == NULL)
+  {
+    pt->tone = tonemap_create(NULL);
+    if (pt->tone == NULL)
+      return result_OOM;
+  }
+  if (pt->tone_editor == NULL)
+  {
+    rc = toneedit_create(pt->base.wuss, pt->base.delegate, NULL, NULL,
+                         &pt->tone_editor);
+    if (rc != result_OK)
+      return rc;
+    toneedit_set_map(pt->tone_editor, pt->tone);
+  }
+
+  pt->use_tone = 1;
+  if (pt->tone_icon != NULL)
+    wuss_icon_set_selected(pt->sizebar, pt->tone_icon, 1);
+
+  dlg = toneedit_dialogue(pt->tone_editor);
+  rc  = wuss_dialogue_handle_pre_show(dlg);
+  if (rc != result_OK)
+    return rc;
+
+  return wuss_menu_open_window(pt->base.delegate, wuss_dialogue_window(dlg),
+                               wuss_get_pointer(pt->base.wuss), NULL);
 }
 
 /* ADJUST on the foreground or background chip opens the colour picker on
@@ -743,16 +925,6 @@ result_t painting_set_tool(painting_task_t *pt, painting_tool_t tool)
   return painting_sizebar_build(pt);
 }
 
-/* pick the paintbrush's nozzle, keeping the size bar button in step */
-void painting_set_nozzle(painting_task_t *pt, int nozzle)
-{
-  pt->nozzle = (paintingdoc_nozzle_t) nozzle;
-
-  if (pt->nozzle_icon != NULL)
-    (void) wuss_icon_set_text(pt->sizebar, pt->nozzle_icon,
-                              painting_nozzle_names[pt->nozzle]);
-}
-
 void painting_pot_gauge(painting_task_t *pt)
 {
   int level;
@@ -769,10 +941,15 @@ void painting_pot_gauge(painting_task_t *pt)
 result_t painting_toolbar_icon(painting_task_t    *pt,
                                const wuss_event_t *event)
 {
+  result_t     rc;
   unsigned int settings;
   int          s, value;
   wuss_icon_t *icon;
   int          i;
+
+  if (pt->sizebar_set != NULL &&
+      wuss_stringset_handle_event(pt->sizebar_set, event, &rc))
+    return rc;
 
   /* only the shown sliders' rows are live: the others' icons are gone */
   settings = painting_tool_settings[pt->tool];
@@ -794,16 +971,6 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
 
   icon = event->data.icon.icon;
 
-  /* SELECT steps to the next nozzle, ADJUST back to the previous one */
-  if (icon != NULL && icon == pt->nozzle_icon)
-  {
-    painting_set_nozzle(pt, (pt->nozzle +
-                             ((event->data.icon.button & wuss_BUTTON_ADJUST) ?
-                              paintingdoc_NOZZLE__COUNT - 1 : 1)) %
-                            paintingdoc_NOZZLE__COUNT);
-    return result_OK;
-  }
-
   /* the options have already toggled themselves */
   if (icon != NULL && icon == pt->perfect_icon)
   {
@@ -815,6 +982,26 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
     pt->snap = wuss_icon_get_selected(icon);
     return result_OK;
   }
+  if (icon != NULL && icon == pt->reflect_icon)
+  {
+    pt->reflect = wuss_icon_get_selected(icon);
+    return result_OK;
+  }
+  if (icon != NULL && icon == pt->ramp_icon)
+  {
+    painting_ramp_seed(pt);
+    pt->use_ramp = wuss_icon_get_selected(icon);
+    return result_OK;
+  }
+  if (icon != NULL && icon == pt->ramp_edit_icon)
+    return painting_ramp_edit(pt);
+  if (icon != NULL && icon == pt->tone_icon)
+  {
+    pt->use_tone = wuss_icon_get_selected(icon);
+    return result_OK;
+  }
+  if (icon != NULL && icon == pt->tone_edit_icon)
+    return painting_tone_edit(pt);
 
   /* a click has latched the mirror button on, so flip the mirror and match
    * the button to it */

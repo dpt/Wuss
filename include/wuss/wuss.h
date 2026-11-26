@@ -448,6 +448,15 @@ typedef struct wuss_fill
   /** Pattern background (clear-bit) colour; used only when pattern is not
    *  screen_PATTERN_SOLID. */
   wuss_colour_t    pattern_bg;
+
+  /**
+   * Optional bitmap tiled over the area instead, as a RISC OS Wimp tile, or
+   * NULL for none. Phased like pattern, so it scrolls with window content.
+   * colour must still be a valid index: it stands for the fill wherever one
+   * colour is needed (e.g. an icon's blend ground). Not owned: the caller
+   * must keep it alive for as long as it is set.
+   */
+  const bitmap_t  *tile;
 }
 wuss_fill_t;
 
@@ -474,8 +483,8 @@ wuss_backdrop_t;
 /** A flat-colour wuss_backdrop_t (or wuss_NO_BACKGROUND for none), as a
  *  compound literal -- the common case where no fill pattern is wanted. */
 #define wuss_BACKDROP_COLOUR(c) \
-  ((wuss_backdrop_t) { { (c), screen_PATTERN_SOLID, wuss_NO_BACKGROUND }, \
-                       NULL })
+  ((wuss_backdrop_t) { { (c), screen_PATTERN_SOLID, wuss_NO_BACKGROUND, \
+                         NULL }, NULL })
 
 /** wuss_BACKDROP_COLOUR(wuss_NO_BACKGROUND): no fill at all, background
  *  painting left to the task. */
@@ -484,7 +493,7 @@ wuss_backdrop_t;
 /** A patterned wuss_backdrop_t: 8x8 pattern p tiled in colour c over
  *  background colour b. */
 #define wuss_BACKDROP_PATTERN(c, p, b) \
-  ((wuss_backdrop_t) { { (c), (p), (b) }, NULL })
+  ((wuss_backdrop_t) { { (c), (p), (b), NULL }, NULL })
 
 /**
  * Optional creation-time configuration.
@@ -587,8 +596,16 @@ typedef struct wuss_config
    */
   struct
   {
-    wuss_colour_t window; /**< Work-area body fill. */
-    wuss_colour_t menu;   /**< Menu body fill. */
+    wuss_colour_t   window; /**< Work-area body fill. */
+    wuss_colour_t   menu;   /**< Menu body fill. */
+
+    /**
+     * Optional bitmap tiled over every window background that is the window
+     * body colour, as the RISC OS Wimp's tile_1, or NULL for flat colour.
+     * Icons and other fills of that colour stay flat. Not owned: the caller
+     * must keep it alive for as long as it is set.
+     */
+    const bitmap_t *window_tile;
   }
   body;
 
@@ -1074,6 +1091,30 @@ result_t wuss_text_draw(const wuss_t  *wuss,
 point_t wuss_get_pointer(const wuss_t *wuss);
 
 /**
+ * The pointer shape that suits what the pointer is over or doing. Wuss draws
+ * no pointer itself: a host that draws its own reads this each frame.
+ */
+typedef enum wuss_pointer_shape
+{
+  wuss_POINTER_SHAPE_ARROW, /**< The default. */
+  wuss_POINTER_SHAPE_CARET, /**< Over a wuss_ICON_TYPE_WRITABLE. */
+  wuss_POINTER_SHAPE_MENU,  /**< Over a pop-up's "gright" or "grightc"
+                             *   arrow. */
+  wuss_POINTER_SHAPE_GRAB   /**< During wuss_drag_start_grab. */
+}
+wuss_pointer_shape_t;
+
+/**
+ * The pointer shape for the pointer's last position (see
+ * wuss_pointer_shape_t). Over an icon, the shape comes from the icon that
+ * the last wuss_mouse_move hovered.
+ *
+ * \param[in] wuss Window manager.
+ * \return Shape to draw.
+ */
+wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss);
+
+/**
  * Find the system palette entry (see wuss_create) closest to an RGB value,
  * using the same luma-weighted distance as colour_to_pixel. Alpha is
  * ignored. Ties keep the lower index.
@@ -1472,6 +1513,20 @@ result_t wuss_drag_start_grab(wuss_t *wuss, wuss_window_t *window);
 int wuss_is_dragging(const wuss_t *wuss);
 
 /**
+ * Arm a zoombox: a short trail of outlines that grows from \p from to the
+ * next visible window or icon bar icon created, to show where a task that is
+ * starting appears. The first such creation takes the zoom and disarms it. A
+ * launcher arms it just before it starts a task, and disarms it just after,
+ * so that a task which creates nothing does not pass the zoom to a later
+ * window.
+ *
+ * \param[in] wuss Window manager.
+ * \param[in] from Start box, screen space, such as the launcher icon. NULL
+ *                 disarms.
+ */
+void wuss_zoombox_arm(wuss_t *wuss, const box_t *from);
+
+/**
  * Whether a window holds the mouse capture. A SELECT or ADJUST press on a
  * window's plain content (not on an icon or furniture) captures the mouse:
  * that window then receives every \ref wuss_EVENT_MOUSE, with points that
@@ -1550,6 +1605,38 @@ void wuss_hourglass_on(wuss_t *wuss);
  * \param[in] wuss Window manager.
  */
 void wuss_hourglass_off(wuss_t *wuss);
+
+/* ----------------------------------------------------------------------- */
+
+/**
+ * Called by wuss_oom to tell the user that memory has run out. It must not
+ * allocate: it shows something built in advance, such as the window that
+ * wuss_error_oom_prepare makes.
+ *
+ * \param[in] opaque Value passed to wuss_set_oom_handler.
+ */
+typedef void (wuss_oom_fn_t)(void *opaque);
+
+/**
+ * Register the out-of-memory handler, replacing any earlier one.
+ *
+ * \param[in] wuss   Window manager.
+ * \param[in] fn     Handler, or NULL for none.
+ * \param[in] opaque Passed to \p fn.
+ */
+void wuss_set_oom_handler(wuss_t *wuss, wuss_oom_fn_t *fn, void *opaque);
+
+/**
+ * Report that memory has run out. Call it where an allocation fails and the
+ * failure cannot be returned to a caller that would report it. A task
+ * handler that returns \ref result_OOM is reported this way already.
+ *
+ * Calls the handler, or logs the failure if there is none. It allocates
+ * nothing. A call made while the handler runs is ignored.
+ *
+ * \param[in] wuss Window manager, or NULL to do nothing.
+ */
+void wuss_oom(wuss_t *wuss);
 
 #ifdef __cplusplus
 }

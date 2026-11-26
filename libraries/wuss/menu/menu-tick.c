@@ -73,14 +73,11 @@ static struct wuss__menu *wuss__menu_open_level(wuss_menu_handle_t handle,
   struct wuss__menu *root;
   struct wuss__menu *node;
 
-  if (handle == NULL || menu == NULL)
+  if (menu == NULL)
     return NULL;
 
-  root = handle;
-  while (root->parent != NULL)
-    root = root->parent;
-
-  if (root->wuss->menu->chain != root)
+  root = wuss__menu_live_root(handle);
+  if (root == NULL)
     return NULL; /* stale handle */
 
   for (node = root; node != NULL; node = node->child)

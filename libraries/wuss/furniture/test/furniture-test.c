@@ -318,7 +318,7 @@ result_t wuss_furniture_test(const char *resources)
                             SIZE2D(400, 400), SIZE2D(0, 0), &win_sd);
     if (rc != result_OK) goto Failure;
 
-    wuss__vscroll_sausage_box(win_sd, &sausage);
+    wuss__scroll_sausage_box(win_sd, 0, &sausage);
     at = POINT((sausage.x0 + sausage.x1) / 2, (sausage.y0 + sausage.y1) / 2);
 
     wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
@@ -329,7 +329,7 @@ result_t wuss_furniture_test(const char *resources)
 
     sy = scroll.y;
 
-    wuss__vscroll_sausage_box(win_sd, &sausage);
+    wuss__scroll_sausage_box(win_sd, 0, &sausage);
     at = POINT((sausage.x0 + sausage.x1) / 2, (sausage.y0 + sausage.y1) / 2);
 
     wuss_mouse_click(wuss, at, wuss_BUTTON_ADJUST, wuss_MOUSE_DOWN, NULL);
@@ -510,7 +510,7 @@ result_t wuss_furniture_test(const char *resources)
     font   = NULL;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
       goto TitleFail;
 
@@ -520,7 +520,7 @@ result_t wuss_furniture_test(const char *resources)
       rc = result_OOM;
       goto TitleFail;
     }
-    rc = bitmap_init(&bm, SIZE2D(200, 200), pixelfmt_bgrx8888, 200 * 4,
+    rc = bitmap_init(NULL, &bm, SIZE2D(200, 200), pixelfmt_bgrx8888, 200 * 4,
                      NULL, pixels);
     if (rc != result_OK)
       goto TitleFail;
@@ -629,7 +629,7 @@ result_t wuss_furniture_test(const char *resources)
     rc = wuss_redraw_dirty(fw);
     if (rc != result_OK)
       goto TitleFail;
-    wuss__vscroll_sausage_box(wa, &sausage);
+    wuss__scroll_sausage_box(wa, 0, &sausage);
     (void) box_uniform(pixels, &sausage, &before);
     at = POINT((sausage.x0 + sausage.x1) / 2, (sausage.y0 + sausage.y1) / 2);
     wuss_mouse_click(fw, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);

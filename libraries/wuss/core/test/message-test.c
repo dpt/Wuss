@@ -87,8 +87,64 @@ static result_t msg_handle(wuss_window_t      *window,
 
 /* ----------------------------------------------------------------------- */
 
+/* The desktop shutdown protocol, as the wuss app's launcher (tasks.c) and
+ * icon bar apps (taskapp.c) play it. */
+typedef struct shutdown_task
+{
+  wuss_t      *wuss;
+  wuss_task_t *self;
+  int          launcher;   /* plays the launcher: on Shutdown, broadcasts
+                            * PreQuit; a bounced PreQuit quits */
+  int          unsaved;    /* has unsaved data: objects to PreQuit */
+  int          discarded;  /* its user picked Discard: objects no more */
+  int          prequits;   /* PreQuits received */
+  int          objections; /* PreQuits acknowledged */
+  int          quit;       /* launcher: PreQuits bounced */
+}
+shutdown_task_t;
 
-/* ----------------------------------------------------------------------- */
+static result_t shutdown_handle(wuss_window_t      *window,
+                                const wuss_event_t *event,
+                                void               *task_data)
+{
+  shutdown_task_t      *st;
+  const wuss_message_t *message;
+
+  NOT_USED(window);
+
+  st = task_data;
+
+  if (event->kind != wuss_EVENT_MESSAGE &&
+      event->kind != wuss_EVENT_MESSAGE_BOUNCED)
+    return result_OK;
+
+  message = event->data.message;
+
+  if (st->launcher)
+  {
+    if (event->kind == wuss_EVENT_MESSAGE &&
+        message->action == wuss_MESSAGE_SHUTDOWN)
+      return wuss_send_recorded(st->wuss, st->self, NULL,
+                                wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
+    if (event->kind == wuss_EVENT_MESSAGE_BOUNCED &&
+        message->action == wuss_MESSAGE_PRE_QUIT)
+      st->quit++;
+    return result_OK;
+  }
+
+  if (event->kind == wuss_EVENT_MESSAGE &&
+      message->action == wuss_MESSAGE_PRE_QUIT)
+  {
+    st->prequits++;
+    if (st->unsaved && !st->discarded)
+    {
+      st->objections++;
+      return wuss_acknowledge(st->wuss, st->self, message);
+    }
+  }
+
+  return result_OK;
+}
 
 /* ----------------------------------------------------------------------- */
 
@@ -750,6 +806,115 @@ result_t wuss_message_test(const char *resources)
     if (tc_watch.message_count != 1 ||
         tc_watch.last_message.action != wuss_MESSAGE_TASK_CLOSE_DOWN ||
         tc_watch.last_message.sender != delegate_doomed)
+      goto Failure;
+
+    reap_test_tasks();
+  }
+
+  printf("test: desktop shutdown: an unopposed PreQuit reaches every task, "
+         "then bounces to the launcher, which quits\n");
+
+  {
+    static shutdown_task_t st_launcher, st_a, st_b;
+
+    memset(&st_launcher, 0, sizeof(st_launcher));
+    memset(&st_a, 0, sizeof(st_a));
+    memset(&st_b, 0, sizeof(st_b));
+    st_launcher.wuss     = wuss;
+    st_launcher.launcher = 1;
+    st_a.wuss            = wuss;
+    st_b.wuss            = wuss;
+
+    st_launcher.self = mk_task(wuss, shutdown_handle, &st_launcher);
+    if (st_launcher.self == NULL) goto Failure;
+    st_a.self = mk_task(wuss, shutdown_handle, &st_a);
+    if (st_a.self == NULL) goto Failure;
+    st_b.self = mk_task(wuss, shutdown_handle, &st_b);
+    if (st_b.self == NULL) goto Failure;
+
+    rc = wuss_send_recorded(wuss, st_launcher.self, NULL,
+                            wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
+    if (rc != result_OK)
+      goto Failure;
+
+    rc = wuss_idle(wuss);
+    if (rc != result_OK)
+      goto Failure;
+
+    if (st_a.prequits != 1 || st_b.prequits != 1)
+      goto Failure;
+    if (st_launcher.prequits != 0) /* never its own broadcast */
+      goto Failure;
+    if (st_launcher.quit != 1)
+      goto Failure;
+
+    reap_test_tasks();
+  }
+
+  printf("test: desktop shutdown: a task with unsaved data objects, which "
+         "stops the PreQuit; after Discard its Shutdown restarts it and the "
+         "launcher quits\n");
+
+  {
+    static shutdown_task_t st_launcher, st_clean, st_unsaved, st_later;
+
+    memset(&st_launcher, 0, sizeof(st_launcher));
+    memset(&st_clean, 0, sizeof(st_clean));
+    memset(&st_unsaved, 0, sizeof(st_unsaved));
+    memset(&st_later, 0, sizeof(st_later));
+    st_launcher.wuss     = wuss;
+    st_launcher.launcher = 1;
+    st_clean.wuss        = wuss;
+    st_unsaved.wuss      = wuss;
+    st_unsaved.unsaved   = 1;
+    st_later.wuss        = wuss;
+
+    /* registration order is delivery order: st_later comes after the
+     * objector */
+    st_launcher.self = mk_task(wuss, shutdown_handle, &st_launcher);
+    if (st_launcher.self == NULL) goto Failure;
+    st_clean.self = mk_task(wuss, shutdown_handle, &st_clean);
+    if (st_clean.self == NULL) goto Failure;
+    st_unsaved.self = mk_task(wuss, shutdown_handle, &st_unsaved);
+    if (st_unsaved.self == NULL) goto Failure;
+    st_later.self = mk_task(wuss, shutdown_handle, &st_later);
+    if (st_later.self == NULL) goto Failure;
+
+    rc = wuss_send_recorded(wuss, st_launcher.self, NULL,
+                            wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
+    if (rc != result_OK)
+      goto Failure;
+
+    rc = wuss_idle(wuss);
+    if (rc != result_OK)
+      goto Failure;
+
+    if (st_clean.prequits != 1 || st_unsaved.objections != 1)
+      goto Failure;
+    if (st_later.prequits != 0) /* the objection stopped delivery */
+      goto Failure;
+    if (st_launcher.quit != 0) /* acknowledged, so no bounce */
+      goto Failure;
+
+    /* the user picks Discard: the objector sends Shutdown, the launcher
+     * broadcasts PreQuit again, and this time nobody objects. The whole
+     * exchange finishes within one drain. */
+    st_unsaved.discarded = 1;
+    rc = wuss_send(wuss, st_unsaved.self, NULL, wuss_MESSAGE_SHUTDOWN, NULL,
+                   0, 0);
+    if (rc != result_OK)
+      goto Failure;
+
+    rc = wuss_idle(wuss);
+    if (rc != result_OK)
+      goto Failure;
+
+    if (st_clean.prequits != 2 || st_unsaved.prequits != 2 ||
+        st_later.prequits != 1)
+      goto Failure;
+    if (st_unsaved.objections != 1)
+      goto Failure;
+    if (st_launcher.quit != 1)
       goto Failure;
 
     reap_test_tasks();

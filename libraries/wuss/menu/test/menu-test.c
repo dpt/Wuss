@@ -153,7 +153,7 @@ result_t wuss_menu_test(const char *resources)
     /* a menu needs a font for its row metrics; the core wuss above was made
      * without one */
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: flash test could not load %s\n", fontfile);
@@ -162,7 +162,7 @@ result_t wuss_menu_test(const char *resources)
 
     fpixels = malloc((size_t) rowbytes * 200);
     if (fpixels == NULL) { rc = result_OOM; goto FlashFail; }
-    rc = bitmap_init(&fbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &fbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, fpixels);
     if (rc != result_OK) goto FlashFailFree;
     screen_for_bitmap(&fscr, &fbm);
@@ -303,7 +303,7 @@ FlashFail:
     wuss_colour_t    ink;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: ink test could not load %s\n", fontfile);
@@ -312,7 +312,7 @@ FlashFail:
 
     ipixels = malloc((size_t) rowbytes * 200);
     if (ipixels == NULL) { rc = result_OOM; goto InkFail; }
-    rc = bitmap_init(&ibm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &ibm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, ipixels);
     if (rc != result_OK) goto InkFailFree;
     screen_for_bitmap(&iscr, &ibm);
@@ -388,7 +388,7 @@ InkFail:
     struct wuss__menu *sub;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: submenu-highlight test could not load %s\n", fontfile);
@@ -397,7 +397,7 @@ InkFail:
 
     spixels = malloc((size_t) rowbytes * 200);
     if (spixels == NULL) { rc = result_OOM; goto SubHiFail; }
-    rc = bitmap_init(&sbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &sbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, spixels);
     if (rc != result_OK) goto SubHiFailFree;
     screen_for_bitmap(&sscr, &sbm);
@@ -529,7 +529,7 @@ SubHiFail:
     struct wuss__menu *proot;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: PRE_SUBMENU_OPEN test could not load %s\n", fontfile);
@@ -538,7 +538,7 @@ SubHiFail:
 
     ppixels = malloc((size_t) rowbytes * 200);
     if (ppixels == NULL) { rc = result_OOM; goto PreOpenFail; }
-    rc = bitmap_init(&pbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &pbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, ppixels);
     if (rc != result_OK) goto PreOpenFailFree;
     screen_for_bitmap(&pscr, &pbm);
@@ -630,7 +630,7 @@ PreOpenFail:
     struct wuss__menu  *proot;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: PRE_SHOW window-leaf test could not load %s\n",
@@ -640,7 +640,7 @@ PreOpenFail:
 
     ppixels = malloc((size_t) rowbytes * 200);
     if (ppixels == NULL) { rc = result_OOM; goto PwFail; }
-    rc = bitmap_init(&pbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &pbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, ppixels);
     if (rc != result_OK) goto PwFailFree;
     screen_for_bitmap(&pscr, &pbm);
@@ -755,7 +755,7 @@ PwFail:
     struct wuss__menu *sroot;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: shortcut test could not load %s\n", fontfile);
@@ -764,7 +764,7 @@ PwFail:
 
     spixels = malloc((size_t) rowbytes * 200);
     if (spixels == NULL) { rc = result_OOM; goto ScFail; }
-    rc = bitmap_init(&sbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &sbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, spixels);
     if (rc != result_OK) goto ScFailFree;
     screen_for_bitmap(&sscr, &sbm);
@@ -911,7 +911,7 @@ ScFail:
     box_t            ba, bb;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: menu-move test could not load %s\n", fontfile);
@@ -920,7 +920,7 @@ ScFail:
 
     mpixels = malloc((size_t) rowbytes * 200);
     if (mpixels == NULL) { rc = result_OOM; goto MoveFail; }
-    rc = bitmap_init(&mbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &mbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, mpixels);
     if (rc != result_OK) goto MoveFailFree;
     screen_for_bitmap(&mscr, &mbm);
@@ -1080,7 +1080,7 @@ MoveFail:
     box_t            bq;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: menu-quit test could not load %s\n", fontfile);
@@ -1090,7 +1090,7 @@ MoveFail:
     qwuss   = NULL;
     qpixels = malloc((size_t) rowbytes * 200);
     if (qpixels == NULL) { rc = result_OOM; goto QuitFail; }
-    rc = bitmap_init(&qbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &qbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, qpixels);
     if (rc != result_OK) goto QuitFreeOnly;
     screen_for_bitmap(&qscr, &qbm);
@@ -1325,7 +1325,7 @@ QuitFail:
     int            i;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
-    rc = bmfont_create(fontfile, &font);
+    rc = bmfont_create(NULL, fontfile, &font);
     if (rc != result_OK)
     {
       printf("wuss_test: tick test could not load %s\n", fontfile);
@@ -1334,7 +1334,7 @@ QuitFail:
 
     tpixels = malloc((size_t) rowbytes * 200);
     if (tpixels == NULL) { rc = result_OOM; goto TickFail; }
-    rc = bitmap_init(&tbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+    rc = bitmap_init(NULL, &tbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
                      NULL, tpixels);
     if (rc != result_OK) goto TickFailFree;
     screen_for_bitmap(&tscr, &tbm);

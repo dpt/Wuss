@@ -18,7 +18,9 @@
 #include "framebuf/colour.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
+#include "io/path.h"
 #include "utils/rng.h"
+#include "wuss/component/colourramp.h"
 #include "wuss/gadget/nodeview.h"
 #include "wuss/menu.h"
 #include "wuss/window.h"
@@ -41,11 +43,13 @@
 
 /* Fills the content area with a procedural texture that tiles seamlessly:
  * every noise lattice wraps at the tile edge. The texture is the output of a
- * node graph (see texturing-gen.h): generators and constant Fills feed Tone
- * and Blend nodes, whose values a Colourise node turns into an image in the
- * scheme of the Colours node linked to it. Effects nodes each run their own
- * effect stack (see effectstack.h) over an image, so may be chained, and the
- * one Output node's image is what the window shows and Save writes. Seed
+ * node graph (see texturing-gen.h): generators and constant Fills feed Tone,
+ * Blend and Maths nodes, whose values a Colourise node turns into an image
+ * in the scheme of the Colours or Ramp node linked to it. A Ramp node's
+ * scheme is built from colour stops in a colour ramp editor. Effects nodes
+ * each run their own effect stack (see effectstack.h) over an image, so may
+ * be chained, and the one Output node's image is what the window shows and
+ * Save writes. Seed
  * nodes hold the randomness: each feeds the generators and Tones linked to
  * it, and one left unlinked reads as zero. A PNG or JPEG dropped on the
  * graph window loads, stretched to the tile, into the Picture node under the
@@ -69,7 +73,8 @@
  * selected node, though never the Output; MENU over a Colours node opens
  * its list of schemes instead. A double-click on a node opens its
  * parameters, or reseeds a Seed node, or opens an Effects node's stack,
- * whose own menu adds, edits and deletes effects and sets the level. */
+ * whose own menu adds, edits and deletes effects and sets the level, or
+ * opens a Ramp node's stops in the colour ramp editor. */
 
 /* The seed of the first chain, and of any chain made without a Seed node to
  * take it from. */
@@ -87,6 +92,12 @@ static const int texturing_grain_presets[] = { 0, 48, 96 };
 
 /* A dialogue per kind of node bar the Output, which has none. */
 #define TEXTURING_NCONFS TEXTURING_NODE_OUTPUT
+
+/* Maths's operations, in TEXTURING_MATHS_* order */
+static const char *const texturing_maths_names[TEXTURING_NMATHS] =
+{
+  "Add", "Subtract", "Multiply", "Screen", "Difference", "Min", "Max"
+};
 
 static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
 {
@@ -168,6 +179,10 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
   },
   { /* Fill: one value everywhere, so one colour of the scheme */
     { "Level",      0, 255, 0, TEXTURING_PARAM(0) }
+  },
+  { /* Maths */
+    { "Operation",  0, TEXTURING_NMATHS - 1, 0, TEXTURING_PARAM(0),
+      texturing_maths_names }
   }
 };
 
@@ -193,7 +208,8 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_KIND_GRADIENT, 4),
   TEXTURING_CONF(TEXTURING_NODE_TONE,   2),
   TEXTURING_CONF(TEXTURING_NODE_BLEND,  1),
-  TEXTURING_CONF(TEXTURING_NODE_FILL,   1)
+  TEXTURING_CONF(TEXTURING_NODE_FILL,   1),
+  TEXTURING_CONF(TEXTURING_NODE_MATHS,  1)
 };
 
 enum
@@ -212,6 +228,7 @@ enum
 {
   TEXTURING_GRAPH_ADD = 0,
   TEXTURING_GRAPH_DELETE,
+  TEXTURING_GRAPH_TIDY,
   TEXTURING_GRAPH__LIMIT
 };
 
@@ -224,15 +241,16 @@ static const struct
 }
 texturing_add_groups[] =
 {
-  { "Input",    4, { TEXTURING_NODE_FILL, TEXTURING_NODE_COLOURS,
-                     TEXTURING_NODE_SEED, TEXTURING_NODE_PICTURE } },
+  { "Input",    5, { TEXTURING_NODE_FILL, TEXTURING_NODE_COLOURS,
+                     TEXTURING_NODE_RAMP, TEXTURING_NODE_SEED,
+                     TEXTURING_NODE_PICTURE } },
   { "Generate", TEXTURING_NKINDS,
     { TEXTURING_KIND_CLOUDS, TEXTURING_KIND_MARBLE, TEXTURING_KIND_WOOD,
       TEXTURING_KIND_CELLS, TEXTURING_KIND_STONE, TEXTURING_KIND_WEAVE,
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
       TEXTURING_KIND_GRADIENT } },
   { "Adjust",   1, { TEXTURING_NODE_TONE } },
-  { "Combine",  1, { TEXTURING_NODE_BLEND } },
+  { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    2, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS } }
 };
 
@@ -269,9 +287,9 @@ struct texturing_task
   confdlg_t          confs[TEXTURING_NCONFS]; /* see texturing_confs */
   bitmap_t           bm;     /* wraps pixels[] */
   pixelfmt_rgba8888_t pixels[TEXTURING_NPIXELS]; /* the Output's image */
-  texturing_effects_t *effects_active; /* whose rows effects_menu holds */
-  wuss_menu_item_t   effects_items[EFFECTSTACK_NROWS];
-  wuss_menu_t        effects_menu; /* an Effects node's list window's menu */
+  texturing_effects_t *effects_active; /* whose pane last opened a menu */
+  wuss_colourramp_t *ramp;   /* a Ramp node's editor, made on first use */
+  nodegraph_node_t   ramp_node; /* the Ramp node it edits, or none */
   screen_dither_t    dithering; /* how the tile is blitted to the screen */
   wuss_window_t     *graph_window;
   wuss_nodeview_t   *nodeview;
@@ -295,6 +313,7 @@ struct texturing_task
   wuss_menu_t        add_menu;
   wuss_menu_item_t   group_items[TEXTURING_NGROUPS][TEXTURING_NKINDS];
   wuss_menu_t        group_menus[TEXTURING_NGROUPS]; /* Add's submenus */
+  bool               modified; /* the texture changed since it was saved */
 };
 
 /* ----------------------------------------------------------------------- */
@@ -412,8 +431,21 @@ static void texturing_unbind_all(texturing_task_t *task)
     task->confs[k].config = task->scratch;
 }
 
-/* Evaluate what changed and show it. */
-static result_t texturing_update(texturing_task_t *task)
+/* "*LEAF: Texturing" when modified */
+static void texturing_title(texturing_task_t *task)
+{
+  if (task->base.window == NULL)
+    return;
+
+  task_set_doc_title(task->base.window,
+                     task->base.path[0] ? path_leaf(task->base.path)
+                                        : "<Untitled>",
+                     "Texturing", task->modified, 0);
+}
+
+/* Evaluate what changed and show it. Every change to the texture comes
+ * through here, so it marks the texture modified. */
+static result_t texturing_show(texturing_task_t *task)
 {
   result_t rc;
 
@@ -421,7 +453,22 @@ static result_t texturing_update(texturing_task_t *task)
   if (task->base.window != NULL)
     wuss_window_invalidate_extent(task->base.window);
 
+  if (!task->modified)
+  {
+    task->modified = true;
+    texturing_title(task);
+  }
+
   return rc;
+}
+
+/* As texturing_show, after settings changed, so the graph shows them too. */
+static result_t texturing_update(texturing_task_t *task)
+{
+  if (task->nodeview != NULL)
+    wuss_nodeview_refresh(task->nodeview);
+
+  return texturing_show(task);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -439,7 +486,7 @@ static result_t texturing_effect(void                      *client,
   bitmap_t             src;
 
   fx = client;
-  rc = bitmap_init(&src, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
+  rc = bitmap_init(NULL, &src, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL, (void *) in);
   if (rc == result_OK)
     rc = effectstack_run(&fx->stack, &src, fx->rechain);
@@ -492,7 +539,7 @@ static result_t texturing_effects_attach(texturing_task_t *task,
   fx->node    = n;
   fx->rechain = 1;
   rc = effectstack_init(&fx->stack, &task->base, texturing_effects_changed,
-                        fx);
+                        NULL, fx);
   if (rc != result_OK)
   {
     free(fx);
@@ -503,24 +550,9 @@ static result_t texturing_effects_attach(texturing_task_t *task,
   return result_OK;
 }
 
-/* Open the menu of fx's list window, its rows bound to fx's stack. */
-static result_t texturing_effects_menu(texturing_task_t    *task,
-                                       texturing_effects_t *fx)
-{
-  task->effects_active = fx;
-  effectstack_menu_rows(&fx->stack, &task->effects_menu, task->effects_items,
-                        0);
-  task->effects_items[EFFECTSTACK_ROW_LEVEL].flags |= wuss_MENU_ITEM_DASHED;
-  effectstack_menu_update(&fx->stack);
-
-  return wuss_menu_open_ticked(task->base.delegate, &task->effects_menu, 0,
-                               wuss_get_pointer(task->base.wuss),
-                               &task->base.menu_handle);
-}
-
 /* Hand event to the Effects nodes' stacks: menu events only to the stack
- * whose menu is open, the rest to each. Return non-zero when one claimed
- * it, with *rc set. */
+ * whose pane opened the menu, the rest to each. Return non-zero when one
+ * claimed it, with *rc set. */
 static int texturing_effects_event(texturing_task_t   *task,
                                    wuss_window_t      *window,
                                    const wuss_event_t *event,
@@ -548,14 +580,16 @@ static int texturing_effects_event(texturing_task_t   *task,
     if (fx == NULL)
       continue;
     if (effectstack_event(&fx->stack, window, event, rc))
-      return 1;
-    if (event->kind == wuss_EVENT_MOUSE && window != NULL &&
-        window == fx->stack.list_window)
     {
-      /* the stack claims all but MENU */
-      *rc = texturing_effects_menu(task, fx);
+      /* a pane button may have opened a menu for this stack */
+      if (event->kind == wuss_EVENT_ICON && window == fx->stack.pane)
+        task->effects_active = fx;
       return 1;
     }
+    /* the stack claims all but MENU, and its window has no menu */
+    if (event->kind == wuss_EVENT_MOUSE && window != NULL &&
+        window == fx->stack.list_window)
+      return 1;
   }
 
   return 0;
@@ -574,6 +608,57 @@ static void texturing_effects_close_all(texturing_task_t *task)
     if (fx != NULL)
       effectstack_close(&fx->stack);
   }
+}
+
+/* wuss_colourramp_changed_fn_t: copy the editor's stops into its Ramp
+ * node */
+static void texturing_ramp_changed(const colour_stop_t *stops,
+                                   int                  nstops,
+                                   colourspace_blend_t  blend,
+                                   void                *opaque)
+{
+  texturing_task_t *task;
+  texturing_node_t *n;
+
+  task = opaque;
+  if (task->ramp_node == nodegraph_NONE)
+    return;
+
+  n         = texturing_node(task->graph, task->ramp_node);
+  n->nstops = MIN(nstops, TEXTURING_RAMP_MAX_STOPS);
+  memcpy(n->stops, stops, (size_t) n->nstops * sizeof(*stops));
+  n->blend  = blend;
+  nodegraph_dirty(task->graph, task->ramp_node);
+  (void) texturing_show(task);
+}
+
+/* Close the ramp editor and unbind it, as its node goes. */
+static void texturing_ramp_close(texturing_task_t *task)
+{
+  if (task->ramp != NULL)
+    wuss_colourramp_close(task->ramp);
+  task->ramp_node = nodegraph_NONE;
+}
+
+/* Open Ramp node n's stops in the editor, binding it to n. */
+static result_t texturing_ramp_open(texturing_task_t *task,
+                                    nodegraph_node_t  n)
+{
+  result_t                rc;
+  const texturing_node_t *node;
+
+  if (task->ramp == NULL)
+  {
+    rc = wuss_colourramp_create(&task->ramp, task->base.wuss, "Ramp",
+                                texturing_ramp_changed, task);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  node            = texturing_node(task->graph, n);
+  task->ramp_node = n;
+  return wuss_colourramp_open(task->ramp, node->stops, node->nstops,
+                              node->blend);
 }
 
 /* ponytail: any parameter change re-evaluates every node, as the dialogue
@@ -612,6 +697,7 @@ static result_t texturing_rechain(texturing_task_t       *task,
   }
 
   texturing_unbind_all(task);
+  texturing_ramp_close(task);
   task->kind = kind;
   task->colours = nodegraph_NONE;
   rc = texturing_chain(task->graph, &task->ctx, texturing_seed(task), kind,
@@ -793,12 +879,16 @@ static result_t texturing_next_grain(texturing_task_t *task)
 }
 
 /* Nudge *v by up to TEXTURING_MUTATE percent of the row's range, in whole
- * snap steps and at least one, keeping it within the range. */
+ * snap steps and at least one, keeping it within the range. A string set
+ * row is a choice, not an amount, so it is left alone. */
 static void texturing_nudge(texturing_task_t    *task,
                             const confdlg_row_t *row,
                             int                 *v)
 {
   int unit, d;
+
+  if (row->strings != NULL)
+    return;
 
   unit = row->step ? row->step : 1;
   d    = MAX(1, (row->max - row->min) / unit * TEXTURING_MUTATE / 100);
@@ -867,7 +957,8 @@ static result_t texturing_randomise(texturing_task_t *task)
 /* ----------------------------------------------------------------------- */
 
 /* wuss_nodeview_activate_fn_t: open the node's dialogue by the pointer, or
- * reroll a Seed node, or open an Effects node's stack */
+ * reroll a Seed node, or open an Effects node's stack or a Ramp node's
+ * editor */
 static void texturing_activate(wuss_nodeview_t *nodeview,
                                nodegraph_node_t node,
                                void            *opaque)
@@ -895,6 +986,11 @@ static void texturing_activate(wuss_nodeview_t *nodeview,
     (void) texturing_update(task);
     return;
   }
+  if (conf == TEXTURING_NODE_RAMP)
+  {
+    (void) texturing_ramp_open(task, node);
+    return;
+  }
   if (conf >= TEXTURING_NCONFS)
     return; /* the Output's settings are the Display menu; a Colours node's
              * scheme menu opens on MENU */
@@ -915,7 +1011,61 @@ static void texturing_changed(wuss_nodeview_t *nodeview, void *opaque)
 {
   NOT_USED(nodeview);
 
-  (void) texturing_update(opaque);
+  /* the gadget has repainted the link itself */
+  (void) texturing_show(opaque);
+}
+
+/* wuss_nodeview_describe_fn_t: a line per dialogue row, a Colours node's
+ * scheme, a Ramp node's stop count or a Seed node's seed. A string set row
+ * shows only its string, as the label would crowd it out. */
+static int texturing_describe(wuss_nodeview_t *nodeview,
+                              nodegraph_node_t node,
+                              int              line,
+                              char            *label,
+                              char            *value,
+                              size_t           size,
+                              void            *opaque)
+{
+  texturing_task_t       *task;
+  const texturing_node_t *n;
+  const confdlg_row_t    *row;
+  int                     v;
+
+  NOT_USED(nodeview);
+
+  task     = opaque;
+  n        = texturing_node(task->graph, node);
+  label[0] = '\0';
+
+  if (n->kind == TEXTURING_NODE_COLOURS || n->kind == TEXTURING_NODE_SEED ||
+      n->kind == TEXTURING_NODE_RAMP)
+  {
+    if (line > 0)
+      return 0;
+    if (n->kind == TEXTURING_NODE_COLOURS)
+      snprintf(value, size, "%s", texturing_schemes[n->params[0]].name);
+    else if (n->kind == TEXTURING_NODE_RAMP)
+      snprintf(value, size, "%d stops", n->nstops);
+    else
+      snprintf(value, size, "%08X", (unsigned int) n->params[0]);
+    return 1;
+  }
+
+  if (n->kind >= TEXTURING_NCONFS || line >= texturing_confs[n->kind].nrows)
+    return 0;
+
+  row = &texturing_rows[n->kind][line];
+  v   = *(const int *) ((const char *) n->params + row->offset);
+  if (row->strings != NULL)
+  {
+    snprintf(value, size, "%s", row->strings[v - row->min]);
+  }
+  else
+  {
+    snprintf(label, size, "%s", row->label);
+    snprintf(value, size, "%d", v);
+  }
+  return 1;
 }
 
 static result_t texturing_open_graph(texturing_task_t *task)
@@ -950,6 +1100,7 @@ static result_t texturing_open_graph(texturing_task_t *task)
   task->type_colours[TEXTURING_TYPE_IMAGE]  = colour_rgb(0x00, 0x87, 0x51);
   wuss_nodeview_set_type_colours(task->nodeview, task->type_colours,
                                  TEXTURING_NTYPES);
+  wuss_nodeview_set_describe(task->nodeview, texturing_describe);
   return result_OK;
 }
 
@@ -994,6 +1145,8 @@ static result_t texturing_delete(texturing_task_t *task)
   for (k = 0; k < TEXTURING_NCONFS; k++)
     if (task->confs[k].config == params)
       task->confs[k].config = task->scratch;
+  if (n == task->ramp_node)
+    texturing_ramp_close(task);
 
   rc = nodegraph_remove(task->graph, n);
   wuss_nodeview_refresh(task->nodeview);
@@ -1152,6 +1305,11 @@ static result_t texturing_menu_select(texturing_task_t   *task,
   {
     rc = texturing_delete(task);
   }
+  else if (wuss_menu_select_is(event, &task->graph_menu,
+                               TEXTURING_GRAPH_TIDY))
+  {
+    rc = wuss_nodeview_tidy(task->nodeview);
+  }
   else if (wuss_menu_select_is(event, &task->base.menu,
                                TEXTURING_MENU_MUTATE))
   {
@@ -1199,6 +1357,10 @@ static result_t texturing_handle(wuss_window_t      *window,
       if (task->graph_window != NULL)
         wuss_window_close(task->graph_window);
       texturing_effects_close_all(task);
+      /* the editor is on a task of its own, so would outlive the window */
+      wuss_colourramp_destroy(task->ramp);
+      task->ramp      = NULL;
+      task->ramp_node = nodegraph_NONE;
     }
     else if (window == task->graph_window)
     {
@@ -1216,6 +1378,8 @@ static result_t texturing_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_QUIT:
+    wuss_colourramp_destroy(task->ramp);
+    task->ramp = NULL;
     wuss_nodeview_destroy(task->nodeview);
     task->nodeview = NULL;
     /* detached first, so texturing_forget leaves the windows be */
@@ -1226,6 +1390,7 @@ static result_t texturing_handle(wuss_window_t      *window,
 
   case wuss_EVENT_ICON:
   case wuss_EVENT_RELAYOUT:
+  case wuss_EVENT_MENU_CLOSED:
     for (k = 0; k < TEXTURING_NCONFS; k++)
     {
       rc = confdlg_event(&task->confs[k], window, event);
@@ -1274,6 +1439,13 @@ static result_t texturing_handle(wuss_window_t      *window,
     return texturing_key(task, event->data.key.code);
 
   case wuss_EVENT_MENU_SELECT:
+    /* a dialogue's string set ignores every menu but its own */
+    for (k = 0; k < TEXTURING_NCONFS; k++)
+    {
+      rc = confdlg_event(&task->confs[k], window, event);
+      if (rc != result_OK)
+        return rc;
+    }
     return texturing_menu_select(task, event);
 
   case wuss_EVENT_MESSAGE:
@@ -1291,11 +1463,26 @@ static result_t texturing_handle(wuss_window_t      *window,
 /* wuss_saveas_save_fn_t: opaque is the texturing_task_t; writes one tile */
 static result_t texturing_saveas_save(const char *path, void *opaque)
 {
+  result_t          rc;
   texturing_task_t *task;
 
   task = opaque;
 
-  return bitmap_save_png(&task->bm, path);
+  rc = bitmap_save_png(NULL, &task->bm, path);
+  if (rc != result_OK)
+    return rc;
+
+  taskapp_set_path(&task->base, path);
+  task->modified = false;
+  texturing_title(task);
+
+  return result_OK;
+}
+
+/* taskapp_desc_t::modified: instance is the texturing_task_t */
+static bool texturing_modified(void *instance)
+{
+  return ((texturing_task_t *) instance)->modified;
 }
 
 /* wuss_saveas_bitmap_fn_t: opaque is the texturing_task_t; sends one tile */
@@ -1305,7 +1492,7 @@ static result_t texturing_saveas_bitmap(bitmap_t **out, void *opaque)
 
   task = opaque;
 
-  return bitmap_convert(&task->bm, pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, &task->bm, pixelfmt_rgba8888, out);
 }
 
 static result_t texturing_init(texturing_task_t *task)
@@ -1321,14 +1508,23 @@ static result_t texturing_init(texturing_task_t *task)
   task->dithering  = screen_DITHER_BLUE_NOISE;
   task->output     = nodegraph_NONE;
   task->colours    = nodegraph_NONE;
+  task->ramp_node  = nodegraph_NONE;
 
-  rc = bitmap_init(&task->bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
+  rc = bitmap_init(NULL, &task->bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL,
                    task->pixels);
   if (rc != result_OK)
     return rc;
 
-  rc = nodegraph_create(&task->graph);
+  /* Effects nodes' stacks show Effecting's effect_* glyphs */
+  rc = wuss_task_iconpool_load(task->base.delegate,
+                               pathf("%s/resources/wuss-tasks/%s",
+                                     wuss_get_resources(task->base.wuss),
+                                     "effecting/iconpool"));
+  if (rc != result_OK)
+    return rc;
+
+  rc = nodegraph_create(NULL, &task->graph);
   if (rc != result_OK)
     return rc;
 
@@ -1351,10 +1547,6 @@ static result_t texturing_init(texturing_task_t *task)
    * menu-standard.md has it */
   WUSS_MENU_ITEM(task->menu_items, TEXTURING_MENU_GRAPH, "Graph",
                  wuss_MENU_ITEM_NONE);
-
-  /* the rows are bound to a stack as its list window's menu opens */
-  WUSS_MENU_TITLE(task->effects_menu, "Effects", task->effects_items,
-                  EFFECTSTACK_NROWS);
 
   taskapp_save_row(&task->base, task->menu_items, TEXTURING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
@@ -1410,6 +1602,8 @@ static result_t texturing_init(texturing_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->add_menu);
   WUSS_MENU_ITEM_SHORTCUT(task->graph_items, TEXTURING_GRAPH_DELETE,
                           "Delete", wuss_MENU_ITEM_NONE, "DEL");
+  WUSS_MENU_ITEM(task->graph_items, TEXTURING_GRAPH_TIDY, "Tidy",
+                 wuss_MENU_ITEM_DASHED);
   WUSS_MENU_TITLE(task->graph_menu, "Graph", task->graph_items,
                   TEXTURING_GRAPH__LIMIT);
 
@@ -1427,6 +1621,12 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Blend");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_FILL].dialogue);
   wuss_window_set_title(win, "Fill");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_MATHS].dialogue);
+  wuss_window_set_title(win, "Maths");
+
+  /* the starting texture is no change */
+  task->modified = false;
+  texturing_title(task);
 
   return result_OK;
 }
@@ -1443,7 +1643,8 @@ result_t texturing_app_create(wuss_t *wuss)
     .all_windows   = true, /* the graph window takes clicks and keys too */
     .save_name     = "texture.png",
     .save          = texturing_saveas_save,
-    .save_bitmap   = texturing_saveas_bitmap
+    .save_bitmap   = texturing_saveas_bitmap,
+    .modified      = texturing_modified
   };
 
   return taskapp_install(wuss, &desc);

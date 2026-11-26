@@ -1,44 +1,64 @@
-# Wuss 0.26.0
+# Wuss 0.27.0
 
-Released 2026-11-19. Changes since 0.25.0; see `CHANGELOG.md` for the full
+Released 2026-11-26. Changes since 0.26.0; see `CHANGELOG.md` for the full
 list.
 
 ## Breaking
 
-- `wuss_MESSAGE_DATA_SAVE_ACK` carries a `wuss_data_save_ack_t`, not a bare
-  path.
-- Wuss needs DPTLib 0.10.0.
-
-## New tasks
-
-- **Texturing:** makes seamlessly tiling procedural textures from a node
-  graph. Generators (Clouds, Marble, Wood, Cells, Stone, Weave, Veins,
-  Checks, Gradient, Fill) feed Tone, Blend, Colourise and Effects nodes, and
-  a Picture node takes a dropped image. There are 23 colour schemes, smooth
-  and stepped, and presets after the RISC OS desktop textures. Mutate,
-  Randomise and Reseed vary the result.
+- Wuss needs DPTLib 0.11.0.
+- `wuss_toolsprites_load()` takes an allocator.
 
 ## Window manager
 
-- **Node view:** a gadget that edits a DPTLib node graph.
-- **RAM transfer:** tasks hand documents over as bitmaps, with no file.
-  The image tasks send and take them.
-- **Save As drops:** a Save As icon dropped on another task sends it the
-  document.
-- **Snapping:** options to stop windows snapping to the screen edges and
-  the safe area, set in Configuring's new Windowing section.
-- New calls: `wuss_gridview_set_min_width()` and
-  `wuss_window_get_title_width()`.
+- **Shaped pointers:** I-beam, menu arrow and grab hand, in five sizes set
+  in Configuring's Mousing section.
+- **Shutdown protocol:** quitting Wuss broadcasts PreQuit. An app with
+  unsaved documents can object and ask its user, then restart the shutdown.
+- **Toolsprites:** window furniture drawn from a sprite sheet. The RISC-OS
+  theme uses it.
+- **Zoom box:** outlines grow from a launched item to the window or icon bar
+  icon it opens.
+- **Colour ramp editor:** a component that edits colour stops, blended in
+  RGB, Linear RGB, HSV, HSL or OKLab.
+- **Node view:** nodes list their settings, and a tidy call lays the graph
+  out.
+- **Window tiles:** window backgrounds can tile a bitmap. The RISC-OS
+  theme uses it.
+- **Out of memory:** a prebuilt window reports it without allocating.
+- New calls: `wuss_slider_row_value_width()`, `wuss_stringset_delete()` and
+  `wuss_stringset_set_suffix()`.
+- Error messages wrap.
 
-## Other tasks
+## Tasks
 
-- Effecting's effects stack becomes reusable. Delete removes every selected
-  effect, and the Edit row names the effect.
-- Tagging has an icon.
+- **Lettering:** a new bitmap font editor, with a glyph grid, zoomable
+  glyph editors, a preview, cell resizing and undo. Chars opens its font
+  in it.
+
+- **Unsaved documents:** Painting and Texturing mark a modified title and
+  ask before they close or quit. Save writes over the document's file.
+- **Painting:** gradient shapes, reflection, colour ramps and tone curves;
+  per-channel editing; ellipse select; a Move tool that keeps pixels lifted
+  until committed; bundled palettes on the menu.
+- **Texturing:** Maths and Ramp nodes, settings shown in the graph and a
+  Tidy command.
+- **Effecting:** a histogram view. The effect stack's controls move into a
+  pane, with Reset and Apply on Escape and Return.
+- **Dithering:** a Compare split view that follows the pointer.
+- **Chars:** click a glyph to zoom it.
+- **Apps:** double-click a running app to bring it forward. Categories are
+  regrouped and Visuals is gone.
+- **Configuring:** Theme becomes Theming, and a jack-in-the-box tries out
+  the mouse timings.
+- **Minesweeping:** a tidier board with coloured counters.
+- Duckling has new art. Effecting and Configuring keep their icons in their
+  own icon pools.
 
 ## Fixes
 
-- Scroll bar wells stay at least five pixels long.
-- Windows that fit their content lose needless horizontal scroll bars.
-- Gridview windows opened near the screen's right edge keep all their
-  columns.
+- Label overhangs, attached toolbar sizes, pane dividers, sprite sausages
+  and node view drags all redraw correctly.
+- Closing a document with ADJUST works on RISC OS, and now opens the
+  document's directory in every task.
+- Save writes back to the document's file without a drag.
+- A closed document no longer keeps its task running.

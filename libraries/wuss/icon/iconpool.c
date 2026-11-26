@@ -104,10 +104,10 @@ static pixelfmt_t icons_order_for(pixelfmt_t scr)
 }
 
 /* Free what bitmap_load_png gave a pool bitmap. */
-static void icons_free_bitmap(bitmap_t *bm)
+static void icons_free_bitmap(wuss_t *wuss, bitmap_t *bm)
 {
-  free(bm->base);
-  free(bm->palette);
+  wuss__free(wuss, bm->base);
+  wuss__free(wuss, bm->palette);
 }
 
 /* dirscan callback: note each ".png" leaf for loading once all are known. */
@@ -189,17 +189,17 @@ static result_t icons_push_frame(icons_load_t *st, bitmap_t *bm)
   result_t rc;
 
   /* paletted formats can't be RLE-compressed: keep those uncompressed */
-  rc = bitmap_compress(bm);
+  rc = bitmap_compress(&st->wuss->alloc, bm);
   if (rc != result_OK && rc != result_NOT_SUPPORTED)
   {
-    icons_free_bitmap(bm);
+    icons_free_bitmap(st->wuss, bm);
     return rc;
   }
 
   if (array_grow_alloc(&st->wuss->alloc, (void **) &st->bitmaps,
                        sizeof(*st->bitmaps), st->n, &st->cap, 1, 8) != 0)
   {
-    icons_free_bitmap(bm);
+    icons_free_bitmap(st->wuss, bm);
     return result_OOM;
   }
 
@@ -243,13 +243,13 @@ static result_t icons_split(icons_load_t               *st,
 
       /* ponytail: a paletted frame gets its own copy of the sheet's palette;
        * share one if many paletted sheets make that matter */
-      rc = bitmap_extract(sheet, &box, &frame);
+      rc = bitmap_extract(&st->wuss->alloc, sheet, &box, &frame);
       if (rc == result_NOT_SUPPORTED) /* sub-byte cells off a byte */
       {
         logf_warning("iconpool: %s has cells off byte boundaries; skipped",
                      leaf);
         while (st->n > e->first)
-          icons_free_bitmap(&st->bitmaps[--st->n]);
+          icons_free_bitmap(st->wuss, &st->bitmaps[--st->n]);
         e->cols = e->rows = 0;
         return result_OK;
       }
@@ -284,7 +284,8 @@ static result_t icons_load_leaf(icons_load_t *st, const char *leaf)
     return result_OK;
   }
 
-  rc = bitmap_load_png(&bm, pathf("%s/%s", st->dir, leaf));
+  rc = bitmap_load_png(&st->wuss->alloc, &bm,
+                       pathf("%s/%s", st->dir, leaf));
   if (rc != result_OK)
     return rc;
 
@@ -303,7 +304,7 @@ static result_t icons_load_leaf(icons_load_t *st, const char *leaf)
   if (sheet)
   {
     rc = icons_split(st, leaf, &bm, cell, &e);
-    icons_free_bitmap(&bm);
+    icons_free_bitmap(st->wuss, &bm);
   }
   else
   {
@@ -338,7 +339,7 @@ void wuss__iconpool_clear(wuss_t *wuss, struct wuss_iconpool *pool)
   assert(pool != NULL);
 
   for (i = 0; i < pool->nbitmaps; i++)
-    icons_free_bitmap(&pool->bitmaps[i]);
+    icons_free_bitmap(wuss, &pool->bitmaps[i]);
 
   wuss__free(wuss, pool->bitmaps);
   wuss__free(wuss, pool->entries);
@@ -351,7 +352,8 @@ void wuss__iconpool_clear(wuss_t *wuss, struct wuss_iconpool *pool)
   pool->names = NULL;
 }
 
-static result_t icons_match_pool(pixelfmt_t            order,
+static result_t icons_match_pool(wuss_t               *wuss,
+                                 pixelfmt_t            order,
                                  struct wuss_iconpool *pool)
 {
   result_t  rc;
@@ -367,7 +369,7 @@ static result_t icons_match_pool(pixelfmt_t            order,
 
     /* in place: icons hold pointers to these bitmap_t structs, so only
      * their pixel stores may move */
-    rc = bitmap_decompress(bm);
+    rc = bitmap_decompress(&wuss->alloc, bm);
     if (rc != result_OK)
       return rc;
 
@@ -375,7 +377,7 @@ static result_t icons_match_pool(pixelfmt_t            order,
     if (rc != result_OK)
       return rc;
 
-    rc = bitmap_compress(bm);
+    rc = bitmap_compress(&wuss->alloc, bm);
     if (rc != result_OK)
       return rc;
   }
@@ -393,13 +395,13 @@ result_t wuss__iconpool_match_screen(wuss_t *wuss)
 
   order = icons_order_for(wuss->scr->format);
 
-  rc = icons_match_pool(order, &wuss->icon);
+  rc = icons_match_pool(wuss, order, &wuss->icon);
   if (rc != result_OK)
     return rc;
 
   for (e = wuss->tasks.next; e != NULL; e = e->next)
   {
-    rc = icons_match_pool(order, &wuss__task_from_link(e)->iconpool);
+    rc = icons_match_pool(wuss, order, &wuss__task_from_link(e)->iconpool);
     if (rc != result_OK)
       return rc;
   }
@@ -457,7 +459,7 @@ static result_t icons_load(wuss_t               *wuss,
   st.leaves   = NULL;
   st.nleaves  = 0;
   st.leafcap  = 0;
-  st.names    = atom_create();
+  st.names    = atom_create(&wuss->alloc);
   st.entries  = NULL;
   st.nentries = 0;
   st.entcap   = 0;
@@ -494,7 +496,7 @@ static result_t icons_load(wuss_t               *wuss,
   if (rc != result_OK)
   {
     for (i = 0; i < st.n; i++)
-      icons_free_bitmap(&st.bitmaps[i]);
+      icons_free_bitmap(wuss, &st.bitmaps[i]);
     wuss__free(wuss, st.bitmaps);
     wuss__free(wuss, st.entries);
     atom_destroy(st.names);

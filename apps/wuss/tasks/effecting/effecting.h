@@ -14,32 +14,34 @@
 
 #include "../common/dithermenu.h"
 #include "../common/effectstack.h"
+#include "../common/histview.h"
 #include "../common/taskapp.h"
 
 #define EFFECTING_MAX_NAME_LEN 64
 
-/* menu rows: the stack's rows from EFFECTING_MENU_STACK */
+/* menu rows */
 enum
 {
   EFFECTING_MENU_DISPLAY,
+  EFFECTING_MENU_HISTOGRAM,
   EFFECTING_MENU_SAVE,
-  EFFECTING_MENU_STACK,
-  EFFECTING_MENU_APPLY = EFFECTING_MENU_STACK + EFFECTSTACK_NROWS,
-  EFFECTING_MENU_CANCEL,
   EFFECTING_MENU__LIMIT
 };
 
 /* window's task: a PNG or JPEG dropped on its icon or window (DataLoad) is
  * run through an effect stack (see effectstack.h). SELECT toggles between
- * the result and the original. Menu edits the stack, sets the dithering used
- * on paletted screens, makes the result permanent (Apply) or discards it
- * (Cancel) or writes it as a PNG. Every change re-applies at once. */
+ * the result and the original. Menu sets the dithering used on paletted
+ * screens, shows the result's histogram or writes the result as a PNG. The
+ * stack window edits the stack;
+ * its Apply makes the result permanent and Reset discards it. Every change
+ * re-applies at once. */
 typedef struct effecting_task
 {
   taskapp_instance_t base;
   bitmap_t           source;  /* owned base; NULL until DataLoad */
   int                show_original;
   effectstack_t      stack;
+  histview_t         histogram; /* of the result */
 
   char               path[DPTLIB_MAXPATH]; /* file shown; "" until
                                 * DataLoad */

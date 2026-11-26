@@ -20,6 +20,35 @@
  * past this. */
 #define PALETTE_MAX_FILES 64
 
+/* ponytail: fixed cap on distinct *.hex sizes; files of any further size
+ * are left out of the menus. Raise it if resources/palettes grows more. */
+#define PALETTE_MAX_GROUPS 8
+
+/* an "N-colour" submenu: names[start..start+n-1], all of ncolours */
+typedef struct palette_group
+{
+  int         ncolours;
+  int         start;
+  int         n;
+  char        title[16]; /* "N-colour": the row's text and menu's title */
+  wuss_menu_t menu;
+}
+palette_group_t;
+
+/* the *.hex files grouped by entry count, as menus. The caller adds a row
+ * per group to its own menu, pointing at groups[i].menu */
+typedef struct palette_groups
+{
+  char             names[PALETTE_MAX_FILES][32]; /* leafnames, by entry
+                                  * count then name */
+  int              nnames;
+  wuss_menu_item_t items[PALETTE_MAX_FILES]; /* one per names[]; each
+                                  * group's menu is a slice */
+  palette_group_t  groups[PALETTE_MAX_GROUPS];
+  int              ngroups;
+}
+palette_groups_t;
+
 /* window D's task: draws every entry of the desktop palette as a square
  * in a grid, so the palette is visible at a glance. A MENU click over the
  * grid opens a picker for every *.hex file under resources/palettes, plus
@@ -102,6 +131,13 @@ result_t palette_load_hex_n(const char *resources,
                             colour_t   *out,
                             int         max,
                             int        *n);
+
+/* scan resources/palettes for *.hex files, drop any that won't load, sort
+ * them by entry count then name and build one "N-colour" menu per count */
+void palette_groups_build(palette_groups_t *pg, const char *resources);
+
+/* the index of the group whose menu is `menu`, or -1 */
+int palette_groups_find(const palette_groups_t *pg, const wuss_menu_t *menu);
 
 /* install the icon bar app that opens palette windows on demand */
 result_t palette_app_create(wuss_t *wuss);

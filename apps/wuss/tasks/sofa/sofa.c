@@ -2,6 +2,7 @@
 
 #ifdef WUSS_APP
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stdlib.h>
 
@@ -361,8 +362,11 @@ wireframe_t;
 
 #define WIREFRAME(v, e) { v, NELEMS(v), e, NELEMS(e) }
 
-static const wireframe_t polyhedra[] =
+/* every shape after sofa_SHAPE_SOFA, in sofa_shape_t order */
+static const wireframe_t models[] =
 {
+  WIREFRAME(ship_vertices,   ship_edges),
+  WIREFRAME(cobra_vertices,  cobra_edges),
   WIREFRAME(tetra_vertices,  tetra_edges),
   WIREFRAME(cube_vertices,   cube_edges),
   WIREFRAME(octa_vertices,   octa_edges),
@@ -434,6 +438,35 @@ static void draw_vertex_dots(screen_t           *scr,
                        FIX8_ROUND_TO_INT(screen[i].y) - half,
                        SOFA_VERTEX_DOT,
                        colour);
+}
+
+/* draw wf turned to sc's angle about the screen point cx,cy: its edges, then
+ * a dot on each vertex */
+static void draw_wireframe(screen_t          *scr,
+                           const wireframe_t *wf,
+                           const sofa_task_t *sc,
+                           int                cx,
+                           int                cy,
+                           double             unit)
+{
+  fix8_point_t        screen[NELEMS(cobra_vertices)]; /* largest model */
+  int                 i;
+  const fix8_point_t *a, *b;
+
+  assert(wf->nvertices <= (int) NELEMS(screen));
+
+  for (i = 0; i < wf->nvertices; i++)
+    screen[i] = project(rotate_xy(wf->vertices[i], SOFA_TILT, sc->angle),
+                        cx, cy, unit);
+
+  for (i = 0; i < wf->nedges; i++)
+  {
+    a = &screen[wf->edges[i][0]];
+    b = &screen[wf->edges[i][1]];
+    screen_draw_line_wu_fix8(scr, a->x, a->y, b->x, b->y, sc->line);
+  }
+
+  draw_vertex_dots(scr, screen, wf->nvertices, sc->dot);
 }
 
 /* the starting view, as sofa_create and Reset restore it */
@@ -512,6 +545,8 @@ static result_t sofa_redraw(const wuss_event_t *event, void *task_data)
   const box_t *content, *bounds;
   int          cx, cy, sx, sy;
   double       unit;
+  wireframe_t  box;
+  vec3_t       corners[8];
   size_t       part;
 
   sc = task_data;
@@ -533,87 +568,21 @@ static result_t sofa_redraw(const wuss_event_t *event, void *task_data)
 
   if (sc->shape == sofa_SHAPE_SOFA)
   {
+    /* each part is a box: its corners joined by the cube's edges */
+    box.vertices  = corners;
+    box.nvertices = NELEMS(corners);
+    box.edges     = box_cube_edges;
+    box.nedges    = NELEMS(box_cube_edges);
     for (part = 0; part < NELEMS(sofa_parts); part++)
     {
-      vec3_t       corners[8];
-      fix8_point_t screen[8];
-      int          i;
-
       box3_corners(&sofa_parts[part], corners);
-      for (i = 0; i < 8; i++)
-        screen[i] = project(rotate_xy(corners[i], SOFA_TILT, sc->angle), cx, cy, unit);
-
-      for (i = 0; i < 12; i++)
-      {
-        const fix8_point_t *a, *b;
-
-        a = &screen[box_cube_edges[i][0]];
-        b = &screen[box_cube_edges[i][1]];
-        screen_draw_line_wu_fix8(scr, a->x, a->y, b->x, b->y, sc->line);
-      }
-
-      draw_vertex_dots(scr, screen, 8, sc->dot);
+      draw_wireframe(scr, &box, sc, cx, cy, unit);
     }
-  }
-  else if (sc->shape == sofa_SHAPE_SHIP)
-  {
-    fix8_point_t screen[NELEMS(ship_vertices)];
-    int          i;
-
-    for (i = 0; i < (int) NELEMS(ship_vertices); i++)
-      screen[i] = project(rotate_xy(ship_vertices[i], SOFA_TILT, sc->angle), cx, cy, unit);
-
-    for (i = 0; i < (int) NELEMS(ship_edges); i++)
-    {
-      const fix8_point_t *a, *b;
-
-      a = &screen[ship_edges[i][0]];
-      b = &screen[ship_edges[i][1]];
-      screen_draw_line_wu_fix8(scr, a->x, a->y, b->x, b->y, sc->line);
-    }
-
-    draw_vertex_dots(scr, screen, (int) NELEMS(ship_vertices), sc->dot);
-  }
-  else if (sc->shape == sofa_SHAPE_COBRA)
-  {
-    fix8_point_t screen[NELEMS(cobra_vertices)];
-    int          i;
-
-    for (i = 0; i < (int) NELEMS(cobra_vertices); i++)
-      screen[i] = project(rotate_xy(cobra_vertices[i], SOFA_TILT, sc->angle), cx, cy, unit);
-
-    for (i = 0; i < (int) NELEMS(cobra_edges); i++)
-    {
-      const fix8_point_t *a, *b;
-
-      a = &screen[cobra_edges[i][0]];
-      b = &screen[cobra_edges[i][1]];
-      screen_draw_line_wu_fix8(scr, a->x, a->y, b->x, b->y, sc->line);
-    }
-
-    draw_vertex_dots(scr, screen, (int) NELEMS(cobra_vertices), sc->dot);
   }
   else
   {
-    const wireframe_t *wf;
-    fix8_point_t        screen[NELEMS(dodeca_vertices)]; /* largest solid */
-    int                i;
-
-    wf = &polyhedra[sc->shape - sofa_SHAPE_TETRAHEDRON];
-
-    for (i = 0; i < wf->nvertices; i++)
-      screen[i] = project(rotate_xy(wf->vertices[i], SOFA_TILT, sc->angle), cx, cy, unit);
-
-    for (i = 0; i < wf->nedges; i++)
-    {
-      const fix8_point_t *a, *b;
-
-      a = &screen[wf->edges[i][0]];
-      b = &screen[wf->edges[i][1]];
-      screen_draw_line_wu_fix8(scr, a->x, a->y, b->x, b->y, sc->line);
-    }
-
-    draw_vertex_dots(scr, screen, wf->nvertices, sc->dot);
+    draw_wireframe(scr, &models[sc->shape - sofa_SHAPE_SHIP], sc, cx, cy,
+                   unit);
   }
 
   return result_OK;
@@ -781,23 +750,6 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
   return result_OK;
 }
 
-/* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN -- "Model" too, which
- * opens unchanged. The foreground is the wireframe's edge colour. */
-static result_t sofa_pre_submenu_open(sofa_task_t        *sc,
-                                      const wuss_event_t *event)
-{
-  result_t rc;
-  int      index;
-
-  if (wuss_colourlist_pre_open(&sc->colours, sc->base.wuss, event, &rc))
-    return rc;
-
-  index = event->data.pre_submenu_open.index;
-
-  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle, index,
-                                    sc->menu_items[index].submenu);
-}
-
 static result_t sofa_handle(wuss_window_t      *window,
                             const wuss_event_t *event,
                             void               *task_data)
@@ -833,7 +785,7 @@ static result_t sofa_handle(wuss_window_t      *window,
   }
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    return sofa_pre_submenu_open(sc, event);
+    return task_pre_submenu_open(&sc->colours, sc->base.wuss, event);
 
   case wuss_EVENT_MENU_SELECT:
     return sofa_menu_select(sc, event);

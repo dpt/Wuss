@@ -99,7 +99,7 @@ static const char *const resizing_scale_names[RESIZING_NSCALES] =
 
 static void resizing_free_resized(resizing_task_t *rt)
 {
-  bitmap_destroy(rt->resized);
+  bitmap_destroy(NULL, rt->resized);
   rt->resized = NULL;
 }
 
@@ -120,7 +120,7 @@ static result_t resizing_apply(resizing_task_t *rt)
   size.h  = MAX(1, rt->source.size.h * percent / 100);
 
   wuss_hourglass_on(rt->base.wuss);
-  rc = bitmap_resize(&rt->source, size, rt->method, rt->linear, &out);
+  rc = bitmap_resize(NULL, &rt->source, size, rt->method, rt->linear, &out);
   wuss_hourglass_off(rt->base.wuss);
 
   resizing_free_resized(rt);
@@ -152,7 +152,7 @@ static result_t resizing_saveas_save(const char *path, void *opaque)
   if (rt->resized == NULL)
     return result_BAD_ARG; /* the last resize failed; nothing to save */
 
-  return bitmap_save_png(rt->resized, path);
+  return bitmap_save_png(NULL, rt->resized, path);
 }
 
 /* Seed Save As with "<image>-resized.png". */
@@ -195,15 +195,9 @@ static result_t resizing_show(resizing_task_t *rt, const char *path)
   char     name[RESIZING_MAX_NAME_LEN];
   bitmap_t next;
 
-  if (!task_image_name(path, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  rc = bitmap_load_deep(&next, path, pixelfmt_rgba8888);
+  rc = task_image_load(path, name, sizeof(name), &next, "resizing");
   if (rc != result_OK)
-  {
-    logf_warning("resizing: cannot load \"%s\" (rc=0x%X)", path, rc);
     return rc;
-  }
 
   return resizing_take(rt, &next, path, name);
 }
@@ -232,7 +226,7 @@ static result_t resizing_saveas_bitmap(bitmap_t **out, void *opaque)
   if (rt->resized == NULL)
     return result_BAD_ARG;
 
-  return bitmap_convert(rt->resized, pixelfmt_rgba8888, out);
+  return bitmap_convert(NULL, rt->resized, pixelfmt_rgba8888, out);
 }
 
 /* ----------------------------------------------------------------------- */

@@ -30,9 +30,12 @@
 #define NODEVIEW_RADIUS   7   /* node box corner radius: 6 rasterises as a
                                  45-degree chamfer, so looks squared off */
 #define NODEVIEW_PORT     8   /* port disc diameter */
+#define NODEVIEW_OVERHANG (NODEVIEW_PORT / 2 + 1) /* port reach past the box */
 #define NODEVIEW_PITCH    20  /* vertical spacing of input ports */
 #define NODEVIEW_PAD      6   /* space round the title and the ports */
 #define NODEVIEW_SLOP     2   /* extra pixels round a port that still hit */
+#define NODEVIEW_MAX_LINES 8  /* most lines of settings a node shows */
+#define NODEVIEW_TEXT     32  /* bytes in a settings label or value */
 #define NODEVIEW_DOC_W    1024
 #define NODEVIEW_DOC_H    768
 
@@ -58,14 +61,45 @@ struct wuss_nodeview
   point_t                      drag_point; /* MOVE: grab offset; LINK: end */
   const colour_t              *type_colours; /* borrowed, or NULL */
   int                          ntype_colours;
+  wuss_nodeview_describe_fn_t *describe; /* or NULL */
 };
 
 /* ----------------------------------------------------------------------- */
 
+static int nodeview_line_h(const wuss_nodeview_t *nv)
+{
+  return wuss__fontset_height(&nv->window->task->wuss->fonts, 0);
+}
+
 static int nodeview_title_h(const wuss_nodeview_t *nv)
 {
-  return wuss__fontset_height(&nv->window->task->wuss->fonts, 0) +
-         NODEVIEW_PAD;
+  return nodeview_line_h(nv) + NODEVIEW_PAD;
+}
+
+/* Fill line of n's settings; 0 if it has no such line. */
+static int nodeview_describe(const wuss_nodeview_t *nv,
+                             nodegraph_node_t       n,
+                             int                    line,
+                             char                   label[NODEVIEW_TEXT],
+                             char                   value[NODEVIEW_TEXT])
+{
+  if (nv->describe == NULL || line >= NODEVIEW_MAX_LINES)
+    return 0;
+  return nv->describe((wuss_nodeview_t *) nv, n, line, label, value,
+                      NODEVIEW_TEXT, nv->opaque);
+}
+
+/* Lines of settings n shows. */
+static int nodeview_nlines(const wuss_nodeview_t *nv, nodegraph_node_t n)
+{
+  char label[NODEVIEW_TEXT];
+  char value[NODEVIEW_TEXT];
+  int  nlines;
+
+  nlines = 0;
+  while (nodeview_describe(nv, n, nlines, label, value))
+    nlines++;
+  return nlines;
 }
 
 /* Node's box in document coordinates. */
@@ -73,12 +107,14 @@ static box_t nodeview_node_box(const wuss_nodeview_t *nv, nodegraph_node_t n)
 {
   const nodegraph_class_t *cls;
   int                      x, y;
+  int                      body_h;
 
   cls = nodegraph_class(nv->graph, n);
   (void) nodegraph_get_pos(nv->graph, n, &x, &y);
+  body_h = MAX(MAX(cls->ninputs, 1) * NODEVIEW_PITCH,
+               nodeview_nlines(nv, n) * nodeview_line_h(nv));
   return (box_t) BOX_POS_SIZE(x, y, NODEVIEW_NODE_W,
-                              nodeview_title_h(nv) +
-                              MAX(cls->ninputs, 1) * NODEVIEW_PITCH +
+                              nodeview_title_h(nv) + body_h +
                               NODEVIEW_PAD * 2);
 }
 
@@ -148,11 +184,60 @@ static nodegraph_node_t nodeview_hit(const wuss_nodeview_t *nv,
   return hit;
 }
 
-/* ponytail: every change repaints the whole visible area; invalidate just
- * the node and link bounds if large graphs flicker */
+/* Repaint the whole visible area, for changes not worth tracking. */
 static void nodeview_invalidate(wuss_nodeview_t *nv)
 {
   wuss_window_invalidate_visible(nv->window);
+}
+
+/* Repaint the straight link from a to b.
+ * ponytail: a long diagonal link dirties its whole bounding box; split it
+ * into bands if that proves too much */
+static void nodeview_invalidate_line(wuss_nodeview_t *nv,
+                                     point_t          a,
+                                     point_t          b)
+{
+  box_t box = BOX_INIT;
+
+  box_extend(&box, a.x, a.y);
+  box_extend(&box, b.x, b.y);
+  box_grow(&box, 1);
+  wuss_window_invalidate(nv->window, &box);
+}
+
+/* Repaint node n with its ports, and every link into or out of it when
+ * links is set. */
+static void nodeview_invalidate_node(wuss_nodeview_t *nv,
+                                     nodegraph_node_t n,
+                                     int              links)
+{
+  const nodegraph_class_t *cls;
+  box_t                    box;
+  nodegraph_node_t         m, src;
+  int                      i;
+
+  if (nodegraph_class(nv->graph, n) == NULL)
+    return;
+
+  box = nodeview_node_box(nv, n);
+  box_grow(&box, NODEVIEW_OVERHANG);
+  wuss_window_invalidate(nv->window, &box);
+
+  if (!links)
+    return;
+
+  for (m = nodegraph_next(nv->graph, nodegraph_NONE); m != nodegraph_NONE;
+       m = nodegraph_next(nv->graph, m))
+  {
+    cls = nodegraph_class(nv->graph, m);
+    for (i = 0; i < cls->ninputs; i++)
+    {
+      src = nodegraph_source(nv->graph, m, i);
+      if (src != nodegraph_NONE && (src == n || m == n))
+        nodeview_invalidate_line(nv, nodeview_port(nv, src, -1),
+                                 nodeview_port(nv, m, i));
+    }
+  }
 }
 
 /* The colour of ports and links of port type, else fallback. */
@@ -201,22 +286,31 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   screen_t                *scr;
   const nodegraph_class_t *cls;
   bmfont_t                *font;
-  box_t                    box, title, body, clip;
+  box_t                    box, reach, title, body, clip;
   screen_t                 clipped;
-  colour_t                 fg, title_bg;
+  colour_t                 fg, body_bg, title_bg;
   point_t                  pos;
   int                      ascent, i;
   char                     number[12];
+  int                      line_h;
+  char                     label[NODEVIEW_TEXT];
+  char                     value[NODEVIEW_TEXT];
+  int                      value_x;
 
-  wuss = nv->window->task->wuss;
-  scr  = event->data.redraw.scr;
-  cls  = nodegraph_class(nv->graph, n);
-  font = wuss->fonts.fonts[0];
-  fg   = wuss->palette[wuss->button.fg];
+  wuss    = nv->window->task->wuss;
+  scr     = event->data.redraw.scr;
+  cls     = nodegraph_class(nv->graph, n);
+  font    = wuss->fonts.fonts[0];
+  fg      = wuss->palette[wuss->button.fg];
+  body_bg = wuss->palette[wuss->button.bg];
+  ascent  = 0;
 
   box = nodeview_node_box(nv, n);
   box_translated(&box, origin.x, origin.y, &box);
-  if (box_intersection(&scr->clip, &box, &clip))
+  /* a clip holding only part of a port, which overhangs the box, must still
+   * draw it */
+  reach = box_grown(&box, NODEVIEW_OVERHANG);
+  if (box_intersection(&scr->clip, &reach, &clip))
     return;
 
   title_bg = n == nv->selected ? wuss->palette[wuss->accent]
@@ -226,16 +320,18 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   body     = box;
   body.y0  = title.y1;
   nodeview_fill_part(scr, &box, &title, title_bg);
-  nodeview_fill_part(scr, &box, &body, wuss->palette[wuss->button.bg]);
+  nodeview_fill_part(scr, &box, &body, body_bg);
   screen_draw_rounded_rect(scr, box.x0, box.y0,
                            SIZE2D(box.x1 - box.x0, box.y1 - box.y0),
                            NODEVIEW_RADIUS, wuss->palette[wuss->bevel.dark]);
+
+  if (font != NULL)
+    bmfont_get_info(font, NULL, NULL, &ascent, NULL);
 
   if (font != NULL && !box_intersection(&scr->clip, &title, &clip))
   {
     clipped      = *scr;
     clipped.clip = clip;
-    bmfont_get_info(font, NULL, NULL, &ascent, NULL);
     pos.x = title.x0 + NODEVIEW_PAD;
     pos.y = title.y0 + NODEVIEW_PAD / 2 + ascent;
     (void) wuss__text_draw_str(wuss, font, &clipped, cls->name, fg,
@@ -248,6 +344,34 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
     (void) wuss__text_draw_str(wuss, font, &clipped, number, fg,
                                wuss__text_ground(wuss, title_bg), &pos,
                                NULL);
+  }
+
+  /* settings: values at the right, labels at the left clipped short of
+   * them, both clear of the ports */
+  if (font != NULL && !box_intersection(&scr->clip, &body, &clip))
+  {
+    line_h = nodeview_line_h(nv);
+    for (i = 0; nodeview_describe(nv, n, i, label, value); i++)
+    {
+      pos.y = body.y0 + NODEVIEW_PAD + i * line_h + ascent;
+
+      clipped      = *scr;
+      clipped.clip = clip;
+      value_x      = body.x1 - NODEVIEW_PAD - NODEVIEW_PORT / 2 -
+                     wuss__text_width(font, value);
+      pos.x        = value_x;
+      (void) wuss__text_draw_str(wuss, font, &clipped, value, fg,
+                                 wuss__text_ground(wuss, body_bg), &pos,
+                                 NULL);
+
+      clipped.clip.x1 = MIN(clip.x1, value_x - NODEVIEW_PAD);
+      if (box_is_empty(&clipped.clip))
+        continue;
+      pos.x = body.x0 + NODEVIEW_PAD + NODEVIEW_PORT / 2;
+      (void) wuss__text_draw_str(wuss, font, &clipped, label, fg,
+                                 wuss__text_ground(wuss, body_bg), &pos,
+                                 NULL);
+    }
   }
 
   for (i = 0; i < cls->ninputs; i++)
@@ -284,8 +408,7 @@ static void nodeview_redraw(wuss_nodeview_t *nv, const wuss_event_t *event)
                  event->data.redraw.bounds->y0 - event->data.redraw.scroll.y);
   fg     = wuss->palette[wuss->button.fg];
 
-  wuss__fill_colour(wuss, scr, event->data.redraw.content,
-                    wuss->palette[wuss->body.window], origin);
+  wuss__fill_window_body(wuss, scr, event->data.redraw.content, origin);
 
   /* links under the nodes */
   for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;
@@ -349,11 +472,14 @@ static int nodeview_down(wuss_nodeview_t *nv,
     src = nodegraph_source(nv->graph, n, port);
     if (src == nodegraph_NONE)
       return 1;
+    nodeview_invalidate_line(nv, nodeview_port(nv, src, -1),
+                             nodeview_port(nv, n, port));
     (void) nodegraph_unlink(nv->graph, n, port);
     nodeview_changed(nv);
     nv->drag       = NODEVIEW_DRAG_LINK;
     nv->drag_node  = src;
     nv->drag_point = p;
+    nodeview_invalidate_line(nv, nodeview_port(nv, src, -1), p);
   }
   else
   {
@@ -370,30 +496,35 @@ static int nodeview_down(wuss_nodeview_t *nv,
     nv->drag_node  = n;
     nv->drag_point = POINT(p.x - x, p.y - y);
   }
-  nodeview_invalidate(nv);
   return 1;
 }
 
 static int nodeview_move(wuss_nodeview_t *nv, point_t p)
 {
+  point_t out;
+
   switch (nv->drag)
   {
   case NODEVIEW_DRAG_MOVE:
+    nodeview_invalidate_node(nv, nv->drag_node, 1);
     (void) nodegraph_set_pos(nv->graph, nv->drag_node,
                              CLAMP(p.x - nv->drag_point.x, 0,
                                    NODEVIEW_DOC_W - NODEVIEW_NODE_W),
                              CLAMP(p.y - nv->drag_point.y, 0,
                                    NODEVIEW_DOC_H - NODEVIEW_PITCH));
+    nodeview_invalidate_node(nv, nv->drag_node, 1);
     break;
 
   case NODEVIEW_DRAG_LINK:
+    out = nodeview_port(nv, nv->drag_node, -1);
+    nodeview_invalidate_line(nv, out, nv->drag_point);
     nv->drag_point = p;
+    nodeview_invalidate_line(nv, out, nv->drag_point);
     break;
 
   default:
     return 0;
   }
-  nodeview_invalidate(nv);
   return 1;
 }
 
@@ -401,21 +532,202 @@ static int nodeview_up(wuss_nodeview_t *nv, point_t p)
 {
   nodegraph_node_t n;
   int              port;
+  nodegraph_node_t old;
 
   if (nv->drag == NODEVIEW_DRAG_NONE)
     return 0;
 
   if (nv->drag == NODEVIEW_DRAG_LINK)
   {
-    /* a refused link (wrong type, a cycle) is simply not made */
-    n = nodeview_hit(nv, p, &port);
+    nodeview_invalidate_line(nv, nodeview_port(nv, nv->drag_node, -1),
+                             nv->drag_point);
+    /* a refused link (wrong type, a cycle) is simply not made; a made one
+     * replaces any link already into that input */
+    n   = nodeview_hit(nv, p, &port);
+    old = (n != nodegraph_NONE && port >= 0)
+        ? nodegraph_source(nv->graph, n, port) : nodegraph_NONE;
     if (n != nodegraph_NONE && port >= 0 &&
         nodegraph_link(nv->graph, nv->drag_node, n, port) == result_OK)
+    {
+      if (old != nodegraph_NONE)
+        nodeview_invalidate_line(nv, nodeview_port(nv, old, -1),
+                                 nodeview_port(nv, n, port));
+      nodeview_invalidate_line(nv, nodeview_port(nv, nv->drag_node, -1),
+                               nodeview_port(nv, n, port));
       nodeview_changed(nv);
+    }
   }
   nv->drag = NODEVIEW_DRAG_NONE;
-  nodeview_invalidate(nv);
   return 1;
+}
+
+/* ----------------------------------------------------------------------- */
+
+#define NODEVIEW_TIDY_MARGIN 16 /* from the document's top-left */
+#define NODEVIEW_TIDY_COL    40 /* between columns */
+#define NODEVIEW_TIDY_ROW    12 /* between nodes in a column */
+
+/* Index of n in nodes[0..count-1], or -1 if absent (as is nodegraph_NONE). */
+static int nodeview_index(const nodegraph_node_t *nodes,
+                          int                     count,
+                          nodegraph_node_t        n)
+{
+  int i;
+
+  for (i = 0; i < count; i++)
+    if (nodes[i] == n)
+      return i;
+  return -1;
+}
+
+/* Rank each node by its longest path to a node that feeds nothing: that is
+ * its column counting leftwards from the right. Return the highest rank. */
+static int nodeview_rank(const wuss_nodeview_t  *nv,
+                         const nodegraph_node_t *nodes,
+                         int                     count,
+                         int                    *rank)
+{
+  int changed;
+  int i, k, j;
+  int top;
+
+  for (i = 0; i < count; i++)
+    rank[i] = 0;
+
+  /* the graph is a DAG, so this settles in at most count passes */
+  do
+  {
+    changed = 0;
+    for (i = 0; i < count; i++)
+      for (k = 0; k < nodegraph_class(nv->graph, nodes[i])->ninputs; k++)
+      {
+        j = nodeview_index(nodes, count,
+                           nodegraph_source(nv->graph, nodes[i], k));
+        if (j >= 0 && rank[j] < rank[i] + 1)
+        {
+          rank[j] = rank[i] + 1;
+          changed = 1;
+        }
+      }
+  }
+  while (changed);
+
+  top = 0;
+  for (i = 0; i < count; i++)
+    top = MAX(top, rank[i]);
+  return top;
+}
+
+/* The top y at which nodes[i] would line its output up with the mean of the
+ * input ports it feeds, which are already placed; its own y if it feeds
+ * none. */
+static int nodeview_wanted_y(const wuss_nodeview_t  *nv,
+                             const nodegraph_node_t *nodes,
+                             int                     count,
+                             int                     i)
+{
+  int sum;
+  int nlinks;
+  int j, k;
+  int x, y;
+
+  sum    = 0;
+  nlinks = 0;
+  for (j = 0; j < count; j++)
+    for (k = 0; k < nodegraph_class(nv->graph, nodes[j])->ninputs; k++)
+      if (nodegraph_source(nv->graph, nodes[j], k) == nodes[i])
+      {
+        sum += nodeview_port(nv, nodes[j], k).y;
+        nlinks++;
+      }
+
+  if (nlinks == 0)
+  {
+    (void) nodegraph_get_pos(nv->graph, nodes[i], &x, &y);
+    return y;
+  }
+  return sum / nlinks - (nodeview_port(nv, nodes[i], -1).y -
+                         nodeview_node_box(nv, nodes[i]).y0);
+}
+
+result_t wuss_nodeview_tidy(wuss_nodeview_t *nv)
+{
+  int               count;
+  nodegraph_node_t  n;
+  int              *block;
+  nodegraph_node_t *nodes;
+  int              *rank;
+  int              *wanted;
+  int              *column;
+  int               top;
+  int               r;
+  int               m;
+  int               i, j;
+  int               t;
+  int               x, y;
+  box_t             box;
+
+  count = 0;
+  for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(nv->graph, n))
+    count++;
+  if (count == 0)
+    return result_OK;
+
+  block = nv->alloc.malloc(sizeof(*block) * 4 * count);
+  if (block == NULL)
+    return result_OOM;
+  nodes  = block;
+  rank   = block + count;
+  wanted = block + 2 * count;
+  column = block + 3 * count;
+
+  i = 0;
+  for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(nv->graph, n))
+    nodes[i++] = n;
+
+  top = nodeview_rank(nv, nodes, count, rank);
+
+  /* right to left, so each column lines up on the one it feeds */
+  for (r = 0; r <= top; r++)
+  {
+    m = 0;
+    for (i = 0; i < count; i++)
+      if (rank[i] == r)
+      {
+        wanted[i] = nodeview_wanted_y(nv, nodes, count, i);
+        /* insertion sort by wanted y */
+        for (j = m; j > 0 && wanted[column[j - 1]] > wanted[i]; j--)
+          column[j] = column[j - 1];
+        column[j] = i;
+        m++;
+      }
+
+    /* the rightmost column feeds nothing, so stacks from the top in its
+     * old order; the others sit where they want, pushed down to clear the
+     * node above */
+    x = NODEVIEW_TIDY_MARGIN + (top - r) * (NODEVIEW_NODE_W +
+                                            NODEVIEW_TIDY_COL);
+    y = NODEVIEW_TIDY_MARGIN;
+    for (j = 0; j < m; j++)
+    {
+      i = column[j];
+      t = (r == 0) ? y : MAX(wanted[i], y);
+      /* inside the document, as a drag keeps it.
+       * ponytail: a graph too big for the document piles up at its edge;
+       * grow the document to fit if graphs get that big */
+      (void) nodegraph_set_pos(nv->graph, nodes[i],
+                               MIN(x, NODEVIEW_DOC_W - NODEVIEW_NODE_W),
+                               MIN(t, NODEVIEW_DOC_H - NODEVIEW_PITCH));
+      box = nodeview_node_box(nv, nodes[i]);
+      y   = box.y1 + NODEVIEW_TIDY_ROW;
+    }
+  }
+
+  nv->alloc.free(block);
+  nodeview_invalidate(nv);
+  return result_OK;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -450,6 +762,7 @@ result_t wuss_nodeview_create(wuss_nodeview_t            **out,
   nv->drag_node     = nodegraph_NONE;
   nv->type_colours  = NULL;
   nv->ntype_colours = 0;
+  nv->describe      = NULL;
 
   /* cannot fail: both sizes are positive */
   (void) wuss_window_set_doc(window, SIZE2D(NODEVIEW_DOC_W, NODEVIEW_DOC_H));
@@ -519,8 +832,9 @@ void wuss_nodeview_select(wuss_nodeview_t *nv, nodegraph_node_t node)
   if (node == nv->selected)
     return;
 
+  nodeview_invalidate_node(nv, nv->selected, 0);
   nv->selected = node;
-  nodeview_invalidate(nv);
+  nodeview_invalidate_node(nv, node, 0);
 }
 
 void wuss_nodeview_set_type_colours(wuss_nodeview_t *nv,
@@ -529,5 +843,12 @@ void wuss_nodeview_set_type_colours(wuss_nodeview_t *nv,
 {
   nv->type_colours  = colours;
   nv->ntype_colours = colours != NULL ? ncolours : 0;
+  nodeview_invalidate(nv);
+}
+
+void wuss_nodeview_set_describe(wuss_nodeview_t             *nv,
+                                wuss_nodeview_describe_fn_t *describe)
+{
+  nv->describe = describe;
   nodeview_invalidate(nv);
 }

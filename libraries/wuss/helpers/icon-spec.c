@@ -9,6 +9,10 @@
 
 #include "base/utils.h"
 #include "wuss/icon-spec.h"
+#include "wuss/wuss.h"
+
+#include "../font/font.h"
+#include "../icon.h"
 
 #ifdef WUSS_ICONS
 
@@ -194,6 +198,57 @@ result_t wuss_slider_row_set(wuss_window_t           *window,
   snprintf(buf, sizeof(buf), row->fmt ? row->fmt : "%d",
            wuss_icon_get_value(row->slider));
   return wuss_icon_set_text(window, row->value, buf);
+}
+
+/* fmt applied to v with every digit swapped for "digit" */
+static int wuss__slider_row_text_width(bmfont_t   *font,
+                                       const char *fmt,
+                                       int         v,
+                                       char        digit)
+{
+  char  buf[WUSS_SLIDER_ROW_BUF];
+  char *p;
+
+  snprintf(buf, sizeof(buf), fmt, v);
+  for (p = buf; *p != '\0'; p++)
+    if (*p >= '0' && *p <= '9')
+      *p = digit;
+
+  return (int) wuss__text_width(font, buf);
+}
+
+int wuss_slider_row_value_width(const wuss_t *wuss,
+                                const char   *fmt,
+                                int           min,
+                                int           max)
+{
+  bmfont_t *font;
+  char      digit[2];
+  char      widest;
+  int       best;
+  int       w;
+
+  font = wuss_get_font(wuss);
+  if (fmt == NULL)
+    fmt = "%d";
+
+  widest   = '0';
+  best     = -1;
+  digit[1] = '\0';
+  for (digit[0] = '0'; digit[0] <= '9'; digit[0]++)
+  {
+    w = (int) wuss__text_width(font, digit);
+    if (w > best)
+    {
+      best   = w;
+      widest = digit[0];
+    }
+  }
+
+  w = MAX(wuss__slider_row_text_width(font, fmt, min, widest),
+          wuss__slider_row_text_width(font, fmt, max, widest));
+
+  return w + 2 * WUSS_LABEL_TEXT_PAD;
 }
 
 int wuss_slider_row_event(wuss_window_t           *window,

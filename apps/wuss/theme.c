@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/debug.h"
+#include "framebuf/bitmap.h"
 #include "framebuf/palettes.h"
 #include "io/namelist.h"
 #include "io/path.h"
@@ -77,6 +79,10 @@ result_t theme_load(const char *resources, const char *name, theme_t *out)
       out->titlebar = atoi(value);
     else if (strcmp(key, "icons") == 0)
       theme_copy(out->icons, sizeof(out->icons), value);
+    else if (strcmp(key, "toolsprites") == 0)
+      theme_copy(out->toolsprites, sizeof(out->toolsprites), value);
+    else if (strcmp(key, "tile") == 0)
+      theme_copy(out->tile, sizeof(out->tile), value);
   }
 
   fclose(f);
@@ -151,6 +157,30 @@ void theme_fill_config(const theme_t *theme, wuss_config_t *config)
     config->slider.value              = palette_PICO8_DARK_GREY;
     config->slider.surround           = wuss_NO_BACKGROUND;
   }
+}
+
+bitmap_t *theme_load_tile(const char *resources, const theme_t *theme)
+{
+  result_t  rc;
+  bitmap_t *tile;
+
+  if (theme->tile[0] == '\0')
+    return NULL;
+
+  tile = calloc(1, sizeof(*tile));
+  if (tile == NULL)
+    return NULL;
+
+  rc = bitmap_load_png(NULL, tile, pathf("%s/resources/%s", resources,
+                                   theme->tile));
+  if (rc != result_OK)
+  {
+    logf_error("wuss: tile '%s' unavailable -- flat windows", theme->tile);
+    bitmap_destroy(NULL, tile);
+    return NULL;
+  }
+
+  return tile;
 }
 
 result_t theme_list(const char *resources,

@@ -115,7 +115,7 @@ colour_t wuss__icon_text_ground(const icon_draw_ctx_t *c, colour_t ground)
    * pattern, so draw the text over it transparently */
   if (c->icon->spec.bg == wuss_NO_BACKGROUND &&
       (fill->colour == wuss_NO_BACKGROUND ||
-       fill->pattern != screen_PATTERN_SOLID))
+       fill->tile != NULL || fill->pattern != screen_PATTERN_SOLID))
     return colour_rgba(0, 0, 0, 0);
 
   return ground;

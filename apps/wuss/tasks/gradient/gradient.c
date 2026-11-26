@@ -569,23 +569,6 @@ static result_t gradient_menu_select(gradient_task_t    *gc,
   return result_OK;
 }
 
-/* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN; only the colour rows
- * retarget the shared colourmenu. */
-static result_t gradient_pre_submenu_open(gradient_task_t    *gc,
-                                          const wuss_event_t *event)
-{
-  result_t rc;
-  int      index;
-
-  if (wuss_colourlist_pre_open(&gc->colours, gc->base.wuss, event, &rc))
-    return rc;
-
-  index = event->data.pre_submenu_open.index;
-
-  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle, index,
-                                    gc->menu_items[index].submenu);
-}
-
 /* S steps the shape and D the dither matrix forward. The arrow keys are
  * left unclaimed for scrolling, as is anything else. */
 static result_t gradient_key(gradient_task_t *gc,
@@ -641,7 +624,7 @@ static result_t gradient_handle(wuss_window_t      *window,
   }
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    return gradient_pre_submenu_open(gc, event);
+    return task_pre_submenu_open(&gc->colours, gc->base.wuss, event);
 
   case wuss_EVENT_MENU_SELECT:
     return gradient_menu_select(gc, event);

@@ -189,6 +189,30 @@ static inline int wuss__outline_px(const wuss_window_t *window)
   return wuss__outline_px_for(window->flags);
 }
 
+/* Space between a titlebar icon and the titlebar's end. Sprites butt the
+ * ends: their outline overlies the window's. */
+static inline int wuss__button_inset(const wuss_t *wuss)
+{
+  return (wuss->toolsprites != NULL) ? 0 : WUSS_BUTTON_INSET;
+}
+
+/* Space between two titlebar icons. Neighbouring sprites share one outline
+ * column. */
+static inline int wuss__button_gap(const wuss_t *wuss)
+{
+  return (wuss->toolsprites != NULL) ? WUSS_DIVIDER_PX : WUSS_BUTTON_INSET;
+}
+
+/* Non-zero if the vertical scrollbar stops short of the bottom-right corner:
+ * a resize icon owns it, or sprites fill it with a blank where the two
+ * scrollbars meet. */
+static inline int wuss__vscroll_short(const wuss_t       *wuss,
+                                      wuss_window_flags_t flags)
+{
+  return (flags & wuss_WINDOW_RESIZE) ||
+         (wuss->toolsprites != NULL && (flags & wuss_WINDOW_HSCROLL));
+}
+
 /* ponytail: falls back to wuss's own titlebar height when the window has
  * none, so titleless windows that still opt into scrollbars/resize match
  * their titled siblings instead of a hardcoded size; the hardcoded default
@@ -197,6 +221,11 @@ static inline int wuss__button_size_for(const wuss_t       *wuss,
                                         wuss_window_flags_t flags)
 {
   int size;
+
+  /* a sprite spans the titlebar less its divider, and its own outline
+   * overlies the window's */
+  if (wuss->toolsprites != NULL)
+    return wuss->titlebar_height - WUSS_DIVIDER_PX;
 
   size = wuss__titlebar_height_for(wuss, flags) - 2 * WUSS_BUTTON_INSET;
   if (size > 0)
@@ -281,6 +310,26 @@ static inline int wuss__button_size(const wuss_window_t *window)
   return 0;
 }
 
+static inline int wuss__button_inset(const wuss_t *wuss)
+{
+  NOT_USED(wuss);
+  return 0;
+}
+
+static inline int wuss__button_gap(const wuss_t *wuss)
+{
+  NOT_USED(wuss);
+  return 0;
+}
+
+static inline int wuss__vscroll_short(const wuss_t       *wuss,
+                                      wuss_window_flags_t flags)
+{
+  NOT_USED(wuss);
+  NOT_USED(flags);
+  return 0;
+}
+
 static inline void wuss__furniture_carve_for(wuss_window_flags_t flags,
                                              int                 button_size,
                                              point_t            *carve)
@@ -338,7 +387,9 @@ static inline void wuss__min_content(const wuss_window_t *window,
     icons  = ((flags & wuss_WINDOW_BACK)        != 0) +
              ((flags & wuss_WINDOW_CLOSE)       != 0) +
              ((flags & wuss_WINDOW_TOGGLE_SIZE) != 0);
-    need.w = MAX(need.w, WUSS_BUTTON_INSET + icons * (size + WUSS_BUTTON_INSET) - carve.x);
+    need.w = MAX(need.w, wuss__button_inset(window->wuss)
+                         + icons * (size + wuss__button_gap(window->wuss))
+                         - carve.x);
   }
 
   /* a scrollbar holds an arrow at each end, each behind a divider, with a
@@ -349,7 +400,7 @@ static inline void wuss__min_content(const wuss_window_t *window,
   strip = 2 * (size + WUSS_DIVIDER_PX) + WUSS_MIN_WELL;
   if (flags & wuss_WINDOW_VSCROLL)
   {
-    corner = (flags & wuss_WINDOW_RESIZE) ? size + WUSS_DIVIDER_PX : 0;
+    corner = wuss__vscroll_short(window->wuss, flags) ? size + WUSS_DIVIDER_PX : 0;
     need.h = MAX(need.h, strip - carve.y - panes.y + corner);
   }
   if (flags & wuss_WINDOW_HSCROLL)
