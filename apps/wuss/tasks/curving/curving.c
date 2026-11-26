@@ -218,6 +218,21 @@ static int curving_width_index(const curving_task_t *task)
   return i;
 }
 
+/* set every tick from the task's state, for the next open and in place on
+ * any level now open, as an ADJUST pick leaves the menu open */
+static void curving_menu_update(curving_task_t *task)
+{
+  wuss_menu_handle_t h;
+
+  h = task->base.menu_handle;
+  wuss_menu_tick_exclusive_live(h, &task->type_menu,
+                                task->npoints - CURVING_MINCONTROLPTS);
+  wuss_menu_tick_exclusive_live(h, &task->width_menu,
+                                curving_width_index(task));
+  wuss_menu_tick_item_live(h, &task->base.menu, CURVING_MENU_HULL,
+                           task->hull);
+}
+
 static const char *curving_kind_name(int npoints)
 {
   return curving_kind_names[npoints - CURVING_MINCONTROLPTS];
@@ -369,10 +384,7 @@ static result_t curving_mouse(curving_task_t     *task,
   case wuss_MOUSE_DOWN:
     if (button & wuss_BUTTON_MENU)
     {
-      wuss_menu_tick_exclusive(&task->type_menu,
-                               task->npoints - CURVING_MINCONTROLPTS);
-      wuss_menu_tick_exclusive(&task->width_menu, curving_width_index(task));
-      wuss_menu_tick_item(&task->base.menu, CURVING_MENU_HULL, task->hull);
+      curving_menu_update(task);
 
       return wuss_menu_open_at_pointer(task->base.delegate, &task->base.menu,
                                        &task->base.menu_handle);
@@ -451,6 +463,7 @@ static result_t curving_key(curving_task_t *task,
     return result_WUSS_KEY_UNCLAIMED;
   }
 
+  curving_menu_update(task);
   wuss_window_invalidate_visible(window);
 
   return result_OK;
@@ -462,8 +475,7 @@ static result_t curving_menu_select(curving_task_t     *task,
   if (wuss_menu_select_is(event, &task->base.menu, CURVING_MENU_HULL))
   {
     task->hull = !task->hull;
-    wuss_menu_tick_item_live(task->base.menu_handle, &task->base.menu,
-                             CURVING_MENU_HULL, task->hull);
+    curving_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);
     return result_OK;
   }
@@ -478,8 +490,7 @@ static result_t curving_menu_select(curving_task_t     *task,
   if (event->data.menu_select.menu == &task->type_menu)
   {
     task->npoints = CURVING_MINCONTROLPTS + event->data.menu_select.index;
-    wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->type_menu,
-                                  event->data.menu_select.index);
+    curving_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);
     return result_OK;
   }
@@ -487,8 +498,7 @@ static result_t curving_menu_select(curving_task_t     *task,
   if (event->data.menu_select.menu == &task->width_menu)
   {
     task->width = curving_widths[event->data.menu_select.index];
-    wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->width_menu,
-                                  event->data.menu_select.index);
+    curving_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);
     return result_OK;
   }
