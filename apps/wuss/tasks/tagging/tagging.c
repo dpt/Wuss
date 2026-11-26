@@ -184,7 +184,7 @@ static result_t tagging_name_solve(const wuss_t *wuss,
     task_button_width(wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
   items[TAGGING_ST_CANCEL].cross_size   = secondary_h;
   items[TAGGING_ST_OK].axis_size        =
-    task_button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
+    task_button_width(wuss, "Rename", wuss_STD_PRIMARY_BUTTON_BORDER);
   items[TAGGING_ST_OK].cross_size       = primary_h;
 
   rc = stack_smallest(items, NELEMS(items), size);
@@ -427,7 +427,7 @@ static result_t tagging_name_create(tagging_task_t *tt)
                           wuss_ICON_FLAGS_JUSTIFY_LEFT);
   wuss_icon_spec_action(&specs[TAGGING_NAME_CANCEL],
                         boxes[TAGGING_ST_CANCEL], "Cancel", 0);
-  wuss_icon_spec_action(&specs[TAGGING_NAME_OK], boxes[TAGGING_ST_OK], "OK",
+  wuss_icon_spec_action(&specs[TAGGING_NAME_OK], boxes[TAGGING_ST_OK], "Add",
                         1);
   rc = wuss_icon_create_array(wuss_dialogue_window(tt->name_dialogue), specs,
                               TAGGING_NAME__LIMIT, tt->name_icons);
@@ -456,6 +456,11 @@ static result_t tagging_name_open(tagging_task_t *tt, int renaming)
 
   rc = wuss_icon_set_text(win, tt->name_icons[TAGGING_NAME_FIELD],
                           renaming >= 0 ? tt->tags[renaming].name : "");
+  if (rc != result_OK)
+    return rc;
+
+  rc = wuss_icon_set_text(win, tt->name_icons[TAGGING_NAME_OK],
+                          renaming >= 0 ? "Rename" : "Add");
   if (rc != result_OK)
     return rc;
 

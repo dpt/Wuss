@@ -568,7 +568,7 @@ static void cp_layout(const wuss_t *wuss, cp_boxes_t *b)
 
   cancel_w = wuss__button_width(wuss, "Cancel",
                                 wuss_STD_SECONDARY_BUTTON_BORDER);
-  ok_w     = wuss__button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
+  ok_w     = wuss__button_width(wuss, "Set", wuss_STD_PRIMARY_BUTTON_BORDER);
   ok_w     = MAX(ok_w, cancel_w);
 
   width  = label_w + CP_SLIDER_W + value_w + 2 * wuss_STD_GAP;
@@ -681,7 +681,7 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
 
   wuss_icon_spec_writable(&specs[n++], b.hex, "", CP_HEX_SIZE, 0);
   wuss_icon_spec_action(&specs[n++], b.cancel, "Cancel", 0);
-  wuss_icon_spec_action(&specs[n++], b.ok, "OK", 1);
+  wuss_icon_spec_action(&specs[n++], b.ok, "Set", 1);
 
   rc = wuss_icon_create_array(cp_window(picker), specs, n, made);
   if (rc != result_OK)

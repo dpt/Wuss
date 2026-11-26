@@ -94,7 +94,7 @@ shortcuts[] =
   { "Ctrl-Left",      "Start of field"      },
   { "Ctrl-Right",     "End of field"        },
   { "Dialogues",      NULL                  },
-  { "Return",         "OK"                  },
+  { "Return",         "Default action"      },
   { "Escape",         "Cancel"              },
   { "Debug",          NULL                  },
   { "Shift-F1",       "Redraw"              },

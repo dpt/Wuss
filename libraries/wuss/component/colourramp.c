@@ -96,7 +96,7 @@ static void cr_layout(const wuss_t *wuss, cr_boxes_t *b)
 
   cancel_w = wuss__button_width(wuss, "Cancel",
                                 wuss_STD_SECONDARY_BUTTON_BORDER);
-  ok_w     = wuss__button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
+  ok_w     = wuss__button_width(wuss, "Set", wuss_STD_PRIMARY_BUTTON_BORDER);
   ok_w     = MAX(ok_w, cancel_w);
 
   /* the title, then a field fitting the widest name, then the arrow */
@@ -582,7 +582,7 @@ static result_t cr_build(wuss_colourramp_t *ramp, const char *title)
     return rc;
 
   wuss_icon_spec_action(&specs[0], b.cancel, "Cancel", 0);
-  wuss_icon_spec_action(&specs[1], b.ok, "OK", 1);
+  wuss_icon_spec_action(&specs[1], b.ok, "Set", 1);
 
   rc = wuss_icon_create_array(ramp->window, specs, 2, made);
   if (rc != result_OK)

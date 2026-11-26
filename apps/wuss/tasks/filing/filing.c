@@ -1305,8 +1305,10 @@ static result_t filing_prompt_solve(const wuss_t *wuss,
   items[FILING_ST_CANCEL].axis_size    =
     task_button_width(wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
   items[FILING_ST_CANCEL].cross_size   = secondary_h;
+  /* wide enough for the longest verb filing_prompt_fill gives it */
   items[FILING_ST_OK].axis_size        =
-    task_button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
+    MAX(task_button_width(wuss, "Create", wuss_STD_PRIMARY_BUTTON_BORDER),
+        task_button_width(wuss, "Rename", wuss_STD_PRIMARY_BUTTON_BORDER));
   items[FILING_ST_OK].cross_size       = primary_h;
 
   rc = stack_smallest(items, NELEMS(items), size);
@@ -1692,7 +1694,7 @@ static result_t filing_prompt_create(filing_task_t *task)
                           wuss_ICON_FLAGS_JUSTIFY_LEFT);
   wuss_icon_spec_action(&specs[FILING_PROMPT_CANCEL],
                         boxes[FILING_ST_CANCEL], "Cancel", 0);
-  wuss_icon_spec_action(&specs[FILING_PROMPT_OK], boxes[FILING_ST_OK], "OK",
+  wuss_icon_spec_action(&specs[FILING_PROMPT_OK], boxes[FILING_ST_OK], "",
                         1);
   rc = wuss_icon_create_array(wuss_dialogue_window(task->prompt), specs,
                               FILING_PROMPT__LIMIT, task->prompt_icons);
@@ -1734,8 +1736,10 @@ static result_t filing_prompt_fill(filing_task_t   *task,
                                    filing_window_t *fw,
                                    int              row)
 {
+  result_t               rc;
   const dirlist_entry_t *entry;
   const char            *title;
+  const char            *verb;
   char                   text[FILING_PROMPT_LEN + 1];
   wuss_window_t         *win;
 
@@ -1755,25 +1759,30 @@ static result_t filing_prompt_fill(filing_task_t   *task,
   {
   case FILING_PROMPT_NEW_DIRECTORY:
     title = "New directory";
+    verb  = "Create";
     snprintf(text, sizeof(text), "Directory");
     break;
 
   case FILING_SEL_MENU_COPY:
     title = "Copy as";
+    verb  = "Copy";
     snprintf(text, sizeof(text), "%s", task->prompt_leaf);
     break;
 
   case FILING_SEL_MENU_RENAME:
     title = "Rename as";
+    verb  = "Rename";
     snprintf(text, sizeof(text), "%s", task->prompt_leaf);
     break;
 
   case FILING_SEL_MENU_FIND:
     title = "Find";
+    verb  = "Find";
     break;
 
   default: /* FILING_SEL_MENU_SET_TYPE */
     title = "Set type";
+    verb  = "Set";
     if (entry == NULL)
       break;
     if (entry->type.ext != NULL && entry->type.ext[0] != '\0')
@@ -1785,6 +1794,10 @@ static result_t filing_prompt_fill(filing_task_t   *task,
 
   win = wuss_dialogue_window(task->prompt);
   wuss_window_set_title(win, title);
+
+  rc = wuss_icon_set_text(win, task->prompt_icons[FILING_PROMPT_OK], verb);
+  if (rc != result_OK)
+    return rc;
 
   return wuss_icon_set_text(win, task->prompt_icons[FILING_PROMPT_FIELD],
                             text);

@@ -265,7 +265,7 @@ result_t colourpicker_test(const char *resources)
   rc = cp_test_type_hex(wuss, win, hex, "ff8800");
   if (rc != result_OK)
     goto Failure;
-  rc = cp_test_click(wuss, win, "OK", wuss_BUTTON_ADJUST);
+  rc = cp_test_click(wuss, win, "Set", wuss_BUTTON_ADJUST);
   if (rc != result_OK)
     goto Failure;
   if ((win->flags & wuss_WINDOW_HIDDEN) != 0)
@@ -277,7 +277,7 @@ result_t colourpicker_test(const char *resources)
     goto Failure; /* cancel goes back to the colour OK kept */
 
   printf("test: wuss_colourpicker SELECT-OK closes\n");
-  rc = cp_test_click(wuss, win, "OK", wuss_BUTTON_SELECT);
+  rc = cp_test_click(wuss, win, "Set", wuss_BUTTON_SELECT);
   if (rc != result_OK)
     goto Failure;
   if ((win->flags & wuss_WINDOW_HIDDEN) == 0)

@@ -212,7 +212,7 @@ Direct keys:
 | zxtask                              | Arrows              | Kempston joystick                                       |
 | zxtask                              | `.`                 | Kempston fire                                           |
 | zxtask                              | Other ASCII         | Spectrum keyboard (Shift = Caps Shift)                  |
-| dialogues                           | Return / Escape     | OK / Cancel                                             |
+| dialogues                           | Return / Escape     | default action (e.g. Rename) / Cancel                   |
 
 `zxtask` is the Spectrum games, Chase H.Q. and The Great Escape.
 
