@@ -806,6 +806,7 @@ static result_t jottings_spawn(wuss_t *wuss, void *param, void **out)
 static result_t jotting_menu_select(jotting_t          *note,
                                     const wuss_event_t *event)
 {
+  result_t      rc;
   wuss_colour_t colour;
   int           ok;
   void         *instance;
@@ -830,7 +831,10 @@ static result_t jotting_menu_select(jotting_t          *note,
                          &instance);
 
   case JOTTING_MENU_EDIT:
-    return jotting_set_editing(note, !note->editing);
+    rc = jotting_set_editing(note, !note->editing);
+    wuss_menu_tick_item_live(note->menu_handle, &note->menu,
+                             JOTTING_MENU_EDIT, note->editing);
+    return rc;
 
   case JOTTING_MENU_PIN:
     return jotting_pin(note);
@@ -867,11 +871,7 @@ static result_t jotting_handle(wuss_window_t      *window,
       return result_OK;
     if (event->data.mouse.button & wuss_BUTTON_MENU)
     {
-      if (note->editing)
-        note->items[JOTTING_MENU_EDIT].flags |= wuss_MENU_ITEM_TICKED;
-      else
-        note->items[JOTTING_MENU_EDIT].flags &=
-          (wuss_menu_item_flags_t) ~wuss_MENU_ITEM_TICKED;
+      wuss_menu_tick_item(&note->menu, JOTTING_MENU_EDIT, note->editing);
       return wuss_menu_open_at_pointer(note->delegate, &note->menu,
                                        &note->menu_handle);
     }
