@@ -31,7 +31,7 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
-/* window's task: a loaded PNG or JPEG, alpha-tested against the window
+/* window's task: a loaded PNG, JPEG or GIF, alpha-tested against the window
  * background (this test screen is paletted, so fully-transparent source
  * pixels are skipped and everything else is drawn at full strength). The
  * window starts empty; a wuss_MESSAGE_DATA_LOAD sent to it, whose payload is
@@ -351,8 +351,8 @@ static result_t viewing_take(viewing_task_t *ic,
   return result_OK;
 }
 
-/* Load the PNG or JPEG at path and show it, resizing the window to fit. On failure
- * the current image stays and the error is returned. */
+/* Load the PNG, JPEG or GIF at path and show it, resizing the window to fit.
+ * On failure the current image stays and the error is returned. */
 static result_t viewing_show(viewing_task_t *ic, const char *path)
 {
   result_t rc;
@@ -378,7 +378,7 @@ static result_t viewing_show_bitmap(void       *instance,
   return result_OK;
 }
 
-/* Show the PNG or JPEG 'step' places (+1 or -1) from the current one in its
+/* Show the PNG, JPEG or GIF 'step' places (+1 or -1) from the current one in its
  * directory, in leafname order and wrapping at either end. Files that fail
  * to load are skipped. */
 static result_t viewing_page(viewing_task_t *ic, int step)
@@ -809,12 +809,12 @@ result_t viewing_app_create(wuss_t *wuss)
 {
   static const unsigned short opens[] =
   {
-    filetype_RISCOS_PNG, filetype_RISCOS_JPEG, 0
+    filetype_RISCOS_PNG, filetype_RISCOS_JPEG, filetype_RISCOS_GIF, 0
   };
   static const taskapp_desc_t desc =
   {
     .name          = "Viewing",
-    .purpose       = "View PNG and JPEG images",
+    .purpose       = "View PNG, JPEG and GIF images",
     .data_load     = (taskapp_data_load_fn_t) viewing_show,
     .data_load_bitmap = viewing_show_bitmap,
     .drop_only     = true,
