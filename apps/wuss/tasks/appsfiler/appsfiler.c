@@ -255,20 +255,31 @@ static void apps_destroy(apps_task_t *task)
   free(task);
 }
 
+/* Set the menu's label and shading from the windows, for the next open and in
+ * place on any level now open, as an ADJUST pick leaves the menu open. Close
+ * all and Hide have nothing to do with no windows. */
+static void apps_menu_update(apps_task_t *task)
+{
+  int none;
+
+  (void) apps_hidden(task);
+
+  none = !wuss_task_has_windows(task->wuss, task->delegate);
+  wuss_menu_disable_item_live(task->menu_handle, &task->menu,
+                              APPS_MENU_CLOSE_ALL, none);
+  wuss_menu_disable_item_live(task->menu_handle, &task->menu, APPS_MENU_HIDE,
+                              none);
+}
+
 static result_t apps_menu_open(apps_task_t *task)
 {
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("AppsFiler", "Launcher for demo apps");
 
-  int none;
-
-  (void) apps_hidden(task);
   wuss_proginfo_set_desc(&desc);
   task->menu_items[APPS_MENU_INFO].window = wuss_proginfo_window(task->delegate);
 
-  none = !wuss_task_has_windows(task->wuss, task->delegate);
-  wuss_menu_disable_item_live(NULL, &task->menu, APPS_MENU_CLOSE_ALL, none);
-  wuss_menu_disable_item_live(NULL, &task->menu, APPS_MENU_HIDE, none);
+  apps_menu_update(task);
 
   return wuss_iconbar_menu_open(task->delegate, &task->menu,
                                 &task->menu_handle);
@@ -344,6 +355,7 @@ static result_t apps_handle(wuss_window_t      *window,
       for (i = 0; i < (int) NELEMS(task->windows); i++)
         if (task->windows[i].window != NULL)
           (void) wuss_window_try_close(task->windows[i].window);
+      apps_menu_update(task);
       return result_OK;
     }
     if (event->data.menu_select.index != APPS_MENU_HIDE)
