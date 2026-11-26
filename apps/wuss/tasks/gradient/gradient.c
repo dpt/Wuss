@@ -514,12 +514,19 @@ static result_t gradient_mouse(const wuss_event_t *event, void *task_data)
   return result_OK;
 }
 
+/* set the menu's tick from the task's state, for the next open and in place
+ * on any level now open, as an ADJUST pick leaves the menu open */
+static void gradient_menu_update(gradient_task_t *gc)
+{
+  wuss_menu_tick_exclusive_live(gc->base.menu_handle, &gc->shape_menu,
+                                gc->shape);
+}
+
 /* switch the fill, keeping the Shape submenu's tick right if it is open */
 static void gradient_set_shape(gradient_task_t *gc, gradient_shape_t shape)
 {
   gc->shape = shape;
-  wuss_menu_tick_exclusive_live(gc->base.menu_handle, &gc->shape_menu,
-                                gc->shape);
+  gradient_menu_update(gc);
   wuss_window_invalidate_visible(gc->base.window);
 }
 
@@ -579,7 +586,8 @@ static result_t gradient_key(gradient_task_t *gc,
   {
   case 'S':
   case 's':
-    gc->shape = (gradient_shape_t) ((gc->shape + 1) % gradient_NSHAPES);
+    gradient_set_shape(gc, (gradient_shape_t) ((gc->shape + 1) %
+                                               gradient_NSHAPES));
     break;
 
   case 'D':
