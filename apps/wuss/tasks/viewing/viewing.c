@@ -163,11 +163,8 @@ static result_t viewing_init(viewing_task_t *task)
   colour_t       *colour_fields[4];
   wuss_info_row_t row;
 
-  /* No autoclose: QUIT is delivered at wuss_destroy instead. Closing the
-   * main window early leaks this block until then -- fine for a demo. The
-   * window opens with the first image, sized and placed for it */
-  wuss_task_set_autoclose(task->base.delegate, 0);
-
+  /* The window opens with the first image, sized and placed for it. Closing
+   * it closes the hidden dialogues too, so autoclose frees the instance. */
   task->bitmap.size = SIZE2D(VIEWING_EMPTYSZ, VIEWING_EMPTYSZ); /* no pixels */
   task->dithering   = screen_DITHER_BLUE_NOISE;
   task->stage       = 1;
@@ -875,6 +872,21 @@ static result_t viewing_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MESSAGE:
     return viewing_message(ic, window, event);
+
+  case wuss_EVENT_CLOSE:
+    if (window == ic->base.window)
+    {
+      /* the hidden dialogues are more windows on this autoclose task: close
+       * them too, else the instance outlives its window. Close the menu
+       * first, as it borrows them. */
+      wuss_menu_close(ic->base.menu_handle);
+      ic->base.menu_handle = NULL;
+      wuss_info_destroy(ic->info);
+      ic->info = NULL;
+      wuss_scaleview_destroy(ic->scaleview);
+      ic->scaleview = NULL;
+    }
+    return result_OK;
 
   case wuss_EVENT_CLOSE_ADJUST:
     if (window != ic->base.window)
