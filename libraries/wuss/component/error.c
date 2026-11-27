@@ -145,13 +145,17 @@ static void error_fallback(wuss_t     *wuss,
                            result_t    rc);
 
 /* take the report on show off the queue, then put up the next one, or hide.
- * The callback comes last: it may report again */
+ * The callback comes last: it may report again. Returns the first failure
+ * from a callback. */
 static result_t error_answer(wuss_error_choice_t choice)
 {
+  result_t       crc;
   error_report_t done;
 
   if (g.used == 0)
     return result_OK;
+
+  crc = result_OK;
 
   done = g.queue[0];
   array_delete_element(g.queue, sizeof(*g.queue), g.used, 0);
@@ -175,7 +179,11 @@ static result_t error_answer(wuss_error_choice_t choice)
     error_fallback(g.wuss, failed.title, failed.message, rc);
     error_report_free(&failed);
     if (failed.fn != NULL)
-      failed.fn(wuss_ERROR_CANCEL, failed.opaque);
+    {
+      rc = failed.fn(wuss_ERROR_CANCEL, failed.opaque);
+      if (crc == result_OK)
+        crc = rc;
+    }
   }
   if (g.used == 0)
   {
@@ -184,9 +192,15 @@ static result_t error_answer(wuss_error_choice_t choice)
   }
 
   if (done.fn != NULL)
-    done.fn(choice, done.opaque);
+  {
+    result_t rc;
 
-  return result_OK;
+    rc = done.fn(choice, done.opaque);
+    if (crc == result_OK)
+      crc = rc;
+  }
+
+  return crc;
 }
 
 static result_t error_action_ok(void *opaque, wuss_button_t button)

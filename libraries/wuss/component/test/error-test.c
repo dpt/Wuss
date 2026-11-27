@@ -44,7 +44,7 @@ typedef struct error_test_state
 }
 error_test_state_t;
 
-static void error_test_choice(wuss_error_choice_t choice, void *opaque)
+static result_t error_test_choice(wuss_error_choice_t choice, void *opaque)
 {
   error_test_state_t *state;
 
@@ -56,9 +56,12 @@ static void error_test_choice(wuss_error_choice_t choice, void *opaque)
   if (state->again)
   {
     state->again = 0;
-    (void) wuss_error_report(state->wuss, NULL, "Again", "Reported from a callback",
+    return wuss_error_report(state->wuss, NULL, "Again",
+                             "Reported from a callback",
                              wuss_ERROR_BUTTONS_OK, NULL, NULL);
   }
+
+  return result_OK;
 }
 
 /* the icon on the window with this label, or NULL */

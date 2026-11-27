@@ -259,7 +259,8 @@ static result_t jotting_pin(jotting_t *note)
                             strlen(note->path) + 1, 0, NULL);
 }
 
-static void jotting_delete_chosen(wuss_error_choice_t choice, void *opaque)
+static result_t jotting_delete_chosen(wuss_error_choice_t choice,
+                                      void               *opaque)
 {
   jotting_t *note;
 
@@ -268,11 +269,13 @@ static void jotting_delete_chosen(wuss_error_choice_t choice, void *opaque)
   note     = g_doomed;
   g_doomed = NULL;
   if (note == NULL || choice != wuss_ERROR_OK)
-    return;
+    return result_OK;
 
   (void) remove(note->path);
   note->dirty = false;
   wuss_window_destroy(note->window); /* its QUIT frees the note */
+
+  return result_OK;
 }
 
 /* close the note, and once confirmed delete its file if it has one; a pin

@@ -60,9 +60,11 @@ wuss_error_choice_t;
  *
  * \param[in] choice What the user chose.
  * \param[in] opaque As passed to wuss_error_report.
+ * \return \ref result_OK, or a failure, which the error window's handler
+ *         returns.
  */
-typedef void (wuss_error_choice_fn_t)(wuss_error_choice_t choice,
-                                      void               *opaque);
+typedef result_t (wuss_error_choice_fn_t)(wuss_error_choice_t choice,
+                                          void               *opaque);
 
 /* ----------------------------------------------------------------------- */
 

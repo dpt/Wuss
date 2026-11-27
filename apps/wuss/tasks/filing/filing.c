@@ -1104,7 +1104,7 @@ static void filing_selection_op(filing_task_t   *task,
 }
 
 /* error box choice: run the Delete or Stamp that waited for it */
-static void filing_confirmed(wuss_error_choice_t choice, void *opaque)
+static result_t filing_confirmed(wuss_error_choice_t choice, void *opaque)
 {
   filing_task_t   *task;
   filing_window_t *fw;
@@ -1115,6 +1115,8 @@ static void filing_confirmed(wuss_error_choice_t choice, void *opaque)
   task->confirm_window = NULL;
   if (choice == wuss_ERROR_OK && fw != NULL)
     filing_selection_op(task, fw, task->confirm_op, 0);
+
+  return result_OK;
 }
 
 /* Delete or Stamp the selection in fw, first asking if the options say to.
