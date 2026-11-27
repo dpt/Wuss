@@ -310,7 +310,7 @@ result_t colourpicker_test(const char *resources)
   rc = cp_test_type_hex(wuss, win, hex, "#000");
   if (rc != result_OK)
     goto Failure;
-  if (wuss_task_close_windows(wuss, wuss_window_get_task(win)) == result_OK)
+  if (wuss_task_close_windows(wuss_window_get_task(win)) == result_OK)
     goto Failure; /* vetoed */
   if (state.last.primary != blue.primary ||
       (win->flags & wuss_WINDOW_HIDDEN) == 0)

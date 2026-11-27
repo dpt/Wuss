@@ -343,7 +343,7 @@ result_t error_test(const char *resources)
   win = error_test_window(wuss);
   if (win == NULL)
     goto Failure;
-  if (wuss_task_close_windows(wuss, wuss_window_get_task(win)) == result_OK)
+  if (wuss_task_close_windows(wuss_window_get_task(win)) == result_OK)
     goto Failure; /* vetoed */
   if (state.calls != 9 || state.last != wuss_ERROR_CANCEL ||
       wuss_error_pending(wuss) != 0 || (win->flags & wuss_WINDOW_HIDDEN) == 0)

@@ -317,7 +317,7 @@ result_t dcs_test(const char *resources)
   rc = wuss_dcs_open(dcs);
   if (rc != result_OK)
     goto Failure;
-  if (wuss_task_close_windows(wuss, wuss_window_get_task(win)) == result_OK)
+  if (wuss_task_close_windows(wuss_window_get_task(win)) == result_OK)
     goto Failure; /* vetoed */
   if (state.calls != 10 || state.last != wuss_DCS_CANCEL ||
       (win->flags & wuss_WINDOW_HIDDEN) == 0)

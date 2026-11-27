@@ -496,12 +496,11 @@ int wuss_task_raise_children(wuss_task_t *parent);
  * remaining windows open. A task with autoclose set is destroyed when its
  * last window closes.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Task whose windows to close.
  * \return \ref result_OK if every window closed, else the result that
  *         vetoed.
  */
-result_t wuss_task_close_windows(wuss_t *wuss, wuss_task_t *task);
+result_t wuss_task_close_windows(wuss_task_t *task);
 
 /**
  * Hide or show every window of \p task and of its child tasks (see

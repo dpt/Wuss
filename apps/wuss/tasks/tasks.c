@@ -415,7 +415,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
   if (code == wuss_KEY_F1 + 8 && ctrl && !shift)
   {
     if (task != NULL)
-      (void) wuss_task_close_windows(g_tasks.wuss, task);
+      (void) wuss_task_close_windows(task);
     return 1;
   }
 

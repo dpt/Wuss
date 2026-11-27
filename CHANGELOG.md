@@ -49,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `opaque` comes last, after the out-param.
 - **Breaking:** `wuss_task_raise_children` takes only the parent task. It
   finds the window manager through the task.
+- **Breaking:** `wuss_task_close_windows` takes only the task.
 
 ## [0.27.0] - 2026-11-26
 

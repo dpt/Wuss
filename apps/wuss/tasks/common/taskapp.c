@@ -1024,7 +1024,7 @@ result_t taskapp_quit(wuss_t *wuss, wuss_task_t *task)
     if (app->task == root && !app->desc->no_quit)
       return app_quit(app);
 
-  return wuss_task_close_windows(wuss, task);
+  return wuss_task_close_windows(task);
 }
 
 void taskapp_reap(void)
@@ -1067,7 +1067,9 @@ result_t taskapp_reopen(const char *name, bool fresh)
 
 result_t taskapp_quit(wuss_t *wuss, wuss_task_t *task)
 {
-  return wuss_task_close_windows(wuss, task);
+  NOT_USED(wuss);
+
+  return wuss_task_close_windows(task);
 }
 
 void taskapp_reap(void)
