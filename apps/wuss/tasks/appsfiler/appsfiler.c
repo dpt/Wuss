@@ -346,7 +346,7 @@ static result_t apps_handle(wuss_window_t      *window,
     }
     rc = apps_open(task, -1, NULL, 0);
     if (rc == result_OK) /* focus the root's window */
-      (void) wuss_task_focus_front(task->wuss, task->delegate);
+      (void) wuss_task_focus_front(task->delegate);
     return rc;
 
   case wuss_EVENT_MENU_SELECT:

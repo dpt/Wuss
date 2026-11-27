@@ -2075,7 +2075,7 @@ result_t filing_handle(wuss_window_t      *window,
     }
     rc = filing_open_path(task, filing_root(), NULL, 0);
     if (rc == result_OK) /* focus the root's window */
-      (void) wuss_task_focus_front(task->wuss, task->delegate);
+      (void) wuss_task_focus_front(task->delegate);
     return rc;
   }
 

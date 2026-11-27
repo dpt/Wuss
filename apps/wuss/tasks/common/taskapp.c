@@ -527,7 +527,7 @@ static result_t app_spawn(app_t             *app,
   wuss_set_task_parent(app->wuss, NULL);
 
   if (rc == result_OK) /* focus the new instance; it opened in front */
-    (void) wuss_task_focus_front(app->wuss, app->task);
+    (void) wuss_task_focus_front(app->task);
   else
     logf_error("wuss: %s create failed, rc=0x%X (%s)", app->desc->name, rc,
                wuss_result_string(rc));
@@ -580,7 +580,7 @@ static result_t app_new(app_t *app)
    * menu sits above the regular windows, out of wuss_task_focus_front's
    * reach) */
   if (rc == result_OK && wuss_get_focus(app->wuss) == focus)
-    (void) wuss_task_focus_front(app->wuss, app->task);
+    (void) wuss_task_focus_front(app->task);
 
   return rc;
 }

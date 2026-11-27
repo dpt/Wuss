@@ -119,20 +119,20 @@ int wuss_task_front(wuss_task_t *task)
 
   n = raise_from(task->wuss->z_order[wuss_STACK_MIDDLE].next,
                  task_root(task));
-  (void) wuss_task_focus_front(task->wuss, task);
+  (void) wuss_task_focus_front(task);
 
   return n > 0;
 }
 
-int wuss_task_focus_front(wuss_t *wuss, wuss_task_t *task)
+int wuss_task_focus_front(wuss_task_t *task)
 {
   wuss_window_t *window;
 
-  window = front_window(wuss, task_root(task), 0);
+  window = front_window(task->wuss, task_root(task), 0);
   if (window == NULL)
     return 0;
 
-  (void) wuss_set_focus(wuss, window);
+  (void) wuss_set_focus(task->wuss, window);
 
   return 1;
 }
