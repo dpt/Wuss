@@ -100,7 +100,7 @@ static void confdlg_dismiss(confdlg_t *conf)
 }
 
 /* SELECT dismisses the menu chain; ADJUST resets the sliders instead */
-static result_t confdlg_cancel(void *opaque, wuss_button_t button)
+static result_t confdlg_cancel(wuss_button_t button, void *opaque)
 {
   confdlg_t *conf;
 
@@ -137,7 +137,7 @@ static result_t confdlg_commit(confdlg_t    *conf,
   return conf->desc->applied(conf->instance, old);
 }
 
-static result_t confdlg_apply(void *opaque, wuss_button_t button)
+static result_t confdlg_apply(wuss_button_t button, void *opaque)
 {
   confdlg_t *conf;
 
@@ -146,7 +146,7 @@ static result_t confdlg_apply(void *opaque, wuss_button_t button)
   return confdlg_commit(conf, button, *confdlg_field(conf, 0));
 }
 
-static result_t confdlg_default(void *opaque, wuss_button_t button)
+static result_t confdlg_default(wuss_button_t button, void *opaque)
 {
   result_t   rc;
   confdlg_t *conf;

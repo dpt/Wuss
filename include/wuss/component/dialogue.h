@@ -67,15 +67,15 @@ typedef result_t (wuss_dialogue_fillout_fn_t)(void *opaque);
  * Action callback: a registered icon was clicked. Called by
  * wuss_dialogue_handle_icon.
  *
- * \param[in] opaque As passed to wuss_dialogue_create.
  * \param[in] button Button(s) released, as wuss_event_t::data::icon::button.
  *                   Test with '&': RISC OS convention is SELECT dismisses,
  *                   ADJUST applies/resets without dismissing.
+ * \param[in] opaque As passed to wuss_dialogue_create.
  * \return \ref result_OK, or an appropriate result code; propagated back
  *         through wuss_dialogue_handle_icon to the task's own handler.
  */
-typedef result_t (wuss_dialogue_action_fn_t)(void          *opaque,
-                                             wuss_button_t  button);
+typedef result_t (wuss_dialogue_action_fn_t)(wuss_button_t  button,
+                                             void          *opaque);
 
 /** One entry in a dialogue's action table: an icon and the callback a click
  *  on it dispatches to. */

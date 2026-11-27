@@ -203,7 +203,7 @@ static result_t error_answer(wuss_error_choice_t choice)
   return crc;
 }
 
-static result_t error_action_ok(void *opaque, wuss_button_t button)
+static result_t error_action_ok(wuss_button_t button, void *opaque)
 {
   NOT_USED(opaque);
   NOT_USED(button);
@@ -211,7 +211,7 @@ static result_t error_action_ok(void *opaque, wuss_button_t button)
   return error_answer(wuss_ERROR_OK);
 }
 
-static result_t error_action_cancel(void *opaque, wuss_button_t button)
+static result_t error_action_cancel(wuss_button_t button, void *opaque)
 {
   NOT_USED(opaque);
   NOT_USED(button);
@@ -689,7 +689,7 @@ static const error_report_t oom_report =
   NULL
 };
 
-static result_t reserve_action_ok(void *opaque, wuss_button_t button)
+static result_t reserve_action_ok(wuss_button_t button, void *opaque)
 {
   NOT_USED(opaque);
   NOT_USED(button);

@@ -157,7 +157,7 @@ static result_t tone_fillout(void *opaque)
   return rc;
 }
 
-static result_t tone_reset(void *opaque, wuss_button_t button)
+static result_t tone_reset(wuss_button_t button, void *opaque)
 {
   toneedit_t *edit;
 

@@ -168,7 +168,7 @@ static void paintingnew_dismiss(paintingnew_t *pn)
   pn->leaf_handle = NULL;
 }
 
-static result_t paintingnew_action_cancel(void *opaque, wuss_button_t button)
+static result_t paintingnew_action_cancel(wuss_button_t button, void *opaque)
 {
   paintingnew_t *pn;
 
@@ -181,7 +181,7 @@ static result_t paintingnew_action_cancel(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t paintingnew_action_create(void *opaque, wuss_button_t button)
+static result_t paintingnew_action_create(wuss_button_t button, void *opaque)
 {
   paintingnew_t       *pn;
   paintingnew_params_t params;

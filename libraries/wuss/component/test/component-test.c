@@ -72,7 +72,7 @@ static result_t dialogue_test_fillout(void *opaque)
   return dt->fillout_rc;
 }
 
-static result_t dialogue_test_ok(void *opaque, wuss_button_t button)
+static result_t dialogue_test_ok(wuss_button_t button, void *opaque)
 {
   dialogue_test_t *dt = opaque;
 
@@ -81,7 +81,7 @@ static result_t dialogue_test_ok(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t dialogue_test_cancel(void *opaque, wuss_button_t button)
+static result_t dialogue_test_cancel(wuss_button_t button, void *opaque)
 {
   dialogue_test_t *dt = opaque;
 

@@ -43,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_gridview_draw_fn_t` returns `result_t`.
   `wuss_gridview_handle_event` passes back the first failure through its
   `out_result`, and still draws the other cells.
+- **Breaking:** `wuss_dialogue_action_fn_t` takes `(button, opaque)`, so
+  `opaque` comes last as in every other callback.
 
 ## [0.27.0] - 2026-11-26
 

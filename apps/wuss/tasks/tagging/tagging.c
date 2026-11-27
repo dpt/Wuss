@@ -281,7 +281,7 @@ static void tagging_name_dismiss(tagging_task_t *tt)
   tt->name_handle = NULL;
 }
 
-static result_t tagging_name_cancel(void *opaque, wuss_button_t button)
+static result_t tagging_name_cancel(wuss_button_t button, void *opaque)
 {
   tagging_task_t *tt;
 
@@ -294,7 +294,7 @@ static result_t tagging_name_cancel(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t tagging_name_ok(void *opaque, wuss_button_t button)
+static result_t tagging_name_ok(wuss_button_t button, void *opaque)
 {
   tagging_task_t *tt;
   const char     *text;

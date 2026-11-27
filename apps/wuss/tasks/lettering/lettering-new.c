@@ -230,8 +230,8 @@ static void letteringnew_dismiss(letteringnew_t *ln)
   ln->leaf_handle = NULL;
 }
 
-static result_t letteringnew_action_cancel(void         *opaque,
-                                           wuss_button_t button)
+static result_t letteringnew_action_cancel(wuss_button_t button,
+                                           void         *opaque)
 {
   letteringnew_t *ln;
 
@@ -244,8 +244,8 @@ static result_t letteringnew_action_cancel(void         *opaque,
   return result_OK;
 }
 
-static result_t letteringnew_action_create(void         *opaque,
-                                           wuss_button_t button)
+static result_t letteringnew_action_create(wuss_button_t button,
+                                           void         *opaque)
 {
   letteringnew_t       *ln;
   letteringnew_params_t params;

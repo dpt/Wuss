@@ -214,7 +214,7 @@ static result_t sv_act(wuss_scaleview_t       *sv,
 
 /* ADJUST puts the view's scale back in the field and leaves the dialogue
  * open, as in RISC OS */
-static result_t sv_action_cancel(void *opaque, wuss_button_t button)
+static result_t sv_action_cancel(wuss_button_t button, void *opaque)
 {
   wuss_scaleview_t *sv;
 
@@ -228,7 +228,7 @@ static result_t sv_action_cancel(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t sv_action_scale(void *opaque, wuss_button_t button)
+static result_t sv_action_scale(wuss_button_t button, void *opaque)
 {
   wuss_scaleview_t *sv;
 
@@ -237,12 +237,12 @@ static result_t sv_action_scale(void *opaque, wuss_button_t button)
   return sv_act(sv, button, wuss_SCALEVIEW_SCALE, sv_get_percent(sv));
 }
 
-static result_t sv_action_fit_screen(void *opaque, wuss_button_t button)
+static result_t sv_action_fit_screen(wuss_button_t button, void *opaque)
 {
   return sv_act(opaque, button, wuss_SCALEVIEW_FIT_SCREEN, 0);
 }
 
-static result_t sv_action_fit_window(void *opaque, wuss_button_t button)
+static result_t sv_action_fit_window(wuss_button_t button, void *opaque)
 {
   return sv_act(opaque, button, wuss_SCALEVIEW_FIT_WINDOW, 0);
 }

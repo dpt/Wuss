@@ -193,10 +193,10 @@ fireworks_intensities[] =
 
 static result_t fireworks_strength_dialogue_create(fireworks_task_t *task);
 static result_t fireworks_strength_fillout(void *opaque);
-static result_t fireworks_strength_cancel(void         *opaque,
-                                          wuss_button_t button);
-static result_t fireworks_strength_apply_action(void         *opaque,
-                                                wuss_button_t button);
+static result_t fireworks_strength_cancel(wuss_button_t button,
+                                          void         *opaque);
+static result_t fireworks_strength_apply_action(wuss_button_t button,
+                                                void         *opaque);
 
 /* styles, in the order fireworks_init_styles sets them up */
 enum
@@ -731,7 +731,7 @@ static void fireworks_strength_apply(fireworks_task_t *task)
 /* Dialogue action callback for Cancel, split by button per the RISC OS
  * "ADJUST doesn't dismiss" convention: SELECT dismisses the menu chain;
  * ADJUST resets the dialogue to the default strength instead. */
-static result_t fireworks_strength_cancel(void *opaque, wuss_button_t button)
+static result_t fireworks_strength_cancel(wuss_button_t button, void *opaque)
 {
   fireworks_task_t *task;
 
@@ -750,8 +750,8 @@ static result_t fireworks_strength_cancel(void *opaque, wuss_button_t button)
 
 /* Dialogue action callback for Apply: SELECT applies and dismisses; ADJUST
  * applies but leaves the dialogue open. */
-static result_t fireworks_strength_apply_action(void         *opaque,
-                                                wuss_button_t button)
+static result_t fireworks_strength_apply_action(wuss_button_t button,
+                                                void         *opaque)
 {
   fireworks_task_t *task;
 

@@ -1332,7 +1332,7 @@ static void filing_prompt_dismiss(filing_task_t *task)
   task->menu_handle = NULL;
 }
 
-static result_t filing_prompt_cancel(void *opaque, wuss_button_t button)
+static result_t filing_prompt_cancel(wuss_button_t button, void *opaque)
 {
   filing_task_t *task;
 
@@ -1541,7 +1541,7 @@ static void filing_prompt_run(filing_task_t *task, const char *text)
   filing_rescan_parent(task, dst); /* a destination elsewhere */
 }
 
-static result_t filing_prompt_ok(void *opaque, wuss_button_t button)
+static result_t filing_prompt_ok(wuss_button_t button, void *opaque)
 {
   filing_task_t *task;
   const char    *field;

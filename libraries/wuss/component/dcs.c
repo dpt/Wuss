@@ -97,21 +97,21 @@ static result_t dcs_choose(wuss_dcs_t *dcs, wuss_dcs_choice_t choice)
   return dcs->fn(choice, dcs->opaque);
 }
 
-static result_t dcs_action_discard(void *opaque, wuss_button_t button)
+static result_t dcs_action_discard(wuss_button_t button, void *opaque)
 {
   NOT_USED(button);
 
   return dcs_choose(opaque, wuss_DCS_DISCARD);
 }
 
-static result_t dcs_action_cancel(void *opaque, wuss_button_t button)
+static result_t dcs_action_cancel(wuss_button_t button, void *opaque)
 {
   NOT_USED(button);
 
   return dcs_choose(opaque, wuss_DCS_CANCEL);
 }
 
-static result_t dcs_action_save(void *opaque, wuss_button_t button)
+static result_t dcs_action_save(wuss_button_t button, void *opaque)
 {
   NOT_USED(button);
 

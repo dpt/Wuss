@@ -120,7 +120,7 @@ static result_t saveas_call_save(wuss_saveas_t *sa, const char *path)
   return rc;
 }
 
-static result_t saveas_action_cancel(void *opaque, wuss_button_t button)
+static result_t saveas_action_cancel(wuss_button_t button, void *opaque)
 {
   wuss_saveas_t *sa;
 
@@ -134,7 +134,7 @@ static result_t saveas_action_cancel(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t saveas_action_save(void *opaque, wuss_button_t button)
+static result_t saveas_action_save(wuss_button_t button, void *opaque)
 {
   result_t       rc;
   wuss_saveas_t *sa;

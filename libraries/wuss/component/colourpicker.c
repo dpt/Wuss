@@ -339,7 +339,7 @@ static result_t cp_changed(wuss_colourpicker_t *picker, int from_hex)
 
 /* ----------------------------------------------------------------------- */
 
-static result_t cp_action_ok(void *opaque, wuss_button_t button)
+static result_t cp_action_ok(wuss_button_t button, void *opaque)
 {
   wuss_colourpicker_t *picker;
 
@@ -355,7 +355,7 @@ static result_t cp_action_ok(void *opaque, wuss_button_t button)
   return wuss_dialogue_hide(picker->dialogue);
 }
 
-static result_t cp_action_cancel(void *opaque, wuss_button_t button)
+static result_t cp_action_cancel(wuss_button_t button, void *opaque)
 {
   result_t             rc, crc;
   wuss_colourpicker_t *picker;

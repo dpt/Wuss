@@ -183,8 +183,8 @@ int wuss_dialogue_handle_icon(wuss_dialogue_t    *dialogue,
   {
     if (dialogue->actions[i].icon == event->data.icon.icon)
     {
-      *out_result = dialogue->actions[i].fn(dialogue->opaque,
-                                            event->data.icon.button);
+      *out_result = dialogue->actions[i].fn(event->data.icon.button,
+                                            dialogue->opaque);
       return 1;
     }
   }
@@ -212,8 +212,8 @@ int wuss_dialogue_handle_key(wuss_dialogue_t    *dialogue,
         ? (dialogue->actions[i].icon->spec.flags & wuss_ICON_FLAGS_DEFAULT) != 0
         : dialogue->actions[i].icon == dialogue->cancel)
     {
-      *out_result = dialogue->actions[i].fn(dialogue->opaque,
-                                            wuss_BUTTON_SELECT);
+      *out_result = dialogue->actions[i].fn(wuss_BUTTON_SELECT,
+                                            dialogue->opaque);
       return 1;
     }
   }
@@ -230,7 +230,7 @@ result_t wuss_dialogue_handle_pre_close(wuss_dialogue_t *dialogue)
       break;
 
   if (i < dialogue->nactions)
-    (void) dialogue->actions[i].fn(dialogue->opaque, wuss_BUTTON_SELECT);
+    (void) dialogue->actions[i].fn(wuss_BUTTON_SELECT, dialogue->opaque);
   else
     (void) wuss_dialogue_hide(dialogue);
 

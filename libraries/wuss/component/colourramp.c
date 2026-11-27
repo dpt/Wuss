@@ -434,7 +434,7 @@ static void cr_redraw(const wuss_colourramp_t *ramp,
 
 /* ----------------------------------------------------------------------- */
 
-static result_t cr_action_ok(void *opaque, wuss_button_t button)
+static result_t cr_action_ok(wuss_button_t button, void *opaque)
 {
   wuss_colourramp_t *ramp;
 
@@ -453,7 +453,7 @@ static result_t cr_action_ok(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t cr_action_cancel(void *opaque, wuss_button_t button)
+static result_t cr_action_cancel(wuss_button_t button, void *opaque)
 {
   wuss_colourramp_t *ramp;
 
