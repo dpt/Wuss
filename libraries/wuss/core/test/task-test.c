@@ -560,7 +560,7 @@ result_t wuss_task_test(const char *resources)
     if (wuss_task_cycle_apps(wuss, 1))
       goto Failure; /* a lone visible app */
 
-    rc = wuss_task_hide_app(wuss, app_a);
+    rc = wuss_task_hide_app(app_a);
     if (rc != result_OK) goto Failure;
     if (!(a1->flags & wuss_WINDOW_HIDDEN) || wuss_get_focus(wuss) != NULL)
       goto Failure;

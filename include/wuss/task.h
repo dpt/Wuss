@@ -619,11 +619,10 @@ int wuss_task_cycle_apps(wuss_t *wuss, int step);
  * Hide the app that \p task belongs to, as wuss_task_set_hidden does for its
  * root task, then focus the frontmost visible window.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app.
  * \return As wuss_task_set_hidden.
  */
-result_t wuss_task_hide_app(wuss_t *wuss, wuss_task_t *task);
+result_t wuss_task_hide_app(wuss_task_t *task);
 
 /**
  * Hide every app that has a window on screen except the one \p task belongs

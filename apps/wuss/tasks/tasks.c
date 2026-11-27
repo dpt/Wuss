@@ -408,7 +408,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
       (void) wuss_task_show_all(g_tasks.wuss);
     else if (task != NULL)
       (void) (shift ? wuss_task_hide_others(g_tasks.wuss, task)
-                    : wuss_task_hide_app(g_tasks.wuss, task));
+                    : wuss_task_hide_app(task));
     return 1;
   }
 
@@ -457,7 +457,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
   {
     if (task != NULL)
       (void) (shift ? wuss_task_hide_others(g_tasks.wuss, task)
-                    : wuss_task_hide_app(g_tasks.wuss, task));
+                    : wuss_task_hide_app(task));
     return 1;
   }
 

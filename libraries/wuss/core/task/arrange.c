@@ -221,12 +221,12 @@ int wuss_task_cycle_apps(wuss_t *wuss, int step)
   return wuss_task_front(window->task);
 }
 
-result_t wuss_task_hide_app(wuss_t *wuss, wuss_task_t *task)
+result_t wuss_task_hide_app(wuss_task_t *task)
 {
   result_t rc;
 
   rc = wuss_task_set_hidden(task_root(task), 1);
-  focus_if_none(wuss);
+  focus_if_none(task->wuss);
 
   return rc;
 }
