@@ -21,6 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   as `wuss_colourset_handle_event` does. A failed save is no longer
   swallowed: it keeps the dialogue open and is reported with
   `wuss_error_report`.
+- **Breaking:** `wuss_gridview_activate_fn_t` returns `result_t`, and
+  `wuss_gridview_handle_event` takes a `result_t *out_result` that receives
+  it.
 
 ## [0.27.0] - 2026-11-26
 

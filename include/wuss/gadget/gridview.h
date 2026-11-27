@@ -125,11 +125,13 @@ typedef void (wuss_gridview_item_fn_t)(int                    index,
  * \param[in] button   The double-click's buttons: wuss_BUTTON_SELECT or
  *                     wuss_BUTTON_ADJUST, with wuss_BUTTON_DOUBLE.
  * \param[in] opaque   As passed to \ref wuss_gridview_create.
+ * \return \ref result_OK, or a failure, which \ref
+ *         wuss_gridview_handle_event passes back to the task.
  */
-typedef void (wuss_gridview_activate_fn_t)(wuss_gridview_t *gridview,
-                                           int              index,
-                                           wuss_button_t    button,
-                                           void            *opaque);
+typedef result_t (wuss_gridview_activate_fn_t)(wuss_gridview_t *gridview,
+                                               int              index,
+                                               wuss_button_t    button,
+                                               void            *opaque);
 
 /**
  * Optional cell draw callback: draws item \p index in place of the default
@@ -286,8 +288,10 @@ void wuss_gridview_destroy(wuss_gridview_t *doomed);
  * updates its document extent -- offer it whenever the window's width may
  * have changed, not only on the first open.
  *
- * \param[in] gridview Handle.
- * \param[in] event    The event, of any kind.
+ * \param[in]  gridview   Handle.
+ * \param[in]  event      The event, of any kind.
+ * \param[out] out_result Receives \ref result_OK, or the activate callback's
+ *                        failure.
  * \return 1 if the event was the gadget's and was consumed, else 0. A REDRAW
  *         is consumed only when it targets this gadget's window; a MOUSE
  *         DOWN outside every cell is consumed too, since it starts a rubber
@@ -296,7 +300,8 @@ void wuss_gridview_destroy(wuss_gridview_t *doomed);
  *         the grid's edge, or a Return that activated an item.
  */
 int wuss_gridview_handle_event(wuss_gridview_t    *gridview,
-                               const wuss_event_t *event);
+                               const wuss_event_t *event,
+                               result_t           *out_result);
 
 /**
  * Fetch item \p index's selected state.

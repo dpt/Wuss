@@ -445,11 +445,12 @@ static void filing_open_bounced(filing_task_t        *task,
                            wuss_ERROR_BUTTONS_OK, NULL, NULL);
 }
 
-static void filing_activate(wuss_gridview_t *gridview,
-                            int              index,
-                            wuss_button_t    button,
-                            void            *opaque)
+static result_t filing_activate(wuss_gridview_t *gridview,
+                                int              index,
+                                wuss_button_t    button,
+                                void            *opaque)
 {
+  result_t               rc;
   filing_window_t       *fw;
   const dirlist_entry_t *entry;
   char                   child[DPTLIB_MAXPATH];
@@ -459,24 +460,27 @@ static void filing_activate(wuss_gridview_t *gridview,
   fw    = opaque;
   entry = dirlist_get(fw->listing, index);
   if (entry == NULL)
-    return;
+    return result_OK;
 
   if (filing_join(child, sizeof(child), fw->path, entry->leaf) >=
       (int) sizeof(child))
-    return;
+    return result_OK;
 
   /* as RISC OS: a double ADJUST opens the child in this viewer's place and
    * closes this one. That frees fw's slot and destroys gridview; neither is
    * used after. A file is opened by whichever app claims its DataOpen, which
    * is queued, so closing this viewer straight after does not affect it. */
+  rc = result_OK;
   if (entry->is_dir)
-    (void) filing_open_path(fw->owner, child, fw->window,
-                           button & wuss_BUTTON_ADJUST);
+    rc = filing_open_path(fw->owner, child, fw->window,
+                          button & wuss_BUTTON_ADJUST);
   else
     filing_send_open(fw->owner, child, entry->type, NULL);
 
-  if (button & wuss_BUTTON_ADJUST)
+  if (rc == result_OK && (button & wuss_BUTTON_ADJUST))
     (void) wuss_window_try_close(fw->window);
+
+  return rc;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -2033,14 +2037,15 @@ result_t filing_handle(wuss_window_t      *window,
   {
     filing_window_t *fw;
 
+    rc = result_OK;
     fw = filing_find_by_window(task, window);
     if (fw != NULL)
-      (void) wuss_gridview_handle_event(fw->gridview, event);
-    if (event->kind == wuss_EVENT_MOUSE &&
+      (void) wuss_gridview_handle_event(fw->gridview, event, &rc);
+    if (rc == result_OK && event->kind == wuss_EVENT_MOUSE &&
         (event->data.mouse.action == wuss_MOUSE_DOWN) &&
         (event->data.mouse.button & wuss_BUTTON_MENU))
       return filing_menu_open(task, window);
-    return result_OK;
+    return rc;
   }
 
   case wuss_EVENT_ICON:
@@ -2232,11 +2237,13 @@ result_t filing_handle(wuss_window_t      *window,
   {
     int i;
 
+    /* MENU_CLOSED calls no activate, so nothing to fail */
     task->menu_handle = NULL;
     for (i = 0; i < task->nwindows; i++)
     {
       if (task->windows[i].gridview != NULL)
-        (void) wuss_gridview_handle_event(task->windows[i].gridview, event);
+        (void) wuss_gridview_handle_event(task->windows[i].gridview, event,
+                                          &rc);
     }
 
     return result_OK;
@@ -2299,11 +2306,13 @@ result_t filing_handle(wuss_window_t      *window,
   {
     int i;
 
-    /* a rubber band scrolls its window while held outside it */
+    /* a rubber band scrolls its window while held outside it; IDLE calls no
+     * activate, so nothing to fail */
     for (i = 0; i < task->nwindows; i++)
     {
       if (task->windows[i].gridview != NULL)
-        (void) wuss_gridview_handle_event(task->windows[i].gridview, event);
+        (void) wuss_gridview_handle_event(task->windows[i].gridview, event,
+                                          &rc);
     }
 
     return result_OK;
@@ -2319,10 +2328,10 @@ result_t filing_handle(wuss_window_t      *window,
     filing_window_t *fw;
 
     fw = filing_find_by_window(task, window);
-    if (fw != NULL && wuss_gridview_handle_event(fw->gridview, event))
+    if (fw != NULL && wuss_gridview_handle_event(fw->gridview, event, &rc))
     {
       filing_menu_update(task); /* an arrow or Return moves the selection */
-      return result_OK;
+      return rc;
     }
 
     task->menu_window = window;

@@ -101,10 +101,10 @@ static void apps_item(int index, void *opaque, wuss_gridview_item_t *out)
 
 /* ----------------------------------------------------------------------- */
 
-static void apps_activate(wuss_gridview_t *gridview,
-                          int              index,
-                          wuss_button_t    button,
-                          void            *opaque);
+static result_t apps_activate(wuss_gridview_t *gridview,
+                              int              index,
+                              wuss_button_t    button,
+                              void            *opaque);
 
 /* Opens the window for category (-1: the root), or brings it to the front
  * if open. A new window cascades from parent, or with over set takes
@@ -188,10 +188,10 @@ static result_t apps_open(apps_task_t         *task,
   return result_OK;
 }
 
-static void apps_activate(wuss_gridview_t *gridview,
-                          int              index,
-                          wuss_button_t    button,
-                          void            *opaque)
+static result_t apps_activate(wuss_gridview_t *gridview,
+                              int              index,
+                              wuss_button_t    button,
+                              void            *opaque)
 {
   result_t       rc;
   apps_window_t *aw;
@@ -219,16 +219,18 @@ static void apps_activate(wuss_gridview_t *gridview,
      * That destroys gridview; neither it nor aw's window is used after. */
     if (rc == result_OK && (button & wuss_BUTTON_ADJUST))
       (void) wuss_window_try_close(aw->window);
-    return;
+    return rc;
   }
 
   /* as the filer: a double ADJUST opens the category in the root's place and
    * closes the root. That destroys gridview; neither it nor aw's window is
    * used after. */
-  (void) apps_open(aw->owner, index, aw->window, button & wuss_BUTTON_ADJUST);
+  rc = apps_open(aw->owner, index, aw->window, button & wuss_BUTTON_ADJUST);
 
-  if (button & wuss_BUTTON_ADJUST)
+  if (rc == result_OK && (button & wuss_BUTTON_ADJUST))
     (void) wuss_window_try_close(aw->window);
+
+  return rc;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -302,20 +304,23 @@ static result_t apps_handle(wuss_window_t      *window,
   case wuss_EVENT_OPEN:
   case wuss_EVENT_PALETTE:
   case wuss_EVENT_RELAYOUT:
+    rc = result_OK;
     aw = apps_find(task, window);
     if (aw != NULL)
-      (void) wuss_gridview_handle_event(aw->gridview, event);
-    return result_OK;
+      (void) wuss_gridview_handle_event(aw->gridview, event, &rc);
+    return rc;
 
   case wuss_EVENT_IDLE:
   {
     int i;
 
-    /* a rubber band scrolls its window while held outside it */
+    /* a rubber band scrolls its window while held outside it; IDLE calls no
+     * activate, so nothing to fail */
     for (i = 0; i < (int) NELEMS(task->windows); i++)
     {
       if (task->windows[i].window != NULL)
-        (void) wuss_gridview_handle_event(task->windows[i].gridview, event);
+        (void) wuss_gridview_handle_event(task->windows[i].gridview, event,
+                                          &rc);
     }
 
     return result_OK;
@@ -421,8 +426,8 @@ static result_t apps_handle(wuss_window_t      *window,
 
   case wuss_EVENT_KEY:
     aw = apps_find(task, window);
-    if (aw != NULL && wuss_gridview_handle_event(aw->gridview, event))
-      return result_OK;
+    if (aw != NULL && wuss_gridview_handle_event(aw->gridview, event, &rc))
+      return rc;
     return result_WUSS_KEY_UNCLAIMED;
 
   default:

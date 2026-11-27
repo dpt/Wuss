@@ -1903,6 +1903,8 @@ static result_t configuring_handle(wuss_window_t      *window,
 
   if (window != NULL && window == cc->base.window)
   {
+    result_t rc;
+
     if (event->kind == wuss_EVENT_CLOSE)
     {
       wuss_gridview_destroy(cc->gridview);
@@ -1910,7 +1912,8 @@ static result_t configuring_handle(wuss_window_t      *window,
       return result_OK;
     }
 
-    (void) wuss_gridview_handle_event(cc->gridview, event);
+    /* no activate callback, so nothing to fail */
+    (void) wuss_gridview_handle_event(cc->gridview, event, &rc);
 
     /* as RISC OS Configure: one click opens a section */
     if (event->kind == wuss_EVENT_MOUSE &&

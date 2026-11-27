@@ -949,15 +949,15 @@ static void lettering_draw_grid(const lettering_t  *lt,
 static result_t lettering_editor_open(lettering_t *lt, int gid);
 
 /* wuss_gridview_activate_fn_t: a double-click opens the glyph's editor */
-static void lettering_activate(wuss_gridview_t *gv,
-                               int              index,
-                               wuss_button_t    button,
-                               void            *opaque)
+static result_t lettering_activate(wuss_gridview_t *gv,
+                                   int              index,
+                                   wuss_button_t    button,
+                                   void            *opaque)
 {
   NOT_USED(gv);
   NOT_USED(button);
 
-  (void) lettering_editor_open(opaque, index);
+  return lettering_editor_open(opaque, index);
 }
 
 /* wuss_gridview_drag_fn_t: any glyph can be dragged, as the cell's ants */
@@ -2162,9 +2162,11 @@ static result_t lettering_mouse(lettering_t        *lt,
                                 wuss_window_t      *window,
                                 const wuss_event_t *event)
 {
-  int down;
-  int e;
+  result_t rc;
+  int      down;
+  int      e;
 
+  rc   = result_OK;
   down = event->data.mouse.action == wuss_MOUSE_DOWN;
 
   if (window != NULL && window == lt->preview)
@@ -2183,8 +2185,9 @@ static result_t lettering_mouse(lettering_t        *lt,
 
   if (down && (event->data.mouse.button & wuss_BUTTON_MENU))
   {
+    /* a MENU click calls no activate, so nothing to fail */
     if (window == lt->base.window)
-      (void) wuss_gridview_handle_event(lt->gv, event);
+      (void) wuss_gridview_handle_event(lt->gv, event, &rc);
     lt->target = e;
     lettering_menu_update(lt);
     return lettering_open_menu(lt, e >= 0 ? &lt->glyph_menu : &lt->base.menu);
@@ -2194,9 +2197,9 @@ static result_t lettering_mouse(lettering_t        *lt,
     return lettering_editor_mouse(lt, e, event);
 
   if (window == lt->base.window)
-    (void) wuss_gridview_handle_event(lt->gv, event);
+    (void) wuss_gridview_handle_event(lt->gv, event, &rc);
 
-  return result_OK;
+  return rc;
 }
 
 static result_t lettering_key(lettering_t        *lt,
@@ -2228,8 +2231,8 @@ static result_t lettering_key(lettering_t        *lt,
     return lettering_editor_key(lt, e, event);
 
   if (window == lt->base.window &&
-      wuss_gridview_handle_event(lt->gv, event))
-    return result_OK;
+      wuss_gridview_handle_event(lt->gv, event, &rc))
+    return rc;
 
   return result_WUSS_KEY_UNCLAIMED;
 }
@@ -2269,7 +2272,8 @@ static result_t lettering_handle(wuss_window_t      *window,
   case wuss_EVENT_RELAYOUT:
     if (window == lt->base.window)
     {
-      (void) wuss_gridview_handle_event(lt->gv, event);
+      (void) wuss_gridview_handle_event(lt->gv, event, &rc);
+      return rc;
     }
     else if (window != NULL && window == lt->preview && lt->field != NULL)
     {
@@ -2321,8 +2325,8 @@ static result_t lettering_handle(wuss_window_t      *window,
     return rc;
 
   case wuss_EVENT_MENU_CLOSED:
-    (void) wuss_gridview_handle_event(lt->gv, event);
-    return result_OK;
+    (void) wuss_gridview_handle_event(lt->gv, event, &rc);
+    return rc;
 
   case wuss_EVENT_DRAG_END:
     lettering_drop(lt, event);
@@ -2331,9 +2335,9 @@ static result_t lettering_handle(wuss_window_t      *window,
   case wuss_EVENT_REDRAW:
     if (window == lt->base.window)
     {
-      (void) wuss_gridview_handle_event(lt->gv, event);
+      (void) wuss_gridview_handle_event(lt->gv, event, &rc);
       lettering_draw_grid(lt, event);
-      return result_OK;
+      return rc;
     }
     if (window != NULL && window == lt->preview)
     {

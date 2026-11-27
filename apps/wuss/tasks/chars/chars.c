@@ -254,7 +254,10 @@ static void chars_sync(chars_task_t *task)
 /* offer a window event to the gridview and follow any change of columns */
 static void chars_relayout(chars_task_t *task, const wuss_event_t *event)
 {
-  (void) wuss_gridview_handle_event(task->gv, event);
+  result_t rc;
+
+  /* no activate callback, so nothing to fail */
+  (void) wuss_gridview_handle_event(task->gv, event, &rc);
   if (wuss_gridview_get_columns(task->gv) != task->cols)
     chars_sync(task);
 }
@@ -906,7 +909,10 @@ static result_t chars_handle(wuss_window_t      *window,
   case wuss_EVENT_REDRAW:
     if (window == cc->base.window)
     {
-      (void) wuss_gridview_handle_event(cc->gv, event);
+      result_t rc;
+
+      /* a REDRAW calls no activate, so nothing to fail */
+      (void) wuss_gridview_handle_event(cc->gv, event, &rc);
       chars_draw_grid(cc, event);
     }
     else if (window != NULL && window == cc->zoom)

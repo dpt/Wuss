@@ -64,6 +64,7 @@ static result_t pooling_handle(wuss_window_t      *window,
                                const wuss_event_t *event,
                                void               *task_data)
 {
+  result_t        rc;
   pooling_task_t *pt;
 
   NOT_USED(window);
@@ -77,9 +78,10 @@ static result_t pooling_handle(wuss_window_t      *window,
     return result_OK;
 
   default:
+    rc = result_OK;
     if (pt->gv != NULL)
-      (void) wuss_gridview_handle_event(pt->gv, event);
-    return result_OK;
+      (void) wuss_gridview_handle_event(pt->gv, event, &rc);
+    return rc;
   }
 }
 

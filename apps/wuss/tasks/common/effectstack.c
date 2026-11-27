@@ -891,20 +891,20 @@ int effectstack_event(effectstack_t      *stack,
   case wuss_EVENT_RELAYOUT:
     if (!in_list)
       return 0;
-    (void) wuss_gridview_handle_event(stack->list, event);
+    (void) wuss_gridview_handle_event(stack->list, event, rc);
     if (event->kind == wuss_EVENT_OPEN) /* a resize widens the pane */
       effectstack_pane_layout(stack);
     return 1;
 
   case wuss_EVENT_IDLE: /* window is NULL: forward, but leave it unclaimed */
     if (stack->list != NULL)
-      (void) wuss_gridview_handle_event(stack->list, event);
+      (void) wuss_gridview_handle_event(stack->list, event, rc);
     return 0;
 
   case wuss_EVENT_MOUSE:
     if (!in_list)
       return 0;
-    (void) wuss_gridview_handle_event(stack->list, event);
+    (void) wuss_gridview_handle_event(stack->list, event, rc);
     effectstack_pane_update(stack); /* for the selection */
     return !(event->data.mouse.action == wuss_MOUSE_DOWN &&
              (event->data.mouse.button & wuss_BUTTON_MENU));
@@ -935,7 +935,7 @@ int effectstack_event(effectstack_t      *stack,
   case wuss_EVENT_MENU_CLOSED:
     if (stack->list != NULL)
     {
-      (void) wuss_gridview_handle_event(stack->list, event);
+      (void) wuss_gridview_handle_event(stack->list, event, rc);
       effectstack_pane_update(stack);
     }
     return 0;

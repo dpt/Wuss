@@ -666,7 +666,7 @@ static void gridview_scroll_to(wuss_gridview_t *gv, int index)
 
 /* Return: activate the cursor item if selected, else the first selected one,
  * deselecting it first as a double-click does. Returns 1 if consumed. */
-static int gridview_return(wuss_gridview_t *gv)
+static int gridview_return(wuss_gridview_t *gv, result_t *out_result)
 {
   int index;
 
@@ -684,15 +684,16 @@ static int gridview_return(wuss_gridview_t *gv)
   bitvec_clear(gv->selected, (bitvec_index_t) index);
   gridview_invalidate_cell(gv, index);
 
-  gv->activate(gv, index, wuss_BUTTON_SELECT | wuss_BUTTON_DOUBLE,
-               gv->opaque);
+  *out_result = gv->activate(gv, index,
+                             wuss_BUTTON_SELECT | wuss_BUTTON_DOUBLE,
+                             gv->opaque);
   return 1;
 }
 
 /* An arrow key: select only the item beside the cursor, or the first selected
  * item (or item 0) if there is no cursor yet. Return activates. Returns 1 if
  * consumed. */
-static int gridview_key(wuss_gridview_t *gv, int code)
+static int gridview_key(wuss_gridview_t *gv, int code, result_t *out_result)
 {
   int index;
 
@@ -700,7 +701,7 @@ static int gridview_key(wuss_gridview_t *gv, int code)
     return 0;
 
   if (code == wuss_KEY_RETURN)
-    return gridview_return(gv);
+    return gridview_return(gv, out_result);
 
   if (code != wuss_KEY_LEFT && code != wuss_KEY_RIGHT &&
       code != wuss_KEY_UP && code != wuss_KEY_DOWN)
@@ -933,9 +934,12 @@ static void gridview_menu_undo(wuss_gridview_t *gv)
 /* ----------------------------------------------------------------------- */
 
 int wuss_gridview_handle_event(wuss_gridview_t    *gv,
-                               const wuss_event_t *event)
+                               const wuss_event_t *event,
+                               result_t           *out_result)
 {
   int index, i, first, last;
+
+  *out_result = result_OK;
 
   if (gv->menu_closed && event->kind != wuss_EVENT_MENU_CLOSED)
     gridview_menu_undo(gv);
@@ -1086,7 +1090,8 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
         gridview_invalidate_cell(gv, index);
       }
 
-      gv->activate(gv, index, event->data.mouse.button, gv->opaque);
+      *out_result = gv->activate(gv, index, event->data.mouse.button,
+                                 gv->opaque);
     }
 
     return 1;
@@ -1109,7 +1114,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
   case wuss_EVENT_KEY:
     if (event->data.key.modifiers & (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT))
       return 0; /* leave chords to shortcuts */
-    return gridview_key(gv, event->data.key.code);
+    return gridview_key(gv, event->data.key.code, out_result);
 
   default:
     return 0;

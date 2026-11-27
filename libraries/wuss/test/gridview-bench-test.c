@@ -171,7 +171,7 @@ result_t gridview_bench_test(const char *resources)
   reps    = 100;
   t       = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("OPEN (reflow)", reps, t);
 
   /* ----- redraw: only the visible rows should be touched ----- */
@@ -186,21 +186,21 @@ result_t gridview_bench_test(const char *resources)
   ev.data.redraw.scroll = POINT(0, 0);
   t                     = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("redraw, top of document", reps, t);
 
   ev.data.redraw.scroll = POINT(0, wuss_gridview_cell_box(gv,
                                                           BENCH_COUNT / 2).y0);
   t = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("redraw, middle of document", reps, t);
 
   ev.data.redraw.scroll = POINT(0, wuss_gridview_cell_box(gv,
                                                           BENCH_COUNT - 1).y0);
   t = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("redraw, end of document", reps, t);
 
   /* ----- selection ----- */
@@ -218,7 +218,7 @@ result_t gridview_bench_test(const char *resources)
 
     cell                = wuss_gridview_cell_box(gv, i * (BENCH_COUNT / reps));
     ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("SELECT click (one selected)", reps, t);
 
@@ -233,7 +233,7 @@ result_t gridview_bench_test(const char *resources)
 
     cell                = wuss_gridview_cell_box(gv, i);
     ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("ADJUST click, select all", BENCH_COUNT, t);
 
@@ -259,7 +259,7 @@ result_t gridview_bench_test(const char *resources)
 
     cell                = wuss_gridview_cell_box(gv, i % visible);
     ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("ADJUST click, on-screen cells", reps, t);
 
@@ -278,7 +278,7 @@ result_t gridview_bench_test(const char *resources)
   ev.kind        = wuss_EVENT_RELAYOUT;
   t              = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("RELAYOUT (remeasure + reflow)", reps, t);
   printf("    item_fn calls per RELAYOUT: %d\n", src.item_calls / reps);
 

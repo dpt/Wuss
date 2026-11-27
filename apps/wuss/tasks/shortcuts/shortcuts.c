@@ -465,10 +465,12 @@ static result_t shortcuts_handle(wuss_window_t      *window,
                                  const wuss_event_t *event,
                                  void               *task_data)
 {
+  result_t          rc;
   shortcuts_task_t *st;
 
   NOT_USED(window);
 
+  rc = result_OK;
   st = task_data;
 
   switch (event->kind)
@@ -482,14 +484,14 @@ static result_t shortcuts_handle(wuss_window_t      *window,
     {
       wuss_gridview_set_background(st->gv,
                                    shortcuts_colour(st, 0xFF, 0xFF, 0xFF));
-      (void) wuss_gridview_handle_event(st->gv, event);
+      (void) wuss_gridview_handle_event(st->gv, event, &rc);
     }
-    return result_OK;
+    return rc;
 
   default:
     if (st->gv != NULL)
-      (void) wuss_gridview_handle_event(st->gv, event);
-    return result_OK;
+      (void) wuss_gridview_handle_event(st->gv, event, &rc);
+    return rc;
   }
 }
 

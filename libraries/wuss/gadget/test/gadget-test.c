@@ -65,16 +65,19 @@ static void gridview_test_item(int                   index,
   out->label = gridview_test_labels[index];
 }
 
-/* gridview activate callback: records the activated index at opaque */
-static void gridview_test_activate(wuss_gridview_t *gridview,
-                                   int              index,
-                                   wuss_button_t    button,
-                                   void            *opaque)
+/* gridview activate callback: records the activated index at opaque, then
+ * fails, to show that handle_event passes the failure on */
+static result_t gridview_test_activate(wuss_gridview_t *gridview,
+                                       int              index,
+                                       wuss_button_t    button,
+                                       void            *opaque)
 {
   NOT_USED(gridview);
   NOT_USED(button);
 
   *(int *) opaque = index;
+
+  return result_BAD_ARG;
 }
 
 /* gridview drag callback: records the offered index at opaque, then declines
@@ -155,13 +158,16 @@ static result_t gridview_forward(wuss_window_t      *window,
                                  const wuss_event_t *event,
                                  void               *task_data)
 {
+  result_t rc;
+
   NOT_USED(window);
   NOT_USED(task_data);
 
+  rc = result_OK;
   if (g.gridview_forward_target != NULL)
-    (void) wuss_gridview_handle_event(g.gridview_forward_target, event);
+    (void) wuss_gridview_handle_event(g.gridview_forward_target, event, &rc);
 
-  return result_OK;
+  return rc;
 }
 #endif /* WUSS_GADGETS */
 
@@ -379,6 +385,7 @@ StringSetOK: ;
     int              cell_h;
     int              cell_w;
     int              activated;
+    result_t         gvrc;
 
     gvfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
     rc = bmfont_create(NULL, gvfontfile, &gvfont);
@@ -425,7 +432,7 @@ StringSetOK: ;
     /* an OPEN reflows to one column and sets the doc extent to fit every
      * row (white-box: struct wuss_window is visible via impl.h above) */
     ev.kind = wuss_EVENT_OPEN;
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     if (gvwin->doc.w <= 0 || gvwin->doc.h <= 0) goto GridViewFail;
     if (gvwin->doc.h % (int) NELEMS(gridview_test_labels) != 0) goto GridViewFail;
     cell_h = gvwin->doc.h / (int) NELEMS(gridview_test_labels);
@@ -449,7 +456,7 @@ StringSetOK: ;
 
     /* RELAYOUT and PALETTE re-measure without consuming the event */
     ev.kind = wuss_EVENT_RELAYOUT;
-    if (wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
 
     /* an inset widens the width for a column count */
     wuss_gridview_set_layout(gv, 0, 1, 4);
@@ -458,7 +465,7 @@ StringSetOK: ;
 
     /* a foreign event is declined */
     ev.kind = wuss_EVENT_IDLE;
-    if (wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
 
     /* one short label: the minimum is still wide enough for a ten-character
      * label, so wider than the one narrow column, and so is the natural
@@ -492,7 +499,7 @@ StringSetOK: ;
       wuss_gridview_destroy(short_gv);
 
       ev.kind = wuss_EVENT_OPEN;
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     }
 
     /* a redraw is consumed and draws without crashing (ASan-checked) */
@@ -501,37 +508,39 @@ StringSetOK: ;
     ev.data.redraw.content = &gvcontent;
     ev.data.redraw.bounds  = &gvcontent;
     ev.data.redraw.scroll  = POINT(0, 0);
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
 
     /* a SELECT DOWN on item 0 (top-left of the grid) selects only it */
     ev.kind              = wuss_EVENT_MOUSE;
     ev.data.mouse.action = wuss_MOUSE_DOWN;
     ev.data.mouse.point  = POINT(2, 2);
     ev.data.mouse.button = wuss_BUTTON_SELECT;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (!wuss_gridview_is_selected(gv, 0)) goto GridViewFail;
     if (wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
 
     /* ADJUST on item 1 toggles it on without clearing item 0 */
     ev.data.mouse.point  = POINT(2, 2 + cell_h);
     ev.data.mouse.button = wuss_BUTTON_ADJUST;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (!wuss_gridview_is_selected(gv, 0)) goto GridViewFail;
     if (!wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
 
     /* ADJUST again toggles item 1 back off */
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
 
     /* SELECT on item 1, then a double-click on it activates it */
     ev.data.mouse.button = wuss_BUTTON_SELECT;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (wuss_gridview_is_selected(gv, 0)) goto GridViewFail;
     if (!wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
+    if (gvrc != result_OK) goto GridViewFail;
 
+    /* the activate callback's failure is passed on */
     ev.data.mouse.button = wuss_BUTTON_SELECT | wuss_BUTTON_DOUBLE;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
-    if (activated != 1) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
+    if (activated != 1 || gvrc != result_BAD_ARG) goto GridViewFail;
 
     /* the activated item is deselected */
     if (wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
@@ -544,12 +553,12 @@ StringSetOK: ;
     /* SELECT on an already-selected item changes nothing: the rest of the
      * selection stays */
     ev.data.mouse.button = wuss_BUTTON_SELECT;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     ev.data.mouse.point  = POINT(2, 2);
     ev.data.mouse.button = wuss_BUTTON_ADJUST;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     ev.data.mouse.button = wuss_BUTTON_SELECT;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (!wuss_gridview_is_selected(gv, 0) ||
         !wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
 
@@ -557,9 +566,9 @@ StringSetOK: ;
      * released there, it touches no item */
     ev.data.mouse.point  = POINT(2, 2 + cell_h * (int) NELEMS(gridview_test_labels));
     ev.data.mouse.button = wuss_BUTTON_ADJUST;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     ev.data.mouse.action = wuss_MOUSE_UP;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (wuss_gridview_selected_count(gv) != 2 ||
         !wuss_gridview_is_selected(gv, 0) ||
         !wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
@@ -567,7 +576,7 @@ StringSetOK: ;
     /* SELECT on empty space clears the selection */
     ev.data.mouse.action = wuss_MOUSE_DOWN;
     ev.data.mouse.button = wuss_BUTTON_SELECT;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (wuss_gridview_is_selected(gv, 0) ||
         wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
 
@@ -575,7 +584,7 @@ StringSetOK: ;
      * touches: 1 to the last, not 0; a redraw draws it meanwhile */
     ev.data.mouse.action = wuss_MOUSE_MOVE;
     ev.data.mouse.point  = POINT(3, 2 + cell_h);
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     {
       wuss_event_t redraw;
 
@@ -584,10 +593,10 @@ StringSetOK: ;
       redraw.data.redraw.content = &gvcontent;
       redraw.data.redraw.bounds  = &gvcontent;
       redraw.data.redraw.scroll  = POINT(0, 0);
-      if (!wuss_gridview_handle_event(gv, &redraw)) goto GridViewFail;
+      if (!wuss_gridview_handle_event(gv, &redraw, &gvrc)) goto GridViewFail;
     }
     ev.data.mouse.action = wuss_MOUSE_UP;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (wuss_gridview_is_selected(gv, 0) ||
         !wuss_gridview_is_selected(gv, 1) ||
         wuss_gridview_selected_count(gv) != (int) NELEMS(gridview_test_labels) - 1)
@@ -595,7 +604,7 @@ StringSetOK: ;
 
     /* a move after the release no longer stretches a band */
     ev.data.mouse.action = wuss_MOUSE_MOVE;
-    if (wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     wuss_gridview_clear_selection(gv);
 
     /* a press and a move past the drag threshold offers the item to the drag
@@ -604,29 +613,29 @@ StringSetOK: ;
     ev.data.mouse.point  = POINT(2, 2 + cell_h);
     ev.data.mouse.button = wuss_BUTTON_SELECT;
     ev.data.mouse.action = wuss_MOUSE_DOWN;
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     activated            = -1;
     ev.data.mouse.action = wuss_MOUSE_MOVE;
     ev.data.mouse.point  = POINT(3, 2 + cell_h);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     if (activated != -1) goto GridViewFail;
     ev.data.mouse.point  = POINT(30, 2 + cell_h);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     if (activated != 1) goto GridViewFail;
     activated = -1;
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     if (activated != -1) goto GridViewFail;
 
     /* leaving the window forgets a press */
     ev.data.mouse.action = wuss_MOUSE_DOWN;
     ev.data.mouse.point  = POINT(2, 2 + cell_h);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     ev.kind = wuss_EVENT_POINTER_EXIT;
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     ev.kind              = wuss_EVENT_MOUSE;
     ev.data.mouse.action = wuss_MOUSE_MOVE;
     ev.data.mouse.point  = POINT(30, 2 + cell_h);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
     if (activated != -1) goto GridViewFail;
     wuss_gridview_set_drag(gv, NULL);
 
@@ -653,19 +662,19 @@ StringSetOK: ;
     ev.kind               = wuss_EVENT_KEY;
     ev.data.key.code      = wuss_KEY_UP;
     ev.data.key.modifiers = 0;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (wuss_gridview_selected_count(gv) != 1 ||
         !wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
     ev.data.key.code = wuss_KEY_DOWN;
-    (void) wuss_gridview_handle_event(gv, &ev);
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (!wuss_gridview_is_selected(gv, 2)) goto GridViewFail;
     ev.data.key.code = wuss_KEY_LEFT;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (!wuss_gridview_is_selected(gv, 2)) goto GridViewFail;
     ev.data.key.code      = wuss_KEY_UP;
     ev.data.key.modifiers = wuss_KEY_MOD_CTRL;
-    if (wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (!wuss_gridview_is_selected(gv, 2)) goto GridViewFail;
 
     /* Return activates and deselects item 2; with nothing selected it is
@@ -673,10 +682,10 @@ StringSetOK: ;
     activated             = -1;
     ev.data.key.code      = wuss_KEY_RETURN;
     ev.data.key.modifiers = 0;
-    if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     if (activated != 2 || wuss_gridview_selected_count(gv) != 0)
       goto GridViewFail;
-    if (wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+    if (wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
     wuss_gridview_select(gv, 2);
     wuss_gridview_clear_selection(gv);
 
@@ -719,12 +728,12 @@ StringSetOK: ;
       ev.data.redraw.content = &gvcontent;
       ev.data.redraw.bounds  = &gvcontent;
       ev.data.redraw.scroll  = POINT(0, 0);
-      if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+      if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       if (px[11 * 200 + 11] == px[21 * 200 + 11]) goto GridViewFail;
       plain = px[100 * 200 + 12];
 
       wuss_gridview_set_background(gv, colour_rgba(0xFF, 0x00, 0x00, 0xFF));
-      if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+      if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       if (px[100 * 200 + 12] == plain) goto GridViewFail;
       wuss_gridview_clear_selection(gv);
 
@@ -734,7 +743,7 @@ StringSetOK: ;
       activated           = -1;
       wuss_gridview_set_draw(gv, gridview_test_draw, 1);
       gvscr.clip = (box_t) BOX_POS_SIZE(10, 20, 40, 10);
-      if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+      if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       if (g.gridview_test_drawn != 1 || activated != 1) goto GridViewFail;
       gvscr.clip = gvcontent;
       wuss_gridview_set_draw(gv, NULL, 1);
@@ -745,12 +754,12 @@ StringSetOK: ;
       ev.data.mouse.action = wuss_MOUSE_DOWN;
       ev.data.mouse.point  = POINT(2, 12);
       ev.data.mouse.button = wuss_BUTTON_MENU;
-      if (wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+      if (wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       if (wuss_gridview_selected_count(gv) != 1 ||
           !wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
       ev.kind                    = wuss_EVENT_MENU_CLOSED;
       ev.data.menu_closed.picked = 0;
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
       if (wuss_gridview_selected_count(gv) != 0) goto GridViewFail;
 
       /* after a pick the selection lasts until the next event, so the
@@ -759,13 +768,13 @@ StringSetOK: ;
       ev.data.mouse.action = wuss_MOUSE_DOWN;
       ev.data.mouse.point  = POINT(2, 12);
       ev.data.mouse.button = wuss_BUTTON_MENU;
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
       ev.kind                    = wuss_EVENT_MENU_CLOSED;
       ev.data.menu_closed.picked = 1;
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
       if (wuss_gridview_selected_count(gv) != 1) goto GridViewFail;
       ev.kind = wuss_EVENT_IDLE;
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
       if (wuss_gridview_selected_count(gv) != 0) goto GridViewFail;
 
       /* with an existing selection a MENU click leaves it alone */
@@ -774,7 +783,7 @@ StringSetOK: ;
       ev.data.mouse.action = wuss_MOUSE_DOWN;
       ev.data.mouse.point  = POINT(2, 12);
       ev.data.mouse.button = wuss_BUTTON_MENU;
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
       if (wuss_gridview_selected_count(gv) != 1 ||
           !wuss_gridview_is_selected(gv, 0)) goto GridViewFail;
       wuss_gridview_clear_selection(gv);
@@ -782,10 +791,10 @@ StringSetOK: ;
       /* an accepting drag callback starts a core drag; Escape cancels it */
       wuss_gridview_set_drag(gv, gridview_test_accept_drag);
       ev.data.mouse.button = wuss_BUTTON_SELECT;
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
       ev.data.mouse.action = wuss_MOUSE_MOVE;
       ev.data.mouse.point  = POINT(30, 12);
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
       if (!wuss_is_dragging(gvwuss)) goto GridViewFail;
       rc = wuss_key(gvwuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, &claimed);
       if (rc != result_OK || wuss_is_dragging(gvwuss)) goto GridViewFail;
@@ -825,7 +834,7 @@ StringSetOK: ;
       ev.data.redraw.content = &glyph_content;
       ev.data.redraw.bounds  = &glyph_content;
       ev.data.redraw.scroll  = POINT(0, 0);
-      if (!wuss_gridview_handle_event(glyph_gv, &ev))
+      if (!wuss_gridview_handle_event(glyph_gv, &ev, &gvrc))
       {
         wuss_gridview_destroy(glyph_gv);
         goto GridViewFail;
@@ -837,10 +846,10 @@ StringSetOK: ;
       ev.data.mouse.action = wuss_MOUSE_DOWN;
       ev.data.mouse.point  = POINT(2, 2);
       ev.data.mouse.button = wuss_BUTTON_SELECT;
-      (void) wuss_gridview_handle_event(glyph_gv, &ev);
+      (void) wuss_gridview_handle_event(glyph_gv, &ev, &gvrc);
       ev.data.mouse.action = wuss_MOUSE_MOVE;
       ev.data.mouse.point  = POINT(30, 2);
-      (void) wuss_gridview_handle_event(glyph_gv, &ev);
+      (void) wuss_gridview_handle_event(glyph_gv, &ev, &gvrc);
       if (!wuss_is_dragging(gvwuss) || gvwuss->drag.draw == NULL ||
           gvwuss->drag.opaque != &glyph ||
           gvwuss->drag.size.w != 4 || gvwuss->drag.size.h != 4)
@@ -866,7 +875,7 @@ StringSetOK: ;
       ev.data.redraw.scroll  = POINT(0, 0);
       if (wuss_gridview_get_mode(glyph_gv) != wuss_GRIDVIEW_SMALL ||
           wuss_gridview_get_cell_size(glyph_gv).h >= cell_h ||
-          !wuss_gridview_handle_event(glyph_gv, &ev))
+          !wuss_gridview_handle_event(glyph_gv, &ev, &gvrc))
       {
         wuss_gridview_destroy(glyph_gv);
         goto GridViewFail;
@@ -874,7 +883,7 @@ StringSetOK: ;
       wuss_gridview_set_mode(glyph_gv, wuss_GRIDVIEW_FULL);
       wuss_gridview_fit_window(glyph_gv, 3, 4, NULL);
       if (wuss_gridview_get_columns(glyph_gv) != 1 ||
-          !wuss_gridview_handle_event(glyph_gv, &ev))
+          !wuss_gridview_handle_event(glyph_gv, &ev, &gvrc))
       {
         wuss_gridview_destroy(glyph_gv);
         goto GridViewFail;
@@ -897,21 +906,21 @@ StringSetOK: ;
       ev.data.mouse.action = wuss_MOUSE_DOWN;
       ev.data.mouse.point  = POINT(2, 50);
       ev.data.mouse.button = wuss_BUTTON_ADJUST;
-      if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+      if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       ev.data.mouse.action = wuss_MOUSE_MOVE;
       ev.data.mouse.point  = POINT(60, 150);
-      if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+      if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       ev.kind = wuss_EVENT_IDLE;
-      if (wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+      if (wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       wuss_window_get_scroll(gvwin, &scroll);
       if (scroll.x != 0 || scroll.y <= 0) goto GridViewFail;
       ev.kind              = wuss_EVENT_MOUSE;
       ev.data.mouse.action = wuss_MOUSE_UP;
-      if (!wuss_gridview_handle_event(gv, &ev)) goto GridViewFail;
+      if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       if (wuss_gridview_selected_count(gv) != 0) goto GridViewFail;
       wuss_window_set_scroll(gvwin, POINT(0, 0));
       ev.kind = wuss_EVENT_IDLE;
-      (void) wuss_gridview_handle_event(gv, &ev);
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
       wuss_window_get_scroll(gvwin, &scroll);
       if (scroll.x != 0 || scroll.y != 0) goto GridViewFail;
     }
