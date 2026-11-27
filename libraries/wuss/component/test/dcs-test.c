@@ -42,7 +42,7 @@ typedef struct dcs_test_state
 }
 dcs_test_state_t;
 
-static void dcs_test_choice(wuss_dcs_choice_t choice, void *opaque)
+static result_t dcs_test_choice(wuss_dcs_choice_t choice, void *opaque)
 {
   dcs_test_state_t *state;
 
@@ -50,6 +50,8 @@ static void dcs_test_choice(wuss_dcs_choice_t choice, void *opaque)
 
   state->calls++;
   state->last = (int) choice;
+
+  return result_OK;
 }
 
 /* the icon on the dialogue's window with this label, or NULL */

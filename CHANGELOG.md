@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   picker's window handler returns a failure from it.
 - **Breaking:** `wuss_colourramp_changed_fn_t` returns `result_t`. The ramp
   editor's window handler returns a failure from it.
+- **Breaking:** `wuss_dcs_choice_fn_t` returns `result_t`. The dialogue's
+  window handler, or `wuss_dcs_open` on a reopen, returns a failure from it.
 
 ## [0.27.0] - 2026-11-26
 

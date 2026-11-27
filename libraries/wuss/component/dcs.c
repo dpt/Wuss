@@ -84,7 +84,7 @@ struct wuss_dcs
 /* ----------------------------------------------------------------------- */
 
 /* dismiss the dialogue and report the choice. The callback comes last: it
- * may destroy or reopen the dialogue */
+ * may destroy or reopen the dialogue. Returns the callback's result. */
 static result_t dcs_choose(wuss_dcs_t *dcs, wuss_dcs_choice_t choice)
 {
   if (!dcs->pending)
@@ -94,9 +94,7 @@ static result_t dcs_choose(wuss_dcs_t *dcs, wuss_dcs_choice_t choice)
   wuss_menu_close(dcs->menu_handle);
   dcs->menu_handle = NULL;
 
-  dcs->fn(choice, dcs->opaque);
-
-  return result_OK;
+  return dcs->fn(choice, dcs->opaque);
 }
 
 static result_t dcs_action_discard(void *opaque, wuss_button_t button)

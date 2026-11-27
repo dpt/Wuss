@@ -161,7 +161,7 @@ static bool instance_modified(taskapp_instance_t *instance)
 }
 
 /* wuss_dcs_choice_fn_t: opaque is the taskapp_instance_t */
-static void instance_chosen(wuss_dcs_choice_t choice, void *opaque)
+static result_t instance_chosen(wuss_dcs_choice_t choice, void *opaque)
 {
   taskapp_instance_t *instance;
 
@@ -180,8 +180,10 @@ static void instance_chosen(wuss_dcs_choice_t choice, void *opaque)
      * fails, ask where */
     if (instance->path[0] == '\0' ||
         instance_save(instance->path, instance) != result_OK)
-      (void) wuss_saveas_open(instance->saveas);
+      return wuss_saveas_open(instance->saveas);
   }
+
+  return result_OK;
 }
 
 /* ask before closing a modified instance, vetoing the close meanwhile */
@@ -704,19 +706,21 @@ static int app_modified(const app_t *app)
 
 /* wuss_dcs_choice_fn_t: opaque is the app_t. Discard quits; when a PreQuit
  * asked, the shutdown then starts again, past this app. */
-static void app_quit_chosen(wuss_dcs_choice_t choice, void *opaque)
+static result_t app_quit_chosen(wuss_dcs_choice_t choice, void *opaque)
 {
   app_t *app;
 
   app = opaque;
 
   if (choice != wuss_DCS_DISCARD)
-    return;
+    return result_OK;
 
   app->quit = true;
   if (app->shutdown)
-    (void) wuss_send(app->wuss, app->task, NULL, wuss_MESSAGE_SHUTDOWN, NULL,
+    return wuss_send(app->wuss, app->task, NULL, wuss_MESSAGE_SHUTDOWN, NULL,
                      0, 0);
+
+  return result_OK;
 }
 
 /* ask whether to quit with n modified documents */
