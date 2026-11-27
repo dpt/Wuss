@@ -649,8 +649,8 @@ static result_t texturing_ramp_open(texturing_task_t *task,
 
   if (task->ramp == NULL)
   {
-    rc = wuss_colourramp_create(&task->ramp, task->base.wuss, "Ramp",
-                                texturing_ramp_changed, task);
+    rc = wuss_colourramp_create(task->base.wuss, "Ramp",
+                                texturing_ramp_changed, task, &task->ramp);
     if (rc != result_OK)
       return rc;
   }
@@ -1090,9 +1090,9 @@ static result_t texturing_open_graph(texturing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_nodeview_create(&task->nodeview, task->graph_window,
-                            task->graph, texturing_activate,
-                            texturing_changed, task);
+  rc = wuss_nodeview_create(task->graph_window, task->graph,
+                            texturing_activate, texturing_changed, task,
+                            &task->nodeview);
   if (rc != result_OK)
     return rc;
 

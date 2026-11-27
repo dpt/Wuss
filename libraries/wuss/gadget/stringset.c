@@ -56,15 +56,15 @@ struct wuss_stringset
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_stringset_create(wuss_stringset_t           **out,
-                               wuss_window_t               *window,
+result_t wuss_stringset_create(wuss_window_t               *window,
                                box_t                        bbox,
                                const char                  *title,
                                int                          title_width,
                                const char *const           *strings,
                                int                          count,
                                wuss_stringset_changed_fn_t *changed,
-                               void                        *opaque)
+                               void                        *opaque,
+                               wuss_stringset_t           **out)
 {
   result_t          rc;
   wuss_t           *wuss;

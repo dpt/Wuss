@@ -1742,8 +1742,8 @@ static result_t lettering_info_update(lettering_t *lt)
                              "<Untitled>";
 
   if (lt->info == NULL)
-    return wuss_info_create(&lt->info, lt->base.delegate, "Face information",
-                            rows, LT_INFO__COUNT);
+    return wuss_info_create(lt->base.delegate, "Face information", rows,
+                            LT_INFO__COUNT, &lt->info);
 
   return wuss_info_set_rows(lt->info, rows, LT_INFO__COUNT);
 }
@@ -2395,8 +2395,8 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_gridview_create(&lt->gv, lt->base.window, lt->count,
-                            lettering_item, 1, lettering_activate, lt);
+  rc = wuss_gridview_create(lt->base.window, lt->count, lettering_item, 1,
+                            lettering_activate, lt, &lt->gv);
   if (rc != result_OK)
     return rc;
 

@@ -85,19 +85,19 @@ typedef void (wuss_scaleview_choice_fn_t)(wuss_scaleview_choice_t choice,
 /**
  * Create a Scale view dialogue: a hidden window on a task of its own.
  *
- * \param[out] out    Filled with the new handle on success, untouched on
- *                    failure.
  * \param[in]  wuss   Window manager.
  * \param[in]  fn     Called with the user's choice.
  * \param[in]  opaque Passed back to \p fn.
+ * \param[out] out    Filled with the new handle on success, untouched on
+ *                    failure.
  * \return \ref result_OK, \ref result_OOM, \ref result_NULL_ARG if \p out,
  *         \p wuss or \p fn is NULL, or a wuss_task_create /
  *         wuss_window_create / wuss_icon_create code.
  */
-result_t wuss_scaleview_create(wuss_scaleview_t          **out,
-                               wuss_t                     *wuss,
+result_t wuss_scaleview_create(wuss_t                     *wuss,
                                wuss_scaleview_choice_fn_t *fn,
-                               void                       *opaque);
+                               void                       *opaque,
+                               wuss_scaleview_t          **out);
 
 /**
  * Free a dialogue: dismisses it without reporting a choice, then closes its

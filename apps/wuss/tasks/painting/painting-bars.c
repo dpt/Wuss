@@ -429,10 +429,10 @@ static result_t painting_sizebar_build(painting_task_t *pt)
 
   if (set == painting_SETTING_NOZZLE)
   {
-    rc = wuss_stringset_create(&pt->sizebar_set, pt->sizebar, set_box,
-                               "Nozzle", -1, painting_nozzle_names,
+    rc = wuss_stringset_create(pt->sizebar, set_box, "Nozzle", -1,
+                               painting_nozzle_names,
                                paintingdoc_NOZZLE__COUNT,
-                               painting_nozzle_changed, pt);
+                               painting_nozzle_changed, pt, &pt->sizebar_set);
     if (rc == result_OK)
       rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->nozzle);
     if (rc != result_OK)
@@ -440,10 +440,9 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   }
   else if (set == painting_SETTING_SHAPE)
   {
-    rc = wuss_stringset_create(&pt->sizebar_set, pt->sizebar, set_box,
-                               "Shape", -1, painting_gradient_names,
-                               screen_GRADIENT__COUNT, painting_shape_changed,
-                               pt);
+    rc = wuss_stringset_create(pt->sizebar, set_box, "Shape", -1,
+                               painting_gradient_names, screen_GRADIENT__COUNT,
+                               painting_shape_changed, pt, &pt->sizebar_set);
     if (rc == result_OK)
       rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->gradient);
     if (rc != result_OK)
@@ -635,8 +634,8 @@ static result_t painting_pick_chip(painting_task_t *pt, colour_t *colour)
 
   if (pt->picker == NULL)
   {
-    rc = wuss_colourpicker_create(&pt->picker, pt->base.wuss, NULL,
-                                  painting_picker_changed, pt);
+    rc = wuss_colourpicker_create(pt->base.wuss, NULL,
+                                  painting_picker_changed, pt, &pt->picker);
     if (rc != result_OK)
       return rc;
   }
@@ -681,8 +680,8 @@ static result_t painting_ramp_edit(painting_task_t *pt)
 
   if (pt->ramp_editor == NULL)
   {
-    rc = wuss_colourramp_create(&pt->ramp_editor, pt->base.wuss, NULL,
-                                painting_ramp_changed, pt);
+    rc = wuss_colourramp_create(pt->base.wuss, NULL, painting_ramp_changed,
+                                pt, &pt->ramp_editor);
     if (rc != result_OK)
       return rc;
   }

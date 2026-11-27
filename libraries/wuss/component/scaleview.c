@@ -514,10 +514,10 @@ static result_t sv_task_handle(wuss_window_t      *window,
   }
 }
 
-result_t wuss_scaleview_create(wuss_scaleview_t          **out,
-                               wuss_t                     *wuss,
+result_t wuss_scaleview_create(wuss_t                     *wuss,
                                wuss_scaleview_choice_fn_t *fn,
-                               void                       *opaque)
+                               void                       *opaque,
+                               wuss_scaleview_t          **out)
 {
   result_t          rc;
   wuss_scaleview_t *sv;
@@ -554,8 +554,8 @@ result_t wuss_scaleview_create(wuss_scaleview_t          **out,
   if (rc != result_OK)
     goto failure;
 
-  rc = wuss_dialogue_create(&sv->dialogue, sv->task, size, "Scale view",
-                            NULL, sv);
+  rc = wuss_dialogue_create(sv->task, size, "Scale view", NULL, sv,
+                            &sv->dialogue);
   if (rc != result_OK)
     goto failure;
 

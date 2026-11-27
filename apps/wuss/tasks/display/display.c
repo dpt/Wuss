@@ -433,25 +433,25 @@ static result_t display_init(display_task_t *task)
   task->labels[1] = made[DISPLAY_ICON_RESOLUTION_LABEL];
   task->labels[2] = made[DISPLAY_ICON_ZOOM_LABEL];
 
-  rc = wuss_stringset_create(&task->zoom, task->base.window,
-                             boxes[DISPLAY_ST_ZOOM], "Zoom", -1,
-                             g_display_zoom_labels,
-                             NELEMS(g_display_zoom_labels), NULL, NULL);
+  rc = wuss_stringset_create(task->base.window, boxes[DISPLAY_ST_ZOOM], "Zoom",
+                             -1, g_display_zoom_labels,
+                             NELEMS(g_display_zoom_labels), NULL, NULL,
+                             &task->zoom);
   if (rc != result_OK)
     return rc;
 
   /* mode picks only update the fields; Change applies them */
-  rc = wuss_stringset_create(&task->colours, task->base.window,
-                             boxes[DISPLAY_ST_COLOURS], "Colours", -1,
-                             g_display_depth_labels,
-                             NELEMS(g_display_depth_labels), NULL, NULL);
+  rc = wuss_stringset_create(task->base.window, boxes[DISPLAY_ST_COLOURS],
+                             "Colours", -1, g_display_depth_labels,
+                             NELEMS(g_display_depth_labels), NULL, NULL,
+                             &task->colours);
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_stringset_create(&task->resolution, task->base.window,
-                             boxes[DISPLAY_ST_RESOLUTION], "Resolution", -1,
-                             g_display_resolution_labels,
-                             NELEMS(g_display_resolution_labels), NULL, NULL);
+  rc = wuss_stringset_create(task->base.window, boxes[DISPLAY_ST_RESOLUTION],
+                             "Resolution", -1, g_display_resolution_labels,
+                             NELEMS(g_display_resolution_labels), NULL, NULL,
+                             &task->resolution);
   if (rc != result_OK)
     return rc;
 

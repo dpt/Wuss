@@ -1176,11 +1176,11 @@ static result_t configuring_section_open(configuring_task_t *task,
     wuss_icon_set_selected(window, task->solid_drags_icon,
                            !config.mouse.outline_drags);
 
-    rc = wuss_stringset_create(&task->pointer_size, window,
-                               task->pointer_size_box, "Pointer size", -1,
-                               g_configuring_pointer_sizes,
+    rc = wuss_stringset_create(window, task->pointer_size_box, "Pointer size",
+                               -1, g_configuring_pointer_sizes,
                                NELEMS(g_configuring_pointer_sizes),
-                               configuring_pointer_size_changed, NULL);
+                               configuring_pointer_size_changed, NULL,
+                               &task->pointer_size);
     if (rc != result_OK)
       return rc; /* the window is bound, so it stays open */
     rc = wuss_stringset_set_suffix(task->pointer_size, "pixels");
@@ -1252,10 +1252,11 @@ static result_t configuring_init(configuring_task_t *task)
   task->jack_sprites[0] = wuss_task_iconpool_find(delegate, "jack-shut");
   task->jack_sprites[1] = wuss_task_iconpool_find(delegate, "jack-open");
 
-  rc = wuss_gridview_window_create(&task->gridview, delegate, &task_place,
-                                   "Configuring", CONFIGURING_SECTION__LIMIT,
+  rc = wuss_gridview_window_create(delegate, &task_place, "Configuring",
+                                   CONFIGURING_SECTION__LIMIT,
                                    configuring_item, CONFIGURING_LABEL_CHARS,
-                                   NULL, task, 0, &task->base.window);
+                                   NULL, task, 0, &task->gridview,
+                                   &task->base.window);
   if (rc != result_OK)
     return rc;
 

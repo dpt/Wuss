@@ -294,11 +294,11 @@ result_t wuss_component_test(const char *resources)
     dtask = mk_task(wuss, test_handle, &dtc);
     if (dtask == NULL)                                   goto DialogueFail;
 
-    if (wuss_dialogue_create(NULL, dtask, SIZE2D(100, 60), "D",
-                             NULL, NULL) != result_NULL_ARG)
+    if (wuss_dialogue_create(dtask, SIZE2D(100, 60), "D", NULL, NULL,
+                             NULL) != result_NULL_ARG)
       goto DialogueFail;
-    rc = wuss_dialogue_create(&dlg, dtask, SIZE2D(100, 60), "D",
-                              dialogue_test_fillout, NULL);
+    rc = wuss_dialogue_create(dtask, SIZE2D(100, 60), "D",
+                              dialogue_test_fillout, NULL, &dlg);
     if (rc != result_OK)                                 goto DialogueFail;
     wuss_dialogue_set_opaque(dlg, &dt);
 
@@ -391,10 +391,10 @@ result_t wuss_component_test(const char *resources)
     if ((dwin->flags & wuss_WINDOW_FOCUSABLE) == 0)      goto DialogueFail;
 
     /* a dialogue on a borrowed window leaves it alone when destroyed */
-    if (wuss_dialogue_create_on_window(&borrow, wuss, NULL, NULL, NULL) !=
+    if (wuss_dialogue_create_on_window(wuss, NULL, NULL, NULL, &borrow) !=
         result_NULL_ARG)
       goto DialogueFail;
-    rc = wuss_dialogue_create_on_window(&borrow, wuss, dwin, NULL, NULL);
+    rc = wuss_dialogue_create_on_window(wuss, dwin, NULL, NULL, &borrow);
     if (rc != result_OK)                                 goto DialogueFail;
     if (wuss_dialogue_window(borrow) != dwin ||
         wuss_dialogue_handle_pre_show(borrow) != result_OK)
@@ -933,14 +933,15 @@ ColourPairOK: ;
     if (rc != result_OK) goto ColourSetFail;
 
     /* an out-of-range colour is refused */
-    if (wuss_colourset_create(&cs, cswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
-                              "Fill", 0, wuss_NO_BACKGROUND, NULL, NULL) !=
-        result_WUSS_BAD_COLOUR)
+    if (wuss_colourset_create(cswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
+                              "Fill", 0, wuss_NO_BACKGROUND, NULL, NULL,
+                              &cs) != result_WUSS_BAD_COLOUR)
       goto ColourSetFail;
 
     calls = 0;
-    rc = wuss_colourset_create(&cs, cswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
-                               "Fill", 40, 0, colourset_test_changed, &calls);
+    rc = wuss_colourset_create(cswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
+                               "Fill", 40, 0, colourset_test_changed, &calls,
+                               &cs);
     if (rc != result_OK) goto ColourSetFail;
     if (wuss_colourset_get_colour(cs) != 0) goto ColourSetFail;
 
@@ -1147,8 +1148,8 @@ ColourSetOK: ;
     sa_ft.riscos = 0xfff;
     sa_ft.ext    = "txt";
     sa_save_calls = 0;
-    rc = wuss_saveas_create(&sa, sawuss, &sa_ft, "Untitled",
-                            saveas_test_save, &sa_save_calls);
+    rc = wuss_saveas_create(sawuss, &sa_ft, "Untitled", saveas_test_save,
+                            &sa_save_calls, &sa);
     if (rc != result_OK) goto SaveAsFail;
     sawin = wuss_saveas_window(sa);
 
@@ -1281,7 +1282,7 @@ ColourSetOK: ;
 
       if (wuss_saveas_window(NULL) != NULL) goto SaveAsFail;
       if (wuss_saveas_handle_event(NULL, sawin, &ev)) goto SaveAsFail;
-      if (wuss_saveas_create(NULL, sawuss, NULL, "x", saveas_test_save,
+      if (wuss_saveas_create(sawuss, NULL, "x", saveas_test_save, NULL,
                              NULL) != result_NULL_ARG) goto SaveAsFail;
       wuss_saveas_destroy(NULL);
 

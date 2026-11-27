@@ -84,14 +84,14 @@ static int colourset_resolve(const wuss_t *wuss, wuss_colour_t colour)
   return (colour < wuss->npalette) ? colour : -1;
 }
 
-result_t wuss_colourset_create(wuss_colourset_t           **out,
-                               wuss_window_t               *window,
+result_t wuss_colourset_create(wuss_window_t               *window,
                                box_t                        bbox,
                                const char                  *title,
                                int                          title_width,
                                wuss_colour_t                colour,
                                wuss_colourset_changed_fn_t *changed,
-                               void                        *opaque)
+                               void                        *opaque,
+                               wuss_colourset_t           **out)
 {
   result_t          rc;
   wuss_t           *wuss;

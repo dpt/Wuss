@@ -67,21 +67,21 @@ typedef void (wuss_colourramp_changed_fn_t)(const colour_stop_t *stops,
 /**
  * Create a colour ramp editor: a hidden window on a task of its own.
  *
- * \param[out] out    Filled with the new handle on success, untouched on
- *                    failure.
  * \param[in]  wuss   Window manager.
  * \param[in]  title  Titlebar caption, or NULL for "Colour ramp"; copied.
  * \param[in]  fn     Called on every change.
  * \param[in]  opaque Passed back to \p fn.
+ * \param[out] out    Filled with the new handle on success, untouched on
+ *                    failure.
  * \return \ref result_OK, \ref result_OOM, \ref result_NULL_ARG if \p out,
  *         \p wuss or \p fn is NULL, or a wuss_task_create /
  *         wuss_window_create / wuss_icon_create code.
  */
-result_t wuss_colourramp_create(wuss_colourramp_t           **out,
-                                wuss_t                       *wuss,
+result_t wuss_colourramp_create(wuss_t                       *wuss,
                                 const char                   *title,
                                 wuss_colourramp_changed_fn_t *fn,
-                                void                         *opaque);
+                                void                         *opaque,
+                                wuss_colourramp_t           **out);
 
 /**
  * Free a colour ramp editor and its colour picker, closing their windows and

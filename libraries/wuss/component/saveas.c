@@ -313,12 +313,12 @@ static result_t saveas_task_handle(wuss_window_t      *window,
   return result_OK;
 }
 
-result_t wuss_saveas_create(wuss_saveas_t        **out,
-                            wuss_t                *wuss,
+result_t wuss_saveas_create(wuss_t                *wuss,
                             const filetype_t      *filetype,
                             const char            *leafname,
                             wuss_saveas_save_fn_t *save_fn,
-                            void                  *opaque)
+                            void                  *opaque,
+                            wuss_saveas_t        **out)
 {
   result_t         rc;
   wuss_saveas_t   *sa;
@@ -356,8 +356,8 @@ result_t wuss_saveas_create(wuss_saveas_t        **out,
   if (rc != result_OK)
     goto failure;
 
-  rc = wuss_dialogue_create(&sa->dialogue, sa->task, size, "Save As", NULL,
-                            sa);
+  rc = wuss_dialogue_create(sa->task, size, "Save As", NULL, sa,
+                            &sa->dialogue);
   if (rc != result_OK)
     goto failure;
 

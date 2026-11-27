@@ -177,9 +177,9 @@ static result_t compositing_alpha_create(compositing_task_t *task)
              2 * wuss_STD_GAP;
   height   = 2 * wuss_STD_INSET + slider_h;
 
-  rc = wuss_dialogue_create(&task->alpha_dialogue, task->base.delegate,
-                            SIZE2D(width, height), title,
-                            compositing_alpha_fillout, task);
+  rc = wuss_dialogue_create(task->base.delegate, SIZE2D(width, height), title,
+                            compositing_alpha_fillout, task,
+                            &task->alpha_dialogue);
   if (rc != result_OK)
     return rc;
 

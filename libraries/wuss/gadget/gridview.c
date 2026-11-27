@@ -315,13 +315,13 @@ static const bitmap_t *gridview_small_glyph(wuss_gridview_t *gv,
   return small;
 }
 
-result_t wuss_gridview_create(wuss_gridview_t            **out,
-                              wuss_window_t               *window,
+result_t wuss_gridview_create(wuss_window_t               *window,
                               int                          count,
                               wuss_gridview_item_fn_t     *item_fn,
                               int                          label_chars,
                               wuss_gridview_activate_fn_t *activate,
-                              void                        *opaque)
+                              void                        *opaque,
+                              wuss_gridview_t            **out)
 {
   wuss_t          *wuss;
   wuss_gridview_t *gv;
@@ -1351,8 +1351,7 @@ int wuss_gridview_hit_test(const wuss_gridview_t *gv, point_t point)
   return gridview_hit_test(gv, point);
 }
 
-result_t wuss_gridview_window_create(wuss_gridview_t            **out,
-                                     wuss_task_t                 *task,
+result_t wuss_gridview_window_create(wuss_task_t                 *task,
                                      const wuss_place_t          *place,
                                      const char                  *title,
                                      int                          count,
@@ -1361,6 +1360,7 @@ result_t wuss_gridview_window_create(wuss_gridview_t            **out,
                                      wuss_gridview_activate_fn_t *activate,
                                      void                        *opaque,
                                      wuss_window_flags_t          omit,
+                                     wuss_gridview_t            **out,
                                      wuss_window_t              **window)
 {
   static const wuss_place_t spare = { wuss_PLACE_SPARE, wuss_ALIGN_CENTRE,
@@ -1384,8 +1384,8 @@ result_t wuss_gridview_window_create(wuss_gridview_t            **out,
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_gridview_create(out, win, count, item_fn, label_chars, activate,
-                            opaque);
+  rc = wuss_gridview_create(win, count, item_fn, label_chars, activate, opaque,
+                            out);
   if (rc != result_OK)
   {
     wuss_window_close(win);

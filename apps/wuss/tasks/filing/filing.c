@@ -608,10 +608,10 @@ static result_t filing_open_path(filing_task_t       *task,
   if (over)
     place.offset = POINT(0, 0);
 
-  rc = wuss_gridview_window_create(&fw->gridview, task->delegate, &place,
-                                   path, dirlist_count(listing), filing_item,
+  rc = wuss_gridview_window_create(task->delegate, &place, path,
+                                   dirlist_count(listing), filing_item,
                                    FILING_LABEL_CHARS, filing_activate, fw,
-                                   0, &window);
+                                   0, &fw->gridview, &window);
   if (rc != result_OK)
   {
     dirlist_destroy(listing);
@@ -1684,8 +1684,8 @@ static result_t filing_prompt_create(filing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create(&task->prompt, task->prompt_task, size, "Name",
-                            NULL, task);
+  rc = wuss_dialogue_create(task->prompt_task, size, "Name", NULL, task,
+                            &task->prompt);
   if (rc != result_OK)
     return rc;
 
@@ -1713,7 +1713,7 @@ static result_t filing_prompt_create(filing_task_t *task)
     return rc;
 
   /* filled for the selection as it shows */
-  rc = wuss_info_create(&task->info, task->prompt_task, "Info", &row, 1);
+  rc = wuss_info_create(task->prompt_task, "Info", &row, 1, &task->info);
   if (rc != result_OK)
     return rc;
 

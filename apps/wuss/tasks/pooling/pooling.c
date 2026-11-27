@@ -45,12 +45,12 @@ static result_t pooling_init(pooling_task_t *task)
 {
   result_t rc;
 
-  rc = wuss_gridview_window_create(&task->gv, task->base.delegate, &task_place,
+  rc = wuss_gridview_window_create(task->base.delegate, &task_place,
                                    "Sprite pool",
                                    wuss_iconpool_count(task->base.wuss),
                                    pooling_item,
                                    POOLING_LABEL_CHARS, NULL, task, 0,
-                                   &task->base.window);
+                                   &task->gv, &task->base.window);
   if (rc != result_OK)
     return rc;
 

@@ -100,20 +100,20 @@ typedef int (wuss_nodeview_describe_fn_t)(wuss_nodeview_t *nodeview,
  * Create a node view of \p graph on \p window, with nothing selected. Sets
  * the window's document extent.
  *
- * \param[out] out      Filled with the new handle on success.
  * \param[in]  window   Window to draw on.
  * \param[in]  graph    Graph to show and edit. Must outlive the gadget.
  * \param[in]  activate Called on a double-click on a node, or NULL.
  * \param[in]  changed  Called when the user changes a link, or NULL.
  * \param[in]  opaque   Passed back to the callbacks.
+ * \param[out] out      Filled with the new handle on success.
  * \return \ref result_OK, \ref result_NULL_ARG or \ref result_OOM.
  */
-result_t wuss_nodeview_create(wuss_nodeview_t            **out,
-                              wuss_window_t               *window,
+result_t wuss_nodeview_create(wuss_window_t               *window,
                               nodegraph_t                 *graph,
                               wuss_nodeview_activate_fn_t *activate,
                               wuss_nodeview_changed_fn_t  *changed,
-                              void                        *opaque);
+                              void                        *opaque,
+                              wuss_nodeview_t            **out);
 
 /**
  * Free a node view. Safe to pass NULL. The graph is left alone.

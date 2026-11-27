@@ -111,17 +111,17 @@ result_t snapshot_bitmap(wuss_window_t    *window,
   return rc;
 }
 
-result_t snapshot_saveas_create(wuss_saveas_t        **out,
-                                wuss_t                *wuss,
+result_t snapshot_saveas_create(wuss_t                *wuss,
                                 const char            *leafname,
                                 wuss_saveas_save_fn_t *save_fn,
-                                void                  *opaque)
+                                void                  *opaque,
+                                wuss_saveas_t        **out)
 {
   filetype_t png_type;
 
   png_type = filetype_from_ext(".png");
 
-  return wuss_saveas_create(out, wuss, &png_type, leafname, save_fn, opaque);
+  return wuss_saveas_create(wuss, &png_type, leafname, save_fn, opaque, out);
 }
 
 #endif /* WUSS_APP */

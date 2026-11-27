@@ -177,19 +177,19 @@ result_t colourpicker_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_colourpicker_create rejects NULL arguments\n");
-  if (wuss_colourpicker_create(NULL, wuss, NULL, cp_test_changed,
-                               &state) != result_NULL_ARG ||
-      wuss_colourpicker_create(&picker, NULL, NULL, cp_test_changed,
-                               &state) != result_NULL_ARG ||
-      wuss_colourpicker_create(&picker, wuss, NULL, NULL,
-                               &state) != result_NULL_ARG ||
+  if (wuss_colourpicker_create(wuss, NULL, cp_test_changed, &state,
+                               NULL) != result_NULL_ARG ||
+      wuss_colourpicker_create(NULL, NULL, cp_test_changed, &state,
+                               &picker) != result_NULL_ARG ||
+      wuss_colourpicker_create(wuss, NULL, NULL, &state,
+                               &picker) != result_NULL_ARG ||
       picker != NULL)
     goto Failure;
   wuss_colourpicker_destroy(NULL); /* safe */
 
   printf("test: wuss_colourpicker opens on the colour given\n");
-  rc = wuss_colourpicker_create(&picker, wuss, NULL, cp_test_changed,
-                                &state);
+  rc = wuss_colourpicker_create(wuss, NULL, cp_test_changed, &state,
+                                &picker);
   if (rc != result_OK)
     goto Failure;
   rc = wuss_mouse_move(wuss, POINT(CP_TEST_W / 2, CP_TEST_H / 2), NULL);

@@ -235,15 +235,15 @@ result_t wuss_gadget_test(const char *resources)
     if (rc != result_OK) goto StringSetFail;
 
     /* a zero count is refused */
-    if (wuss_stringset_create(&ss, sswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
-                              "Colour", -1, ss_strings, 0, NULL, NULL) !=
-        result_BAD_ARG)
+    if (wuss_stringset_create(sswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
+                              "Colour", -1, ss_strings, 0, NULL, NULL,
+                              &ss) != result_BAD_ARG)
       goto StringSetFail;
 
     calls = 0;
-    rc = wuss_stringset_create(&ss, sswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
+    rc = wuss_stringset_create(sswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
                                "Colour", 40, ss_strings, NELEMS(ss_strings),
-                               stringset_test_changed, &calls);
+                               stringset_test_changed, &calls, &ss);
     if (rc != result_OK) goto StringSetFail;
     /* the field starts after the title */
     if (sswin->icons[0]->spec.bbox.x0 != 4 + 40 + wuss_STD_GAP)
@@ -316,9 +316,9 @@ result_t wuss_gadget_test(const char *resources)
      * not touch the dead handle (ASan catches it) */
     for (i = 0; i < 2; i++)
     {
-      rc = wuss_stringset_create(&ss, sswin,
-                                 (box_t) BOX_POS_SIZE(4, 40, 120, 22), "Colour",
-                                 -1, ss_strings, NELEMS(ss_strings), NULL, NULL);
+      rc = wuss_stringset_create(sswin, (box_t) BOX_POS_SIZE(4, 40, 120, 22),
+                                 "Colour", -1, ss_strings, NELEMS(ss_strings),
+                                 NULL, NULL, &ss);
       if (rc != result_OK) goto StringSetFail;
 
       ev.kind             = wuss_EVENT_ICON;
@@ -412,14 +412,14 @@ StringSetOK: ;
     if (rc != result_OK) goto GridViewFail;
 
     /* a negative count is refused */
-    if (wuss_gridview_create(&gv, gvwin, -1, gridview_test_item, 8, NULL,
-                             NULL) != result_BAD_ARG)
+    if (wuss_gridview_create(gvwin, -1, gridview_test_item, 8, NULL, NULL,
+                             &gv) != result_BAD_ARG)
       goto GridViewFail;
 
     activated = -1;
-    rc = wuss_gridview_create(&gv, gvwin, NELEMS(gridview_test_labels),
+    rc = wuss_gridview_create(gvwin, NELEMS(gridview_test_labels),
                               gridview_test_item, 8, gridview_test_activate,
-                              &activated);
+                              &activated, &gv);
     if (rc != result_OK) goto GridViewFail;
 
     /* an OPEN reflows to one column and sets the doc extent to fit every
@@ -467,8 +467,8 @@ StringSetOK: ;
       wuss_gridview_t *short_gv;
       int              one_col;
 
-      rc = wuss_gridview_create(&short_gv, gvwin, 1, gridview_test_item, 12,
-                                NULL, NULL);
+      rc = wuss_gridview_create(gvwin, 1, gridview_test_item, 12, NULL, NULL,
+                                &short_gv);
       if (rc != result_OK) goto GridViewFail;
       one_col = wuss_gridview_width_for_columns(short_gv, 1);
       if (gvwin->min_doc.w <= one_col ||
@@ -481,8 +481,8 @@ StringSetOK: ;
 
       /* no items: no glyph to measure, yet the minimum keeps room for an
        * icon above the label */
-      rc = wuss_gridview_create(&short_gv, gvwin, 0, gridview_test_item, 12,
-                                NULL, NULL);
+      rc = wuss_gridview_create(gvwin, 0, gridview_test_item, 12, NULL, NULL,
+                                &short_gv);
       if (rc != result_OK) goto GridViewFail;
       if (gvwin->min_doc.h < 34)
       {
@@ -793,9 +793,9 @@ StringSetOK: ;
       wuss_gridview_clear_selection(gv);
 
       /* a gridview window needs somewhere to return both handles */
-      if (wuss_gridview_window_create(NULL, gvowner, NULL, "Grid", 1,
+      if (wuss_gridview_window_create(gvowner, NULL, "Grid", 1,
                                       gridview_test_item, 8, NULL, NULL, 0,
-                                      &glyph_win) != result_NULL_ARG)
+                                      NULL, &glyph_win) != result_NULL_ARG)
         goto GridViewFail;
 
       /* fitting three of the wide cells across the screen drops to the
@@ -804,10 +804,10 @@ StringSetOK: ;
       rc = bitmap_init(NULL, &glyph, SIZE2D(4, 4), pixelfmt_bgrx8888, 4 * 4,
                        NULL, glyph_px);
       if (rc != result_OK) goto GridViewFail;
-      rc = wuss_gridview_window_create(&glyph_gv, gvowner, NULL, "Grid",
+      rc = wuss_gridview_window_create(gvowner, NULL, "Grid",
                                        NELEMS(gridview_test_labels),
                                        gridview_test_glyph_item, 8, NULL,
-                                       &glyph, 0, &glyph_win);
+                                       &glyph, 0, &glyph_gv, &glyph_win);
       if (rc != result_OK) goto GridViewFail;
       wuss_gridview_fit_window(glyph_gv, 3, 1, NULL);
       wuss_window_get_content_bounds(glyph_win, &glyph_content);
@@ -1081,7 +1081,7 @@ GridViewOK: ;
     if (rc != result_OK) goto TagCloudFail;
 
     toggled = -1;
-    rc = wuss_tagcloud_create(&tc, tcwin, tagcloud_test_toggle, &toggled);
+    rc = wuss_tagcloud_create(tcwin, tagcloud_test_toggle, &toggled, &tc);
     if (rc != result_OK) goto TagCloudFail;
     rc = wuss_tagcloud_set_tags(tc, tctags, NELEMS(tctags));
     if (rc != result_OK) goto TagCloudFail;
@@ -1177,8 +1177,8 @@ TagCloudOK: ;
                             SIZE2D(0, 0), &rlwin);
     if (rc != result_OK) goto RelayoutFail;
 
-    rc = wuss_gridview_create(&rlgv, rlwin, NELEMS(gridview_test_labels),
-                              gridview_test_item, 8, NULL, NULL);
+    rc = wuss_gridview_create(rlwin, NELEMS(gridview_test_labels),
+                              gridview_test_item, 8, NULL, NULL, &rlgv);
     if (rc != result_OK) goto RelayoutFail;
     g.gridview_forward_target = rlgv; /* events now reach the gridview */
 
@@ -1260,7 +1260,7 @@ RelayoutOK: ;
         nodegraph_link(ntgraph, d, c, 1) != result_OK)
       goto TidyFail;
 
-    rc = wuss_nodeview_create(&ntnv, ntwin, ntgraph, NULL, NULL, NULL);
+    rc = wuss_nodeview_create(ntwin, ntgraph, NULL, NULL, NULL, &ntnv);
     if (rc != result_OK) goto TidyFail;
     rc = wuss_nodeview_tidy(ntnv);
     if (rc != result_OK) goto TidyFail;

@@ -488,8 +488,8 @@ result_t paintingnew_create(paintingnew_t          **slot,
                             size, size, &pn->window);
   }
   if (rc == result_OK)
-    rc = wuss_dialogue_create_on_window(&pn->dialogue, wuss, pn->window,
-                                        NULL, pn);
+    rc = wuss_dialogue_create_on_window(wuss, pn->window, NULL, pn,
+                                        &pn->dialogue);
   if (rc == result_OK)
     rc = paintingnew_build_icons(pn, boxes);
   if (rc != result_OK)

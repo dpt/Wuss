@@ -660,11 +660,11 @@ result_t effectstack_open(effectstack_t *stack, wuss_window_t *window)
   }
 
   place = task_place_after(window);
-  rc = wuss_gridview_window_create(&stack->list, stack->base->delegate,
-                                   &place, "Effect stack", 0,
+  rc = wuss_gridview_window_create(stack->base->delegate, &place,
+                                   "Effect stack", 0,
                                    effectstack_item, EFFECTSTACK_LABEL_CHARS,
                                    NULL, stack, wuss_WINDOW_CLOSE,
-                                   &stack->list_window);
+                                   &stack->list, &stack->list_window);
   if (rc != result_OK)
     return rc;
 

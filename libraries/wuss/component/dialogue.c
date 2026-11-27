@@ -62,12 +62,12 @@ static wuss_dialogue_t *dialogue_alloc(alloc_t                     alloc,
   return dialogue;
 }
 
-result_t wuss_dialogue_create(wuss_dialogue_t           **out,
-                              wuss_task_t                *task,
+result_t wuss_dialogue_create(wuss_task_t                *task,
                               size2d_t                    size,
                               const char                 *title,
                               wuss_dialogue_fillout_fn_t *fillout,
-                              void                       *opaque)
+                              void                       *opaque,
+                              wuss_dialogue_t           **out)
 {
   result_t         rc;
   wuss_dialogue_t *dialogue;
@@ -101,11 +101,11 @@ result_t wuss_dialogue_create(wuss_dialogue_t           **out,
   return result_OK;
 }
 
-result_t wuss_dialogue_create_on_window(wuss_dialogue_t           **out,
-                                        wuss_t                     *wuss,
+result_t wuss_dialogue_create_on_window(wuss_t                     *wuss,
                                         wuss_window_t              *window,
                                         wuss_dialogue_fillout_fn_t *fillout,
-                                        void                       *opaque)
+                                        void                       *opaque,
+                                        wuss_dialogue_t           **out)
 {
   wuss_dialogue_t *dialogue;
 

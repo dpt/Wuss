@@ -604,8 +604,8 @@ static result_t dithering_slider_create(dithering_task_t           *dt,
              2 * wuss_STD_GAP;
   height   = 2 * wuss_STD_INSET + slider_h;
 
-  rc = wuss_dialogue_create(dialogue, dt->base.delegate, SIZE2D(width, height),
-                            title, fillout, dt);
+  rc = wuss_dialogue_create(dt->base.delegate, SIZE2D(width, height), title,
+                            fillout, dt, dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -747,8 +747,8 @@ static result_t dithering_init(dithering_task_t *task)
   task->dithering  = screen_DITHER_NEAREST;
   task->scale      = 100;
 
-  rc = wuss_scaleview_create(&task->scaleview, task->base.wuss,
-                             dithering_scaleview_choice, task);
+  rc = wuss_scaleview_create(task->base.wuss, dithering_scaleview_choice, task,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -949,8 +949,8 @@ static result_t dithering_swatch_click(dithering_task_t   *dt,
 
   if (dt->picker == NULL)
   {
-    rc = wuss_colourpicker_create(&dt->picker, dt->base.wuss, "Target colour",
-                                  dithering_picker_changed, dt);
+    rc = wuss_colourpicker_create(dt->base.wuss, "Target colour",
+                                  dithering_picker_changed, dt, &dt->picker);
     if (rc != result_OK)
       return rc;
   }

@@ -245,8 +245,8 @@ static result_t effecting_init(effecting_task_t *task)
 
   histview_init(&task->histogram, &task->base);
 
-  rc = wuss_scaleview_create(&task->scaleview, wuss,
-                             effecting_scaleview_choice, task);
+  rc = wuss_scaleview_create(wuss, effecting_scaleview_choice, task,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 

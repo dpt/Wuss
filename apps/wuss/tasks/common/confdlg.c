@@ -323,8 +323,8 @@ result_t confdlg_create(confdlg_t            *conf,
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create(&conf->dialogue, instance->delegate, min_sz,
-                            "Configuration", confdlg_fillout, conf);
+  rc = wuss_dialogue_create(instance->delegate, min_sz, "Configuration",
+                            confdlg_fillout, conf, &conf->dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -379,12 +379,12 @@ result_t confdlg_create(confdlg_t            *conf,
     r = &desc->rows[row];
     if (r->strings != NULL)
     {
-      rc = wuss_stringset_create(&conf->sets[row],
-                                 wuss_dialogue_window(conf->dialogue),
+      rc = wuss_stringset_create(wuss_dialogue_window(conf->dialogue),
                                  boxes[confdlg_icon_item(conf,
                                                          row * ICONS_PER_ROW + 1)],
                                  r->label, -1, r->strings,
-                                 r->max - r->min + 1, NULL, NULL);
+                                 r->max - r->min + 1, NULL, NULL,
+                                 &conf->sets[row]);
       if (rc != result_OK)
         goto exit;
       rc = wuss_stringset_set_index(conf->sets[row],

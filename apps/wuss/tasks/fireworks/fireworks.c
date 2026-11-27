@@ -622,8 +622,9 @@ static result_t fireworks_strength_dialogue_create(fireworks_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create(&task->strength_dialogue, task->base.delegate, min_sz,
-                            "Strength", fireworks_strength_fillout, task);
+  rc = wuss_dialogue_create(task->base.delegate, min_sz, "Strength",
+                            fireworks_strength_fillout, task,
+                            &task->strength_dialogue);
   if (rc != result_OK)
     return rc;
 

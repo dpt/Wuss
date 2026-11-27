@@ -68,23 +68,23 @@ typedef struct wuss_info wuss_info_t;
  * until the caller reveals it (directly, or via a wuss_menu_item_t::window
  * that names wuss_info_window()).
  *
- * \param[out] out    Filled with the new handle on success, untouched on
- *                    failure.
  * \param[in]  task   Task the dialogue window is created on. Must not be an
  *                    autoclose task and must outlive the handle.
  * \param[in]  title  Titlebar caption; borrowed and copied by
  *                    wuss_window_create.
  * \param[in]  rows   Row array; each label and value is borrowed and copied.
  * \param[in]  nrows  Number of rows; must be >= 1.
+ * \param[out] out    Filled with the new handle on success, untouched on
+ *                    failure.
  * \return \ref result_OK, \ref result_OOM, \ref result_NULL_ARG if \p out,
  *         \p task, \p title or \p rows is NULL, \ref result_BAD_ARG if \p
  *         nrows is < 1, or a wuss_window_create / wuss_icon_create code.
  */
-result_t wuss_info_create(wuss_info_t          **out,
-                          wuss_task_t           *task,
+result_t wuss_info_create(wuss_task_t           *task,
                           const char            *title,
                           const wuss_info_row_t *rows,
-                          int                    nrows);
+                          int                    nrows,
+                          wuss_info_t          **out);
 
 /**
  * Replace an info dialogue's rows in place: recomputes column widths and row

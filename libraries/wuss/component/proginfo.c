@@ -110,13 +110,12 @@ static result_t proginfo_build(wuss_task_t *task)
   g.alloc = task->wuss->alloc;
 
   nrows = proginfo_rows(&g.pending, rows);
-  rc = wuss_info_create(&g.info, task, "About this program", rows, nrows);
+  rc = wuss_info_create(task, "About this program", rows, nrows, &g.info);
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(&g.dialogue, task->wuss,
-                                      wuss_info_window(g.info),
-                                      proginfo_fillout, NULL);
+  rc = wuss_dialogue_create_on_window(task->wuss, wuss_info_window(g.info),
+                                      proginfo_fillout, NULL, &g.dialogue);
   if (rc != result_OK)
   {
     wuss_info_destroy(g.info);

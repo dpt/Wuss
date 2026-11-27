@@ -140,14 +140,14 @@ result_t scaleview_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_scaleview_create rejects NULL arguments\n");
-  if (wuss_scaleview_create(NULL, wuss, sv_test_choice, &state) !=
+  if (wuss_scaleview_create(wuss, sv_test_choice, &state, NULL) !=
       result_NULL_ARG ||
-      wuss_scaleview_create(&sv, wuss, NULL, &state) != result_NULL_ARG ||
+      wuss_scaleview_create(wuss, NULL, &state, &sv) != result_NULL_ARG ||
       sv != NULL)
     goto Failure;
   wuss_scaleview_destroy(NULL); /* safe */
 
-  rc = wuss_scaleview_create(&sv, wuss, sv_test_choice, &state);
+  rc = wuss_scaleview_create(wuss, sv_test_choice, &state, &sv);
   if (rc != result_OK)
     goto Failure;
   rc = wuss_mouse_move(wuss, POINT(160, 120), NULL);

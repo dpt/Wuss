@@ -417,8 +417,8 @@ static result_t tagging_name_create(tagging_task_t *tt)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create(&tt->name_dialogue, tt->name_task, size,
-                            "Tag name", NULL, tt);
+  rc = wuss_dialogue_create(tt->name_task, size, "Tag name", NULL, tt,
+                            &tt->name_dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -661,8 +661,8 @@ result_t tagging_create(wuss_t *wuss, tagging_task_t **out)
                                SIZE2D(480, 320), SIZE2D(0, 0),
                                &task->window);
   if (rc == result_OK)
-    rc = wuss_tagcloud_create(&task->tagcloud, task->window, tagging_toggled,
-                              task);
+    rc = wuss_tagcloud_create(task->window, tagging_toggled, task,
+                              &task->tagcloud);
   if (rc == result_OK)
     rc = tagging_push(task);
   if (rc != result_OK)

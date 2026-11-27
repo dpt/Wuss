@@ -171,8 +171,6 @@ typedef int (wuss_gridview_drag_fn_t)(wuss_gridview_t *gridview,
  * Create a grid view on \p window, showing \p count items with none
  * selected.
  *
- * \param[out] out          Filled with the new handle on success, untouched
- *                          on failure.
  * \param[in]  window       Window to draw the grid on.
  * \param[in]  count        Number of items; at least 0.
  * \param[in]  item_fn      Called on demand for each item's appearance.
@@ -181,17 +179,19 @@ typedef int (wuss_gridview_drag_fn_t)(wuss_gridview_t *gridview,
  * \param[in]  activate     Called on a double-click on an item, or NULL for
  *                          none.
  * \param[in]  opaque       Passed back to \p item_fn and \p activate.
+ * \param[out] out          Filled with the new handle on success, untouched
+ *                          on failure.
  * \return \ref result_OK on success, \ref result_NULL_ARG if \p out, \p
  *         window or \p item_fn is NULL, \ref result_BAD_ARG if \p count is
  *         negative or \p label_chars is less than 1, or \ref result_OOM.
  */
-result_t wuss_gridview_create(wuss_gridview_t            **out,
-                              wuss_window_t               *window,
+result_t wuss_gridview_create(wuss_window_t               *window,
                               int                          count,
                               wuss_gridview_item_fn_t     *item_fn,
                               int                          label_chars,
                               wuss_gridview_activate_fn_t *activate,
-                              void                        *opaque);
+                              void                        *opaque,
+                              wuss_gridview_t            **out);
 
 /**
  * Create a window and a grid view on it, ready for a browser-style task: a
@@ -201,8 +201,6 @@ result_t wuss_gridview_create(wuss_gridview_t            **out,
  * wuss_gridview_fit_window once the task can route the window's events to
  * wuss_gridview_handle_event.
  *
- * \param[out] out         Filled with the new handle on success, untouched
- *                         on failure.
  * \param[in]  task        Task that owns the window.
  * \param[in]  place       Where to open the window, placed at its initial
  *                         320x240 size; NULL for the next spare region,
@@ -215,13 +213,14 @@ result_t wuss_gridview_create(wuss_gridview_t            **out,
  * \param[in]  opaque      As \ref wuss_gridview_create.
  * \param[in]  omit        Default furniture to leave off, e.g.
  *                         wuss_WINDOW_CLOSE; 0 for the default set.
+ * \param[out] out         Filled with the new handle on success, untouched
+ *                         on failure.
  * \param[out] window      Filled with the new window on success.
  * \return \ref result_OK on success, or a result code from
  *         wuss_window_create_at or \ref wuss_gridview_create; no window is
  *         left behind on failure.
  */
-result_t wuss_gridview_window_create(wuss_gridview_t            **out,
-                                     wuss_task_t                 *task,
+result_t wuss_gridview_window_create(wuss_task_t                 *task,
                                      const wuss_place_t          *place,
                                      const char                  *title,
                                      int                          count,
@@ -230,6 +229,7 @@ result_t wuss_gridview_window_create(wuss_gridview_t            **out,
                                      wuss_gridview_activate_fn_t *activate,
                                      void                        *opaque,
                                      wuss_window_flags_t          omit,
+                                     wuss_gridview_t            **out,
                                      wuss_window_t              **window);
 
 /**

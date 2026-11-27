@@ -99,8 +99,6 @@ wuss_dialogue_action_t;
  * title. The caller builds its own icons on the returned window's
  * wuss_dialogue_window afterwards.
  *
- * \param[out] out     Filled with the new handle on success, untouched on
- *                     failure.
  * \param[in]  task    Task the dialogue window is created on. Must not be an
  *                     autoclose task and must outlive the handle.
  * \param[in]  size    Content size; also used as both \c doc and \c min_doc,
@@ -111,15 +109,17 @@ wuss_dialogue_action_t;
  *                     reveal, or NULL for none.
  * \param[in]  opaque  Passed back to \p fillout and to every action
  *                     callback.
+ * \param[out] out     Filled with the new handle on success, untouched on
+ *                     failure.
  * \return \ref result_OK on success, \ref result_OOM, \ref result_NULL_ARG
  *         if \p out or \p task is NULL, or a wuss_window_create code.
  */
-result_t wuss_dialogue_create(wuss_dialogue_t           **out,
-                              wuss_task_t                *task,
+result_t wuss_dialogue_create(wuss_task_t                *task,
                               size2d_t                    size,
                               const char                 *title,
                               wuss_dialogue_fillout_fn_t *fillout,
-                              void                       *opaque);
+                              void                       *opaque,
+                              wuss_dialogue_t           **out);
 
 /**
  * Create a dialogue wrapping an already-created window, e.g. one owned and
@@ -131,8 +131,6 @@ result_t wuss_dialogue_create(wuss_dialogue_t           **out,
  * duplicating its layout logic; see wuss/component/proginfo.h for the
  * motivating case of one dialogue shared and refilled by several callers.
  *
- * \param[out] out     Filled with the new handle on success, untouched on
- *                     failure.
  * \param[in]  wuss    The window's owning wuss instance.
  * \param[in]  window  Existing window; borrowed, not closed by
  *                     wuss_dialogue_destroy.
@@ -140,14 +138,16 @@ result_t wuss_dialogue_create(wuss_dialogue_t           **out,
  *                     reveal, or NULL for none.
  * \param[in]  opaque  Passed back to \p fillout and to every action
  *                     callback; see also wuss_dialogue_set_opaque.
+ * \param[out] out     Filled with the new handle on success, untouched on
+ *                     failure.
  * \return \ref result_OK on success, \ref result_OOM, \ref result_NULL_ARG
  *         if \p out, \p wuss or \p window is NULL.
  */
-result_t wuss_dialogue_create_on_window(wuss_dialogue_t           **out,
-                                        wuss_t                     *wuss,
+result_t wuss_dialogue_create_on_window(wuss_t                     *wuss,
                                         wuss_window_t              *window,
                                         wuss_dialogue_fillout_fn_t *fillout,
-                                        void                       *opaque);
+                                        void                       *opaque,
+                                        wuss_dialogue_t           **out);
 
 /**
  * Free a dialogue: closes its window (and so the icons on it), unless it was

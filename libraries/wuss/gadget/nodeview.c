@@ -732,12 +732,12 @@ result_t wuss_nodeview_tidy(wuss_nodeview_t *nv)
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_nodeview_create(wuss_nodeview_t            **out,
-                              wuss_window_t               *window,
+result_t wuss_nodeview_create(wuss_window_t               *window,
                               nodegraph_t                 *graph,
                               wuss_nodeview_activate_fn_t *activate,
                               wuss_nodeview_changed_fn_t  *changed,
-                              void                        *opaque)
+                              void                        *opaque,
+                              wuss_nodeview_t            **out)
 {
   wuss_t          *wuss;
   wuss_nodeview_t *nv;

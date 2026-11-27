@@ -264,13 +264,13 @@ static result_t dcs_task_handle(wuss_window_t      *window,
   }
 }
 
-result_t wuss_dcs_create(wuss_dcs_t          **out,
-                         wuss_t               *wuss,
+result_t wuss_dcs_create(wuss_t               *wuss,
                          wuss_dcs_kind_t       kind,
                          const char           *title,
                          const char           *message,
                          wuss_dcs_choice_fn_t *fn,
-                         void                 *opaque)
+                         void                 *opaque,
+                         wuss_dcs_t          **out)
 {
   result_t         rc;
   wuss_dcs_t      *dcs;
@@ -307,8 +307,8 @@ result_t wuss_dcs_create(wuss_dcs_t          **out,
   if (rc != result_OK)
     goto failure;
 
-  rc = wuss_dialogue_create(&dcs->dialogue, dcs->task, size, title, NULL,
-                            dcs);
+  rc = wuss_dialogue_create(dcs->task, size, title, NULL, dcs,
+                            &dcs->dialogue);
   if (rc != result_OK)
     goto failure;
 

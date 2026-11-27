@@ -439,11 +439,12 @@ static result_t shortcuts_init(shortcuts_task_t *task)
 {
   result_t rc;
 
-  rc = wuss_gridview_window_create(&task->gv, task->base.delegate, &task_place,
+  rc = wuss_gridview_window_create(task->base.delegate, &task_place,
                                    "Shortcuts",
                                    (int) NELEMS(shortcuts) * 2,
                                    shortcuts_item, SHORTCUTS_LABEL_CHARS,
-                                   NULL, task, 0, &task->base.window);
+                                   NULL, task, 0, &task->gv,
+                                   &task->base.window);
   if (rc != result_OK)
     return rc;
 

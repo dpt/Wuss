@@ -63,8 +63,6 @@ typedef result_t (wuss_stringset_changed_fn_t)(wuss_stringset_t *stringset,
 /**
  * Create a string set on \p window, showing entry 0.
  *
- * \param[out] out     Filled with the new handle on success, untouched on
- *                     failure.
  * \param[in]  window  Window to put the gadget's icons on.
  * \param[in]  bbox    Bounding box, virtual document space, for the title,
  *                     field and arrow together. The title takes the left
@@ -83,19 +81,21 @@ typedef result_t (wuss_stringset_changed_fn_t)(wuss_stringset_t *stringset,
  * \param[in]  changed Called when the user picks a different entry, or NULL
  *                     for none.
  * \param[in]  opaque  Passed back to \p changed.
+ * \param[out] out     Filled with the new handle on success, untouched on
+ *                     failure.
  * \return \ref result_OK on success, \ref result_NULL_ARG if \p out, \p
  *         window or \p strings is NULL, \ref result_BAD_ARG if \p count is
  *         less than 1, \ref result_OOM, or a wuss_icon_create code.
  */
-result_t wuss_stringset_create(wuss_stringset_t           **out,
-                               wuss_window_t               *window,
+result_t wuss_stringset_create(wuss_window_t               *window,
                                box_t                        bbox,
                                const char                  *title,
                                int                          title_width,
                                const char *const           *strings,
                                int                          count,
                                wuss_stringset_changed_fn_t *changed,
-                               void                        *opaque);
+                               void                        *opaque,
+                               wuss_stringset_t           **out);
 
 /**
  * Free a string set, closing its menu if open. Its icons are left on the

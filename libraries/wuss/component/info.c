@@ -136,11 +136,11 @@ static void info_layout(bmfont_t              *font,
   size->h = INFO_INSET * 2 + rowh * nrows - INFO_ROW_LEADING;
 }
 
-result_t wuss_info_create(wuss_info_t          **out,
-                          wuss_task_t           *task,
+result_t wuss_info_create(wuss_task_t           *task,
                           const char            *title,
                           const wuss_info_row_t *rows,
-                          int                    nrows)
+                          int                    nrows,
+                          wuss_info_t          **out)
 {
   result_t         rc;
   wuss_t          *wuss;

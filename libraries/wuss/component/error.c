@@ -547,7 +547,7 @@ static result_t error_create(wuss_t *wuss)
     return rc;
 
   size = SIZE2D(1, 1);
-  rc = wuss_dialogue_create(&g.dialogue, g.task, size, "Error", NULL, NULL);
+  rc = wuss_dialogue_create(g.task, size, "Error", NULL, NULL, &g.dialogue);
   if (rc != result_OK)
     wuss_task_destroy(g.task);
 
@@ -804,8 +804,8 @@ result_t wuss_error_reserve(wuss_t *wuss)
   if (rc != result_OK)
     goto failure;
 
-  rc = wuss_dialogue_create(&reserve.dialogue, reserve.task, size, "Error",
-                            NULL, NULL);
+  rc = wuss_dialogue_create(reserve.task, size, "Error", NULL, NULL,
+                            &reserve.dialogue);
   if (rc != result_OK)
     goto failure;
 

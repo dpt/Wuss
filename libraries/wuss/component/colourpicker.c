@@ -646,8 +646,8 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(&picker->dialogue, wuss, picker->window,
-                                      NULL, picker);
+  rc = wuss_dialogue_create_on_window(wuss, picker->window, NULL, picker,
+                                      &picker->dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -719,11 +719,11 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_colourpicker_create(wuss_colourpicker_t           **out,
-                                  wuss_t                         *wuss,
+result_t wuss_colourpicker_create(wuss_t                         *wuss,
                                   const char                     *title,
                                   wuss_colourpicker_changed_fn_t *fn,
-                                  void                           *opaque)
+                                  void                           *opaque,
+                                  wuss_colourpicker_t           **out)
 {
   result_t             rc;
   wuss_colourpicker_t *picker;

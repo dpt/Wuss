@@ -766,14 +766,15 @@ static result_t icons_init(icons_task_t *task)
   {
     static const char *const sizes[] = { "Small", "Medium", "Large", "Huge" };
 
-    rc = wuss_stringset_create(&task->sset, task->base.window, sset_box, "Size",
-                               0, sizes, NELEMS(sizes), icons_sset_changed, task);
+    rc = wuss_stringset_create(task->base.window, sset_box, "Size", 0, sizes,
+                               NELEMS(sizes), icons_sset_changed, task,
+                               &task->sset);
     if (rc != result_OK)
       return rc;
   }
 
-  return wuss_colourset_create(&task->cset, task->base.window, cset_box, "Fill",
-                               0, lay.red, icons_cset_changed, task);
+  return wuss_colourset_create(task->base.window, cset_box, "Fill", 0, lay.red,
+                               icons_cset_changed, task, &task->cset);
 }
 
 #define ICONS_GRID      16 /* document-space pitch of the backdrop grid */

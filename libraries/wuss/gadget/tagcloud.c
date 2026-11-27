@@ -342,10 +342,10 @@ static void tagcloud_set_hover(wuss_tagcloud_t *tc, int index)
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_tagcloud_create(wuss_tagcloud_t          **out,
-                              wuss_window_t             *window,
+result_t wuss_tagcloud_create(wuss_window_t             *window,
                               wuss_tagcloud_toggle_fn_t *toggle,
-                              void                      *opaque)
+                              void                      *opaque,
+                              wuss_tagcloud_t          **out)
 {
   wuss_t          *wuss;
   wuss_tagcloud_t *tc;

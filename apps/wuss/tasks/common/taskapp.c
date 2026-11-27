@@ -191,10 +191,10 @@ static result_t instance_ask(taskapp_instance_t *instance)
 
   if (instance->dcs == NULL)
   {
-    rc = wuss_dcs_create(&instance->dcs, instance->wuss, wuss_DCS_KIND_DCS,
+    rc = wuss_dcs_create(instance->wuss, wuss_DCS_KIND_DCS,
                          instance->desc->name,
                          "This document has unsaved changes",
-                         instance_chosen, instance);
+                         instance_chosen, instance, &instance->dcs);
     if (rc != result_OK)
       return rc;
   }
@@ -376,8 +376,8 @@ result_t taskapp_instance_create(wuss_t               *wuss,
 
   if (desc->save_name != NULL || desc->save != NULL)
   {
-    rc = snapshot_saveas_create(&instance->saveas, wuss, desc->save_name,
-                                instance_save, instance);
+    rc = snapshot_saveas_create(wuss, desc->save_name, instance_save, instance,
+                                &instance->saveas);
     if (rc != result_OK)
       goto failure;
     wuss_saveas_set_bitmap_fn(instance->saveas,
@@ -732,8 +732,8 @@ static result_t app_ask_quit(app_t *app, int n, bool shutdown)
              n);
 
   if (app->dcs == NULL)
-    rc = wuss_dcs_create(&app->dcs, app->wuss, wuss_DCS_KIND_QUIT,
-                         app->desc->name, message, app_quit_chosen, app);
+    rc = wuss_dcs_create(app->wuss, wuss_DCS_KIND_QUIT, app->desc->name,
+                         message, app_quit_chosen, app, &app->dcs);
   else
     rc = wuss_dcs_set_message(app->dcs, message);
   if (rc != result_OK)

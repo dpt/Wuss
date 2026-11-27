@@ -674,8 +674,8 @@ static result_t chars_init(chars_task_t *task)
 
   /* columns are limited by the screen and window, not by the item count,
    * which follows the columns (chars_sync) */
-  rc = wuss_gridview_create(&task->gv, task->base.window, CHARS_PAGE_SIZE,
-                            chars_item, 1, NULL, task);
+  rc = wuss_gridview_create(task->base.window, CHARS_PAGE_SIZE, chars_item, 1,
+                            NULL, task, &task->gv);
   if (rc != result_OK)
     return rc;
 

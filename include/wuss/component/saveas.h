@@ -87,8 +87,6 @@ typedef result_t (wuss_saveas_bitmap_fn_t)(bitmap_t **out, void *opaque);
  * with a DRAGGABLE file icon, a leafname writable seeded from \p leafname,
  * Cancel and Save buttons, and a status line.
  *
- * \param[out] out      Filled with the new handle on success, untouched on
- *                      failure.
  * \param[in]  wuss     Window manager.
  * \param[in]  filetype File type offered in the DataSave protocol; copied.
  *                      Also picks the file icon: the icon-set entry
@@ -100,16 +98,18 @@ typedef result_t (wuss_saveas_bitmap_fn_t)(bitmap_t **out, void *opaque);
  * \param[in]  save_fn  Called to write the file once a path is known; must
  *                      not be NULL.
  * \param[in]  opaque   Passed back to \p save_fn.
+ * \param[out] out      Filled with the new handle on success, untouched on
+ *                      failure.
  * \return \ref result_OK on success, \ref result_OOM, \ref result_NULL_ARG
  *         if \p out, \p wuss or \p save_fn is NULL, or a
  *         wuss_task_create/wuss_dialogue_create/wuss_icon_create code.
  */
-result_t wuss_saveas_create(wuss_saveas_t        **out,
-                            wuss_t                *wuss,
+result_t wuss_saveas_create(wuss_t                *wuss,
                             const filetype_t      *filetype,
                             const char            *leafname,
                             wuss_saveas_save_fn_t *save_fn,
-                            void                  *opaque);
+                            void                  *opaque,
+                            wuss_saveas_t        **out);
 
 /**
  * Free a Save As dialogue: closes its window (and so its icons). Safe to

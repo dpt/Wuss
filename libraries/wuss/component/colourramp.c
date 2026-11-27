@@ -289,8 +289,8 @@ static result_t cr_edit(wuss_colourramp_t *ramp, int i)
 
   if (ramp->picker == NULL)
   {
-    rc = wuss_colourpicker_create(&ramp->picker, ramp->wuss, "Stop colour",
-                                  cr_picked, ramp);
+    rc = wuss_colourpicker_create(ramp->wuss, "Stop colour", cr_picked, ramp,
+                                  &ramp->picker);
     if (rc != result_OK)
       return rc;
   }
@@ -576,8 +576,8 @@ static result_t cr_build(wuss_colourramp_t *ramp, const char *title)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(&ramp->dialogue, ramp->wuss,
-                                      ramp->window, NULL, ramp);
+  rc = wuss_dialogue_create_on_window(ramp->wuss, ramp->window, NULL, ramp,
+                                      &ramp->dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -602,19 +602,18 @@ static result_t cr_build(wuss_colourramp_t *ramp, const char *title)
   if (rc != result_OK)
     return rc;
 
-  return wuss_stringset_create(&ramp->blend_set, ramp->window, b.blend,
-                               "Blend", 0, cr_blend_names,
-                               colourspace_BLEND__COUNT, cr_blend_changed,
-                               ramp);
+  return wuss_stringset_create(ramp->window, b.blend, "Blend", 0,
+                               cr_blend_names, colourspace_BLEND__COUNT,
+                               cr_blend_changed, ramp, &ramp->blend_set);
 }
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_colourramp_create(wuss_colourramp_t           **out,
-                                wuss_t                       *wuss,
+result_t wuss_colourramp_create(wuss_t                       *wuss,
                                 const char                   *title,
                                 wuss_colourramp_changed_fn_t *fn,
-                                void                         *opaque)
+                                void                         *opaque,
+                                wuss_colourramp_t           **out)
 {
   static const colour_stop_t grey[2] =
   {

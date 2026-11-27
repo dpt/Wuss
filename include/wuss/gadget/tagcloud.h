@@ -97,17 +97,17 @@ typedef void (wuss_tagcloud_toggle_fn_t)(wuss_tagcloud_t *tagcloud,
  * Create a tag cloud on \p window, with no tags, displayed as a cloud sorted
  * by name with scaling on.
  *
- * \param[out] out    Filled with the new handle on success.
  * \param[in]  window Window to draw the tags on.
  * \param[in]  toggle Called when a click toggles a highlight, or NULL.
  * \param[in]  opaque Passed back to \p toggle.
+ * \param[out] out    Filled with the new handle on success.
  * \return \ref result_OK, \ref result_NULL_ARG if \p out or \p window is
  *         NULL, or \ref result_OOM.
  */
-result_t wuss_tagcloud_create(wuss_tagcloud_t          **out,
-                              wuss_window_t             *window,
+result_t wuss_tagcloud_create(wuss_window_t             *window,
                               wuss_tagcloud_toggle_fn_t *toggle,
-                              void                      *opaque);
+                              void                      *opaque,
+                              wuss_tagcloud_t          **out);
 
 /**
  * Free a tag cloud. Safe to pass NULL.

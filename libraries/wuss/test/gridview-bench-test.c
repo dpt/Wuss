@@ -156,8 +156,8 @@ result_t gridview_bench_test(const char *resources)
   /* ----- create: measures every item once ----- */
 
   t  = clock();
-  rc = wuss_gridview_create(&gv, window, BENCH_COUNT, bench_item, 12, NULL,
-                            &src);
+  rc = wuss_gridview_create(window, BENCH_COUNT, bench_item, 12, NULL, &src,
+                            &gv);
   if (rc != result_OK)
     goto failure;
   bench_report("create (measure + reflow)", 1, t);

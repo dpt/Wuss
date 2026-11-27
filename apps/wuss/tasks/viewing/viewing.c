@@ -182,8 +182,8 @@ static result_t viewing_init(viewing_task_t *task)
   wuss_colourlist_init(&task->colours, task->base.wuss, 4, colour_fields,
                        colour_names);
 
-  rc = wuss_scaleview_create(&task->scaleview, task->base.wuss,
-                             viewing_scaleview_choice, task);
+  rc = wuss_scaleview_create(task->base.wuss, viewing_scaleview_choice, task,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -193,8 +193,8 @@ static result_t viewing_init(viewing_task_t *task)
   /* filled by viewing_info_update as each image loads */
   row.label = "Name";
   row.value = "";
-  return wuss_info_create(&task->info, task->base.delegate, "Image information",
-                          &row, 1);
+  return wuss_info_create(task->base.delegate, "Image information", &row, 1,
+                          &task->info);
 }
 
 /* Draw the image, zoomed, at (x, y), over checks if it has transparent

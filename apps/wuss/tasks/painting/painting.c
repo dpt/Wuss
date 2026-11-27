@@ -385,8 +385,8 @@ static result_t painting_build(painting_task_t            *task,
     return rc;
   painting_layers_changed(task);
 
-  rc = wuss_scaleview_create(&task->scaleview, task->base.wuss,
-                             painting_scaleview_choice, task);
+  rc = wuss_scaleview_create(task->base.wuss, painting_scaleview_choice, task,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -482,8 +482,8 @@ static result_t painting_build(painting_task_t            *task,
                       wuss_MENU_ITEM_NONE, &task->xform_menu);
 
   text = filetype_from_riscos(filetype_RISCOS_TEXT);
-  rc   = wuss_saveas_create(&task->pal_saveas, task->base.wuss, &text,
-                            "palette.hex", painting_palette_save, task);
+  rc   = wuss_saveas_create(task->base.wuss, &text, "palette.hex",
+                            painting_palette_save, task, &task->pal_saveas);
   if (rc != result_OK)
     return rc;
 
