@@ -563,10 +563,11 @@ static int viewing_fit_percent(const viewing_task_t *ic, size2d_t avail)
 }
 
 /* The "Scale view" dialogue's choice */
-static void viewing_scaleview_choice(wuss_scaleview_choice_t choice,
-                                     int                     percent,
-                                     void                   *opaque)
+static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
+                                         int                     percent,
+                                         void                   *opaque)
 {
+  result_t        rc;
   viewing_task_t *ic;
   size2d_t        avail;
   box_t           visible;
@@ -583,9 +584,11 @@ static void viewing_scaleview_choice(wuss_scaleview_choice_t choice,
     wuss_window_move(ic->base.window, POINT(content.x0 - visible.x0,
                                             content.y0 - visible.y0));
     wuss_window_get_max_content(ic->base.window, &avail);
-    if (viewing_zoom(ic, viewing_fit_percent(ic, avail)) == result_OK)
-      (void) wuss_window_place(ic->base.window, &dithermenu_fit_place);
-    return;
+    rc = viewing_zoom(ic, viewing_fit_percent(ic, avail));
+    if (rc != result_OK)
+      return rc;
+    (void) wuss_window_place(ic->base.window, &dithermenu_fit_place);
+    return result_OK;
   }
   else if (choice == wuss_SCALEVIEW_FIT_WINDOW)
   {
@@ -594,7 +597,7 @@ static void viewing_scaleview_choice(wuss_scaleview_choice_t choice,
     percent = viewing_fit_percent(ic, avail);
   }
 
-  (void) viewing_zoom(ic, percent);
+  return viewing_zoom(ic, percent);
 }
 
 /* Arrows, Page Up/Down and Home/End scroll the image; Space shows the next

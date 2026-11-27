@@ -43,9 +43,9 @@ typedef struct sv_test_state
 }
 sv_test_state_t;
 
-static void sv_test_choice(wuss_scaleview_choice_t choice,
-                           int                     percent,
-                           void                   *opaque)
+static result_t sv_test_choice(wuss_scaleview_choice_t choice,
+                               int                     percent,
+                               void                   *opaque)
 {
   sv_test_state_t *state;
 
@@ -54,6 +54,8 @@ static void sv_test_choice(wuss_scaleview_choice_t choice,
   state->calls++;
   state->choice  = (int) choice;
   state->percent = percent;
+
+  return result_OK;
 }
 
 /* SELECT-click the button labelled text on the window under the pointer */

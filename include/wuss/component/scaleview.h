@@ -75,10 +75,13 @@ wuss_scaleview_choice_t;
  * \param[in] choice  What the user chose.
  * \param[in] percent The scale for wuss_SCALEVIEW_SCALE; 0 otherwise.
  * \param[in] opaque  As passed to wuss_scaleview_create.
+ * \return \ref result_OK, or a failure, which the dialogue's window handler
+ *         returns.
  */
-typedef void (wuss_scaleview_choice_fn_t)(wuss_scaleview_choice_t choice,
-                                          int                     percent,
-                                          void                   *opaque);
+typedef result_t
+(wuss_scaleview_choice_fn_t)(wuss_scaleview_choice_t choice,
+                             int                     percent,
+                             void                   *opaque);
 
 /* ----------------------------------------------------------------------- */
 

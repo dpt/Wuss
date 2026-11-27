@@ -708,16 +708,16 @@ static int dithering_fixed_row(const dithering_task_t *dt)
 }
 
 /* The "Scale view" dialogue's choice */
-static void dithering_scaleview_choice(wuss_scaleview_choice_t choice,
-                                       int                     percent,
-                                       void                   *opaque)
+static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
+                                           int                     percent,
+                                           void                   *opaque)
 {
   dithering_task_t *dt;
 
   dt = opaque;
 
   if (dt->base.window == NULL)
-    return;
+    return result_OK;
 
   dt->scale = dithermenu_scale_percent(dt->base.window, choice, percent,
                                        dt->source.size);
@@ -727,6 +727,8 @@ static void dithering_scaleview_choice(wuss_scaleview_choice_t choice,
   wuss_window_invalidate_visible(dt->base.window);
   if (dithering_fit(dt) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
     (void) wuss_window_place(dt->base.window, &dithermenu_fit_place);
+
+  return result_OK;
 }
 
 /* The window opens with the first image. */

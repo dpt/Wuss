@@ -38,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   window handler, or `wuss_dcs_open` on a reopen, returns a failure from it.
 - **Breaking:** `wuss_error_choice_fn_t` returns `result_t`. The error
   window's handler returns the first failure from the callbacks it calls.
+- **Breaking:** `wuss_scaleview_choice_fn_t` returns `result_t`. The
+  dialogue's window handler returns a failure from it.
 
 ## [0.27.0] - 2026-11-26
 

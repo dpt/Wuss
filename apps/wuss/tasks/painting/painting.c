@@ -1297,10 +1297,11 @@ static int painting_fit_zoom(painting_task_t *pt, size2d_t avail)
 /* The "Scale view" dialogue's choice. The canvas zooms by whole steps only,
  * so a pointer lands on one canvas pixel: a percentage rounds to the nearest
  * one, and below 150% is 1:1. */
-static void painting_scaleview_choice(wuss_scaleview_choice_t choice,
-                                      int                     percent,
-                                      void                   *opaque)
+static result_t painting_scaleview_choice(wuss_scaleview_choice_t choice,
+                                          int                     percent,
+                                          void                   *opaque)
 {
+  result_t         rc;
   painting_task_t *pt;
   size2d_t         avail;
   box_t            visible;
@@ -1309,7 +1310,7 @@ static void painting_scaleview_choice(wuss_scaleview_choice_t choice,
 
   pt = opaque;
   if (pt->base.window == NULL)
-    return;
+    return result_OK;
 
   if (choice == wuss_SCALEVIEW_FIT_SCREEN)
   {
@@ -1320,12 +1321,13 @@ static void painting_scaleview_choice(wuss_scaleview_choice_t choice,
     wuss_window_move(pt->base.window, POINT(content.x0 - visible.x0,
                                             content.y0 - visible.y0));
     wuss_window_get_max_content(pt->base.window, &avail);
-    if (painting_set_zoom(pt, painting_fit_zoom(pt, avail)) != result_OK)
-      return;
+    rc = painting_set_zoom(pt, painting_fit_zoom(pt, avail));
+    if (rc != result_OK)
+      return rc;
     if (wuss_window_resize(pt->base.window,
                            painting_stage_size(pt)) == result_OK)
       (void) wuss_window_place(pt->base.window, &task_place);
-    return;
+    return result_OK;
   }
 
   if (choice == wuss_SCALEVIEW_FIT_WINDOW)
@@ -1339,7 +1341,7 @@ static void painting_scaleview_choice(wuss_scaleview_choice_t choice,
     zoom = (percent + 50) / 100;
   }
 
-  (void) painting_set_zoom(pt, zoom);
+  return painting_set_zoom(pt, zoom);
 }
 
 /* move the selection's pixels one pixel in the arrow key's direction, or

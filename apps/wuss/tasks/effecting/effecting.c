@@ -99,16 +99,16 @@ static result_t effecting_fit(effecting_task_t *ec)
 }
 
 /* The "Scale view" dialogue's choice */
-static void effecting_scaleview_choice(wuss_scaleview_choice_t choice,
-                                       int                     percent,
-                                       void                   *opaque)
+static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
+                                           int                     percent,
+                                           void                   *opaque)
 {
   effecting_task_t *ec;
 
   ec = opaque;
 
   if (ec->base.window == NULL)
-    return;
+    return result_OK;
 
   ec->scale = dithermenu_scale_percent(ec->base.window, choice, percent,
                                        ec->source.size);
@@ -118,6 +118,8 @@ static void effecting_scaleview_choice(wuss_scaleview_choice_t choice,
   wuss_window_invalidate_visible(ec->base.window);
   if (effecting_fit(ec) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
     (void) wuss_window_place(ec->base.window, &dithermenu_fit_place);
+
+  return result_OK;
 }
 
 /* Re-apply to next, an rgba8888 bitmap whose pixels it takes, named path and

@@ -187,15 +187,14 @@ static void sv_dismiss(wuss_scaleview_t *sv)
 }
 
 /* dismiss the dialogue and report the choice. The callback comes last: it
- * may destroy or reopen the dialogue */
+ * may destroy or reopen the dialogue. Returns the callback's result. */
 static result_t sv_choose(wuss_scaleview_t       *sv,
                           wuss_scaleview_choice_t choice,
                           int                     percent)
 {
   sv_dismiss(sv);
-  sv->fn(choice, percent, sv->opaque);
 
-  return result_OK;
+  return sv->fn(choice, percent, sv->opaque);
 }
 
 /* report the choice: ADJUST leaves the dialogue open, as in RISC OS */
@@ -208,10 +207,7 @@ static result_t sv_act(wuss_scaleview_t       *sv,
     sv->percent = percent;
 
   if (button & wuss_BUTTON_ADJUST)
-  {
-    sv->fn(choice, percent, sv->opaque);
-    return result_OK;
-  }
+    return sv->fn(choice, percent, sv->opaque);
 
   return sv_choose(sv, choice, percent);
 }
