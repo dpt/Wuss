@@ -264,7 +264,6 @@ int wuss_colourset_handle_event(wuss_colourset_t   *cs,
 {
   result_t      rc;
   wuss_colour_t colour;
-  int           ok;
 
   switch (event->kind)
   {
@@ -285,8 +284,7 @@ int wuss_colourset_handle_event(wuss_colourset_t   *cs,
 
     cs->picking = 0;
 
-    colour = wuss_colourmenu_selected(event, &ok); /* moves the tick too */
-    if (!ok)
+    if (!wuss_colourmenu_selected(event, &colour)) /* moves the tick too */
       return 0;
 
     /* a pick of the nearest entry to an unmatched RGB is still a change */

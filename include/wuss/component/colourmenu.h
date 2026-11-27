@@ -108,20 +108,18 @@ void wuss_colourmenu_set_ticked_rgb(colour_t colour);
 /**
  * Resolve a wuss_EVENT_MENU_SELECT event to the picked palette index.
  *
- * Call from the task's wuss_EVENT_MENU_SELECT case. Returns 0 with \p ok
- * cleared -- not a match -- unless \p ev is a MENU_SELECT whose menu is the
- * colourmenu singleton's own. A match also moves the tick to the picked row
- * (see wuss_colourmenu_set_ticked), including on the rows of a menu an
- * ADJUST pick has left open.
+ * Call from the task's wuss_EVENT_MENU_SELECT case. Not a match unless \p ev
+ * is a MENU_SELECT whose menu is the colourmenu singleton's own. A match
+ * also moves the tick to the picked row (see wuss_colourmenu_set_ticked),
+ * including on the rows of a menu an ADJUST pick has left open.
  *
- * \param[in]  ev The event passed to the task's handle callback.
- * \param[out] ok Set non-zero if \p ev was the colourmenu's, else zero. May
- *                be NULL.
- * \return The selected palette index, wuss_NO_BACKGROUND for the "None" row,
- *         or 0 if \p ev is not the colourmenu's (check \p ok to tell that
- *         from a real index 0).
+ * \param[in]  ev     The event passed to the task's handle callback.
+ * \param[out] colour Set on a match to the selected palette index, or to
+ *                    wuss_NO_BACKGROUND for the "None" row; untouched
+ *                    otherwise.
+ * \return Non-zero if \p ev was the colourmenu's, else zero.
  */
-wuss_colour_t wuss_colourmenu_selected(const wuss_event_t *ev, int *ok);
+int wuss_colourmenu_selected(const wuss_event_t *ev, wuss_colour_t *colour);
 
 /**
  * Answer a wuss_EVENT_PRE_SUBMENU_OPEN by opening the singleton as that

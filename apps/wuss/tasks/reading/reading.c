@@ -675,7 +675,6 @@ static result_t reading_handle(wuss_window_t      *window,
       result_t      rc;
       const char   *name;
       wuss_colour_t picked;
-      int           mine;
 
       name = wuss_fontmenu_selected(event);
       if (name != NULL)
@@ -697,8 +696,7 @@ static result_t reading_handle(wuss_window_t      *window,
         return reading_set_align(tcx, event->data.menu_select.index);
       if (tcx->colourmenu_target == NULL)
         return result_OK;
-      picked = wuss_colourmenu_selected(event, &mine);
-      if (!mine)
+      if (!wuss_colourmenu_selected(event, &picked))
         return result_OK;
       if (tcx->colourmenu_target == &tcx->fg_index)
         return reading_set_fg(tcx, picked);

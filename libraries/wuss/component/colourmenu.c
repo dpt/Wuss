@@ -200,12 +200,9 @@ void wuss_colourmenu_set_ticked_rgb(colour_t colour)
   wuss_colourmenu_set_ticked(index);
 }
 
-wuss_colour_t wuss_colourmenu_selected(const wuss_event_t *ev, int *ok)
+int wuss_colourmenu_selected(const wuss_event_t *ev, wuss_colour_t *colour)
 {
   int index;
-
-  if (ok != NULL)
-    *ok = 0;
 
   index = wuss_menu_select_index(ev, g.menu);
   if (index < 0)
@@ -217,9 +214,8 @@ wuss_colour_t wuss_colourmenu_selected(const wuss_event_t *ev, int *ok)
   wuss_colourmenu_set_ticked(g.menu->items[index].swatch);
   wuss_menu_tick_exclusive_live(wuss__menu_chain(g.wuss), g.menu, index);
 
-  if (ok != NULL)
-    *ok = 1;
-  return g.menu->items[index].swatch;
+  *colour = g.menu->items[index].swatch;
+  return 1;
 }
 
 result_t wuss_colourmenu_open_rgb(const wuss_t       *wuss,
@@ -248,10 +244,8 @@ int wuss_colourmenu_selected_rgb(const wuss_event_t *ev, colour_t *colour)
   const colour_t *palette;
   int             npalette;
   wuss_colour_t   picked;
-  int             ok;
 
-  picked = wuss_colourmenu_selected(ev, &ok);
-  if (!ok)
+  if (!wuss_colourmenu_selected(ev, &picked))
     return 0;
 
   palette = wuss_get_palette(g.wuss, &npalette);

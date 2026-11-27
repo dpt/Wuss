@@ -986,14 +986,13 @@ static result_t pinboard_menu_select(pinboard_t         *pb,
 {
   result_t           rc;
   const wuss_menu_t *menu;
-  int                index, ok, pin;
+  int                index, pin;
   wuss_colour_t      colour;
 
   menu  = event->data.menu_select.menu;
   index = event->data.menu_select.index;
 
-  colour = wuss_colourmenu_selected(event, &ok);
-  if (ok)
+  if (wuss_colourmenu_selected(event, &colour))
   {
     if (colour != wuss_NO_BACKGROUND)
     {

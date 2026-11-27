@@ -818,11 +818,9 @@ static result_t jotting_menu_select(jotting_t          *note,
 {
   result_t      rc;
   wuss_colour_t colour;
-  int           ok;
   void         *instance;
 
-  colour = wuss_colourmenu_selected(event, &ok);
-  if (ok)
+  if (wuss_colourmenu_selected(event, &colour))
   {
     if (colour == wuss_NO_BACKGROUND)
       return result_OK;

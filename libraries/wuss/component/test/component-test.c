@@ -565,7 +565,6 @@ FontMenuOK: ;
     const wuss_menu_t *cmm;
     wuss_event_t       ev;
     wuss_colour_t      picked;
-    int                ok;
     int                i;
 
     wuss_colourmenu_set_none(0);
@@ -591,22 +590,22 @@ FontMenuOK: ;
     ev.data.menu_select.menu   = cmm;
     ev.data.menu_select.index  = 1;
     ev.data.menu_select.button = wuss_BUTTON_SELECT;
-    ok = -1;
-    picked = wuss_colourmenu_selected(&ev, &ok);
-    if (!ok || picked != (wuss_colour_t) 1)             goto ColourMenuFail;
+    picked = (wuss_colour_t) 99;
+    if (!wuss_colourmenu_selected(&ev, &picked))         goto ColourMenuFail;
+    if (picked != (wuss_colour_t) 1)                     goto ColourMenuFail;
 
-    /* wrong event kind, foreign menu and out-of-range index all decline */
+    /* wrong event kind, foreign menu and out-of-range index all decline and
+     * leave the out-param alone */
+    picked = (wuss_colour_t) 99;
     ev.kind = wuss_EVENT_IDLE;
-    if (wuss_colourmenu_selected(&ev, &ok) != 0 || ok)
-      goto ColourMenuFail;
+    if (wuss_colourmenu_selected(&ev, &picked))          goto ColourMenuFail;
     ev.kind                   = wuss_EVENT_MENU_SELECT;
     ev.data.menu_select.menu  = NULL;
-    if (wuss_colourmenu_selected(&ev, &ok) != 0 || ok)
-      goto ColourMenuFail;
+    if (wuss_colourmenu_selected(&ev, &picked))          goto ColourMenuFail;
     ev.data.menu_select.menu  = cmm;
     ev.data.menu_select.index = cmm->nitems;
-    if (wuss_colourmenu_selected(&ev, &ok) != 0 || ok)
-      goto ColourMenuFail;
+    if (wuss_colourmenu_selected(&ev, &picked))          goto ColourMenuFail;
+    if (picked != (wuss_colour_t) 99)                    goto ColourMenuFail;
 
     if (wuss_colourmenu_menu(NULL) != NULL)              goto ColourMenuFail;
 
@@ -627,9 +626,8 @@ FontMenuOK: ;
     ev.data.menu_select.menu   = cmm;
     ev.data.menu_select.index  = cmm->nitems - 1;
     ev.data.menu_select.button = wuss_BUTTON_SELECT;
-    ok = -1;
-    picked = wuss_colourmenu_selected(&ev, &ok);
-    if (!ok || picked != wuss_NO_BACKGROUND)             goto ColourMenuFail;
+    if (!wuss_colourmenu_selected(&ev, &picked))         goto ColourMenuFail;
+    if (picked != wuss_NO_BACKGROUND)                    goto ColourMenuFail;
 
     /* set_ticked marks exactly one row (swatch and tick together); the RGB
      * form finds it by exact palette match; an unmatched value clears all */
