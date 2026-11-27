@@ -24,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_gridview_activate_fn_t` returns `result_t`, and
   `wuss_gridview_handle_event` takes a `result_t *out_result` that receives
   it.
+- **Breaking:** `wuss_nodeview_activate_fn_t` and `wuss_nodeview_changed_fn_t`
+  return `result_t`, and `wuss_nodeview_handle_event` takes a
+  `result_t *out_result` that receives it.
 
 ## [0.27.0] - 2026-11-26
 

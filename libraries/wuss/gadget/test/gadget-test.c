@@ -80,6 +80,30 @@ static result_t gridview_test_activate(wuss_gridview_t *gridview,
   return result_BAD_ARG;
 }
 
+/* nodeview activate callback: fails, to show that handle_event passes the
+ * failure on */
+static result_t nodeview_test_activate(wuss_nodeview_t *nodeview,
+                                       nodegraph_node_t node,
+                                       void            *opaque)
+{
+  NOT_USED(nodeview);
+  NOT_USED(node);
+  NOT_USED(opaque);
+
+  return result_BAD_ARG;
+}
+
+/* nodeview changed callback: fails with a different code, so the test can
+ * tell it from activate */
+static result_t nodeview_test_changed(wuss_nodeview_t *nodeview,
+                                      void            *opaque)
+{
+  NOT_USED(nodeview);
+  NOT_USED(opaque);
+
+  return result_NULL_ARG;
+}
+
 /* gridview drag callback: records the offered index at opaque, then declines
  * so no core drag starts */
 static int gridview_test_drag(wuss_gridview_t *gridview,
@@ -1243,6 +1267,9 @@ RelayoutOK: ;
     nodegraph_node_t a, b, c, d;
     wuss_nodeview_t *ntnv;
     int              xa, ya, xb, yb, xc, yc, xd, yd;
+    wuss_event_t     ntev;
+    result_t         ntrc;
+    int              y;
 
     ntwin   = NULL;
     ntgraph = NULL;
@@ -1269,7 +1296,8 @@ RelayoutOK: ;
         nodegraph_link(ntgraph, d, c, 1) != result_OK)
       goto TidyFail;
 
-    rc = wuss_nodeview_create(ntwin, ntgraph, NULL, NULL, NULL, &ntnv);
+    rc = wuss_nodeview_create(ntwin, ntgraph, nodeview_test_activate,
+                              nodeview_test_changed, NULL, &ntnv);
     if (rc != result_OK) goto TidyFail;
     rc = wuss_nodeview_tidy(ntnv);
     if (rc != result_OK) goto TidyFail;
@@ -1288,6 +1316,37 @@ RelayoutOK: ;
       goto TidyFail;
     if (wuss_nodeview_node_at(ntnv, POINT(xd + 1, yd - 1)) == b)
       goto TidyFail; /* no overlap */
+
+    /* a double-click on a's body reaches activate, whose failure comes
+     * back through out_result */
+    memset(&ntev, 0, sizeof(ntev));
+    ntev.kind              = wuss_EVENT_MOUSE;
+    ntev.data.mouse.action = wuss_MOUSE_DOWN;
+    ntev.data.mouse.point  = POINT(xa + 30, ya + 1);
+    ntev.data.mouse.button = wuss_BUTTON_SELECT | wuss_BUTTON_DOUBLE;
+    if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    if (ntrc != result_BAD_ARG) goto TidyFail;
+
+    /* a SELECT DOWN on b's input lifts the a-b link, and an UP there makes
+     * it again; each reaches changed, whose failure comes back. The port's
+     * height hangs on the font, so walk down b's left edge to find it. */
+    ntev.data.mouse.button = wuss_BUTTON_SELECT;
+    for (y = yb; y < yb + 80; y++)
+    {
+      ntev.data.mouse.action = wuss_MOUSE_DOWN;
+      ntev.data.mouse.point  = POINT(xb, y);
+      (void) wuss_nodeview_handle_event(ntnv, &ntev, &ntrc);
+      if (ntrc != result_OK)
+        break;
+      ntev.data.mouse.action = wuss_MOUSE_UP;
+      (void) wuss_nodeview_handle_event(ntnv, &ntev, &ntrc);
+    }
+    if (ntrc != result_NULL_ARG) goto TidyFail;
+    if (nodegraph_source(ntgraph, b, 0) != nodegraph_NONE) goto TidyFail;
+    ntev.data.mouse.action = wuss_MOUSE_UP;
+    if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    if (ntrc != result_NULL_ARG) goto TidyFail;
+    if (nodegraph_source(ntgraph, b, 0) != a) goto TidyFail;
 
     wuss_nodeview_destroy(ntnv);
     nodegraph_destroy(ntgraph);

@@ -962,9 +962,9 @@ static result_t texturing_randomise(texturing_task_t *task)
 /* wuss_nodeview_activate_fn_t: open the node's dialogue by the pointer, or
  * reroll a Seed node, or open an Effects node's stack or a Ramp node's
  * editor */
-static void texturing_activate(wuss_nodeview_t *nodeview,
-                               nodegraph_node_t node,
-                               void            *opaque)
+static result_t texturing_activate(wuss_nodeview_t *nodeview,
+                                   nodegraph_node_t node,
+                                   void            *opaque)
 {
   texturing_task_t    *task;
   int                  conf;
@@ -979,24 +979,20 @@ static void texturing_activate(wuss_nodeview_t *nodeview,
   if (conf == TEXTURING_NODE_EFFECTS)
   {
     fx = texturing_node(task->graph, node)->client;
-    if (fx != NULL)
-      (void) effectstack_open(&fx->stack, task->graph_window);
-    return;
+    if (fx == NULL)
+      return result_OK;
+    return effectstack_open(&fx->stack, task->graph_window);
   }
   if (conf == TEXTURING_NODE_SEED)
   {
     texturing_reroll(task, node);
-    (void) texturing_update(task);
-    return;
+    return texturing_update(task);
   }
   if (conf == TEXTURING_NODE_RAMP)
-  {
-    (void) texturing_ramp_open(task, node);
-    return;
-  }
+    return texturing_ramp_open(task, node);
   if (conf >= TEXTURING_NCONFS)
-    return; /* the Output's settings are the Display menu; a Colours node's
-             * scheme menu opens on MENU */
+    return result_OK; /* the Output's settings are the Display menu; a
+                       * Colours node's scheme menu opens on MENU */
 
   texturing_bind(task, conf, node);
   win = wuss_dialogue_window(task->confs[conf].dialogue);
@@ -1007,15 +1003,17 @@ static void texturing_activate(wuss_nodeview_t *nodeview,
   (void) wuss_window_place(win, &place);
   (void) wuss_window_set_hidden(win, 0);
   wuss_window_restack(win, wuss_ZORDER_FRONT); /* shows where it last was */
+
+  return result_OK;
 }
 
 /* wuss_nodeview_changed_fn_t: a link was made or broken */
-static void texturing_changed(wuss_nodeview_t *nodeview, void *opaque)
+static result_t texturing_changed(wuss_nodeview_t *nodeview, void *opaque)
 {
   NOT_USED(nodeview);
 
   /* the gadget has repainted the link itself */
-  (void) texturing_show(opaque);
+  return texturing_show(opaque);
 }
 
 /* wuss_nodeview_describe_fn_t: a line per dialogue row, a Colours node's
@@ -1212,11 +1210,13 @@ static result_t texturing_drop(texturing_task_t *task, const char *path)
 static result_t texturing_graph_mouse(texturing_task_t   *task,
                                       const wuss_event_t *event)
 {
+  result_t         rc;
   nodegraph_node_t n;
 
-  if (task->nodeview == NULL ||
-      wuss_nodeview_handle_event(task->nodeview, event))
+  if (task->nodeview == NULL)
     return result_OK;
+  if (wuss_nodeview_handle_event(task->nodeview, event, &rc))
+    return rc;
 
   if (event->data.mouse.action != wuss_MOUSE_DOWN ||
       !(event->data.mouse.button & wuss_BUTTON_MENU))
@@ -1413,7 +1413,8 @@ static result_t texturing_handle(wuss_window_t      *window,
   case wuss_EVENT_REDRAW:
     if (window == task->graph_window)
     {
-      (void) wuss_nodeview_handle_event(task->nodeview, event);
+      /* a REDRAW calls no callback, so nothing to fail */
+      (void) wuss_nodeview_handle_event(task->nodeview, event, &rc);
       return result_OK;
     }
     return texturing_redraw(event, task);

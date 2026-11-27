@@ -437,15 +437,18 @@ static void nodeview_redraw(wuss_nodeview_t *nv, const wuss_event_t *event)
 
 /* ----------------------------------------------------------------------- */
 
-static void nodeview_changed(wuss_nodeview_t *nv)
+static result_t nodeview_changed(wuss_nodeview_t *nv)
 {
-  if (nv->changed)
-    nv->changed(nv, nv->opaque);
+  if (nv->changed == NULL)
+    return result_OK;
+
+  return nv->changed(nv, nv->opaque);
 }
 
 static int nodeview_down(wuss_nodeview_t *nv,
                          point_t          p,
-                         wuss_button_t    button)
+                         wuss_button_t    button,
+                         result_t        *out_result)
 {
   nodegraph_node_t n, src;
   int              port, x, y;
@@ -475,7 +478,7 @@ static int nodeview_down(wuss_nodeview_t *nv,
     nodeview_invalidate_line(nv, nodeview_port(nv, src, -1),
                              nodeview_port(nv, n, port));
     (void) nodegraph_unlink(nv->graph, n, port);
-    nodeview_changed(nv);
+    *out_result    = nodeview_changed(nv);
     nv->drag       = NODEVIEW_DRAG_LINK;
     nv->drag_node  = src;
     nv->drag_point = p;
@@ -488,7 +491,7 @@ static int nodeview_down(wuss_nodeview_t *nv,
     {
       nv->drag = NODEVIEW_DRAG_NONE;
       if (nv->activate)
-        nv->activate(nv, n, nv->opaque);
+        *out_result = nv->activate(nv, n, nv->opaque);
       return 1;
     }
     (void) nodegraph_get_pos(nv->graph, n, &x, &y);
@@ -528,7 +531,7 @@ static int nodeview_move(wuss_nodeview_t *nv, point_t p)
   return 1;
 }
 
-static int nodeview_up(wuss_nodeview_t *nv, point_t p)
+static int nodeview_up(wuss_nodeview_t *nv, point_t p, result_t *out_result)
 {
   nodegraph_node_t n;
   int              port;
@@ -554,7 +557,7 @@ static int nodeview_up(wuss_nodeview_t *nv, point_t p)
                                  nodeview_port(nv, n, port));
       nodeview_invalidate_line(nv, nodeview_port(nv, nv->drag_node, -1),
                                nodeview_port(nv, n, port));
-      nodeview_changed(nv);
+      *out_result = nodeview_changed(nv);
     }
   }
   nv->drag = NODEVIEW_DRAG_NONE;
@@ -780,8 +783,11 @@ void wuss_nodeview_destroy(wuss_nodeview_t *doomed)
 }
 
 int wuss_nodeview_handle_event(wuss_nodeview_t    *nv,
-                               const wuss_event_t *event)
+                               const wuss_event_t *event,
+                               result_t           *out_result)
 {
+  *out_result = result_OK;
+
   switch (event->kind)
   {
   case wuss_EVENT_REDRAW:
@@ -793,11 +799,11 @@ int wuss_nodeview_handle_event(wuss_nodeview_t    *nv,
     {
     case wuss_MOUSE_DOWN:
       return nodeview_down(nv, event->data.mouse.point,
-                           event->data.mouse.button);
+                           event->data.mouse.button, out_result);
     case wuss_MOUSE_MOVE:
       return nodeview_move(nv, event->data.mouse.point);
     case wuss_MOUSE_UP:
-      return nodeview_up(nv, event->data.mouse.point);
+      return nodeview_up(nv, event->data.mouse.point, out_result);
     }
     return 0;
 
