@@ -201,8 +201,8 @@ effectstack_element_t *effectstack_selected(effectstack_t *stack, int *index)
 
 /* wuss_gridview_item_fn_t: opaque is the effectstack_t */
 static void effectstack_item(int                   index,
-                             void                 *opaque,
-                             wuss_gridview_item_t *out)
+                             wuss_gridview_item_t *out,
+                             void                 *opaque)
 {
   effectstack_t               *stack;
   const effectstack_element_t *el;

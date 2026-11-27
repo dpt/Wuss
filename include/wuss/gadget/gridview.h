@@ -109,12 +109,12 @@ wuss_gridview_item_t;
  * Item callback: fills \p out with item \p index's appearance.
  *
  * \param[in]  index  Item index, 0..count-1.
- * \param[in]  opaque As passed to \ref wuss_gridview_create.
  * \param[out] out    Filled with the item's glyph and label.
+ * \param[in]  opaque As passed to \ref wuss_gridview_create.
  */
 typedef void (wuss_gridview_item_fn_t)(int                    index,
-                                       void                  *opaque,
-                                       wuss_gridview_item_t  *out);
+                                       wuss_gridview_item_t  *out,
+                                       void                  *opaque);
 
 /**
  * Activate callback: the user double-clicked item \p index. The callback may

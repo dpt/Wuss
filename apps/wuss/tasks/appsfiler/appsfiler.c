@@ -79,7 +79,7 @@ static int apps_count(const apps_window_t *aw)
   return tasks_entry_count(aw->category);
 }
 
-static void apps_item(int index, void *opaque, wuss_gridview_item_t *out)
+static void apps_item(int index, wuss_gridview_item_t *out, void *opaque)
 {
   apps_window_t *aw;
 

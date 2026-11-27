@@ -1209,8 +1209,8 @@ failure:
 /* ----------------------------------------------------------------------- */
 
 static void configuring_item(int                   index,
-                             void                 *opaque,
-                             wuss_gridview_item_t *out)
+                             wuss_gridview_item_t *out,
+                             void                 *opaque)
 {
   configuring_task_t *task;
 

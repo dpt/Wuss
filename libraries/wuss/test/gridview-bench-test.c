@@ -43,7 +43,7 @@ typedef struct bench_source
 }
 bench_source_t;
 
-static void bench_item(int index, void *opaque, wuss_gridview_item_t *out)
+static void bench_item(int index, wuss_gridview_item_t *out, void *opaque)
 {
   bench_source_t *src;
 

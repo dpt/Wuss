@@ -56,8 +56,8 @@ static const char *const gridview_test_labels[] =
 };
 
 static void gridview_test_item(int                   index,
-                               void                 *opaque,
-                               wuss_gridview_item_t *out)
+                               wuss_gridview_item_t *out,
+                               void                 *opaque)
 {
   NOT_USED(opaque);
 
@@ -172,8 +172,8 @@ static result_t gridview_test_draw(wuss_gridview_t    *gridview,
 /* gridview item source like gridview_test_item, but with the bitmap at
  * opaque as every item's glyph */
 static void gridview_test_glyph_item(int                   index,
-                                     void                 *opaque,
-                                     wuss_gridview_item_t *out)
+                                     wuss_gridview_item_t *out,
+                                     void                 *opaque)
 {
   out->glyph = (const bitmap_t *) opaque;
   out->label = gridview_test_labels[index];

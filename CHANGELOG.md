@@ -45,6 +45,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `out_result`, and still draws the other cells.
 - **Breaking:** `wuss_dialogue_action_fn_t` takes `(button, opaque)`, so
   `opaque` comes last as in every other callback.
+- **Breaking:** `wuss_gridview_item_fn_t` takes `(index, out, opaque)`, so
+  `opaque` comes last, after the out-param.
 
 ## [0.27.0] - 2026-11-26
 
