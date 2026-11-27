@@ -338,14 +338,14 @@ result_t wuss_api_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_task_is_hidden follows wuss_task_set_hidden\n");
-  if (wuss_task_is_hidden(wuss, parent))
+  if (wuss_task_is_hidden(parent))
     goto Failure;
   rc = wuss_task_set_hidden(parent, 1);
-  if (rc != result_OK || !wuss_task_is_hidden(wuss, parent) ||
-      wuss_task_is_hidden(wuss, task))
+  if (rc != result_OK || !wuss_task_is_hidden(parent) ||
+      wuss_task_is_hidden(task))
     goto Failure;
   rc = wuss_task_set_hidden(parent, 0);
-  if (rc != result_OK || wuss_task_is_hidden(wuss, parent))
+  if (rc != result_OK || wuss_task_is_hidden(parent))
     goto Failure;
 
   printf("test: wuss_clear_touched leaves no touched extent\n");

@@ -382,7 +382,7 @@ static int filing_hidden(filing_task_t *task)
 {
   int hidden;
 
-  hidden = wuss_task_is_hidden(task->wuss, task->delegate) != 0;
+  hidden = wuss_task_is_hidden(task->delegate) != 0;
   if (hidden != task->hidden)
     filing_label_hide(task, hidden);
 

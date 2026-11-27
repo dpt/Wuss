@@ -498,7 +498,7 @@ static bool app_hidden(app_t *app)
 {
   bool hidden;
 
-  hidden = wuss_task_is_hidden(app->wuss, app->task) != 0;
+  hidden = wuss_task_is_hidden(app->task) != 0;
   if (hidden != app->hidden)
     app_label_hide(app, hidden);
 

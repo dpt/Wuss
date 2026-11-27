@@ -127,7 +127,7 @@ static int apps_hidden(apps_task_t *task)
 {
   int hidden;
 
-  hidden = wuss_task_is_hidden(task->wuss, task->delegate) != 0;
+  hidden = wuss_task_is_hidden(task->delegate) != 0;
   if (hidden != task->hidden)
     apps_label_hide(task, hidden);
 
