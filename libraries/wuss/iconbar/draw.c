@@ -226,26 +226,31 @@ void wuss__iconbar_icon_box(const wuss_t *wuss, int index, box_t *out)
 {
   box_t                      slot;
   const wuss_iconbar_icon_t *icon;
-  int                        h, block, font_h;
+  int                        h, font_h, label_y0;
 
   wuss__iconbar_slot_box(wuss, index, &slot);
 
-  icon  = wuss->iconbar.icons[index];
-  h     = (icon->spec.image != NULL) ? icon->spec.image->size.h
-                                     : WUSS_ICONBAR_ICON;
-  block = h;
+  icon = wuss->iconbar.icons[index];
+  h    = (icon->spec.image != NULL) ? icon->spec.image->size.h
+                                    : WUSS_ICONBAR_ICON;
 
+  /* the top of the label row, which iconbar_draw_icon fills */
+  font_h   = wuss__system_font_height(wuss);
+  label_y0 = slot.y1 - WUSS_ICONBAR_BELOW - font_h;
+
+  out->x0 = slot.x0;
+  out->x1 = slot.x1;
   if (icon->spec.text[0] != '\0' && wuss->fonts.fonts[0] != NULL)
   {
-    bmfont_get_info(wuss->fonts.fonts[0], NULL, &font_h, NULL, NULL);
-    block += WUSS_ICONBAR_TEXT_PAD + font_h;
+    out->y1 = label_y0 - WUSS_ICONBAR_TEXT_PAD;
+    out->y0 = out->y1 - h;
   }
-
-  /* spare space splits 5:3 above:below, rounded to nearest */
-  out->x0 = slot.x0;
-  out->y0 = slot.y0 + ((wuss__iconbar_height(wuss) - block) * 5 + 4) / 8;
-  out->x1 = slot.x1;
-  out->y1 = out->y0 + h;
+  else
+  {
+    out->y0 = label_y0 + font_h / 2 - WUSS_ICONBAR_ICON +
+              (WUSS_ICONBAR_ICON - h) / 2;
+    out->y1 = out->y0 + h;
+  }
 }
 
 /* ----------------------------------------------------------------------- */

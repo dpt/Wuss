@@ -69,11 +69,13 @@
 #define WUSS_FALLBACK_FONT_HEIGHT 10
 
 /* The icon bar's height is a WUSS_ICONBAR_ICON high icon, WUSS_ICONBAR_TEXT_PAD
- * of clear space, a label of the system font and WUSS_ICONBAR_MARGIN, split
- * 5:3 above:below the icon and label. See wuss__iconbar_height */
+ * of clear space, a label of the system font, WUSS_ICONBAR_ABOVE above them
+ * and WUSS_ICONBAR_BELOW below them, as RISC OS lays out its icon bar. See
+ * wuss__iconbar_height */
 #define WUSS_ICONBAR_ICON     34
 #define WUSS_ICONBAR_TEXT_PAD 2
-#define WUSS_ICONBAR_MARGIN   21
+#define WUSS_ICONBAR_ABOVE    8
+#define WUSS_ICONBAR_BELOW    4
 
 /* The safe area wuss_window_create_at places windows in: the screen inset by
  * WUSS_SAFE_INSET, and at the bottom by WUSS_SAFE_INSET_BOTTOM(wuss), which

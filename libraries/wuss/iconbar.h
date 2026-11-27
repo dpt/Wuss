@@ -34,8 +34,11 @@
 #define WUSS_ICONBAR_POP_ZONE     2
 #define WUSS_ICONBAR_POP_DELAY_MS 400
 
-/* Vertical placement: the icon (plus WUSS_ICONBAR_TEXT_PAD and the font
- * height if labelled) has the spare bar height split 5:3 above:below. */
+/* Vertical placement, as RISC OS: a labelled icon's label sits
+ * WUSS_ICONBAR_BELOW above the bar's bottom, with the image
+ * WUSS_ICONBAR_TEXT_PAD above it. An unlabelled icon's image is centred in a
+ * WUSS_ICONBAR_ICON box whose bottom is level with the middle of the labels,
+ * so the two kinds share a centre line. */
 #define WUSS_ICONBAR_OUTLINE    1
 
 /* A live icon bar icon is its creation spec plus the task it delivers

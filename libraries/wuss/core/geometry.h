@@ -9,8 +9,8 @@
 /* height of the icon bar strip for the current system font */
 static inline int wuss__iconbar_height(const wuss_t *wuss)
 {
-  return WUSS_ICONBAR_ICON + WUSS_ICONBAR_TEXT_PAD +
-         wuss__system_font_height(wuss) + WUSS_ICONBAR_MARGIN;
+  return WUSS_ICONBAR_ABOVE + WUSS_ICONBAR_ICON + WUSS_ICONBAR_TEXT_PAD +
+         wuss__system_font_height(wuss) + WUSS_ICONBAR_BELOW;
 }
 
 
