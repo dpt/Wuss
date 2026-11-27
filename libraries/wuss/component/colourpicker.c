@@ -317,8 +317,9 @@ static void cp_set_colour(wuss_colourpicker_t *picker, colour_t colour)
 }
 
 /* v has changed: requantise, repaint and report if the colour moved. The
- * callback comes last: it may destroy the picker */
-static void cp_changed(wuss_colourpicker_t *picker, int from_hex)
+ * callback comes last: it may destroy the picker. Returns the callback's
+ * result. */
+static result_t cp_changed(wuss_colourpicker_t *picker, int from_hex)
 {
   colourspace_rgb_t rgb;
   colour_t          colour;
@@ -326,14 +327,14 @@ static void cp_changed(wuss_colourpicker_t *picker, int from_hex)
   cp_to_rgb(picker->model, picker->v, &rgb);
   colour = colourspace_to_colour(&rgb);
   if (colour.primary == picker->colour.primary)
-    return;
+    return result_OK;
 
   picker->colour = colour;
   cp_sync_swatch(picker, CP_SWATCH_NEW, colour);
   if (!from_hex)
     cp_sync_hex(picker); /* leave the user's typing alone */
 
-  picker->fn(colour, picker->opaque);
+  return picker->fn(colour, picker->opaque);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -356,7 +357,7 @@ static result_t cp_action_ok(void *opaque, wuss_button_t button)
 
 static result_t cp_action_cancel(void *opaque, wuss_button_t button)
 {
-  result_t             rc;
+  result_t             rc, crc;
   wuss_colourpicker_t *picker;
 
   picker = opaque;
@@ -368,7 +369,9 @@ static result_t cp_action_cancel(void *opaque, wuss_button_t button)
   if (!(button & wuss_BUTTON_ADJUST))
     rc = wuss_dialogue_hide(picker->dialogue);
 
-  picker->fn(picker->old, picker->opaque);
+  crc = picker->fn(picker->old, picker->opaque);
+  if (rc == result_OK)
+    rc = crc;
 
   return rc;
 }
@@ -396,9 +399,8 @@ static result_t cp_icon(wuss_colourpicker_t *picker,
       continue;
 
     picker->v[i] = value / model->channels[i].scale;
-    cp_changed(picker, 0);
 
-    return result_OK;
+    return cp_changed(picker, 0);
   }
 
   if (event->data.icon.action != wuss_MOUSE_UP)
@@ -433,9 +435,8 @@ static result_t cp_icon(wuss_colourpicker_t *picker,
     colourspace_from_colour(colour, &rgb);
     cp_from_rgb(picker->model, &rgb, picker->v);
     cp_sync_sliders(picker);
-    cp_changed(picker, 1);
 
-    return result_OK;
+    return cp_changed(picker, 1);
   }
 
   rc = result_OK;

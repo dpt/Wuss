@@ -42,7 +42,7 @@ typedef struct cp_test_state
 }
 cp_test_state_t;
 
-static void cp_test_changed(colour_t colour, void *opaque)
+static result_t cp_test_changed(colour_t colour, void *opaque)
 {
   cp_test_state_t *state;
 
@@ -50,6 +50,8 @@ static void cp_test_changed(colour_t colour, void *opaque)
 
   state->calls++;
   state->last = colour;
+
+  return result_OK;
 }
 
 /* the first shown icon on the window with this text, or NULL */

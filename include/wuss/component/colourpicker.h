@@ -58,9 +58,11 @@ typedef struct wuss_colourpicker wuss_colourpicker_t;
  *
  * \param[in] colour The colour, opaque.
  * \param[in] opaque As passed to wuss_colourpicker_create.
+ * \return \ref result_OK, or a failure, which the picker's window handler
+ *         returns.
  */
-typedef void (wuss_colourpicker_changed_fn_t)(colour_t  colour,
-                                              void     *opaque);
+typedef result_t (wuss_colourpicker_changed_fn_t)(colour_t  colour,
+                                                  void     *opaque);
 
 /* ----------------------------------------------------------------------- */
 

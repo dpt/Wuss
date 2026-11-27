@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_tagcloud_toggle_fn_t` returns `result_t`, and
   `wuss_tagcloud_handle_event` takes a `result_t *out_result` that receives
   it.
+- **Breaking:** `wuss_colourpicker_changed_fn_t` returns `result_t`. The
+  picker's window handler returns a failure from it.
 
 ## [0.27.0] - 2026-11-26
 

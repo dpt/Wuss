@@ -705,14 +705,15 @@ static result_t orbing_pick(orbing_task_t *task, int which)
 
 /* wuss_colourpicker_changed_fn_t: the picked field takes any 24-bit colour,
  * its colour set showing it exactly */
-static void orbing_picker_changed(colour_t colour, void *opaque)
+static result_t orbing_picker_changed(colour_t colour, void *opaque)
 {
   orbing_task_t *task;
 
   task = opaque;
 
   if (task->base.window == NULL)
-    return; /* closing: the QUIT that frees the picker is on its way */
+    return result_OK; /* closing: the QUIT that frees the picker is on its
+                       * way */
 
   if (task->picker_which == ORBING_COLOUR_LIGHT)
     task->lights[task->picker_light].colour = colour;
@@ -720,6 +721,8 @@ static void orbing_picker_changed(colour_t colour, void *opaque)
     *orbing_colour_field(task, task->picker_which) = colour;
   orbing_sync_colours(task);
   orbing_invalidate_preview(task);
+
+  return result_OK;
 }
 
 /* the stack item laying out each strip icon */

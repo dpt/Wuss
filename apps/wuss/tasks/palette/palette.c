@@ -409,7 +409,7 @@ static const colour_t *palette_colours(const palette_task_t *pc, int *n)
 
 /* wuss_colourpicker_changed_fn_t: install this window's palette with the
  * edited entry swapped in */
-static void palette_picker_changed(colour_t colour, void *opaque)
+static result_t palette_picker_changed(colour_t colour, void *opaque)
 {
   palette_task_t *pc;
   const colour_t *current;
@@ -419,18 +419,19 @@ static void palette_picker_changed(colour_t colour, void *opaque)
   pc = opaque;
 
   if (pc->base.window== NULL && pc->window2 == NULL)
-    return; /* closing: the QUIT that frees the picker is on its way */
+    return result_OK; /* closing: the QUIT that frees the picker is on its
+                       * way */
 
   current = palette_colours(pc, &ncurrent);
   if (pc->editing >= ncurrent || ncurrent > (int) NELEMS(edited))
-    return; /* the palette shrank under the open picker */
+    return result_OK; /* the palette shrank under the open picker */
 
   memcpy(edited, current, ncurrent * sizeof(*edited));
   edited[pc->editing] = colour;
   if (pc->base.window!= NULL)
-    wuss_set_palette(pc->base.wuss, edited, ncurrent);
+    return wuss_set_palette(pc->base.wuss, edited, ncurrent);
   else
-    tasks_set_screen_palette(edited, ncurrent);
+    return tasks_set_screen_palette(edited, ncurrent);
 }
 
 /* Open this window's picker on the selected swatch. Nothing happens with

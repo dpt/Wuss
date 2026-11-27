@@ -906,20 +906,23 @@ static void dithering_redraw_palette(dithering_task_t   *dt,
 }
 
 /* wuss_colourpicker_changed_fn_t: re-dither to the palette with the edited
- * entry swapped in */
-static void dithering_picker_changed(colour_t colour, void *opaque)
+ * entry swapped in. A failed dither shows the original, so it is not passed
+ * on. */
+static result_t dithering_picker_changed(colour_t colour, void *opaque)
 {
   dithering_task_t *dt;
 
   dt = opaque;
 
   if (dt->editing >= dt->ntarget)
-    return; /* a failed dither emptied the palette */
+    return result_OK; /* a failed dither emptied the palette */
 
   dt->target[dt->editing] = colour;
   dt->edited = 1;
   (void) dithering_dither(dt, 1);
   wuss_window_invalidate_visible(dt->palette_window);
+
+  return result_OK;
 }
 
 /* SELECT on a swatch selects it, and a double-click edits it */

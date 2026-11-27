@@ -616,7 +616,7 @@ result_t painting_optionbar_redraw(painting_task_t    *pt,
 }
 
 /* wuss_colourpicker_changed_fn_t: the edited chip takes the colour */
-static void painting_picker_changed(colour_t colour, void *opaque)
+static result_t painting_picker_changed(colour_t colour, void *opaque)
 {
   painting_task_t *pt;
 
@@ -625,6 +625,8 @@ static void painting_picker_changed(colour_t colour, void *opaque)
   *pt->picking = colour;
   if (pt->optionbar != NULL)
     wuss_window_invalidate_visible(pt->optionbar);
+
+  return result_OK;
 }
 
 /* open the colour picker on the chip at colour */

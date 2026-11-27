@@ -269,17 +269,19 @@ static void cr_delete(wuss_colourramp_t *ramp, int i)
   cr_changed(ramp);
 }
 
-static void cr_picked(colour_t colour, void *opaque)
+static result_t cr_picked(colour_t colour, void *opaque)
 {
   wuss_colourramp_t *ramp;
 
   ramp = opaque;
 
   if (ramp->editing < 0)
-    return;
+    return result_OK;
 
   ramp->stops[ramp->editing].colour = colour;
   cr_changed(ramp);
+
+  return result_OK;
 }
 
 /* open the colour picker on stop i */
