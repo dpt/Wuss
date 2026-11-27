@@ -528,7 +528,7 @@ result_t wuss_task_set_hidden(wuss_task_t *task, int hidden);
  * \param[in] task Task to test, with its children.
  * \return Non-zero if there is such a window, else zero.
  */
-int wuss_task_has_windows(wuss_task_t *task);
+int wuss_task_has_windows(const wuss_task_t *task);
 
 /**
  * Count the tasks, child tasks included.
