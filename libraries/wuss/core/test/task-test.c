@@ -552,7 +552,7 @@ result_t wuss_task_test(const char *resources)
     if (!wuss_task_cycle_apps(wuss, -1) || wuss_get_focus(wuss) != a2)
       goto Failure; /* front app goes behind the rest */
 
-    rc = wuss_task_hide_others(wuss, app_a);
+    rc = wuss_task_hide_others(app_a);
     if (rc != result_OK) goto Failure;
     if (!(b1->flags & wuss_WINDOW_HIDDEN) ||
         (a1->flags & wuss_WINDOW_HIDDEN) || (a2->flags & wuss_WINDOW_HIDDEN))

@@ -256,7 +256,7 @@ static int app_has_window(wuss_t *wuss, const wuss_task_t *root)
   return 0;
 }
 
-result_t wuss_task_hide_others(wuss_t *wuss, wuss_task_t *task)
+result_t wuss_task_hide_others(wuss_task_t *task)
 {
   result_t           rc;
   result_t           first;
@@ -266,10 +266,11 @@ result_t wuss_task_hide_others(wuss_t *wuss, wuss_task_t *task)
 
   keep  = task_root(task);
   first = result_OK;
-  for (t = wuss->tasks.next; t != NULL; t = t->next)
+  for (t = task->wuss->tasks.next; t != NULL; t = t->next)
   {
     each = wuss__task_from_link(t);
-    if (task_root(each) == keep || !app_has_window(wuss, task_root(each)))
+    if (task_root(each) == keep ||
+        !app_has_window(task->wuss, task_root(each)))
       continue;
 
     rc = wuss_task_set_hidden(each, 1);

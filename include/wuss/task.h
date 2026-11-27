@@ -628,12 +628,11 @@ result_t wuss_task_hide_app(wuss_task_t *task);
  * Hide every app that has a window on screen except the one \p task belongs
  * to. Apps with only back-stack windows (the icon bar) are left alone.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app to keep.
  * \return The first non-OK result from wuss_task_set_hidden, else \ref
  *         result_OK.
  */
-result_t wuss_task_hide_others(wuss_t *wuss, wuss_task_t *task);
+result_t wuss_task_hide_others(wuss_task_t *task);
 
 /**
  * Reveal every window wuss_task_set_hidden hid, in every app, and focus the
