@@ -512,14 +512,13 @@ result_t wuss_task_close_windows(wuss_task_t *task);
  * Revealing fires wuss_EVENT_PRE_SHOW per window, which a handler may leave
  * unrevealed. Windows created while the task is hidden are not affected.
  *
- * \param[in] wuss   Window manager.
  * \param[in] task   Task whose windows, and its children's, to hide or show.
  * \param[in] hidden Non-zero to hide, zero to show.
  * \return \ref result_OK, or the first non-OK result from a
  *         wuss_EVENT_PRE_SHOW handler (the remaining windows are still
  *         processed).
  */
-result_t wuss_task_set_hidden(wuss_t *wuss, wuss_task_t *task, int hidden);
+result_t wuss_task_set_hidden(wuss_task_t *task, int hidden);
 
 /**
  * Whether \p task or any of its child tasks has a window that

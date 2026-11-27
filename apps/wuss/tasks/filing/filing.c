@@ -394,7 +394,7 @@ static result_t filing_set_hidden(filing_task_t *task, int hidden)
 {
   filing_label_hide(task, hidden);
 
-  return wuss_task_set_hidden(task->wuss, task->delegate, hidden);
+  return wuss_task_set_hidden(task->delegate, hidden);
 }
 
 /* Broadcast a recorded DataOpen for the file at path, of the given type, for

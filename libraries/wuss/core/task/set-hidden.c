@@ -54,7 +54,7 @@ static result_t task_windows_set_hidden(wuss_task_t *task, int hidden)
   return first;
 }
 
-result_t wuss_task_set_hidden(wuss_t *wuss, wuss_task_t *task, int hidden)
+result_t wuss_task_set_hidden(wuss_task_t *task, int hidden)
 {
   result_t     rc;
   result_t     first;
@@ -62,7 +62,7 @@ result_t wuss_task_set_hidden(wuss_t *wuss, wuss_task_t *task, int hidden)
   wuss_task_t *each;
 
   first = result_OK;
-  for (t = wuss->tasks.next; t != NULL; t = t->next)
+  for (t = task->wuss->tasks.next; t != NULL; t = t->next)
   {
     each = wuss__task_from_link(t);
     if (each != task && each->parent != task)

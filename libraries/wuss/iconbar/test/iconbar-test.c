@@ -368,7 +368,7 @@ result_t wuss_iconbar_test(const char *resources)
 
       /* stays up while the pointer is over it, and survives hiding */
       (void) wuss_idle(wuss);
-      (void) wuss_task_set_hidden(wuss, bar->task, 1);
+      (void) wuss_task_set_hidden(bar->task, 1);
       if (bar->stack != wuss_STACK_TOP || (bar->flags & wuss_WINDOW_HIDDEN))
         goto Failure;
 

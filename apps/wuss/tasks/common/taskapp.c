@@ -509,7 +509,7 @@ static result_t app_set_hidden(app_t *app, bool hidden)
 {
   app_label_hide(app, hidden);
 
-  return wuss_task_set_hidden(app->wuss, app->task, hidden);
+  return wuss_task_set_hidden(app->task, hidden);
 }
 
 static result_t app_spawn(app_t             *app,

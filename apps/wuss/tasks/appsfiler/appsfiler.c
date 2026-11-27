@@ -139,7 +139,7 @@ static result_t apps_set_hidden(apps_task_t *task, int hidden)
 {
   apps_label_hide(task, hidden);
 
-  return wuss_task_set_hidden(task->wuss, task->delegate, hidden);
+  return wuss_task_set_hidden(task->delegate, hidden);
 }
 
 static result_t apps_open(apps_task_t         *task,

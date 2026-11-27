@@ -398,13 +398,13 @@ result_t wuss_task_test(const char *resources)
 
     if (!wuss_task_has_windows(wuss, parent_h)) goto Failure;
 
-    rc = wuss_task_set_hidden(wuss, parent_h, 1);
+    rc = wuss_task_set_hidden(parent_h, 1);
     if (rc != result_OK) goto Failure;
     if (!(win_p->flags & wuss_WINDOW_HIDDEN) ||
         !(win_c->flags & wuss_WINDOW_HIDDEN))
       goto Failure; /* parent and child both hidden */
 
-    rc = wuss_task_set_hidden(wuss, parent_h, 0);
+    rc = wuss_task_set_hidden(parent_h, 0);
     if (rc != result_OK) goto Failure;
     if ((win_p->flags & wuss_WINDOW_HIDDEN) ||
         (win_c->flags & wuss_WINDOW_HIDDEN))

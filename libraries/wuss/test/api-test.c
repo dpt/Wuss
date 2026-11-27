@@ -340,11 +340,11 @@ result_t wuss_api_test(const char *resources)
   printf("test: wuss_task_is_hidden follows wuss_task_set_hidden\n");
   if (wuss_task_is_hidden(wuss, parent))
     goto Failure;
-  rc = wuss_task_set_hidden(wuss, parent, 1);
+  rc = wuss_task_set_hidden(parent, 1);
   if (rc != result_OK || !wuss_task_is_hidden(wuss, parent) ||
       wuss_task_is_hidden(wuss, task))
     goto Failure;
-  rc = wuss_task_set_hidden(wuss, parent, 0);
+  rc = wuss_task_set_hidden(parent, 0);
   if (rc != result_OK || wuss_task_is_hidden(wuss, parent))
     goto Failure;
 
