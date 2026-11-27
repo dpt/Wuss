@@ -71,8 +71,8 @@ typedef struct jotting
   int                goal_x;    /* column held by vertical moves, or -1 */
   bool               editing;   /* showing the raw source, taking keys */
   bool               dirty;     /* edited since it was last saved */
-  wuss_colour_t      colour;
-  wuss_colour_t      fg;
+  colour_t           colour;    /* note paper; RGB so it survives a theme
+                                 * switch to a palette in another order */
   char               path[DPTLIB_MAXPATH]; /* "" until pinned or loaded */
   wuss_menu_item_t   items[JOTTING_MENU__LIMIT];
   wuss_menu_t        menu;
@@ -612,7 +612,8 @@ static void jotting_redraw(jotting_t *note, const wuss_event_t *event)
   palette  = wuss_get_palette(note->wuss, NULL);
   origin.x = bounds->x0 - event->data.redraw.scroll.x + JOTTING_INSET;
   origin.y = bounds->y0 - event->data.redraw.scroll.y + JOTTING_INSET;
-  mdtext_draw(&note->md, event->data.redraw.scr, origin, palette[note->fg],
+  mdtext_draw(&note->md, event->data.redraw.scr, origin,
+              palette[wuss_nearest_colour(note->wuss, 0x00, 0x00, 0x00)],
               colour_rgba(0, 0, 0, 0));
 
   /* red with the focus, grey without */
@@ -631,6 +632,16 @@ static void jotting_redraw(jotting_t *note, const wuss_event_t *event)
 
 /* ----------------------------------------------------------------------- */
 
+/* the note's paper, the palette entry nearest its RGB colour */
+static wuss_backdrop_t jotting_paper(const jotting_t *note)
+{
+  unsigned int r, g, b;
+
+  colour_get_rgb(&note->colour, &r, &g, &b);
+  return wuss_BACKDROP_COLOUR(wuss_nearest_colour(note->wuss, (int) r,
+                                                  (int) g, (int) b));
+}
+
 static result_t jotting_create(wuss_t *wuss, jotting_t **out)
 {
   result_t         rc;
@@ -642,8 +653,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
     return result_OOM;
 
   note->wuss       = wuss;
-  note->colour     = wuss_nearest_colour(wuss, 0xFF, 0xFF, 0x80);
-  note->fg         = wuss_nearest_colour(wuss, 0x00, 0x00, 0x00);
+  note->colour     = colour_rgb(0xFF, 0xFF, 0x80);
   note->editing    = true; /* a new note is typed into at once */
   note->md.font    = wuss_get_font(wuss);
   note->md.leading = 2;
@@ -684,7 +694,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
                                  wuss_WINDOW_CLOSE | wuss_WINDOW_BACK |
                                  wuss_WINDOW_RESIZE | wuss_WINDOW_FOCUSABLE |
                                  wuss_WINDOW_NO_RESIZE_BLIT,
-                                 wuss_BACKDROP_COLOUR(note->colour),
+                                 jotting_paper(note),
                                  SIZE2D(640, 480), SIZE2D(0, 0),
                                  &note->window);
   if (rc != result_OK)
@@ -816,9 +826,8 @@ static result_t jotting_menu_select(jotting_t          *note,
   {
     if (colour == wuss_NO_BACKGROUND)
       return result_OK;
-    note->colour = colour;
-    return wuss_window_set_background(note->window,
-                                      wuss_BACKDROP_COLOUR(colour));
+    note->colour = wuss_get_palette(note->wuss, NULL)[colour];
+    return wuss_window_set_background(note->window, jotting_paper(note));
   }
 
   if (event->data.menu_select.menu != &note->menu)
@@ -898,8 +907,11 @@ static result_t jotting_handle(wuss_window_t      *window,
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
     return wuss_colourmenu_open_rgb(note->wuss, event, "Note colour",
-                                    wuss_get_palette(note->wuss, NULL)
-                                      [note->colour]);
+                                    note->colour);
+
+  case wuss_EVENT_PALETTE:
+    /* the new palette may order its colours differently */
+    return wuss_window_set_background(note->window, jotting_paper(note));
 
   case wuss_EVENT_MENU_SELECT:
     return jotting_menu_select(note, event);
