@@ -318,8 +318,8 @@ result_t wuss_api_test(const char *resources)
 
   printf("test: wuss_task_raise_children reports whether there are "
          "children\n");
-  if (!wuss_task_raise_children(wuss, parent) ||
-      wuss_task_raise_children(wuss, child))
+  if (!wuss_task_raise_children(parent) ||
+      wuss_task_raise_children(child))
     goto Failure;
 
   printf("test: wuss_task_front needs a visible window and brings it "

@@ -485,11 +485,10 @@ void wuss_task_set_autoclose(wuss_task_t *task, int on);
  * Bring the windows of every child of \p parent (see wuss_set_task_parent)
  * to the front of their stacks.
  *
- * \param[in] wuss   Window manager.
  * \param[in] parent Task whose children to raise.
  * \return Non-zero if \p parent has any child task, else zero.
  */
-int wuss_task_raise_children(wuss_t *wuss, wuss_task_t *parent);
+int wuss_task_raise_children(wuss_task_t *parent);
 
 /**
  * Close every window of \p task via wuss_window_try_close, so each task gets
