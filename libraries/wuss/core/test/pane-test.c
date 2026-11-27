@@ -122,12 +122,12 @@ result_t wuss_pane_test(const char *resources)
     if (rc != result_OK) goto Failure;
     if (wuss_window_attach_pane(bad, parent, wuss_EDGE_TOP) != result_BAD_ARG)
       goto Failure;
-    wuss_window_close(bad);
+    wuss_window_destroy(bad);
 
     if (mk_pane(owner, 5, 70, &bad) != result_OK) goto Failure;
     if (wuss_window_attach_pane(bad, parent, wuss_EDGE_TOP) !=
         result_WUSS_TOO_SMALL) goto Failure;
-    wuss_window_close(bad);
+    wuss_window_destroy(bad);
 
     /* attach order: the first pane spans the corners */
     if (wuss_window_attach_pane(top, parent, wuss_EDGE_TOP) != result_OK)
@@ -152,7 +152,7 @@ result_t wuss_pane_test(const char *resources)
                            0) != result_OK) goto Failure;
     if (wuss_window_attach_pane(bad, toolbar, wuss_EDGE_TOP) != result_BAD_ARG)
       goto Failure;
-    wuss_window_close(bad);
+    wuss_window_destroy(bad);
 
     /* the footprint holds; the panes carve the content */
     wuss_window_get_visible_bounds(parent, &pv);
@@ -183,7 +183,7 @@ result_t wuss_pane_test(const char *resources)
     wuss_window_set_stack(parent, wuss_STACK_TOP);
     if (!group_order_ok(wuss, toolbar, parent)) goto Failure;
     wuss_window_set_stack(parent, wuss_STACK_MIDDLE);
-    wuss_window_close(toolbar);
+    wuss_window_destroy(toolbar);
 
     /* a pane can't be moved by itself; resizing changes only its thickness */
     wuss_window_move(left, POINT(5, 5));
@@ -324,10 +324,10 @@ result_t wuss_pane_test(const char *resources)
     wuss_window_get_content_bounds(parent, &pc);
     if (!box_equal(&pv, &pv0) || pc.x0 != box.x0 - 17) goto Failure;
     if (wuss__window_is_pane(left)) goto Failure;
-    wuss_window_close(left);
+    wuss_window_destroy(left);
 
     /* closing the parent takes the rest with it */
-    wuss_window_close(parent);
+    wuss_window_destroy(parent);
     if (owner->windows.next != NULL) goto Failure;
 
     rc = wuss_redraw_dirty(wuss);

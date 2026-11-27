@@ -581,7 +581,7 @@ result_t wuss_icon_plot(wuss_window_t          *window,
  * \param[in] window Window the icon belongs to.
  * \param[in] icon   Icon to destroy, or NULL.
  */
-void wuss_icon_delete(wuss_window_t *window, wuss_icon_t *icon);
+void wuss_icon_destroy(wuss_window_t *window, wuss_icon_t *icon);
 
 /**
  * Replace an icon's label text. The new text is copied. Invalidates the
@@ -660,7 +660,7 @@ wuss_icon_type_t wuss_icon_get_type(const wuss_icon_t *icon);
  *
  * \param[in] icon Icon to query.
  * \return The label, never NULL (may be ""). Owned by the icon; valid until
- *         the next wuss_icon_set_text or wuss_icon_delete on it.
+ *         the next wuss_icon_set_text or wuss_icon_destroy on it.
  */
 const char *wuss_icon_get_text(const wuss_icon_t *icon);
 

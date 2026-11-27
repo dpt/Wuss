@@ -1,4 +1,4 @@
-/* wuss/window/close.c -- wuss - minimal window manager */
+/* wuss/window/destroy.c -- wuss - minimal window manager */
 
 #include <stdlib.h>
 
@@ -8,7 +8,7 @@
 
 #include "../impl.h"
 
-void wuss_window_close(wuss_window_t *doomed)
+void wuss_window_destroy(wuss_window_t *doomed)
 {
   wuss_task_t   *task;
   wuss_t        *wuss;
@@ -26,7 +26,7 @@ void wuss_window_close(wuss_window_t *doomed)
   {
     doomed->toolbar.first = tb->toolbar.next;
     tb->toolbar.parent    = NULL;
-    wuss_window_close(tb);
+    wuss_window_destroy(tb);
   }
   wuss_window_detach(doomed);
 

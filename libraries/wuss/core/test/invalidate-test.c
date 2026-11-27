@@ -178,7 +178,7 @@ result_t wuss_invalidate_test(const char *resources)
         goto Failure;
     }
 
-    wuss_window_close(win_iv);
+    wuss_window_destroy(win_iv);
   }
 
   wuss_fixture_close(&fixture);

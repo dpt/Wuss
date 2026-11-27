@@ -234,7 +234,7 @@ void wuss__drag_end(wuss_t        *wuss,
   (void) wuss__deliver(window->task, window, &event);
 }
 
-/* Called from wuss_window_close: abandon an active drag whose source window
+/* Called from wuss_window_destroy: abandon an active drag whose source window
  * is closing. No wuss_EVENT_DRAG_END -- the task hears about the window
  * going through PRE_CLOSE/CLOSE, and may already have been sent QUIT. */
 void wuss__drag_forget_window(wuss_t *wuss, wuss_window_t *window)

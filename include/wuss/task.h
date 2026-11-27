@@ -70,10 +70,10 @@ typedef enum wuss_event_kind
    *  create). */
   wuss_EVENT_SHOW,
   /** A window is about to close via wuss_window_try_close; a non-OK return
-   *  vetoes it. Never fired by wuss_window_close. */
+   *  vetoes it. Never fired by wuss_window_destroy. */
   wuss_EVENT_PRE_CLOSE,
   /** A window has closed after a successful wuss_window_try_close. Never
-   *  fired by wuss_window_close. This is not a veto point: PRE_CLOSE has
+   *  fired by wuss_window_destroy. This is not a veto point: PRE_CLOSE has
    *  already been accepted and wuss frees the window the instant this
    *  handler returns, so the task must drop any wuss_window_t it holds for
    *  this window here -- keeping or using it afterwards is a use-after-free.
@@ -116,7 +116,7 @@ typedef enum wuss_event_kind
   wuss_EVENT_GAIN_FOCUS,
   /** This window has lost the input focus: to another window, to none, or
    *  because it is being hidden or closed via wuss_window_try_close. Not
-   *  fired by wuss_window_close. Carries no data. */
+   *  fired by wuss_window_destroy. Carries no data. */
   wuss_EVENT_LOSE_FOCUS,
   /** A key was pressed while this window had the input focus. Return \ref
    *  result_WUSS_KEY_UNCLAIMED to decline it. */
@@ -453,9 +453,9 @@ result_t wuss_task_create(wuss_t                 *wuss,
  * Unregister and free a task.
  *
  * Fires one wuss_EVENT_QUIT to the task's handle (its windows are still
- * alive), then force-closes every window the task owns via wuss_window_close
- * (no wuss_EVENT_PRE_CLOSE / wuss_EVENT_CLOSE), unlinks the task from the
- * manager and frees it.
+ * alive), then force-closes every window the task owns via
+ * wuss_window_destroy (no wuss_EVENT_PRE_CLOSE / wuss_EVENT_CLOSE), unlinks
+ * the task from the manager and frees it.
  *
  * \param[in] doomed Task to destroy. NULL is a no-op.
  */
@@ -465,7 +465,7 @@ void wuss_task_destroy(wuss_task_t *doomed);
  * Opt a task into self-destruct once its last window closes.
  *
  * With autoclose set, the moment a task's window list becomes empty (whether
- * via wuss_window_close or the wuss_window_try_close close path) the task
+ * via wuss_window_destroy or the wuss_window_try_close close path) the task
  * behaves as if wuss_task_destroy had been called: one wuss_EVENT_QUIT is
  * delivered, then the task is unlinked and freed. Free task_data from the
  * wuss_EVENT_QUIT case, not wuss_EVENT_CLOSE -- a closing window would

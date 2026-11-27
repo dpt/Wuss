@@ -275,7 +275,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   y      = SB_MARGIN + (line_h - row_h) / 2; /* centred in the line */
 
   for (i = 0; i < pt->nsizebar_icons; i++)
-    wuss_icon_delete(pt->sizebar, pt->sizebar_icons[i]);
+    wuss_icon_destroy(pt->sizebar, pt->sizebar_icons[i]);
   pt->nsizebar_icons = 0;
   pt->perfect_icon   = NULL;
   pt->snap_icon      = NULL;
@@ -1140,7 +1140,7 @@ static result_t painting_layerbar_build(painting_task_t *pt, int n)
 
   if (pt->nlayerbar_rows > 0)
     for (i = 0; i < LB_ICON_COUNT(pt->nlayerbar_rows); i++)
-      wuss_icon_delete(pt->layerbar, pt->layerbar_icons[i]);
+      wuss_icon_destroy(pt->layerbar, pt->layerbar_icons[i]);
   pt->nlayerbar_rows = 0;
 
   memset(specs, 0, sizeof(specs));

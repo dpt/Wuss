@@ -186,7 +186,7 @@ result_t wuss_info_create(wuss_task_t           *task,
   rc = wuss_icon_create_array(info->window, specs, nrows * 2, info->icons);
   if (rc != result_OK)
   {
-    wuss_window_close(info->window); /* frees the window and any icons on it */
+    wuss_window_destroy(info->window); /* frees the window and its icons */
     info->alloc.free(info);
     return rc;
   }
@@ -227,7 +227,7 @@ result_t wuss_info_set_rows(wuss_info_t           *info,
     return rc;
 
   for (i = 0; i < info->nicons; i++)
-    wuss_icon_delete(info->window, info->icons[i]);
+    wuss_icon_destroy(info->window, info->icons[i]);
   memcpy(info->icons, made, sizeof(*made) * (size_t) nrows * 2);
   info->nicons = nrows * 2;
 
@@ -242,7 +242,7 @@ void wuss_info_destroy(wuss_info_t *doomed)
     return;
 
   alloc = doomed->alloc;
-  wuss_window_close(doomed->window); /* frees the window and its icons */
+  wuss_window_destroy(doomed->window); /* frees the window and its icons */
   alloc.free(doomed);
 }
 

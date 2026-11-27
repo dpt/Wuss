@@ -138,7 +138,7 @@ Wuss ignores `wuss_WINDOW_NO_CLOSE`/`NO_BACK`/`NO_TOGGLE_SIZE` if `flags` includ
 
 Wuss handles all furniture actions (back, toggle-size, resize-drag, scrollbar arrow/thumb) itself, through `wuss_mouse_click`/`wuss_mouse_move`. There are no new client events. Toggle-size fills the whole screen. With Shift held (see `wuss_set_modifiers`), it fills only the safe area, clear of the icon bar. A resize-drag held with the pointer against the right or bottom screen edge pushes the window back from that edge, on each `wuss_idle` frame. The content area then keeps growing until it reaches `doc` or the window reaches the opposite screen edge.
 
-Other window operations: `wuss_window_close`, `wuss_window_move`, `wuss_window_resize` (keeps the content top-left), `wuss_window_restack`, `wuss_window_get_visible_bounds` (full on-screen footprint), `wuss_window_get_content_bounds`, `wuss_window_set_background`.
+Other window operations: `wuss_window_destroy`, `wuss_window_move`, `wuss_window_resize` (keeps the content top-left), `wuss_window_restack`, `wuss_window_get_visible_bounds` (full on-screen footprint), `wuss_window_get_content_bounds`, `wuss_window_set_background`.
 
 ### Toolbars
 
@@ -343,7 +343,7 @@ Icons are dynamic, and their window owns them:
   - flags.
 
   A `wuss_ICON_TYPE_ACTION` must pass a real `bg`. Passing `wuss_NO_BACKGROUND` gives `result_WUSS_BAD_ICON`. An unknown type also gives `result_WUSS_BAD_ICON`. An out-of-range `fg`/`bg` gives `result_WUSS_BAD_COLOUR`.
-- `wuss_icon_delete(window, icon)` — NULL-safe.
+- `wuss_icon_destroy(window, icon)` — NULL-safe.
 - `wuss_icon_set_text(window, icon, text)`, `wuss_icon_set_hidden(window, icon, hidden)`, `wuss_icon_set_selected(window, icon, selected)`.
 - Getters: `wuss_icon_get_bbox`, `wuss_icon_get_type`, `wuss_icon_get_text` (never `NULL`), `wuss_icon_get_selected`.
 

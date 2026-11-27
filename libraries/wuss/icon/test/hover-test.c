@@ -201,7 +201,7 @@ result_t wuss_hover_test(const char *resources)
   printf("test: deleting the hovered or pressed icon forgets it\n");
 
   move(wuss, centre_of(window, b[2]));
-  wuss_icon_delete(window, b[2]);
+  wuss_icon_destroy(window, b[2]);
   b[2] = NULL;
   if (wuss->hover.icon != NULL || wuss->hover.window != NULL)
     FAIL("deleted hovered icon");
@@ -210,7 +210,7 @@ result_t wuss_hover_test(const char *resources)
   wuss_mouse_click(wuss, p, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
   if (wuss->pressed.icon != b[3] || !wuss__icon_pressed(b[3]))
     FAIL("press b3");
-  wuss_icon_delete(window, b[3]);
+  wuss_icon_destroy(window, b[3]);
   b[3] = NULL;
   if (wuss->pressed.icon != NULL || wuss->pressed.window != NULL)
     FAIL("deleted pressed icon");
@@ -261,8 +261,8 @@ result_t wuss_hover_test(const char *resources)
   if (!hovering(wuss, under) || wuss__icon_hovered(b[0]))
     FAIL("scroll did not re-hover");
 
-  wuss_window_close(quiet);
-  wuss_window_close(window);
+  wuss_window_destroy(quiet);
+  wuss_window_destroy(window);
   wuss_fixture_close(&fixture);
 
   return result_TEST_PASSED;

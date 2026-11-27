@@ -270,7 +270,7 @@ result_t wuss_click_test(const char *resources)
   if (wuss->caret.icon != NULL)
     FAIL("caret placed");
 
-  wuss_window_close(window);
+  wuss_window_destroy(window);
   wuss_fixture_close(&fixture);
 
   return result_TEST_PASSED;

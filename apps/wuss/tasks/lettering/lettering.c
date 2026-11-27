@@ -2126,11 +2126,11 @@ static void lettering_close(lettering_t *lt, wuss_window_t *window)
     for (i = 0; i < LT_EDITORS; i++)
       if (lt->editors[i].window != NULL)
       {
-        wuss_window_close(lt->editors[i].window);
+        wuss_window_destroy(lt->editors[i].window);
         lt->editors[i].window = NULL;
       }
     if (lt->preview != NULL)
-      wuss_window_close(lt->preview);
+      wuss_window_destroy(lt->preview);
     lt->preview = NULL;
     lt->field   = NULL;
     lt->arrow   = NULL;

@@ -242,7 +242,7 @@ result_t histview_open(histview_t     *hv,
   if (rc != result_OK)
   {
     if (hv->pane != NULL)
-      wuss_window_close(hv->pane);
+      wuss_window_destroy(hv->pane);
     hv->pane = NULL;
     histview_close(hv);
     return rc;
@@ -265,7 +265,7 @@ void histview_close(histview_t *hv)
   if (hv->window == NULL)
     return;
 
-  wuss_window_close(hv->window); /* and the pane */
+  wuss_window_destroy(hv->window); /* and the pane */
   hv->window = NULL;
   hv->pane   = NULL;
 }

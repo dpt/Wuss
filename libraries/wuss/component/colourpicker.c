@@ -776,7 +776,7 @@ void wuss_colourpicker_destroy(wuss_colourpicker_t *doomed)
   alloc = doomed->alloc;
 
   wuss_dialogue_destroy(doomed->dialogue);
-  wuss_window_close(doomed->window); /* and its icons */
+  wuss_window_destroy(doomed->window); /* and its icons */
   wuss_task_destroy(doomed->task);
   alloc.free(doomed);
 }

@@ -248,11 +248,11 @@ result_t wuss_icon_test(const char *resources)
     if (wuss_set_focus(wuss, NULL) != result_OK || wuss->caret.icon != NULL)
       goto Failure;
     wuss_icon_set_caret(win_w, icons[1], 0);
-    wuss_icon_delete(win_w, icons[1]);
+    wuss_icon_destroy(win_w, icons[1]);
     if (wuss->caret.icon != NULL) goto Failure;
 
     wuss_icon_set_caret(win_w, icons[2], 0); /* hidden: refused */
-    wuss_window_close(win_w);
+    wuss_window_destroy(win_w);
     if (wuss->caret.window != NULL) goto Failure;
     rc = wuss_redraw_dirty(wuss);
     if (rc != result_OK) goto Failure;
@@ -330,8 +330,8 @@ result_t wuss_icon_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_hidden_i);
-    wuss_window_close(win_visible2);
+    wuss_window_destroy(win_hidden_i);
+    wuss_window_destroy(win_visible2);
   }
 
   printf("test: wuss__slider_value_to_px / wuss__slider_px_to_value convert "
@@ -578,7 +578,7 @@ result_t wuss_icon_test(const char *resources)
     if (pt_sl.x != scroll_sl.x || pt_sl.y != scroll_sl.y)
       goto Failure;
 
-    wuss_window_close(win_sl);
+    wuss_window_destroy(win_sl);
   }
 
   printf("test: wuss_icon_set_disabled shades, blocks clicks, drops the caret and invalidates\n");
@@ -647,7 +647,7 @@ result_t wuss_icon_test(const char *resources)
     wuss_icon_set_disabled(win_dis, icons_dis[1], 1);
     if (wuss->caret.icon != NULL) goto Failure;
 
-    wuss_window_close(win_dis);
+    wuss_window_destroy(win_dis);
     rc = wuss_redraw_dirty(wuss);
     if (rc != result_OK) goto Failure;
   }
@@ -728,7 +728,7 @@ result_t wuss_icon_test(const char *resources)
     if (rc != result_OK || wuss_icon_get_value(icons_hid[2]) != 6)
       goto Failure;
 
-    wuss_window_close(win_hid);
+    wuss_window_destroy(win_hid);
     rc = wuss_redraw_dirty(wuss);
     if (rc != result_OK) goto Failure;
   }
@@ -767,7 +767,7 @@ result_t wuss_icon_test(const char *resources)
     if (wuss_icon_create(win_flag, &spec_flag, &icon_flag) != result_OK)
       goto Failure;
 
-    wuss_window_close(win_flag);
+    wuss_window_destroy(win_flag);
   }
 
   printf("test: standard heights follow the system font\n");

@@ -1357,7 +1357,7 @@ static result_t texturing_handle(wuss_window_t      *window,
       /* the graph and the effects are meaningless without their texture;
        * their own CLOSEs tear down the gadgets */
       if (task->graph_window != NULL)
-        wuss_window_close(task->graph_window);
+        wuss_window_destroy(task->graph_window);
       texturing_effects_close_all(task);
       /* the editor is on a task of its own, so would outlive the window */
       wuss_colourramp_destroy(task->ramp);

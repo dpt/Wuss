@@ -1202,7 +1202,7 @@ static result_t configuring_section_open(configuring_task_t *task,
   return wuss_set_focus(task->base.wuss, window);
 
 failure:
-  wuss_window_close(window);
+  wuss_window_destroy(window);
   return rc;
 }
 

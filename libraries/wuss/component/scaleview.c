@@ -384,7 +384,7 @@ static result_t sv_build_icons(wuss_scaleview_t *sv,
     return rc;
 
   for (i = 0; i < sv->nicons; i++)
-    wuss_icon_delete(wuss_dialogue_window(sv->dialogue), sv->icons[i]);
+    wuss_icon_destroy(wuss_dialogue_window(sv->dialogue), sv->icons[i]);
   memcpy(sv->icons, icons, sizeof(icons));
   sv->nicons = SV_ICON__COUNT;
 

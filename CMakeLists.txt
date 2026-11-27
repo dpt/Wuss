@@ -219,7 +219,7 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/window/attach.c
     libraries/wuss/core/window/create.c
     libraries/wuss/core/window/create-placed.c
-    libraries/wuss/core/window/close.c
+    libraries/wuss/core/window/destroy.c
     libraries/wuss/core/window/get-content-bounds.c
     libraries/wuss/core/window/get-doc.c
     libraries/wuss/core/window/get-max-content.c
@@ -280,7 +280,7 @@ set(WUSS_ICONBAR_SOURCES
 set(WUSS_ICON_SOURCES
     libraries/wuss/icon/create.c
     libraries/wuss/icon/create-array.c
-    libraries/wuss/icon/delete.c
+    libraries/wuss/icon/destroy.c
     libraries/wuss/icon/draw.c
     libraries/wuss/icon/draw-menu-entry.c
     libraries/wuss/icon/impl.h

@@ -272,7 +272,7 @@ static void jotting_delete_chosen(wuss_error_choice_t choice, void *opaque)
 
   (void) remove(note->path);
   note->dirty = false;
-  wuss_window_close(note->window); /* its QUIT frees the note */
+  wuss_window_destroy(note->window); /* its QUIT frees the note */
 }
 
 /* close the note, and once confirmed delete its file if it has one; a pin
@@ -283,7 +283,7 @@ static void jotting_delete(jotting_t *note)
 
   if (note->path[0] == '\0')
   {
-    wuss_window_close(note->window); /* its QUIT frees the note */
+    wuss_window_destroy(note->window); /* its QUIT frees the note */
     return;
   }
 

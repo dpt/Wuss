@@ -860,7 +860,7 @@ static result_t dithering_toggle_palette_window(dithering_task_t *dt)
 
   if (dt->palette_window != NULL)
   {
-    wuss_window_close(dt->palette_window); /* fires no CLOSE */
+    wuss_window_destroy(dt->palette_window); /* fires no CLOSE */
     dt->palette_window = NULL;
     dithering_edit_end(dt);
     return result_OK;
@@ -1429,7 +1429,7 @@ static result_t dithering_handle(wuss_window_t      *window,
     if (window == dt->base.window)
     {
       /* the swatches are meaningless without their image */
-      wuss_window_close(dt->palette_window);
+      wuss_window_destroy(dt->palette_window);
       dt->palette_window = NULL;
       dithering_edit_end(dt);
       /* the hidden dialogues are more windows on this autoclose task:

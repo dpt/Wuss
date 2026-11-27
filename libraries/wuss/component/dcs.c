@@ -202,7 +202,7 @@ static result_t dcs_build_icons(wuss_dcs_t *dcs,
     return rc;
 
   for (i = 0; i < dcs->nicons; i++)
-    wuss_icon_delete(wuss_dialogue_window(dcs->dialogue), dcs->icons[i]);
+    wuss_icon_destroy(wuss_dialogue_window(dcs->dialogue), dcs->icons[i]);
   memcpy(dcs->icons, icons, sizeof(*icons) * (size_t) n);
   dcs->nicons = n;
 

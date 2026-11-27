@@ -399,7 +399,7 @@ struct wuss
     unsigned int  ms;
     point_t       point;
     wuss_button_t button;
-    /* Cleared to NULL by wuss_window_close like pointer_window/focus, so a
+    /* Cleared to NULL by wuss_window_destroy like pointer_window/focus, so a
      * reused allocation can never false-match. */
     wuss_window_t *window;
   }

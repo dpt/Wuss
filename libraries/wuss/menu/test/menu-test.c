@@ -1160,7 +1160,7 @@ MoveFail:
     if (wuss__menu_chain(qwuss) == NULL)           goto QuitCheckFail;
 
     forget_test_tasks(); /* the autoclose reap below frees task_q */
-    wuss_window_close(wq);
+    wuss_window_destroy(wq);
     if (qmt.menu_closed_count != 1)          goto QuitCheckFail;
     if (qmt.menu_handle != NULL)             goto QuitCheckFail;
     if (wuss__menu_chain(qwuss) != NULL)           goto QuitCheckFail;
@@ -1187,7 +1187,7 @@ MoveFail:
     if (wuss__menu_chain(qwuss) == NULL)           goto QuitCheckFail;
     if (wq->flags & wuss_WINDOW_HIDDEN)      goto QuitCheckFail;
 
-    wuss_window_close(wq);
+    wuss_window_destroy(wq);
     if (qmt.menu_closed_count != 1)          goto QuitCheckFail;
     if (qmt.menu_handle != NULL)             goto QuitCheckFail;
     if (wuss__menu_chain(qwuss) != NULL)           goto QuitCheckFail;
@@ -1254,7 +1254,7 @@ MoveFail:
      * with task_q left registered. The internal menu task used to be freed by
      * that sweep before task_q's QUIT, so the QUIT handler's wuss_menu_close
      * walked a freed task's window list (ASan: heap-use-after-free in
-     * list_remove via wuss_window_close). */
+     * list_remove via wuss_window_destroy). */
     memset(&qmt, 0, sizeof(qmt));
     qmt.menu                = &q_menu;
     qmt.close_chain_on_quit = 1;

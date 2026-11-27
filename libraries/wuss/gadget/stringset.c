@@ -139,10 +139,10 @@ void wuss_stringset_delete(wuss_stringset_t *doomed)
   if (doomed == NULL)
     return;
 
-  wuss_icon_delete(doomed->window, doomed->suffix_icon);
-  wuss_icon_delete(doomed->window, doomed->title_icon);
-  wuss_icon_delete(doomed->window, doomed->arrow);
-  wuss_icon_delete(doomed->window, doomed->field);
+  wuss_icon_destroy(doomed->window, doomed->suffix_icon);
+  wuss_icon_destroy(doomed->window, doomed->title_icon);
+  wuss_icon_destroy(doomed->window, doomed->arrow);
+  wuss_icon_destroy(doomed->window, doomed->field);
   wuss_stringset_destroy(doomed);
 }
 
@@ -198,7 +198,7 @@ result_t wuss_stringset_set_suffix(wuss_stringset_t *stringset,
   if (suffix != NULL && suffix[0] == '\0')
     suffix = NULL;
 
-  wuss_icon_delete(stringset->window, stringset->suffix_icon);
+  wuss_icon_destroy(stringset->window, stringset->suffix_icon);
   stringset->suffix_icon = NULL;
   stringset->suffix      = suffix;
 

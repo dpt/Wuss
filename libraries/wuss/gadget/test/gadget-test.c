@@ -881,7 +881,7 @@ StringSetOK: ;
       }
 
       wuss_gridview_destroy(glyph_gv);
-      wuss_window_close(glyph_win);
+      wuss_window_destroy(glyph_win);
     }
 
     /* the gridview's band autoscrolls on IDLE, vertically only: an ADJUST
@@ -1282,7 +1282,7 @@ RelayoutOK: ;
 
     wuss_nodeview_destroy(ntnv);
     nodegraph_destroy(ntgraph);
-    wuss_window_close(ntwin);
+    wuss_window_destroy(ntwin);
     goto TidyOK;
 
 TidyFail:

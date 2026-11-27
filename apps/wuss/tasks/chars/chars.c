@@ -828,7 +828,7 @@ static result_t chars_handle(wuss_window_t      *window,
   case wuss_EVENT_CLOSE:
     /* the zoom window goes with the grid */
     if (window == cc->base.window && cc->zoom != NULL)
-      wuss_window_close(cc->zoom);
+      wuss_window_destroy(cc->zoom);
     if (window == cc->base.window || window == cc->zoom)
       cc->zoom = NULL;
     return result_OK;

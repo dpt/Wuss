@@ -675,7 +675,7 @@ result_t effectstack_open(effectstack_t *stack, wuss_window_t *window)
   if (rc != result_OK)
   {
     if (stack->pane != NULL)
-      wuss_window_close(stack->pane);
+      wuss_window_destroy(stack->pane);
     stack->pane = NULL;
     effectstack_close(stack);
     return rc;
@@ -702,7 +702,7 @@ void effectstack_close(effectstack_t *stack)
    * window is still there */
   wuss_gridview_destroy(stack->list);
   stack->list = NULL;
-  wuss_window_close(stack->list_window); /* and the pane */
+  wuss_window_destroy(stack->list_window); /* and the pane */
   stack->list_window = NULL;
   stack->pane        = NULL;
 }

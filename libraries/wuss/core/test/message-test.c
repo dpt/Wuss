@@ -213,7 +213,7 @@ result_t wuss_message_test(const char *resources)
     if (memcmp(tc_recv.last_message.data, payload, sizeof(payload)) != 0)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 
@@ -270,7 +270,7 @@ result_t wuss_message_test(const char *resources)
     if (tc_recv.message_count != 1)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 
@@ -321,7 +321,7 @@ result_t wuss_message_test(const char *resources)
         tc_send.last_message.your_ref != my_ref)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 
@@ -370,7 +370,7 @@ result_t wuss_message_test(const char *resources)
     if (tc_send.last_message.my_ref != my_ref)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 
@@ -503,13 +503,13 @@ result_t wuss_message_test(const char *resources)
     rc = wuss_send_recorded_to(wuss, delegate_send, &target, MSG_TEST_ACTION,
                                NULL, 0, 0, NULL);
     if (rc != result_OK) goto Failure;
-    wuss_icon_delete(win_recv, icon);
+    wuss_icon_destroy(win_recv, icon);
     rc = wuss_idle(wuss);
     if (rc != result_OK) goto Failure;
     if (tc_recv.message_count != 1 || tc_send.bounced_count != 1)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 #endif /* WUSS_ICONS */
@@ -578,8 +578,8 @@ result_t wuss_message_test(const char *resources)
     if (tc_send.last_message.your_ref != my_ref)
       goto Failure;
 
-    wuss_window_close(win_recv);
-    wuss_window_close(win_send);
+    wuss_window_destroy(win_recv);
+    wuss_window_destroy(win_send);
     reap_test_tasks();
   }
 
@@ -701,7 +701,8 @@ result_t wuss_message_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_recv); /* still queued -- close it before it drains */
+    /* still queued -- destroy it before it drains */
+    wuss_window_destroy(win_recv);
 
     /* bounced by the close itself: nothing may stay queued against the
      * freed window, for a later purge or reused address to trip over */

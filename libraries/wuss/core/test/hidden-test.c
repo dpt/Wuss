@@ -84,7 +84,7 @@ result_t wuss_hidden_test(const char *resources)
     overlap_x = (box_hidden.x0 + box_hidden.x1) / 2;
     overlap_y = (box_hidden.y0 + box_hidden.y1) / 2;
 
-    wuss_window_close(win_hidden_c);
+    wuss_window_destroy(win_hidden_c);
 
     overlap_dirty = 0;
     for (i = 0; i < wuss_get_dirty_count(wuss); i++)
@@ -102,7 +102,7 @@ result_t wuss_hidden_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_visible);
+    wuss_window_destroy(win_visible);
   }
 
   printf("test: wuss_window_set_hidden fires PRE_SHOW; not opting in still shows the window\n");

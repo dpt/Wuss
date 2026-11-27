@@ -46,7 +46,7 @@ result_t wuss__window_set_hidden_ex(wuss_window_t *window, int hidden)
     wuss_t *wuss = window->wuss;
 
     /* Drop any pointer state that targets this window: an off-screen window
-     * must not keep being driven by the mouse. Same set wuss_window_close
+     * must not keep being driven by the mouse. Same set wuss_window_destroy
      * clears. */
 #ifdef WUSS_FURNITURE
     if (wuss->furniture.dragging == window)

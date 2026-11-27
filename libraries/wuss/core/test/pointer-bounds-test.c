@@ -249,7 +249,7 @@ result_t wuss_pointer_bounds_test(const char *resources)
     FAIL("push left the screen or changed the height");
   release(wuss, POINT(239, at.y));
 
-  wuss_window_close(window);
+  wuss_window_destroy(window);
   wuss_fixture_close(&fixture);
 
   return result_TEST_PASSED;

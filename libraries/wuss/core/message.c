@@ -357,7 +357,7 @@ void wuss__message_purge_task(wuss_t *wuss, wuss_task_t *task)
   int i;
 
   /* Drop unsent: nothing to bounce, the sender is gone. Messages addressed
-   * to the task's windows are bounced as wuss_window_close reaps each one. */
+   * to the task's windows are bounced as wuss_window_destroy reaps each one. */
   for (i = 0; i < wuss->msg.count; )
   {
     if (wuss->msg.queue[i].sender == task)

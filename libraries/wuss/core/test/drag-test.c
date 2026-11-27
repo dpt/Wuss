@@ -222,7 +222,7 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_c);
+    wuss_window_destroy(win_c);
     if (wuss_is_dragging(wuss))
       goto Failure;
 
@@ -367,7 +367,7 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_d);
+    wuss_window_destroy(win_d);
     rc = wuss_mouse_move(wuss, POINT(50, 50), NULL);
     if (rc != result_OK)
       goto Failure;
@@ -430,7 +430,7 @@ result_t wuss_drag_test(const char *resources)
     if (tc_a.drag_end_count != drag_end_before + 1)
       goto Failure;
 
-    wuss_icon_delete(win_a, draggable);
+    wuss_icon_destroy(win_a, draggable);
   }
 
   printf("test: a DRAGGABLE icon with an image drags that image\n");
@@ -473,7 +473,7 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_icon_delete(win_a, draggable);
+    wuss_icon_destroy(win_a, draggable);
   }
 
   printf("test: a SELECT press on plain content captures the mouse -- moves "
@@ -667,13 +667,13 @@ result_t wuss_drag_test(const char *resources)
     rc = wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
     if (rc != result_OK)
       goto Failure;
-    wuss_window_close(win_f);
+    wuss_window_destroy(win_f);
 
     /* closing the window abandons the grab */
     rc = wuss_drag_start_grab(wuss, win_e);
     if (rc != result_OK)
       goto Failure;
-    wuss_window_close(win_e);
+    wuss_window_destroy(win_e);
     if (wuss_is_dragging(wuss))
       goto Failure;
   }
@@ -687,7 +687,7 @@ result_t wuss_drag_test(const char *resources)
   if (!wuss_is_capturing(wuss))
     goto Failure;
 
-  wuss_window_close(win_a);
+  wuss_window_destroy(win_a);
   if (wuss_is_capturing(wuss))
     goto Failure;
 
@@ -714,7 +714,7 @@ result_t wuss_drag_test(const char *resources)
   }
   if (wuss->zoombox.step >= 0)
     goto Failure;
-  wuss_window_close(win_a);
+  wuss_window_destroy(win_a);
 
   wuss_zoombox_arm(wuss, &(box_t) BOX_POS_SIZE(10, 10, 10, 10));
   wuss_zoombox_arm(wuss, NULL);

@@ -84,7 +84,7 @@ result_t wuss_placement_test(const char *resources)
     /* free the second window's slot, then a new placed window should land
      * back in it rather than being pushed past the others */
     probe = vis[1];
-    wuss_window_close(win_p[1]);
+    wuss_window_destroy(win_p[1]);
 
     rc = wuss_window_create_placed(delegate_p,
                                    SIZE2D(30, 20),
@@ -103,7 +103,7 @@ result_t wuss_placement_test(const char *resources)
     /* placement honours where windows actually are: free the second slot
      * again, drag the first window into it, and the next placed window must
      * avoid the moved window rather than land in the stale free slot */
-    wuss_window_close(win_p[1]);
+    wuss_window_destroy(win_p[1]);
     wuss_window_move(win_p[0], POINT(probe.x0 + 5, probe.y0 + 20));
     wuss_window_get_visible_bounds(win_p[0], &vis[0]);
 
@@ -122,7 +122,7 @@ result_t wuss_placement_test(const char *resources)
       goto Failure; /* placed over a moved window */
 
     for (k = 0; k < 4; k++)
-      wuss_window_close(win_p[k]);
+      wuss_window_destroy(win_p[k]);
   }
 
   printf("test: wuss_window_create_at anchors and places relative within "
@@ -169,7 +169,7 @@ result_t wuss_placement_test(const char *resources)
     wuss_window_get_visible_bounds(win_b, &vis_b);
     if (vis_b.x0 != vis_a.x0 - 32 || vis_b.y0 != vis_a.y0 + 32)
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* relative past the bottom-right corner: clamped back into the safe
      * area */
@@ -182,7 +182,7 @@ result_t wuss_placement_test(const char *resources)
     wuss_window_get_visible_bounds(win_b, &vis_b);
     if (vis_b.x1 != right || vis_b.y1 != bottom)
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* centred (zero-initialised) */
     memset(&place, 0, sizeof(place));
@@ -195,7 +195,7 @@ result_t wuss_placement_test(const char *resources)
     if (vis_b.x0 != (WUSS_SAFE_INSET + right - (vis_b.x1 - vis_b.x0)) / 2 ||
         vis_b.y0 != (WUSS_SAFE_INSET + bottom - (vis_b.y1 - vis_b.y0)) / 2)
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* larger than the safe area: shrunk to fit it, document kept whole */
     memset(&place, 0, sizeof(place));
@@ -208,7 +208,7 @@ result_t wuss_placement_test(const char *resources)
     if (vis_b.x0 != WUSS_SAFE_INSET || vis_b.y0 != WUSS_SAFE_INSET ||
         vis_b.x1 != right || vis_b.y1 != bottom)
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* ignoring the safe area: shrunk to fit the whole screen */
     place.flags = wuss_PLACE_IGNORE_SAFE_AREA;
@@ -220,7 +220,7 @@ result_t wuss_placement_test(const char *resources)
     wuss_window_get_visible_bounds(win_b, &vis_b);
     if (vis_b.x0 != 0 || vis_b.y0 != 0 || vis_b.x1 != 200 || vis_b.y1 != 200)
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* bottom left: flush with the safe area's corner, above the icon bar */
     memset(&place, 0, sizeof(place));
@@ -233,7 +233,7 @@ result_t wuss_placement_test(const char *resources)
     wuss_window_get_visible_bounds(win_b, &vis_b);
     if (vis_b.x0 != WUSS_SAFE_INSET || vis_b.y1 != bottom)
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* spare space first, searched from the anchor's corner: lands in the
      * free bottom-left, clear of A */
@@ -247,7 +247,7 @@ result_t wuss_placement_test(const char *resources)
     if (vis_b.x0 != WUSS_SAFE_INSET || vis_b.y1 != bottom ||
         box_intersects(&vis_a, &vis_b))
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* no anchor: searched from the top-left, as before */
     place.align = wuss_ALIGN_CENTRE;
@@ -260,7 +260,7 @@ result_t wuss_placement_test(const char *resources)
     if (vis_b.x0 != WUSS_SAFE_INSET || vis_b.y0 != WUSS_SAFE_INSET ||
         box_intersects(&vis_a, &vis_b))
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* bottom right: A leaves no room against the right edge, so nearest
      * that corner is the bottom row, clear of A, not the bottom-left */
@@ -274,7 +274,7 @@ result_t wuss_placement_test(const char *resources)
     if (vis_b.x0 <= WUSS_SAFE_INSET || vis_b.y1 != bottom ||
         box_intersects(&vis_a, &vis_b))
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     reap_test_tasks();
   }
@@ -321,7 +321,7 @@ result_t wuss_placement_test(const char *resources)
     wuss_window_get_visible_bounds(win_b, &vis_b);
     if (box_intersects(&vis_a, &vis_b) || vis_b.x1 < 100)
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* no free region large enough: centred on the pointer, clamped */
     ptr = POINT(190, 190);
@@ -335,7 +335,7 @@ result_t wuss_placement_test(const char *resources)
     if (vis_b.x1 != 200 - WUSS_SAFE_INSET ||
         vis_b.y1 != 200 - WUSS_SAFE_INSET_BOTTOM(wuss))
       goto Failure;
-    wuss_window_close(win_b);
+    wuss_window_destroy(win_b);
 
     /* an open window over A, re-placed: moves clear of A, keeping its size */
     rc = wuss_window_create_at(delegate_pt, &place, SIZE2D(40, 30), "B",
@@ -442,7 +442,7 @@ result_t wuss_placement_test(const char *resources)
     if (rc != result_OK) goto Failure;
 
     wuss_mouse_click(wuss, grab, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
-    wuss_window_close(win_sn);
+    wuss_window_destroy(win_sn);
   }
 
   wuss_fixture_close(&fixture);

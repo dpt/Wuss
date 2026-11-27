@@ -405,7 +405,7 @@ static result_t paintingnew_handle(wuss_window_t      *window,
   case wuss_EVENT_QUIT:
     wuss_dialogue_destroy(pn->dialogue); /* leaves pn->window */
     if (pn->window != NULL)
-      wuss_window_close(pn->window);
+      wuss_window_destroy(pn->window);
     if (pn->slot != NULL)
       *pn->slot = NULL;
     free(pn);

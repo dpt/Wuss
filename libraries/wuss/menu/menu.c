@@ -113,11 +113,11 @@ void wuss__menu_close_from(struct wuss__menu *node)
     {
       wuss_window_t *win;
 
-      /* unhook first: wuss_window_close abandons the chain for a window it
+      /* unhook first: wuss_window_destroy abandons the chain for a window it
        * still contains, and a submenu is closed with the chain linked */
       win          = node->window;
       node->window = NULL;
-      wuss_window_close(win);
+      wuss_window_destroy(win);
     }
     wuss__free(w, node);
   }

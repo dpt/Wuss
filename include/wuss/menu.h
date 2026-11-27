@@ -92,7 +92,7 @@ typedef struct wuss_menu_item
    *  wuss_menu_open_window_now to proceed. Hidden again when the pointer
    *  leaves the row or the chain is dismissed. Create it with
    *  wuss_WINDOW_HIDDEN. Mutually exclusive with \c submenu. The window
-   *  must outlive the open chain -- do not wuss_window_close it while its
+   *  must outlive the open chain -- do not wuss_window_destroy it while its
    *  menu is open. */
   wuss_window_t          *window;
 

@@ -82,7 +82,7 @@ static result_t close_on_idle_handle(wuss_window_t      *window,
 
       doomed              = g.close_on_idle_win;
       g.close_on_idle_win = NULL;
-      wuss_window_close(doomed); /* reaps this task mid-walk */
+      wuss_window_destroy(doomed); /* reaps this task mid-walk */
     }
     return result_OK;
   }
@@ -215,7 +215,7 @@ result_t wuss_task_test(const char *resources)
       goto Failure;
 
     /* first close: task still owns a window, so no reap and no QUIT */
-    wuss_window_close(win_ac1);
+    wuss_window_destroy(win_ac1);
     if (tc_ac.stop_count != 0)
       goto Failure;
 
@@ -226,7 +226,7 @@ result_t wuss_task_test(const char *resources)
       goto Failure;
 
     /* last close: reap fires one QUIT and unregisters the task */
-    wuss_window_close(win_ac2);
+    wuss_window_destroy(win_ac2);
     if (tc_ac.stop_count != 1)
       goto Failure;
 
@@ -330,8 +330,8 @@ result_t wuss_task_test(const char *resources)
     if (tc_w2.idle_count != 1 || tc_w3.idle_count != 2)
       goto Failure;
 
-    wuss_window_close(win_w1); /* autoclose: reaps w1 */
-    wuss_window_close(win_w3); /* autoclose: reaps w3 */
+    wuss_window_destroy(win_w1); /* autoclose: reaps w1 */
+    wuss_window_destroy(win_w3); /* autoclose: reaps w3 */
     mk_task_count = 0; /* all three tasks reaped themselves; drop stale entries */
   }
 
@@ -412,8 +412,8 @@ result_t wuss_task_test(const char *resources)
     if (!(win_own->flags & wuss_WINDOW_HIDDEN))
       goto Failure; /* a window hidden in its own right stays so */
 
-    wuss_window_close(win_p);
-    wuss_window_close(win_c);
+    wuss_window_destroy(win_p);
+    wuss_window_destroy(win_c);
     if (wuss_task_has_windows(wuss, parent_h))
       goto Failure; /* only the window hidden in its own right is left */
 
@@ -571,9 +571,9 @@ result_t wuss_task_test(const char *resources)
         wuss_get_focus(wuss) == NULL)
       goto Failure;
 
-    wuss_window_close(a1);
-    wuss_window_close(a2);
-    wuss_window_close(b1);
+    wuss_window_destroy(a1);
+    wuss_window_destroy(a2);
+    wuss_window_destroy(b1);
     reap_test_tasks();
     rc = result_OK;
   }

@@ -418,7 +418,7 @@ static result_t error_build_icons(const error_report_t *report,
   }
 
   for (i = 0; i < g.nicons; i++)
-    wuss_icon_delete(win, g.icons[i]);
+    wuss_icon_destroy(win, g.icons[i]);
   memcpy(g.icons, icons, sizeof(*icons) * (size_t) n);
   g.nicons = n;
   g.alloc.free(g.lines);

@@ -1388,7 +1388,7 @@ result_t wuss_gridview_window_create(wuss_task_t                 *task,
                             out);
   if (rc != result_OK)
   {
-    wuss_window_close(win);
+    wuss_window_destroy(win);
     return rc;
   }
 

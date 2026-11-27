@@ -251,7 +251,7 @@ result_t wuss_iconbar_test(const char *resources)
       (void) wuss_idle(wuss);
       if (wuss->iconbar.scroll != 0)
         goto Failure;
-      wuss_window_close(cover);
+      wuss_window_destroy(cover);
 
       /* right end: scrolls left, icon 0 moves left of where it was */
       wuss->pointer = POINT(bar.x1 - 1, y);
@@ -346,7 +346,7 @@ result_t wuss_iconbar_test(const char *resources)
       (void) wuss_idle(wuss);
       if (bar->stack != wuss_STACK_BACK)
         goto Failure;
-      wuss_window_close(dialogue);
+      wuss_window_destroy(dialogue);
 
       /* a full dwell pops it: over regular windows, behind the top stack */
       cover_box.y1 = 150;
@@ -364,7 +364,7 @@ result_t wuss_iconbar_test(const char *resources)
           wuss__z_first(wuss) != dialogue ||
           wuss__window_at(wuss, wuss->pointer) != bar)
         goto Failure;
-      wuss_window_close(dialogue);
+      wuss_window_destroy(dialogue);
 
       /* stays up while the pointer is over it, and survives hiding */
       (void) wuss_idle(wuss);
@@ -378,7 +378,7 @@ result_t wuss_iconbar_test(const char *resources)
           wuss__window_at(wuss, POINT(100, 199)) != cover)
         goto Failure;
 
-      wuss_window_close(cover);
+      wuss_window_destroy(cover);
       wuss_set_time(wuss, 0);
     }
 
@@ -435,7 +435,7 @@ result_t wuss_iconbar_test(const char *resources)
     if (rc != result_OK || tc_bar.icon_count == 0)
       goto Failure;
 
-    wuss_window_close(win_over);
+    wuss_window_destroy(win_over);
 
     /* a screen resize keeps the bar pinned to the new bottom edge rather
      * than nudging/shrinking it like an ordinary window */

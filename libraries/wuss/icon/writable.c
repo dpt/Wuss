@@ -65,7 +65,7 @@ static wuss_icon_t *writable_neighbour(const wuss_window_t *window,
   int          i;
   int          j;
 
-  /* ponytail: icon array order, which a wuss_icon_delete swap-remove can
+  /* ponytail: icon array order, which a wuss_icon_destroy swap-remove can
    * reshuffle; add an explicit tab order if that ever matters */
   n = window->nicons;
   for (i = 0; i < n; i++)

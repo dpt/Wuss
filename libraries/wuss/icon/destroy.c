@@ -1,4 +1,4 @@
-/* wuss/icon/delete.c -- destroy a work-area icon */
+/* wuss/icon/destroy.c -- destroy a work-area icon */
 
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +11,7 @@
 #include "../core/alloc.h"
 #include "../core/dispatch.h"
 
-void wuss_icon_delete(wuss_window_t *window, wuss_icon_t *icon)
+void wuss_icon_destroy(wuss_window_t *window, wuss_icon_t *icon)
 {
   int i;
 

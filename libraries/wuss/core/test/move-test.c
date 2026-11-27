@@ -119,8 +119,8 @@ result_t wuss_move_test(const char *resources)
     if (tc_h.redraw_count != before_h || tc_g.redraw_count != before_g)
       goto Failure;
 
-    wuss_window_close(win_h);
-    wuss_window_close(win_g);
+    wuss_window_destroy(win_h);
+    wuss_window_destroy(win_g);
   }
 
   printf("test: bring-to-front only invalidates the newly-uncovered part\n");
@@ -186,8 +186,8 @@ result_t wuss_move_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_i);
-    wuss_window_close(win_j);
+    wuss_window_destroy(win_i);
+    wuss_window_destroy(win_j);
   }
 
   printf("test: dragging off-screen and back on repaints the reappearing edge\n");
@@ -241,7 +241,7 @@ result_t wuss_move_test(const char *resources)
     if (tc_m.redraw_count != before_m + 1)
       goto Failure; /* M must get a genuine redraw call to repaint the reappeared part */
 
-    wuss_window_close(win_m);
+    wuss_window_destroy(win_m);
   }
 
   printf("test: dragging a back-most window with nothing above it still blits\n");
@@ -327,8 +327,8 @@ result_t wuss_move_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_k);
-    wuss_window_close(win_l);
+    wuss_window_destroy(win_k);
+    wuss_window_destroy(win_l);
   }
 
   printf("test: dragging a clear window onto an occluder leaves the occluder untouched\n");
@@ -428,8 +428,8 @@ result_t wuss_move_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_n);
-    wuss_window_close(win_o);
+    wuss_window_destroy(win_n);
+    wuss_window_destroy(win_o);
   }
 
   printf("test: moving a partly-occluded window blits its clean part and only repaints the occluded part\n");
@@ -527,8 +527,8 @@ result_t wuss_move_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_b);
-    wuss_window_close(win_a);
+    wuss_window_destroy(win_b);
+    wuss_window_destroy(win_a);
   }
 
   printf("test: moving a window whose occluded piece was never blitted doesn't redraw the occluder\n");
@@ -603,8 +603,8 @@ result_t wuss_move_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_b);
-    wuss_window_close(win_a);
+    wuss_window_destroy(win_b);
+    wuss_window_destroy(win_a);
   }
 
   printf("test: moving a window split by a mid-band occluder past the gap between bands blits both bands in a safe order\n");
@@ -713,8 +713,8 @@ result_t wuss_move_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_b);
-    wuss_window_close(win_a);
+    wuss_window_destroy(win_b);
+    wuss_window_destroy(win_a);
   }
 
   printf("test: dragging a window deeper under a corner occluder blits both L-shaped pieces in a safe order\n");
@@ -808,8 +808,8 @@ result_t wuss_move_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_b);
-    wuss_window_close(win_a);
+    wuss_window_destroy(win_b);
+    wuss_window_destroy(win_a);
   }
 
   wuss_fixture_close(&fixture);

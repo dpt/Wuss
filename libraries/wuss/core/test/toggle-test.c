@@ -233,7 +233,7 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_t);
+    wuss_window_destroy(win_t);
   }
 
   printf("test: toggle-size still blits when a hidden window sits above it in z-order\n");
@@ -331,8 +331,8 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_hidden);
-    wuss_window_close(win_h);
+    wuss_window_destroy(win_hidden);
+    wuss_window_destroy(win_h);
   }
 
   printf("test: toggle-size that forces a scroll re-clamp invalidates the content it's about to redraw at the new offset, not just the blit's edge sliver\n");
@@ -429,7 +429,7 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_r);
+    wuss_window_destroy(win_r);
   }
 
   printf("test: toggle-size's forced full repaint after a scroll re-clamp paints every content pixel at the new offset, none stale from the old\n");
@@ -518,7 +518,7 @@ result_t wuss_toggle_test(const char *resources)
       goto Failure; /* a stale pre-toggle-offset or corrupted pixel survived
                       * the forced full repaint */
 
-    wuss_window_close(win_g);
+    wuss_window_destroy(win_g);
   }
 
   printf("test: toggle-size grow-in-place (no scroll re-clamp) never queues two dirty rects covering the same furniture pixels\n");
@@ -611,7 +611,7 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_h);
+    wuss_window_destroy(win_h);
   }
 
   printf("test: toggle-size maximize accounts for scrollbar furniture, not just outline/titlebar\n");
@@ -709,7 +709,7 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_u);
+    wuss_window_destroy(win_u);
   }
 
   printf("test: toggle-size maximize stays a valid box for a window dragged off the right/bottom edge\n");
@@ -834,7 +834,7 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_v);
+    wuss_window_destroy(win_v);
   }
 
   printf("test: a toggle-size that repositions the window blits the overlapping content rather than repainting it all, and restores the exact pre-toggle box\n");
@@ -967,7 +967,7 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_p);
+    wuss_window_destroy(win_p);
   }
 
   printf("test: toggle-size fills the screen for a window with no document extent (doc == 0), and per-axis where only one axis has a doc\n");
@@ -1062,7 +1062,7 @@ result_t wuss_toggle_test(const char *resources)
       if (rc != result_OK)
         goto Failure;
 
-      wuss_window_close(win_z);
+      wuss_window_destroy(win_z);
     }
   }
 
@@ -1113,7 +1113,7 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_s);
+    wuss_window_destroy(win_s);
   }
 
   printf("test: toggle-size picks its direction from the window's size: short of the extent grows, at it reverts\n");
@@ -1167,7 +1167,7 @@ result_t wuss_toggle_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_d);
+    wuss_window_destroy(win_d);
   }
 
   wuss_fixture_close(&fixture);

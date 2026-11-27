@@ -450,7 +450,7 @@ static result_t letteringnew_handle(wuss_window_t      *window,
   case wuss_EVENT_QUIT:
     wuss_dialogue_destroy(ln->dialogue); /* leaves ln->window */
     if (ln->window != NULL)
-      wuss_window_close(ln->window);
+      wuss_window_destroy(ln->window);
     if (ln->slot != NULL)
       *ln->slot = NULL;
     free(ln);

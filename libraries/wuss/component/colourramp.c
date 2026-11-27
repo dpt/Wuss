@@ -672,7 +672,7 @@ void wuss_colourramp_destroy(wuss_colourramp_t *doomed)
   wuss_colourpicker_destroy(doomed->picker);
   wuss_stringset_destroy(doomed->blend_set);
   wuss_dialogue_destroy(doomed->dialogue);
-  wuss_window_close(doomed->window); /* and its icons */
+  wuss_window_destroy(doomed->window); /* and its icons */
   wuss_task_destroy(doomed->task);
   alloc.free(doomed);
 }

@@ -218,7 +218,7 @@ result_t wuss_furniture_test(const char *resources)
     if (!furniture_hit_sweep(win_hs, 0))
       goto Failure;
 
-    wuss_window_close(win_hs);
+    wuss_window_destroy(win_hs);
   }
 
   printf("test: a held scroll arrow auto-repeats after a delay, pauses off "
@@ -294,7 +294,7 @@ result_t wuss_furniture_test(const char *resources)
     wuss_window_get_scroll(win_sr, &scroll);
     if (scroll.y != 2 * WUSS_SCROLL_STEP) goto Failure;
 
-    wuss_window_close(win_sr);
+    wuss_window_destroy(win_sr);
   }
 
   printf("test: SELECT-dragging a sausage scrolls its own axis; "
@@ -338,7 +338,7 @@ result_t wuss_furniture_test(const char *resources)
     wuss_window_get_scroll(win_sd, &scroll);
     if (scroll.y <= sy || scroll.x <= 0) goto Failure;
 
-    wuss_window_close(win_sd);
+    wuss_window_destroy(win_sd);
   }
 
   printf("test: furniture hit tiling holds for every furniture-flag combo\n");
@@ -420,7 +420,7 @@ result_t wuss_furniture_test(const char *resources)
           goto Failure;
       }
 
-      wuss_window_close(win_cb);
+      wuss_window_destroy(win_cb);
     }
   }
 
@@ -465,7 +465,7 @@ result_t wuss_furniture_test(const char *resources)
     if (!found)
       goto Failure;
 
-    wuss_window_close(win_dv);
+    wuss_window_destroy(win_dv);
   }
 
   printf("test: every furniture element has a hit box and a press handler\n");
