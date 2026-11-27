@@ -2070,7 +2070,7 @@ result_t filing_handle(wuss_window_t      *window,
     fw = filing_find_root(task);
     if (fw != NULL && wuss_window_is_front(fw->window))
     {
-      (void) wuss_task_front(task->wuss, task->delegate);
+      (void) wuss_task_front(task->delegate);
       return result_OK;
     }
     rc = filing_open_path(task, filing_root(), NULL, 0);

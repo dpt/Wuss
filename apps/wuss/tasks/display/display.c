@@ -566,7 +566,7 @@ static result_t display_create(wuss_t *wuss, void **out)
   /* one closed but not yet quit no longer counts */
   if (g_display != NULL && g_display->base.window != NULL)
   {
-    (void) wuss_task_front(wuss, g_display->base.delegate);
+    (void) wuss_task_front(g_display->base.delegate);
     if (out)
       *out = g_display;
     return result_OK;

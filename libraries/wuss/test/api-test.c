@@ -324,7 +324,7 @@ result_t wuss_api_test(const char *resources)
 
   printf("test: wuss_task_front needs a visible window and brings it "
          "forward\n");
-  if (wuss_task_front(wuss, parent))
+  if (wuss_task_front(parent))
     goto Failure; /* no windows yet */
   rc = wuss_window_create(child, &(box_t) BOX_POS_SIZE(100, 100, 40, 30),
                           "Child", wuss_WINDOW_DEFAULT, wuss_NO_BACKDROP,
@@ -334,7 +334,7 @@ result_t wuss_api_test(const char *resources)
   wuss_window_restack(win, wuss_ZORDER_FRONT);
   if (wuss_window_is_front(pwin))
     goto Failure;
-  if (!wuss_task_front(wuss, child) || !wuss_window_is_front(pwin))
+  if (!wuss_task_front(child) || !wuss_window_is_front(pwin))
     goto Failure;
 
   printf("test: wuss_task_is_hidden follows wuss_task_set_hidden\n");

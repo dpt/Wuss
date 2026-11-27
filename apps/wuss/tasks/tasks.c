@@ -393,7 +393,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
     if (ctrl)
     {
       if (task != NULL)
-        (void) wuss_task_front(g_tasks.wuss, task);
+        (void) wuss_task_front(task);
     }
     else
     {

@@ -569,11 +569,10 @@ int wuss_task_is_hidden(wuss_task_t *task);
  * parent, else itself) to the front of the regular windows, keeping their
  * order, and focus the frontmost.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app.
  * \return Non-zero if the app has a visible window, else zero.
  */
-int wuss_task_front(wuss_t *wuss, wuss_task_t *task);
+int wuss_task_front(wuss_task_t *task);
 
 /**
  * Focus the frontmost window of the app that \p task belongs to (its root

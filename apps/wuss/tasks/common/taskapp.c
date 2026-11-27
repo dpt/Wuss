@@ -594,7 +594,7 @@ static result_t app_reopen(app_t *app, bool fresh)
   if (!fresh && app_hidden(app)) /* only reveals; opens nothing new */
     return app_set_hidden(app, false);
   if (app->desc->drop_only ||
-      (!fresh && wuss_task_front(app->wuss, app->task)))
+      (!fresh && wuss_task_front(app->task)))
     return result_OK;
   return app_new(app);
 }

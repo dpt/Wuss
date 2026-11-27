@@ -341,7 +341,7 @@ static result_t apps_handle(wuss_window_t      *window,
     if (task->windows[0].window != NULL &&
         wuss_window_is_front(task->windows[0].window))
     {
-      (void) wuss_task_front(task->wuss, task->delegate);
+      (void) wuss_task_front(task->delegate);
       return result_OK;
     }
     rc = apps_open(task, -1, NULL, 0);
