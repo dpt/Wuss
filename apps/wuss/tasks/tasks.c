@@ -397,7 +397,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
     }
     else
     {
-      (void) wuss_cycle_tasks(g_tasks.wuss, shift ? -1 : 1);
+      (void) wuss_task_cycle_apps(g_tasks.wuss, shift ? -1 : 1);
     }
     return 1;
   }
@@ -435,7 +435,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
 
   if (code == 9)
   {
-    (void) wuss_cycle_tasks(g_tasks.wuss, shift ? -1 : 1);
+    (void) wuss_task_cycle_apps(g_tasks.wuss, shift ? -1 : 1);
     return 1;
   }
 

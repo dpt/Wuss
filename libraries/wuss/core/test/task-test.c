@@ -547,9 +547,9 @@ result_t wuss_task_test(const char *resources)
       goto Failure; /* one window: nothing to cycle */
 
     /* front to back: a2 b1 a1 */
-    if (!wuss_cycle_tasks(wuss, 1) || wuss_get_focus(wuss) != b1)
+    if (!wuss_task_cycle_apps(wuss, 1) || wuss_get_focus(wuss) != b1)
       goto Failure; /* rearmost other app comes forward */
-    if (!wuss_cycle_tasks(wuss, -1) || wuss_get_focus(wuss) != a2)
+    if (!wuss_task_cycle_apps(wuss, -1) || wuss_get_focus(wuss) != a2)
       goto Failure; /* front app goes behind the rest */
 
     rc = wuss_task_hide_others(wuss, app_a);
@@ -557,7 +557,7 @@ result_t wuss_task_test(const char *resources)
     if (!(b1->flags & wuss_WINDOW_HIDDEN) ||
         (a1->flags & wuss_WINDOW_HIDDEN) || (a2->flags & wuss_WINDOW_HIDDEN))
       goto Failure;
-    if (wuss_cycle_tasks(wuss, 1))
+    if (wuss_task_cycle_apps(wuss, 1))
       goto Failure; /* a lone visible app */
 
     rc = wuss_task_hide_app(wuss, app_a);

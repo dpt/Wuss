@@ -163,7 +163,7 @@ int wuss_task_cycle_windows(wuss_t *wuss, wuss_task_t *task, int step)
   return 1;
 }
 
-int wuss_cycle_tasks(wuss_t *wuss, int step)
+int wuss_task_cycle_apps(wuss_t *wuss, int step)
 {
   const wuss_task_t *current;
   wuss_window_t     *window;

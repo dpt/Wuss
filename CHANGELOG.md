@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `wuss_cycle_tasks` is now `wuss_task_cycle_apps`, beside
+  `wuss_task_cycle_windows`.
+
 ## [0.27.0] - 2026-11-26
 
 ### Added

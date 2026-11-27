@@ -621,7 +621,7 @@ int wuss_task_cycle_windows(wuss_t *wuss, wuss_task_t *task, int step);
  * \param[in] step Positive for next, else previous.
  * \return Non-zero if there is more than one app to cycle, else zero.
  */
-int wuss_cycle_tasks(wuss_t *wuss, int step);
+int wuss_task_cycle_apps(wuss_t *wuss, int step);
 
 /**
  * Hide the app that \p task belongs to, as wuss_task_set_hidden does for its
