@@ -153,11 +153,11 @@ g;
 /* gridview draw callback: counts the cells drawn and records the last index
  * at opaque */
 
-static void gridview_test_draw(wuss_gridview_t    *gridview,
-                               const wuss_event_t *event,
-                               int                 index,
-                               const box_t        *screen_box,
-                               void               *opaque)
+static result_t gridview_test_draw(wuss_gridview_t    *gridview,
+                                   const wuss_event_t *event,
+                                   int                 index,
+                                   const box_t        *screen_box,
+                                   void               *opaque)
 {
   NOT_USED(gridview);
   NOT_USED(event);
@@ -165,6 +165,8 @@ static void gridview_test_draw(wuss_gridview_t    *gridview,
 
   g.gridview_test_drawn++;
   *(int *) opaque = index;
+
+  return result_OK;
 }
 
 /* gridview item source like gridview_test_item, but with the bitmap at

@@ -836,11 +836,11 @@ static void lettering_item(int                   index,
 /* wuss_gridview_draw_fn_t: a glyph's first codepoint above its ink. A glyph
  * no codepoint maps to is drawn in a lighter grey, under the codepoint the
  * implicit cmap would give it */
-static void lettering_draw_cell(wuss_gridview_t    *gv,
-                                const wuss_event_t *event,
-                                int                 index,
-                                const box_t        *screen_box,
-                                void               *opaque)
+static result_t lettering_draw_cell(wuss_gridview_t    *gv,
+                                    const wuss_event_t *event,
+                                    int                 index,
+                                    const box_t        *screen_box,
+                                    void               *opaque)
 {
   lettering_t  *lt;
   screen_t     *scr;
@@ -894,6 +894,8 @@ static void lettering_draw_cell(wuss_gridview_t    *gv,
     for (x = 0; x < lt->w; x++)
       if (bmfont_get_ink(lt->font, index, x, y))
         screen_fill_rect(scr, x0 + x * gs, y0 + y * gs, SIZE2D(gs, gs), ink);
+
+  return result_OK;
 }
 
 /* the lines round every cell, drawn as one rule per row and column edge

@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   window's handler returns the first failure from the callbacks it calls.
 - **Breaking:** `wuss_scaleview_choice_fn_t` returns `result_t`. The
   dialogue's window handler returns a failure from it.
+- **Breaking:** `wuss_gridview_draw_fn_t` returns `result_t`.
+  `wuss_gridview_handle_event` passes back the first failure through its
+  `out_result`, and still draws the other cells.
 
 ## [0.27.0] - 2026-11-26
 

@@ -741,10 +741,12 @@ static int gridview_key(wuss_gridview_t *gv, int code, result_t *out_result)
 
 /* ----------------------------------------------------------------------- */
 
-static void gridview_draw_cell(wuss_gridview_t    *gv,
-                               const wuss_event_t *event,
-                               int                 index)
+/* draw item index; returns the draw callback's result */
+static result_t gridview_draw_cell(wuss_gridview_t    *gv,
+                                   const wuss_event_t *event,
+                                   int                 index)
 {
+  result_t             rc;
   wuss_t              *wuss;
   screen_t            *scr;
   bmfont_t            *font;
@@ -767,16 +769,16 @@ static void gridview_draw_cell(wuss_gridview_t    *gv,
   wuss__icon_box_to_screen(event->data.redraw.bounds,
                           event->data.redraw.scroll, &doc_box, &screen_box);
   if (box_intersection(&scr->clip, &screen_box, &clipped_clip))
-    return;
+    return result_OK;
   if (gv->draw != NULL)
   {
     box_t saved;
 
     saved    = scr->clip;
     scr->clip = clipped_clip;
-    gv->draw(gv, event, index, &screen_box, gv->opaque);
+    rc = gv->draw(gv, event, index, &screen_box, gv->opaque);
     scr->clip = saved;
-    return;
+    return rc;
   }
 
   clipped      = *scr;
@@ -835,7 +837,7 @@ static void gridview_draw_cell(wuss_gridview_t    *gv,
   }
 
   if (font == NULL)
-    return;
+    return result_OK;
 
   bmfont_get_info(font, NULL, &height, &ascent, NULL);
 
@@ -917,6 +919,8 @@ static void gridview_draw_cell(wuss_gridview_t    *gv,
     pos.y = label_y + ascent;
     wuss__text_draw(wuss, font, &clipped, buf, len, fg, bg, &pos, NULL);
   }
+
+  return result_OK;
 }
 
 /* Undoes the selection a MENU click made, unless the menu's action changed
@@ -963,9 +967,10 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
 
   case wuss_EVENT_REDRAW:
   {
-    wuss_t *wuss;
-    box_t   content;
-    int     clip_y0, clip_y1;
+    result_t rc;
+    wuss_t  *wuss;
+    box_t    content;
+    int      clip_y0, clip_y1;
 
     wuss    = gv->window->task->wuss;
     content = *event->data.redraw.content;
@@ -988,8 +993,13 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
              event->data.redraw.scroll.y - gv->inset) / gv->cell.h;
     first = MAX(first, 0) * gv->columns;
     last  = MIN((last + 1) * gv->columns, gv->count);
+    /* draw every cell, keeping the first failure */
     for (i = first; i < last; i++)
-      gridview_draw_cell(gv, event, i);
+    {
+      rc = gridview_draw_cell(gv, event, i);
+      if (*out_result == result_OK)
+        *out_result = rc;
+    }
     wuss_rubberband_draw(&gv->band, event, wuss->palette[wuss->button.fg]);
     return 1;
   }

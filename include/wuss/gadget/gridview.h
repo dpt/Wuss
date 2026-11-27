@@ -142,12 +142,15 @@ typedef result_t (wuss_gridview_activate_fn_t)(wuss_gridview_t *gridview,
  * \param[in] index      Item index.
  * \param[in] screen_box The cell's box in screen coordinates.
  * \param[in] opaque     As passed to \ref wuss_gridview_create.
+ * \return \ref result_OK, or a failure, which \ref
+ *         wuss_gridview_handle_event passes back through its \p out_result.
+ *         The other cells are still drawn.
  */
-typedef void (wuss_gridview_draw_fn_t)(wuss_gridview_t    *gridview,
-                                       const wuss_event_t *event,
-                                       int                 index,
-                                       const box_t        *screen_box,
-                                       void               *opaque);
+typedef result_t (wuss_gridview_draw_fn_t)(wuss_gridview_t    *gridview,
+                                           const wuss_event_t *event,
+                                           int                 index,
+                                           const box_t        *screen_box,
+                                           void               *opaque);
 
 /**
  * Drag callback: the user pressed SELECT or ADJUST on item \p index and

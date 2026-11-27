@@ -756,11 +756,11 @@ static void chars_draw_grid(const chars_task_t *cc,
 /* wuss_gridview_draw_fn_t: one cell, the index above the glyph, with a rule
  * for the baseline and a blue rule for the glyph's advance width. The cell's
  * background and edges are left to chars_draw_grid and the gridview. */
-static void chars_draw_cell(wuss_gridview_t    *gv,
-                            const wuss_event_t *event,
-                            int                 index,
-                            const box_t        *screen_box,
-                            void               *opaque)
+static result_t chars_draw_cell(wuss_gridview_t    *gv,
+                                const wuss_event_t *event,
+                                int                 index,
+                                const box_t        *screen_box,
+                                void               *opaque)
 {
   chars_task_t  *cc;
   screen_t      *scr;
@@ -799,7 +799,7 @@ static void chars_draw_cell(wuss_gridview_t    *gv,
               &pos, NULL);
 
   if (bmfont_lookup(cc->font, cp) < 0)
-    return; /* no glyph for this codepoint: leave the cell blank */
+    return result_OK; /* no glyph for this codepoint: leave the cell blank */
 
   len   = utf8_encode(cp, utf8);
   pos.x = x + CHARS_PAD;
@@ -812,6 +812,8 @@ static void chars_draw_cell(wuss_gridview_t    *gv,
   blue  = colour_rgb(0x66, 0x66, 0xFF);
   adv_y = y + cell_h - 1 - CHARS_PAD;
   screen_draw_line(scr, pos.x, adv_y, pos.x + advance - 1, adv_y, blue);
+
+  return result_OK;
 }
 
 static result_t chars_handle(wuss_window_t      *window,

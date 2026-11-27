@@ -402,11 +402,11 @@ static colour_t shortcuts_colour(const shortcuts_task_t *task,
 /* wuss_gridview_draw_fn_t: the cell's text left-aligned, a group heading in
  * the bold weight (font slot 1) when one was supplied. The gridview has
  * already filled the background. */
-static void shortcuts_draw_cell(wuss_gridview_t    *gv,
-                                const wuss_event_t *event,
-                                int                 index,
-                                const box_t        *screen_box,
-                                void               *opaque)
+static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
+                                    const wuss_event_t *event,
+                                    int                 index,
+                                    const box_t        *screen_box,
+                                    void               *opaque)
 {
   shortcuts_task_t *task;
   const char       *text;
@@ -420,16 +420,16 @@ static void shortcuts_draw_cell(wuss_gridview_t    *gv,
   text = (index & 1) ? shortcuts[index / 2].action
                      : shortcuts[index / 2].keys;
   if (text == NULL)
-    return;
+    return result_OK;
 
-  slot = (shortcuts[index / 2].action == NULL &&
+  slot =(shortcuts[index / 2].action == NULL &&
           wuss_get_font_n(task->base.wuss, 1) != NULL) ? 1 : 0;
   bmfont_get_info(wuss_get_font_n(task->base.wuss, slot), NULL, &height, &ascent,
                   NULL);
   pos.x = screen_box->x0 + wuss_STD_GAP;
   pos.y = screen_box->y0 + (screen_box->y1 - screen_box->y0 - height) / 2 +
           ascent;
-  (void) wuss_text_draw(task->base.wuss, slot, event->data.redraw.scr, text,
+  return wuss_text_draw(task->base.wuss, slot, event->data.redraw.scr, text,
                         (int) strlen(text),
                         shortcuts_colour(task, 0x00, 0x00, 0x00),
                         shortcuts_colour(task, 0xFF, 0xFF, 0xFF), &pos, NULL);
