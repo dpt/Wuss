@@ -55,6 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_task_is_hidden` takes only the task.
 - **Breaking:** `wuss_task_front` takes only the task.
 - **Breaking:** `wuss_task_focus_front` takes only the task.
+- **Breaking:** `wuss_task_cycle_windows` takes `(task, step)`.
 
 ## [0.27.0] - 2026-11-26
 

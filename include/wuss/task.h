@@ -599,12 +599,11 @@ wuss_task_t *wuss_task_get_root(const wuss_task_t *task);
  * to the back and the next one comes forward. Only visible focusable regular
  * windows take part.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app.
  * \param[in] step Positive for next, else previous.
  * \return Non-zero if the app has two or more such windows, else zero.
  */
-int wuss_task_cycle_windows(wuss_t *wuss, wuss_task_t *task, int step);
+int wuss_task_cycle_windows(wuss_task_t *task, int step);
 
 /**
  * Cycle through the apps: a positive \p step raises the rearmost app (see

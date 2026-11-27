@@ -537,13 +537,13 @@ result_t wuss_task_test(const char *resources)
     if (!wuss_task_focus_front(app_a) ||
         wuss_get_focus(wuss) != a2 || wuss__z_first(wuss) != b1)
       goto Failure; /* A's front window takes the focus; nothing restacks */
-    if (!wuss_task_cycle_windows(wuss, app_a, 1) ||
+    if (!wuss_task_cycle_windows(app_a, 1) ||
         wuss_get_focus(wuss) != a1)
       goto Failure; /* rearmost window of A comes forward */
-    if (!wuss_task_cycle_windows(wuss, app_a, -1) ||
+    if (!wuss_task_cycle_windows(app_a, -1) ||
         wuss_get_focus(wuss) != a2)
       goto Failure; /* front window of A goes back, the next comes forward */
-    if (wuss_task_cycle_windows(wuss, app_b, 1))
+    if (wuss_task_cycle_windows(app_b, 1))
       goto Failure; /* one window: nothing to cycle */
 
     /* front to back: a2 b1 a1 */

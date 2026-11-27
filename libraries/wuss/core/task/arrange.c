@@ -137,12 +137,14 @@ int wuss_task_focus_front(wuss_task_t *task)
   return 1;
 }
 
-int wuss_task_cycle_windows(wuss_t *wuss, wuss_task_t *task, int step)
+int wuss_task_cycle_windows(wuss_task_t *task, int step)
 {
+  wuss_t            *wuss;
   const wuss_task_t *root;
   wuss_window_t     *window;
   wuss_window_t     *second;
 
+  wuss   = task->wuss;
   root   = task_root(task);
   second = front_window(wuss, root, 1);
   if (second == NULL)

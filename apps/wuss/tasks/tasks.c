@@ -384,7 +384,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
   if (code == wuss_KEY_F1 + 6 && !ctrl)
   {
     if (task != NULL)
-      (void) wuss_task_cycle_windows(g_tasks.wuss, task, shift ? -1 : 1);
+      (void) wuss_task_cycle_windows(task, shift ? -1 : 1);
     return 1;
   }
 
@@ -428,8 +428,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
   if (code == '`' || code == '~')
   {
     if (task != NULL)
-      (void) wuss_task_cycle_windows(g_tasks.wuss, task,
-                                     (shift || code == '~') ? -1 : 1);
+      (void) wuss_task_cycle_windows(task, (shift || code == '~') ? -1 : 1);
     return 1;
   }
 
