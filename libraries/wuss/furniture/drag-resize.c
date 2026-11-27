@@ -51,3 +51,45 @@ void wuss__furniture_resize_bounds(const wuss_window_t *window, box_t *out)
                                 window->wuss->scr->size.h);
   (void) box_intersection(out, &screen, out);
 }
+
+/* How far to push one axis back: none unless the pointer is pressed against
+ * the far screen edge, and no further than the size can still grow ("room")
+ * or the window can move before its near edge leaves the screen ("space"). */
+static int push_by(int at_edge, int room, int space)
+{
+  if (!at_edge)
+    return 0;
+
+  return MAX(0, MIN(WUSS_RESIZE_PUSH_PX, MIN(room, space)));
+}
+
+void wuss__furniture_resize_push(wuss_t *wuss)
+{
+  wuss_window_t *window;
+  box_t          content;
+  size2d_t       min, max, scr;
+  int            dx, dy;
+
+  window = wuss->furniture.dragging;
+  if (window == NULL || wuss->furniture.drag_kind != wuss_FURNITURE_DRAG_RESIZE)
+    return;
+
+  wuss__content_box(window, &content);
+  wuss__min_content(window, &min);
+  wuss__max_content_anywhere_on_screen(window, &max);
+  scr = wuss->scr->size;
+
+  dx = push_by(wuss->pointer.x >= scr.w - 1,
+               MIN(MAX(window->doc.w, min.w), max.w) - (content.x1 - content.x0),
+               window->visible.x0);
+  dy = push_by(wuss->pointer.y >= scr.h - 1,
+               MIN(MAX(window->doc.h, min.h), max.h) - (content.y1 - content.y0),
+               window->visible.y0);
+  if (dx == 0 && dy == 0)
+    return;
+
+  /* slide away from the edge, then let the held pointer take the freed room */
+  wuss_window_move(window, POINT(content.x0 - dx, content.y0 - dy));
+  wuss__furniture_drag_resize(window, wuss->pointer);
+  wuss__furniture_resize_bounds(window, &wuss->pointer_bounds);
+}

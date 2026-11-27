@@ -17,6 +17,7 @@ result_t wuss_idle(wuss_t *wuss)
 
 #ifdef WUSS_FURNITURE
   wuss__scroll_repeat(wuss);
+  wuss__furniture_resize_push(wuss);
 #endif
 
 #ifdef WUSS_ICONBAR
