@@ -562,7 +562,7 @@ const char *wuss_task_get_name(const wuss_task_t *task);
  * \param[in] task Task to test, with its children.
  * \return Non-zero if hidden, else zero.
  */
-int wuss_task_is_hidden(wuss_task_t *task);
+int wuss_task_is_hidden(const wuss_task_t *task);
 
 /**
  * Bring every window of the app that \p task belongs to (its root task: the

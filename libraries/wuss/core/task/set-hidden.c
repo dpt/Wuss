@@ -101,7 +101,7 @@ int wuss_task_has_windows(wuss_task_t *task)
   return 0;
 }
 
-int wuss_task_is_hidden(wuss_task_t *task)
+int wuss_task_is_hidden(const wuss_task_t *task)
 {
   list_t        *t;
   list_t        *w;
