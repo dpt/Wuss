@@ -1089,7 +1089,7 @@ static result_t configuring_section_relayout(configuring_task_t *task,
   if (rc != result_OK)
     return rc;
 
-  rc = task_fit_window(window, doc);
+  rc = task_refit_window(window, doc);
   if (rc != result_OK)
     return rc;
 

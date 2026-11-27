@@ -221,6 +221,7 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/window/create-placed.c
     libraries/wuss/core/window/close.c
     libraries/wuss/core/window/get-content-bounds.c
+    libraries/wuss/core/window/get-doc.c
     libraries/wuss/core/window/get-max-content.c
     libraries/wuss/core/window/get-scroll.c
     libraries/wuss/core/window/get-task.c

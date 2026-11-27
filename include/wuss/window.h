@@ -355,6 +355,14 @@ result_t wuss_window_resize(wuss_window_t *window, size2d_t size);
  */
 result_t wuss_window_set_doc(wuss_window_t *window, size2d_t doc);
 
+/**
+ * Fetch a window's virtual document extent.
+ *
+ * \param[in]  window Window to query.
+ * \param[out] doc    Filled in with the document extent.
+ */
+void wuss_window_get_doc(const wuss_window_t *window, size2d_t *doc);
+
 /** Pass as a component of wuss_window_set_min_size to leave that axis as it
  * is. */
 #define wuss_KEEP (-1)

@@ -357,7 +357,7 @@ static result_t display_relayout(display_task_t *dc)
 
   window = dc->base.window;
 
-  rc = task_fit_window(window, size);
+  rc = task_refit_window(window, size);
   if (rc != result_OK)
     return rc;
 

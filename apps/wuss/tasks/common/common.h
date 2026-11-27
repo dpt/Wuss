@@ -356,6 +356,32 @@ static inline result_t task_fit_window(wuss_window_t *window, size2d_t size)
   return wuss_window_resize(window, size);
 }
 
+/* as task_fit_window, but for a window the user can resize: its min size is
+ * left alone. An axis shown in full stays in full at the new size; one the
+ * user shrank keeps its size, cut only to fit the new doc. */
+static inline result_t task_refit_window(wuss_window_t *window,
+                                         size2d_t       size)
+{
+  result_t rc;
+  size2d_t old_doc;
+  box_t    content;
+  int      w, h;
+
+  wuss_window_get_doc(window, &old_doc);
+  wuss_window_get_content_bounds(window, &content);
+  w = content.x1 - content.x0;
+  h = content.y1 - content.y0;
+
+  rc = wuss_window_set_doc(window, size);
+  if (rc != result_OK)
+    return rc;
+
+  w = (w >= old_doc.w) ? size.w : MIN(w, size.w);
+  h = (h >= old_doc.h) ? size.h : MIN(h, size.h);
+
+  return wuss_window_resize(window, SIZE2D(w, h));
+}
+
 /* fill box with a light and dark grey checkerboard of 4 pixel squares phased
  * to origin, to show through transparent pixels drawn over it */
 static inline void task_draw_checks(screen_t    *scr,
