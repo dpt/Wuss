@@ -1756,6 +1756,25 @@ static result_t configuring_set_theme(configuring_task_t *task,
   return rc;
 }
 
+/* Store the Timing frame's three fields in the config, from Apply or Return */
+static result_t configuring_apply_timing(configuring_task_t *cc)
+{
+  wuss_config_t config;
+
+  /* Round-trip the rest of the config unchanged: wuss_set_config replaces
+   * every field, there is no partial update. */
+  wuss_get_config(cc->base.wuss, &config);
+  config.mouse.double_click_ms   = atoi(wuss_icon_get_text(cc->double_click_ms_icon));
+  config.mouse.double_click_px   = atoi(wuss_icon_get_text(cc->double_click_px_icon));
+  config.mouse.drag_threshold_px = atoi(wuss_icon_get_text(cc->drag_threshold_px_icon));
+
+  if (config.mouse.double_click_ms < 0 || config.mouse.double_click_px < 0 ||
+      config.mouse.drag_threshold_px < 0)
+    return result_BAD_ARG;
+
+  return wuss_set_config(cc->base.wuss, &config);
+}
+
 static result_t configuring_icon(const wuss_event_t *event, void *task_data)
 {
   configuring_task_t *cc;
@@ -1816,20 +1835,7 @@ static result_t configuring_icon(const wuss_event_t *event, void *task_data)
   }
   else if (icon == cc->apply_timing_icon)
   {
-    wuss_config_t config;
-
-    /* Round-trip the rest of the config unchanged: wuss_set_config replaces
-     * every field, there is no partial update. */
-    wuss_get_config(cc->base.wuss, &config);
-    config.mouse.double_click_ms   = atoi(wuss_icon_get_text(cc->double_click_ms_icon));
-    config.mouse.double_click_px   = atoi(wuss_icon_get_text(cc->double_click_px_icon));
-    config.mouse.drag_threshold_px = atoi(wuss_icon_get_text(cc->drag_threshold_px_icon));
-
-    if (config.mouse.double_click_ms < 0 || config.mouse.double_click_px < 0 ||
-        config.mouse.drag_threshold_px < 0)
-      return result_BAD_ARG;
-
-    return wuss_set_config(cc->base.wuss, &config);
+    return configuring_apply_timing(cc);
   }
 
   return result_OK;
@@ -2004,6 +2010,9 @@ static result_t configuring_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_KEY:
+    if (window == cc->windows[CONFIGURING_SECTION_MOUSING] &&
+        event->data.key.code == wuss_KEY_RETURN)
+      return configuring_apply_timing(cc);
     return result_WUSS_KEY_UNCLAIMED;
 
   case wuss_EVENT_RELAYOUT:

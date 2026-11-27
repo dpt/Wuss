@@ -129,6 +129,8 @@ shortcuts[] =
   { "F3",             "Save"                },
   { "Left",           "Previous operator"   },
   { "Right",          "Next operator"       },
+  { "Configuring",    NULL                  },
+  { "Return",         "Apply timing"        },
   { "Curving",        NULL                  },
   { "F3",             "Save"                },
   { "H",              "Hull"                },
