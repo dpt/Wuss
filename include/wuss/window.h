@@ -411,7 +411,7 @@ void wuss_window_restack(wuss_window_t *window, wuss_zorder_t reason);
  * \param[in] window Window to test.
  * \return Non-zero if frontmost, else zero. Zero if \p window is hidden.
  */
-int wuss_window_is_front(wuss_window_t *window);
+int wuss_window_is_front(const wuss_window_t *window);
 
 /**
  * Count every window in all stacks, toolbars, panes and menus included.

@@ -59,6 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_task_hide_app` takes only the task.
 - **Breaking:** `wuss_task_hide_others` takes only the task.
 - `wuss_task_is_hidden` takes a `const` task.
+- `wuss_window_is_front` takes a `const` window.
 
 ## [0.27.0] - 2026-11-26
 
