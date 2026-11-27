@@ -56,11 +56,13 @@ typedef struct wuss_colourramp wuss_colourramp_t;
  * \param[in] nstops Number of stops, 2 to WUSS_COLOURRAMP_MAX_STOPS.
  * \param[in] blend  The model the stops blend through.
  * \param[in] opaque As passed to wuss_colourramp_create.
+ * \return \ref result_OK, or a failure, which the editor's window handler
+ *         returns.
  */
-typedef void (wuss_colourramp_changed_fn_t)(const colour_stop_t *stops,
-                                            int                  nstops,
-                                            colourspace_blend_t  blend,
-                                            void                *opaque);
+typedef result_t (wuss_colourramp_changed_fn_t)(const colour_stop_t *stops,
+                                                int                  nstops,
+                                                colourspace_blend_t  blend,
+                                                void                *opaque);
 
 /* ----------------------------------------------------------------------- */
 

@@ -49,10 +49,10 @@ typedef struct cr_test_state
 }
 cr_test_state_t;
 
-static void cr_test_changed(const colour_stop_t *stops,
-                            int                  nstops,
-                            colourspace_blend_t  blend,
-                            void                *opaque)
+static result_t cr_test_changed(const colour_stop_t *stops,
+                                int                  nstops,
+                                colourspace_blend_t  blend,
+                                void                *opaque)
 {
   cr_test_state_t *state;
 
@@ -63,6 +63,8 @@ static void cr_test_changed(const colour_stop_t *stops,
   state->calls++;
   memcpy(state->last, stops, (size_t) nstops * sizeof(*stops));
   state->nlast = nstops;
+
+  return result_OK;
 }
 
 /* the screen point at ramp position pos, y in content space */

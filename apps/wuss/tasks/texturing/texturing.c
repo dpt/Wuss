@@ -612,24 +612,25 @@ static void texturing_effects_close_all(texturing_task_t *task)
 
 /* wuss_colourramp_changed_fn_t: copy the editor's stops into its Ramp
  * node */
-static void texturing_ramp_changed(const colour_stop_t *stops,
-                                   int                  nstops,
-                                   colourspace_blend_t  blend,
-                                   void                *opaque)
+static result_t texturing_ramp_changed(const colour_stop_t *stops,
+                                       int                  nstops,
+                                       colourspace_blend_t  blend,
+                                       void                *opaque)
 {
   texturing_task_t *task;
   texturing_node_t *n;
 
   task = opaque;
   if (task->ramp_node == nodegraph_NONE)
-    return;
+    return result_OK;
 
   n         = texturing_node(task->graph, task->ramp_node);
   n->nstops = MIN(nstops, TEXTURING_RAMP_MAX_STOPS);
   memcpy(n->stops, stops, (size_t) n->nstops * sizeof(*stops));
   n->blend  = blend;
   nodegraph_dirty(task->graph, task->ramp_node);
-  (void) texturing_show(task);
+
+  return texturing_show(task);
 }
 
 /* Close the ramp editor and unbind it, as its node goes. */

@@ -145,12 +145,14 @@ static void cr_invalidate(wuss_colourramp_t *ramp)
 }
 
 /* the stops have changed: rebuild the ramp, repaint and report. The
- * callback comes last: it may destroy the ramp */
-static void cr_changed(wuss_colourramp_t *ramp)
+ * callback comes last: it may destroy the ramp. Returns the callback's
+ * result. */
+static result_t cr_changed(wuss_colourramp_t *ramp)
 {
   colourspace_ramp(ramp->stops, ramp->nstops, ramp->ramp, CR_N, ramp->blend);
   cr_invalidate(ramp);
-  ramp->fn(ramp->stops, ramp->nstops, ramp->blend, ramp->opaque);
+
+  return ramp->fn(ramp->stops, ramp->nstops, ramp->blend, ramp->opaque);
 }
 
 /* wuss_stringset_changed_fn_t for the blend */
@@ -164,9 +166,8 @@ static result_t cr_blend_changed(wuss_stringset_t *stringset,
 
   ramp        = opaque;
   ramp->blend = (colourspace_blend_t) index;
-  cr_changed(ramp);
 
-  return result_OK;
+  return cr_changed(ramp);
 }
 
 static void cr_set(wuss_colourramp_t   *ramp,
@@ -203,13 +204,13 @@ static void cr_swap(wuss_colourramp_t *ramp, int i, int j)
 }
 
 /* move the selected stop, changing places with any it passes */
-static void cr_move(wuss_colourramp_t *ramp, unsigned int pos)
+static result_t cr_move(wuss_colourramp_t *ramp, unsigned int pos)
 {
   int s;
 
   s = ramp->selected;
   if (ramp->stops[s].pos == pos)
-    return;
+    return result_OK;
 
   ramp->stops[s].pos = pos;
   for (; s > 0 && ramp->stops[s - 1].pos > pos; s--)
@@ -218,16 +219,16 @@ static void cr_move(wuss_colourramp_t *ramp, unsigned int pos)
     cr_swap(ramp, s, s + 1);
   ramp->selected = s;
 
-  cr_changed(ramp);
+  return cr_changed(ramp);
 }
 
 /* add a stop at pos, in the ramp's colour there, and select it */
-static void cr_add(wuss_colourramp_t *ramp, unsigned int pos)
+static result_t cr_add(wuss_colourramp_t *ramp, unsigned int pos)
 {
   int i;
 
   if (ramp->nstops == WUSS_COLOURRAMP_MAX_STOPS)
-    return;
+    return result_OK;
 
   for (i = 0; i < ramp->nstops && ramp->stops[i].pos <= pos; i++)
     ;
@@ -241,13 +242,13 @@ static void cr_add(wuss_colourramp_t *ramp, unsigned int pos)
   ramp->selected = i;
   ramp->dragging = 1;
 
-  cr_changed(ramp);
+  return cr_changed(ramp);
 }
 
-static void cr_delete(wuss_colourramp_t *ramp, int i)
+static result_t cr_delete(wuss_colourramp_t *ramp, int i)
 {
   if (ramp->nstops <= 2)
-    return;
+    return result_OK;
 
   memmove(&ramp->stops[i], &ramp->stops[i + 1],
           (size_t) (ramp->nstops - i - 1) * sizeof(ramp->stops[0]));
@@ -266,7 +267,7 @@ static void cr_delete(wuss_colourramp_t *ramp, int i)
   else if (ramp->selected > i)
     ramp->selected--;
 
-  cr_changed(ramp);
+  return cr_changed(ramp);
 }
 
 static result_t cr_picked(colour_t colour, void *opaque)
@@ -279,9 +280,8 @@ static result_t cr_picked(colour_t colour, void *opaque)
     return result_OK;
 
   ramp->stops[ramp->editing].colour = colour;
-  cr_changed(ramp);
 
-  return result_OK;
+  return cr_changed(ramp);
 }
 
 /* open the colour picker on stop i */
@@ -348,7 +348,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
   {
   case wuss_MOUSE_MOVE:
     if (ramp->dragging && ramp->selected >= 0)
-      cr_move(ramp, cr_pos(ramp, p));
+      return cr_move(ramp, cr_pos(ramp, p));
     return result_OK;
 
   case wuss_MOUSE_UP:
@@ -364,7 +364,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
   if (button & wuss_BUTTON_ADJUST)
   {
     if (hit >= 0)
-      cr_delete(ramp, hit);
+      return cr_delete(ramp, hit);
     return result_OK;
   }
 
@@ -383,7 +383,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
 
   if (box_contains_point(&ramp->strip, p.x, p.y) ||
       box_contains_point(&ramp->track, p.x, p.y))
-    cr_add(ramp, cr_pos(ramp, p));
+    return cr_add(ramp, cr_pos(ramp, p));
 
   return result_OK;
 }
@@ -465,9 +465,7 @@ static result_t cr_action_cancel(void *opaque, wuss_button_t button)
   if (!(button & wuss_BUTTON_ADJUST))
     (void) wuss_dialogue_hide(ramp->dialogue);
 
-  cr_changed(ramp);
-
-  return result_OK;
+  return cr_changed(ramp);
 }
 
 /* re-lay out for a new system font: move the buttons and refit the window */
