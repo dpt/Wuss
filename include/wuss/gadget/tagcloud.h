@@ -85,11 +85,13 @@ wuss_tagcloud_options_t;
  *                        wuss_tagcloud_set_tags.
  * \param[in] highlighted Its new highlight state.
  * \param[in] opaque      As passed to \ref wuss_tagcloud_create.
+ * \return \ref result_OK, or a failure, which \ref
+ *         wuss_tagcloud_handle_event passes back to the task.
  */
-typedef void (wuss_tagcloud_toggle_fn_t)(wuss_tagcloud_t *tagcloud,
-                                         int              index,
-                                         int              highlighted,
-                                         void            *opaque);
+typedef result_t (wuss_tagcloud_toggle_fn_t)(wuss_tagcloud_t *tagcloud,
+                                             int              index,
+                                             int              highlighted,
+                                             void            *opaque);
 
 /* ----------------------------------------------------------------------- */
 
@@ -162,13 +164,16 @@ int wuss_tagcloud_hit_test(const wuss_tagcloud_t *tagcloud, point_t point);
 /**
  * Offer an event from the task's own handler.
  *
- * \param[in] tagcloud Handle.
- * \param[in] event    The event, of any kind.
+ * \param[in]  tagcloud   Handle.
+ * \param[in]  event      The event, of any kind.
+ * \param[out] out_result Receives \ref result_OK, or the toggle callback's
+ *                        failure.
  * \return 1 if the event was consumed, else 0. A REDRAW is consumed; a
  *         SELECT or ADJUST MOUSE DOWN is consumed when it hits a tag.
  */
 int wuss_tagcloud_handle_event(wuss_tagcloud_t    *tagcloud,
-                               const wuss_event_t *event);
+                               const wuss_event_t *event,
+                               result_t           *out_result);
 
 #ifdef __cplusplus
 }

@@ -128,16 +128,19 @@ static int gridview_test_accept_drag(wuss_gridview_t *gridview,
   return 1;
 }
 
-/* tagcloud toggle callback: records the toggled index at opaque */
-static void tagcloud_test_toggle(wuss_tagcloud_t *tagcloud,
-                                 int              index,
-                                 int              highlighted,
-                                 void            *opaque)
+/* tagcloud toggle callback: records the toggled index at opaque, then fails,
+ * to show that handle_event passes the failure on */
+static result_t tagcloud_test_toggle(wuss_tagcloud_t *tagcloud,
+                                     int              index,
+                                     int              highlighted,
+                                     void            *opaque)
 {
   NOT_USED(tagcloud);
   NOT_USED(highlighted);
 
   *(int *) opaque = index;
+
+  return result_BAD_ARG;
 }
 
 static struct
@@ -1084,6 +1087,7 @@ GridViewOK: ;
     box_t                   tccontent;
     point_t                 first;
     int                     toggled;
+    result_t                tcrc;
 
     tcfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
     rc = bmfont_create(NULL, tcfontfile, &tcfont);
@@ -1138,14 +1142,16 @@ GridViewOK: ;
     wuss_tagcloud_set_options(tc, &opts);
     if (wuss_tagcloud_hit_test(tc, first) != 2) goto TagCloudFail;
 
-    /* a click toggles the highlight off; the tag then sorts back */
+    /* a click toggles the highlight off; the tag then sorts back. The
+     * toggle callback's failure comes back through out_result. */
     memset(&ev, 0, sizeof(ev));
     ev.kind              = wuss_EVENT_MOUSE;
     ev.data.mouse.action = wuss_MOUSE_DOWN;
     ev.data.mouse.button = wuss_BUTTON_SELECT;
     ev.data.mouse.point  = first;
-    if (!wuss_tagcloud_handle_event(tc, &ev) || toggled != 2)
+    if (!wuss_tagcloud_handle_event(tc, &ev, &tcrc) || toggled != 2)
       goto TagCloudFail;
+    if (tcrc != result_BAD_ARG) goto TagCloudFail;
     if (wuss_tagcloud_hit_test(tc, first) != 0) goto TagCloudFail;
 
     wuss_tagcloud_destroy(tc);

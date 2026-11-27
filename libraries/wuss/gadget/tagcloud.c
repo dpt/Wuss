@@ -479,10 +479,13 @@ int wuss_tagcloud_hit_test(const wuss_tagcloud_t *tc, point_t point)
 }
 
 int wuss_tagcloud_handle_event(wuss_tagcloud_t    *tc,
-                               const wuss_event_t *event)
+                               const wuss_event_t *event,
+                               result_t           *out_result)
 {
   wuss_t *wuss;
   int     index, i;
+
+  *out_result = result_OK;
 
   switch (event->kind)
   {
@@ -518,7 +521,8 @@ int wuss_tagcloud_handle_event(wuss_tagcloud_t    *tc,
 
     wuss_tagcloud_set_highlight(tc, index, !tc->entries[index].highlighted);
     if (tc->toggle != NULL)
-      tc->toggle(tc, index, tc->entries[index].highlighted, tc->opaque);
+      *out_result = tc->toggle(tc, index, tc->entries[index].highlighted,
+                               tc->opaque);
     return 1;
 
   case wuss_EVENT_POINTER_EXIT:

@@ -245,10 +245,10 @@ static result_t tagging_push(tagging_task_t *tt)
 }
 
 /* wuss_tagcloud_toggle_fn_t: opaque is the tagging_task_t */
-static void tagging_toggled(wuss_tagcloud_t *tagcloud,
-                            int              index,
-                            int              highlighted,
-                            void            *opaque)
+static result_t tagging_toggled(wuss_tagcloud_t *tagcloud,
+                                int              index,
+                                int              highlighted,
+                                void            *opaque)
 {
   tagging_task_t *tt;
 
@@ -257,6 +257,8 @@ static void tagging_toggled(wuss_tagcloud_t *tagcloud,
   tt = opaque;
   tt->tags[index].highlighted = highlighted;
   tt->current                 = index;
+
+  return result_OK;
 }
 
 static result_t tagging_delete(tagging_task_t *tt, int index)
@@ -709,14 +711,15 @@ result_t tagging_handle(wuss_window_t      *window,
                         const wuss_event_t *event,
                         void               *task_data)
 {
+  result_t        rc;
   tagging_task_t *tt;
   int             index;
 
   tt = task_data;
 
   if (window != NULL && window == tt->window && tt->tagcloud != NULL &&
-      wuss_tagcloud_handle_event(tt->tagcloud, event))
-    return result_OK;
+      wuss_tagcloud_handle_event(tt->tagcloud, event, &rc))
+    return rc;
 
   switch (event->kind)
   {
