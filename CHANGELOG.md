@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `wuss_colourmenu_selected_rgb` does.
 - **Breaking:** `wuss_iconbar_icon_destroy` takes only the icon. It finds
   the window manager through the icon's owner task.
+- **Breaking:** `wuss_saveas_handle_event` takes a `result_t *out_result`,
+  as `wuss_colourset_handle_event` does. A failed save is no longer
+  swallowed: it keeps the dialogue open and is reported with
+  `wuss_error_report`.
 
 ## [0.27.0] - 2026-11-26
 

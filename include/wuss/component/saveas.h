@@ -173,17 +173,23 @@ const char *wuss_saveas_get_path(const wuss_saveas_t *saveas);
  * success the writable is updated to the full path it was saved to and the
  * dialogue is dismissed -- its menu chain closed when shown as a menu leaf,
  * else hidden (as wuss_dialogue_hide) -- matching a real Save As's "closes
- * on completion". A bounce at any stage abandons the transfer silently.
+ * on completion". A bounce at any stage abandons the transfer silently. A
+ * failed \c save_fn (or message send) abandons the transfer too, keeps the
+ * dialogue open and is returned in \p out_result; the dialogue's own task
+ * reports it with wuss_error_report.
  *
- * \param[in] saveas Handle.
- * \param[in] window The event's window, exactly as delivered to a task's
- *                   handler (NULL for a broadcast message).
- * \param[in] event  The event.
+ * \param[in]  saveas     Handle.
+ * \param[in]  window     The event's window, exactly as delivered to a
+ *                        task's handler (NULL for a broadcast message).
+ * \param[in]  event      The event.
+ * \param[out] out_result Receives \ref result_OK, or the failure of the save
+ *                        the event triggered.
  * \return 1 if the event was this dialogue's and was consumed, else 0.
  */
 int wuss_saveas_handle_event(wuss_saveas_t      *saveas,
                              wuss_window_t      *window,
-                             const wuss_event_t *event);
+                             const wuss_event_t *event,
+                             result_t           *out_result);
 
 /**
  * Show the dialogue on its own, as a menu opened from a key press would be:

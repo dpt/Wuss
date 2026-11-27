@@ -23,6 +23,7 @@
 #include "wuss/window.h"
 
 #include "wuss/component/dialogue.h"
+#include "wuss/component/error.h"
 #include "wuss/component/saveas.h"
 
 #include "../core/types.h"
@@ -119,19 +120,6 @@ static result_t saveas_call_save(wuss_saveas_t *sa, const char *path)
   return rc;
 }
 
-static result_t saveas_do_save(wuss_saveas_t *sa)
-{
-  const char *path;
-
-  /* A bare leaf has nowhere to go: the user must drag the icon to a
-   * directory instead. Fail so the dialogue stays open. */
-  path = wuss_icon_get_text(sa->leaf_icon);
-  if (!path_is_full(path))
-    return result_BAD_ARG;
-
-  return saveas_call_save(sa, path);
-}
-
 static result_t saveas_action_cancel(void *opaque, wuss_button_t button)
 {
   wuss_saveas_t *sa;
@@ -150,11 +138,20 @@ static result_t saveas_action_save(void *opaque, wuss_button_t button)
 {
   result_t       rc;
   wuss_saveas_t *sa;
+  const char    *path;
 
   sa = opaque;
-  rc = saveas_do_save(sa);
 
-  /* ADJUST keeps the dialogue (and any menu chain holding it) open */
+  /* A bare leaf has nowhere to go: the user must drag the icon to a
+   * directory instead, so leave the dialogue open. Not an error. */
+  path = wuss_icon_get_text(sa->leaf_icon);
+  if (!path_is_full(path))
+    return result_OK;
+
+  rc = saveas_call_save(sa, path);
+
+  /* ADJUST keeps the dialogue (and any menu chain holding it) open, as does
+   * a failed save */
   if (rc == result_OK && !(button & wuss_BUTTON_ADJUST))
     saveas_dismiss(sa);
 
@@ -297,6 +294,7 @@ static result_t saveas_task_handle(wuss_window_t      *window,
                                    const wuss_event_t *event,
                                    void               *task_data)
 {
+  result_t       rc;
   wuss_saveas_t *saveas;
 
   saveas = task_data;
@@ -308,9 +306,14 @@ static result_t saveas_task_handle(wuss_window_t      *window,
   if (event->kind == wuss_EVENT_RELAYOUT)
     return saveas_relayout(saveas);
 
-  (void) wuss_saveas_handle_event(saveas, window, event);
+  /* the owner never sees these events, so report a failed save here */
+  if (wuss_saveas_handle_event(saveas, window, event, &rc) &&
+      rc != result_OK && rc != result_OOM)
+    return wuss_error_report(saveas->wuss, NULL, "Save As",
+                             wuss_result_string(rc), wuss_ERROR_BUTTONS_OK,
+                             NULL, NULL);
 
-  return result_OK;
+  return rc;
 }
 
 result_t wuss_saveas_create(wuss_t                *wuss,
@@ -453,7 +456,8 @@ result_t wuss_saveas_open(wuss_saveas_t *saveas)
 /* ----------------------------------------------------------------------- */
 
 static int saveas_handle_drag_end(wuss_saveas_t      *sa,
-                                  const wuss_event_t *event)
+                                  const wuss_event_t *event,
+                                  result_t           *out_result)
 {
   const char       *leafname;
   wuss_data_save_t  payload;
@@ -476,9 +480,10 @@ static int saveas_handle_drag_end(wuss_saveas_t      *sa,
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
 
-  if (wuss_send_recorded_to(sa->wuss, sa->task, &target,
-                            wuss_MESSAGE_DATA_SAVE, &payload, sizeof(payload),
-                            0, &sa->save_ref) == result_OK)
+  *out_result = wuss_send_recorded_to(sa->wuss, sa->task, &target,
+                                      wuss_MESSAGE_DATA_SAVE, &payload,
+                                      sizeof(payload), 0, &sa->save_ref);
+  if (*out_result == result_OK)
   {
     sa->transfer_active = 1;
     sa->save_target     = target;
@@ -490,8 +495,9 @@ static int saveas_handle_drag_end(wuss_saveas_t      *sa,
 }
 
 /* A RamFetch: send the target the document as a bitmap. The target owns it
- * once it acknowledges; saveas_handle_bounced frees it otherwise. */
-static void saveas_ram_transmit(wuss_saveas_t *sa)
+ * once it acknowledges; saveas_handle_bounced frees it otherwise. Any
+ * failure ends the transfer. */
+static result_t saveas_ram_transmit(wuss_saveas_t *sa)
 {
   result_t            rc;
   wuss_ram_transmit_t payload;
@@ -507,23 +513,27 @@ static void saveas_ram_transmit(wuss_saveas_t *sa)
   if (rc != result_OK)
   {
     sa->transfer_active = 0;
-    return;
+    return rc;
   }
 
-  if (wuss_send_recorded_to(sa->wuss, sa->task, &sa->save_target,
-                            wuss_MESSAGE_RAM_TRANSMIT, &payload,
-                            sizeof(payload), 0, &sa->load_ref) != result_OK)
+  rc = wuss_send_recorded_to(sa->wuss, sa->task, &sa->save_target,
+                             wuss_MESSAGE_RAM_TRANSMIT, &payload,
+                             sizeof(payload), 0, &sa->load_ref);
+  if (rc != result_OK)
   {
     bitmap_destroy(NULL, payload.bitmap);
     sa->transfer_active = 0;
   }
+
+  return rc;
 }
 
 /* wuss_EVENT_MESSAGE: a DataSaveAck (path to write to), RamFetch (send a
  * bitmap) or DataLoadAck (transfer complete), or a broadcast this dialogue
  * has no interest in. */
 static int saveas_handle_message(wuss_saveas_t      *sa,
-                                 const wuss_event_t *event)
+                                 const wuss_event_t *event,
+                                 result_t           *out_result)
 {
   const wuss_message_t *msg;
 
@@ -535,7 +545,7 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
   if (msg->action == wuss_MESSAGE_RAM_FETCH && msg->your_ref == sa->save_ref)
   {
     if (sa->bitmap_fn != NULL)
-      saveas_ram_transmit(sa);
+      *out_result = saveas_ram_transmit(sa);
     else
       sa->transfer_active = 0;
 
@@ -555,7 +565,8 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
     memcpy(&ack, msg->data, sizeof(ack));
     ack.path[sizeof(ack.path) - 1] = '\0';
 
-    if (saveas_call_save(sa, ack.path) != result_OK)
+    *out_result = saveas_call_save(sa, ack.path);
+    if (*out_result != result_OK)
     {
       sa->transfer_active = 0;
       return 1;
@@ -565,10 +576,11 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
     if (!ack.unsafe)
       (void) wuss_icon_set_text(wuss_dialogue_window(sa->dialogue),
                                 sa->leaf_icon, ack.path);
-    if (wuss_send_recorded_to(sa->wuss, sa->task, &sa->save_target,
-                              wuss_MESSAGE_DATA_LOAD, ack.path,
-                              strlen(ack.path) + 1, 0,
-                              &sa->load_ref) != result_OK)
+    *out_result = wuss_send_recorded_to(sa->wuss, sa->task, &sa->save_target,
+                                        wuss_MESSAGE_DATA_LOAD, ack.path,
+                                        strlen(ack.path) + 1, 0,
+                                        &sa->load_ref);
+    if (*out_result != result_OK)
       sa->transfer_active = 0;
 
     return 1;
@@ -615,11 +627,13 @@ static int saveas_handle_bounced(wuss_saveas_t      *sa,
 
 int wuss_saveas_handle_event(wuss_saveas_t      *saveas,
                              wuss_window_t      *window,
-                             const wuss_event_t *event)
+                             const wuss_event_t *event,
+                             result_t           *out_result)
 {
-  result_t action_result;
+  if (out_result != NULL)
+    *out_result = result_OK;
 
-  if (saveas == NULL || event == NULL)
+  if (saveas == NULL || event == NULL || out_result == NULL)
     return 0;
 
   /* wuss_EVENT_MESSAGE_BOUNCED and the DataLoadAck are task-view (window ==
@@ -633,16 +647,16 @@ int wuss_saveas_handle_event(wuss_saveas_t      *saveas,
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
-    return wuss_dialogue_handle_icon(saveas->dialogue, event, &action_result);
+    return wuss_dialogue_handle_icon(saveas->dialogue, event, out_result);
 
   case wuss_EVENT_KEY:
-    return wuss_dialogue_handle_key(saveas->dialogue, event, &action_result);
+    return wuss_dialogue_handle_key(saveas->dialogue, event, out_result);
 
   case wuss_EVENT_DRAG_END:
-    return saveas_handle_drag_end(saveas, event);
+    return saveas_handle_drag_end(saveas, event, out_result);
 
   case wuss_EVENT_MESSAGE:
-    return saveas_handle_message(saveas, event);
+    return saveas_handle_message(saveas, event, out_result);
 
   case wuss_EVENT_MESSAGE_BOUNCED:
     return saveas_handle_bounced(saveas, event);

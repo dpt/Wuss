@@ -1109,6 +1109,7 @@ ColourSetOK: ;
     wuss_icon_t     *sa_leaf, *sa_cancel, *sa_save;
     char             sa_path[DPTLIB_MAXPATH];
     int              sa_save_calls;
+    result_t         sa_rc;
 
     if (!make_scratch_dir(sa_scratch, sizeof(sa_scratch))) goto SaveAsFail;
 
@@ -1162,7 +1163,7 @@ ColourSetOK: ;
     ev.data.icon.action = wuss_MOUSE_UP;
     ev.data.icon.button = wuss_BUTTON_SELECT;
     ev.data.icon.value  = 0;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
     if (sa_save_calls != 0) goto SaveAsFail;
 
     /* dragging the file icon onto the receiver's window starts the DataSave
@@ -1174,7 +1175,7 @@ ColourSetOK: ;
     ev.data.drag_end.point     = POINT(50, 50);
     ev.data.drag_end.cancelled = 0;
     ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
 
     rc = wuss_idle(sawuss);
     if (rc != result_OK) goto SaveAsFail;
@@ -1196,8 +1197,17 @@ ColourSetOK: ;
     ev.data.icon.action = wuss_MOUSE_UP;
     ev.data.icon.button = wuss_BUTTON_SELECT;
     ev.data.icon.value  = 0;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
-    if (sa_save_calls != 1) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
+    if (sa_save_calls != 1 || sa_rc != result_OK) goto SaveAsFail;
+
+    /* a failed direct save is returned and keeps the dialogue open */
+    (void) wuss_window_set_hidden(sawin, 0);
+    (void) wuss_icon_set_text(sawin, sa_leaf, "/nonexistent-wuss-saveas/x");
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
+    if (sa_save_calls != 2 || sa_rc == result_OK) goto SaveAsFail;
+    if ((sawin->flags & wuss_WINDOW_HIDDEN) != 0) goto SaveAsFail;
+    (void) wuss_icon_set_text(sawin, sa_leaf, sa_path);
+    sa_save_calls = 1;
 
     /* Cancel hides the dialogue */
     (void) wuss_window_set_hidden(sawin, 0);
@@ -1206,7 +1216,7 @@ ColourSetOK: ;
     ev.data.icon.action = wuss_MOUSE_UP;
     ev.data.icon.button = wuss_BUTTON_SELECT;
     ev.data.icon.value  = 0;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
     if ((sawin->flags & wuss_WINDOW_HIDDEN) == 0) goto SaveAsFail;
 
     /* an ADJUST drag-save completes but leaves the dialogue open */
@@ -1217,7 +1227,7 @@ ColourSetOK: ;
     ev.data.drag_end.point     = POINT(50, 50);
     ev.data.drag_end.cancelled = 0;
     ev.data.drag_end.button    = wuss_BUTTON_ADJUST;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
     rc = wuss_idle(sawuss);
     if (rc != result_OK) goto SaveAsFail;
     if (sa_save_calls != 2) goto SaveAsFail;
@@ -1232,8 +1242,8 @@ ColourSetOK: ;
     ev.data.drag_end.drop      = sarecvwin;
     ev.data.drag_end.point     = POINT(50, 50);
     ev.data.drag_end.cancelled = 0;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail; /* 2nd, ignored */
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail; /* 2nd, ignored */
     rc = wuss_idle(sawuss);
     if (rc != result_OK) goto SaveAsFail;
     sarecv_tc.suppress_ack = 0;
@@ -1259,7 +1269,7 @@ ColourSetOK: ;
       ev.data.drag_end.drop      = silentwin;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 0;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
 
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
@@ -1268,7 +1278,7 @@ ColourSetOK: ;
        * ignored as "already running" */
       (void) wuss_icon_set_text(sawin, sa_leaf, "fourth");
       ev.data.drag_end.drop = sarecvwin;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (sa_save_calls != 3) goto SaveAsFail;
@@ -1279,7 +1289,7 @@ ColourSetOK: ;
       wuss_message_t msg;
 
       if (wuss_saveas_window(NULL) != NULL) goto SaveAsFail;
-      if (wuss_saveas_handle_event(NULL, sawin, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(NULL, sawin, &ev, &sa_rc)) goto SaveAsFail;
       if (wuss_saveas_create(sawuss, NULL, "x", saveas_test_save, NULL,
                              NULL) != result_NULL_ARG) goto SaveAsFail;
       wuss_saveas_destroy(NULL);
@@ -1290,7 +1300,7 @@ ColourSetOK: ;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 1;
       ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (sa_save_calls != 3) goto SaveAsFail;
@@ -1300,15 +1310,15 @@ ColourSetOK: ;
       ev.data.icon.action = wuss_MOUSE_UP;
       ev.data.icon.button = wuss_BUTTON_SELECT;
       ev.data.icon.value  = 0;
-      if (wuss_saveas_handle_event(sa, sarecvwin, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(sa, sarecvwin, &ev, &sa_rc)) goto SaveAsFail;
 
       memset(&msg, 0, sizeof(msg));
       msg.action        = wuss_MESSAGE_DATA_SAVE_ACK;
       ev.kind           = wuss_EVENT_MESSAGE;
       ev.data.message   = &msg;
-      if (wuss_saveas_handle_event(sa, NULL, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(sa, NULL, &ev, &sa_rc)) goto SaveAsFail;
       ev.kind           = wuss_EVENT_MESSAGE_BOUNCED;
-      if (wuss_saveas_handle_event(sa, NULL, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(sa, NULL, &ev, &sa_rc)) goto SaveAsFail;
 
       /* the leafname can be set, but not while a transfer is running; a
        * bounce of someone else's message leaves the transfer running */
@@ -1321,12 +1331,12 @@ ColourSetOK: ;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 0;
       ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       wuss_saveas_set_leafname(sa, "ignored");
       if (strcmp(wuss_saveas_get_path(sa), "renamed") != 0) goto SaveAsFail;
       ev.kind         = wuss_EVENT_MESSAGE_BOUNCED;
       ev.data.message = &msg;
-      if (wuss_saveas_handle_event(sa, NULL, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(sa, NULL, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss); /* the unanswered DataSave bounces */
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.suppress_ack = 0;
@@ -1339,7 +1349,7 @@ ColourSetOK: ;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 0;
       ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.dir = sa_scratch;
@@ -1348,14 +1358,14 @@ ColourSetOK: ;
 
       /* a scrap (unsafe) DataSaveAck saves but keeps the leafname */
       sarecv_tc.unsafe = 1;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.unsafe = 0;
       if (sa_save_calls != 5) goto SaveAsFail;
       if (strcmp(wuss_saveas_get_path(sa), "renamed") != 0) goto SaveAsFail;
 
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (sa_save_calls != 6) goto SaveAsFail;
@@ -1377,7 +1387,7 @@ ColourSetOK: ;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 0;
       ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (saveas_test_bitmap_calls != 1 || sa_save_calls != 6) goto SaveAsFail;
@@ -1387,7 +1397,7 @@ ColourSetOK: ;
       if (strcmp(wuss_saveas_get_path(sa), sa_path) != 0) goto SaveAsFail;
 
       sarecv_tc.refuse_ram = 1;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.refuse_ram = 0;
@@ -1395,7 +1405,7 @@ ColourSetOK: ;
 
       /* the bounce ended the transfer: a fresh drag starts another */
       sarecv_tc.ram = 0;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (saveas_test_bitmap_calls != 2 || sa_save_calls != 7) goto SaveAsFail;
@@ -1456,7 +1466,7 @@ ColourSetOK: ;
 
       ev.kind          = wuss_EVENT_KEY;
       ev.data.key.code = wuss_KEY_ESCAPE;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       if ((sawin->flags & wuss_WINDOW_HIDDEN) == 0) goto SaveAsFail;
     }
 
