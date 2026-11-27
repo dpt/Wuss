@@ -525,11 +525,10 @@ result_t wuss_task_set_hidden(wuss_task_t *task, int hidden);
  * wuss_task_set_hidden would act on: one that is visible, or that it hid. A
  * window hidden in its own right (a borrowed dialogue, say) does not count.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Task to test, with its children.
  * \return Non-zero if there is such a window, else zero.
  */
-int wuss_task_has_windows(wuss_t *wuss, wuss_task_t *task);
+int wuss_task_has_windows(wuss_task_t *task);
 
 /**
  * Count the tasks, child tasks included.

@@ -266,7 +266,7 @@ static void apps_menu_update(apps_task_t *task)
 
   (void) apps_hidden(task);
 
-  none = !wuss_task_has_windows(task->wuss, task->delegate);
+  none = !wuss_task_has_windows(task->delegate);
   wuss_menu_disable_item_live(task->menu_handle, &task->menu,
                               APPS_MENU_CLOSE_ALL, none);
   wuss_menu_disable_item_live(task->menu_handle, &task->menu, APPS_MENU_HIDE,

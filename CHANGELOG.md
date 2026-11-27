@@ -51,6 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   finds the window manager through the task.
 - **Breaking:** `wuss_task_close_windows` takes only the task.
 - **Breaking:** `wuss_task_set_hidden` takes `(task, hidden)`.
+- **Breaking:** `wuss_task_has_windows` takes only the task.
 
 ## [0.27.0] - 2026-11-26
 

@@ -396,7 +396,7 @@ result_t wuss_task_test(const char *resources)
                             box_size(&box_h), SIZE2D(0, 0), &win_own);
     if (rc != result_OK) goto Failure;
 
-    if (!wuss_task_has_windows(wuss, parent_h)) goto Failure;
+    if (!wuss_task_has_windows(parent_h)) goto Failure;
 
     rc = wuss_task_set_hidden(parent_h, 1);
     if (rc != result_OK) goto Failure;
@@ -414,7 +414,7 @@ result_t wuss_task_test(const char *resources)
 
     wuss_window_destroy(win_p);
     wuss_window_destroy(win_c);
-    if (wuss_task_has_windows(wuss, parent_h))
+    if (wuss_task_has_windows(parent_h))
       goto Failure; /* only the window hidden in its own right is left */
 
     wuss_task_destroy(parent_h); /* takes child_h with it */

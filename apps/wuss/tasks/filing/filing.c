@@ -1899,7 +1899,7 @@ static void filing_ib_menu_update(filing_task_t *task)
 
   (void) filing_hidden(task);
 
-  none = !wuss_task_has_windows(task->wuss, task->delegate);
+  none = !wuss_task_has_windows(task->delegate);
   wuss_menu_disable_item_live(task->menu_handle, &task->ib_menu,
                               FILING_IB_MENU_CLOSE_ALL, none);
   wuss_menu_disable_item_live(task->menu_handle, &task->ib_menu,

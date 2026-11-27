@@ -780,7 +780,7 @@ static void app_menu_update(app_t *app)
 {
   (void) app_hidden(app);
   wuss_menu_disable_item_live(app->menu_handle, &app->menu, app->hide_row,
-                              !wuss_task_has_windows(app->wuss, app->task));
+                              !wuss_task_has_windows(app->task));
 }
 
 static result_t app_menu_open(app_t *app)

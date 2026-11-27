@@ -76,14 +76,14 @@ result_t wuss_task_set_hidden(wuss_task_t *task, int hidden)
   return first;
 }
 
-int wuss_task_has_windows(wuss_t *wuss, wuss_task_t *task)
+int wuss_task_has_windows(wuss_task_t *task)
 {
   list_t        *t;
   list_t        *w;
   wuss_task_t   *each;
   wuss_window_t *window;
 
-  for (t = wuss->tasks.next; t != NULL; t = t->next)
+  for (t = task->wuss->tasks.next; t != NULL; t = t->next)
   {
     each = wuss__task_from_link(t);
     if (each != task && each->parent != task)
