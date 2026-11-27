@@ -1682,11 +1682,11 @@ static result_t configuring_set_theme(configuring_task_t *task,
   const char         *resources;
   theme_t             theme;
   colour_t            palette[wuss_SYSTEM_PALETTE_LENGTH];
-  wuss_config_t       old;
-  wuss_config_t       config;
   bmfontfamily_t     *family;
   const bmfontface_t *regular;
   char                label[128];
+  wuss_config_t       old;
+  wuss_config_t       config;
 
   resources = wuss_get_resources(task->base.wuss);
 
@@ -1698,16 +1698,34 @@ static result_t configuring_set_theme(configuring_task_t *task,
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_set_palette(task->base.wuss, palette, wuss_SYSTEM_PALETTE_LENGTH);
+  /* find the font before changing anything, so a missing one leaves the
+   * old theme whole */
+  rc = bmfontfamily_scan(NULL,
+                         pathf("%s/resources/bmfonts/%s", resources,
+                               theme.font),
+                         &family);
   if (rc != result_OK)
     return rc;
 
-  /* before the config, which takes its titlebar height from the sprites */
+  regular = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
+                              bmfontfamily_SLANT_UPRIGHT);
+  if (regular != NULL)
+    snprintf(label, sizeof(label), "%s %s", theme.font, regular->style);
+  bmfontfamily_destroy(family);
+  if (regular == NULL)
+    return result_NOT_FOUND;
+
+  /* the sprites can fail to load, so before the palette; and before the
+   * config, which takes its titlebar height from the sprites */
   rc = wuss_set_toolsprites(task->base.wuss,
                             (theme.toolsprites[0] != '\0')
                             ? pathf("%s/resources/%s", resources,
                                     theme.toolsprites)
                             : NULL);
+  if (rc != result_OK)
+    return rc;
+
+  rc = wuss_set_palette(task->base.wuss, palette, wuss_SYSTEM_PALETTE_LENGTH);
   if (rc != result_OK)
     return rc;
 
@@ -1725,21 +1743,6 @@ static result_t configuring_set_theme(configuring_task_t *task,
 
   /* wuss no longer uses the old theme's tile */
   bitmap_destroy(NULL, (bitmap_t *) old.body.window_tile);
-
-  rc = bmfontfamily_scan(NULL,
-                         pathf("%s/resources/bmfonts/%s", resources,
-                               theme.font),
-                         &family);
-  if (rc != result_OK)
-    return rc;
-
-  regular = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
-                              bmfontfamily_SLANT_UPRIGHT);
-  if (regular != NULL)
-    snprintf(label, sizeof(label), "%s %s", theme.font, regular->style);
-  bmfontfamily_destroy(family);
-  if (regular == NULL)
-    return result_NOT_FOUND;
 
   rc = configuring_set_font(task, label);
   if (rc != result_OK)

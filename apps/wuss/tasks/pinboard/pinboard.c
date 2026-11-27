@@ -1268,6 +1268,24 @@ static void pinboard_destroy(pinboard_t *pb)
   free(pb);
 }
 
+/* Take the label and backdrop colours from the live config again, after a
+ * theme switch. The start-up image stays the one Clear goes back to. */
+static void pinboard_take_colours(pinboard_t *pb)
+{
+  wuss_config_t   config;
+  const bitmap_t *image;
+
+  wuss_get_config(pb->wuss, &config);
+
+  image                = pb->initial.image;
+  pb->initial          = config.backdrop;
+  pb->initial.image    = image;
+  pb->backdrop         = config.backdrop;
+  pb->label_fg         = config.button.fg;
+  pb->label_bg         = config.body.window;
+  pb->label_accent     = config.accent.colour;
+}
+
 static result_t pinboard_handle(wuss_window_t      *window,
                                 const wuss_event_t *event,
                                 void               *task_data)
@@ -1293,6 +1311,11 @@ static result_t pinboard_handle(wuss_window_t      *window,
   case wuss_EVENT_RELAYOUT:
     /* a new screen size: the scaled image is remade at the next redraw */
     pinboard_drop_scaled(pb);
+    wuss_window_invalidate_visible(pb->window);
+    return result_OK;
+
+  case wuss_EVENT_PALETTE:
+    pinboard_take_colours(pb);
     wuss_window_invalidate_visible(pb->window);
     return result_OK;
 

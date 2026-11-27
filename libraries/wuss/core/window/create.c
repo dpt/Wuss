@@ -144,6 +144,7 @@ result_t wuss_window_create(wuss_task_t        *task,
 
   win->task = task;
 
+  win->bg_raw        = bg.fill;
   bg.fill.colour     = wuss__resolve_colour(wuss, bg.fill.colour);
   bg.fill.pattern_bg = wuss__resolve_colour(wuss, bg.fill.pattern_bg);
 

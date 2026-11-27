@@ -151,6 +151,10 @@ result_t wuss__icon_from_spec(const wuss_t           *w,
   out->spec.text = (spec->text != NULL) ? spec->text : "";
   out->spec.fg   = fg;
   out->spec.bg   = bg;
+  out->raw_fg     = spec->fg;
+  out->raw_bg     = spec->bg;
+  out->raw_swatch = has_swatch ? spec->u.menu_entry.swatch
+                               : wuss_NO_BACKGROUND;
 
   /* A RADIO/OPTION glyph is drawn from the icon-set bitmap (radon/radoff,
    * opton/optoff) when the set carries one, vertically centred in the bbox

@@ -578,6 +578,8 @@ struct wuss_window
   wuss_task_t        *task;   /* owning task, set at create, immutable; never
                               * NULL */
   wuss_backdrop_t     bg; /* content background; colour==wuss_NO_BACKGROUND: none */
+  wuss_fill_t         bg_raw; /* bg.fill as given, symbolic colours kept so a
+                               * theme switch can resolve them again */
   wuss_window_flags_t flags;
   wuss_stack_t        stack;  /* which wuss_t::z_order list link is on */
   point_t             scroll; /* offset into virtual content space of the

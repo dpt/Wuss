@@ -230,6 +230,10 @@ result_t wuss_lifecycle_test(const char *resources)
     wuss_config_t      cfg;
     wuss_t            *cfgw;
     wuss_task_t       *cfgdel;
+    box_t              cfgbox;
+    wuss_window_t     *cfgwin;
+    wuss_icon_spec_t   cfgspec;
+    wuss_icon_t       *cfgicon;
 
     memset(&cfg, 0, sizeof(cfg));
     cfg.furniture.title.bg = wuss_COLOUR_BLUE;  /* -> index 2 */
@@ -244,12 +248,31 @@ result_t wuss_lifecycle_test(const char *resources)
     cfgdel = mk_task(cfgw, test_handle, &tc_cfg);
     if (cfgdel == NULL) { wuss_destroy(cfgw); goto Failure; }
 
+    /* a window and an icon given a symbolic chrome colour follow it across
+     * the swap; a raw index stays */
+    cfgbox.x0 = 0; cfgbox.y0 = 30; cfgbox.x1 = 80; cfgbox.y1 = 90;
+    rc = wuss_window_create(cfgdel, &cfgbox, "cfg", wuss_WINDOW_DEFAULT,
+                            wuss_BACKDROP_COLOUR(wuss_COLOUR_TITLE_BG),
+                            SIZE2D(80, 60), SIZE2D(0, 0), &cfgwin);
+    if (rc == result_OK)
+    {
+      wuss_icon_spec_label(&cfgspec, (box_t) BOX_POS_SIZE(4, 4, 56, 16), "x",
+                           0);
+      cfgspec.fg = wuss_COLOUR_TITLE_BG;
+      cfgspec.bg = 1;
+      rc = wuss_icon_create(cfgwin, &cfgspec, &cfgicon);
+    }
+    if (rc != result_OK) { wuss_destroy(cfgw); goto Failure; }
+
     cfg.furniture.title.bg = wuss_COLOUR_RED;   /* -> index 0 */
     cfg.body.window        = wuss_COLOUR_WHITE; /* -> index 3 */
     rc = wuss_set_config(cfgw, &cfg);
     if (rc != result_OK ||
         wuss__resolve_colour(cfgw, wuss_COLOUR_TITLE_BG) != 0 ||
         wuss__resolve_colour(cfgw, wuss_COLOUR_WINDOW) != 3 ||
+        cfgwin->bg.fill.colour != 0 ||
+        cfgicon->spec.fg != 0 ||
+        cfgicon->spec.bg != 1 ||
         tc_cfg.palette_count != 1)
     {
       wuss_destroy(cfgw);
@@ -257,7 +280,8 @@ result_t wuss_lifecycle_test(const char *resources)
     }
 
 #ifdef WUSS_FURNITURE
-    /* a positive height replaces the titlebar height; 0 keeps it */
+    /* a positive height replaces the titlebar height; 0 keeps it; AUTO
+     * drops it for the derived height, which a later font change follows */
     {
       wuss_config_t got;
 
@@ -268,6 +292,19 @@ result_t wuss_lifecycle_test(const char *resources)
         rc = wuss_set_config(cfgw, &cfg);
       wuss_get_config(cfgw, &got);
       if (rc != result_OK || got.titlebar_height != 31)
+      {
+        wuss_destroy(cfgw);
+        goto Failure;
+      }
+
+      cfg.titlebar_height = wuss_TITLEBAR_HEIGHT_AUTO;
+      rc = wuss_set_config(cfgw, &cfg);
+      cfg.titlebar_height = 0;
+      wuss_get_config(cfgw, &got);
+      if (rc != result_OK ||
+          cfgw->titlebar_height_config != 0 ||
+          got.titlebar_height != wuss__titlebar_height_auto(cfgw) ||
+          got.titlebar_height == 31)
       {
         wuss_destroy(cfgw);
         goto Failure;

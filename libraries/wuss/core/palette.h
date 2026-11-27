@@ -12,6 +12,11 @@
  * indices (resolve config through wuss__resolve_colour before storing). */
 void wuss__rebuild_palettecache(wuss_t *wuss);
 
+/* Resolve every window background and icon colour again from the colours
+ * they were given, after the palette cache changes: a symbolic colour
+ * follows the new theme, a raw index stays. */
+void wuss__reresolve_colours(wuss_t *wuss);
+
 /* Deliver wuss_EVENT_PALETTE to every task. Returns the first handler error,
  * else result_OK; every task is still told. */
 result_t wuss__broadcast_palette(wuss_t *wuss);

@@ -43,6 +43,9 @@ struct wuss_icon
   int               text_scroll; /* wuss_ICON_TYPE_WRITABLE: pixels the text
                                   * is scrolled left to keep the caret in
                                   * view */
+  wuss_colour_t     raw_fg;      /* spec fg/bg/swatch as given, symbolic */
+  wuss_colour_t     raw_bg;      /* colours kept, so a theme switch can */
+  wuss_colour_t     raw_swatch;  /* resolve them again */
 };
 
 /* A writable's text sits this far inside its bbox: the 1px outline plus a

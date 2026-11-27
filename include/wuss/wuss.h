@@ -495,6 +495,10 @@ wuss_backdrop_t;
 #define wuss_BACKDROP_PATTERN(c, p, b) \
   ((wuss_backdrop_t) { { (c), (p), (b), NULL }, NULL })
 
+/** wuss_config_t titlebar_height value that drops any explicit height and
+ *  derives it again from the toolsprites or fonts. */
+#define wuss_TITLEBAR_HEIGHT_AUTO (-1)
+
 /**
  * Optional creation-time configuration.
  *
@@ -506,8 +510,9 @@ wuss_backdrop_t;
 typedef struct wuss_config
 {
   /**
-   * Titlebar height in pixels, or 0 to derive from font metrics (or a
-   * built-in fallback if no font). Ignored when WUSS_FURNITURE is off.
+   * Titlebar height in pixels, or 0 (or \ref wuss_TITLEBAR_HEIGHT_AUTO) to
+   * derive from font metrics (or a built-in fallback if no font). Ignored
+   * when WUSS_FURNITURE is off.
    */
   int            titlebar_height;
 
@@ -852,9 +857,11 @@ result_t wuss_set_colour_fill(wuss_t            *wuss,
  *
  * A positive config->titlebar_height replaces the titlebar height, growing
  * or shrinking each window's visible box so its content size is kept; 0
- * keeps the current height. An existing window whose background is the old
- * body.window or body.menu colour moves to the new one; any other background
- * is kept.
+ * keeps the current height; \ref wuss_TITLEBAR_HEIGHT_AUTO drops any
+ * explicit height and derives it again from the toolsprites or fonts. A
+ * window background or icon colour given as a symbolic colour (e.g. \ref
+ * wuss_COLOUR_WINDOW) follows the new config; one given as a raw palette
+ * index is kept.
  *
  * \param[in] wuss   Window manager.
  * \param[in] config New config, copied in.

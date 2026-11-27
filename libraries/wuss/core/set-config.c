@@ -10,6 +10,9 @@
 #include "geom/box.h"
 
 #include "impl.h"
+#ifdef WUSS_ICONS
+#include "../icon.h"
+#endif
 
 #if defined(WUSS_FURNITURE) || defined(WUSS_ICONS)
 /* The default chrome colours, without a config: the titlebar fill and the
@@ -195,7 +198,7 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
   w->furniture_colours = pal;
 
   /* toolsprites fix the height */
-  if (config == NULL)
+  if (config == NULL || config->titlebar_height < 0)
     w->titlebar_height_config = 0;
   else if (config->titlebar_height > 0)
     w->titlebar_height_config = config->titlebar_height;
@@ -276,6 +279,33 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
   return result_OK;
 }
 
+void wuss__reresolve_colours(wuss_t *wuss)
+{
+  wuss_window_t *win;
+#ifdef WUSS_ICONS
+  int          i;
+  wuss_icon_t *icon;
+#endif
+
+  for (win = wuss__z_first(wuss); win != NULL; win = wuss__z_below(win))
+  {
+    win->bg.fill.colour     = wuss__resolve_colour(wuss, win->bg_raw.colour);
+    win->bg.fill.pattern_bg = wuss__resolve_colour(wuss,
+                                                   win->bg_raw.pattern_bg);
+#ifdef WUSS_ICONS
+    for (i = 0; i < win->nicons; i++)
+    {
+      icon = win->icons[i];
+      icon->spec.fg = wuss__resolve_colour(wuss, icon->raw_fg);
+      icon->spec.bg = wuss__resolve_colour(wuss, icon->raw_bg);
+      if (icon->spec.type == wuss_ICON_TYPE_MENU_ENTRY)
+        icon->spec.u.menu_entry.swatch = wuss__resolve_colour(wuss,
+                                                              icon->raw_swatch);
+    }
+#endif
+  }
+}
+
 result_t wuss_set_config(wuss_t *wuss, const wuss_config_t *config)
 {
   result_t rc;
@@ -295,7 +325,7 @@ result_t wuss_set_config(wuss_t *wuss, const wuss_config_t *config)
   rc = wuss__apply_config(wuss, config);
 #ifdef WUSS_FURNITURE
   /* 0 keeps the current height rather than re-deriving it */
-  if (config->titlebar_height <= 0)
+  if (config->titlebar_height == 0)
     wuss->titlebar_height = saved->titlebar_height;
 #endif
   if (rc != result_OK)
@@ -304,17 +334,7 @@ result_t wuss_set_config(wuss_t *wuss, const wuss_config_t *config)
   }
   else
   {
-    wuss_window_t *win;
-
-    /* a window resolved its background at creation: one still on the old
-     * body colours follows them to the new ones */
-    for (win = wuss__z_first(wuss); win != NULL; win = wuss__z_below(win))
-    {
-      if (win->bg.fill.colour == saved->body.window)
-        win->bg.fill.colour = wuss->body.window;
-      else if (win->bg.fill.colour == saved->body.menu)
-        win->bg.fill.colour = wuss->body.menu;
-    }
+    wuss__reresolve_colours(wuss);
 
 #ifdef WUSS_FURNITURE
     wuss__regrow_all(wuss, saved->titlebar_height, wuss->toolsprites);
