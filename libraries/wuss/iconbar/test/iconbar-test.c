@@ -121,8 +121,8 @@ result_t wuss_iconbar_test(const char *resources)
           b2.x1 != 200 - WUSS_ICONBAR_GAP)
         goto Failure;
 
-      wuss_iconbar_icon_destroy(wuss, wuss->iconbar.icons[2]);
-      wuss_iconbar_icon_destroy(wuss, wuss->iconbar.icons[1]);
+      wuss_iconbar_icon_destroy(wuss->iconbar.icons[2]);
+      wuss_iconbar_icon_destroy(wuss->iconbar.icons[1]);
 
       if (wuss_iconbar_icon_count(wuss) != 1)
         goto Failure;
@@ -196,14 +196,14 @@ result_t wuss_iconbar_test(const char *resources)
         goto Failure;
 
       memset(&spec, 0, sizeof(spec));
-      wuss_iconbar_icon_destroy(wuss, p0a);
-      wuss_iconbar_icon_destroy(wuss, hi);
-      wuss_iconbar_icon_destroy(wuss, p0b);
-      wuss_iconbar_icon_destroy(wuss, mid);
-      wuss_iconbar_icon_destroy(wuss, p0c);
-      wuss_iconbar_icon_destroy(wuss, x);
-      wuss_iconbar_icon_destroy(wuss, y);
-      wuss_iconbar_icon_destroy(wuss, z);
+      wuss_iconbar_icon_destroy(p0a);
+      wuss_iconbar_icon_destroy(hi);
+      wuss_iconbar_icon_destroy(p0b);
+      wuss_iconbar_icon_destroy(mid);
+      wuss_iconbar_icon_destroy(p0c);
+      wuss_iconbar_icon_destroy(x);
+      wuss_iconbar_icon_destroy(y);
+      wuss_iconbar_icon_destroy(z);
       if (wuss->iconbar.n != 1)
         goto Failure;
     }
@@ -277,7 +277,7 @@ result_t wuss_iconbar_test(const char *resources)
         goto Failure;
 
       for (i = 0; i < 6; i++)
-        wuss_iconbar_icon_destroy(wuss, wuss->iconbar.icons[1]);
+        wuss_iconbar_icon_destroy(wuss->iconbar.icons[1]);
       (void) wuss_idle(wuss);
       if (wuss->iconbar.n != 1 || wuss->iconbar.scroll != 0)
         goto Failure;
@@ -446,7 +446,7 @@ result_t wuss_iconbar_test(const char *resources)
     if (!box_equal(&wuss->iconbar.window->visible, &bar_before))
       goto Failure; /* same screen size in -> same pinned box out */
 
-    wuss_iconbar_icon_destroy(wuss, icon);
+    wuss_iconbar_icon_destroy(icon);
     reap_test_tasks();
   }
 
@@ -596,7 +596,7 @@ result_t wuss_iconbar_test(const char *resources)
     wuss__iconbar_draw_icons(fw, &bar);
 
     while (fw->iconbar.n > 0)
-      wuss_iconbar_icon_destroy(fw, fw->iconbar.icons[0]);
+      wuss_iconbar_icon_destroy(fw->iconbar.icons[0]);
     wuss_task_destroy(owner);
     wuss_destroy(fw);
     free(pixels);

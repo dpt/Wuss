@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_colourmenu_selected` now returns non-zero on a match
   and writes the palette index through an out-param, as
   `wuss_colourmenu_selected_rgb` does.
+- **Breaking:** `wuss_iconbar_icon_destroy` takes only the icon. It finds
+  the window manager through the icon's owner task.
 
 ## [0.27.0] - 2026-11-26
 

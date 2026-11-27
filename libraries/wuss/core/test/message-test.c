@@ -432,7 +432,7 @@ result_t wuss_message_test(const char *resources)
     rc = wuss_send_recorded_to(wuss, delegate_send, &target, MSG_TEST_ACTION,
                                NULL, 0, 0, NULL);
     if (rc != result_OK) goto Failure;
-    wuss_iconbar_icon_destroy(wuss, icon);
+    wuss_iconbar_icon_destroy(icon);
     rc = wuss_idle(wuss);
     if (rc != result_OK) goto Failure;
     if (tc_recv.message_count != 2 || tc_send.bounced_count != 2)

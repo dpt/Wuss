@@ -69,9 +69,10 @@ result_t wuss_menu_create_from_desc(wuss_menu_t **out, const char *desc, ...);
  * and copied label. Safe to pass NULL. Never call this on a static or
  * caller-assembled wuss_menu_t.
  *
- * \param[in] menu Root menu returned by wuss_menu_create_from_desc, or NULL.
+ * \param[in] doomed Root menu returned by wuss_menu_create_from_desc, or
+ *                   NULL.
  */
-void wuss_menu_destroy(wuss_menu_t *menu);
+void wuss_menu_destroy(wuss_menu_t *doomed);
 
 #ifdef __cplusplus
 }

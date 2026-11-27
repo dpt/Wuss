@@ -137,12 +137,11 @@ result_t wuss_iconbar_icon_create(wuss_t                         *wuss,
 
 /**
  * Remove an icon from the icon bar, closing the gap and invalidating its
- * bounding box so the next redraw clears it. Safe to pass NULL for \p icon.
+ * bounding box so the next redraw clears it. Safe to pass NULL.
  *
- * \param[in] wuss Window manager.
- * \param[in] icon Icon to remove, or NULL.
+ * \param[in] doomed Icon to remove, or NULL.
  */
-void wuss_iconbar_icon_destroy(wuss_t *wuss, wuss_iconbar_icon_t *icon);
+void wuss_iconbar_icon_destroy(wuss_iconbar_icon_t *doomed);
 
 /**
  * Count the icons on the icon bar.

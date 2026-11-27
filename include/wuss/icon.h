@@ -576,12 +576,13 @@ result_t wuss_icon_plot(wuss_window_t          *window,
 
 /**
  * Destroy an icon, unlinking it from its window and invalidating its
- * bounding box so the next redraw clears it. Safe to pass NULL for \p icon.
+ * bounding box so the next redraw clears it. Safe to pass NULL for \p
+ * doomed.
  *
  * \param[in] window Window the icon belongs to.
- * \param[in] icon   Icon to destroy, or NULL.
+ * \param[in] doomed Icon to destroy, or NULL.
  */
-void wuss_icon_destroy(wuss_window_t *window, wuss_icon_t *icon);
+void wuss_icon_destroy(wuss_window_t *window, wuss_icon_t *doomed);
 
 /**
  * Replace an icon's label text. The new text is copied. Invalidates the

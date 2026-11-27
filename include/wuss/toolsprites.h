@@ -117,9 +117,9 @@ result_t wuss_toolsprites_load(const alloc_t       *alloc,
 /**
  * Free a toolsprites sheet.
  *
- * \param[in] sprites Sprites to free, or NULL for a no-op.
+ * \param[in] doomed Sprites to free, or NULL for a no-op.
  */
-void wuss_toolsprites_destroy(wuss_toolsprites_t *sprites);
+void wuss_toolsprites_destroy(wuss_toolsprites_t *doomed);
 
 /**
  * Get one sprite of a toolsprites sheet.

@@ -272,20 +272,20 @@ Failure:
   return rc;
 }
 
-void wuss_toolsprites_destroy(wuss_toolsprites_t *sprites)
+void wuss_toolsprites_destroy(wuss_toolsprites_t *doomed)
 {
   int i;
 
-  if (sprites == NULL)
+  if (doomed == NULL)
     return;
 
   for (i = 0; i < wuss_TOOLSPRITE__COUNT; i++)
   {
-    sprites->alloc->free(sprites->sprites[i].base);
-    sprites->alloc->free(sprites->sprites[i].palette);
+    doomed->alloc->free(doomed->sprites[i].base);
+    doomed->alloc->free(doomed->sprites[i].palette);
   }
 
-  sprites->alloc->free(sprites);
+  doomed->alloc->free(doomed);
 }
 
 const bitmap_t *wuss_toolsprites_get(const wuss_toolsprites_t *sprites,

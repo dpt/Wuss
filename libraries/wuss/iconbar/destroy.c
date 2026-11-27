@@ -13,17 +13,20 @@
 
 #ifdef WUSS_ICONBAR
 
-void wuss_iconbar_icon_destroy(wuss_t *wuss, wuss_iconbar_icon_t *icon)
+void wuss_iconbar_icon_destroy(wuss_iconbar_icon_t *doomed)
 {
-  int   i;
-  box_t bar;
+  wuss_t *wuss;
+  int     i;
+  box_t   bar;
 
-  if (icon == NULL)
+  if (doomed == NULL)
     return;
+
+  wuss = doomed->owner->wuss;
 
   for (i = 0; i < wuss->iconbar.n; i++)
   {
-    if (wuss->iconbar.icons[i] == icon)
+    if (wuss->iconbar.icons[i] == doomed)
     {
       /* Shift the rest down: array order is each side's slot order from
        * its edge, so every later icon of the same side moves one slot
@@ -36,13 +39,13 @@ void wuss_iconbar_icon_destroy(wuss_t *wuss, wuss_iconbar_icon_t *icon)
     }
   }
 
-  wuss__message_purge_icon(wuss, icon);
+  wuss__message_purge_icon(wuss, doomed);
 
   wuss__iconbar_box(wuss, &bar);
   wuss__invalidate_clipped(wuss->iconbar.window, &bar);
 
-  wuss__free(wuss, (char *) icon->spec.text);
-  wuss__free(wuss, icon);
+  wuss__free(wuss, (char *) doomed->spec.text);
+  wuss__free(wuss, doomed);
 }
 
 #endif /* WUSS_ICONBAR */
