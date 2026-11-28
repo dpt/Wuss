@@ -1178,8 +1178,7 @@ result_t duckling_app_create(wuss_t *wuss)
   spec.text  = NULL;
   spec.side  = wuss_ICONBAR_RIGHT;
   spec.image = wuss_task_iconpool_find(desk->delegate, "app_duckling");
-  rc = wuss_iconbar_icon_create(wuss, desk->delegate, &spec,
-                                &desk->iconbar_icon);
+  rc = wuss_iconbar_icon_create(desk->delegate, &spec, &desk->iconbar_icon);
   if (rc != result_OK)
     goto failure;
 

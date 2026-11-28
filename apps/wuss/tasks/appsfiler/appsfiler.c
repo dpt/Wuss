@@ -497,8 +497,7 @@ result_t appsfiler_create(wuss_t *wuss)
   spec.side     = wuss_ICONBAR_LEFT;
   spec.priority = 0x50000000; /* inside Filing */
   spec.image = task->glyph_apps;
-  rc = wuss_iconbar_icon_create(wuss, task->delegate, &spec,
-                                &task->iconbar_icon);
+  rc = wuss_iconbar_icon_create(task->delegate, &spec, &task->iconbar_icon);
   if (rc != result_OK)
   {
     wuss_task_destroy(task->delegate); /* its QUIT frees the task block */

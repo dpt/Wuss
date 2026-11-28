@@ -1003,7 +1003,7 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc)
     spec.text = "";
   spec.side     = wuss_ICONBAR_RIGHT;
   spec.priority = desc->iconbar_priority;
-  rc = wuss_iconbar_icon_create(wuss, app->task, &spec, &app->icon);
+  rc = wuss_iconbar_icon_create(app->task, &spec, &app->icon);
   if (rc != result_OK)
   {
     wuss_task_destroy(app->task); /* its QUIT unlinks and frees app */

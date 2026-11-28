@@ -401,7 +401,7 @@ result_t wuss_message_test(const char *resources)
 
     memset(&spec, 0, sizeof(spec));
     spec.text = "M";
-    rc = wuss_iconbar_icon_create(wuss, delegate_recv, &spec, &icon);
+    rc = wuss_iconbar_icon_create(delegate_recv, &spec, &icon);
     if (rc != result_OK) goto Failure;
     target.window = wuss->iconbar.window;
     target.icon   = icon;

@@ -809,8 +809,7 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
   spec.side     = wuss_ICONBAR_LEFT;
   spec.priority = 0x60000000; /* outermost */
   spec.image = task->glyph_directory;
-  rc = wuss_iconbar_icon_create(wuss, task->delegate, &spec,
-                                &task->iconbar_icon);
+  rc = wuss_iconbar_icon_create(task->delegate, &spec, &task->iconbar_icon);
   if (rc != result_OK)
   {
     wuss_task_destroy(task->delegate); /* unregister; its QUIT frees the

@@ -65,6 +65,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_proginfo_window` takes the desc; `wuss_proginfo_set_desc` is gone.
 - **Breaking:** `wuss_proginfo_release` is renamed `wuss_proginfo_destroy`, to match every other destructor.
 - `wuss_colourmenu_prepare` and `wuss_colourmenu_prepare_rgb` set up the colour menu (title, None row, tick) in one call, as `wuss_colourmenu_open_rgb` already did.
+- **Breaking:** `wuss_iconbar_icon_create` no longer takes `wuss`; it uses the owner task's.
 
 ## [0.27.0] - 2026-11-26
 

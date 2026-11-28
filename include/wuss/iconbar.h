@@ -121,7 +121,6 @@ wuss_iconbar_icon_spec_t;
  * 34 pixels with neither) and is 8 pixels from its neighbours and the bar's
  * edge. The bar is invalidated so the next redraw paints it.
  *
- * \param[in]  wuss  Window manager.
  * \param[in]  owner Task to receive this icon's wuss_EVENT_ICON events (as a
  *                   task-view event, window == NULL). Must not be NULL.
  * \param[in]  spec  Icon description; copied.
@@ -130,8 +129,7 @@ wuss_iconbar_icon_spec_t;
  * \return \ref result_OK on success, \ref result_OOM on allocation failure,
  *         \ref result_BAD_ARG if spec->anchor is not on the bar.
  */
-result_t wuss_iconbar_icon_create(wuss_t                         *wuss,
-                                  wuss_task_t                    *owner,
+result_t wuss_iconbar_icon_create(wuss_task_t                    *owner,
                                   const wuss_iconbar_icon_spec_t *spec,
                                   wuss_iconbar_icon_t           **icon);
 
