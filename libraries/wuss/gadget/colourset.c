@@ -244,16 +244,12 @@ static result_t colourset_open(wuss_colourset_t *cs)
   const wuss_menu_t *menu;
 
   wuss = cs->window->task->wuss;
-  menu = wuss_colourmenu_menu(wuss);
+  menu = wuss_colourmenu_prepare(wuss, cs->title, 0,
+                                 wuss->palette[cs->colour].primary ==
+                                 cs->rgb.primary ? cs->colour
+                                                 : wuss_NO_BACKGROUND);
   if (menu == NULL)
     return result_OOM;
-
-  wuss_colourmenu_set_none(0);
-  (void) wuss_colourmenu_set_title(cs->title); /* ponytail: OOM keeps the
-                                                * old title */
-  wuss_colourmenu_set_ticked(wuss->palette[cs->colour].primary ==
-                             cs->rgb.primary ? cs->colour
-                                             : wuss_NO_BACKGROUND);
 
   return wuss__popup_open(cs->window, cs->button, menu, &cs->handle);
 }

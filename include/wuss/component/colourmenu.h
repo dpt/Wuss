@@ -19,9 +19,9 @@
  * Because the menu is shared, two callers wanting it open at once (e.g. a
  * task offering both a Foreground and Background pick) cannot each have it
  * wired into their tree with a different title/None setting at the same time
- * -- retitle/reconfigure it and hand back wuss_colourmenu_menu() from a
- * wuss_EVENT_PRE_SUBMENU_OPEN handler instead, the way a single shared fg/bg
- * colourmenu already had to (see apps/wuss/tasks/saturn/saturn.c).
+ * -- set it up with wuss_colourmenu_prepare (or wuss_colourmenu_prepare_rgb)
+ * and hand it back from a wuss_EVENT_PRE_SUBMENU_OPEN handler instead (see
+ * apps/wuss/tasks/reading/reading.c).
  *
  * A task opens the menu with wuss_menu_open and, in its
  * wuss_EVENT_MENU_SELECT case, calls wuss_colourmenu_selected to turn the
@@ -122,9 +122,41 @@ void wuss_colourmenu_set_ticked_rgb(colour_t colour);
 int wuss_colourmenu_selected(const wuss_event_t *ev, wuss_colour_t *colour);
 
 /**
+ * Set the singleton up for one caller in a single call, ready to open: built
+ * against \p wuss, retitled, None row shown or hidden, and \p ticked ticked.
+ * Use it in place of wuss_colourmenu_set_none, wuss_colourmenu_set_title and
+ * wuss_colourmenu_set_ticked just before an open.
+ *
+ * \param[in] wuss      Owner, as for wuss_colourmenu_menu.
+ * \param[in] title     Caption, as for wuss_colourmenu_set_title. On OOM the
+ *                      old title stays.
+ * \param[in] with_none As for wuss_colourmenu_set_none.
+ * \param[in] ticked    As for wuss_colourmenu_set_ticked.
+ * \return The menu, as for wuss_colourmenu_menu, or NULL if it could not be
+ *         built.
+ */
+const wuss_menu_t *wuss_colourmenu_prepare(const wuss_t *wuss,
+                                           const char   *title,
+                                           int           with_none,
+                                           wuss_colour_t ticked);
+
+/**
+ * As wuss_colourmenu_prepare, for an RGB colour pick: None row hidden and
+ * the row matching \p ticked ticked (see wuss_colourmenu_set_ticked_rgb).
+ *
+ * \param[in] wuss   Owner, as for wuss_colourmenu_menu.
+ * \param[in] title  Caption, as for wuss_colourmenu_set_title.
+ * \param[in] ticked Current colour, as for wuss_colourmenu_set_ticked_rgb.
+ * \return The menu, or NULL if it could not be built.
+ */
+const wuss_menu_t *wuss_colourmenu_prepare_rgb(const wuss_t *wuss,
+                                               const char   *title,
+                                               colour_t      ticked);
+
+/**
  * Answer a wuss_EVENT_PRE_SUBMENU_OPEN by opening the singleton as that
- * row's submenu, set up for an RGB colour pick: None row hidden, retitled to
- * \p title and the row matching \p ticked ticked.
+ * row's submenu, set up by wuss_colourmenu_prepare_rgb: None row hidden,
+ * retitled to \p title and the row matching \p ticked ticked.
  *
  * \param[in] wuss             Owner, as for wuss_colourmenu_menu.
  * \param[in] ev               The PRE_SUBMENU_OPEN event being answered.

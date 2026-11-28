@@ -729,14 +729,9 @@ static result_t effectstack_edit_selected(effectstack_t *stack)
 
   if (el->type == EFFECTSTACK_CLEAR)
   {
-    /* build first: set_title needs the singleton to exist */
-    menu = wuss_colourmenu_menu(wuss);
+    menu = wuss_colourmenu_prepare_rgb(wuss, "Clear colour", el->u.clear);
     if (menu == NULL)
       return result_OOM;
-
-    wuss_colourmenu_set_none(0);
-    (void) wuss_colourmenu_set_title("Clear colour");
-    wuss_colourmenu_set_ticked_rgb(el->u.clear);
 
     return wuss_menu_open(stack->base->delegate, menu, at,
                           &stack->base->menu_handle);

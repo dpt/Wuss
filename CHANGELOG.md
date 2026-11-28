@@ -63,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `wuss_task_has_windows` takes a `const` task.
 - **Breaking:** `wuss_dialogue_create_on_window` no longer takes `wuss`; it uses the window's.
 - **Breaking:** `wuss_proginfo_window` takes the desc; `wuss_proginfo_set_desc` is gone.
+- `wuss_colourmenu_prepare` and `wuss_colourmenu_prepare_rgb` set up the colour menu (title, None row, tick) in one call, as `wuss_colourmenu_open_rgb` already did.
 
 ## [0.27.0] - 2026-11-26
 

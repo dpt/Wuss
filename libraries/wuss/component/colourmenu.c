@@ -218,6 +218,43 @@ int wuss_colourmenu_selected(const wuss_event_t *ev, wuss_colour_t *colour)
   return 1;
 }
 
+const wuss_menu_t *wuss_colourmenu_prepare(const wuss_t *wuss,
+                                           const char   *title,
+                                           int           with_none,
+                                           wuss_colour_t ticked)
+{
+  const wuss_menu_t *menu;
+
+  /* build first: set_title needs the singleton to exist */
+  menu = wuss_colourmenu_menu(wuss);
+  if (menu == NULL)
+    return NULL;
+
+  wuss_colourmenu_set_none(with_none);
+  (void) wuss_colourmenu_set_title(title); /* ponytail: OOM keeps the old
+                                            * title */
+  wuss_colourmenu_set_ticked(ticked);
+
+  return menu;
+}
+
+const wuss_menu_t *wuss_colourmenu_prepare_rgb(const wuss_t *wuss,
+                                               const char   *title,
+                                               colour_t      ticked)
+{
+  const wuss_menu_t *menu;
+
+  menu = wuss_colourmenu_menu(wuss);
+  if (menu == NULL)
+    return NULL;
+
+  wuss_colourmenu_set_none(0);
+  (void) wuss_colourmenu_set_title(title);
+  wuss_colourmenu_set_ticked_rgb(ticked);
+
+  return menu;
+}
+
 result_t wuss_colourmenu_open_rgb(const wuss_t       *wuss,
                                   const wuss_event_t *ev,
                                   const char         *title,
@@ -225,14 +262,9 @@ result_t wuss_colourmenu_open_rgb(const wuss_t       *wuss,
 {
   const wuss_menu_t *menu;
 
-  /* build first: set_title needs the singleton to exist */
-  menu = wuss_colourmenu_menu(wuss);
+  menu = wuss_colourmenu_prepare_rgb(wuss, title, ticked);
   if (menu == NULL)
     return result_OOM;
-
-  wuss_colourmenu_set_none(0);
-  (void) wuss_colourmenu_set_title(title);
-  wuss_colourmenu_set_ticked_rgb(ticked);
 
   return wuss_menu_open_submenu_now(ev->data.pre_submenu_open.handle,
                                     ev->data.pre_submenu_open.index,

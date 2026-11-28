@@ -353,6 +353,7 @@ static result_t reading_pre_submenu_open(reading_task_t     *task,
 {
   wuss_menu_handle_t handle;
   int                index;
+  const wuss_menu_t *menu;
 
   handle = event->data.pre_submenu_open.handle;
   index  = event->data.pre_submenu_open.index;
@@ -379,19 +380,17 @@ static result_t reading_pre_submenu_open(reading_task_t     *task,
   if (index == READING_COLOURS_MENU_FOREGROUND)
   {
     task->colourmenu_target = &task->fg_index;
-    wuss_colourmenu_set_none(0);
-    wuss_colourmenu_set_title("Foreground");
+    menu = wuss_colourmenu_prepare(task->base.wuss, "Foreground", 0,
+                                   task->fg_index);
   }
   else
   {
     task->colourmenu_target = &task->bg_index;
-    wuss_colourmenu_set_none(1);
-    wuss_colourmenu_set_title("Background");
+    menu = wuss_colourmenu_prepare(task->base.wuss, "Background", 1,
+                                   task->bg_index);
   }
-  wuss_colourmenu_set_ticked(*task->colourmenu_target);
 
-  return wuss_menu_open_submenu_now(handle, index,
-                                    wuss_colourmenu_menu(task->base.wuss));
+  return wuss_menu_open_submenu_now(handle, index, menu);
 }
 
 /* ----------------------------------------------------------------------- */

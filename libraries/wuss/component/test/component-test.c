@@ -657,6 +657,22 @@ FontMenuOK: ;
       for (t = 0; t < cmm->nitems; t++)
         if (CM_TICKED(t))                                goto ColourMenuFail;
 
+      /* prepare does title, None row and tick in one call */
+      if (wuss_colourmenu_prepare(wuss, "Ink", 0, (wuss_colour_t) 1) != cmm)
+        goto ColourMenuFail;
+      if (strcmp(cmm->title, "Ink") != 0 || cmm->nitems != npal)
+        goto ColourMenuFail;
+      for (t = 0; t < cmm->nitems; t++)
+        if (CM_TICKED(t) != (t == 1))                    goto ColourMenuFail;
+
+      if (wuss_colourmenu_prepare_rgb(wuss, "Paper", pal[0]) != cmm)
+        goto ColourMenuFail;
+      if (strcmp(cmm->title, "Paper") != 0 || cmm->nitems != npal)
+        goto ColourMenuFail;
+      for (t = 0; t < cmm->nitems; t++)
+        if (CM_TICKED(t) != (t == 0))                    goto ColourMenuFail;
+      wuss_colourmenu_set_none(1); /* back to the default for what follows */
+
 #undef CM_TICKED
     }
 
