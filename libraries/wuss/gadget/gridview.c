@@ -109,12 +109,12 @@ struct wuss_gridview
 
 /* Item "index"'s appearance, cleared first so the callback need only set
  * what it has. */
-static void gridview_get_item(const wuss_gridview_t *gv,
-                              int                    index,
-                              wuss_gridview_item_t  *item)
+static void gridview_get_item(wuss_gridview_t      *gv,
+                              int                   index,
+                              wuss_gridview_item_t *item)
 {
   memset(item, 0, sizeof(*item));
-  gv->item_fn(index, item, gv->opaque);
+  gv->item_fn(gv, index, item, gv->opaque);
 }
 
 /* A glyph's size in the small modes: half, rounded up. */

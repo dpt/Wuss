@@ -31,9 +31,14 @@ typedef struct pooling_task
 pooling_task_t;
 
 /* wuss_gridview_item_fn_t: opaque is the pooling_task_t */
-static void pooling_item(int index, wuss_gridview_item_t *out, void *opaque)
+static void pooling_item(wuss_gridview_t      *gridview,
+                         int                   index,
+                         wuss_gridview_item_t *out,
+                         void                 *opaque)
 {
   pooling_task_t *task;
+
+  NOT_USED(gridview);
 
   task = opaque;
 

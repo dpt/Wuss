@@ -1208,11 +1208,14 @@ failure:
 
 /* ----------------------------------------------------------------------- */
 
-static void configuring_item(int                   index,
+static void configuring_item(wuss_gridview_t      *gridview,
+                             int                   index,
                              wuss_gridview_item_t *out,
                              void                 *opaque)
 {
   configuring_task_t *task;
+
+  NOT_USED(gridview);
 
   task = opaque;
 

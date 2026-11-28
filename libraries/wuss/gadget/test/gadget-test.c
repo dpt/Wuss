@@ -55,10 +55,12 @@ static const char *const gridview_test_labels[] =
   "Alpha", "Beta", "A very long item name that must be truncated"
 };
 
-static void gridview_test_item(int                   index,
+static void gridview_test_item(wuss_gridview_t      *gridview,
+                               int                   index,
                                wuss_gridview_item_t *out,
                                void                 *opaque)
 {
+  NOT_USED(gridview);
   NOT_USED(opaque);
 
   out->glyph = NULL;
@@ -171,10 +173,13 @@ static result_t gridview_test_draw(wuss_gridview_t    *gridview,
 
 /* gridview item source like gridview_test_item, but with the bitmap at
  * opaque as every item's glyph */
-static void gridview_test_glyph_item(int                   index,
+static void gridview_test_glyph_item(wuss_gridview_t      *gridview,
+                                     int                   index,
                                      wuss_gridview_item_t *out,
                                      void                 *opaque)
 {
+  NOT_USED(gridview);
+
   out->glyph = (const bitmap_t *) opaque;
   out->label = gridview_test_labels[index];
 }

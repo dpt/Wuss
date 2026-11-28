@@ -822,10 +822,12 @@ static result_t lettering_add_row(lettering_t *lt)
 /* ----- the grid ----- */
 
 /* wuss_gridview_item_fn_t: lettering_draw_cell draws each cell */
-static void lettering_item(int                   index,
+static void lettering_item(wuss_gridview_t      *gridview,
+                           int                   index,
                            wuss_gridview_item_t *out,
                            void                 *opaque)
 {
+  NOT_USED(gridview);
   NOT_USED(index);
   NOT_USED(opaque);
 

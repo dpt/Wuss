@@ -378,10 +378,12 @@ shortcuts[] =
 
 /* wuss_gridview_item_fn_t: even cells are keys, odd cells actions; used
  * only to measure the cell, since shortcuts_draw_cell does the drawing */
-static void shortcuts_item(int                   index,
+static void shortcuts_item(wuss_gridview_t      *gridview,
+                           int                   index,
                            wuss_gridview_item_t *out,
                            void                 *opaque)
 {
+  NOT_USED(gridview);
   NOT_USED(opaque);
 
   out->glyph = NULL;

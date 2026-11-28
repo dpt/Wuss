@@ -218,8 +218,12 @@ static int chars_cols_for_width(int cell_w, int fit_w)
 
 /* chars_task_t.gv's item callback: cells are drawn by chars_draw_cell, so
  * there is no glyph or label to supply */
-static void chars_item(int index, wuss_gridview_item_t *out, void *opaque)
+static void chars_item(wuss_gridview_t      *gridview,
+                       int                   index,
+                       wuss_gridview_item_t *out,
+                       void                 *opaque)
 {
+  NOT_USED(gridview);
   NOT_USED(index);
   NOT_USED(opaque);
 

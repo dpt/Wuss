@@ -342,10 +342,15 @@ static void filing_info(filing_window_t       *fw,
     out->info[2] = fw->date_text;
 }
 
-static void filing_item(int index, wuss_gridview_item_t *out, void *opaque)
+static void filing_item(wuss_gridview_t      *gridview,
+                        int                   index,
+                        wuss_gridview_item_t *out,
+                        void                 *opaque)
 {
   filing_window_t       *fw;
   const dirlist_entry_t *entry;
+
+  NOT_USED(gridview);
 
   fw    = opaque;
   entry = dirlist_get(fw->listing, index);

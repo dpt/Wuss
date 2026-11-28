@@ -108,11 +108,13 @@ wuss_gridview_item_t;
 /**
  * Item callback: fills \p out with item \p index's appearance.
  *
- * \param[in]  index  Item index, 0..count-1.
- * \param[out] out    Filled with the item's glyph and label.
- * \param[in]  opaque As passed to \ref wuss_gridview_create.
+ * \param[in]  gridview The gadget.
+ * \param[in]  index    Item index, 0..count-1.
+ * \param[out] out      Filled with the item's glyph and label.
+ * \param[in]  opaque   As passed to \ref wuss_gridview_create.
  */
-typedef void (wuss_gridview_item_fn_t)(int                    index,
+typedef void (wuss_gridview_item_fn_t)(wuss_gridview_t       *gridview,
+                                       int                    index,
                                        wuss_gridview_item_t  *out,
                                        void                  *opaque);
 
