@@ -134,7 +134,7 @@ void wuss_stringset_destroy(wuss_stringset_t *doomed)
   doomed->alloc.free(doomed);
 }
 
-void wuss_stringset_delete(wuss_stringset_t *doomed)
+void wuss_stringset_remove(wuss_stringset_t *doomed)
 {
   if (doomed == NULL)
     return;

@@ -69,6 +69,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_send`, `wuss_send_recorded`, `wuss_send_to`, `wuss_send_recorded_to` and `wuss_acknowledge` no longer take `wuss`; they use the sending (or acknowledging) task's.
 - **Breaking:** `wuss_drag_start`, `wuss_drag_start_bitmap`, `wuss_drag_start_object` and `wuss_drag_start_grab` no longer take `wuss`; they use the window's.
 - **Breaking:** `wuss_gridview_item_fn_t` now takes the gridview first, as the other gridview callbacks do.
+- **Breaking:** `wuss_stringset_delete` is now `wuss_stringset_remove`, so that its name says it removes the icons, which `wuss_stringset_destroy` leaves.
 
 ## [0.27.0] - 2026-11-26
 

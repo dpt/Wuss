@@ -280,7 +280,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   pt->perfect_icon   = NULL;
   pt->snap_icon      = NULL;
   pt->reflect_icon   = NULL;
-  wuss_stringset_delete(pt->sizebar_set);
+  wuss_stringset_remove(pt->sizebar_set);
   pt->sizebar_set    = NULL;
   pt->ramp_icon      = NULL;
   pt->ramp_edit_icon = NULL;
