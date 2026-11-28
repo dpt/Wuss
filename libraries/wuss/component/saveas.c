@@ -480,7 +480,7 @@ static int saveas_handle_drag_end(wuss_saveas_t      *sa,
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
 
-  *out_result = wuss_send_recorded_to(sa->wuss, sa->task, &target,
+  *out_result = wuss_send_recorded_to(sa->task, &target,
                                       wuss_MESSAGE_DATA_SAVE, &payload,
                                       sizeof(payload), 0, &sa->save_ref);
   if (*out_result == result_OK)
@@ -516,7 +516,7 @@ static result_t saveas_ram_transmit(wuss_saveas_t *sa)
     return rc;
   }
 
-  rc = wuss_send_recorded_to(sa->wuss, sa->task, &sa->save_target,
+  rc = wuss_send_recorded_to(sa->task, &sa->save_target,
                              wuss_MESSAGE_RAM_TRANSMIT, &payload,
                              sizeof(payload), 0, &sa->load_ref);
   if (rc != result_OK)
@@ -576,7 +576,7 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
     if (!ack.unsafe)
       (void) wuss_icon_set_text(wuss_dialogue_window(sa->dialogue),
                                 sa->leaf_icon, ack.path);
-    *out_result = wuss_send_recorded_to(sa->wuss, sa->task, &sa->save_target,
+    *out_result = wuss_send_recorded_to(sa->task, &sa->save_target,
                                         wuss_MESSAGE_DATA_LOAD, ack.path,
                                         strlen(ack.path) + 1, 0,
                                         &sa->load_ref);

@@ -410,7 +410,7 @@ static void filing_send_open(filing_task_t *task,
   open.filetype = type;
   snprintf(open.path, sizeof(open.path), "%s", path);
 
-  (void) wuss_send_recorded(task->wuss, task->delegate, NULL,
+  (void) wuss_send_recorded(task->delegate, NULL,
                             wuss_MESSAGE_DATA_OPEN, &open, sizeof(open), 0,
                             my_ref);
 }
@@ -535,7 +535,7 @@ static void filing_drop(filing_task_t      *task,
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
 
-  if (wuss_send_recorded_to(task->wuss, task->delegate, &target,
+  if (wuss_send_recorded_to(task->delegate, &target,
                             wuss_MESSAGE_DATA_LOAD, path,
                             strlen(path) + 1, 0, &ref) != result_OK ||
       (event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0)
@@ -1983,7 +1983,7 @@ static result_t filing_message(filing_task_t      *task,
                          * acknowledged, so the send bounces naturally */
 
     ack.unsafe = 0;
-    (void) wuss_send(task->wuss, task->delegate, payload->reply_window,
+    (void) wuss_send(task->delegate, payload->reply_window,
                      wuss_MESSAGE_DATA_SAVE_ACK, &ack, sizeof(ack),
                      msg->my_ref);
     return result_OK;
@@ -1998,7 +1998,7 @@ static result_t filing_message(filing_task_t      *task,
     /* no state is kept between DataSaveAck and this DataLoad -- the file is
      * already on disk under fw->path, so just rescan and acknowledge */
     filing_rescan(fw);
-    (void) wuss_acknowledge(task->wuss, task->delegate, msg);
+    (void) wuss_acknowledge(task->delegate, msg);
     return result_OK;
   }
 

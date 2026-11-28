@@ -224,7 +224,7 @@ static result_t saveas_recv_handle(wuss_window_t      *window,
     payload = (const wuss_data_save_t *) event->data.message->data;
     if (tc->ram && payload->ram)
     {
-      (void) wuss_send(tc->wuss, tc->self, payload->reply_window,
+      (void) wuss_send(tc->self, payload->reply_window,
                        wuss_MESSAGE_RAM_FETCH, NULL, 0,
                        event->data.message->my_ref);
       return result_OK;
@@ -232,13 +232,13 @@ static result_t saveas_recv_handle(wuss_window_t      *window,
 
     ack.unsafe = tc->unsafe;
     snprintf(ack.path, sizeof(ack.path), "%s/saved.txt", tc->dir);
-    (void) wuss_send(tc->wuss, tc->self, payload->reply_window,
+    (void) wuss_send(tc->self, payload->reply_window,
                      wuss_MESSAGE_DATA_SAVE_ACK, &ack, sizeof(ack),
                      event->data.message->my_ref);
   }
   else if (event->data.message->action == wuss_MESSAGE_DATA_LOAD)
   {
-    (void) wuss_acknowledge(tc->wuss, tc->self, event->data.message);
+    (void) wuss_acknowledge(tc->self, event->data.message);
   }
   else if (event->data.message->action == wuss_MESSAGE_RAM_TRANSMIT &&
            !tc->refuse_ram)
@@ -249,7 +249,7 @@ static result_t saveas_recv_handle(wuss_window_t      *window,
     if (payload->bitmap->format == pixelfmt_rgba8888)
       tc->received = payload->bitmap->size;
     bitmap_destroy(NULL, payload->bitmap);
-    (void) wuss_acknowledge(tc->wuss, tc->self, event->data.message);
+    (void) wuss_acknowledge(tc->self, event->data.message);
   }
 
   return result_OK;

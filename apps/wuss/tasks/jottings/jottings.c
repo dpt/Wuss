@@ -254,7 +254,7 @@ static result_t jotting_pin(jotting_t *note)
     return result_OK;
   }
 
-  return wuss_send_recorded(note->wuss, note->delegate, NULL,
+  return wuss_send_recorded(note->delegate, NULL,
                             wuss_MESSAGE_PINBOARD_PIN, note->path,
                             strlen(note->path) + 1, 0, NULL);
 }

@@ -263,7 +263,7 @@ static void duckling_send(duckling_t     *desk,
   actor.pos    = pos;
   /* the ponds on the ground, the ducks on them, their bubbles over all */
   actor.depth  = id > MAMA_ACTOR ? 0 : id % 2 == 1 ? 2 : 1;
-  (void) wuss_send_recorded(desk->wuss, desk->delegate, NULL,
+  (void) wuss_send_recorded(desk->delegate, NULL,
                             wuss_MESSAGE_PINBOARD_ACTOR, &actor,
                             sizeof(actor), 0, NULL);
 }

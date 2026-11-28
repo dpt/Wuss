@@ -142,7 +142,7 @@ static inline result_t task_close_adjust(wuss_t             *wuss,
   char dir[DPTLIB_MAXPATH];
 
   if (path_parent(path, dir, sizeof(dir)))
-    (void) wuss_send(wuss, task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
+    (void) wuss_send(task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
                      dir, strlen(dir) + 1, 0);
 
   if (event->data.close_adjust.modifiers & wuss_KEY_MOD_SHIFT)

@@ -300,8 +300,7 @@ struct wuss_message
  * Send a plain, fire-and-forget message. Queued; delivered no earlier than
  * the current entry point's queue drain (see the file overview).
  *
- * \param[in] wuss     Window manager.
- * \param[in] sender   Sending task.
+ * \param[in] sender   Sending task. Must not be NULL.
  * \param[in] window   Target window, or NULL to broadcast to every other
  *                     task, in registration order.
  * \param[in] action   Action code.
@@ -314,8 +313,7 @@ struct wuss_message
  *         size exceeds \ref wuss_MESSAGE_DATA_SIZE, \ref result_OOM if the
  *         queue could not grow to hold it.
  */
-result_t wuss_send(wuss_t        *wuss,
-                   wuss_task_t   *sender,
+result_t wuss_send(wuss_task_t   *sender,
                    wuss_window_t *window,
                    int            action,
                    const void    *data,
@@ -329,8 +327,7 @@ result_t wuss_send(wuss_t        *wuss,
  * wuss_send/wuss_send_recorded made from within the handler with your_ref
  * set to *my_ref).
  *
- * \param[in]  wuss     Window manager.
- * \param[in]  sender   Sending task.
+ * \param[in]  sender   Sending task. Must not be NULL.
  * \param[in]  window   Target window, or NULL to broadcast; for a recorded
  *                      broadcast the first acknowledgement stops further
  *                      delivery.
@@ -346,8 +343,7 @@ result_t wuss_send(wuss_t        *wuss,
  *         size exceeds \ref wuss_MESSAGE_DATA_SIZE, \ref result_OOM if the
  *         queue could not grow to hold it.
  */
-result_t wuss_send_recorded(wuss_t        *wuss,
-                            wuss_task_t   *sender,
+result_t wuss_send_recorded(wuss_task_t   *sender,
                             wuss_window_t *window,
                             int            action,
                             const void    *data,
@@ -386,8 +382,7 @@ wuss_msg_target_t;
  * \param[in] target Destination; see \ref wuss_msg_target_t.
  * \return As wuss_send, or \ref result_BAD_ARG for a bad \p target.
  */
-result_t wuss_send_to(wuss_t                  *wuss,
-                      wuss_task_t             *sender,
+result_t wuss_send_to(wuss_task_t             *sender,
                       const wuss_msg_target_t *target,
                       int                      action,
                       const void              *data,
@@ -402,8 +397,7 @@ result_t wuss_send_to(wuss_t                  *wuss,
  * \param[in] target Destination; see \ref wuss_msg_target_t.
  * \return As wuss_send_recorded, or \ref result_BAD_ARG for a bad \p target.
  */
-result_t wuss_send_recorded_to(wuss_t                  *wuss,
-                               wuss_task_t             *sender,
+result_t wuss_send_recorded_to(wuss_task_t             *sender,
                                const wuss_msg_target_t *target,
                                int                      action,
                                const void              *data,
@@ -419,14 +413,11 @@ result_t wuss_send_recorded_to(wuss_t                  *wuss,
  * for \p msg has no defined effect -- the bounce decision is made when the
  * handler returns.
  *
- * \param[in] wuss      Window manager.
  * \param[in] recipient Task acknowledging (must be the message's recipient).
  * \param[in] msg       The message being acknowledged.
  * \return \ref result_OK always.
  */
-result_t wuss_acknowledge(wuss_t               *wuss,
-                          wuss_task_t          *recipient,
-                          const wuss_message_t *msg);
+result_t wuss_acknowledge(wuss_task_t *recipient, const wuss_message_t *msg);
 
 #ifdef __cplusplus
 }

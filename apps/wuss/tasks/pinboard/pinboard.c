@@ -385,14 +385,14 @@ static void pinboard_open(pinboard_t *pb, int i)
   pin = &pb->pins[i];
   if (pin->is_dir)
   {
-    (void) wuss_send(pb->wuss, pb->task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
+    (void) wuss_send(pb->task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
                      pin->path, strlen(pin->path) + 1, 0);
     return;
   }
 
   open.filetype = pin->type;
   snprintf(open.path, sizeof(open.path), "%s", pin->path);
-  (void) wuss_send_recorded(pb->wuss, pb->task, NULL, wuss_MESSAGE_DATA_OPEN,
+  (void) wuss_send_recorded(pb->task, NULL, wuss_MESSAGE_DATA_OPEN,
                             &open, sizeof(open), 0, NULL);
 }
 
@@ -408,7 +408,7 @@ static void pinboard_open_bounced(pinboard_t *pb, const wuss_message_t *msg)
       tasks_run_type(((const wuss_data_open_t *) msg->data)->filetype) ==
         result_OK)
   {
-    (void) wuss_send_recorded(pb->wuss, pb->task, NULL,
+    (void) wuss_send_recorded(pb->task, NULL,
                               wuss_MESSAGE_DATA_OPEN, msg->data, msg->size,
                               0, &pb->open_retry);
     return;
@@ -438,7 +438,7 @@ static void pinboard_reveal_selection(pinboard_t *pb)
 
   for (i = 0; i < pb->npins; i++)
     if (pb->pins[i].selected && path_parent(pb->pins[i].path, dir, sizeof(dir)))
-      (void) wuss_send(pb->wuss, pb->task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
+      (void) wuss_send(pb->task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
                        dir, strlen(dir) + 1, 0);
 }
 
@@ -739,7 +739,7 @@ static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
 
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
-  (void) wuss_send_to(pb->wuss, pb->task, &target, wuss_MESSAGE_DATA_LOAD,
+  (void) wuss_send_to(pb->task, &target, wuss_MESSAGE_DATA_LOAD,
                       pb->pins[i].path, strlen(pb->pins[i].path) + 1, 0);
 }
 
@@ -858,7 +858,7 @@ static void pinboard_actor_send(pinboard_t                *pb,
 {
   ref->owner = pb->actors[i].owner;
   ref->id    = pb->actors[i].id;
-  (void) wuss_send(pb->wuss, pb->task, NULL, action, ref, size, 0);
+  (void) wuss_send(pb->task, NULL, action, ref, size, 0);
 }
 
 /* a SELECT or ADJUST press on actor i: tell its owner */
@@ -1219,7 +1219,7 @@ static result_t pinboard_message(pinboard_t         *pb,
       return result_OK;
     pinboard_actor_message(pb, msg->sender,
                            (const wuss_pinboard_actor_t *) msg->data);
-    return wuss_acknowledge(pb->wuss, pb->task, msg);
+    return wuss_acknowledge(pb->task, msg);
   }
 
   if (msg->action != wuss_MESSAGE_PINBOARD_PIN &&
@@ -1243,7 +1243,7 @@ static result_t pinboard_message(pinboard_t         *pb,
         !bitmap_loads_filetype(filetype_from_ext(dot).riscos) ||
         pinboard_set_image(pb, path) != result_OK)
       return result_OK;
-    return wuss_acknowledge(pb->wuss, pb->task, msg);
+    return wuss_acknowledge(pb->task, msg);
   }
   else
   {
@@ -1253,7 +1253,7 @@ static result_t pinboard_message(pinboard_t         *pb,
   if (pinboard_pin(pb, path, cell) != result_OK)
     return result_OK;
 
-  return wuss_acknowledge(pb->wuss, pb->task, msg);
+  return wuss_acknowledge(pb->task, msg);
 }
 
 static void pinboard_destroy(pinboard_t *pb)

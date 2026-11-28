@@ -664,8 +664,8 @@ void tasks_spawn(const char *names)
 
 result_t tasks_shutdown(void)
 {
-  return wuss_send_recorded(g_tasks.wuss, g_tasks.menu_task, NULL,
-                            wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
+  return wuss_send_recorded(g_tasks.menu_task, NULL, wuss_MESSAGE_PRE_QUIT,
+                            NULL, 0, 0, NULL);
 }
 
 void tasks_reap_apps(void)

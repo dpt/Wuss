@@ -62,7 +62,7 @@ static result_t app_data_save(wuss_t               *wuss,
 
   /* take a bitmap straight from the saver when both sides can */
   if (payload->ram && desc->data_load_bitmap != NULL)
-    return wuss_send(wuss, task, payload->reply_window,
+    return wuss_send(task, payload->reply_window,
                      wuss_MESSAGE_RAM_FETCH, NULL, 0, msg->my_ref);
 
   if (!path_leaf_valid(payload->leafname) ||
@@ -70,7 +70,7 @@ static result_t app_data_save(wuss_t               *wuss,
     return result_OK;
 
   ack.unsafe = 1;
-  return wuss_send(wuss, task, payload->reply_window,
+  return wuss_send(task, payload->reply_window,
                    wuss_MESSAGE_DATA_SAVE_ACK, &ack, sizeof(ack),
                    msg->my_ref);
 }
@@ -117,7 +117,7 @@ static void app_load_bitmap(wuss_t               *wuss,
   wuss_hourglass_off(wuss);
 
   if (rc == result_OK)
-    (void) wuss_acknowledge(wuss, delegate, msg);
+    (void) wuss_acknowledge(delegate, msg);
 }
 
 result_t taskapp_window_data_load(wuss_t                *wuss,
@@ -139,7 +139,7 @@ result_t taskapp_window_data_load(wuss_t                *wuss,
   path[len] = '\0';
 
   if (app_load(wuss, load, instance, path) == result_OK)
-    (void) wuss_acknowledge(wuss, delegate, msg);
+    (void) wuss_acknowledge(delegate, msg);
 
   return result_OK;
 }
@@ -656,7 +656,7 @@ static result_t app_data_load(app_t *app, const wuss_message_t *msg)
     return result_OK;
 
   if (app_load(app->wuss, app->desc->data_load, instance, path) == result_OK)
-    (void) wuss_acknowledge(app->wuss, app->task, msg);
+    (void) wuss_acknowledge(app->task, msg);
 
   return result_OK;
 }
@@ -682,7 +682,7 @@ static result_t app_data_open(app_t *app, const wuss_message_t *msg)
       (app->desc->claims != NULL && !app->desc->claims(open->path)))
     return result_OK;
 
-  (void) wuss_acknowledge(app->wuss, app->task, msg);
+  (void) wuss_acknowledge(app->task, msg);
 
   if (app_spawn_instance(app, &instance) == result_OK)
     (void) app_load(app->wuss, app->desc->data_load, instance, open->path);
@@ -717,8 +717,7 @@ static result_t app_quit_chosen(wuss_dcs_choice_t choice, void *opaque)
 
   app->quit = true;
   if (app->shutdown)
-    return wuss_send(app->wuss, app->task, NULL, wuss_MESSAGE_SHUTDOWN, NULL,
-                     0, 0);
+    return wuss_send(app->task, NULL, wuss_MESSAGE_SHUTDOWN, NULL, 0, 0);
 
   return result_OK;
 }
@@ -769,7 +768,7 @@ static result_t app_pre_quit(app_t *app, const wuss_message_t *msg)
   if (n == 0)
     return result_OK;
 
-  (void) wuss_acknowledge(app->wuss, app->task, msg);
+  (void) wuss_acknowledge(app->task, msg);
   return app_ask_quit(app, n, true);
 }
 

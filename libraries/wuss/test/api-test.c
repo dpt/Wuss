@@ -294,7 +294,7 @@ result_t wuss_api_test(const char *resources)
   printf("test: wuss_send_to queues a message for the target window\n");
   target.window = win;
   target.icon   = NULL;
-  rc = wuss_send_to(wuss, task, &target, API_TEST_ACTION, NULL, 0, 0);
+  rc = wuss_send_to(task, &target, API_TEST_ACTION, NULL, 0, 0);
   if (rc != result_OK || at.message_count != 0)
     goto Failure; /* never delivered inline */
   rc = wuss_idle(wuss);
