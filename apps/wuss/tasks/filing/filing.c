@@ -700,9 +700,11 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
   WUSS_MENU_TITLE(task->access_menu, "Access", task->access_menu_items,
                   NELEMS(task->access_menu_items));
 
-  /* the name box and Info rows get their windows from filing_prompt_create */
+  /* the name box, Copy and Info rows get their windows from
+   * filing_prompt_create. Copy's Save As box is filled by filing_menu_update,
+   * as its own task never sees PRE_SHOW. */
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_COPY, "Copy",
-                        wuss_MENU_ITEM_PRE_OPEN, NULL);
+                        wuss_MENU_ITEM_NONE, NULL);
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_RENAME,
                         "Rename", wuss_MENU_ITEM_PRE_OPEN, NULL);
   WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_DELETE, "Delete",
@@ -1166,6 +1168,22 @@ static void filing_confirm(filing_task_t *task, filing_window_t *fw, int op)
                            task);
 }
 
+/* Point Copy's Save As box at entry in fw. It shows the leaf. Save copies
+ * into fw's directory, a drag copies where the icon is dropped. */
+static void filing_copy_fill(filing_task_t         *task,
+                             filing_window_t       *fw,
+                             const dirlist_entry_t *entry)
+{
+  if (entry == NULL ||
+      filing_join(task->copy_src, sizeof(task->copy_src), fw->path,
+                  entry->leaf) >= (int) sizeof(task->copy_src))
+    return;
+
+  wuss_saveas_set_filetype(task->copy, &entry->type);
+  wuss_saveas_set_leafname(task->copy, entry->leaf);
+  wuss_saveas_set_dir(task->copy, fw->path);
+}
+
 /* fill the Info box with the first selected item's name, type, size, access
  * and date */
 static result_t filing_info_fill(filing_task_t *task, filing_window_t *fw)
@@ -1482,7 +1500,6 @@ static void filing_prompt_run(filing_task_t *task, const char *text)
   char                   dst[DPTLIB_MAXPATH];
   const dirlist_entry_t *entry;
   const char            *verb;
-  unsigned int           flags;
 
   fw = filing_find_by_window(task, task->prompt_window);
   if (fw == NULL || text == NULL || text[0] == '\0')
@@ -1511,16 +1528,6 @@ static void filing_prompt_run(filing_task_t *task, const char *text)
   case FILING_PROMPT_NEW_DIRECTORY:
     verb = "create";
     rc   = fileops_mkdir(dst);
-    break;
-
-  case FILING_SEL_MENU_COPY:
-    flags = 0;
-    if (task->options & (1u << FILING_OPTIONS_FORCE))
-      flags |= fileops_FORCE;
-    if (task->options & (1u << FILING_OPTIONS_NEWER))
-      flags |= fileops_NEWER;
-    verb = "copy";
-    rc   = fileops_copy(src, dst, flags);
     break;
 
   case FILING_SEL_MENU_RENAME:
@@ -1664,6 +1671,8 @@ static result_t filing_prompt_handle(wuss_window_t      *window,
   case wuss_EVENT_QUIT:
     wuss_dialogue_destroy(task->prompt);
     wuss_info_destroy(task->info);
+    wuss_saveas_destroy(task->copy);
+    task->copy        = NULL;
     task->info        = NULL;
     task->prompt      = NULL;
     task->prompt_task = NULL;
@@ -1676,6 +1685,30 @@ static result_t filing_prompt_handle(wuss_window_t      *window,
   }
 }
 
+/* wuss_saveas_save_fn_t: copy the item Copy was opened for to path, which a
+ * drag onto a Filer window or a full path typed in the box gives. opaque is
+ * the filing_task_t. */
+static result_t filing_copy_save(const char *path, void *opaque)
+{
+  result_t       rc;
+  filing_task_t *task;
+  unsigned int   flags;
+
+  task = opaque;
+
+  flags = 0;
+  if (task->options & (1u << FILING_OPTIONS_FORCE))
+    flags |= fileops_FORCE;
+  if (task->options & (1u << FILING_OPTIONS_NEWER))
+    flags |= fileops_NEWER;
+
+  rc = fileops_copy(task->copy_src, path, flags);
+  if (rc == result_OK)
+    filing_rescan_parent(task, path);
+
+  return rc;
+}
+
 static result_t filing_prompt_create(filing_task_t *task)
 {
   result_t               rc;
@@ -1685,6 +1718,7 @@ static result_t filing_prompt_create(filing_task_t *task)
   wuss_icon_spec_t       specs[FILING_PROMPT__LIMIT];
   wuss_dialogue_action_t actions[2];
   wuss_info_row_t        row;
+  filetype_t             type;
   wuss_window_t         *window;
 
   row.label = "Name";
@@ -1734,9 +1768,21 @@ static result_t filing_prompt_create(filing_task_t *task)
   if (rc != result_OK)
     return rc;
 
+  /* filled with the item's type and path as the menu opens */
+  type = filetype_from_ext("");
+  rc   = wuss_saveas_create(task->wuss, &type, NULL, filing_copy_save, task,
+                            &task->copy);
+  if (rc != result_OK)
+    return rc;
+  wuss_window_set_title(wuss_saveas_window(task->copy), "Copy as");
+  rc = wuss_saveas_set_save_text(task->copy, "Copy");
+  if (rc != result_OK)
+    return rc;
+
   window = wuss_dialogue_window(task->prompt);
   task->menu_items[FILING_MENU_NEW_DIRECTORY].window  = window;
-  task->sel_menu_items[FILING_SEL_MENU_COPY].window     = window;
+  task->sel_menu_items[FILING_SEL_MENU_COPY].window     =
+    wuss_saveas_window(task->copy);
   task->sel_menu_items[FILING_SEL_MENU_RENAME].window   = window;
   task->sel_menu_items[FILING_SEL_MENU_FIND].window     = window;
   task->sel_menu_items[FILING_SEL_MENU_SET_TYPE].window = window;
@@ -1778,12 +1824,6 @@ static result_t filing_prompt_fill(filing_task_t   *task,
     title = "New directory";
     verb  = "Create";
     snprintf(text, sizeof(text), "Directory");
-    break;
-
-  case FILING_SEL_MENU_COPY:
-    title = "Copy as";
-    verb  = "Copy";
-    snprintf(text, sizeof(text), "%s", task->prompt_leaf);
     break;
 
   case FILING_SEL_MENU_RENAME:
@@ -1876,6 +1916,8 @@ static void filing_menu_update(filing_task_t *task)
    * PRE_SHOW, so a box that grows there runs off the screen */
   if (selected == 1 && task->info != NULL)
     (void) filing_info_fill(task, fw);
+  if (selected == 1 && task->copy != NULL)
+    filing_copy_fill(task, fw, first);
   wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
                               FILING_SEL_MENU_SET_TYPE,
                               selected != 1 || first == NULL || first->is_dir);

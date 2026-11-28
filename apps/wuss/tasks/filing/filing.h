@@ -12,6 +12,7 @@
 #include "io/path.h"
 #include "wuss/component/dialogue.h"
 #include "wuss/component/info.h"
+#include "wuss/component/saveas.h"
 #include "wuss/gadget/gridview.h"
 #include "wuss/iconbar.h"
 #include "wuss/menu.h"
@@ -222,12 +223,15 @@ struct filing_task
 
   /* the name box, made as the menu first opens on a task of its own (a
    * dialogue cannot live on a task with other windows to hide), shown as the
-   * submenu of the rows that ask for a name: New directory, Copy, Rename, Find
-   * and Set type. The Info box lives on the same task. */
+   * submenu of the rows that ask for a name: New directory, Rename, Find and
+   * Set type. The Info box lives on the same task. Copy has a Save As box
+   * instead, made at the same time, whose icon drags to another window. */
   wuss_task_t           *prompt_task;
   wuss_dialogue_t       *prompt;
   wuss_icon_t           *prompt_icons[3]; /* field, Cancel, OK */
   wuss_info_t           *info;            /* Info's submenu */
+  wuss_saveas_t         *copy;            /* Copy's submenu */
+  char                   copy_src[DPTLIB_MAXPATH]; /* item Copy copies */
   int                    prompt_row;      /* the row that showed it */
   wuss_window_t         *prompt_window;   /* the Filer window it acts on */
   char                   prompt_leaf[256]; /* selected leaf it acts on */
