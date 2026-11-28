@@ -68,7 +68,7 @@ extern "C"
  *                     to doc, and to the built-in floor, so it can never
  *                     make a window unusably small or larger than its
  *                     document.
- * \param[out] window  Newly created window. Becomes the frontmost window of
+ * \param[out] out     Newly created window. Becomes the frontmost window of
  *                     its stack: middle unless flags includes
  *                     wuss_WINDOW_STACK_TOP or wuss_WINDOW_STACK_BACK.
  * \return \ref result_OK on success, \ref result_WUSS_TOO_SMALL if content's
@@ -84,7 +84,7 @@ result_t wuss_window_create(wuss_task_t        *task,
                             wuss_backdrop_t     bg,
                             size2d_t            doc,
                             size2d_t            min_doc,
-                            wuss_window_t     **window);
+                            wuss_window_t     **out);
 
 /**
  * Create a window, letting Wuss choose its position.
@@ -105,7 +105,7 @@ result_t wuss_window_create(wuss_task_t        *task,
  * \param[in]  bg      Content background, as wuss_window_create.
  * \param[in]  doc     Virtual document extent, as wuss_window_create.
  * \param[in]  min_doc Minimum content size, as wuss_window_create.
- * \param[out] window  Newly created window. Becomes the topmost window.
+ * \param[out] out     Newly created window. Becomes the topmost window.
  * \return \ref result_OK on success, \ref result_WUSS_TOO_SMALL if size's
  *         width or height is not positive, \ref result_OOM if the layout
  *         tracker could not be created, or another result code from
@@ -118,7 +118,7 @@ result_t wuss_window_create_placed(wuss_task_t        *task,
                                    wuss_backdrop_t     bg,
                                    size2d_t            doc,
                                    size2d_t            min_doc,
-                                   wuss_window_t     **window);
+                                   wuss_window_t     **out);
 
 /**
  * Where an anchored window goes on the screen: one horizontal value OR'd
@@ -207,7 +207,7 @@ wuss_place_t;
  * \param[in]  bg      Content background, as wuss_window_create.
  * \param[in]  doc     Virtual document extent, as wuss_window_create.
  * \param[in]  min_doc Minimum content size, as wuss_window_create.
- * \param[out] window  Newly created window, as wuss_window_create.
+ * \param[out] out     Newly created window, as wuss_window_create.
  * \return \ref result_OK on success, \ref result_WUSS_TOO_SMALL if size's
  *         width or height is not positive, \ref result_OOM if the layout
  *         tracker could not be created, or another result code from
@@ -221,7 +221,7 @@ result_t wuss_window_create_at(wuss_task_t        *task,
                                wuss_backdrop_t     bg,
                                size2d_t            doc,
                                size2d_t            min_doc,
-                               wuss_window_t     **window);
+                               wuss_window_t     **out);
 
 /**
  * Move an open window to where \p place would open one of its current size,

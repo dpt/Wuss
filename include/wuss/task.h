@@ -441,13 +441,13 @@ wuss_task_desc_t;
  *
  * \param[in]  wuss Window manager.
  * \param[in]  desc Task descriptor; copied in (name is borrowed).
- * \param[out] task Newly registered task.
+ * \param[out] out  Newly registered task.
  * \return \ref result_OK on success, \ref result_OOM if the task node could
  *         not be allocated.
  */
 result_t wuss_task_create(wuss_t                 *wuss,
                           const wuss_task_desc_t *desc,
-                          wuss_task_t           **task);
+                          wuss_task_t           **out);
 
 /**
  * Unregister and free a task.

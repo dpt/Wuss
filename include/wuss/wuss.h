@@ -740,7 +740,7 @@ wuss_font_desc_t;
  *                       bundled files; wuss itself never reads it. Must
  *                       outlive the wuss_t. NULL if not needed -- see
  *                       wuss_get_resources.
- * \param[out] wuss      Newly created window manager.
+ * \param[out] out       Newly created window manager.
  * \return \ref result_OK on success, \ref result_BAD_ARG if \p nfonts is
  *         negative or exceeds \ref wuss_MAX_FONTS, \ref
  *         result_WUSS_BAD_COLOUR if any of config's palette entries are out
@@ -754,7 +754,7 @@ result_t wuss_create(screen_t               *scr,
                      const wuss_config_t    *config,
                      const alloc_t          *alloc,
                      const char             *resources,
-                     wuss_t                **wuss);
+                     wuss_t                **out);
 
 /**
  * Fetch the resources root path passed to wuss_create (see its \p resources

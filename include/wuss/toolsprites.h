@@ -104,7 +104,7 @@ typedef struct wuss_toolsprites wuss_toolsprites_t;
  *                      alloc_default. The sprites keep the pointer, so it
  *                      must outlive them.
  * \param[in]  filename Filename of the PNG to load.
- * \param[out] sprites  Receives the new sprites.
+ * \param[out] out      Receives the new sprites.
  * \return \ref result_OK on success, \ref result_INCOMPATIBLE if the image
  *         has no alpha channel or its strips do not hold the expected number
  *         of sprites, \ref result_OOM if out of memory, or the result of
@@ -112,7 +112,7 @@ typedef struct wuss_toolsprites wuss_toolsprites_t;
  */
 result_t wuss_toolsprites_load(const alloc_t       *alloc,
                                const char          *filename,
-                               wuss_toolsprites_t **sprites);
+                               wuss_toolsprites_t **out);
 
 /**
  * Free a toolsprites sheet.

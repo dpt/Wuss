@@ -12,7 +12,7 @@
 
 result_t wuss_icon_create(wuss_window_t          *window,
                           const wuss_icon_spec_t *spec,
-                          wuss_icon_t           **icon)
+                          wuss_icon_t           **out)
 {
   result_t     rc;
   wuss_t      *w;
@@ -61,8 +61,8 @@ result_t wuss_icon_create(wuss_window_t          *window,
 
   wuss__icon_invalidate(window, it);
 
-  if (icon != NULL)
-    *icon = it;
+  if (out != NULL)
+    *out = it;
 
   return result_OK;
 }

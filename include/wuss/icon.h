@@ -516,7 +516,7 @@ inset_t wuss_std_frame_insets(const wuss_t *wuss);
  *
  * \param[in]  window Window to attach the icon to.
  * \param[in]  spec   Icon description; copied.
- * \param[out] icon   Filled in with the new icon handle, or NULL if the
+ * \param[out] out    Filled in with the new icon handle, or NULL if the
  *                    caller does not need it.
  * \return \ref result_OK on success, \ref result_OOM on allocation failure,
  *         \ref result_WUSS_BAD_COLOUR if fg or bg is out of range for the
@@ -526,7 +526,7 @@ inset_t wuss_std_frame_insets(const wuss_t *wuss);
  */
 result_t wuss_icon_create(wuss_window_t          *window,
                           const wuss_icon_spec_t *spec,
-                          wuss_icon_t           **icon);
+                          wuss_icon_t           **out);
 
 /**
  * Create several icons on a window in one call, as if by \ref

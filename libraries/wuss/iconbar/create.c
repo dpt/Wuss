@@ -140,7 +140,7 @@ static int iconbar_beside(const wuss_t              *wuss,
 
 result_t wuss_iconbar_icon_create(wuss_task_t                    *owner,
                                   const wuss_iconbar_icon_spec_t *spec,
-                                  wuss_iconbar_icon_t           **icon)
+                                  wuss_iconbar_icon_t           **out)
 {
   result_t             rc;
   wuss_t              *wuss;
@@ -215,8 +215,8 @@ result_t wuss_iconbar_icon_create(wuss_task_t                    *owner,
   }
   wuss__zoombox_take(wuss, &slot);
 
-  if (icon != NULL)
-    *icon = it;
+  if (out != NULL)
+    *out = it;
 
   return result_OK;
 }
