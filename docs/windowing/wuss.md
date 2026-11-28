@@ -403,7 +403,7 @@ The `WUSS_COMPONENTS` CMake option builds `libraries/wuss/component/`. It holds 
 
 ### Program-information dialogue
 
-`wuss_proginfo` is the RISC OS "Info" / Toolbox ProgInfo dialogue in miniature. It is a small fixed window of Name / Purpose / Author / Version rows. A task fills it in once, and then usually hangs it off its MENU-button pop-up.
+`wuss_proginfo` is the RISC OS "Info" / Toolbox ProgInfo dialogue in miniature. It is a small fixed window of Name / Purpose / Author / Version rows. There is one process-wide dialogue, which every task shares. A task usually hangs it off its MENU-button pop-up.
 
 ```C
 typedef struct wuss_proginfo_desc
@@ -415,17 +415,17 @@ typedef struct wuss_proginfo_desc
 }
 wuss_proginfo_desc_t;
 
-result_t       wuss_proginfo_create(wuss_proginfo_t **out, wuss_task_t *task,
+wuss_window_t *wuss_proginfo_window(wuss_task_t                *task,
                                     const wuss_proginfo_desc_t *desc);
-void           wuss_proginfo_destroy(wuss_proginfo_t *doomed);
-wuss_window_t *wuss_proginfo_window(const wuss_proginfo_t *pi);
+void           wuss_proginfo_release(wuss_task_t *task);
+result_t       wuss_proginfo_handle_pre_show(void);
 ```
 
-`wuss_proginfo_create` builds one hidden window on `task`. It sizes the window from that task's font metrics and the text in `desc`. There is one label row per non-NULL field: the name right-justified in a left column, and the value left-justified beside it. The call borrows each `desc` field and copies it.
+`wuss_proginfo_window` returns the dialogue's window and records `desc` for the next reveal. If `task` is not the task that the dialogue was last built on, the call builds the dialogue again on `task`. There is one label row per non-NULL field: the name right-justified in a left column, and the value left-justified beside it. The call borrows each `desc` field and copies it when the dialogue is shown.
 
-The window has `wuss_WINDOW_NO_CLOSE` and `wuss_WINDOW_NO_REDRAW`. It is labels on a flat backdrop, so it needs no redraw handler. It stays on `task` until `wuss_proginfo_destroy` closes it. So `task` must **not** be an autoclose task, because the hidden window would stop its window list from ever becoming empty. `task` must also outlive the handle. As for any borrowed menu-item window, close any menu chain that refers to `wuss_proginfo_window()` before you destroy the dialogue.
+The window has `wuss_WINDOW_NO_CLOSE` and `wuss_WINDOW_NO_REDRAW`. It is labels on a flat backdrop, so it needs no redraw handler. `task` must **not** be an autoclose task, because the hidden window would stop its window list from ever becoming empty. Call `wuss_proginfo_release` from the task's `wuss_EVENT_QUIT` handler. Forward each `wuss_EVENT_PRE_SHOW` for the window to `wuss_proginfo_handle_pre_show`, which applies the recorded `desc`.
 
-Point a menu item's `window` field at `wuss_proginfo_window()`. Wuss then shows the dialogue where a submenu would open.
+Point a menu item's `window` field at `wuss_proginfo_window(task, desc)`. Wuss then shows the dialogue where a submenu would open.
 
 ## Opening files
 

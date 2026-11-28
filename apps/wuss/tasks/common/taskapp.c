@@ -788,8 +788,8 @@ static result_t app_menu_open(app_t *app)
   const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC(app->desc->name, app->desc->purpose);
 
-  wuss_proginfo_set_desc(&desc);
-  app->menu_items[APP_MENU_INFO].window = wuss_proginfo_window(app->task);
+  app->menu_items[APP_MENU_INFO].window = wuss_proginfo_window(app->task,
+                                                               &desc);
   app_menu_update(app);
 
   return wuss_iconbar_menu_open(app->task, &app->menu, &app->menu_handle);

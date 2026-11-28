@@ -356,8 +356,8 @@ result_t tasks_open_menu(void)
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("Wuss", "Graphical User Interface");
 
-  wuss_proginfo_set_desc(&desc);
-  g_task_items[TASK_ITEM_INFO].window = wuss_proginfo_window(g_tasks.menu_task);
+  g_task_items[TASK_ITEM_INFO].window =
+    wuss_proginfo_window(g_tasks.menu_task, &desc);
 
   return wuss_iconbar_menu_open(g_tasks.menu_task, &g_task_menu, NULL);
 }

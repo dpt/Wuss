@@ -23,7 +23,7 @@
 /* One process-wide singleton -- no per-task instances, no create/destroy --
  * rebuilt lazily when the caller's task changes, since the dialogue's window
  * belongs to one "home" task at a time. pending is the desc last passed to
- * wuss_proginfo_set_desc, applied to info by wuss_proginfo_handle_pre_show;
+ * wuss_proginfo_window, applied to info by wuss_proginfo_handle_pre_show;
  * it is only read back then, so no copy beyond the struct assignment is
  * needed. */
 static struct
@@ -128,24 +128,19 @@ static result_t proginfo_build(wuss_task_t *task)
   return result_OK;
 }
 
-wuss_window_t *wuss_proginfo_window(wuss_task_t *task)
+wuss_window_t *wuss_proginfo_window(wuss_task_t                *task,
+                                    const wuss_proginfo_desc_t *desc)
 {
-  if (task == NULL)
+  if (task == NULL || desc == NULL)
     return NULL;
+
+  g.pending = *desc;
 
   if (task != g.task)
     if (proginfo_build(task) != result_OK)
       return NULL;
 
   return wuss_dialogue_window(g.dialogue);
-}
-
-void wuss_proginfo_set_desc(const wuss_proginfo_desc_t *desc)
-{
-  if (desc == NULL)
-    return;
-
-  g.pending = *desc;
 }
 
 void wuss_proginfo_release(wuss_task_t *task)

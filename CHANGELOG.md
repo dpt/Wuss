@@ -62,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `wuss_window_is_front` takes a `const` window.
 - `wuss_task_has_windows` takes a `const` task.
 - **Breaking:** `wuss_dialogue_create_on_window` no longer takes `wuss`; it uses the window's.
+- **Breaking:** `wuss_proginfo_window` takes the desc; `wuss_proginfo_set_desc` is gone.
 
 ## [0.27.0] - 2026-11-26
 

@@ -278,8 +278,8 @@ static result_t apps_menu_open(apps_task_t *task)
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("AppsFiler", "Launcher for demo apps");
 
-  wuss_proginfo_set_desc(&desc);
-  task->menu_items[APPS_MENU_INFO].window = wuss_proginfo_window(task->delegate);
+  task->menu_items[APPS_MENU_INFO].window =
+    wuss_proginfo_window(task->delegate, &desc);
 
   apps_menu_update(task);
 

@@ -12,14 +12,14 @@
  * composing a wuss_info_t (the label:value grid and its window) with a
  * wuss_dialogue_t (fillout-on-show dispatch, via
  * wuss_dialogue_create_on_window). A caller that wants to show it points its
- * "Info" wuss_menu_item_t::window at wuss_proginfo_window(task), then calls
- * wuss_proginfo_set_desc() with its own field values before opening the menu
- * chain. wuss_proginfo_window() rebuilds the dialogue -- closing and
- * recreating its window -- whenever \p task differs from whichever task it
- * was last built on, since the window belongs to one "home" task at a time.
- * The stored desc is only applied -- resizing the window and rewriting its
- * rows via wuss_info_set_rows -- when the dialogue is actually revealed,
- * from the home task's wuss_EVENT_PRE_SHOW handler via
+ * "Info" wuss_menu_item_t::window at wuss_proginfo_window(task, desc), with
+ * its own field values, before opening the menu chain.
+ * wuss_proginfo_window() rebuilds the dialogue -- closing and recreating its
+ * window -- whenever \p task differs from whichever task it was last built
+ * on, since the window belongs to one "home" task at a time. The stored desc
+ * is only applied -- resizing the window and rewriting its rows via
+ * wuss_info_set_rows -- when the dialogue is actually revealed, from the
+ * home task's wuss_EVENT_PRE_SHOW handler via
  * wuss_dialogue_handle_pre_show(); see wuss_proginfo_handle_pre_show(), a
  * thin cap over that call. This way the same window is correctly sized for
  * whichever caller most recently asked to show it, even though its text and
@@ -73,26 +73,21 @@ wuss_proginfo_desc_t;
  * The singleton dialogue's window, for use as a wuss_menu_item_t::window.
  * Rebuilds the dialogue -- closing and recreating its window -- if \p task
  * differs from whichever task it was last built on. Borrowed; valid until
- * the next call with a different \p task.
+ * the next call with a different \p task. Also points the dialogue at \p
+ * desc's field values, applied -- resizing the window and rewriting its rows
+ * -- the next time it is revealed, so whichever caller last asked gets its
+ * own values.
  *
  * \param[in] task Task the dialogue window is (re)created on if needed
  *                 ("home task"; see \ref proginfo.h). Must not be an
  *                 autoclose task and must outlive the handle.
- * \return The window, or NULL if \p task is NULL or on allocation failure.
- */
-wuss_window_t *wuss_proginfo_window(wuss_task_t *task);
-
-/**
- * Point the singleton dialogue at \p desc's field values, to be applied --
- * resizing the window and rewriting its rows -- the next time it is
- * revealed. Call this before opening the menu chain that shows
- * wuss_proginfo_window(), so whichever caller last asked gets its own
- * values.
- *
  * \param[in] desc Field values; each borrowed and copied when applied. At
  *                 least \c name must be non-NULL.
+ * \return The window, or NULL if \p task or \p desc is NULL or on allocation
+ *         failure.
  */
-void wuss_proginfo_set_desc(const wuss_proginfo_desc_t *desc);
+wuss_window_t *wuss_proginfo_window(wuss_task_t                *task,
+                                    const wuss_proginfo_desc_t *desc);
 
 /**
  * Drop the singleton dialogue if \p task is its home task, so it is not left
@@ -107,7 +102,7 @@ void wuss_proginfo_release(wuss_task_t *task);
 /**
  * Handle a wuss_EVENT_PRE_SHOW for wuss_proginfo_window() from the current
  * home task's own handler: applies the desc last passed to
- * wuss_proginfo_set_desc, as wuss_dialogue_handle_pre_show.
+ * wuss_proginfo_window, as wuss_dialogue_handle_pre_show.
  *
  * \return \ref result_OK, or a wuss_info_set_rows code.
  */

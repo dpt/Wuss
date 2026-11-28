@@ -962,9 +962,8 @@ static result_t duckling_menu_open(duckling_t *desk)
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("Duckling", "Ducks that roam the backdrop");
 
-  wuss_proginfo_set_desc(&desc);
   desk->menu_items[DUCK_MENU_INFO].window =
-    wuss_proginfo_window(desk->delegate);
+    wuss_proginfo_window(desk->delegate, &desc);
   wuss_menu_tick_item(&desk->menu, DUCK_MENU_MAMA, desk->mama_out);
   wuss_menu_tick_item(&desk->menu, DUCK_MENU_PAUSE, desk->paused);
   duckling_shade_rows(desk);

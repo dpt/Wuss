@@ -1911,9 +1911,8 @@ static result_t filing_iconbar_menu_open(filing_task_t *task)
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("Filing", "Directory display and file save target");
 
-  wuss_proginfo_set_desc(&desc);
   task->ib_menu_items[FILING_IB_MENU_INFO].window =
-    wuss_proginfo_window(task->delegate);
+    wuss_proginfo_window(task->delegate, &desc);
   filing_ib_menu_update(task);
 
   return wuss_iconbar_menu_open(task->delegate, &task->ib_menu,
