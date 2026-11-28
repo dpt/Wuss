@@ -355,7 +355,7 @@ static result_t resizing_handle(wuss_window_t      *window,
     if (event->data.mouse.button & wuss_BUTTON_MENU)
       return resizing_menu_open(rt);
 
-    return wuss_drag_start_grab(rt->base.wuss, rt->base.window);
+    return wuss_drag_start_grab(rt->base.window);
 
   case wuss_EVENT_MENU_SELECT:
     return resizing_menu_select(rt, event);

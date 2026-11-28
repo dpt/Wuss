@@ -695,11 +695,11 @@ static void pinboard_drag_maybe(pinboard_t *pb, point_t p)
   {
     at = POINT(pb->hotspot.x - (PINBOARD_CELL_W - glyph->size.w) / 2,
                pb->hotspot.y - PINBOARD_PAD);
-    rc = wuss_drag_start_bitmap(pb->wuss, pb->window, glyph, at);
+    rc = wuss_drag_start_bitmap(pb->window, glyph, at);
   }
   else
   {
-    rc = wuss_drag_start(pb->wuss, pb->window,
+    rc = wuss_drag_start(pb->window,
                          SIZE2D(PINBOARD_CELL_W, PINBOARD_CELL_H(pb->wuss)),
                          pb->hotspot);
   }
@@ -889,7 +889,7 @@ static void pinboard_actor_drag_maybe(pinboard_t *pb, point_t p)
   pb->hotspot     = POINT(pb->press_point.x - a->pos.x,
                           pb->press_point.y - a->pos.y);
 
-  if (wuss_drag_start_bitmap(pb->wuss, pb->window, a->bitmap,
+  if (wuss_drag_start_bitmap(pb->window, a->bitmap,
                              pb->hotspot) != result_OK)
     return;
 

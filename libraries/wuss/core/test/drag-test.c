@@ -106,11 +106,11 @@ result_t wuss_drag_test(const char *resources)
   printf("test: wuss_drag_start rejects a NULL window or a non-positive "
         "size\n");
 
-  rc = wuss_drag_start(wuss, NULL, SIZE2D(8, 8), POINT(4, 4));
+  rc = wuss_drag_start(NULL, SIZE2D(8, 8), POINT(4, 4));
   if (rc != result_BAD_ARG)
     goto Failure;
 
-  rc = wuss_drag_start(wuss, win_a, SIZE2D(0, 8), POINT(0, 0));
+  rc = wuss_drag_start(win_a, SIZE2D(0, 8), POINT(0, 0));
   if (rc != result_BAD_ARG)
     goto Failure;
 
@@ -122,7 +122,7 @@ result_t wuss_drag_test(const char *resources)
   tc_a.mouse_count    = 0;
   tc_b.mouse_count    = 0;
 
-  rc = wuss_drag_start(wuss, win_a, SIZE2D(8, 8), POINT(4, 4));
+  rc = wuss_drag_start(win_a, SIZE2D(8, 8), POINT(4, 4));
   if (rc != result_OK)
     goto Failure;
   if (!wuss_is_dragging(wuss))
@@ -157,7 +157,7 @@ result_t wuss_drag_test(const char *resources)
 
   tc_a.drag_end_count = 0;
 
-  rc = wuss_drag_start(wuss, win_a, SIZE2D(8, 8), POINT(4, 4));
+  rc = wuss_drag_start(win_a, SIZE2D(8, 8), POINT(4, 4));
   if (rc != result_OK)
     goto Failure;
 
@@ -187,7 +187,7 @@ result_t wuss_drag_test(const char *resources)
   printf("test: wuss_idle advances the marching-ants frame counter while a "
         "drag is active, and stops once it ends\n");
 
-  rc = wuss_drag_start(wuss, win_a, SIZE2D(8, 8), POINT(4, 4));
+  rc = wuss_drag_start(win_a, SIZE2D(8, 8), POINT(4, 4));
   if (rc != result_OK)
     goto Failure;
 
@@ -218,7 +218,7 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    rc = wuss_drag_start(wuss, win_c, SIZE2D(8, 8), POINT(4, 4));
+    rc = wuss_drag_start(win_c, SIZE2D(8, 8), POINT(4, 4));
     if (rc != result_OK)
       goto Failure;
 
@@ -267,10 +267,10 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    rc = wuss_drag_start_bitmap(wuss, win_a, NULL, POINT(0, 0));
+    rc = wuss_drag_start_bitmap(win_a, NULL, POINT(0, 0));
     if (rc != result_BAD_ARG)
       goto Failure;
-    rc = wuss_drag_start_object(wuss, win_a, SIZE2D(8, 8), POINT(0, 0),
+    rc = wuss_drag_start_object(win_a, SIZE2D(8, 8), POINT(0, 0),
                                 NULL, NULL);
     if (rc != result_BAD_ARG)
       goto Failure;
@@ -285,7 +285,7 @@ result_t wuss_drag_test(const char *resources)
     if (under == 0x0000FF00)
       goto Failure;
 
-    rc = wuss_drag_start_bitmap(wuss, win_a, &green, POINT(4, 4));
+    rc = wuss_drag_start_bitmap(win_a, &green, POINT(4, 4));
     if (rc != result_OK)
       goto Failure;
     rc = wuss_redraw_dirty(wuss);
@@ -328,7 +328,7 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    rc = wuss_drag_start_bitmap(wuss, win_a, &green, POINT(4, 4));
+    rc = wuss_drag_start_bitmap(win_a, &green, POINT(4, 4));
     if (rc != result_OK)
       goto Failure;
     rc = wuss_redraw_dirty(wuss);
@@ -351,7 +351,7 @@ result_t wuss_drag_test(const char *resources)
 
     /* object drag: the drawer sees its box and a clip inside it */
     memset(&od, 0, sizeof(od));
-    rc = wuss_drag_start_object(wuss, win_a, SIZE2D(10, 6), POINT(0, 0),
+    rc = wuss_drag_start_object(win_a, SIZE2D(10, 6), POINT(0, 0),
                                 record_object_draw, &od);
     if (rc != result_OK)
       goto Failure;
@@ -523,7 +523,7 @@ result_t wuss_drag_test(const char *resources)
   if (rc != result_OK)
     goto Failure;
 
-  rc = wuss_drag_start(wuss, win_a, SIZE2D(8, 8), POINT(4, 4));
+  rc = wuss_drag_start(win_a, SIZE2D(8, 8), POINT(4, 4));
   if (rc != result_OK)
     goto Failure;
   if (wuss_is_capturing(wuss) || !wuss_is_dragging(wuss))
@@ -545,7 +545,7 @@ result_t wuss_drag_test(const char *resources)
     point_t        scroll;
     box_t          content, bounds;
 
-    rc = wuss_drag_start_grab(wuss, NULL);
+    rc = wuss_drag_start_grab(NULL);
     if (rc != result_BAD_ARG)
       goto Failure;
 
@@ -561,7 +561,7 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK || hit != win_e)
       goto Failure;
 
-    rc = wuss_drag_start_grab(wuss, win_e);
+    rc = wuss_drag_start_grab(win_e);
     if (rc != result_OK)
       goto Failure;
     if (wuss_is_capturing(wuss) || !wuss_is_dragging(wuss))
@@ -617,7 +617,7 @@ result_t wuss_drag_test(const char *resources)
       goto Failure;
 
     /* an ordinary drag after a grab must not scroll */
-    rc = wuss_drag_start(wuss, win_e, SIZE2D(8, 8), POINT(4, 4));
+    rc = wuss_drag_start(win_e, SIZE2D(8, 8), POINT(4, 4));
     if (rc != result_OK)
       goto Failure;
     rc = wuss_mouse_move(wuss, POINT(30, 30), NULL);
@@ -633,7 +633,7 @@ result_t wuss_drag_test(const char *resources)
     if (scroll.x != 10 || scroll.y != 10)
       goto Failure;
 
-    rc = wuss_drag_start_grab(wuss, win_e);
+    rc = wuss_drag_start_grab(win_e);
     if (rc != result_OK)
       goto Failure;
     rc = wuss_mouse_move(wuss, POINT(20, 25), NULL);
@@ -657,7 +657,7 @@ result_t wuss_drag_test(const char *resources)
                             &win_f);
     if (rc != result_OK)
       goto Failure;
-    rc = wuss_drag_start_grab(wuss, win_f);
+    rc = wuss_drag_start_grab(win_f);
     if (rc != result_OK)
       goto Failure;
     if (!wuss_get_pointer_bounds(wuss, &bounds) ||
@@ -670,7 +670,7 @@ result_t wuss_drag_test(const char *resources)
     wuss_window_destroy(win_f);
 
     /* closing the window abandons the grab */
-    rc = wuss_drag_start_grab(wuss, win_e);
+    rc = wuss_drag_start_grab(win_e);
     if (rc != result_OK)
       goto Failure;
     wuss_window_destroy(win_e);

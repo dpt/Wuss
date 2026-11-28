@@ -595,13 +595,13 @@ static void gridview_drag_maybe(wuss_gridview_t *gv, point_t point)
                                 &drawn);
     hotspot = POINT((gv->press_point.x - at.x) * item.glyph->size.w / drawn.w,
                     (gv->press_point.y - at.y) * item.glyph->size.h / drawn.h);
-    rc = wuss_drag_start_bitmap(wuss, gv->window, item.glyph, hotspot);
+    rc = wuss_drag_start_bitmap(gv->window, item.glyph, hotspot);
   }
   else
   {
     hotspot = POINT(gv->press_point.x - cell.x0,
                     gv->press_point.y - cell.y0);
-    rc = wuss_drag_start(wuss, gv->window, gv->cell, hotspot);
+    rc = wuss_drag_start(gv->window, gv->cell, hotspot);
   }
   if (rc == result_OK)
     wuss->drag.button = gv->press_button; /* as an icon drag does */

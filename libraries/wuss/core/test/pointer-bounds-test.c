@@ -172,7 +172,7 @@ result_t wuss_pointer_bounds_test(const char *resources)
 
   printf("test: a core drag starts unbounded and Escape ends its lock\n");
 
-  rc = wuss_drag_start(wuss, window, SIZE2D(8, 8), POINT(0, 0));
+  rc = wuss_drag_start(window, SIZE2D(8, 8), POINT(0, 0));
   if (rc != result_OK)
     goto Failure;
   if (wuss_get_pointer_bounds(wuss, &bounds))

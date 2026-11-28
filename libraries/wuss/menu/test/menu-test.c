@@ -1234,7 +1234,7 @@ MoveFail:
       if (wuss__menu_level_child(root) == NULL || wuss__menu_level_window(wuss__menu_level_child(root)) != leaf)
         goto QuitCheckFail;
 
-      rc = wuss_drag_start(qwuss, leaf, SIZE2D(8, 8), POINT(4, 4));
+      rc = wuss_drag_start(leaf, SIZE2D(8, 8), POINT(4, 4));
       if (rc != result_OK) goto QuitDestroy;
       wuss_mouse_move(qwuss, title, NULL);
       wuss_idle(qwuss);

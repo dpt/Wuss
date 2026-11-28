@@ -757,7 +757,7 @@ static result_t viewing_mouse(viewing_task_t *ic, const wuss_event_t *event)
       return viewing_open_menu(ic);
 
     if (!ic->tile)
-      return wuss_drag_start_grab(ic->base.wuss, ic->base.window);
+      return wuss_drag_start_grab(ic->base.window);
 
     if (event->data.mouse.button & wuss_BUTTON_SELECT)
     {

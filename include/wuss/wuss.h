@@ -1421,7 +1421,6 @@ result_t wuss_key_up(wuss_t              *wuss,
  * data.drag_end.drop_icon is the icon (address both with wuss_msg_target_t);
  * otherwise drop_icon is NULL.
  *
- * \param[in] wuss    Window manager.
  * \param[in] window  Window the drag is considered to originate from; also
  *                    the wuss_EVENT_DRAG_END recipient. Must belong to a
  *                    task with a handle.
@@ -1432,8 +1431,7 @@ result_t wuss_key_up(wuss_t              *wuss,
  * \return \ref result_OK on success, \ref result_BAD_ARG if window is NULL,
  *         has no task handle, or size is not positive.
  */
-result_t wuss_drag_start(wuss_t        *wuss,
-                         wuss_window_t *window,
+result_t wuss_drag_start(wuss_window_t *window,
                          size2d_t       size,
                          point_t        hotspot);
 
@@ -1458,7 +1456,6 @@ typedef void (wuss_drag_draw_fn_t)(screen_t    *scr,
  * honoured. When wuss_config_t::mouse.outline_drags is set, an ants box of
  * the bitmap's size is drawn instead.
  *
- * \param[in] wuss    Window manager.
  * \param[in] window  As wuss_drag_start.
  * \param[in] bitmap  Image to drag. Borrowed, not copied: it must outlive
  *                    the drag, until wuss_EVENT_DRAG_END or the window
@@ -1467,8 +1464,7 @@ typedef void (wuss_drag_draw_fn_t)(screen_t    *scr,
  * \return \ref result_OK on success, \ref result_BAD_ARG if bitmap is NULL
  *         or as wuss_drag_start.
  */
-result_t wuss_drag_start_bitmap(wuss_t         *wuss,
-                                wuss_window_t  *window,
+result_t wuss_drag_start_bitmap(wuss_window_t  *window,
                                 const bitmap_t *bitmap,
                                 point_t         hotspot);
 
@@ -1478,7 +1474,6 @@ result_t wuss_drag_start_bitmap(wuss_t         *wuss,
  * wuss_config_t::mouse.outline_drags is set, an ants box of \p size is drawn
  * instead and \p draw is never called.
  *
- * \param[in] wuss    Window manager.
  * \param[in] window  As wuss_drag_start.
  * \param[in] size    Size of the image, screen pixels.
  * \param[in] hotspot Offset within the image that tracks the pointer.
@@ -1487,8 +1482,7 @@ result_t wuss_drag_start_bitmap(wuss_t         *wuss,
  * \return \ref result_OK on success, \ref result_BAD_ARG if draw is NULL or
  *         as wuss_drag_start.
  */
-result_t wuss_drag_start_object(wuss_t              *wuss,
-                                wuss_window_t       *window,
+result_t wuss_drag_start_object(wuss_window_t       *window,
                                 size2d_t             size,
                                 point_t              hotspot,
                                 wuss_drag_draw_fn_t *draw,
@@ -1504,12 +1498,11 @@ result_t wuss_drag_start_object(wuss_t              *wuss,
  * wuss_drag_start, except that Escape also restores the scroll offset the
  * grab started from. wuss_EVENT_SCROLL is not delivered.
  *
- * \param[in] wuss   Window manager.
  * \param[in] window As wuss_drag_start.
  * \return \ref result_OK on success, \ref result_BAD_ARG if window is NULL
  *         or has no task handle.
  */
-result_t wuss_drag_start_grab(wuss_t *wuss, wuss_window_t *window);
+result_t wuss_drag_start_grab(wuss_window_t *window);
 
 /**
  * Whether a core drag session (see wuss_drag_start) is currently active.
