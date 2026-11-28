@@ -129,6 +129,28 @@ void wuss_saveas_destroy(wuss_saveas_t *doomed);
 void wuss_saveas_set_leafname(wuss_saveas_t *saveas, const char *leafname);
 
 /**
+ * Set the directory that Save (a click or Return) puts a bare leafname in.
+ * With none set, Save does nothing for a bare leafname, and the user must
+ * drag the icon. A full path in the writable ignores this directory. A drag
+ * ignores it too.
+ *
+ * \param[in] saveas Handle.
+ * \param[in] dir    Directory, with the host separator; copied. NULL or ""
+ *                   means none (the default).
+ */
+void wuss_saveas_set_dir(wuss_saveas_t *saveas, const char *dir);
+
+/**
+ * Replace the Save button's label, e.g. with "Copy". The button keeps the
+ * width it has for "Save", so use a label no longer than that.
+ *
+ * \param[in] saveas Handle.
+ * \param[in] text   New label; copied. NULL means "Save".
+ * \return \ref result_OK, or a wuss_icon_set_text code.
+ */
+result_t wuss_saveas_set_save_text(wuss_saveas_t *saveas, const char *text);
+
+/**
  * Replace the file type offered in the DataSave protocol, and redraw the
  * file icon to match (see wuss_saveas_create).
  *
@@ -168,7 +190,8 @@ const char *wuss_saveas_get_path(const wuss_saveas_t *saveas);
  * else is left unconsumed.
  *
  * Save with the writable already holding a full path (see
- * io/path.h:path_is_full) calls \c save_fn directly. Otherwise dragging the
+ * io/path.h:path_is_full), or a bare leafname with a directory set by
+ * wuss_saveas_set_dir, calls \c save_fn directly. Otherwise dragging the
  * icon onto another window starts the DataSave protocol against it; on
  * success the writable is updated to the full path it was saved to and the
  * dialogue is dismissed -- its menu chain closed when shown as a menu leaf,

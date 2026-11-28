@@ -80,6 +80,8 @@ struct wuss_saveas
   wuss_saveas_save_fn_t   *save_fn;
   wuss_saveas_bitmap_fn_t *bitmap_fn; /* NULL: files only */
   void                    *opaque;
+  char                     dir[DPTLIB_MAXPATH]; /* Save puts a bare leaf here;
+                                                 * "" for none */
 
   /* Transfer state; transfer_active gates a fresh drag from starting a
    * second one and gates a stray reply after a bounce. save_target is the
@@ -139,14 +141,29 @@ static result_t saveas_action_save(wuss_button_t button, void *opaque)
   result_t       rc;
   wuss_saveas_t *sa;
   const char    *path;
+  char           joined[DPTLIB_MAXPATH];
 
   sa = opaque;
 
-  /* A bare leaf has nowhere to go: the user must drag the icon to a
-   * directory instead, so leave the dialogue open. Not an error. */
+  /* A bare leaf goes in the directory set by wuss_saveas_set_dir. With none
+   * set it has nowhere to go: the user must drag the icon to a directory
+   * instead, so leave the dialogue open. Not an error. */
   path = wuss_icon_get_text(sa->leaf_icon);
   if (!path_is_full(path))
-    return result_OK;
+  {
+    if (sa->dir[0] == '\0' || !path_leaf_valid(path))
+      return result_OK;
+    /* the host separator, not pathf, which damages a leaf holding a '.' */
+#ifdef __riscos
+    if (snprintf(joined, sizeof(joined), "%s.%s", sa->dir, path) >=
+        (int) sizeof(joined))
+#else
+    if (snprintf(joined, sizeof(joined), "%s/%s", sa->dir, path) >=
+        (int) sizeof(joined))
+#endif
+      return result_BAD_ARG;
+    path = joined;
+  }
 
   rc = saveas_call_save(sa, path);
 
@@ -344,6 +361,7 @@ result_t wuss_saveas_create(wuss_t                *wuss,
   sa->save_fn         = save_fn;
   sa->bitmap_fn       = NULL;
   sa->opaque          = opaque;
+  sa->dir[0]          = '\0';
   sa->transfer_active = 0;
   sa->save_target.window = NULL;
   sa->save_target.icon   = NULL;
@@ -400,6 +418,19 @@ void wuss_saveas_set_leafname(wuss_saveas_t *saveas, const char *leafname)
 
   (void) wuss_icon_set_text(wuss_dialogue_window(saveas->dialogue),
                             saveas->leaf_icon, leafname);
+}
+
+/* ponytail: the layout keeps its width for "Save"; re-solve it for the label
+ * if a longer one is ever wanted */
+result_t wuss_saveas_set_save_text(wuss_saveas_t *saveas, const char *text)
+{
+  return wuss_icon_set_text(wuss_dialogue_window(saveas->dialogue),
+                            saveas->save_icon, text != NULL ? text : "Save");
+}
+
+void wuss_saveas_set_dir(wuss_saveas_t *saveas, const char *dir)
+{
+  snprintf(saveas->dir, sizeof(saveas->dir), "%s", dir != NULL ? dir : "");
 }
 
 void wuss_saveas_set_filetype(wuss_saveas_t    *saveas,
