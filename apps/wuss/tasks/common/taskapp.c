@@ -791,7 +791,7 @@ static result_t app_menu_open(app_t *app)
                                                                &desc);
   app_menu_update(app);
 
-  return wuss_iconbar_menu_open(app->task, &app->menu, &app->menu_handle);
+  return wuss_iconbar_open_menu(app->task, &app->menu, &app->menu_handle);
 }
 
 /* a pick that opens a window unshades Hide */
@@ -877,7 +877,7 @@ static result_t app_handle(wuss_window_t      *window,
     result_t rc;
 
     if (window == app->menu_items[APP_MENU_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(app->task);
     else
       rc = result_OK;
     if (rc != result_OK || event->data.pre_show.handle == NULL)

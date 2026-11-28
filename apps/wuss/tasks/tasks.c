@@ -276,7 +276,7 @@ result_t task_handle_event(wuss_window_t      *window,
     result_t rc;
 
     if (window == g_task_items[TASK_ITEM_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(g_tasks.menu_task);
     else
       rc = result_OK;
     if (rc != result_OK)
@@ -359,7 +359,7 @@ result_t tasks_open_menu(void)
   g_task_items[TASK_ITEM_INFO].window =
     wuss_proginfo_window(g_tasks.menu_task, &desc);
 
-  return wuss_iconbar_menu_open(g_tasks.menu_task, &g_task_menu, NULL);
+  return wuss_iconbar_open_menu(g_tasks.menu_task, &g_task_menu, NULL);
 }
 #endif
 

@@ -8,7 +8,7 @@
  * built once and reusable by every task that wants an "Info" row on its
  * MENU-button pop-up, rather than each task carrying its own copy.
  *
- * One process-wide singleton -- no per-task instances, no create/destroy --
+ * One singleton per window manager -- no per-task instances, no create --
  * composing a wuss_info_t (the label:value grid and its window) with a
  * wuss_dialogue_t (fillout-on-show dispatch, via
  * wuss_dialogue_create_on_window). A caller that wants to show it points its
@@ -104,9 +104,10 @@ void wuss_proginfo_destroy(wuss_task_t *task);
  * home task's own handler: applies the desc last passed to
  * wuss_proginfo_window, as wuss_dialogue_handle_pre_show.
  *
+ * \param[in] task Home task: the one last passed to wuss_proginfo_window.
  * \return \ref result_OK, or a wuss_info_set_rows code.
  */
-result_t wuss_proginfo_handle_pre_show(void);
+result_t wuss_proginfo_handle_pre_show(wuss_task_t *task);
 
 #ifdef __cplusplus
 }

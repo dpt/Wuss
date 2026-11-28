@@ -161,12 +161,12 @@ int wuss_iconbar_icon_count(const wuss_t *wuss);
  * \param[out] out  Filled with the chain handle, or NULL if not wanted.
  * \return \ref result_OK, \ref result_OOM, or a wuss_window_create code.
  */
-result_t wuss_iconbar_menu_open(wuss_task_t        *task,
+result_t wuss_iconbar_open_menu(wuss_task_t        *task,
                                 const wuss_menu_t  *menu,
                                 wuss_menu_handle_t *out);
 
 /**
- * Open the caller's own \p window where wuss_iconbar_menu_open would open a
+ * Open the caller's own \p window where wuss_iconbar_open_menu would open a
  * menu: centred on the pointer's x with its bottom edge the bar's standard
  * gap above the bottom of the screen. It is shown and dismissed as a menu,
  * as wuss_menu_open_window. Suits a dialogue opened from an icon bar icon.
@@ -176,7 +176,7 @@ result_t wuss_iconbar_menu_open(wuss_task_t        *task,
  * \param[out] out    Filled with the chain handle, or NULL if not wanted.
  * \return \ref result_OK, \ref result_OOM, or a wuss_window_set_hidden code.
  */
-result_t wuss_iconbar_window_open(wuss_task_t        *task,
+result_t wuss_iconbar_open_window(wuss_task_t        *task,
                                   wuss_window_t      *window,
                                   wuss_menu_handle_t *out);
 #endif /* WUSS_MENUS */

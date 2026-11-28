@@ -288,7 +288,7 @@ static result_t apps_menu_open(apps_task_t *task)
 
   apps_menu_update(task);
 
-  return wuss_iconbar_menu_open(task->delegate, &task->menu,
+  return wuss_iconbar_open_menu(task->delegate, &task->menu,
                                 &task->menu_handle);
 }
 
@@ -382,7 +382,7 @@ static result_t apps_handle(wuss_window_t      *window,
     result_t rc;
 
     if (window == task->menu_items[APPS_MENU_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(task->delegate);
     else
       rc = result_OK;
     if (rc != result_OK || event->data.pre_show.handle == NULL)

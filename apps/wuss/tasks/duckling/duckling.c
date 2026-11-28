@@ -968,7 +968,7 @@ static result_t duckling_menu_open(duckling_t *desk)
   wuss_menu_tick_item(&desk->menu, DUCK_MENU_PAUSE, desk->paused);
   duckling_shade_rows(desk);
 
-  return wuss_iconbar_menu_open(desk->delegate, &desk->menu,
+  return wuss_iconbar_open_menu(desk->delegate, &desk->menu,
                                 &desk->menu_handle);
 }
 
@@ -1043,7 +1043,7 @@ static result_t duckling_handle(wuss_window_t      *window,
 
   case wuss_EVENT_PRE_SHOW:
     if (window == desk->menu_items[DUCK_MENU_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(desk->delegate);
     else
       rc = result_OK;
     if (rc != result_OK || event->data.pre_show.handle == NULL)

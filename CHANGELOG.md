@@ -10,6 +10,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Breaking:** the program information dialogue is no longer a
+  process-wide singleton. Each `wuss_t` owns its own.
+  `wuss_proginfo_handle_pre_show` takes the home task.
+- **Breaking:** `wuss_invalidate` returns `void`, as
+  `wuss_window_invalidate` does. It could not fail.
+- **Breaking:** `wuss_iconbar_menu_open` and `wuss_iconbar_window_open` are
+  now `wuss_iconbar_open_menu` and `wuss_iconbar_open_window`, verb first
+  as `wuss_menu_open_window` is.
+- **Breaking:** `wuss_get_screen_size`, `wuss_get_pointer`,
+  `wuss_gridview_get_cell_size` and `wuss_gridview_cell_box` return `void`
+  and write through an out-param, as the window getters do.
+- **Breaking:** `wuss_stringset_set_bbox` and `wuss_colourset_set_bbox`
+  take `const box_t *`, as `wuss_icon_set_bbox` does.
+- **Breaking:** the colour and font menus are no longer process-wide
+  singletons. Each `wuss_t` owns its own, built lazily and freed by
+  `wuss_destroy`. `wuss_colourmenu_set_none`, `_set_title`, `_set_ticked`,
+  `_set_ticked_rgb`, `_selected`, `_selected_rgb`,
+  `wuss_colourlist_selected`, `wuss_fontmenu_selected` and
+  `wuss_fontmenu_set_ticked` take the `wuss_t`. `wuss_fontmenu_menu`
+  returns NULL for a NULL `wuss_t`.
 - **Breaking:** `wuss_cycle_tasks` is now `wuss_task_cycle_apps`, beside
   `wuss_task_cycle_windows`.
 - **Breaking:** `wuss_colourmenu_selected` now returns non-zero on a match

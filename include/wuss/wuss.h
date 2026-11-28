@@ -1154,9 +1154,8 @@ result_t wuss_redraw(wuss_t *wuss);
  *
  * \param[in] wuss Window manager.
  * \param[in] box  Screen-space region to mark dirty.
- * \return \ref result_OK.
  */
-result_t wuss_invalidate(wuss_t *wuss, const box_t *box);
+void wuss_invalidate(wuss_t *wuss, const box_t *box);
 
 /**
  * Redraw only the region accumulated by wuss_invalidate calls (and any

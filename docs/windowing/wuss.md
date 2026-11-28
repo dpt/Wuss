@@ -403,7 +403,7 @@ The `WUSS_COMPONENTS` CMake option builds `libraries/wuss/component/`. It holds 
 
 ### Program-information dialogue
 
-`wuss_proginfo` is the RISC OS "Info" / Toolbox ProgInfo dialogue in miniature. It is a small fixed window of Name / Purpose / Author / Version rows. There is one process-wide dialogue, which every task shares. A task usually hangs it off its MENU-button pop-up.
+`wuss_proginfo` is the RISC OS "Info" / Toolbox ProgInfo dialogue in miniature. It is a small fixed window of Name / Purpose / Author / Version rows. Each window manager has one dialogue, which all its tasks share. A task usually hangs it off its MENU-button pop-up.
 
 ```C
 typedef struct wuss_proginfo_desc
@@ -418,7 +418,7 @@ wuss_proginfo_desc_t;
 wuss_window_t *wuss_proginfo_window(wuss_task_t                *task,
                                     const wuss_proginfo_desc_t *desc);
 void           wuss_proginfo_destroy(wuss_task_t *task);
-result_t       wuss_proginfo_handle_pre_show(void);
+result_t       wuss_proginfo_handle_pre_show(wuss_task_t *task);
 ```
 
 `wuss_proginfo_window` returns the dialogue's window and records `desc` for the next reveal. If `task` is not the task that the dialogue was last built on, the call builds the dialogue again on `task`. There is one label row per non-NULL field: the name right-justified in a left column, and the value left-justified beside it. The call borrows each `desc` field and copies it when the dialogue is shown.

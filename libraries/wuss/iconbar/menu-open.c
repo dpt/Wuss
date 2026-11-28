@@ -5,7 +5,7 @@
 
 #if defined(WUSS_ICONBAR) && defined(WUSS_MENUS)
 
-result_t wuss_iconbar_menu_open(wuss_task_t        *task,
+result_t wuss_iconbar_open_menu(wuss_task_t        *task,
                                 const wuss_menu_t  *menu,
                                 wuss_menu_handle_t *out)
 {
@@ -13,7 +13,7 @@ result_t wuss_iconbar_menu_open(wuss_task_t        *task,
                               WUSS_SAFE_INSET_BOTTOM(task->wuss), out);
 }
 
-result_t wuss_iconbar_window_open(wuss_task_t        *task,
+result_t wuss_iconbar_open_window(wuss_task_t        *task,
                                   wuss_window_t      *window,
                                   wuss_menu_handle_t *out)
 {

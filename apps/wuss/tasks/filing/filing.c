@@ -1919,7 +1919,7 @@ static result_t filing_iconbar_menu_open(filing_task_t *task)
     wuss_proginfo_window(task->delegate, &desc);
   filing_ib_menu_update(task);
 
-  return wuss_iconbar_menu_open(task->delegate, &task->ib_menu,
+  return wuss_iconbar_open_menu(task->delegate, &task->ib_menu,
                                 &task->menu_handle);
 }
 
@@ -2228,7 +2228,7 @@ result_t filing_handle(wuss_window_t      *window,
     result_t rc;
 
     if (window == task->ib_menu_items[FILING_IB_MENU_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(task->delegate);
     else
       rc = result_OK;
     if (rc != result_OK || event->data.pre_show.handle == NULL)

@@ -20,23 +20,11 @@
 
 /* ----------------------------------------------------------------------- */
 
-/* One process-wide singleton -- no per-task instances, no create/destroy --
- * rebuilt lazily when the caller's task changes, since the dialogue's window
- * belongs to one "home" task at a time. pending is the desc last passed to
- * wuss_proginfo_window, applied to info by wuss_proginfo_handle_pre_show;
- * it is only read back then, so no copy beyond the struct assignment is
+/* One singleton per wuss_t (wuss->proginfo, see component.h) -- no per-task
+ * instances, no create -- rebuilt lazily when the caller's task changes,
+ * since the dialogue's window belongs to one "home" task at a time. pending
+ * is only read back on show, so no copy beyond the struct assignment is
  * needed. */
-static struct
-{
-  alloc_t              alloc;   /* copied hooks; wuss_t itself not retained */
-  wuss_task_t         *task;    /* home task the dialogue was built on */
-  wuss_info_t         *info;
-  wuss_dialogue_t     *dialogue;
-  wuss_proginfo_desc_t pending;
-}
-g;
-
-/* ----------------------------------------------------------------------- */
 
 /* Fills rows (>= 4 entries) from desc's non-NULL fields, in Name, Purpose,
  * Author, Version order. Shared by proginfo_build (initial layout) and
@@ -74,56 +62,55 @@ static int proginfo_rows(const wuss_proginfo_desc_t *desc,
 
 static result_t proginfo_fillout(void *opaque)
 {
+  struct wuss__proginfo *pi;
   wuss_info_row_t rows[4];
   int             nrows;
 
-  NOT_USED(opaque);
+  pi = opaque;
 
-  nrows = proginfo_rows(&g.pending, rows);
+  nrows = proginfo_rows(&pi->pending, rows);
 
-  return wuss_info_set_rows(g.info, rows, nrows);
+  return wuss_info_set_rows(pi->info, rows, nrows);
 }
 
-/* Free the singleton's owned window/dialogue, leaving g.task cleared so the
- * next call rebuilds from scratch. */
-static void proginfo_free(void)
+/* Free the singleton's owned window/dialogue, leaving pi->task cleared so
+ * the next call rebuilds from scratch. */
+static void proginfo_free(struct wuss__proginfo *pi)
 {
-  if (g.task == NULL)
-    return; /* never built, or already freed -- g.alloc may be unset */
+  if (pi->task == NULL)
+    return; /* never built, or already freed */
 
-  wuss_dialogue_destroy(g.dialogue);
-  wuss_info_destroy(g.info);
-  g.dialogue = NULL;
-  g.info     = NULL;
-  g.task     = NULL;
+  wuss_dialogue_destroy(pi->dialogue);
+  wuss_info_destroy(pi->info);
+  pi->dialogue = NULL;
+  pi->info     = NULL;
+  pi->task     = NULL;
 }
 
 /* (Re)build the singleton's dialogue window on task. */
-static result_t proginfo_build(wuss_task_t *task)
+static result_t proginfo_build(struct wuss__proginfo *pi, wuss_task_t *task)
 {
   result_t        rc;
   wuss_info_row_t rows[4];
   int             nrows;
 
-  proginfo_free();
+  proginfo_free(pi);
 
-  g.alloc = task->wuss->alloc;
-
-  nrows = proginfo_rows(&g.pending, rows);
-  rc = wuss_info_create(task, "About this program", rows, nrows, &g.info);
+  nrows = proginfo_rows(&pi->pending, rows);
+  rc = wuss_info_create(task, "About this program", rows, nrows, &pi->info);
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(wuss_info_window(g.info),
-                                      proginfo_fillout, NULL, &g.dialogue);
+  rc = wuss_dialogue_create_on_window(wuss_info_window(pi->info),
+                                      proginfo_fillout, pi, &pi->dialogue);
   if (rc != result_OK)
   {
-    wuss_info_destroy(g.info);
-    g.info = NULL;
+    wuss_info_destroy(pi->info);
+    pi->info = NULL;
     return rc;
   }
 
-  g.task = task;
+  pi->task = task;
 
   return result_OK;
 }
@@ -131,25 +118,29 @@ static result_t proginfo_build(wuss_task_t *task)
 wuss_window_t *wuss_proginfo_window(wuss_task_t                *task,
                                     const wuss_proginfo_desc_t *desc)
 {
+  struct wuss__proginfo *pi;
+
   if (task == NULL || desc == NULL)
     return NULL;
 
-  g.pending = *desc;
+  pi = &task->wuss->proginfo;
 
-  if (task != g.task)
-    if (proginfo_build(task) != result_OK)
+  pi->pending = *desc;
+
+  if (task != pi->task)
+    if (proginfo_build(pi, task) != result_OK)
       return NULL;
 
-  return wuss_dialogue_window(g.dialogue);
+  return wuss_dialogue_window(pi->dialogue);
 }
 
 void wuss_proginfo_destroy(wuss_task_t *task)
 {
-  if (task != NULL && task == g.task)
-    proginfo_free();
+  if (task != NULL && task == task->wuss->proginfo.task)
+    proginfo_free(&task->wuss->proginfo);
 }
 
-result_t wuss_proginfo_handle_pre_show(void)
+result_t wuss_proginfo_handle_pre_show(wuss_task_t *task)
 {
-  return wuss_dialogue_handle_pre_show(g.dialogue);
+  return wuss_dialogue_handle_pre_show(task->wuss->proginfo.dialogue);
 }

@@ -55,6 +55,7 @@ result_t wuss_create(screen_t               *scr,
 #ifdef WUSS_COMPONENTS
   w->colourmenu = NULL; /* built lazily; see component.h */
   w->fontmenu   = NULL;
+  memset(&w->proginfo, 0, sizeof(w->proginfo));
 #endif
 
   wuss__fontset_init(&w->fonts, fonts, nfonts);

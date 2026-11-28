@@ -488,6 +488,7 @@ struct wuss
   /* Opaque; per-wuss colour and font menus, built lazily (component.h). */
   struct wuss__colourmenu   *colourmenu;
   struct wuss__fontmenu     *fontmenu;
+  struct wuss__proginfo      proginfo;
 #endif
 #ifdef WUSS_ICONBAR
   struct

@@ -525,7 +525,7 @@ result_t letteringnew_open(letteringnew_t *ln)
 
   /* where an icon bar menu would open, as it is opened from the icon bar */
 #ifdef WUSS_ICONBAR
-  rc = wuss_iconbar_window_open(ln->task, win, &ln->menu_handle);
+  rc = wuss_iconbar_open_window(ln->task, win, &ln->menu_handle);
 #else
   /* unreachable: taskapp only offers this dialogue from an icon bar menu */
   rc = wuss_menu_open_window(ln->task, win, POINT(0, 0), &ln->menu_handle);
