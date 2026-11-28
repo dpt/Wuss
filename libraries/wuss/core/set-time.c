@@ -10,3 +10,10 @@ void wuss_set_time(wuss_t *wuss, unsigned int ms)
 
   wuss->now_ms = ms;
 }
+
+unsigned int wuss_get_time(const wuss_t *wuss)
+{
+  assert(wuss != NULL);
+
+  return wuss->now_ms;
+}

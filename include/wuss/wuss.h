@@ -911,6 +911,15 @@ int wuss_drag_past_threshold(const wuss_t *wuss, point_t from, point_t to);
 void wuss_set_time(wuss_t *wuss, unsigned int ms);
 
 /**
+ * Fetch the time last given to \ref wuss_set_time, e.g. to pace an animation
+ * from wuss_EVENT_IDLE. Compare times by difference, as the clock wraps.
+ *
+ * \param[in] wuss Window manager.
+ * \return Current time in milliseconds.
+ */
+unsigned int wuss_get_time(const wuss_t *wuss);
+
+/**
  * Fetch the current screen size (the size of the screen_t passed to
  * wuss_create, or since applied by wuss_resize).
  *

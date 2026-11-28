@@ -14,6 +14,7 @@
 #include "base/debug.h"
 #include "base/utils.h"
 #include "framebuf/bitmap.h"
+#include "framebuf/bitmap-anim.h"
 #include "framebuf/palettes.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
@@ -33,7 +34,8 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
-/* window's task: a loaded PNG, JPEG or GIF, alpha-tested against the window
+/* window's task: a loaded PNG, JPEG or GIF (animated GIFs play, looping),
+ * alpha-tested against the window
  * background (this test screen is paletted, so fully-transparent source
  * pixels are skipped and everything else is drawn at full strength). The
  * window starts empty; a wuss_MESSAGE_DATA_LOAD sent to it, whose payload is
@@ -46,7 +48,10 @@ typedef struct viewing_task
   taskapp_instance_t base;
   char           path[DPTLIB_MAXPATH]; /* file shown; "" until one is
                                        * loaded */
-  bitmap_t       bitmap;    /* owned: base freed by the caller when done */
+  bitmap_t       bitmap;    /* owned: base freed by the caller when done;
+                             * for an animation, a copy of anim.canvas */
+  bitmap_anim_t  anim;      /* owned: an animated GIF's frames; nframes is
+                             * 0 for a still image */
   int            alpha;     /* nonzero: bitmap has transparent pixels, so
                              * draw checks behind it */
   wuss_menu_t   *menu;      /* owned: MENU-button demo tree, built from a
@@ -368,7 +373,7 @@ static result_t viewing_info_update(viewing_task_t *ic)
   unsigned char   magic[4];
   int             i;
 
-  format = "Unknown";
+  format = ic->anim.nframes > 0 ? "Animated GIF" : "Unknown";
   size   = -1;
   f      = path_is_full(ic->path) ? fopen(ic->path, "rb") : NULL;
   if (f != NULL)
@@ -382,7 +387,8 @@ static result_t viewing_info_update(viewing_task_t *ic)
       format = "PNG";
     else if (magic[0] == 0xFF && magic[1] == 0xD8)
       format = "JPEG";
-    else if (magic[0] == 'G' && magic[1] == 'I' && magic[2] == 'F')
+    else if (magic[0] == 'G' && magic[1] == 'I' && magic[2] == 'F' &&
+             ic->anim.nframes == 0)
       format = "GIF";
 
     if (fseek(f, 0, SEEK_END) == 0)
@@ -391,8 +397,13 @@ static result_t viewing_info_update(viewing_task_t *ic)
   }
 
   snprintf(values[VIEWING_INFO_FORMAT], VIEWING_INFO_VALUE, "%s", format);
-  snprintf(values[VIEWING_INFO_DIMENSIONS], VIEWING_INFO_VALUE,
-           "%d x %d pixels", ic->bitmap.size.w, ic->bitmap.size.h);
+  if (ic->anim.nframes > 0)
+    snprintf(values[VIEWING_INFO_DIMENSIONS], VIEWING_INFO_VALUE,
+             "%d x %d pixels, %d frames", ic->bitmap.size.w,
+             ic->bitmap.size.h, ic->anim.nframes);
+  else
+    snprintf(values[VIEWING_INFO_DIMENSIONS], VIEWING_INFO_VALUE,
+             "%d x %d pixels", ic->bitmap.size.w, ic->bitmap.size.h);
   snprintf(values[VIEWING_INFO_TRANSPARENCY], VIEWING_INFO_VALUE, "%s",
            ic->alpha ? "Yes" : "No");
   if (size < 0)
@@ -413,17 +424,40 @@ static result_t viewing_info_update(viewing_task_t *ic)
   return wuss_info_set_rows(ic->info, rows, VIEWING_INFO__LIMIT);
 }
 
+/* Free the image shown */
+static void viewing_release(viewing_task_t *ic)
+{
+  if (ic->anim.nframes > 0)
+    bitmap_anim_destroy(NULL, &ic->anim);
+  else
+    free(ic->bitmap.base);
+  ic->bitmap.base = NULL;
+}
+
 /* Show next, an rgba8888 bitmap whose pixels it takes, named path, resizing
- * the window to fit */
-static result_t viewing_take(viewing_task_t *ic,
-                             const bitmap_t *next,
-                             const char     *path)
+ * the window to fit. If anim is not NULL, it is taken instead and next is
+ * ignored. */
+static result_t viewing_take(viewing_task_t      *ic,
+                             const bitmap_t      *next,
+                             const bitmap_anim_t *anim,
+                             const char          *path)
 {
   result_t rc;
 
-  free(ic->bitmap.base);
-  ic->bitmap = *next;
-  ic->alpha  = bitmap_has_transparency(&ic->bitmap);
+  viewing_release(ic);
+  if (anim != NULL)
+  {
+    ic->anim   = *anim;
+    ic->bitmap = ic->anim.canvas;
+    ic->alpha  = 1; /* the canvas starts transparent */
+    bitmap_anim_play(&ic->anim, 0, ic->anim.nframes - 1, 1,
+                     wuss_get_time(ic->base.wuss));
+  }
+  else
+  {
+    ic->bitmap = *next;
+    ic->alpha  = bitmap_has_transparency(&ic->bitmap);
+  }
 
   rc = viewing_fit(ic);
   if (rc != result_OK)
@@ -438,8 +472,17 @@ static result_t viewing_take(viewing_task_t *ic,
  * On failure the current image stays and the error is returned. */
 static result_t viewing_show(viewing_task_t *ic, const char *path)
 {
-  result_t rc;
-  bitmap_t next;
+  result_t      rc;
+  bitmap_anim_t anim;
+  bitmap_t      next;
+
+  /* a GIF of more than one frame plays; anything else is a still */
+  if (bitmap_anim_load_gif(NULL, &anim, path) == result_OK)
+  {
+    if (anim.nframes > 1)
+      return viewing_take(ic, NULL, &anim, path);
+    bitmap_anim_destroy(NULL, &anim);
+  }
 
   rc = bitmap_load_deep(NULL, &next, path, pixelfmt_rgba8888);
   if (rc != result_OK)
@@ -448,7 +491,7 @@ static result_t viewing_show(viewing_task_t *ic, const char *path)
     return rc;
   }
 
-  return viewing_take(ic, &next, path);
+  return viewing_take(ic, &next, NULL, path);
 }
 
 /* taskapp_data_load_bitmap_fn_t: show a RAM transfer, titled leafname */
@@ -456,7 +499,7 @@ static result_t viewing_show_bitmap(void       *instance,
                                     bitmap_t   *bm,
                                     const char *leafname)
 {
-  (void) viewing_take(instance, bm, leafname);
+  (void) viewing_take(instance, bm, NULL, leafname);
   free(bm); /* its pixels are taken */
   return result_OK;
 }
@@ -815,6 +858,14 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   return wuss_window_place(ic->base.window, &task_place);
 }
 
+/* Step an animation on once its frame's delay is up */
+static void viewing_idle(viewing_task_t *ic)
+{
+  if (ic->anim.nframes > 0 && ic->base.window != NULL &&
+      bitmap_anim_tick(&ic->anim, wuss_get_time(ic->base.wuss)))
+    wuss_window_invalidate_visible(ic->base.window);
+}
+
 static result_t viewing_handle(wuss_window_t      *window,
                                const wuss_event_t *event,
                                void               *task_data)
@@ -901,7 +952,11 @@ static result_t viewing_handle(wuss_window_t      *window,
     wuss_menu_destroy(ic->menu);
     wuss_scaleview_destroy(ic->scaleview);
     wuss_info_destroy(ic->info);
-    free(ic->bitmap.base);
+    viewing_release(ic);
+    return result_OK;
+
+  case wuss_EVENT_IDLE:
+    viewing_idle(ic);
     return result_OK;
 
   case wuss_EVENT_KEY:
