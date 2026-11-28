@@ -426,7 +426,7 @@ DialogueOK: ;
 
     dir = pathf("%s/resources/bmfonts", resources);
 
-    fmm = wuss_fontmenu_menu(dir, "Font", NULL, wuss_FONTMENU_NONE);
+    fmm = wuss_fontmenu_menu(NULL, dir, "Font", wuss_FONTMENU_NONE);
     if (fmm == NULL)                                     goto FontMenuFail;
     if (fmm->title == NULL || strcmp(fmm->title, "Font") != 0)
       goto FontMenuFail;
@@ -460,7 +460,7 @@ DialogueOK: ;
     ev.data.menu_select.index = fmm->nitems;
     if (wuss_fontmenu_selected(&ev) != NULL)             goto FontMenuFail;
 
-    if (wuss_fontmenu_menu(NULL, "Font", NULL, wuss_FONTMENU_NONE) != NULL)
+    if (wuss_fontmenu_menu(NULL, NULL, "Font", wuss_FONTMENU_NONE) != NULL)
       goto FontMenuFail;
 
     /* a SYSTEM-class wuss font is dropped from the menu; NONE-class and
@@ -496,7 +496,7 @@ DialogueOK: ;
        * the now-stale pointer */
       dir = pathf("%s/resources/bmfonts", resources);
 
-      fmm = wuss_fontmenu_menu(dir, "Font", syswuss, wuss_FONTMENU_NONE);
+      fmm = wuss_fontmenu_menu(syswuss, dir, "Font", wuss_FONTMENU_NONE);
       wuss_destroy(syswuss);
       bmfont_destroy(sysfont);
       if (fmm == NULL)                                    goto FontMenuFail;
@@ -515,7 +515,7 @@ DialogueOK: ;
       int found;
 
       dir = pathf("%s/resources/bmfonts", resources);
-      fmm = wuss_fontmenu_menu(dir, "Font", NULL, wuss_FONTMENU_FAMILIES);
+      fmm = wuss_fontmenu_menu(NULL, dir, "Font", wuss_FONTMENU_FAMILIES);
       if (fmm == NULL)                                    goto FontMenuFail;
 
       found = 0;
@@ -540,14 +540,14 @@ DialogueOK: ;
       /* changing flags alone rebuilds back to faces (the build's own pathf
        * calls clobbered dir, so re-derive it) */
       dir = pathf("%s/resources/bmfonts", resources);
-      fmm = wuss_fontmenu_menu(dir, "Font", NULL, wuss_FONTMENU_NONE);
+      fmm = wuss_fontmenu_menu(NULL, dir, "Font", wuss_FONTMENU_NONE);
       if (fmm == NULL || strchr(fmm->items[0].text, ' ') == NULL)
         goto FontMenuFail;
     }
 
     /* missing directory is surfaced by leaving the singleton unbuilt, not
      * swallowed */
-    if (wuss_fontmenu_menu("no/such/dir/here", NULL, NULL,
+    if (wuss_fontmenu_menu(NULL, "no/such/dir/here", NULL,
                            wuss_FONTMENU_NONE) != NULL)
       goto FontMenuFail;
 

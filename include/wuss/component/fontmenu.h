@@ -60,8 +60,6 @@ wuss_fontmenu_flags_t;
  * OPEN handler instead, the way the colourmenu singleton's fg/bg split does
  * (see apps/wuss/tasks/reading/reading.c).
  *
- * \param[in] dir   Directory to scan for fonts.
- * \param[in] title Menu caption, borrowed and copied; NULL for "Font".
  * \param[in] wuss  Window manager to consult for fonts to leave out, or NULL
  *                  to include every font found. Any wuss_create font slot
  *                  (see \ref wuss_font_desc_t) whose class is \ref
@@ -69,14 +67,16 @@ wuss_fontmenu_flags_t;
  *                  label or its family name is skipped -- e.g. the symbol
  *                  font wuss itself draws menu ticks and submenu arrows
  *                  from, which is not meant to be picked as a text font.
+ * \param[in] dir   Directory to scan for fonts.
+ * \param[in] title Menu caption, borrowed and copied; NULL for "Font".
  * \param[in] flags A set of wuss_FONTMENU_* values.
  * \return The menu, borrowed and valid until the next call that rebuilds it,
  *         or NULL if \p dir is NULL or the build failed (OOM or \p dir could
  *         not be opened).
  */
-const wuss_menu_t *wuss_fontmenu_menu(const char           *dir,
+const wuss_menu_t *wuss_fontmenu_menu(const wuss_t         *wuss,
+                                      const char           *dir,
                                       const char           *title,
-                                      const wuss_t         *wuss,
                                       wuss_fontmenu_flags_t flags);
 
 /**

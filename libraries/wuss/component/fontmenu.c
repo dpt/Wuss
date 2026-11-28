@@ -298,9 +298,9 @@ static result_t fontmenu_build(const char           *dir,
 
 /* ----------------------------------------------------------------------- */
 
-const wuss_menu_t *wuss_fontmenu_menu(const char           *dir,
+const wuss_menu_t *wuss_fontmenu_menu(const wuss_t         *wuss,
+                                      const char           *dir,
                                       const char           *title,
-                                      const wuss_t         *wuss,
                                       wuss_fontmenu_flags_t flags)
 {
   if (dir == NULL)

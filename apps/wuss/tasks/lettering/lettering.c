@@ -1793,9 +1793,10 @@ static void lettering_menu_update(lettering_t *lt)
  * fetched each time as the fontmenu may have been rebuilt elsewhere */
 static const wuss_menu_t *lettering_fontmenu(wuss_t *wuss)
 {
-  return wuss_fontmenu_menu(pathf("%s/resources/bmfonts",
+  return wuss_fontmenu_menu(wuss,
+                            pathf("%s/resources/bmfonts",
                                   wuss_get_resources(wuss)),
-                            "Face", wuss, wuss_FONTMENU_NONE);
+                            "Face", wuss_FONTMENU_NONE);
 }
 
 /* taskapp_desc_t::open_select: open the face picked from the fontmenu */

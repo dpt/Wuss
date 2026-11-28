@@ -70,6 +70,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_drag_start`, `wuss_drag_start_bitmap`, `wuss_drag_start_object` and `wuss_drag_start_grab` no longer take `wuss`; they use the window's.
 - **Breaking:** `wuss_gridview_item_fn_t` now takes the gridview first, as the other gridview callbacks do.
 - **Breaking:** `wuss_stringset_delete` is now `wuss_stringset_remove`, so that its name says it removes the icons, which `wuss_stringset_destroy` leaves.
+- **Breaking:** `wuss_fontmenu_menu` now takes `wuss` first, as `wuss_colourmenu_menu` does.
 
 ## [0.27.0] - 2026-11-26
 

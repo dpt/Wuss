@@ -1530,8 +1530,9 @@ static const wuss_menu_t *configuring_fontmenu(configuring_task_t *task)
   const char *resources;
 
   resources = wuss_get_resources(task->base.wuss);
-  return wuss_fontmenu_menu(pathf("%s/resources/bmfonts", resources), "Font",
-                            task->base.wuss, wuss_FONTMENU_NONE);
+  return wuss_fontmenu_menu(task->base.wuss,
+                            pathf("%s/resources/bmfonts", resources), "Font",
+                            wuss_FONTMENU_NONE);
 }
 
 /* Open the font menu at the pointer with the system font's row ticked. */
