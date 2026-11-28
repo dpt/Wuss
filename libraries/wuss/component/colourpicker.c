@@ -647,7 +647,7 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(wuss, picker->window, NULL, picker,
+  rc = wuss_dialogue_create_on_window(picker->window, NULL, picker,
                                       &picker->dialogue);
   if (rc != result_OK)
     return rc;

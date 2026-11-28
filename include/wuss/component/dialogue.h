@@ -131,7 +131,6 @@ result_t wuss_dialogue_create(wuss_task_t                *task,
  * duplicating its layout logic; see wuss/component/proginfo.h for the
  * motivating case of one dialogue shared and refilled by several callers.
  *
- * \param[in]  wuss    The window's owning wuss instance.
  * \param[in]  window  Existing window; borrowed, not closed by
  *                     wuss_dialogue_destroy.
  * \param[in]  fillout Called by wuss_dialogue_handle_pre_show on every
@@ -141,10 +140,9 @@ result_t wuss_dialogue_create(wuss_task_t                *task,
  * \param[out] out     Filled with the new handle on success, untouched on
  *                     failure.
  * \return \ref result_OK on success, \ref result_OOM, \ref result_NULL_ARG
- *         if \p out, \p wuss or \p window is NULL.
+ *         if \p out or \p window is NULL.
  */
-result_t wuss_dialogue_create_on_window(wuss_t                     *wuss,
-                                        wuss_window_t              *window,
+result_t wuss_dialogue_create_on_window(wuss_window_t              *window,
                                         wuss_dialogue_fillout_fn_t *fillout,
                                         void                       *opaque,
                                         wuss_dialogue_t           **out);

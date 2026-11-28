@@ -576,7 +576,7 @@ static result_t cr_build(wuss_colourramp_t *ramp, const char *title)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(ramp->wuss, ramp->window, NULL, ramp,
+  rc = wuss_dialogue_create_on_window(ramp->window, NULL, ramp,
                                       &ramp->dialogue);
   if (rc != result_OK)
     return rc;

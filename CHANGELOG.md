@@ -61,6 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `wuss_task_is_hidden` takes a `const` task.
 - `wuss_window_is_front` takes a `const` window.
 - `wuss_task_has_windows` takes a `const` task.
+- **Breaking:** `wuss_dialogue_create_on_window` no longer takes `wuss`; it uses the window's.
 
 ## [0.27.0] - 2026-11-26
 

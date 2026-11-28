@@ -114,7 +114,7 @@ static result_t proginfo_build(wuss_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(task->wuss, wuss_info_window(g.info),
+  rc = wuss_dialogue_create_on_window(wuss_info_window(g.info),
                                       proginfo_fillout, NULL, &g.dialogue);
   if (rc != result_OK)
   {

@@ -391,10 +391,10 @@ result_t wuss_component_test(const char *resources)
     if ((dwin->flags & wuss_WINDOW_FOCUSABLE) == 0)      goto DialogueFail;
 
     /* a dialogue on a borrowed window leaves it alone when destroyed */
-    if (wuss_dialogue_create_on_window(wuss, NULL, NULL, NULL, &borrow) !=
+    if (wuss_dialogue_create_on_window(NULL, NULL, NULL, &borrow) !=
         result_NULL_ARG)
       goto DialogueFail;
-    rc = wuss_dialogue_create_on_window(wuss, dwin, NULL, NULL, &borrow);
+    rc = wuss_dialogue_create_on_window(dwin, NULL, NULL, &borrow);
     if (rc != result_OK)                                 goto DialogueFail;
     if (wuss_dialogue_window(borrow) != dwin ||
         wuss_dialogue_handle_pre_show(borrow) != result_OK)

@@ -502,8 +502,7 @@ result_t letteringnew_create(letteringnew_t          **slot,
                             size, size, &ln->window);
   }
   if (rc == result_OK)
-    rc = wuss_dialogue_create_on_window(wuss, ln->window, NULL, ln,
-                                        &ln->dialogue);
+    rc = wuss_dialogue_create_on_window(ln->window, NULL, ln, &ln->dialogue);
   if (rc == result_OK)
     rc = letteringnew_build_icons(ln, boxes);
   if (rc != result_OK)

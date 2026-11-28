@@ -101,18 +101,17 @@ result_t wuss_dialogue_create(wuss_task_t                *task,
   return result_OK;
 }
 
-result_t wuss_dialogue_create_on_window(wuss_t                     *wuss,
-                                        wuss_window_t              *window,
+result_t wuss_dialogue_create_on_window(wuss_window_t              *window,
                                         wuss_dialogue_fillout_fn_t *fillout,
                                         void                       *opaque,
                                         wuss_dialogue_t           **out)
 {
   wuss_dialogue_t *dialogue;
 
-  if (out == NULL || wuss == NULL || window == NULL)
+  if (out == NULL || window == NULL)
     return result_NULL_ARG;
 
-  dialogue = dialogue_alloc(wuss->alloc, fillout, opaque);
+  dialogue = dialogue_alloc(window->wuss->alloc, fillout, opaque);
   if (dialogue == NULL)
     return result_OOM;
   dialogue->owns_window = 0;
