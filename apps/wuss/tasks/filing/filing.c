@@ -2320,7 +2320,7 @@ result_t filing_handle(wuss_window_t      *window,
   }
 
   case wuss_EVENT_QUIT:
-    wuss_proginfo_release(task->delegate);
+    wuss_proginfo_destroy(task->delegate);
     filing_destroy(task);
     return result_OK;
 

@@ -90,14 +90,14 @@ wuss_window_t *wuss_proginfo_window(wuss_task_t                *task,
                                     const wuss_proginfo_desc_t *desc);
 
 /**
- * Drop the singleton dialogue if \p task is its home task, so it is not left
- * pointing at a task that is going away. Call from the home task's
- * wuss_EVENT_QUIT handler, while its windows are still alive. No-op for any
- * other task.
+ * Destroy the singleton dialogue if \p task is its home task, so it is not
+ * left pointing at a task that is going away. The next wuss_proginfo_window
+ * builds it again. Call from the home task's wuss_EVENT_QUIT handler, while
+ * its windows are still alive. No-op for any other task.
  *
  * \param[in] task Task shutting down.
  */
-void wuss_proginfo_release(wuss_task_t *task);
+void wuss_proginfo_destroy(wuss_task_t *task);
 
 /**
  * Handle a wuss_EVENT_PRE_SHOW for wuss_proginfo_window() from the current

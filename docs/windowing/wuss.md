@@ -417,13 +417,13 @@ wuss_proginfo_desc_t;
 
 wuss_window_t *wuss_proginfo_window(wuss_task_t                *task,
                                     const wuss_proginfo_desc_t *desc);
-void           wuss_proginfo_release(wuss_task_t *task);
+void           wuss_proginfo_destroy(wuss_task_t *task);
 result_t       wuss_proginfo_handle_pre_show(void);
 ```
 
 `wuss_proginfo_window` returns the dialogue's window and records `desc` for the next reveal. If `task` is not the task that the dialogue was last built on, the call builds the dialogue again on `task`. There is one label row per non-NULL field: the name right-justified in a left column, and the value left-justified beside it. The call borrows each `desc` field and copies it when the dialogue is shown.
 
-The window has `wuss_WINDOW_NO_CLOSE` and `wuss_WINDOW_NO_REDRAW`. It is labels on a flat backdrop, so it needs no redraw handler. `task` must **not** be an autoclose task, because the hidden window would stop its window list from ever becoming empty. Call `wuss_proginfo_release` from the task's `wuss_EVENT_QUIT` handler. Forward each `wuss_EVENT_PRE_SHOW` for the window to `wuss_proginfo_handle_pre_show`, which applies the recorded `desc`.
+The window has `wuss_WINDOW_NO_CLOSE` and `wuss_WINDOW_NO_REDRAW`. It is labels on a flat backdrop, so it needs no redraw handler. `task` must **not** be an autoclose task, because the hidden window would stop its window list from ever becoming empty. Call `wuss_proginfo_destroy` from the task's `wuss_EVENT_QUIT` handler. Forward each `wuss_EVENT_PRE_SHOW` for the window to `wuss_proginfo_handle_pre_show`, which applies the recorded `desc`.
 
 Point a menu item's `window` field at `wuss_proginfo_window(task, desc)`. Wuss then shows the dialogue where a submenu would open.
 

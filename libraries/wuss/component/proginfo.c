@@ -143,7 +143,7 @@ wuss_window_t *wuss_proginfo_window(wuss_task_t                *task,
   return wuss_dialogue_window(g.dialogue);
 }
 
-void wuss_proginfo_release(wuss_task_t *task)
+void wuss_proginfo_destroy(wuss_task_t *task)
 {
   if (task != NULL && task == g.task)
     proginfo_free();

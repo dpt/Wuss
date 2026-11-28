@@ -890,7 +890,7 @@ static result_t app_handle(wuss_window_t      *window,
 
   case wuss_EVENT_QUIT:
     wuss_dcs_destroy(app->dcs);
-    wuss_proginfo_release(app->task);
+    wuss_proginfo_destroy(app->task);
     for (link = &g.apps; *link != app; link = &(*link)->next)
       ;
     *link = app->next;

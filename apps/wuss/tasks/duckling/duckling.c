@@ -1071,7 +1071,7 @@ static result_t duckling_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_QUIT:
-    wuss_proginfo_release(desk->delegate);
+    wuss_proginfo_destroy(desk->delegate);
     free(desk->bubble.base);
     free(desk);
     return result_OK;
