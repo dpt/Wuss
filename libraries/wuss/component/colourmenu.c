@@ -255,6 +255,23 @@ const wuss_menu_t *wuss_colourmenu_prepare_rgb(const wuss_t *wuss,
   return menu;
 }
 
+result_t wuss_colourmenu_open(const wuss_t       *wuss,
+                              const wuss_event_t *ev,
+                              const char         *title,
+                              int                 with_none,
+                              wuss_colour_t       ticked)
+{
+  const wuss_menu_t *menu;
+
+  menu = wuss_colourmenu_prepare(wuss, title, with_none, ticked);
+  if (menu == NULL)
+    return result_OOM;
+
+  return wuss_menu_open_submenu_now(ev->data.pre_submenu_open.handle,
+                                    ev->data.pre_submenu_open.index,
+                                    menu);
+}
+
 result_t wuss_colourmenu_open_rgb(const wuss_t       *wuss,
                                   const wuss_event_t *ev,
                                   const char         *title,

@@ -73,6 +73,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `wuss_fontmenu_menu` now takes `wuss` first, as `wuss_colourmenu_menu` does.
 - **Breaking:** `wuss_set_font` is now `wuss_set_font_n`, matching the slot-indexed getters `wuss_get_font_n`, `wuss_get_font_class_n` and `wuss_get_font_name_n`.
 
+### Added
+
+- `wuss_colourmenu_open` opens the palette colour menu as a submenu, as `wuss_colourmenu_open_rgb` does for RGB colours.
+
 ## [0.27.0] - 2026-11-26
 
 ### Added

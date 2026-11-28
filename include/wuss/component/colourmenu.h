@@ -155,8 +155,26 @@ const wuss_menu_t *wuss_colourmenu_prepare_rgb(const wuss_t *wuss,
 
 /**
  * Answer a wuss_EVENT_PRE_SUBMENU_OPEN by opening the singleton as that
- * row's submenu, set up by wuss_colourmenu_prepare_rgb: None row hidden,
- * retitled to \p title and the row matching \p ticked ticked.
+ * row's submenu, set up by wuss_colourmenu_prepare.
+ *
+ * \param[in] wuss      Owner, as for wuss_colourmenu_menu.
+ * \param[in] ev        The PRE_SUBMENU_OPEN event being answered.
+ * \param[in] title     Caption, as for wuss_colourmenu_set_title.
+ * \param[in] with_none As for wuss_colourmenu_set_none.
+ * \param[in] ticked    As for wuss_colourmenu_set_ticked.
+ * \return As wuss_menu_open_submenu_now, or \ref result_OOM if the menu
+ *         could not be built.
+ */
+result_t wuss_colourmenu_open(const wuss_t       *wuss,
+                              const wuss_event_t *ev,
+                              const char         *title,
+                              int                 with_none,
+                              wuss_colour_t       ticked);
+
+/**
+ * As wuss_colourmenu_open, for an RGB colour pick, set up by
+ * wuss_colourmenu_prepare_rgb: None row hidden, retitled to \p title and the
+ * row matching \p ticked ticked.
  *
  * \param[in] wuss             Owner, as for wuss_colourmenu_menu.
  * \param[in] ev               The PRE_SUBMENU_OPEN event being answered.
