@@ -61,7 +61,9 @@ void wuss__regrow_all(wuss_t             *wuss,
 }
 #endif
 
-result_t wuss_set_font(wuss_t *wuss, int index, const wuss_font_desc_t *desc)
+result_t wuss_set_font_n(wuss_t                 *wuss,
+                         int                     index,
+                         const wuss_font_desc_t *desc)
 {
 #ifdef WUSS_FURNITURE
   int old_height;

@@ -14,7 +14,7 @@
 /* The set of fonts a wuss_t was created with: slot 0 is the system font used
  * for window titlebars and offered to tasks via wuss_get_font; further slots
  * hold optional bold/symbol faces. Populated by wuss__fontset_init from
- * wuss_create's argument; a slot may later be replaced by wuss_set_font.
+ * wuss_create's argument; a slot may later be replaced by wuss_set_font_n.
  * Fonts are borrowed, not owned. */
 struct wuss_fontset
 {

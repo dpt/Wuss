@@ -50,7 +50,7 @@ enum
  * applied settings, and a "Pointer" frame with a string set
  * of pointer sizes (g_tasks.pointer_size), applied at once. "Fonts" shows the system font with a
  * "Choose" action opening the font menu (a pick is applied via
- * wuss_set_font). "Backdrop" has a foreground and a background colour swatch
+ * wuss_set_font_n). "Backdrop" has a foreground and a background colour swatch
  * row, a fill-pattern grid, a result swatch mixing the three, and a "Set
  * backdrop" action applying the result via wuss_set_backdrop. "Theme" shows
  * the current theme with a "Choose" action opening a menu of themes; a pick

@@ -986,9 +986,9 @@ wuss_font_class_t wuss_get_font_class_n(const wuss_t *wuss, int index);
  *
  * \param[in] wuss  Window manager.
  * \param[in] index Font slot, 0..\ref wuss_MAX_FONTS - 1.
- * \return The slot's name (borrowed, valid until wuss_set_font replaces the
- *         slot or wuss_destroy), or NULL if the slot is out of range, was
- *         not filled, or was given no name.
+ * \return The slot's name (borrowed, valid until wuss_set_font_n replaces
+ *         the slot or wuss_destroy), or NULL if the slot is out of range,
+ *         was not filled, or was given no name.
  */
 const char *wuss_get_font_name_n(const wuss_t *wuss, int index);
 
@@ -1024,9 +1024,9 @@ bmfontcache_t *wuss_get_font_cache(const wuss_t *wuss);
  *         of range or desc->font is NULL, else the first non-OK result
  *         returned by a task's handle callback.
  */
-result_t wuss_set_font(wuss_t                 *wuss,
-                       int                     index,
-                       const wuss_font_desc_t *desc);
+result_t wuss_set_font_n(wuss_t                 *wuss,
+                         int                     index,
+                         const wuss_font_desc_t *desc);
 
 /**
  * Measure a run of text in one of wuss's configured fonts (see

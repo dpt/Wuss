@@ -646,7 +646,7 @@ static const char *const g_configuring_pointer_sizes[POINTER_NSIZES] =
   "23"
 };
 
-/* The system font faces this task has handed to wuss_set_font, and their
+/* The system font faces this task has handed to wuss_set_font_n, and their
  * names: wuss borrows both, so they live here rather than in any one
  * window's task block. NULL until the first pick (the start-up faces are
  * main's to free). */
@@ -1629,7 +1629,7 @@ static result_t configuring_set_font(configuring_task_t *task,
     desc.name       = g.names[i];
 
     /* the slot is replaced even when a task's relayout handler fails */
-    frc = wuss_set_font(task->base.wuss, i, &desc);
+    frc = wuss_set_font_n(task->base.wuss, i, &desc);
     if (frc != result_OK && rc == result_OK)
       rc = frc;
 

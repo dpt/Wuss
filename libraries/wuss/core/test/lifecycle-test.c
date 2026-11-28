@@ -608,7 +608,7 @@ BackdropFail:
 BackdropOK: ;
   }
 
-  printf("test: wuss_set_font re-derives the titlebar height and keeps each "
+  printf("test: wuss_set_font_n re-derives the titlebar height and keeps each "
          "window's content size\n");
 
   {
@@ -660,7 +660,7 @@ BackdropOK: ;
     wuss_window_get_content_bounds(sfwin, &before);
 
     sfdesc.font = tall;
-    rc = wuss_set_font(sfw, 0, &sfdesc);
+    rc = wuss_set_font_n(sfw, 0, &sfdesc);
     wuss_window_get_content_bounds(sfwin, &after);
 
     if (rc != result_OK || wuss_get_font(sfw) != tall ||
@@ -676,7 +676,7 @@ BackdropOK: ;
       goto Failure;
     }
 
-    if (wuss_set_font(sfw, wuss_MAX_FONTS, &sfdesc) != result_BAD_ARG)
+    if (wuss_set_font_n(sfw, wuss_MAX_FONTS, &sfdesc) != result_BAD_ARG)
     {
       wuss_destroy(sfw);
       goto Failure;

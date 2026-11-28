@@ -798,7 +798,7 @@ result_t wuss_icon_test(const char *resources)
     fdesc.font       = stdfont;
     fdesc.font_class = wuss_FONT_CLASS_NONE;
     fdesc.name       = NULL;
-    rc = wuss_set_font(wuss, 0, &fdesc);
+    rc = wuss_set_font_n(wuss, 0, &fdesc);
     if (rc != result_OK)
       goto Failure;
     bmfont_get_info(stdfont, NULL, &h, NULL, NULL);
