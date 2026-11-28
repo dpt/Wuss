@@ -202,7 +202,7 @@ static int display_resolution_index(const wuss_t *wuss)
   size2d_t size;
   int      i;
 
-  size = wuss_get_screen_size(wuss);
+  wuss_get_screen_size(wuss, &size);
   for (i = 0; i < (int) NELEMS(g_display_resolutions); i++)
     if (g_display_resolutions[i].w == size.w &&
         g_display_resolutions[i].h == size.h)
@@ -255,9 +255,11 @@ static result_t display_change(display_task_t *dc)
 
   res   = wuss_stringset_get_index(dc->resolution);
   depth = wuss_stringset_get_index(dc->colours);
-  size  = (res < (int) NELEMS(g_display_resolutions))
-        ? g_display_resolutions[res] : wuss_get_screen_size(dc->base.wuss);
-  rc    = app_set_mode(size, g_display_depths[depth]);
+  if (res < (int) NELEMS(g_display_resolutions))
+    size = g_display_resolutions[res];
+  else
+    wuss_get_screen_size(dc->base.wuss, &size);
+  rc = app_set_mode(size, g_display_depths[depth]);
   if (rc != result_OK)
     display_sync(dc);
 
@@ -369,9 +371,9 @@ static result_t display_relayout(display_task_t *dc)
   wuss_icon_set_bbox(window, dc->pointer, &boxes[DISPLAY_ST_POINTER]);
   wuss_icon_set_bbox(window, dc->cancel, &boxes[DISPLAY_ST_CANCEL]);
   wuss_icon_set_bbox(window, dc->change, &boxes[DISPLAY_ST_CHANGE]);
-  wuss_stringset_set_bbox(dc->colours, boxes[DISPLAY_ST_COLOURS]);
-  wuss_stringset_set_bbox(dc->resolution, boxes[DISPLAY_ST_RESOLUTION]);
-  wuss_stringset_set_bbox(dc->zoom, boxes[DISPLAY_ST_ZOOM]);
+  wuss_stringset_set_bbox(dc->colours, &boxes[DISPLAY_ST_COLOURS]);
+  wuss_stringset_set_bbox(dc->resolution, &boxes[DISPLAY_ST_RESOLUTION]);
+  wuss_stringset_set_bbox(dc->zoom, &boxes[DISPLAY_ST_ZOOM]);
 
   return result_OK;
 }

@@ -343,6 +343,7 @@ set(WUSS_COMPONENT_SOURCES
     libraries/wuss/component/error.c
     libraries/wuss/component/colourpicker.c
     libraries/wuss/component/colourramp.c
+    libraries/wuss/component.h
     libraries/wuss/gadget/colourset.c) # a gadget, but built on colourmenu
 
 set(WUSS_SOURCES ${WUSS_CORE_SOURCES})

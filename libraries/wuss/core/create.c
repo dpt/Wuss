@@ -52,6 +52,10 @@ result_t wuss_create(screen_t               *scr,
   w->toolsprites            = NULL; /* read by wuss__apply_config */
   w->titlebar_height_config = 0;    /* likewise */
 #endif
+#ifdef WUSS_COMPONENTS
+  w->colourmenu = NULL; /* built lazily; see component.h */
+  w->fontmenu   = NULL;
+#endif
 
   wuss__fontset_init(&w->fonts, fonts, nfonts);
 

@@ -242,6 +242,7 @@ static int error_wrap(const wuss_t *wuss,
                       int          *width)
 {
   bmfont_t      *font;
+  size2d_t       scr;
   int            wrap;
   int            len;
   int            at;
@@ -249,7 +250,8 @@ static int error_wrap(const wuss_t *wuss,
   bmfont_width_t w;
 
   font   = wuss_get_font(wuss);
-  wrap   = wuss_get_screen_size(wuss).w / ERROR_WRAP_DIVISOR;
+  wuss_get_screen_size(wuss, &scr);
+  wrap   = scr.w / ERROR_WRAP_DIVISOR;
   len    = (int) strlen(message);
   at     = 0;
   *width = 0;
@@ -485,7 +487,7 @@ static result_t error_show_head(void)
 
   if (!g.shown)
   {
-    scr = wuss_get_screen_size(g.wuss);
+    wuss_get_screen_size(g.wuss, &scr);
     wuss_window_move(win, POINT((scr.w - size.w) / 2, (scr.h - size.h) / 2));
 
     rc = wuss_window_set_hidden(win, 0);
@@ -724,7 +726,7 @@ static void reserve_show(const char *title, const char *message)
 
   if (!reserve.shown)
   {
-    scr = wuss_get_screen_size(reserve.wuss);
+    wuss_get_screen_size(reserve.wuss, &scr);
     wuss_window_move(win, POINT((scr.w - reserve.size.w) / 2,
                                 (scr.h - reserve.size.h) / 2));
     if (wuss_window_set_hidden(win, 0) == result_OK)

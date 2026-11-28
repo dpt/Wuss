@@ -130,7 +130,8 @@ void wuss_colourset_destroy(wuss_colourset_t *doomed);
  * \return \ref result_OK on success, or \ref result_OOM if the field's image
  *         could not be resized (the gadget is then left where it was).
  */
-result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset, box_t bbox);
+result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset,
+                                 const box_t      *bbox);
 
 /**
  * Offer an event from the task's own handler: a wuss_EVENT_ICON on the

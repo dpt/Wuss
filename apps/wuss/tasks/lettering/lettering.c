@@ -924,7 +924,7 @@ static void lettering_draw_grid(const lettering_t  *lt,
   full   = lt->count / cols;
   rem    = lt->count % cols;
   rows   = full + (rem > 0);
-  cell   = wuss_gridview_cell_box(lt->gv, 0);
+  wuss_gridview_cell_box(lt->gv, 0, &cell);
   cell_w = cell.x1 - cell.x0;
   cell_h = cell.y1 - cell.y0;
   x      = cell.x0 + event->data.redraw.bounds->x0 - event->data.redraw.scroll.x;
@@ -1031,7 +1031,7 @@ static void lettering_invalidate_cell(lettering_t *lt, int gid)
 {
   box_t box;
 
-  box = wuss_gridview_cell_box(lt->gv, gid);
+  wuss_gridview_cell_box(lt->gv, gid, &box);
   wuss_window_invalidate(lt->base.window, &box);
 }
 
@@ -1610,6 +1610,7 @@ static result_t lettering_preview_open(lettering_t *lt)
 {
   result_t         rc;
   wuss_place_t     place;
+  size2d_t         screen;
   wuss_icon_spec_t specs[2];
   wuss_icon_t     *icons[2];
 
@@ -1620,14 +1621,14 @@ static result_t lettering_preview_open(lettering_t *lt)
   }
 
   place = task_place_after(lt->base.window);
+  wuss_get_screen_size(lt->base.wuss, &screen);
   rc = wuss_window_create_at(lt->base.delegate, &place, SIZE2D(480, 240),
                              "Preview",
                              (wuss_WINDOW_DEFAULT &
                               ~(wuss_WINDOW_HSCROLL | wuss_WINDOW_VSCROLL)) |
                              wuss_WINDOW_FOCUSABLE,
                              wuss_BACKDROP_COLOUR(wuss_COLOUR_WINDOW),
-                             wuss_get_screen_size(lt->base.wuss),
-                             SIZE2D(160, 96), &lt->preview);
+                             screen, SIZE2D(160, 96), &lt->preview);
   if (rc != result_OK)
     return rc;
 
@@ -1806,7 +1807,7 @@ static result_t lettering_fontmenu_select(wuss_t             *wuss,
   const char *label;
   char        path[DPTLIB_MAXPATH];
 
-  label = wuss_fontmenu_selected(event);
+  label = wuss_fontmenu_selected(wuss, event);
   if (label == NULL)
     return result_OK;
 

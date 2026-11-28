@@ -807,8 +807,8 @@ result_t wuss_colourpicker_open(wuss_colourpicker_t *picker, colour_t colour)
     wuss_window_get_visible_bounds(win, &outer);
     wuss_window_get_content_bounds(win, &content);
     size = box_size(&outer);
-    scr  = wuss_get_screen_size(picker->wuss);
-    at   = wuss_get_pointer(picker->wuss);
+    wuss_get_screen_size(picker->wuss, &scr);
+    wuss_get_pointer(picker->wuss, &at);
     at.x = CLAMP(at.x - size.w / 2, 0, MAX(scr.w - size.w, 0));
     at.y = CLAMP(at.y - size.h / 2, 0, MAX(scr.h - size.h, 0));
     wuss_window_move(win, POINT(at.x + content.x0 - outer.x0,

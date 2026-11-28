@@ -1096,7 +1096,7 @@ static result_t configuring_section_relayout(configuring_task_t *task,
   for (i = sec->first_icon; i < sec->last_icon; i++)
     wuss_icon_set_bbox(window, g_configuring_icons[i], &specs[i].bbox);
   if (section == CONFIGURING_SECTION_MOUSING)
-    wuss_stringset_set_bbox(task->pointer_size, task->pointer_size_box);
+    wuss_stringset_set_bbox(task->pointer_size, &task->pointer_size_box);
 
   /* the swatches have no icons but may have moved */
   wuss_window_invalidate_extent(window);
@@ -1524,7 +1524,7 @@ static result_t configuring_redraw(configuring_task_t *task,
   return result_OK;
 }
 
-/* the shared fontmenu singleton, retargeted at task->base.wuss's bmfonts dir */
+/* task->base.wuss's shared font menu, retargeted at its bmfonts dir */
 static const wuss_menu_t *configuring_fontmenu(configuring_task_t *task)
 {
   const char *resources;
@@ -1554,7 +1554,7 @@ static result_t configuring_open_fontmenu(configuring_task_t *task)
       if (strcmp(menu->items[i].text, current) == 0)
         ticked = i;
 
-  wuss_fontmenu_set_ticked(ticked);
+  wuss_fontmenu_set_ticked(task->base.wuss, ticked);
   return wuss_menu_open_at_pointer(task->base.delegate, menu,
                                    &task->base.menu_handle);
 }
@@ -1985,7 +1985,7 @@ static result_t configuring_handle(wuss_window_t      *window,
         return rc;
       }
 
-      name = wuss_fontmenu_selected(event);
+      name = wuss_fontmenu_selected(cc->base.wuss, event);
       if (name == NULL)
         return result_OK;
 

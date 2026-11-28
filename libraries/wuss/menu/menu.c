@@ -487,7 +487,7 @@ result_t wuss_menu_open_at_pointer(wuss_task_t        *task,
                                    const wuss_menu_t  *menu,
                                    wuss_menu_handle_t *out)
 {
-  return wuss_menu_open(task, menu, wuss_get_pointer(task->wuss), out);
+  return wuss_menu_open(task, menu, task->wuss->pointer, out);
 }
 
 struct wuss__menu *wuss__menu_live_root(wuss_menu_handle_t handle)

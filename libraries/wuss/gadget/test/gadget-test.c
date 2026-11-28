@@ -329,7 +329,7 @@ result_t wuss_gadget_test(const char *resources)
 
     /* moving it carries the title, field and arrow along, keeping the
      * entry; the arrow stays vertically centred in a taller box */
-    wuss_stringset_set_bbox(ss, (box_t) BOX_POS_SIZE(8, 50, 130, 30));
+    wuss_stringset_set_bbox(ss, &(box_t) BOX_POS_SIZE(8, 50, 130, 30));
     if (sswin->icons[0]->spec.bbox.x0 != 8 + 40 + wuss_STD_GAP ||
         sswin->icons[0]->spec.bbox.y0 != 50 ||
         sswin->icons[0]->spec.bbox.y1 != 80)
@@ -417,7 +417,9 @@ StringSetOK: ;
     wuss_event_t     ev;
     box_t            gvcontent;
     int              cell_h;
+    size2d_t         gvcell;
     int              cell_w;
+    box_t            gvbox;
     int              activated;
     result_t         gvrc;
 
@@ -473,7 +475,8 @@ StringSetOK: ;
 
     /* one column fits, and natural sizing and cell boxes follow the
      * layout */
-    cell_w = wuss_gridview_get_cell_size(gv).w;
+    wuss_gridview_get_cell_size(gv, &gvcell);
+    cell_w = gvcell.w;
     if (wuss_gridview_get_columns(gv) != 1) goto GridViewFail;
 
     /* the minimum is one cell (already label_chars wide here, from the long
@@ -486,7 +489,8 @@ StringSetOK: ;
     if (wuss_window_set_min_size(gvwin, SIZE2D(-2, 0)) != result_BAD_ARG) goto GridViewFail;
     if (wuss_gridview_width_for_columns(gv, 3) != 3 * cell_w) goto GridViewFail;
     if (wuss_gridview_natural_size(gv, 3, 1).h != cell_h) goto GridViewFail;
-    if (wuss_gridview_cell_box(gv, 1).y0 != cell_h) goto GridViewFail;
+    wuss_gridview_cell_box(gv, 1, &gvbox);
+    if (gvbox.y0 != cell_h) goto GridViewFail;
 
     /* RELAYOUT and PALETTE re-measure without consuming the event */
     ev.kind = wuss_EVENT_RELAYOUT;
@@ -727,10 +731,12 @@ StringSetOK: ;
      * narrows it, bringing the label back widens it again */
     rc = wuss_gridview_set_count(gv, 2);
     if (rc != result_OK) goto GridViewFail;
-    if (wuss_gridview_get_cell_size(gv).w >= cell_w) goto GridViewFail;
+    wuss_gridview_get_cell_size(gv, &gvcell);
+    if (gvcell.w >= cell_w) goto GridViewFail;
     rc = wuss_gridview_set_count(gv, NELEMS(gridview_test_labels));
     if (rc != result_OK) goto GridViewFail;
-    if (wuss_gridview_get_cell_size(gv).w != cell_w) goto GridViewFail;
+    wuss_gridview_get_cell_size(gv, &gvcell);
+    if (gvcell.w != cell_w) goto GridViewFail;
     if (wuss_gridview_set_count(gv, -1) != result_BAD_ARG) goto GridViewFail;
 
     /* a fixed cell size holds across a change of count; with three short
@@ -750,7 +756,8 @@ StringSetOK: ;
       wuss_gridview_set_cell_size(gv, SIZE2D(30, 10));
       rc = wuss_gridview_set_count(gv, NELEMS(gridview_test_labels));
       if (rc != result_OK) goto GridViewFail;
-      if (wuss_gridview_get_cell_size(gv).w != 30 ||
+      wuss_gridview_get_cell_size(gv, &gvcell);
+      if (gvcell.w != 30 ||
           wuss_gridview_get_columns(gv) != 1) goto GridViewFail;
 
       /* a full redraw paints the selected cell 0 unlike the plain cell 1,
@@ -854,8 +861,8 @@ StringSetOK: ;
       if (rc != result_OK) goto GridViewFail;
       wuss_gridview_fit_window(glyph_gv, 3, 1, NULL);
       wuss_window_get_content_bounds(glyph_win, &glyph_content);
-      if (glyph_content.x1 - glyph_content.x0 <
-          wuss_gridview_get_cell_size(glyph_gv).w ||
+      wuss_gridview_get_cell_size(glyph_gv, &gvcell);
+      if (glyph_content.x1 - glyph_content.x0 < gvcell.w ||
           glyph_content.x1 > 200)
       {
         wuss_gridview_destroy(glyph_gv);
@@ -900,15 +907,17 @@ StringSetOK: ;
 
       /* small icons put the glyph beside the label, so rows are shorter;
        * full info is a single column; both draw */
-      cell_h = wuss_gridview_get_cell_size(glyph_gv).h;
+      wuss_gridview_get_cell_size(glyph_gv, &gvcell);
+      cell_h = gvcell.h;
       wuss_gridview_set_mode(glyph_gv, wuss_GRIDVIEW_SMALL);
+      wuss_gridview_get_cell_size(glyph_gv, &gvcell);
       ev.kind                = wuss_EVENT_REDRAW;
       ev.data.redraw.scr     = &gvscr;
       ev.data.redraw.content = &glyph_content;
       ev.data.redraw.bounds  = &glyph_content;
       ev.data.redraw.scroll  = POINT(0, 0);
       if (wuss_gridview_get_mode(glyph_gv) != wuss_GRIDVIEW_SMALL ||
-          wuss_gridview_get_cell_size(glyph_gv).h >= cell_h ||
+          gvcell.h >= cell_h ||
           !wuss_gridview_handle_event(glyph_gv, &ev, &gvrc))
       {
         wuss_gridview_destroy(glyph_gv);

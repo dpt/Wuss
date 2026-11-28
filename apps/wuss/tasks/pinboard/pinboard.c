@@ -181,7 +181,7 @@ static int pinboard_rows(const pinboard_t *pb)
 {
   size2d_t screen;
 
-  screen = wuss_get_screen_size(pb->wuss);
+  wuss_get_screen_size(pb->wuss, &screen);
 
   return MAX((screen.h - PINBOARD_ICONBAR - PINBOARD_MARGIN) /
              PINBOARD_CELL_H(pb->wuss), 1);
@@ -191,7 +191,7 @@ static int pinboard_columns(const pinboard_t *pb)
 {
   size2d_t screen;
 
-  screen = wuss_get_screen_size(pb->wuss);
+  wuss_get_screen_size(pb->wuss, &screen);
 
   return MAX((screen.w - 2 * PINBOARD_MARGIN) / PINBOARD_CELL_W, 1);
 }
@@ -621,8 +621,8 @@ static void pinboard_redraw(pinboard_t *pb, const wuss_event_t *event)
   int             n;
   const colour_t *palette;
 
-  scr    = event->data.redraw.scr;
-  screen = wuss_get_screen_size(pb->wuss);
+  scr = event->data.redraw.scr;
+  wuss_get_screen_size(pb->wuss, &screen);
 
   if (pb->have_image && pb->image_mode == PINBOARD_IMAGE_CENTRE)
     (void) screen_copy_bitmap_dithered(scr,
@@ -725,7 +725,7 @@ static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
 
   if (event->data.drag_end.drop == pb->window)
   {
-    p = wuss_get_pointer(pb->wuss);
+    wuss_get_pointer(pb->wuss, &p);
     p = POINT(p.x - pb->hotspot.x + PINBOARD_CELL_W / 2,
               p.y - pb->hotspot.y + PINBOARD_CELL_H(pb->wuss) / 2);
     pinboard_invalidate_pin(pb, i);
@@ -911,7 +911,7 @@ static void pinboard_actor_drag_end(pinboard_t         *pb,
 
   if (!event->data.drag_end.cancelled)
   {
-    p                 = wuss_get_pointer(pb->wuss);
+    wuss_get_pointer(pb->wuss, &p);
     pb->actors[i].pos = POINT(p.x - pb->hotspot.x, p.y - pb->hotspot.y);
   }
   pinboard_invalidate_actor(pb, i);
@@ -992,7 +992,7 @@ static result_t pinboard_menu_select(pinboard_t         *pb,
   menu  = event->data.menu_select.menu;
   index = event->data.menu_select.index;
 
-  if (wuss_colourmenu_selected(event, &colour))
+  if (wuss_colourmenu_selected(pb->wuss, event, &colour))
   {
     if (colour != wuss_NO_BACKGROUND)
     {
@@ -1201,6 +1201,7 @@ static result_t pinboard_message(pinboard_t         *pb,
   char                  path[DPTLIB_MAXPATH];
   const char           *dot;
   int                   cell;
+  point_t               p;
   int                   i;
 
   msg = event->data.message;
@@ -1247,7 +1248,8 @@ static result_t pinboard_message(pinboard_t         *pb,
   }
   else
   {
-    cell = pinboard_cell_at(pb, wuss_get_pointer(pb->wuss));
+    wuss_get_pointer(pb->wuss, &p);
+    cell = pinboard_cell_at(pb, p);
   }
 
   if (pinboard_pin(pb, path, cell) != result_OK)

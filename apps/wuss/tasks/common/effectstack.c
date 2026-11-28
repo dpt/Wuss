@@ -396,6 +396,7 @@ static result_t effectstack_pane_create(effectstack_t *stack, int *width)
   box_t            boxes[PANE__LIMIT];
   int              w;
   int              h;
+  size2d_t         screen;
   wuss_icon_spec_t specs[PANE__LIMIT];
   char             buf[WUSS_SLIDER_ROW_BUF];
 
@@ -410,12 +411,13 @@ static result_t effectstack_pane_create(effectstack_t *stack, int *width)
       wuss_STD_INSET;
   effectstack_pane_boxes(wuss, w, stack->apply != NULL, boxes);
 
+  wuss_get_screen_size(wuss, &screen);
   rc = wuss_window_create_placed(stack->base->delegate, SIZE2D(w, h), NULL,
                                  wuss_WINDOW_NO_TITLEBAR |
                                  wuss_WINDOW_NO_OUTLINE  |
                                  wuss_WINDOW_NO_REDRAW,
                                  wuss_BACKDROP_COLOUR(wuss_COLOUR_WINDOW),
-                                 SIZE2D(wuss_get_screen_size(wuss).w, h),
+                                 SIZE2D(screen.w, h),
                                  SIZE2D(0, 0), &stack->pane);
   if (rc != result_OK)
     return rc;
@@ -728,7 +730,7 @@ static result_t effectstack_edit_selected(effectstack_t *stack)
     return result_OK;
 
   wuss = stack->base->wuss;
-  at   = wuss_get_pointer(wuss);
+  wuss_get_pointer(wuss, &at);
 
   if (el->type == EFFECTSTACK_CLEAR)
   {
@@ -770,9 +772,8 @@ static result_t effectstack_pane_icon(effectstack_t      *stack,
 
   icon = event->data.icon.icon;
   if (icon == stack->pane_icons[PANE_ADD])
-    return wuss_menu_open(stack->base->delegate, &stack->add_menu,
-                          wuss_get_pointer(stack->base->wuss),
-                          &stack->base->menu_handle);
+    return wuss_menu_open_at_pointer(stack->base->delegate, &stack->add_menu,
+                                     &stack->base->menu_handle);
   else if (icon == stack->pane_icons[PANE_EDIT])
     return effectstack_edit_selected(stack);
   else if (icon == stack->pane_icons[PANE_DELETE])
@@ -847,7 +848,7 @@ static result_t effectstack_menu_select(effectstack_t      *stack,
 
   *handled = 1;
 
-  if (wuss_colourmenu_selected_rgb(event, &colour))
+  if (wuss_colourmenu_selected_rgb(stack->base->wuss, event, &colour))
   {
     el = effectstack_selected(stack, NULL);
     if (el != NULL && el->type == EFFECTSTACK_CLEAR)

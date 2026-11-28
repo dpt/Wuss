@@ -705,6 +705,7 @@ static result_t painting_tone_edit(painting_task_t *pt)
 {
   result_t         rc;
   wuss_dialogue_t *dlg;
+  point_t          at;
 
   if (pt->tone == NULL)
   {
@@ -730,8 +731,9 @@ static result_t painting_tone_edit(painting_task_t *pt)
   if (rc != result_OK)
     return rc;
 
+  wuss_get_pointer(pt->base.wuss, &at);
   return wuss_menu_open_window(pt->base.delegate, wuss_dialogue_window(dlg),
-                               wuss_get_pointer(pt->base.wuss), NULL);
+                               at, NULL);
 }
 
 /* ADJUST on the foreground or background chip opens the colour picker on

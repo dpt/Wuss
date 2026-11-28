@@ -826,6 +826,7 @@ static result_t texturing_mouse(texturing_task_t   *task,
                                 const wuss_event_t *event)
 {
   point_t point;
+  point_t at;
 
   point = event->data.mouse.point;
 
@@ -836,9 +837,11 @@ static result_t texturing_mouse(texturing_task_t   *task,
   else if (event->data.mouse.action == wuss_MOUSE_DOWN)
   {
     if (event->data.mouse.button & wuss_BUTTON_MENU)
+    {
+      wuss_get_pointer(task->base.wuss, &at);
       return wuss_menu_open_ticked(task->base.delegate, &task->base.menu, 0,
-                                   wuss_get_pointer(task->base.wuss),
-                                   &task->base.menu_handle);
+                                   at, &task->base.menu_handle);
+    }
     if (event->data.mouse.button & wuss_BUTTON_SELECT)
     {
       task->dragging = 1;
@@ -1172,7 +1175,7 @@ static result_t texturing_drop(texturing_task_t *task, const char *path)
 
   wuss_window_get_content_bounds(task->graph_window, &content);
   wuss_window_get_scroll(task->graph_window, &scroll);
-  p   = wuss_get_pointer(task->base.wuss);
+  wuss_get_pointer(task->base.wuss, &p);
   p.x = p.x - content.x0 + scroll.x;
   p.y = p.y - content.y0 + scroll.y;
 
@@ -1213,6 +1216,7 @@ static result_t texturing_graph_mouse(texturing_task_t   *task,
 {
   result_t         rc;
   nodegraph_node_t n;
+  point_t          at;
 
   if (task->nodeview == NULL)
     return result_OK;
@@ -1231,14 +1235,13 @@ static result_t texturing_graph_mouse(texturing_task_t   *task,
     task->colours = n;
     texturing_tick_scheme(task, NULL,
                           texturing_node(task->graph, n)->params[0]);
-    return wuss_menu_open(task->base.delegate, &task->scheme_menu,
-                          wuss_get_pointer(task->base.wuss),
-                          &task->base.menu_handle);
+    return wuss_menu_open_at_pointer(task->base.delegate, &task->scheme_menu,
+                                     &task->base.menu_handle);
   }
 
   task->add_at = event->data.mouse.point;
-  return wuss_menu_open_ticked(task->base.delegate, &task->graph_menu, 0,
-                               wuss_get_pointer(task->base.wuss),
+  wuss_get_pointer(task->base.wuss, &at);
+  return wuss_menu_open_ticked(task->base.delegate, &task->graph_menu, 0, at,
                                &task->base.menu_handle);
 }
 

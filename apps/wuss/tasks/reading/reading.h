@@ -22,11 +22,11 @@
 /* window B's task: flows a text file dropped on its icon or window
  * (DataLoad) over its wuss-filled background, one line per bmfont_draw call.
  * A MENU click on the window opens a top-level menu with three submenus --
- * "Font" (the shared wuss_fontmenu singleton listing the font families
+ * "Font" (the wuss's shared wuss_fontmenu listing the font families
  * under resources/bmfonts, swapping the paragraph's family in place),
  * "Spacing" (swaps the letter/word spacing), "Alignment" (Left, Centre or
  * Right per line) and "Colours" (a submenu of "Foreground"/"Background",
- * each retargeting the shared wuss_colourmenu singleton on hover) -- whose
+ * each retargeting the wuss's shared wuss_colourmenu on hover) -- whose
  * "Background" row also offers a "None" chip that unsets the paragraph's
  * background colour so glyphs blend straight onto whatever is already
  * behind the window's content. */
@@ -57,7 +57,7 @@ typedef struct reading_task
                                    * Centre, Right */
   wuss_menu_t         align_menu;
   wuss_menu_item_t    colours_items[2]; /* "Foreground"/"Background" rows;
-                                   * both share the colourmenu singleton,
+                                   * both share the wuss's colour menu,
                                    * retargeted per hover in
                                    * reading_pre_submenu_open */
   wuss_menu_t         colours_menu;

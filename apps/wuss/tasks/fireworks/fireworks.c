@@ -965,7 +965,7 @@ static result_t fireworks_menu_select(fireworks_task_t   *pt,
 {
   int index;
 
-  if (wuss_colourlist_selected(&pt->colours, event))
+  if (wuss_colourlist_selected(&pt->colours, pt->base.wuss, event))
     return result_OK; /* the next idle tick repaints */
 
   if (event->data.menu_select.menu == &pt->gravity_menu)

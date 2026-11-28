@@ -281,8 +281,9 @@ static result_t confdlg_relayout(confdlg_t *conf)
   for (row = 0; row < conf->desc->nrows; row++)
     if (conf->sets[row] != NULL)
       wuss_stringset_set_bbox(conf->sets[row],
-                              boxes[confdlg_icon_item(conf,
-                                                      row * ICONS_PER_ROW + 1)]);
+                              &boxes[confdlg_icon_item(conf,
+                                                       row * ICONS_PER_ROW +
+                                                       1)]);
 
   return result_OK;
 }

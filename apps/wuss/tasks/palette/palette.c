@@ -555,6 +555,7 @@ static result_t palette_redraw_screen(palette_task_t     *pc,
 static result_t palette_menu_open(palette_task_t *pc)
 {
   unsigned int ticks;
+  point_t      at;
 
   wuss_menu_tick_exclusive(&pc->load_menu, pc->selected);
   pc->menu_items[PALETTE_MENU_EDIT_INDEX].flags =
@@ -566,8 +567,9 @@ static result_t palette_menu_open(palette_task_t *pc)
   if (pc->grey)
     ticks |= 1u << PALETTE_MENU_GREY_INDEX;
 
-  return wuss_menu_open_ticked(pc->base.delegate, &pc->base.menu, ticks,
-                               wuss_get_pointer(pc->base.wuss), &pc->base.menu_handle);
+  wuss_get_pointer(pc->base.wuss, &at);
+  return wuss_menu_open_ticked(pc->base.delegate, &pc->base.menu, ticks, at,
+                               &pc->base.menu_handle);
 }
 
 /* Rebuild the Screen window's Load submenu from the *.hex files of exactly

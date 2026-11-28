@@ -339,7 +339,7 @@ static result_t fern_menu_select(fern_task_t        *task,
     return fern_resize(task, old_size);
   }
 
-  if (wuss_colourlist_selected(&task->colours, event))
+  if (wuss_colourlist_selected(&task->colours, task->base.wuss, event))
     wuss_window_invalidate_visible(task->base.window);
 
   return result_OK;

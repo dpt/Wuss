@@ -488,7 +488,7 @@ static result_t cr_relayout(wuss_colourramp_t *ramp)
   if (rc != result_OK)
     return rc;
 
-  wuss_stringset_set_bbox(ramp->blend_set, b.blend);
+  wuss_stringset_set_bbox(ramp->blend_set, &b.blend);
   wuss_icon_set_bbox(ramp->window, ramp->cancel, &b.cancel);
   wuss_icon_set_bbox(ramp->window, ramp->ok, &b.ok);
   ramp->strip = b.strip;
@@ -716,8 +716,8 @@ result_t wuss_colourramp_open(wuss_colourramp_t   *ramp,
     wuss_window_get_visible_bounds(win, &outer);
     wuss_window_get_content_bounds(win, &content);
     size = box_size(&outer);
-    scr  = wuss_get_screen_size(ramp->wuss);
-    at   = wuss_get_pointer(ramp->wuss);
+    wuss_get_screen_size(ramp->wuss, &scr);
+    wuss_get_pointer(ramp->wuss, &at);
     at.x = CLAMP(at.x - size.w / 2, 0, MAX(scr.w - size.w, 0));
     at.y = CLAMP(at.y - size.h / 2, 0, MAX(scr.h - size.h, 0));
     wuss_window_move(win, POINT(at.x + content.x0 - outer.x0,

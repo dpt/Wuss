@@ -170,14 +170,14 @@ static void stringset_split(const wuss_stringset_t *ss,
   rest->x1   = suffix->x0 - wuss_STD_GAP;
 }
 
-void wuss_stringset_set_bbox(wuss_stringset_t *stringset, box_t bbox)
+void wuss_stringset_set_bbox(wuss_stringset_t *stringset, const box_t *bbox)
 {
   box_t rest;
   box_t suffix;
   box_t field;
 
-  stringset->bbox = bbox;
-  stringset_split(stringset, bbox, &rest, &suffix);
+  stringset->bbox = *bbox;
+  stringset_split(stringset, stringset->bbox, &rest, &suffix);
 
   wuss__popup_relayout(stringset->window, rest, stringset->title,
                        stringset->title_width, "gright", "gright-p",
@@ -210,12 +210,12 @@ result_t wuss_stringset_set_suffix(wuss_stringset_t *stringset,
     if (rc != result_OK)
     {
       stringset->suffix = NULL;
-      wuss_stringset_set_bbox(stringset, stringset->bbox);
+      wuss_stringset_set_bbox(stringset, &stringset->bbox);
       return rc;
     }
   }
 
-  wuss_stringset_set_bbox(stringset, stringset->bbox);
+  wuss_stringset_set_bbox(stringset, &stringset->bbox);
   return result_OK;
 }
 

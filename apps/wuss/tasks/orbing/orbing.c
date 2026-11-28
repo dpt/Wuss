@@ -750,6 +750,7 @@ static result_t orbing_strip_relayout(orbing_task_t *task)
   box_t    boxes[SS__LIMIT];
   int      icon;
   int      which;
+  box_t    line;
 
   rc = orbing_strip_solve(task->base.wuss, &strip_sz, boxes);
   if (rc != result_OK)
@@ -774,9 +775,8 @@ static result_t orbing_strip_relayout(orbing_task_t *task)
 
   for (which = 0; which < ORBING_NCOLOURS; which++)
   {
-    rc = wuss_colourset_set_bbox(task->colour_sets[which],
-                                 orbing_colour_line(task->base.wuss, boxes,
-                                                    which));
+    line = orbing_colour_line(task->base.wuss, boxes, which);
+    rc   = wuss_colourset_set_bbox(task->colour_sets[which], &line);
     if (rc != result_OK)
       return rc;
   }

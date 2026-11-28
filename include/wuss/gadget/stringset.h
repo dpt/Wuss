@@ -123,7 +123,7 @@ void wuss_stringset_remove(wuss_stringset_t *doomed);
  * \param[in] stringset Gadget to move.
  * \param[in] bbox      New bounding box, virtual document space.
  */
-void wuss_stringset_set_bbox(wuss_stringset_t *stringset, box_t bbox);
+void wuss_stringset_set_bbox(wuss_stringset_t *stringset, const box_t *bbox);
 
 /**
  * Give a string set a suffix label after its arrow, e.g. a unit such as

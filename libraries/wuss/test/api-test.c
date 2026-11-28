@@ -104,6 +104,7 @@ result_t wuss_api_test(const char *resources)
   bmfont_width_t    w2;
   int               split;
   unsigned int      gen;
+  point_t           ptr;
   wuss_msg_target_t target;
   const char       *text;
 
@@ -223,11 +224,14 @@ result_t wuss_api_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_get_pointer starts at the origin and follows moves\n");
-  if (wuss_get_pointer(wuss).x != 0 || wuss_get_pointer(wuss).y != 0)
+  wuss_get_pointer(wuss, &ptr);
+  if (ptr.x != 0 || ptr.y != 0)
     goto Failure;
   rc = wuss_mouse_move(wuss, POINT(123, 45), NULL);
-  if (rc != result_OK ||
-      wuss_get_pointer(wuss).x != 123 || wuss_get_pointer(wuss).y != 45)
+  if (rc != result_OK)
+    goto Failure;
+  wuss_get_pointer(wuss, &ptr);
+  if (ptr.x != 123 || ptr.y != 45)
     goto Failure;
 
   task = mk_task(wuss, api_handle, &at);

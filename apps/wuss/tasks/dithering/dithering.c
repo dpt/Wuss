@@ -1169,6 +1169,7 @@ static result_t dithering_menu_open(dithering_task_t *dt)
 {
   result_t     rc;
   unsigned int ticks;
+  point_t      at;
 
   dithering_menu_refresh(dt);
 
@@ -1182,8 +1183,9 @@ static result_t dithering_menu_open(dithering_task_t *dt)
   if (!dt->animate)
     ticks |= 1u << DITHERING_MENU_PAUSE;
 
-  return wuss_menu_open_ticked(dt->base.delegate, &dt->base.menu, ticks,
-                               wuss_get_pointer(dt->base.wuss), &dt->base.menu_handle);
+  wuss_get_pointer(dt->base.wuss, &at);
+  return wuss_menu_open_ticked(dt->base.delegate, &dt->base.menu, ticks, at,
+                               &dt->base.menu_handle);
 }
 
 static result_t dithering_menu_select(dithering_task_t   *dt,

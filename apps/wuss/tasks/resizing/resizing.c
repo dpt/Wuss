@@ -292,13 +292,15 @@ static result_t resizing_redraw(resizing_task_t    *rt,
 
 static result_t resizing_menu_open(resizing_task_t *rt)
 {
+  point_t at;
+
   wuss_menu_tick_exclusive(&rt->method_menu, (int) rt->method);
   wuss_menu_tick_exclusive(&rt->scale_menu, rt->scale);
 
+  wuss_get_pointer(rt->base.wuss, &at);
   return wuss_menu_open_ticked(rt->base.delegate, &rt->base.menu,
                                rt->linear ? 1u << RESIZING_MENU_LINEAR : 0,
-                               wuss_get_pointer(rt->base.wuss),
-                               &rt->base.menu_handle);
+                               at, &rt->base.menu_handle);
 }
 
 static result_t resizing_menu_select(resizing_task_t    *rt,

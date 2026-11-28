@@ -834,7 +834,7 @@ static result_t viewing_handle(wuss_window_t      *window,
     return viewing_mouse(ic, event);
 
   case wuss_EVENT_MENU_SELECT:
-    if (wuss_colourlist_selected(&ic->colours, event))
+    if (wuss_colourlist_selected(&ic->colours, ic->base.wuss, event))
     {
       wuss_window_invalidate_visible(ic->base.window);
       return result_OK;

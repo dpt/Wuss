@@ -445,7 +445,7 @@ static box_t duckling_land(const duckling_t *desk, size2d_t duck)
 {
   size2d_t screen;
 
-  screen = wuss_get_screen_size(desk->wuss);
+  wuss_get_screen_size(desk->wuss, &screen);
   return duckling_room(0, 0, screen.w, screen.h - DUCK_ICONBAR, duck);
 }
 
@@ -758,8 +758,8 @@ static void duckling_idle(duckling_t *desk)
   if (desk->paused || wuss_is_dragging(desk->wuss))
     return; /* ponytail: any drag holds the ducks, not just one of them */
 
-  pointer = wuss_get_pointer(desk->wuss);
-  moved   = pointer.x != desk->pointer.x || pointer.y != desk->pointer.y;
+  wuss_get_pointer(desk->wuss, &pointer);
+  moved = pointer.x != desk->pointer.x || pointer.y != desk->pointer.y;
   if (moved)
     desk->still = 0;
   else if (desk->still < DUCK_SLEEP)
@@ -1171,7 +1171,7 @@ result_t duckling_app_create(wuss_t *wuss)
 
   rng_seed(&desk->rng, (uint32_t) time(NULL) ^ (uint32_t) (size_t) desk);
   duckling_pond_add(desk);
-  desk->pointer = wuss_get_pointer(wuss);
+  wuss_get_pointer(wuss, &desk->pointer);
   duckling_add(desk);
 
   memset(&spec, 0, sizeof(spec));

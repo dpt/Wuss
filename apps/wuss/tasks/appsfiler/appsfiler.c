@@ -212,7 +212,7 @@ static result_t apps_activate(wuss_gridview_t *gridview,
     wuss = aw->owner->wuss;
     wuss_window_get_content_bounds(aw->window, &content);
     wuss_window_get_scroll(aw->window, &scroll);
-    from = wuss_gridview_cell_box(gridview, index);
+    wuss_gridview_cell_box(gridview, index, &from);
     box_translated(&from, content.x0 - scroll.x, content.y0 - scroll.y,
                    &from);
 

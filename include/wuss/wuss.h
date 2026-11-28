@@ -914,10 +914,10 @@ void wuss_set_time(wuss_t *wuss, unsigned int ms);
  * Fetch the current screen size (the size of the screen_t passed to
  * wuss_create, or since applied by wuss_resize).
  *
- * \param[in] wuss Window manager.
- * \return Current screen size in pixels.
+ * \param[in]  wuss Window manager.
+ * \param[out] size Current screen size in pixels.
  */
-size2d_t wuss_get_screen_size(const wuss_t *wuss);
+void wuss_get_screen_size(const wuss_t *wuss, size2d_t *size);
 
 /**
  * Change the screen wuss draws onto and update every window to fit it.
@@ -1092,10 +1092,10 @@ result_t wuss_text_draw(const wuss_t  *wuss,
  * pop-up menu under the pointer from a task's icon handler, which gets no
  * coordinate of its own.
  *
- * \param[in] wuss Window manager.
- * \return Last pointer position, screen space.
+ * \param[in]  wuss Window manager.
+ * \param[out] p    Last pointer position, screen space.
  */
-point_t wuss_get_pointer(const wuss_t *wuss);
+void wuss_get_pointer(const wuss_t *wuss, point_t *p);
 
 /**
  * The pointer shape that suits what the pointer is over or doing. Wuss draws

@@ -374,10 +374,11 @@ result_t wuss_gridview_set_count(wuss_gridview_t *gridview, int count);
  * Fetch the cell size fixed at \ref wuss_gridview_create, e.g. for a caller
  * sizing its window to fit a known item count before the first OPEN.
  *
- * \param[in] gridview Handle.
- * \return The glyph+label cell size, including padding.
+ * \param[in]  gridview Handle.
+ * \param[out] cell     The glyph+label cell size, including padding.
  */
-size2d_t wuss_gridview_get_cell_size(const wuss_gridview_t *gridview);
+void wuss_gridview_get_cell_size(const wuss_gridview_t *gridview,
+                                 size2d_t              *cell);
 
 /**
  * Re-measure the cell after the window's font or palette changed, then
@@ -486,11 +487,13 @@ void wuss_gridview_set_draw(wuss_gridview_t         *gridview,
 int wuss_gridview_get_columns(const wuss_gridview_t *gridview);
 
 /**
- * \param[in] gridview Handle.
- * \param[in] index    Item index.
- * \return Item \p index's box in document coordinates.
+ * \param[in]  gridview Handle.
+ * \param[in]  index    Item index.
+ * \param[out] box      Item \p index's box in document coordinates.
  */
-box_t wuss_gridview_cell_box(const wuss_gridview_t *gridview, int index);
+void wuss_gridview_cell_box(const wuss_gridview_t *gridview,
+                            int                    index,
+                            box_t                 *box);
 
 /**
  * \param[in] gridview Handle.

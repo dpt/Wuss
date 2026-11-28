@@ -377,7 +377,7 @@ result_t wuss_dcs_open(wuss_dcs_t *dcs)
   wuss_window_get_content_bounds(win, &content);
 
   /* centred on the pointer, where the click that prompted it was */
-  at    = wuss_get_pointer(dcs->wuss);
+  wuss_get_pointer(dcs->wuss, &at);
   at.x -= (content.x1 - content.x0) / 2;
   at.y -= (content.y1 - content.y0) / 2;
 

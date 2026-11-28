@@ -446,7 +446,7 @@ result_t wuss_saveas_open(wuss_saveas_t *saveas)
   wuss_window_get_content_bounds(win, &content);
 
   /* centred on the pointer, as a RISC OS Save As opened from a key press */
-  at    = wuss_get_pointer(saveas->wuss);
+  wuss_get_pointer(saveas->wuss, &at);
   at.x -= (content.x1 - content.x0) / 2;
   at.y -= (content.y1 - content.y0) / 2;
 

@@ -503,7 +503,7 @@ static result_t curving_menu_select(curving_task_t     *task,
     return result_OK;
   }
 
-  if (wuss_colourlist_selected(&task->colours, event))
+  if (wuss_colourlist_selected(&task->colours, task->base.wuss, event))
     wuss_window_invalidate_visible(task->base.window);
 
   return result_OK;

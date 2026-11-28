@@ -556,7 +556,7 @@ static result_t gradient_menu_select(gradient_task_t    *gc,
     return result_OK;
   }
 
-  if (wuss_colourlist_selected(&gc->colours, event))
+  if (wuss_colourlist_selected(&gc->colours, gc->base.wuss, event))
   {
     gradient_set_shape(gc, gradient_SHAPE_TWO_COLOUR);
 

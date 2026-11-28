@@ -601,7 +601,7 @@ result_t wuss_scaleview_open(wuss_scaleview_t *sv, int percent)
   wuss_window_get_content_bounds(win, &content);
 
   /* centred on the pointer, where the click that prompted it was */
-  at    = wuss_get_pointer(sv->wuss);
+  wuss_get_pointer(sv->wuss, &at);
   at.x -= (content.x1 - content.x0) / 2;
   at.y -= (content.y1 - content.y0) / 2;
 

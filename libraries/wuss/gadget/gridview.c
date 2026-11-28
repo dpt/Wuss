@@ -1216,9 +1216,9 @@ result_t wuss_gridview_set_count(wuss_gridview_t *gv, int count)
   return result_OK;
 }
 
-size2d_t wuss_gridview_get_cell_size(const wuss_gridview_t *gv)
+void wuss_gridview_get_cell_size(const wuss_gridview_t *gv, size2d_t *cell)
 {
-  return gv->cell;
+  *cell = gv->cell;
 }
 
 void wuss_gridview_remeasure(wuss_gridview_t *gv)
@@ -1337,9 +1337,9 @@ int wuss_gridview_get_columns(const wuss_gridview_t *gv)
   return gv->columns;
 }
 
-box_t wuss_gridview_cell_box(const wuss_gridview_t *gv, int index)
+void wuss_gridview_cell_box(const wuss_gridview_t *gv, int index, box_t *box)
 {
-  return gridview_cell_box(gv, index);
+  *box = gridview_cell_box(gv, index);
 }
 
 int wuss_gridview_width_for_columns(const wuss_gridview_t *gv, int columns)

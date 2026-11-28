@@ -125,6 +125,9 @@ void wuss_destroy(wuss_t *doomed)
   wuss__iconbar_free(doomed);
 #endif
 
+  wuss__colourmenu_free(doomed);
+  wuss__fontmenu_free(doomed);
+
   bmfontcache_destroy(doomed->font_cache); /* after the task sweep above, so
                                             * every acquired font has already
                                             * been released */

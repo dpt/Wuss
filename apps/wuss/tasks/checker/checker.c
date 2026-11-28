@@ -302,7 +302,7 @@ static result_t checker_menu_select(checker_task_t     *cc,
     cc->black = cc->white;
     cc->white = tmp;
   }
-  else if (!wuss_colourlist_selected(&cc->colours, event))
+  else if (!wuss_colourlist_selected(&cc->colours, cc->base.wuss, event))
   {
     return result_OK;
   }

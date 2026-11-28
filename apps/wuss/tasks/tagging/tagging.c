@@ -452,6 +452,7 @@ static result_t tagging_name_open(tagging_task_t *tt, int renaming)
 {
   result_t       rc;
   wuss_window_t *win;
+  point_t        at;
 
   win          = wuss_dialogue_window(tt->name_dialogue);
   tt->renaming = renaming;
@@ -466,8 +467,8 @@ static result_t tagging_name_open(tagging_task_t *tt, int renaming)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_menu_open_window(tt->name_task, win, wuss_get_pointer(tt->wuss),
-                             &tt->name_handle);
+  wuss_get_pointer(tt->wuss, &at);
+  rc = wuss_menu_open_window(tt->name_task, win, at, &tt->name_handle);
   if (rc != result_OK)
     return rc;
 

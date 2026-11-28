@@ -750,7 +750,7 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
     return result_OK;
   }
 
-  if (wuss_colourlist_selected(&sc->colours, event))
+  if (wuss_colourlist_selected(&sc->colours, sc->base.wuss, event))
     wuss_window_invalidate_visible(sc->base.window);
 
   return result_OK;

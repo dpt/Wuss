@@ -38,6 +38,7 @@
 #include "../icon.h"
 #endif
 #include "../menu.h"
+#include "../component.h"
 
 
 #define WUSS_TITLE_MAX               255
@@ -482,6 +483,11 @@ struct wuss
 #ifdef WUSS_MENUS
   /* Opaque; defined in menu/impl.h, reached only via wuss__menu_* (menu.h). */
   struct wuss__menu_session *menu;
+#endif
+#ifdef WUSS_COMPONENTS
+  /* Opaque; per-wuss colour and font menus, built lazily (component.h). */
+  struct wuss__colourmenu   *colourmenu;
+  struct wuss__fontmenu     *fontmenu;
 #endif
 #ifdef WUSS_ICONBAR
   struct

@@ -194,7 +194,7 @@ static result_t place_footprint(wuss_t              *wuss,
   point_t  want;
 
   /* the footprint centred on the pointer */
-  ptr    = wuss_get_pointer(wuss);
+  wuss_get_pointer(wuss, &ptr);
   want.x = ptr.x - fw / 2;
   want.y = ptr.y - fh / 2;
 

@@ -463,7 +463,7 @@ static result_t oscillating_menu_select(oscillating_task_t *lc,
     return result_OK;
   }
 
-  if (wuss_colourlist_selected(&lc->colours, event))
+  if (wuss_colourlist_selected(&lc->colours, lc->base.wuss, event))
     wuss_window_invalidate_visible(lc->base.window);
 
   return result_OK;
