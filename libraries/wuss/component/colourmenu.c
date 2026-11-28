@@ -346,7 +346,7 @@ void wuss_colourlist_init_pair(wuss_colourlist_t *list,
 int wuss_colourlist_pre_open(wuss_colourlist_t  *list,
                              const wuss_t       *wuss,
                              const wuss_event_t *ev,
-                             result_t           *rc)
+                             result_t           *out_result)
 {
   int index;
 
@@ -360,7 +360,8 @@ int wuss_colourlist_pre_open(wuss_colourlist_t  *list,
 
   list->target = list->fields[index];
 
-  *rc = wuss_colourmenu_open_rgb(wuss, ev, list->names[index], *list->target);
+  *out_result = wuss_colourmenu_open_rgb(wuss, ev, list->names[index],
+                                         *list->target);
   return 1;
 }
 

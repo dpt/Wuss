@@ -244,17 +244,18 @@ void wuss_colourlist_init_pair(wuss_colourlist_t *list,
  * Answer a wuss_EVENT_PRE_SUBMENU_OPEN if it is for one of \p list's rows:
  * retarget the list and open the colourmenu as that row's submenu.
  *
- * \param[in]  list Initialised list.
- * \param[in]  wuss Owner, as for wuss_colourmenu_menu.
- * \param[in]  ev   The PRE_SUBMENU_OPEN event.
- * \param[out] rc   Set to the open's result when the event was the list's.
+ * \param[in]  list       Initialised list.
+ * \param[in]  wuss       Owner, as for wuss_colourmenu_menu.
+ * \param[in]  ev         The PRE_SUBMENU_OPEN event.
+ * \param[out] out_result Set to the open's result when the event was the
+ *                        list's.
  * \return Non-zero if the event was the list's and has been answered; zero
  *         if the caller should handle it (any other submenu of the task).
  */
 int wuss_colourlist_pre_open(wuss_colourlist_t  *list,
                              const wuss_t       *wuss,
                              const wuss_event_t *ev,
-                             result_t           *rc);
+                             result_t           *out_result);
 
 /**
  * Apply a wuss_EVENT_MENU_SELECT to whichever field \p list last targeted.
