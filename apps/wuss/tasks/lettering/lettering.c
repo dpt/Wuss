@@ -20,6 +20,7 @@
 #include "geom/box.h"
 #include "geom/point.h"
 #include "io/path.h"
+#include "text/numfmt.h"
 #include "text/utf8.h"
 #include "wuss/component/error.h"
 #include "wuss/component/fontmenu.h"
@@ -1706,6 +1707,8 @@ static result_t lettering_info_update(lettering_t *lt)
   int             lo, hi;
   int             gid;
   bmfont_width_t  adv;
+  char            a[numfmt_GROUPED_MAX];
+  char            b[numfmt_GROUPED_MAX];
   int             i;
 
   bmfont_get_info(lt->font, NULL, NULL, &ascent, NULL);
@@ -1728,9 +1731,11 @@ static result_t lettering_info_update(lettering_t *lt)
 
   snprintf(values[LT_INFO_CELL], LT_INFO_VALUE, "%d x %d, baseline %d",
            lt->w, lt->h, ascent);
-  snprintf(values[LT_INFO_GLYPHS], LT_INFO_VALUE, "%d defined of %d", inked,
-           lt->count);
-  snprintf(values[LT_INFO_CHARS], LT_INFO_VALUE, "%d mapped", chars);
+  numfmt_grouped((unsigned long long) inked, a);
+  numfmt_grouped((unsigned long long) lt->count, b);
+  snprintf(values[LT_INFO_GLYPHS], LT_INFO_VALUE, "%s defined of %s", a, b);
+  snprintf(values[LT_INFO_CHARS], LT_INFO_VALUE, "%s mapped",
+           numfmt_grouped((unsigned long long) chars, a));
   if (hi == 0)
     snprintf(values[LT_INFO_ADVANCE], LT_INFO_VALUE, "None");
   else if (lo == hi)

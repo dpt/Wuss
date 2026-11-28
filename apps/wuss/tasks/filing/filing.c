@@ -23,6 +23,7 @@
 #include "geom/stack.h"
 #include "io/fileops.h"
 #include "io/path.h"
+#include "text/numfmt.h"
 #include "wuss/component/dialogue.h"
 #include "wuss/component/error.h"
 #include "wuss/component/proginfo.h"
@@ -301,6 +302,7 @@ static void filing_info(filing_window_t       *fw,
 
   long long size;
   int       u;
+  char      num[numfmt_GROUPED_MAX];
   struct tm *tm;
 
   if (!entry->is_dir)
@@ -315,8 +317,9 @@ static void filing_info(filing_window_t       *fw,
       /* rounded, as the RISC OS Filer: 1536 bytes shows as 2 Kbytes */
       for (u = 0; u < 2 && size >= 1024 * 1024; u++)
         size /= 1024;
-      snprintf(fw->size_text, sizeof(fw->size_text), "%lld %cbytes",
-               (size + 512) / 1024, units[u]);
+      snprintf(fw->size_text, sizeof(fw->size_text), "%s %cbytes",
+               numfmt_grouped((unsigned long long) (size + 512) / 1024, num),
+               units[u]);
     }
     out->info[0] = fw->size_text;
   }
@@ -1132,8 +1135,9 @@ static void filing_confirm(filing_task_t *task, filing_window_t *fw, int op)
   const dirlist_entry_t *entry;
   int                    n;
   char                   message[256];
+  char                   num[numfmt_GROUPED_MAX];
 
-  ask = 1u << FILING_OPTIONS_CONFIRM_ALL;
+  ask =1u << FILING_OPTIONS_CONFIRM_ALL;
   if (op == FILING_SEL_MENU_DELETE)
     ask |= 1u << FILING_OPTIONS_CONFIRM_DELETES;
   if ((task->options & ask) == 0)
@@ -1151,8 +1155,9 @@ static void filing_confirm(filing_task_t *task, filing_window_t *fw, int op)
     snprintf(message, sizeof(message), "%s '%s'?",
              op == FILING_SEL_MENU_DELETE ? "Delete" : "Stamp", entry->leaf);
   else
-    snprintf(message, sizeof(message), "%s %d items?",
-             op == FILING_SEL_MENU_DELETE ? "Delete" : "Stamp", n);
+    snprintf(message, sizeof(message), "%s %s items?",
+             op == FILING_SEL_MENU_DELETE ? "Delete" : "Stamp",
+             numfmt_grouped((unsigned long long) n, num));
 
   task->confirm_window = fw->window;
   task->confirm_op     = op;
@@ -1179,7 +1184,8 @@ static result_t filing_info_fill(filing_task_t *task, filing_window_t *fw)
   char                   path[DPTLIB_MAXPATH];
   unsigned int           a;
   char                   type[16];
-  char                   size[32];
+  char                   num[numfmt_GROUPED_MAX];
+  char                   size[numfmt_GROUPED_MAX + 6];
   char                   access[8];
   char                   date[24];
   wuss_info_row_t        rows[FILING_INFO__LIMIT];
@@ -1200,7 +1206,8 @@ static result_t filing_info_fill(filing_task_t *task, filing_window_t *fw)
   else
     snprintf(type, sizeof(type), "&%03X", entry->type.riscos & 0xFFFu);
 
-  snprintf(size, sizeof(size), "%lld bytes", entry->size);
+  snprintf(size, sizeof(size), "%s bytes",
+           numfmt_grouped((unsigned long long) entry->size, num));
 
   /* access as the RISC OS Filer shows it: LWR/wr */
   snprintf(access, sizeof(access), "%s%s%s/%s%s",

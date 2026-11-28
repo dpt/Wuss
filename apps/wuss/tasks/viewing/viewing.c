@@ -21,6 +21,7 @@
 #include "geom/stage.h"
 #include "io/dirlist.h"
 #include "io/path.h"
+#include "text/numfmt.h"
 #include "wuss/component/colourmenu.h"
 #include "wuss/component/info.h"
 #include "wuss/component/scaleview.h"
@@ -371,6 +372,9 @@ static result_t viewing_info_update(viewing_task_t *ic)
   long            size;
   FILE           *f;
   unsigned char   magic[4];
+  char            w[numfmt_GROUPED_MAX];
+  char            h[numfmt_GROUPED_MAX];
+  char            n[numfmt_GROUPED_MAX];
   int             i;
 
   format = ic->anim.nframes > 0 ? "Animated GIF" : "Unknown";
@@ -396,23 +400,26 @@ static result_t viewing_info_update(viewing_task_t *ic)
     fclose(f);
   }
 
+  numfmt_grouped((unsigned long long) ic->bitmap.size.w, w);
+  numfmt_grouped((unsigned long long) ic->bitmap.size.h, h);
   snprintf(values[VIEWING_INFO_FORMAT], VIEWING_INFO_VALUE, "%s", format);
   if (ic->anim.nframes > 0)
     snprintf(values[VIEWING_INFO_DIMENSIONS], VIEWING_INFO_VALUE,
-             "%d x %d pixels, %d frames", ic->bitmap.size.w,
-             ic->bitmap.size.h, ic->anim.nframes);
+             "%s x %s pixels, %s frames", w, h,
+             numfmt_grouped((unsigned long long) ic->anim.nframes, n));
   else
     snprintf(values[VIEWING_INFO_DIMENSIONS], VIEWING_INFO_VALUE,
-             "%d x %d pixels", ic->bitmap.size.w, ic->bitmap.size.h);
+             "%s x %s pixels", w, h);
   snprintf(values[VIEWING_INFO_TRANSPARENCY], VIEWING_INFO_VALUE, "%s",
            ic->alpha ? "Yes" : "No");
   if (size < 0)
     snprintf(values[VIEWING_INFO_FILE_SIZE], VIEWING_INFO_VALUE, "Unknown");
   else
-    snprintf(values[VIEWING_INFO_FILE_SIZE], VIEWING_INFO_VALUE, "%ld bytes",
-             size);
-  snprintf(values[VIEWING_INFO_MEMORY], VIEWING_INFO_VALUE, "%ld bytes",
-           (long) ic->bitmap.rowbytes * ic->bitmap.size.h);
+    snprintf(values[VIEWING_INFO_FILE_SIZE], VIEWING_INFO_VALUE, "%s bytes",
+             numfmt_grouped((unsigned long long) size, n));
+  snprintf(values[VIEWING_INFO_MEMORY], VIEWING_INFO_VALUE, "%s bytes",
+           numfmt_grouped((unsigned long long) ic->bitmap.rowbytes *
+                          (unsigned long long) ic->bitmap.size.h, n));
 
   for (i = 0; i < VIEWING_INFO__LIMIT; i++)
   {
