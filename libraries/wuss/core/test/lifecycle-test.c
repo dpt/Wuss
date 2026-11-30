@@ -283,7 +283,25 @@ result_t wuss_lifecycle_test(const char *resources)
     /* a positive height replaces the titlebar height; 0 keeps it; AUTO
      * drops it for the derived height, which a later font change follows */
     {
-      wuss_config_t got;
+      wuss_config_t  got;
+      box_t          tinybox;
+      wuss_window_t *tiny;
+      size2d_t       need;
+      box_t          content;
+
+      /* a window at its minimum grows to fit the bigger furniture */
+      tinybox.x0 = 100; tinybox.y0 = 100; tinybox.x1 = 140; tinybox.y1 = 140;
+      rc = wuss_window_create(cfgdel, &tinybox, "tiny", wuss_WINDOW_DEFAULT,
+                              wuss_BACKDROP_COLOUR(wuss_COLOUR_WINDOW),
+                              SIZE2D(200, 200), SIZE2D(0, 0), &tiny);
+      if (rc == result_OK)
+        rc = wuss_window_resize(tiny, SIZE2D(WUSS_MIN_CONTENT,
+                                             WUSS_MIN_CONTENT));
+      if (rc != result_OK)
+      {
+        wuss_destroy(cfgw);
+        goto Failure;
+      }
 
       cfg.titlebar_height = 31;
       rc = wuss_set_config(cfgw, &cfg);
@@ -293,6 +311,19 @@ result_t wuss_lifecycle_test(const char *resources)
       wuss_get_config(cfgw, &got);
       if (rc != result_OK || got.titlebar_height != 31)
       {
+        wuss_destroy(cfgw);
+        goto Failure;
+      }
+
+      wuss__furniture_min_content(tiny, &need);
+      wuss__content_box(tiny, &content);
+      if (need.w <= WUSS_MIN_CONTENT ||
+          content.x1 - content.x0 < need.w ||
+          content.y1 - content.y0 < need.h)
+      {
+        printf("FAIL: tiny window content %dx%d below furniture minimum "
+               "%dx%d\n", content.x1 - content.x0, content.y1 - content.y0,
+               need.w, need.h);
         wuss_destroy(cfgw);
         goto Failure;
       }

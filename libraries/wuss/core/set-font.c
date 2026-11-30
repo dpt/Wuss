@@ -9,7 +9,9 @@
 #ifdef WUSS_FURNITURE
 /* Keep "window"'s content size across a titlebar height change: its visible
  * box grows or shrinks from the top-left by however much the chrome (the
- * titlebar itself, and the scrollbar/resize carve sized from it) did. */
+ * titlebar itself, and the scrollbar/resize carve sized from it) did. Then
+ * grow it further where the content is now too small for the resized
+ * furniture (see wuss__furniture_min_content). */
 static void regrow(wuss_window_t      *window,
                    int                 old_height,
                    wuss_toolsprites_t *old_sprites)
@@ -19,7 +21,9 @@ static void regrow(wuss_window_t      *window,
   wuss_toolsprites_t *new_sprites;
   box_t               before;
   box_t               after;
+  size2d_t            need;
   int                 dx, dy;
+  int                 chrome_w, chrome_h;
 
   wuss        = window->wuss;
   new_height  = wuss->titlebar_height;
@@ -31,6 +35,7 @@ static void regrow(wuss_window_t      *window,
   wuss->titlebar_height = new_height;
   wuss->toolsprites     = new_sprites;
   wuss__content_box(window, &after);
+  wuss__furniture_min_content(window, &need);
 
   dx = (before.x1 - before.x0) - (after.x1 - after.x0);
   dy = (before.y1 - before.y0) - (after.y1 - after.y0);
@@ -41,6 +46,18 @@ static void regrow(wuss_window_t      *window,
   {
     window->pre_toggle.x1 += dx;
     window->pre_toggle.y1 += dy;
+  }
+
+  /* the chrome is the same for the toggled and pre-toggle boxes */
+  chrome_w = (window->visible.x1 - window->visible.x0) - (before.x1 - before.x0);
+  chrome_h = (window->visible.y1 - window->visible.y0) - (before.y1 - before.y0);
+
+  window->visible.x1 += MAX(0, need.w - (before.x1 - before.x0));
+  window->visible.y1 += MAX(0, need.h - (before.y1 - before.y0));
+  if (wuss__window_toggled(window))
+  {
+    window->pre_toggle.x1 += MAX(0, need.w - (window->pre_toggle.x1 - window->pre_toggle.x0 - chrome_w));
+    window->pre_toggle.y1 += MAX(0, need.h - (window->pre_toggle.y1 - window->pre_toggle.y0 - chrome_h));
   }
 
   wuss__nudge_visible_onscreen(window);

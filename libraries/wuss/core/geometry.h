@@ -355,19 +355,16 @@ static inline void wuss__chrome_carve(const wuss_window_t *window,
   carve->y += panes.y;
 }
 
-/* The floor a resize-drag or toggle-size will shrink a window's content to:
- * the client's min_doc where it set one, but never below what the window's
- * furniture needs -- its titlebar icons side by side, both arrows of each
- * scrollbar and a WUSS_MIN_WELL well between them -- nor WUSS_MIN_CONTENT
- * (a window must stay big enough to grab). Nor above the window's own doc extent (a window can't be forced larger than
- * the document it shows) unless the furniture needs more than that. */
-static inline void wuss__min_content(const wuss_window_t *window,
-                                     size2d_t            *min)
+/* The smallest content size at which a window's furniture still fits: its
+ * titlebar icons side by side, both arrows of each scrollbar and a
+ * WUSS_MIN_WELL well between them. 0 where the window has no such
+ * furniture. */
+static inline void wuss__furniture_min_content(const wuss_window_t *window,
+                                               size2d_t            *need)
 {
   wuss_window_flags_t flags;
   int                 size;
   point_t             carve;
-  size2d_t            need;
   int                 icons;
   point_t             panes;
   int                 strip;
@@ -377,19 +374,20 @@ static inline void wuss__min_content(const wuss_window_t *window,
   size  = wuss__button_size(window);
   wuss__furniture_carve_for(flags, size, &carve);
 
-  need.w = WUSS_MIN_CONTENT;
-  need.h = WUSS_MIN_CONTENT;
+  need->w = 0;
+  need->h = 0;
 
   /* the titlebar spans the content plus carve.x and lays its icons out
    * WUSS_BUTTON_INSET apart, with an inset at each end */
   if (wuss__titlebar_height(window) > 0)
   {
-    icons  = ((flags & wuss_WINDOW_BACK)        != 0) +
-             ((flags & wuss_WINDOW_CLOSE)       != 0) +
-             ((flags & wuss_WINDOW_TOGGLE_SIZE) != 0);
-    need.w = MAX(need.w, wuss__button_inset(window->wuss)
-                         + icons * (size + wuss__button_gap(window->wuss))
-                         - carve.x);
+    icons = ((flags & wuss_WINDOW_BACK)        != 0) +
+            ((flags & wuss_WINDOW_CLOSE)       != 0) +
+            ((flags & wuss_WINDOW_TOGGLE_SIZE) != 0);
+    if (icons > 0)
+      need->w = wuss__button_inset(window->wuss)
+              + icons * (size + wuss__button_gap(window->wuss))
+              - carve.x;
   }
 
   /* a scrollbar holds an arrow at each end, each behind a divider, with a
@@ -400,14 +398,30 @@ static inline void wuss__min_content(const wuss_window_t *window,
   strip = 2 * (size + WUSS_DIVIDER_PX) + WUSS_MIN_WELL;
   if (flags & wuss_WINDOW_VSCROLL)
   {
-    corner = wuss__vscroll_short(window->wuss, flags) ? size + WUSS_DIVIDER_PX : 0;
-    need.h = MAX(need.h, strip - carve.y - panes.y + corner);
+    corner  = wuss__vscroll_short(window->wuss, flags) ? size + WUSS_DIVIDER_PX : 0;
+    need->h = MAX(need->h, strip - carve.y - panes.y + corner);
   }
   if (flags & wuss_WINDOW_HSCROLL)
   {
-    corner = (flags & (wuss_WINDOW_RESIZE | wuss_WINDOW_VSCROLL)) ? size + WUSS_DIVIDER_PX : 0;
-    need.w = MAX(need.w, strip - carve.x - panes.x + corner);
+    corner  = (flags & (wuss_WINDOW_RESIZE | wuss_WINDOW_VSCROLL)) ? size + WUSS_DIVIDER_PX : 0;
+    need->w = MAX(need->w, strip - carve.x - panes.x + corner);
   }
+}
+
+/* The floor a resize-drag or toggle-size will shrink a window's content to:
+ * the client's min_doc where it set one, but never below what the window's
+ * furniture needs (wuss__furniture_min_content) nor WUSS_MIN_CONTENT (a
+ * window must stay big enough to grab). Nor above the window's own doc
+ * extent (a window can't be forced larger than the document it shows)
+ * unless the furniture needs more than that. */
+static inline void wuss__min_content(const wuss_window_t *window,
+                                     size2d_t            *min)
+{
+  size2d_t need;
+
+  wuss__furniture_min_content(window, &need);
+  need.w = MAX(need.w, WUSS_MIN_CONTENT);
+  need.h = MAX(need.h, WUSS_MIN_CONTENT);
 
   min->w = CLAMP(window->min_doc.w, need.w, MAX(window->doc.w, need.w));
   min->h = CLAMP(window->min_doc.h, need.h, MAX(window->doc.h, need.h));
