@@ -10,6 +10,7 @@ void wuss__furniture_drag_resize(wuss_window_t *window, point_t p)
   box_t    content;
   size2d_t min, max;
   int      width, height;
+  int      dx, dy;
 
   wuss__content_box(window, &content);
   wuss__min_content(window, &min);
@@ -24,6 +25,22 @@ void wuss__furniture_drag_resize(wuss_window_t *window, point_t p)
   height = CLAMP(height, min.h, MAX(window->doc.h, min.h));
   width  = MIN(width,  max.w);
   height = MIN(height, max.h);
+
+  /* A window hanging off the left or top edge comes back on-screen once the
+   * drag changes its size. Its bottom-right corner stays under the pointer,
+   * so the size shrinks by however far the window moves. */
+  dx = MAX(0, -window->visible.x0);
+  dy = MAX(0, -window->visible.y0);
+  if ((dx != 0 || dy != 0) &&
+      (width != content.x1 - content.x0 || height != content.y1 - content.y0))
+  {
+    wuss_window_move(window, POINT(content.x0 + dx, content.y0 + dy));
+    width  = MAX(width  - dx, min.w);
+    height = MAX(height - dy, min.h);
+    wuss_window_resize(window, SIZE2D(width, height));
+    wuss__furniture_resize_bounds(window, &window->wuss->pointer_bounds);
+    return;
+  }
 
   wuss_window_resize(window, SIZE2D(width, height));
 }
