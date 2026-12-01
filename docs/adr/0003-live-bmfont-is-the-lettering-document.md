@@ -46,6 +46,10 @@ The live `bmfont_t` is the document. DPTLib's `framebuf/bmfont.h` gains
   never paints them.
 - Lettering loads its own private face with `bmfont_create`, never through
   `bmfontcache`. Other tasks see the edits only after a save and a reload.
-- The `.map` sidecar is not part of the document. Saving rewrites the PNG
-  only. Save as copies the `.map` unchanged.
+- The cmap is part of the document. A move of a glyph takes its codepoints,
+  and the Characters box sets them, each as an undo step. A save writes the
+  `.map` with `bmfont_save_map` only if the cmap changed, keeping the old
+  file's comment header. Otherwise Save as copies the `.map` unchanged.
+  (This replaces the first form of this decision, in which the `.map` was
+  never part of the document.)
 - The new DPTLib API lands first. Wuss then bumps its DPTLib pin.
