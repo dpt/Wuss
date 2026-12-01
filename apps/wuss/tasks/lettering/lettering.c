@@ -54,6 +54,7 @@
 #define LT_INSET        8   /* round an editor's and the preview's content */
 #define LT_STRIP        8   /* height of an editor's advance strip */
 #define LT_PAD          2   /* inside each grid cell */
+#define LT_TICK         5   /* side of the many-characters corner tick */
 #define LT_GRID_COLS    16  /* the grid opens this many cells wide */
 #define LT_GRID_ROWS    8   /* and no more than this many tall */
 #define LT_CUSTOM_MAX   1024 /* bytes of preview text */
@@ -986,9 +987,9 @@ static void lettering_item(wuss_gridview_t      *gridview,
   out->label = NULL;
 }
 
-/* wuss_gridview_draw_fn_t: a glyph's first codepoint above its ink. A glyph
- * no codepoint maps to is drawn in a lighter grey, under the codepoint the
- * implicit cmap would give it */
+/* wuss_gridview_draw_fn_t: a glyph's first codepoint above its ink, with a
+ * corner tick if it has more. A glyph no codepoint maps to is drawn in a
+ * lighter grey, under the codepoint the implicit cmap would give it */
 static result_t lettering_draw_cell(wuss_gridview_t    *gv,
                                     const wuss_event_t *event,
                                     int                 index,
@@ -1000,6 +1001,7 @@ static result_t lettering_draw_cell(wuss_gridview_t    *gv,
   colour_t      bg;
   bmfont_t     *sys;
   int           sys_ascent;
+  int           ncps;
   unsigned long cp;
   colour_t      fg;
   colour_t      ink;
@@ -1023,7 +1025,8 @@ static result_t lettering_draw_cell(wuss_gridview_t    *gv,
 
   sys = wuss_get_font(lt->base.wuss);
   bmfont_get_info(sys, NULL, NULL, &sys_ascent, NULL);
-  if (bmfont_get_codepoints(lt->font, index, &cp, 1) > 0)
+  ncps = bmfont_get_codepoints(lt->font, index, &cp, 1);
+  if (ncps > 0)
   {
     fg  = colour_rgb(0x88, 0x88, 0x88);
     ink = colour_rgb(0x00, 0x00, 0x00);
@@ -1039,6 +1042,12 @@ static result_t lettering_draw_cell(wuss_gridview_t    *gv,
   pos.y = screen_box->y0 + LT_PAD + sys_ascent;
   (void) bmfont_draw(sys, scr, label, (int) strlen(label), fg, bg, NULL, &pos,
                      NULL);
+
+  /* a triangle in the top right corner, inside the grid rule */
+  if (ncps > 1)
+    for (y = 0; y < LT_TICK; y++)
+      screen_fill_rect(scr, screen_box->x1 - 1 - (LT_TICK - y),
+                       screen_box->y0 + 1 + y, SIZE2D(LT_TICK - y, 1), fg);
 
   gs = lt->grid_scale;
   x0 = screen_box->x0 + LT_PAD;
