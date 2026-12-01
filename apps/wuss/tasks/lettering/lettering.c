@@ -246,6 +246,7 @@ typedef struct lettering
   int                 stroke_ink;
   point_t             stroke_last;
 
+  char                edit_label[16]; /* "Edit 'A'": the Edit rows' text */
   wuss_menu_item_t    menu_items[LT_MENU__COUNT];
   wuss_menu_t         glyph_menu;
   wuss_menu_item_t    glyph_items[LT_GLYPH__COUNT];
@@ -2204,6 +2205,39 @@ static void lettering_enable(lettering_t       *lt,
   wuss_menu_disable_item_live(lt->base.menu_handle, menu, index, !enabled);
 }
 
+/* name what the Edit rows act on: "Edit 'A'" for one glyph with a printable
+ * codepoint, "Selection" for other grid selections, else "Edit" */
+static void lettering_edit_label(lettering_t *lt)
+{
+  int           i;
+  int           gid;
+  int           many;
+  unsigned long cp;
+  int           len;
+
+  i    = 0;
+  gid  = lettering_next_target(lt, &i);
+  many = lettering_next_target(lt, &i) >= 0;
+
+  if (gid >= 0 && !many && bmfont_get_codepoints(lt->font, gid, &cp, 1) > 0 &&
+      cp > 0x20 && (len = utf8_encode(cp, lt->edit_label + 6)) > 0)
+  {
+    memcpy(lt->edit_label, "Edit '", 6);
+    lt->edit_label[6 + len]     = '\'';
+    lt->edit_label[6 + len + 1] = '\0';
+  }
+  else
+  {
+    snprintf(lt->edit_label, sizeof(lt->edit_label), "%s",
+             gid >= 0 && lt->target < 0 ? "Selection" : "Edit");
+  }
+
+  wuss_menu_set_item_text_live(lt->base.menu_handle, &lt->base.menu,
+                               LT_MENU_EDIT, lt->edit_label);
+  wuss_menu_set_item_text_live(lt->base.menu_handle, &lt->glyph_menu,
+                               LT_GLYPH_EDIT, lt->edit_label);
+}
+
 /* grey out what does nothing for the target, before the menu opens, after a
  * pick (an ADJUST pick leaves it open) or before a shortcut is dispatched */
 static void lettering_menu_update(lettering_t *lt)
@@ -2216,6 +2250,7 @@ static void lettering_menu_update(lettering_t *lt)
   targets = lettering_next_target(lt, &i) >= 0;
   bmfont_get_info(lt->font, NULL, NULL, &ascent, NULL);
 
+  lettering_edit_label(lt);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_UNDO, lt->pos > 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_REDO, lt->pos < lt->nsteps);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_COPY, targets);
@@ -2300,11 +2335,12 @@ static void lettering_menus_build(lettering_t *lt)
                    (i == 4) ? wuss_MENU_ITEM_DASHED : wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(lt->cell_menu, "Cell", lt->cell_items, LT_CELL_EDITS);
 
+  strcpy(lt->edit_label, "Edit");
   items = lt->menu_items;
   WUSS_MENU_ITEM_WINDOW(items, LT_MENU_INFO, "Info", wuss_MENU_ITEM_PRE_OPEN,
                         wuss_info_window(lt->info));
   taskapp_save_row(&lt->base, items, LT_MENU_SAVE, wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM_MENU(items, LT_MENU_EDIT, "Edit", wuss_MENU_ITEM_NONE,
+  WUSS_MENU_ITEM_MENU(items, LT_MENU_EDIT, lt->edit_label, wuss_MENU_ITEM_NONE,
                       &lt->edit_menu);
   WUSS_MENU_ITEM(items, LT_MENU_PREVIEW, "Preview", wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(items, LT_MENU_SCALE, "Scale", wuss_MENU_ITEM_NONE,
@@ -2314,8 +2350,8 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_TITLE(lt->base.menu, "Lettering", items, LT_MENU__COUNT);
 
   items = lt->glyph_items;
-  WUSS_MENU_ITEM_MENU(items, LT_GLYPH_EDIT, "Edit", wuss_MENU_ITEM_NONE,
-                      &lt->edit_menu);
+  WUSS_MENU_ITEM_MENU(items, LT_GLYPH_EDIT, lt->edit_label,
+                      wuss_MENU_ITEM_NONE, &lt->edit_menu);
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_INVERT, "Invert",
                           wuss_MENU_ITEM_DASHED, "^I");
   WUSS_MENU_ITEM_WINDOW(items, LT_GLYPH_CHARACTERS, "Characters",
