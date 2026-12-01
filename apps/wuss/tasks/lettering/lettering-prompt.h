@@ -37,6 +37,9 @@ result_t letteringprompt_create(wuss_t                      *wuss,
                                 void                        *opaque,
                                 letteringprompt_t          **out);
 
+/* show the box on its own at the pointer, as for a key */
+result_t letteringprompt_open(letteringprompt_t *lp);
+
 /* destroy the box and its task. Safe to pass NULL */
 void letteringprompt_destroy(letteringprompt_t *doomed);
 

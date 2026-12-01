@@ -2283,6 +2283,7 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_FIND, "Find", wuss_MENU_ITEM_DASHED |
                         wuss_MENU_ITEM_PRE_OPEN,
                         letteringprompt_window(lt->find));
+  items[LT_EDIT_FIND].shortcut = "F4"; /* opens the box on its own */
   WUSS_MENU_TITLE(lt->edit_menu, "Edit", items, LT_EDIT__COUNT);
 
   items = lt->face_items;
@@ -2383,6 +2384,8 @@ static result_t lettering_edit_select(lettering_t *lt, int index)
   case LT_EDIT_SELECT_NONE:
     wuss_gridview_clear_selection(lt->gv);
     break;
+  case LT_EDIT_FIND: /* only by its key: a click on the row opens the leaf */
+    return letteringprompt_open(lt->find);
   default:
     break;
   }

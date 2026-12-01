@@ -125,6 +125,7 @@ Menu shortcuts (fire when the task has the focus):
 | F9            | Redo            | lettering painting                                                                                                                                                    |
 | Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
 | Delete        | Clear (glyph)   | lettering                                                                                                                                                             |
+| F4            | Find (character) | lettering                                                                                                                                                            |
 | Ctrl-X C V    | Cut, Copy, Paste (pixels) | painting                                                                                                                                                    |
 | Ctrl-A Z I    | Select all, Clear selection, Invert | lettering painting                                                                                                                                |
 | F Delete      | Fill, Clear selection (foreground, background) | painting                                                                                                                               |
@@ -251,7 +252,7 @@ Adopt all of these as defined by the guide. Keys marked "new" have no code today
 | F9         | Redo                                     |
 | F7 F10 F11 | Free for apps and the system (see below) |
 
-Done: F3 is the Save shortcut on every task with a Save row (Ctrl-S is gone), painting Undo is F8 and painting Redo is F9. The other keys need a function no task has yet: Help (F1), Load (F2), Insert (Shift-F2), Find (F4), Go to (F5) and Sort (F6). Wire each when a task gains the function: give its menu row the shortcut label and the shortcut dispatcher does the rest.
+Done: F3 is the Save shortcut on every task with a Save row (Ctrl-S is gone), painting Undo is F8, painting Redo is F9 and lettering Find is F4. The other keys need a function no task has yet: Help (F1), Load (F2), Insert (Shift-F2), Go to (F5) and Sort (F6). Wire each when a task gains the function: give its menu row the shortcut label and the shortcut dispatcher does the rest.
 
 ### Ctrl keys
 

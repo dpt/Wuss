@@ -80,6 +80,8 @@ struct letteringprompt
   letteringprompt_fill_fn_t   *fill;
   letteringprompt_accept_fn_t *accept;
   void                        *opaque;
+  wuss_menu_handle_t           menu_handle; /* live only while shown on its
+                                             * own */
   wuss_menu_handle_t           leaf_handle; /* level showing it as a menu leaf;
                                              * live only while so shown */
   wuss_icon_t                 *icons[LP_ICON__COUNT];
@@ -87,10 +89,26 @@ struct letteringprompt
 
 /* ----------------------------------------------------------------------- */
 
+/* close whichever chain shows the box: its own, or the one it is a leaf of */
 static void letteringprompt_dismiss(letteringprompt_t *lp)
 {
-  wuss_menu_dismiss(lp->leaf_handle);
+  if (lp->menu_handle != NULL)
+    wuss_menu_close(lp->menu_handle);
+  else
+    wuss_menu_dismiss(lp->leaf_handle);
+  lp->menu_handle = NULL;
   lp->leaf_handle = NULL;
+}
+
+/* fill the field from the fill callback */
+static result_t letteringprompt_fill(letteringprompt_t *lp)
+{
+  char text[LETTERINGPROMPT_LEN + 1];
+
+  text[0] = '\0';
+  lp->fill(text, sizeof(text), lp->opaque);
+  return wuss_icon_set_text(wuss_dialogue_window(lp->dialogue),
+                            lp->icons[LP_ICON_FIELD], text);
 }
 
 static result_t letteringprompt_cancel(wuss_button_t button, void *opaque)
@@ -196,7 +214,6 @@ static result_t letteringprompt_handle(wuss_window_t      *window,
 {
   result_t           rc;
   letteringprompt_t *lp;
-  char               text[LETTERINGPROMPT_LEN + 1];
 
   lp = task_data;
 
@@ -216,13 +233,15 @@ static result_t letteringprompt_handle(wuss_window_t      *window,
     wuss_dialogue_handle_close(lp->dialogue, window);
     return result_OK;
 
+  case wuss_EVENT_MENU_CLOSED:
+    lp->menu_handle = NULL; /* wuss closed the chain under us */
+    return result_OK;
+
   case wuss_EVENT_PRE_SHOW:
     if (event->data.pre_show.handle == NULL)
-      return result_OK;
+      return result_OK; /* shown by letteringprompt_open */
     lp->leaf_handle = event->data.pre_show.handle;
-    text[0]         = '\0';
-    lp->fill(text, sizeof(text), lp->opaque);
-    rc = wuss_icon_set_text(window, lp->icons[LP_ICON_FIELD], text);
+    rc = letteringprompt_fill(lp);
     if (rc != result_OK)
       return rc;
     return wuss_menu_open_window_now(event->data.pre_show.handle,
@@ -325,6 +344,27 @@ void letteringprompt_destroy(letteringprompt_t *doomed)
     return;
 
   wuss_task_destroy(doomed->task); /* its QUIT frees doomed */
+}
+
+result_t letteringprompt_open(letteringprompt_t *lp)
+{
+  result_t       rc;
+  wuss_window_t *win;
+  point_t        at;
+
+  rc = letteringprompt_fill(lp);
+  if (rc != result_OK)
+    return rc;
+
+  win = wuss_dialogue_window(lp->dialogue);
+  wuss_get_pointer(lp->wuss, &at);
+  rc = wuss_menu_open_window(lp->task, win, at, &lp->menu_handle);
+  if (rc != result_OK)
+    return rc;
+
+  (void) wuss_icon_set_caret(win, lp->icons[LP_ICON_FIELD], -1);
+
+  return result_OK;
 }
 
 wuss_window_t *letteringprompt_window(const letteringprompt_t *lp)

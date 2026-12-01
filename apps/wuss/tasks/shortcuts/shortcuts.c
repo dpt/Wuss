@@ -231,6 +231,7 @@ shortcuts[] =
   { "Delete",         "Clear glyph"         },
   { "Ctrl-A",         "Select all"          },
   { "Ctrl-Z",         "Clear selection"     },
+  { "F4",             "Find character"      },
   { "Ctrl-I",         "Invert glyph"        },
   { "Arrows",         "Nudge glyph"         },
   { "+",              "Zoom in"             },
