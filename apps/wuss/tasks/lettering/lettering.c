@@ -2,6 +2,7 @@
 
 #ifdef WUSS_APP
 
+#include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +37,7 @@
 #include "../common/common.h"
 #include "lettering.h"
 #include "lettering-new.h"
+#include "lettering-prompt.h"
 
 /* Lettering edits one bitmap font face per instance. The face is a private
  * bmfont_t, edited in place (see docs/adr/0003). The grid window shows every
@@ -56,6 +58,7 @@
 #define LT_GRID_ROWS    8   /* and no more than this many tall */
 #define LT_CUSTOM_MAX   1024 /* bytes of preview text */
 #define LT_SCALES       4   /* preview scales, 1x to 4x */
+#define LT_CHARS_MAX    256 /* codepoints the Characters box sets */
 
 static const int lettering_zooms[] =
 {
@@ -79,6 +82,7 @@ enum
 {
   LT_GLYPH_EDIT,
   LT_GLYPH_INVERT,
+  LT_GLYPH_CHARACTERS,
   LT_GLYPH__COUNT
 };
 
@@ -200,6 +204,8 @@ typedef struct lettering
   wuss_gridview_t    *gv;
   int                 drag_gid;  /* the glyph dragged in the grid, or -1 */
   wuss_info_t        *info;      /* the face's statistics, from the menu */
+  letteringprompt_t  *chars;     /* sets a glyph's codepoints */
+  int                 chars_gid; /* the glyph chars shows, or -1 */
   int                 grid_scale; /* 1..LT_SCALES */
   int                 label_w, label_h;
 
@@ -1934,6 +1940,195 @@ static result_t lettering_info_update(lettering_t *lt)
   return wuss_info_set_rows(lt->info, rows, LT_INFO__COUNT);
 }
 
+/* ----- the Characters box ----- */
+
+/* whether p starts "U+" and a hex digit */
+static int lettering_is_uplus(const char *p)
+{
+  return (p[0] == 'U' || p[0] == 'u') && p[1] == '+' &&
+         isxdigit((unsigned char) p[2]);
+}
+
+/* parse text as a glyph's codepoints: U+0041, ranges such as U+0391..U+03A9
+ * and the characters themselves, apart by commas or spaces. Returns the
+ * count, -1 for a token that does not parse or -2 for more than max, with
+ * *bad at the token */
+static int lettering_parse_cps(const char    *text,
+                               unsigned long *cps,
+                               int            max,
+                               const char   **bad)
+{
+  int           n;
+  const char   *p;
+  char         *end;
+  unsigned long first;
+  unsigned long last;
+
+  n = 0;
+  p = text;
+  while (*p != '\0')
+  {
+    if (*p == ',' || *p == ' ')
+    {
+      p++;
+      continue;
+    }
+
+    *bad = p;
+    if (lettering_is_uplus(p))
+    {
+      first = strtoul(p + 2, &end, 16);
+      last  = first;
+      p     = end;
+      if (p[0] == '.' && p[1] == '.')
+      {
+        if (!lettering_is_uplus(p + 2))
+          return -1;
+        last = strtoul(p + 4, &end, 16);
+        p    = end;
+      }
+      if (last < first || last > 0x10FFFF ||
+          (*p != '\0' && *p != ',' && *p != ' '))
+        return -1;
+    }
+    else
+    {
+      /* a character: write a comma or a space as U+002C or U+0020 */
+      p   += utf8_decode(p, (int) strlen(p), &first);
+      last = first;
+    }
+
+    for (; first <= last; first++)
+    {
+      if (n == max)
+        return -2;
+      cps[n++] = first;
+    }
+  }
+
+  return n;
+}
+
+/* letteringprompt_fill_fn_t: the codepoints of the glyph whose editor the
+ * menu is open on, with runs as ranges. opaque is the lettering_t */
+static void lettering_chars_fill(char *text, size_t size, void *opaque)
+{
+  lettering_t  *lt;
+  unsigned long cps[LT_CHARS_MAX];
+  int           n;
+  size_t        len;
+  int           i;
+  int           j;
+  int           w;
+
+  lt = opaque;
+
+  lt->chars_gid = lt->target >= 0 ? lt->editors[lt->target].gid : -1;
+  if (lt->chars_gid < 0)
+    return;
+
+  /* ponytail: shows at most LT_CHARS_MAX codepoints, or what fits the field,
+   * so OK on a glyph with more drops the rest; grow both if fonts need it */
+  n   = MIN(bmfont_get_codepoints(lt->font, lt->chars_gid, cps,
+                                  LT_CHARS_MAX), LT_CHARS_MAX);
+  len = 0;
+  for (i = 0; i < n; i = j)
+  {
+    for (j = i + 1; j < n && cps[j] == cps[j - 1] + 1; j++)
+      ;
+    if (j - i == 1)
+      w = snprintf(text + len, size - len, "%sU+%04lX", i ? ", " : "",
+                   cps[i]);
+    else
+      w = snprintf(text + len, size - len, "%sU+%04lX..U+%04lX",
+                   i ? ", " : "", cps[i], cps[j - 1]);
+    if (w < 0 || (size_t) w >= size - len)
+    {
+      text[len] = '\0'; /* no part entries */
+      break;
+    }
+    len += (size_t) w;
+  }
+}
+
+/* letteringprompt_accept_fn_t: give the glyph the codepoints in text, as one
+ * undo step. Any mapped to another glyph move. opaque is the lettering_t */
+static result_t lettering_chars_accept(const char *text, void *opaque)
+{
+  result_t      rc;
+  lettering_t  *lt;
+  int           gid;
+  const char   *bad;
+  unsigned long cps[LT_CHARS_MAX];
+  int           n;
+  char          message[160];
+  int           moved;
+  unsigned long moved_cp;
+  int           moved_from;
+  int           i;
+  int           other;
+
+  lt  = opaque;
+  gid = lt->chars_gid;
+  if (gid < 0 || gid >= lt->count)
+    return result_OK;
+
+  bad = text;
+  n   = lettering_parse_cps(text, cps, LT_CHARS_MAX, &bad);
+  if (n < 0)
+  {
+    if (n == -2)
+      snprintf(message, sizeof(message),
+               "A glyph can have at most %d characters.", LT_CHARS_MAX);
+    else
+      snprintf(message, sizeof(message),
+               "'%.*s' is not a character. Write U+0041, a range such as "
+               "U+0391..U+03A9, or the characters themselves.",
+               (int) strcspn(bad, ", "), bad);
+    lettering_report(lt->base.wuss, message);
+    return result_OK;
+  }
+
+  /* note what moves from other glyphs, before it does */
+  moved      = 0;
+  moved_cp   = 0;
+  moved_from = -1;
+  for (i = 0; i < n; i++)
+  {
+    other = bmfont_lookup(lt->font, cps[i]);
+    if (other < 0 || other == gid)
+      continue;
+    if (moved++ == 0)
+    {
+      moved_cp   = cps[i];
+      moved_from = other;
+    }
+  }
+
+  lettering_end_stroke(lt);
+  if (lettering_begin_map(lt) != result_OK)
+  {
+    wuss_oom(lt->base.wuss); /* nothing has changed yet */
+    return result_OK;
+  }
+  rc = bmfont_set_codepoints(lt->font, gid, cps, n);
+  lettering_commit(lt, 0); /* only OOM fails, and leaves a valid cmap */
+  lettering_refresh(lt);
+  if (rc != result_OK)
+    return rc;
+
+  if (moved == 1)
+    snprintf(message, sizeof(message), "U+%04lX moved from glyph %d.",
+             moved_cp, moved_from);
+  else if (moved > 1)
+    snprintf(message, sizeof(message),
+             "%d characters moved from other glyphs.", moved);
+  if (moved > 0)
+    lettering_report(lt->base.wuss, message);
+
+  return result_OK;
+}
+
 /* ----- menus ----- */
 
 /* shade the row, for the next open and, if open, on screen */
@@ -2054,6 +2249,9 @@ static void lettering_menus_build(lettering_t *lt)
                       &lt->edit_menu);
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_INVERT, "Invert",
                           wuss_MENU_ITEM_DASHED, "^I");
+  WUSS_MENU_ITEM_WINDOW(items, LT_GLYPH_CHARACTERS, "Characters",
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        letteringprompt_window(lt->chars));
   WUSS_MENU_TITLE(lt->glyph_menu, "Glyph", items, LT_GLYPH__COUNT);
 
   for (i = 0; i < LT_SCALES; i++)
@@ -2292,6 +2490,8 @@ static void lettering_quit(lettering_t *lt)
   free(lt->pend_ink);
   lettering_map_free(&lt->pend_map);
   free(lt->charset);
+  letteringprompt_destroy(lt->chars);
+  lt->chars = NULL;
   wuss_gridview_destroy(lt->gv);
   bmfont_destroy(lt->font);
   lt->font = NULL;
@@ -2602,6 +2802,13 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
                                                        LT_GRID_ROWS));
 
   rc = lettering_info_update(lt);
+  if (rc != result_OK)
+    return rc;
+
+  lt->chars_gid = -1;
+  rc = letteringprompt_create(lt->base.wuss, "Characters", "Set",
+                              lettering_chars_fill, lettering_chars_accept, lt,
+                              &lt->chars);
   if (rc != result_OK)
     return rc;
 
