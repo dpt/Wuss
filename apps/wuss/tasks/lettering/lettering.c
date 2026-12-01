@@ -95,6 +95,7 @@ enum
   LT_EDIT_CLEAR,
   LT_EDIT_SELECT_ALL,
   LT_EDIT_SELECT_NONE,
+  LT_EDIT_FIND,
   LT_EDIT__COUNT
 };
 
@@ -206,6 +207,7 @@ typedef struct lettering
   wuss_info_t        *info;      /* the face's statistics, from the menu */
   letteringprompt_t  *chars;     /* sets a glyph's codepoints */
   int                 chars_gid; /* the glyph chars shows, or -1 */
+  letteringprompt_t  *find;      /* selects the glyph of a character */
   int                 grid_scale; /* 1..LT_SCALES */
   int                 label_w, label_h;
 
@@ -312,6 +314,7 @@ static result_t lettering_new_dialogue(wuss_t *wuss);
 static result_t lettering_load(void *instance, const char *path);
 static result_t lettering_save(const char *path, void *opaque);
 static bool lettering_modified(void *instance);
+static void lettering_menu_update(lettering_t *lt);
 static const wuss_menu_t *lettering_fontmenu(wuss_t *wuss);
 static result_t lettering_fontmenu_select(wuss_t             *wuss,
                                           const wuss_event_t *event);
@@ -2129,6 +2132,58 @@ static result_t lettering_chars_accept(const char *text, void *opaque)
   return result_OK;
 }
 
+/* ----- the Find box ----- */
+
+/* letteringprompt_fill_fn_t: start empty */
+static void lettering_find_fill(char *text, size_t size, void *opaque)
+{
+  NOT_USED(text);
+  NOT_USED(size);
+  NOT_USED(opaque);
+}
+
+/* letteringprompt_accept_fn_t: select the glyph of the first character in
+ * text, written as for the Characters box. opaque is the lettering_t */
+static result_t lettering_find_accept(const char *text, void *opaque)
+{
+  lettering_t  *lt;
+  const char   *bad;
+  unsigned long cps[LT_CHARS_MAX];
+  int           n;
+  char          message[160];
+  int           gid;
+
+  lt  = opaque;
+  bad = text;
+  n   = lettering_parse_cps(text, cps, LT_CHARS_MAX, &bad);
+  if (n == 0)
+    return result_OK;
+
+  if (n == -1)
+  {
+    snprintf(message, sizeof(message),
+             "'%.*s' is not a character. Write U+0041 or the character "
+             "itself.", (int) strcspn(bad, ", "), bad);
+    lettering_report(lt->base.wuss, message);
+    return result_OK;
+  }
+
+  /* n == -2 had more than LT_CHARS_MAX, but cps[0] is good */
+  gid = bmfont_lookup(lt->font, cps[0]);
+  if (gid < 0)
+  {
+    snprintf(message, sizeof(message), "U+%04lX is not in this face.",
+             cps[0]);
+    lettering_report(lt->base.wuss, message);
+    return result_OK;
+  }
+
+  wuss_gridview_select(lt->gv, gid);
+  lettering_menu_update(lt);
+
+  return result_OK;
+}
+
 /* ----- menus ----- */
 
 /* shade the row, for the next open and, if open, on screen */
@@ -2161,6 +2216,7 @@ static void lettering_menu_update(lettering_t *lt)
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_ALL, lt->target < 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_NONE,
                    lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_FIND, lt->target < 0);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_INVERT, targets);
   lettering_enable(lt, &lt->face_menu, LT_FACE_RAISE, ascent > 1);
   lettering_enable(lt, &lt->face_menu, LT_FACE_LOWER, ascent < lt->h - 2);
@@ -2215,6 +2271,9 @@ static void lettering_menus_build(lettering_t *lt)
                           wuss_MENU_ITEM_DASHED, "^A");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_NONE, "Clear selection",
                           wuss_MENU_ITEM_NONE, "^Z");
+  WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_FIND, "Find", wuss_MENU_ITEM_DASHED |
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        letteringprompt_window(lt->find));
   WUSS_MENU_TITLE(lt->edit_menu, "Edit", items, LT_EDIT__COUNT);
 
   items = lt->face_items;
@@ -2492,6 +2551,8 @@ static void lettering_quit(lettering_t *lt)
   free(lt->charset);
   letteringprompt_destroy(lt->chars);
   lt->chars = NULL;
+  letteringprompt_destroy(lt->find);
+  lt->find = NULL;
   wuss_gridview_destroy(lt->gv);
   bmfont_destroy(lt->font);
   lt->font = NULL;
@@ -2809,6 +2870,12 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   rc = letteringprompt_create(lt->base.wuss, "Characters", "Set",
                               lettering_chars_fill, lettering_chars_accept, lt,
                               &lt->chars);
+  if (rc != result_OK)
+    return rc;
+
+  rc = letteringprompt_create(lt->base.wuss, "Find", "Find",
+                              lettering_find_fill, lettering_find_accept, lt,
+                              &lt->find);
   if (rc != result_OK)
     return rc;
 
