@@ -735,7 +735,6 @@ static int gridview_key(wuss_gridview_t *gv, int code, result_t *out_result)
   }
 
   wuss_gridview_select(gv, index);
-  gridview_scroll_to(gv, index);
   return 1;
 }
 
@@ -1170,6 +1169,7 @@ void wuss_gridview_select(wuss_gridview_t *gv, int index)
   (void) bitvec_set(gv->selected, (bitvec_index_t) index);
   gridview_invalidate_cell(gv, index);
   gv->cursor = index;
+  gridview_scroll_to(gv, index);
 }
 
 int wuss_gridview_selected_count(const wuss_gridview_t *gv)
