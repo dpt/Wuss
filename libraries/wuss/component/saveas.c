@@ -147,12 +147,15 @@ static result_t saveas_action_save(wuss_button_t button, void *opaque)
 
   /* A bare leaf goes in the directory set by wuss_saveas_set_dir. With none
    * set it has nowhere to go: the user must drag the icon to a directory
-   * instead, so leave the dialogue open. Not an error. */
+   * instead, so say so and leave the dialogue open. */
   path = wuss_icon_get_text(sa->leaf_icon);
   if (!path_is_full(path))
   {
     if (sa->dir[0] == '\0' || !path_leaf_valid(path))
-      return result_OK;
+      return wuss_error_report(sa->wuss, NULL, "Save As",
+                               "To save, drag the icon to a directory "
+                               "display.",
+                               wuss_ERROR_BUTTONS_OK, NULL, NULL);
     /* the host separator, not pathf, which damages a leaf holding a '.' */
 #ifdef __riscos
     if (snprintf(joined, sizeof(joined), "%s.%s", sa->dir, path) >=

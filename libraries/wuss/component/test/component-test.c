@@ -1176,15 +1176,17 @@ ColourSetOK: ;
     sa_cancel = sawin->icons[2];
     sa_save   = sawin->icons[3];
 
-    /* Save with no full path yet does nothing (prompts, does not call
-     * save_fn) */
+    /* Save with no full path yet reports where to drag, does not call
+     * save_fn and keeps the dialogue open */
+    (void) wuss_window_set_hidden(sawin, 0);
     ev.kind             = wuss_EVENT_ICON;
     ev.data.icon.icon   = sa_save;
     ev.data.icon.action = wuss_MOUSE_UP;
     ev.data.icon.button = wuss_BUTTON_SELECT;
     ev.data.icon.value  = 0;
     if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
-    if (sa_save_calls != 0) goto SaveAsFail;
+    if (sa_save_calls != 0 || sa_rc != result_OK) goto SaveAsFail;
+    if ((sawin->flags & wuss_WINDOW_HIDDEN) != 0) goto SaveAsFail;
 
     /* dragging the file icon onto the receiver's window starts the DataSave
      * protocol; the receiver picks a scratch path and acks it, saveas
