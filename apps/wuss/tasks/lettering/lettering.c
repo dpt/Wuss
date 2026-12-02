@@ -38,6 +38,7 @@
 #include "lettering.h"
 #include "lettering-new.h"
 #include "lettering-prompt.h"
+#include "lettering-transform.h"
 
 /* Lettering edits one bitmap font face per instance. The face is a private
  * bmfont_t, edited in place (see docs/adr/0003). The grid window shows every
@@ -94,6 +95,7 @@ enum
   LT_EDIT_COPY,
   LT_EDIT_PASTE,
   LT_EDIT_CLEAR,
+  LT_EDIT_TRANSFORM,
   LT_EDIT_SELECT_ALL,
   LT_EDIT_SELECT_NONE,
   LT_EDIT_FIND,
@@ -209,6 +211,7 @@ typedef struct lettering
   letteringprompt_t  *chars;     /* sets a glyph's codepoints */
   int                 chars_gid; /* the glyph chars shows, or -1 */
   letteringprompt_t  *find;      /* selects the glyph of a character */
+  letteringtransform_t *transform; /* thickens or outlines the targets */
   int                 grid_scale; /* 1..LT_SCALES */
   int                 label_w, label_h;
 
@@ -899,6 +902,141 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 
   lettering_commit(lt, op == LT_OP_NUDGE);
   lettering_refresh(lt);
+}
+
+/* ----- transform ----- */
+
+/* whether the transform would push any ink of glyph gid off the cell */
+static int lettering_transform_clips(const lettering_t *lt,
+                                     int                gid,
+                                     unsigned           matrix)
+{
+  int x, y;
+  int dx, dy;
+  int tx, ty;
+
+  for (y = 0; y < lt->h; y++)
+    for (x = 0; x < lt->w; x++)
+    {
+      if (!bmfont_get_ink(lt->font, gid, x, y))
+        continue;
+      for (dy = -1; dy <= 1; dy++)
+        for (dx = -1; dx <= 1; dx++)
+        {
+          if (!(matrix & LETTERINGTRANSFORM_CELL(dx + 1, dy + 1)))
+            continue;
+          tx = x + dx;
+          ty = y + dy;
+          if (tx < 0 || tx >= lt->w || ty < 0 || ty >= lt->h)
+            return 1;
+        }
+    }
+
+  return 0;
+}
+
+/* pixel (x, y) of a glyph that was before, once transformed */
+static int lettering_transform_ink(const lettering_t                 *lt,
+                                   const unsigned char               *before,
+                                   int                                x,
+                                   int                                y,
+                                   const letteringtransform_params_t *params)
+{
+  int was;
+  int dx, dy;
+  int sx, sy;
+
+  was = before[y * lt->w + x];
+  if (was && !params->outline)
+    return 1;
+
+  /* ink lands here from each ticked neighbour's opposite side */
+  for (dy = -1; dy <= 1; dy++)
+    for (dx = -1; dx <= 1; dx++)
+    {
+      if (!(params->matrix & LETTERINGTRANSFORM_CELL(dx + 1, dy + 1)))
+        continue;
+      sx = x - dx;
+      sy = y - dy;
+      if (sx >= 0 && sx < lt->w && sy >= 0 && sy < lt->h &&
+          before[sy * lt->w + sx])
+        return !was;
+    }
+
+  return 0;
+}
+
+/* thicken or outline every target glyph, as one undo step. Changes nothing
+ * if any glyph would lose ink off the cell */
+static void lettering_transform(lettering_t                       *lt,
+                                const letteringtransform_params_t *params)
+{
+  size_t               cell;
+  int                  i;
+  int                  gid;
+  int                  reach;
+  int                  slot;
+  const unsigned char *before;
+  int                  x, y;
+  int                  changed;
+  int                  ink;
+
+  if (params->matrix == 0)
+    return;
+
+  lettering_end_stroke(lt);
+
+  i = 0;
+  for (gid = lettering_next_target(lt, &i); gid >= 0;
+       gid = lettering_next_target(lt, &i))
+  {
+    if (lettering_transform_clips(lt, gid, params->matrix))
+    {
+      lettering_report(lt->base.wuss,
+                       "Grow the cell first: the transform would push ink "
+                       "off the cell. Use Face > Cell.");
+      return;
+    }
+  }
+
+  /* ink that spreads right widens the glyph by a pixel */
+  reach = (params->matrix & (LETTERINGTRANSFORM_CELL(2, 0) |
+                             LETTERINGTRANSFORM_CELL(2, 1) |
+                             LETTERINGTRANSFORM_CELL(2, 2))) != 0;
+
+  cell = lettering_cell(lt);
+  lettering_begin(lt);
+  i = 0;
+  for (gid = lettering_next_target(lt, &i); gid >= 0;
+       gid = lettering_next_target(lt, &i))
+  {
+    slot    = lettering_touch(lt, gid);
+    before  = lt->pend_ink + (size_t) slot * cell;
+    changed = 0;
+    for (y = 0; y < lt->h; y++)
+      for (x = 0; x < lt->w; x++)
+      {
+        ink = lettering_transform_ink(lt, before, x, y, params);
+        if (ink != before[y * lt->w + x])
+          changed = 1;
+        bmfont_set_ink(lt->font, gid, x, y, ink);
+      }
+    if (changed)
+      bmfont_set_advance(lt->font, gid,
+                         MIN(lt->pend_adv[slot] + reach, lt->w));
+  }
+
+  lettering_commit(lt, 0);
+  lettering_refresh(lt);
+}
+
+/* letteringtransform_accept_fn_t: opaque is the face */
+static result_t lettering_transform_accept(const letteringtransform_params_t *params,
+                                           void                              *opaque)
+{
+  lettering_transform(opaque, params);
+
+  return result_OK;
 }
 
 /* the first target glyph to the clipboard */
@@ -2257,6 +2395,7 @@ static void lettering_menu_update(lettering_t *lt)
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_PASTE,
                    targets && g.clip.ink != NULL);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_CLEAR, targets);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_TRANSFORM, targets);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_ALL, lt->target < 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_NONE,
                    lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
@@ -2311,6 +2450,9 @@ static void lettering_menus_build(lettering_t *lt)
                           "^V");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_CLEAR, "Clear", wuss_MENU_ITEM_DASHED,
                           "DEL");
+  WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_TRANSFORM, "Transform",
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        letteringtransform_window(lt->transform));
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_ALL, "Select all",
                           wuss_MENU_ITEM_DASHED, "^A");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_NONE, "Clear selection",
@@ -2601,6 +2743,8 @@ static void lettering_quit(lettering_t *lt)
   lt->chars = NULL;
   letteringprompt_destroy(lt->find);
   lt->find = NULL;
+  letteringtransform_destroy(lt->transform);
+  lt->transform = NULL;
   wuss_gridview_destroy(lt->gv);
   bmfont_destroy(lt->font);
   lt->font = NULL;
@@ -2924,6 +3068,11 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   rc = letteringprompt_create(lt->base.wuss, "Find", "Find",
                               lettering_find_fill, lettering_find_accept, lt,
                               &lt->find);
+  if (rc != result_OK)
+    return rc;
+
+  rc = letteringtransform_create(lt->base.wuss, lettering_transform_accept,
+                                 lt, &lt->transform);
   if (rc != result_OK)
     return rc;
 

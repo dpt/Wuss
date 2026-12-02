@@ -545,6 +545,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/lettering/lettering-new.h
         apps/wuss/tasks/lettering/lettering-prompt.c
         apps/wuss/tasks/lettering/lettering-prompt.h
+        apps/wuss/tasks/lettering/lettering-transform.c
+        apps/wuss/tasks/lettering/lettering-transform.h
         apps/wuss/tasks/lettering/lettering.c
         apps/wuss/tasks/lettering/lettering.h
         apps/wuss/tasks/oscillating/oscillating.c
