@@ -717,7 +717,7 @@ if(BUILD_APPS)
                              GIT_TAG 0.1.3)
         FetchContent_Declare(chasehq
                              GIT_REPOSITORY https://github.com/dpt/ChaseHQ.git
-                             GIT_TAG zxgame
+                             GIT_TAG develop
                              SOURCE_SUBDIR none)
         FetchContent_Declare(greatescape
                              GIT_REPOSITORY https://github.com/dpt/The-Great-Escape-in-C.git
