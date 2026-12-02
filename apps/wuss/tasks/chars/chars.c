@@ -115,7 +115,19 @@ static const wuss_menu_t *chars_fontmenu(chars_task_t *task)
   resources   = wuss_get_resources(task->base.wuss);
   bmfonts_dir = pathf("%s/resources/bmfonts", resources);
   return wuss_fontmenu_menu(task->base.wuss, bmfonts_dir, "Font",
-                            wuss_FONTMENU_NONE);
+                            wuss_FONTMENU_NESTED);
+}
+
+/* the font menu's index for the font labelled name, or -1 if not listed */
+static int chars_font_index(chars_task_t *task, const char *name)
+{
+  int i;
+
+  for (i = 0; i < task->nfonts; i++)
+    if (strcmp(wuss_fontmenu_name(task->base.wuss, i), name) == 0)
+      return i;
+
+  return -1;
 }
 
 /* the rows of the grid for page that hold at least one glyph of font:
@@ -295,14 +307,12 @@ static bmfont_t *chars_load_named(chars_task_t *task, const char *name)
  * font, which the picker may not list */
 static result_t chars_edit(chars_task_t *task)
 {
-  const wuss_menu_t *menu;
-  const char        *name;
-  char               filename[DPTLIB_MAXPATH];
+  const char *name;
+  char        filename[DPTLIB_MAXPATH];
 
-  menu = chars_fontmenu(task);
-  if (menu != NULL && task->current >= 0 && task->current < menu->nitems)
-    name = menu->items[task->current].text;
-  else
+  (void) chars_fontmenu(task);
+  name = wuss_fontmenu_name(task->base.wuss, task->current);
+  if (name == NULL)
     name = wuss_get_font_name_n(task->base.wuss, 0);
   if (name == NULL)
     return result_OK;
@@ -618,8 +628,8 @@ static result_t chars_init(chars_task_t *task)
   wuss_t            *wuss;
   bmfont_t          *font;
   const wuss_menu_t *menu;
+  int                nfonts;
   const char        *sysname;
-  int                i;
   int                cell_w, cell_h;
   size2d_t           screen;
   size2d_t           grid;
@@ -644,18 +654,17 @@ static result_t chars_init(chars_task_t *task)
   if (menu == NULL)
     return result_OOM;
 
-  task->fonts = calloc((size_t) menu->nitems, sizeof(*task->fonts));
-  if (menu->nitems > 0 && task->fonts == NULL)
+  nfonts      = wuss_fontmenu_count(wuss);
+  task->fonts = calloc((size_t) nfonts, sizeof(*task->fonts));
+  if (nfonts > 0 && task->fonts == NULL)
     return result_OOM;
-  task->nfonts = menu->nitems; /* QUIT walks fonts[] by this */
+  task->nfonts = nfonts; /* QUIT walks fonts[] by this */
 
   /* tick the system font's row, if the picker lists it. fonts[current]
    * stays NULL: the system font is wuss's, not ours to release. */
   sysname = wuss_get_font_name_n(wuss, 0);
   if (sysname != NULL)
-    for (i = 0; i < task->nfonts; i++)
-      if (strcmp(menu->items[i].text, sysname) == 0)
-        task->current = i;
+    task->current = chars_font_index(task, sysname);
 
   /* optional: without it the numbers use the wuss system font */
   task->index_font = chars_load_named(task, CHARS_INDEX_FONT);
@@ -889,18 +898,16 @@ static result_t chars_handle(wuss_window_t      *window,
       if (name == NULL)
         return result_OK;
 
-      rc = chars_set_font(cc, event->data.menu_select.index, name);
+      rc = chars_set_font(cc, chars_font_index(cc, name), name);
 
       /* ADJUST keeps the chain open without rebuilding it, so the fresh-open
        * tick set in chars_pre_submenu_open is now stale on screen; retick
-       * the still-open font level in place to match cc->current (a no-op
-       * once a SELECT pick has closed the chain). Use the event's own menu,
-       * not a fresh chars_fontmenu(cc) -- that can rebuild the fontmenu
-       * singleton at a new address while this handle's chain node still
-       * points at the old one, which would leave the open submenu's
-       * node->menu dangling. */
-      wuss_menu_tick_exclusive_live(cc->base.menu_handle,
-                                    event->data.menu_select.menu,
+       * the still-open family and face levels in place to match
+       * cc->current (a no-op once a SELECT pick has closed the chain). Do
+       * not call chars_fontmenu(cc) first -- that can rebuild the fontmenu
+       * singleton at a new address while this handle's chain still points
+       * at the old one. */
+      wuss_fontmenu_set_ticked_live(cc->base.wuss, cc->base.menu_handle,
                                     cc->current);
 
       return rc;

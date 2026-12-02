@@ -22,39 +22,57 @@
 
 /* ----------------------------------------------------------------------- */
 
-/* ponytail: flat list, one item per face (or, with wuss_FONTMENU_FAMILIES,
- * per family), no family/weight grouping into submenus.
- * wuss_fontmenu_selected then needs only a single pointer compare. Add a
- * grouping pass (and widen the identity check to the submenus) if a font
- * directory ever gets big enough to want it. One per wuss_t, rebuilt lazily
- * when the caller's dir or flags change and freed by wuss_destroy. */
+/* One per wuss_t, rebuilt lazily when the caller's dir or flags change and
+ * freed by wuss_destroy. names[] holds every label, sorted family first, and
+ * is what an index means to the public API. The menu rows borrow their text
+ * from it: one row per name when flat, or with wuss_FONTMENU_NESTED one row
+ * per family (text from families[]) whose submenu subs[f] is a slice of
+ * subitems[] -- the style part of each of that family's names. */
 struct wuss__fontmenu
 {
-  char                 *dir;   /* owned copy; whose fonts the menu was built
-                                * from -- callers pass a pathf() scratch
-                                * pointer, so this cannot just borrow it */
-  wuss_fontmenu_flags_t flags; /* what the menu was built with */
+  char                 *dir;       /* owned copy; whose fonts the menu was
+                                    * built from -- callers pass a pathf()
+                                    * scratch pointer, so this cannot just
+                                    * borrow it */
+  wuss_fontmenu_flags_t flags;     /* what the menu was built with */
   wuss_menu_t          *menu;
+  char                **names;     /* owned; sorted labels */
+  int                   nnames;
+  char                **families;  /* NESTED: owned family names, one per
+                                    * top-level row */
+  wuss_menu_t          *subs;      /* NESTED: one submenu per family row */
+  wuss_menu_item_t     *subitems;  /* NESTED: nnames rows, sliced by subs */
 };
 
-/* Free fm's owned blocks -- text, items, title, node, dir -- leaving
- * fm->menu/fm->dir cleared so the next call rebuilds from scratch.
- * Tolerates NULL text for partial unwinding. */
+/* Free fm's owned blocks, leaving every pointer cleared so the next call
+ * rebuilds from scratch. Tolerates a partly built fm for unwinding. */
 static void fontmenu_clear(const alloc_t *alloc, struct wuss__fontmenu *fm)
 {
   int i;
 
+  if (fm->families != NULL)
+    for (i = 0; i < fm->menu->nitems; i++)
+      alloc->free(fm->families[i]);
+  alloc->free(fm->families);
+  alloc->free(fm->subitems);
+  alloc->free(fm->subs);
   if (fm->menu != NULL)
   {
-    for (i = 0; i < fm->menu->nitems; i++)
-      alloc->free((void *) fm->menu->items[i].text); /* discard const */
-    alloc->free((void *) fm->menu->items);           /* discard const */
-    alloc->free((void *) fm->menu->title);           /* discard const */
+    alloc->free((void *) fm->menu->items); /* discard const */
+    alloc->free((void *) fm->menu->title); /* discard const */
     alloc->free(fm->menu);
   }
+  for (i = 0; i < fm->nnames; i++)
+    alloc->free(fm->names[i]);
+  alloc->free(fm->names);
   alloc->free(fm->dir);
-  fm->menu = NULL;
-  fm->dir  = NULL;
+  fm->dir      = NULL;
+  fm->menu     = NULL;
+  fm->names    = NULL;
+  fm->nnames   = 0;
+  fm->families = NULL;
+  fm->subs     = NULL;
+  fm->subitems = NULL;
 }
 
 void wuss__fontmenu_free(wuss_t *wuss)
@@ -69,9 +87,9 @@ void wuss__fontmenu_free(wuss_t *wuss)
 
 /* ----------------------------------------------------------------------- */
 
-/* Growable list of name copies, filled by the enumerate callback. Transient:
- * freed before create returns. Routed through the caller's hooks so even the
- * scratch never touches raw stdlib. */
+/* Growable list of name copies, filled by the enumerate callback. Routed
+ * through the caller's hooks so even the scratch never touches raw
+ * stdlib. */
 typedef struct fontmenu_names
 {
   const alloc_t      *alloc;    /* borrowed; the resolved hooks */
@@ -161,68 +179,46 @@ static void fontmenu_names_free(fontmenu_names_t *nl)
   nl->n = nl->cap = 0;
 }
 
-static int name_cmp(const void *a, const void *b)
+/* Length of the family part of "Family Style": up to the last space, or the
+ * whole name if it has none. */
+static size_t family_len(const char *name)
 {
-  return strcmp(*(const char *const *) a, *(const char *const *) b);
+  const char *space;
+
+  space = strrchr(name, ' ');
+  return space != NULL ? (size_t) (space - name) : strlen(name);
 }
 
-/* ----------------------------------------------------------------------- */
-
-/* Build fm->menu, copying each names[i] in (the scratch list keeps its own
- * copies). On failure everything taken is freed and fm->menu is left NULL. */
-static result_t build_menu(const alloc_t         *alloc,
-                           struct wuss__fontmenu *fm,
-                           char                 **names,
-                           int                    nnames,
-                           const char            *title)
+/* True if names a and b share a family. */
+static int same_family(const char *a, const char *b)
 {
-  wuss_menu_item_t *items;
-  int               i;
+  size_t len;
 
-  items = NULL;
+  len = family_len(a);
+  return len == family_len(b) && strncmp(a, b, len) == 0;
+}
 
-  fm->menu = alloc->malloc(sizeof(*fm->menu));
-  if (fm->menu == NULL)
-    return result_OOM;
-  fm->menu->title  = NULL;
-  fm->menu->items  = NULL;
-  fm->menu->nitems = 0;
+/* Family first, then style, so a family's faces stay together even when
+ * another family's name extends it ("Foo Italic", "Foo Sans Bold"). */
+static int name_cmp(const void *a, const void *b)
+{
+  const char *na;
+  const char *nb;
+  size_t      la;
+  size_t      lb;
+  int         c;
 
-  if (nnames > 0)
-  {
-    items = alloc->malloc((size_t) nnames * sizeof(*items));
-    if (items == NULL)
-    {
-      fontmenu_clear(alloc, fm);
-      return result_OOM;
-    }
-    memset(items, 0, (size_t) nnames * sizeof(*items));
-    fm->menu->items  = items;
-    fm->menu->nitems = nnames; /* items zeroed: fontmenu_clear's NULL-text
-                                * loop is safe */
-  }
+  na = *(const char *const *) a;
+  nb = *(const char *const *) b;
+  la = family_len(na);
+  lb = family_len(nb);
 
-  fm->menu->title = alloc_strdup(alloc, title ? title : "Font");
-  if (fm->menu->title == NULL)
-  {
-    fontmenu_clear(alloc, fm);
-    return result_OOM;
-  }
-
-  for (i = 0; i < nnames; i++)
-  {
-    items[i].text = alloc_strdup(alloc, names[i]);
-    if (items[i].text == NULL)
-    {
-      fontmenu_clear(alloc, fm);
-      return result_OOM;
-    }
-    items[i].flags   = wuss_MENU_ITEM_NONE;
-    items[i].submenu = NULL;
-    items[i].window  = NULL;
-  }
-
-  return result_OK;
+  c = strncmp(na, nb, MIN(la, lb));
+  if (c != 0)
+    return c;
+  if (la != lb)
+    return la < lb ? -1 : 1;
+  return strcmp(na + la, nb + lb);
 }
 
 /* Drop adjacent duplicate names from a sorted list -- one per family once
@@ -244,6 +240,108 @@ static void fontmenu_names_uniq(fontmenu_names_t *nl)
   nl->n = j + 1;
 }
 
+/* ----------------------------------------------------------------------- */
+
+/* Build the NESTED family rows and their submenus into fm, whose top-level
+ * items[] has room for one row per name. Returns the family count, or -1
+ * on OOM (fm is left for fontmenu_clear to unwind). */
+static int build_nested(const alloc_t         *alloc,
+                        struct wuss__fontmenu *fm,
+                        wuss_menu_item_t      *items)
+{
+  const char *name;
+  size_t      len;
+  int         nfam;
+  int         i;
+
+  fm->families = alloc->malloc((size_t) fm->nnames * sizeof(*fm->families));
+  fm->subs     = alloc->malloc((size_t) fm->nnames * sizeof(*fm->subs));
+  fm->subitems = alloc->malloc((size_t) fm->nnames * sizeof(*fm->subitems));
+  if (fm->families == NULL || fm->subs == NULL || fm->subitems == NULL)
+    return -1;
+  memset(fm->subitems, 0, (size_t) fm->nnames * sizeof(*fm->subitems));
+
+  nfam = 0;
+  for (i = 0; i < fm->nnames; i++)
+  {
+    name = fm->names[i];
+    len  = family_len(name);
+
+    if (i == 0 || !same_family(fm->names[i - 1], name))
+    {
+      fm->families[nfam] = alloc->malloc(len + 1);
+      if (fm->families[nfam] == NULL)
+        return -1;
+      memcpy(fm->families[nfam], name, len);
+      fm->families[nfam][len] = '\0';
+
+      fm->subs[nfam].title  = fm->families[nfam];
+      fm->subs[nfam].items  = &fm->subitems[i];
+      fm->subs[nfam].nitems = 0;
+
+      items[nfam].text    = fm->families[nfam];
+      items[nfam].submenu = &fm->subs[nfam];
+      nfam++;
+      fm->menu->nitems = nfam; /* so fontmenu_clear frees families[] */
+    }
+
+    fm->subitems[i].text = name[len] == ' ' ? name + len + 1 : name;
+    fm->subs[nfam - 1].nitems++;
+  }
+
+  return nfam;
+}
+
+/* Build fm->menu over fm->names. On failure everything taken is freed. */
+static result_t build_menu(const alloc_t         *alloc,
+                           struct wuss__fontmenu *fm,
+                           const char            *title,
+                           int                    nested)
+{
+  wuss_menu_item_t *items;
+  int               i;
+
+  items = NULL;
+
+  fm->menu = alloc->malloc(sizeof(*fm->menu));
+  if (fm->menu == NULL)
+    goto oom;
+  fm->menu->title  = NULL;
+  fm->menu->items  = NULL;
+  fm->menu->nitems = 0;
+
+  fm->menu->title = alloc_strdup(alloc, title ? title : "Font");
+  if (fm->menu->title == NULL)
+    goto oom;
+
+  if (fm->nnames == 0)
+    return result_OK;
+
+  items = alloc->malloc((size_t) fm->nnames * sizeof(*items));
+  if (items == NULL)
+    goto oom;
+  memset(items, 0, (size_t) fm->nnames * sizeof(*items));
+  fm->menu->items = items;
+
+  if (nested)
+  {
+    if (build_nested(alloc, fm, items) < 0)
+      goto oom;
+  }
+  else
+  {
+    for (i = 0; i < fm->nnames; i++)
+      items[i].text = fm->names[i];
+    fm->menu->nitems = fm->nnames;
+  }
+
+  return result_OK;
+
+oom:
+  fontmenu_clear(alloc, fm);
+  return result_OOM;
+}
+
 /* (Re)build fm from dir's fonts, less any wuss's SYSTEM-class ones. */
 static result_t fontmenu_build(struct wuss__fontmenu *fm,
                                const char            *dir,
@@ -255,6 +353,7 @@ static result_t fontmenu_build(struct wuss__fontmenu *fm,
   const alloc_t   *alloc;
   char            *dir_copy;
   fontmenu_names_t nl;
+  int              nested;
 
   alloc = &wuss->alloc;
 
@@ -268,10 +367,12 @@ static result_t fontmenu_build(struct wuss__fontmenu *fm,
   if (dir_copy == NULL)
     return result_OOM;
 
+  nested = (flags & wuss_FONTMENU_NESTED) != 0;
+
   memset(&nl, 0, sizeof(nl));
   nl.alloc    = alloc;
   nl.wuss     = wuss;
-  nl.families = (flags & wuss_FONTMENU_FAMILIES) != 0;
+  nl.families = !nested && (flags & wuss_FONTMENU_FAMILIES) != 0;
 
   rc = bmfont_enumerate(dir, collect_name, &nl);
   if (rc != result_OK)
@@ -286,8 +387,11 @@ static result_t fontmenu_build(struct wuss__fontmenu *fm,
   if (nl.families)
     fontmenu_names_uniq(&nl);
 
-  rc = build_menu(alloc, fm, nl.names, nl.n, title);
-  fontmenu_names_free(&nl); /* build_menu copied what it needed */
+  /* fm takes the names over */
+  fm->names  = nl.names;
+  fm->nnames = nl.n;
+
+  rc = build_menu(alloc, fm, title, nested);
   if (rc != result_OK)
   {
     alloc->free(dir_copy);
@@ -315,21 +419,20 @@ static struct wuss__fontmenu *fontmenu_state(const wuss_t *wuss)
   if (fm == NULL)
     return NULL;
 
-  fm->dir   = NULL;
+  memset(fm, 0, sizeof(*fm));
   fm->flags = wuss_FONTMENU_NONE;
-  fm->menu  = NULL;
 
   owner->fontmenu = fm;
   return fm;
 }
 
-/* The built menu, or NULL if wuss has not built one yet. */
-static const wuss_menu_t *fontmenu_built(const wuss_t *wuss)
+/* wuss's font menu state if a menu has been built, else NULL. */
+static struct wuss__fontmenu *fontmenu_built(const wuss_t *wuss)
 {
-  if (wuss == NULL || wuss->fontmenu == NULL)
+  if (wuss == NULL || wuss->fontmenu == NULL || wuss->fontmenu->menu == NULL)
     return NULL;
 
-  return wuss->fontmenu->menu;
+  return wuss->fontmenu;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -356,39 +459,86 @@ const wuss_menu_t *wuss_fontmenu_menu(const wuss_t         *wuss,
   return fm->menu;
 }
 
+int wuss_fontmenu_count(const wuss_t *wuss)
+{
+  struct wuss__fontmenu *fm;
+
+  fm = fontmenu_built(wuss);
+  return fm != NULL ? fm->nnames : 0;
+}
+
+const char *wuss_fontmenu_name(const wuss_t *wuss, int index)
+{
+  struct wuss__fontmenu *fm;
+
+  fm = fontmenu_built(wuss);
+  if (fm == NULL || index < 0 || index >= fm->nnames)
+    return NULL;
+
+  return fm->names[index];
+}
+
 const char *wuss_fontmenu_selected(const wuss_t       *wuss,
                                    const wuss_event_t *ev)
 {
-  const wuss_menu_t *menu;
-  int                index;
+  struct wuss__fontmenu *fm;
+  int index;
+  int f;
 
-  menu = fontmenu_built(wuss);
-  if (menu == NULL)
+  fm = fontmenu_built(wuss);
+  if (fm == NULL)
     return NULL;
 
-  index = wuss_menu_select_index(ev, menu);
-  if (index < 0)
-    return NULL;
+  if (fm->subs == NULL)
+  {
+    index = wuss_menu_select_index(ev, fm->menu);
+    return index >= 0 ? fm->names[index] : NULL;
+  }
 
-  return menu->items[index].text;
+  for (f = 0; f < fm->menu->nitems; f++)
+  {
+    index = wuss_menu_select_index(ev, &fm->subs[f]);
+    if (index >= 0)
+      return fm->names[fm->subs[f].items - fm->subitems + index];
+  }
+
+  return NULL;
+}
+
+void wuss_fontmenu_set_ticked_live(const wuss_t      *wuss,
+                                   wuss_menu_handle_t handle,
+                                   int                index)
+{
+  struct wuss__fontmenu *fm;
+  int family;
+  int f;
+  int row;
+
+  fm = fontmenu_built(wuss);
+  if (fm == NULL)
+    return;
+
+  if (fm->subs == NULL)
+  {
+    wuss_menu_tick_exclusive_live(handle, fm->menu, index);
+    return;
+  }
+
+  /* tick the face in its family's submenu and the family's own row */
+  family = -1;
+  for (f = 0; f < fm->menu->nitems; f++)
+  {
+    row = index - (int) (fm->subs[f].items - fm->subitems);
+    if (row < 0 || row >= fm->subs[f].nitems)
+      row = -1;
+    else
+      family = f;
+    wuss_menu_tick_exclusive_live(handle, &fm->subs[f], row);
+  }
+  wuss_menu_tick_exclusive_live(handle, fm->menu, family);
 }
 
 void wuss_fontmenu_set_ticked(const wuss_t *wuss, int index)
 {
-  const wuss_menu_t *menu;
-  wuss_menu_item_t  *items;
-  int                i;
-
-  menu = fontmenu_built(wuss);
-  if (menu == NULL)
-    return;
-
-  /* the menu is ours to mutate; only wuss_fontmenu_menu hands it out const */
-  items = (wuss_menu_item_t *) menu->items;
-
-  for (i = 0; i < menu->nitems; i++)
-    if (i == index)
-      items[i].flags |= wuss_MENU_ITEM_TICKED;
-    else
-      items[i].flags &= ~(wuss_menu_item_flags_t) wuss_MENU_ITEM_TICKED;
+  wuss_fontmenu_set_ticked_live(wuss, NULL, index);
 }

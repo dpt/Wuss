@@ -550,6 +550,55 @@ DialogueOK: ;
         goto FontMenuFail;
     }
 
+    /* wuss_FONTMENU_NESTED lists families, each with a submenu of styles; a
+     * pick resolves to the whole "Family Style" name and ticks both rows */
+    {
+      const wuss_menu_t *sub;
+      int                fam;
+      int                index;
+
+      dir = pathf("%s/resources/bmfonts", resources);
+      fmm = wuss_fontmenu_menu(wuss, dir, "Face", wuss_FONTMENU_NESTED);
+      if (fmm == NULL)                                    goto FontMenuFail;
+
+      fam = -1;
+      for (i = 0; i < fmm->nitems; i++)
+        if (strcmp(fmm->items[i].text, "MS Sans Serif") == 0)
+          fam = i;
+      if (fam < 0 || fmm->items[fam].submenu == NULL)    goto FontMenuFail;
+      if (wuss_fontmenu_count(wuss) < fmm->nitems)       goto FontMenuFail;
+
+      sub                        = fmm->items[fam].submenu;
+      ev.kind                    = wuss_EVENT_MENU_SELECT;
+      ev.data.menu_select.menu   = sub;
+      ev.data.menu_select.index  = 0;
+      ev.data.menu_select.button = wuss_BUTTON_SELECT;
+      name = wuss_fontmenu_selected(wuss, &ev);
+      if (name == NULL || strncmp(name, "MS Sans Serif ", 14) != 0 ||
+          strcmp(name + 14, sub->items[0].text) != 0)
+        goto FontMenuFail;
+
+      index = -1;
+      for (i = 0; i < wuss_fontmenu_count(wuss); i++)
+        if (wuss_fontmenu_name(wuss, i) == name)
+          index = i;
+      if (index < 0)                                      goto FontMenuFail;
+
+      wuss_fontmenu_set_ticked(wuss, index);
+      if ((fmm->items[fam].flags & wuss_MENU_ITEM_TICKED) == 0 ||
+          (sub->items[0].flags & wuss_MENU_ITEM_TICKED) == 0)
+        goto FontMenuFail;
+      wuss_fontmenu_set_ticked(wuss, -1);
+      if ((fmm->items[fam].flags & wuss_MENU_ITEM_TICKED) != 0 ||
+          (sub->items[0].flags & wuss_MENU_ITEM_TICKED) != 0)
+        goto FontMenuFail;
+
+      /* the top-level family row is not a pick */
+      ev.data.menu_select.menu  = fmm;
+      ev.data.menu_select.index = fam;
+      if (wuss_fontmenu_selected(wuss, &ev) != NULL)      goto FontMenuFail;
+    }
+
     /* missing directory is surfaced by leaving the menu unbuilt, not
      * swallowed */
     if (wuss_fontmenu_menu(wuss, "no/such/dir/here", NULL,

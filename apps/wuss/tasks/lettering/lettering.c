@@ -2412,7 +2412,7 @@ static const wuss_menu_t *lettering_fontmenu(wuss_t *wuss)
   return wuss_fontmenu_menu(wuss,
                             pathf("%s/resources/bmfonts",
                                   wuss_get_resources(wuss)),
-                            "Face", wuss_FONTMENU_NONE);
+                            "Face", wuss_FONTMENU_NESTED);
 }
 
 /* taskapp_desc_t::open_select: open the face picked from the fontmenu */

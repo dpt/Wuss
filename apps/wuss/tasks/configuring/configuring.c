@@ -1584,29 +1584,38 @@ static const wuss_menu_t *configuring_fontmenu(configuring_task_t *task)
   resources = wuss_get_resources(task->base.wuss);
   return wuss_fontmenu_menu(task->base.wuss,
                             pathf("%s/resources/bmfonts", resources), "Font",
-                            wuss_FONTMENU_NONE);
+                            wuss_FONTMENU_NESTED);
+}
+
+/* Tick the system font in the font menu, redrawing it if open. */
+static void configuring_tick_font(configuring_task_t *task)
+{
+  const char *current;
+  int         n;
+  int         ticked;
+  int         i;
+
+  current = wuss_get_font_name_n(task->base.wuss, 0);
+  n       = current != NULL ? wuss_fontmenu_count(task->base.wuss) : 0;
+  ticked  = -1;
+  for (i = 0; i < n; i++)
+    if (strcmp(wuss_fontmenu_name(task->base.wuss, i), current) == 0)
+      ticked = i;
+
+  wuss_fontmenu_set_ticked_live(task->base.wuss, task->base.menu_handle,
+                                ticked);
 }
 
 /* Open the font menu at the pointer with the system font's row ticked. */
 static result_t configuring_open_fontmenu(configuring_task_t *task)
 {
   const wuss_menu_t *menu;
-  const char        *current;
-  int                ticked;
-  int                i;
 
   menu = configuring_fontmenu(task);
   if (menu == NULL)
     return result_OOM;
 
-  current = wuss_get_font_name_n(task->base.wuss, 0);
-  ticked  = -1;
-  if (current != NULL)
-    for (i = 0; i < menu->nitems; i++)
-      if (strcmp(menu->items[i].text, current) == 0)
-        ticked = i;
-
-  wuss_fontmenu_set_ticked(task->base.wuss, ticked);
+  configuring_tick_font(task);
   return wuss_menu_open_at_pointer(task->base.delegate, menu,
                                    &task->base.menu_handle);
 }
@@ -2042,9 +2051,7 @@ static result_t configuring_handle(wuss_window_t      *window,
         return result_OK;
 
       rc = configuring_set_font(cc, name);
-      wuss_menu_tick_exclusive_live(cc->base.menu_handle,
-                                    event->data.menu_select.menu,
-                                    event->data.menu_select.index);
+      configuring_tick_font(cc); /* an ADJUST pick leaves the menu open */
       return rc;
     }
 

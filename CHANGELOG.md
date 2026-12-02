@@ -96,6 +96,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `wuss_colourmenu_open` opens the palette colour menu as a submenu, as `wuss_colourmenu_open_rgb` does for RGB colours.
+- `wuss_FONTMENU_NESTED` lists font families, each with a submenu of its faces. `wuss_fontmenu_count`, `wuss_fontmenu_name` and `wuss_fontmenu_set_ticked_live` work with font indices in either layout. Chars' Font menu, Lettering's Open face menu and Configuring's system font menu use it.
 
 ## [0.27.0] - 2026-11-26
 

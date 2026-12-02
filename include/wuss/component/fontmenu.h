@@ -10,9 +10,10 @@
  * wuss_destroy. wuss_fontmenu_menu() builds it (or rebuilds it, if \p dir or
  * \p flags differ from the call that built it) and hands back a plain
  * wuss_menu_t (see wuss/menu.h): one leaf item per font, alphabetically
- * sorted, its label the font's leafname sans ".png". A task opens it with
- * wuss_menu_open and, in its wuss_EVENT_MENU_SELECT case, calls
- * wuss_fontmenu_selected to turn the event back into a font name -- no
+ * sorted, its label the font's leafname sans ".png" -- or one item per
+ * family with a submenu of its faces (\ref wuss_FONTMENU_NESTED). A task
+ * opens it with wuss_menu_open and, in its wuss_EVENT_MENU_SELECT case,
+ * calls wuss_fontmenu_selected to turn the event back into a font name -- no
  * indexing into menu->items by hand.
  *
  * Built only when WUSS_COMPONENTS is defined (which implies WUSS_MENUS).
@@ -44,7 +45,15 @@ typedef enum wuss_fontmenu_flags
    * name alone, e.g. "GrongyUI". wuss_fontmenu_selected then returns that
    * family name; pick a face from it with bmfontfamily_scan and friends.
    */
-  wuss_FONTMENU_FAMILIES = 1 << 0
+  wuss_FONTMENU_FAMILIES = 1 << 0,
+
+  /**
+   * List families with a submenu of faces: one item per family, labelled
+   * with the family name, whose submenu lists that family's styles, e.g.
+   * "Bold". wuss_fontmenu_selected still returns the whole "Family Style"
+   * label. Overrides \ref wuss_FONTMENU_FAMILIES.
+   */
+  wuss_FONTMENU_NESTED   = 1 << 1
 }
 wuss_fontmenu_flags_t;
 
@@ -96,19 +105,56 @@ const char *wuss_fontmenu_selected(const wuss_t       *wuss,
                                    const wuss_event_t *ev);
 
 /**
- * Tick the item at \p index and untick every other item, so the menu shows
- * which font is currently in use. The menu is caller-displayed, not redrawn
- * here -- call before wuss_menu_open (or reopen the menu) for the tick to be
- * seen. Affects every caller sharing \p wuss's menu.
+ * The number of fonts the menu lists: faces, or families with \ref
+ * wuss_FONTMENU_FAMILIES. With \ref wuss_FONTMENU_NESTED this counts faces,
+ * not the top-level rows.
+ *
+ * \param[in] wuss Owner, as for wuss_fontmenu_menu.
+ * \return The count, or 0 if the menu has not been built yet.
+ */
+int wuss_fontmenu_count(const wuss_t *wuss);
+
+/**
+ * The name of font \p index, in the menu's sorted order: what
+ * wuss_fontmenu_selected returns for that font.
  *
  * \param[in] wuss  Owner, as for wuss_fontmenu_menu.
- * \param[in] index Row to tick, or -1 to untick every row (e.g. when a font
- *                  outside the menu, such as the wuss system font, is in
- *                  use). Out-of-range values other than -1 still untick
- *                  every row. A no-op if the menu has not been built yet
- *                  (call wuss_fontmenu_menu first).
+ * \param[in] index Font index, 0 to wuss_fontmenu_count - 1.
+ * \return The name (borrowed, valid until the next call that rebuilds the
+ *         menu), or NULL if \p index is out of range or the menu has not
+ *         been built yet.
+ */
+const char *wuss_fontmenu_name(const wuss_t *wuss, int index);
+
+/**
+ * Tick font \p index and untick every other font, so the menu shows which
+ * font is currently in use. With \ref wuss_FONTMENU_NESTED, the font's
+ * family row is ticked too. The menu is caller-displayed, not redrawn here
+ * -- call before wuss_menu_open (or reopen the menu) for the tick to be
+ * seen, or use wuss_fontmenu_set_ticked_live. Affects every caller sharing
+ * \p wuss's menu.
+ *
+ * \param[in] wuss  Owner, as for wuss_fontmenu_menu.
+ * \param[in] index Font index (see wuss_fontmenu_name) to tick, or -1 to
+ *                  untick every row (e.g. when a font outside the menu, such
+ *                  as the wuss system font, is in use). Out-of-range values
+ *                  other than -1 still untick every row. A no-op if the menu
+ *                  has not been built yet (call wuss_fontmenu_menu first).
  */
 void wuss_fontmenu_set_ticked(const wuss_t *wuss, int index);
+
+/**
+ * As wuss_fontmenu_set_ticked, then redraw the changed rows of any of the
+ * menu's levels open in \p handle's chain (see
+ * wuss_menu_tick_exclusive_live).
+ *
+ * \param[in] wuss   Owner, as for wuss_fontmenu_menu.
+ * \param[in] handle Chain handle from wuss_menu_open, or NULL.
+ * \param[in] index  As for wuss_fontmenu_set_ticked.
+ */
+void wuss_fontmenu_set_ticked_live(const wuss_t      *wuss,
+                                   wuss_menu_handle_t handle,
+                                   int                index);
 
 #ifdef __cplusplus
 }
