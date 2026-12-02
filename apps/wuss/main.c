@@ -1,8 +1,13 @@
 /* wuss/main.c -- Wuss - interactive minimal window manager demo */
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if defined(_WIN32) && !defined(PATH_MAX)
+#define PATH_MAX _MAX_PATH /* MSVC's name for it */
+#endif
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -859,6 +864,9 @@ int main(int argc, char *argv[])
   static char bundle_resources[1024];
 #endif
   wuss_options_t opts;
+#ifndef __riscos
+  static char    full_resources[PATH_MAX];
+#endif
   theme_t        theme;
 
 #ifdef WUSS_MACOS_BUNDLE
@@ -898,6 +906,17 @@ int main(int argc, char *argv[])
 
   if (!options_parse(argc, argv, &opts))
     return EXIT_FAILURE;
+
+#ifndef __riscos
+  /* a full root, so a document opened from under it (a face from the font
+   * menu) has a full path, which Save As saves back to on RETURN */
+#ifdef _WIN32
+  if (_fullpath(full_resources, opts.resources, sizeof(full_resources)))
+#else
+  if (realpath(opts.resources, full_resources))
+#endif
+    opts.resources = full_resources;
+#endif
 
 #ifdef WUSS_ICONBAR
   filing_set_root(opts.root);
