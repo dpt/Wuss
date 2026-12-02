@@ -22,6 +22,13 @@ Each config has its own build directory. There is **no** plain `build/`. Never r
 - `build-sdl/` — Release, ASan on, tests and apps on (`BUILD_APPS=ON`). Use it for the interactive `wuss` app (target `wuss`) and for anything under `apps/wuss/tasks/`.
 - `build-wuss-min/` — Release, tests with `WUSS_FURNITURE=OFF`. It checks that the subsystem options still build when trimmed. If it is missing, configure with `cmake -B build-wuss-min -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=YES -DWUSS_FURNITURE=OFF -DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
 - RISC OS: GCCSDK cross build through `cmake/riscos.cmake`. No build directory exists for it. Leave it alone unless you work on RISC OS.
+- `build-macos/` — Release, no ASan, `WUSS_MACOS_BUNDLE=ON`. It makes a self-contained `Wuss.app`. If it is missing, follow these steps:
+  1. Configure with `cmake -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_APPS=ON -DWUSS_MACOS_BUNDLE=ON -DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
+  2. Build with `cmake --build build-macos --target wuss`.
+  3. Assemble with `cmake --install build-macos --prefix "$PWD/build-macos/dist"`. This step copies `resources/` (without `test` and `sources`) and DPTLib's bmfonts into the bundle. `fixup_bundle` copies the Homebrew dylibs into `Contents/Frameworks`. Then `codesign` signs the bundle ad hoc.
+  4. Run `open build-macos/dist/Wuss.app`. The app finds its resources in `Contents/Resources` through `SDL_GetBasePath`. `--resources` still overrides that.
+
+  Do not turn on `USE_ASAN` here, or `fixup_bundle` also copies the ASan runtime. The bundle is for one architecture and has no Developer ID signature or notarisation. The icon is `apps/wuss/macos/wuss.icns`, made from `resources/wuss-large.png` with `sips` and `iconutil`.
 - `build-emscripten/` — WebAssembly build of the `wuss` app. If it is missing, follow these steps:
   1. Configure with `emcmake cmake -B build-emscripten -G Ninja -DBUILD_APPS=ON -DBUILD_TESTS=OFF`.
   2. Build with `cmake --build build-emscripten --target wuss`.

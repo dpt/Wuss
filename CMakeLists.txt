@@ -36,6 +36,7 @@ option(WUSS_GADGETS "Build the Wuss compound in-window gadgets (implies WUSS_MEN
 option(WUSS_COMPONENTS "Build the Wuss shared task components (implies WUSS_GADGETS)" ON)
 option(BUILD_TESTS "Build test program" OFF)
 option(BUILD_APPS "Build the Wuss interactive demo" OFF)
+option(WUSS_MACOS_BUNDLE "Build wuss as a self-contained macOS .app (assembled by cmake --install)" OFF)
 
 # DPTLib
 #
@@ -675,6 +676,32 @@ if(BUILD_APPS)
         # DPTLIB_ALLOC_COUNT's malloc macro turns into an unknown attribute
         target_compile_definitions(wuss PRIVATE USE_SDL SDL_MALLOC=)
         target_link_libraries(wuss SDL3::SDL3)
+
+        if(APPLE AND WUSS_MACOS_BUNDLE)
+            # Wuss.app: resources/ and the Homebrew dylibs go inside the
+            # bundle at install time, so the app runs from any directory
+            # on a Mac without Homebrew. main.c finds resources/ through
+            # SDL_GetBasePath (Contents/Resources). Build without USE_ASAN,
+            # else fixup_bundle pulls in the ASan runtime too.
+            set(WUSS_ICNS "${CMAKE_CURRENT_SOURCE_DIR}/apps/wuss/macos/wuss.icns")
+            target_sources(wuss PRIVATE "${WUSS_ICNS}")
+            set_source_files_properties("${WUSS_ICNS}" PROPERTIES
+                MACOSX_PACKAGE_LOCATION Resources)
+            set_target_properties(wuss PROPERTIES
+                MACOSX_BUNDLE ON
+                OUTPUT_NAME Wuss
+                OUTPUT_NAME_DEBUG Wuss
+                OUTPUT_NAME_RELEASE Wuss
+                OUTPUT_NAME_RELWITHDEBINFO Wuss
+                OUTPUT_NAME_MINSIZEREL Wuss
+                MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/apps/wuss/macos/Info.plist.in"
+                MACOSX_BUNDLE_BUNDLE_NAME Wuss
+                MACOSX_BUNDLE_GUI_IDENTIFIER org.dpt.wuss
+                MACOSX_BUNDLE_ICON_FILE wuss.icns
+                MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+                MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
+            target_compile_definitions(wuss PRIVATE WUSS_MACOS_BUNDLE)
+        endif()
     endif()
 
     # The Chase H.Q. and Great Escape tasks run ZX Spectrum game ports on a
@@ -746,6 +773,30 @@ if(BUILD_APPS)
         endif()
     endif()
 
-    install(TARGETS wuss RUNTIME
-        DESTINATION ${CMAKE_INSTALL_PREFIX})
+    install(TARGETS wuss
+        RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}
+        BUNDLE DESTINATION .)
+
+    # These run after the bundle itself is installed, in declaration order
+    if(APPLE AND WUSS_MACOS_BUNDLE AND NOT EMSCRIPTEN)
+        set(WUSS_APP_RES Wuss.app/Contents/Resources/resources)
+        # bmfonts is a symlink in the repo: take DPTLib's copy directly
+        install(DIRECTORY resources/ DESTINATION ${WUSS_APP_RES}
+                PATTERN test EXCLUDE
+                PATTERN sources EXCLUDE
+                PATTERN bmfonts EXCLUDE)
+        install(DIRECTORY ${dptlib_SOURCE_DIR}/resources/bmfonts/
+                DESTINATION ${WUSS_APP_RES}/bmfonts)
+        # fixup_bundle copies the dylibs into Contents/Frameworks and
+        # rewrites install names, which breaks the linker's ad-hoc
+        # signature, so sign again: arm64 will not run unsigned code
+        install(CODE "
+            include(BundleUtilities)
+            set(BU_CHMOD_BUNDLE_ITEMS ON)
+            fixup_bundle(\"\${CMAKE_INSTALL_PREFIX}/Wuss.app\" \"\" \"\")
+            execute_process(COMMAND codesign --force --deep --sign -
+                            \"\${CMAKE_INSTALL_PREFIX}/Wuss.app\"
+                            COMMAND_ERROR_IS_FATAL ANY)
+        ")
+    endif()
 endif()

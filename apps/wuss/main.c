@@ -8,6 +8,10 @@
 #include <emscripten.h>
 #endif
 
+#ifdef WUSS_MACOS_BUNDLE
+#include <SDL3/SDL_filesystem.h>
+#endif
+
 #ifdef FORTIFY
 #include "fortify/fortify.h"
 #endif
@@ -849,8 +853,31 @@ int main(int argc, char *argv[])
   const char *default_resources = ".";
 #endif
   result_t       rc;
+#ifdef WUSS_MACOS_BUNDLE
+  const char *base;
+  size_t      len;
+  static char bundle_resources[1024];
+#endif
   wuss_options_t opts;
   theme_t        theme;
+
+#ifdef WUSS_MACOS_BUNDLE
+  /* In Wuss.app the root is Contents/Resources, not the current directory
+   * (Finder starts apps in "/"). SDL gives it with a trailing '/'. */
+  base = SDL_GetBasePath();
+  if (base != NULL)
+  {
+    len = strlen(base);
+    if (len > 1 && base[len - 1] == '/')
+      len--;
+    if (len < sizeof(bundle_resources))
+    {
+      memcpy(bundle_resources, base, len);
+      bundle_resources[len] = '\0';
+      default_resources = bundle_resources;
+    }
+  }
+#endif
 
   opts.resources    = default_resources;
   opts.theme        = "Default";
