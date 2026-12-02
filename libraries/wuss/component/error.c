@@ -34,10 +34,24 @@
 #define ERROR_IMAGE_NAME "error"
 #define ERROR_IMAGE_SIZE 34
 
-/* the message wraps to this fraction of the screen width, in at most this
- * many lines; the last line takes whatever is left */
+/* the message wraps to at most this fraction of the screen width, in at most
+ * this many lines; the last line takes whatever is left. The wrap width is
+ * tried in steps of ERROR_WRAP_STEP for the one that brings the window nearest
+ * to ERROR_ASPECT_W:ERROR_ASPECT_H */
 #define ERROR_WRAP_DIVISOR 2
+#define ERROR_WRAP_STEP    8
 #define ERROR_MAX_LINES    8
+#define ERROR_ASPECT_W     8
+#define ERROR_ASPECT_H     3
+
+/* pixels between the message's lines */
+#define ERROR_LEADING 2
+
+/* the gap either side of the image and the application icon */
+#define ERROR_ICON_GAP (wuss_STD_GAP * 3)
+
+/* the label of the default button */
+#define ERROR_DISMISS "Dismiss"
 
 /* icons, in creation order; an absent Cancel or application icon leaves its
  * slot out and the later ones move up. The message has an icon per line */
@@ -77,7 +91,7 @@ static const stack_item_t error_layout[ERROR_ST__LIMIT] =
 {
   [ERROR_ST_ROOT]        = { .kind = stack_KIND_VBOX, .parent = -1,
                              .gap = wuss_STD_GAP, .pad = wuss_STD_INSETS },
-  [ERROR_ST_BODY]        = STACK_HBOX(ERROR_ST_ROOT, 0, wuss_STD_GAP,
+  [ERROR_ST_BODY]        = STACK_HBOX(ERROR_ST_ROOT, 0, ERROR_ICON_GAP,
                                       stack_ALIGN_CENTRE),
   [ERROR_ST_IMAGE]       = STACK_LEAF(ERROR_ST_BODY, ERROR_IMAGE_SIZE,
                                       ERROR_IMAGE_SIZE, stack_ALIGN_CENTRE),
@@ -240,26 +254,65 @@ static const bitmap_t *error_app_bitmap(const wuss_t         *wuss,
                                                          report->app_icon));
 }
 
-/* wrap the message to a fraction of the screen width: the start and length
- * of each line, in bytes. Returns the number of lines, and the widest in
- * *width */
+/* the widest wrap: a fraction of the screen width */
+static int error_wrap_limit(const wuss_t *wuss)
+{
+  size2d_t scr;
+
+  wuss_get_screen_size(wuss, &scr);
+
+  return MAX(scr.w / ERROR_WRAP_DIVISOR, ERROR_WRAP_STEP);
+}
+
+/* the distance from one message line to the next */
+static int error_pitch(const wuss_t *wuss)
+{
+  int height;
+
+  bmfont_get_info(wuss_get_font(wuss), NULL, &height, NULL, NULL);
+
+  return height + ERROR_LEADING;
+}
+
+/* the width of the message's widest word, so that no wrap splits a word */
+static int error_widest_word(const wuss_t *wuss, const char *message)
+{
+  bmfont_t      *font;
+  int            widest;
+  const char    *p;
+  int            len;
+  bmfont_width_t w;
+
+  font   = wuss_get_font(wuss);
+  widest = 0;
+  for (p = message; *p != '\0'; p += len)
+  {
+    len = (int) strcspn(p, " \n");
+    (void) wuss__text_measure(font, p, len, INT_MAX, NULL, &w);
+    widest = MAX(widest, (int) w);
+    if (p[len] != '\0')
+      len++;
+  }
+
+  return widest;
+}
+
+/* wrap the message to wrap pixels: the start and length of each line, in
+ * bytes. Returns the number of lines, and the widest in *width */
 static int error_wrap(const wuss_t *wuss,
                       const char   *message,
+                      int           wrap,
                       int           starts[ERROR_MAX_LINES],
                       int           lens[ERROR_MAX_LINES],
                       int          *width)
 {
   bmfont_t      *font;
-  size2d_t       scr;
-  int            wrap;
   int            len;
   int            at;
   int            n;
   bmfont_width_t w;
 
   font   = wuss_get_font(wuss);
-  wuss_get_screen_size(wuss, &scr);
-  wrap   = scr.w / ERROR_WRAP_DIVISOR;
   len    = (int) strlen(message);
   at     = 0;
   *width = 0;
@@ -284,12 +337,15 @@ static int error_wrap(const wuss_t *wuss,
   return n;
 }
 
-/* solve the layout for a report: the window size, and a box for every item
- * (empty for those left out) */
-static result_t error_solve(const wuss_t         *wuss,
-                            const error_report_t *report,
-                            size2d_t             *size,
-                            box_t                 boxes[ERROR_ST__LIMIT])
+/* solve the layout for a report with its message wrapped to wrap pixels: the
+ * window size, and a box for every item (empty for those left out). A NULL
+ * boxes only measures the smallest size. Otherwise a window narrower than
+ * ERROR_ASPECT_W:ERROR_ASPECT_H is widened to it */
+static result_t error_solve_at(const wuss_t         *wuss,
+                               const error_report_t *report,
+                               int                   wrap,
+                               size2d_t             *size,
+                               box_t                 boxes[ERROR_ST__LIMIT])
 {
   result_t        rc;
   stack_item_t    items[ERROR_ST__LIMIT];
@@ -298,7 +354,7 @@ static result_t error_solve(const wuss_t         *wuss,
   const bitmap_t *app;
   int             cancel, n, i;
   stack_item_t    item;
-  int             field, primary;
+  int             pitch, primary;
   int             starts[ERROR_MAX_LINES], lens[ERROR_MAX_LINES];
   int             nlines, width;
   box_t           root;
@@ -323,18 +379,18 @@ static result_t error_solve(const wuss_t         *wuss,
     n++;
   }
 
-  field   = wuss_std_height(wuss, wuss_STD_FIELD);
+  pitch   = error_pitch(wuss);
   primary = wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
 
-  nlines = error_wrap(wuss, report->message, starts, lens, &width);
+  nlines = error_wrap(wuss, report->message, wrap, starts, lens, &width);
 
   items[map[ERROR_ST_BODY]].axis_size     = MAX(ERROR_IMAGE_SIZE,
-                                                field * nlines);
+                                                pitch * nlines);
   items[map[ERROR_ST_MESSAGE]].axis_size  = width;
-  items[map[ERROR_ST_MESSAGE]].cross_size = field * nlines;
+  items[map[ERROR_ST_MESSAGE]].cross_size = pitch * nlines;
   items[map[ERROR_ST_BUTTONS]].axis_size  = primary;
   items[map[ERROR_ST_OK]].axis_size       =
-    wuss__button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
+    wuss__button_width(wuss, ERROR_DISMISS, wuss_STD_PRIMARY_BUTTON_BORDER);
   items[map[ERROR_ST_OK]].cross_size      = primary;
   if (cancel)
   {
@@ -352,8 +408,13 @@ static result_t error_solve(const wuss_t         *wuss,
   }
 
   rc = stack_smallest(items, n, size);
-  if (rc != result_OK)
+  if (rc != result_OK || boxes == NULL)
     return rc;
+
+  /* ponytail: only widens; a window too wide (a long message filling all its
+   * lines) stays so */
+  size->w = MAX(size->w, DIVIDE_ROUNDING_UP(size->h * ERROR_ASPECT_W,
+                                            ERROR_ASPECT_H));
 
   root = (box_t) BOX_POS_SIZE(0, 0, size->w, size->h);
   rc   = stack_solve(items, n, &root, solved);
@@ -366,8 +427,49 @@ static result_t error_solve(const wuss_t         *wuss,
   return result_OK;
 }
 
-/* make the icons for boxes, replacing any already on the window */
+/* solve the layout for a report, wrapping its message to whichever width
+ * brings the window nearest to ERROR_ASPECT_W:ERROR_ASPECT_H, and return that
+ * width in *wrap. See error_solve_at */
+static result_t error_solve(const wuss_t         *wuss,
+                            const error_report_t *report,
+                            int                  *wrap,
+                            size2d_t             *size,
+                            box_t                 boxes[ERROR_ST__LIMIT])
+{
+  result_t rc;
+  int      limit;
+  long     best;
+  int      w;
+  size2d_t s;
+  long     off;
+
+  limit = error_wrap_limit(wuss);
+  *wrap = limit;
+  best  = LONG_MAX;
+  /* +1: a word exactly as wide as the wrap does not fit it */
+  for (w = MIN(error_widest_word(wuss, report->message) + 1, limit);
+       w <= limit;
+       w += ERROR_WRAP_STEP)
+  {
+    rc = error_solve_at(wuss, report, w, &s, NULL);
+    if (rc != result_OK)
+      return rc;
+
+    off = labs((long) s.w * ERROR_ASPECT_H - (long) s.h * ERROR_ASPECT_W);
+    if (off <= best) /* on a tie, the wider wrap: fewer lines */
+    {
+      best  = off;
+      *wrap = w;
+    }
+  }
+
+  return error_solve_at(wuss, report, *wrap, size, boxes);
+}
+
+/* make the icons for boxes, with the message wrapped to wrap pixels,
+ * replacing any already on the window */
 static result_t error_build_icons(const error_report_t *report,
+                                  int                   wrap,
                                   const box_t           boxes[ERROR_ST__LIMIT])
 {
   result_t               rc;
@@ -388,7 +490,7 @@ static result_t error_build_icons(const error_report_t *report,
 
   /* the icons borrow their text, so each line is copied out to end in a
    * NUL */
-  nlines = error_wrap(g.wuss, report->message, starts, lens, &width);
+  nlines = error_wrap(g.wuss, report->message, wrap, starts, lens, &width);
   lines  = g.alloc.malloc(strlen(report->message) + (size_t) nlines);
   if (lines == NULL)
     return result_OOM;
@@ -416,7 +518,7 @@ static result_t error_build_icons(const error_report_t *report,
   }
 
   ok = n;
-  wuss_icon_spec_action(&specs[n++], boxes[ERROR_ST_OK], "OK", 1);
+  wuss_icon_spec_action(&specs[n++], boxes[ERROR_ST_OK], ERROR_DISMISS, 1);
 
   cancel_icon = ok;
   if (cancel)
@@ -469,13 +571,14 @@ static result_t error_show_head(void)
   result_t              rc;
   const error_report_t *report;
   wuss_window_t        *win;
+  int                   wrap;
   size2d_t              size, scr;
   box_t                 boxes[ERROR_ST__LIMIT];
 
   report = &g.queue[0];
   win    = wuss_dialogue_window(g.dialogue);
 
-  rc = error_solve(g.wuss, report, &size, boxes);
+  rc = error_solve(g.wuss, report, &wrap, &size, boxes);
   if (rc != result_OK)
     return rc;
 
@@ -489,7 +592,7 @@ static result_t error_show_head(void)
   if (rc != result_OK)
     return rc;
 
-  rc = error_build_icons(report, boxes);
+  rc = error_build_icons(report, wrap, boxes);
   if (rc != result_OK)
     return rc;
 
@@ -822,7 +925,9 @@ result_t wuss_error_reserve(wuss_t *wuss)
   if (reserve.wuss != NULL)
     return reserve.wuss == wuss ? result_OK : result_BAD_ARG;
 
-  rc = error_solve(wuss, &oom_report, &size, boxes);
+  /* the widest wrap, for one line */
+  rc = error_solve_at(wuss, &oom_report, error_wrap_limit(wuss), &size,
+                      boxes);
   if (rc != result_OK)
     return rc;
 
@@ -851,7 +956,7 @@ result_t wuss_error_reserve(wuss_t *wuss)
   specs[0].type          = wuss_ICON_TYPE_BITMAP;
   specs[0].u.bitmap.name = ERROR_IMAGE_NAME;
   wuss_icon_spec_label(&specs[1], boxes[ERROR_ST_MESSAGE], blank, 0);
-  wuss_icon_spec_action(&specs[2], boxes[ERROR_ST_OK], "OK", 1);
+  wuss_icon_spec_action(&specs[2], boxes[ERROR_ST_OK], ERROR_DISMISS, 1);
   rc = wuss_icon_create_array(wuss_dialogue_window(reserve.dialogue), specs, 3,
                               icons);
   if (rc != result_OK)

@@ -4,8 +4,8 @@
  * \file error.h
  *
  * A wuss component: the equivalent of RISC OS's Wimp_ReportError. It puts up
- * a message with an OK button and, optionally, a Cancel button, and reports
- * which was chosen through a callback.
+ * a message with an OK button, labelled Dismiss, and, optionally, a Cancel
+ * button, and reports which was chosen through a callback.
  *
  * Unlike the Wimp's, the report is not modal. It is an ordinary window, and
  * there is only ever one of them: a singleton, created on the first
@@ -18,7 +18,8 @@
  * button, ESCAPE activates Cancel; with no Cancel button ESCAPE also
  * activates OK, as dismissing the only choice there is.
  *
- * The message is shown on one line and is not wrapped.
+ * The message is wrapped to the width that brings the window nearest to 8:3,
+ * up to half the screen width.
  *
  * Built only when WUSS_COMPONENTS is defined.
  */
