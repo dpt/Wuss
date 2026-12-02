@@ -128,7 +128,8 @@ typedef enum wuss_window_state
   wuss_WINDOW_STATE_TOGGLED = 1 << 0, /* currently at TOGGLE_SIZE's "full" size */
   wuss_WINDOW_STATE_TASK_HIDDEN = 1 << 1, /* hidden by wuss_task_set_hidden */
   wuss_WINDOW_STATE_PARENT_HIDDEN = 1 << 2, /* toolbar hidden along with its parent */
-  wuss_WINDOW_STATE_PANE = 1 << 3 /* toolbar attached inside its parent; see wuss_window_attach_pane */
+  wuss_WINDOW_STATE_PANE = 1 << 3, /* toolbar attached inside its parent; see wuss_window_attach_pane */
+  wuss_WINDOW_STATE_KEEPS_MENU = 1 << 4 /* a press on it leaves an open menu chain open: error reports */
 }
 wuss_window_state_t;
 
@@ -625,5 +626,15 @@ struct wuss_window
   int                 cap_icons;
 #endif
 };
+
+static inline int wuss__window_keeps_menu(const wuss_window_t *window)
+{
+  return (window->state & wuss_WINDOW_STATE_KEEPS_MENU) != 0;
+}
+
+static inline void wuss__window_set_keeps_menu(wuss_window_t *window)
+{
+  window->state |= wuss_WINDOW_STATE_KEEPS_MENU;
+}
 
 #endif /* WUSS_CORE_TYPES_H */

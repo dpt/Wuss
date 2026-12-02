@@ -16,6 +16,7 @@
 #include "framebuf/pixelfmt.h"
 #include "framebuf/screen.h"
 #include "io/path.h"
+#include "wuss/menu.h"
 #include "wuss/task.h"
 #include "wuss/wuss.h"
 #include "wuss/window.h"
@@ -27,6 +28,7 @@
 
 #include "../../core/impl.h"
 #include "../../icon.h"
+#include "../../menu.h"
 #include "../../test/harness.h"
 
 /* ----------------------------------------------------------------------- */
@@ -114,6 +116,18 @@ static result_t error_test_click(wuss_t        *wuss,
   return wuss_mouse_click(wuss, p, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
 }
 
+/* the owner of the test's menu: takes nothing */
+static result_t error_test_owner(wuss_window_t      *window,
+                                 const wuss_event_t *event,
+                                 void               *task_data)
+{
+  NOT_USED(window);
+  NOT_USED(event);
+  NOT_USED(task_data);
+
+  return result_OK;
+}
+
 /* an allocator with no memory, and the calls made to it */
 static int error_test_nomem_calls;
 
@@ -153,6 +167,15 @@ result_t error_test(const char *resources)
   int                claimed, width;
   alloc_t            saved;
   int                calls;
+  wuss_task_t       *owner;
+  wuss_window_t     *menuwin;
+
+  static const wuss_menu_item_t menu_items[] =
+  {
+    { "A long enough menu row to lie under the report", wuss_MENU_ITEM_NONE,
+      NULL }
+  };
+  static const wuss_menu_t menu = { "Menu", menu_items, NELEMS(menu_items) };
 
   state.wuss  = NULL;
   state.calls = 0;
@@ -245,6 +268,38 @@ result_t error_test(const char *resources)
     goto Failure;
   if (state.calls != 3 || state.last != wuss_ERROR_OK)
     goto Failure;
+
+  printf("test: wuss_error shows in front of an open menu, which a click on "
+         "it leaves open\n");
+  owner = mk_task(wuss, error_test_owner, NULL);
+  if (owner == NULL)
+  {
+    rc = result_OOM;
+    goto Failure;
+  }
+  rc = wuss_menu_open(owner, &menu,
+                      POINT(8, ERROR_TEST_H / 2 - 8), NULL);
+  if (rc != result_OK)
+    goto Failure;
+  menuwin = error_test_window(wuss); /* the menu lies under the centre */
+  if (menuwin == NULL || !wuss__menu_contains(wuss, menuwin))
+    goto Failure;
+  rc = wuss_error_report(wuss, NULL, NULL, "In front",
+                         wuss_ERROR_BUTTONS_OK, NULL, NULL);
+  if (rc != result_OK)
+    goto Failure;
+  win = error_test_window(wuss);
+  if (win == NULL || win == menuwin)
+    goto Failure;
+  rc = error_test_click(wuss, win, "OK");
+  if (rc != result_OK)
+    goto Failure;
+  /* one click answers the report */
+  if (wuss_error_pending(wuss) != 0 ||
+      (win->flags & wuss_WINDOW_HIDDEN) == 0 ||
+      wuss__menu_chain(wuss) == NULL)
+    goto Failure;
+  wuss_menu_close(wuss__menu_chain(wuss));
 
   printf("test: wuss_error RETURN and ESCAPE\n");
   rc = wuss_error_report(wuss, NULL, NULL, "Continue?",

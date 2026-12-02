@@ -144,6 +144,14 @@ static void error_fallback(wuss_t     *wuss,
                            const char *message,
                            result_t    rc);
 
+/* an error window sits in the menus' stack, so that it can come in front of
+ * an open menu, and a click on it leaves the menu open */
+static void error_over_menus(wuss_window_t *win)
+{
+  wuss_window_set_stack(win, wuss_STACK_TOP);
+  wuss__window_set_keeps_menu(win);
+}
+
 /* take the report on show off the queue, then put up the next one, or hide.
  * The callback comes last: it may report again. Returns the first failure
  * from a callback. */
@@ -497,6 +505,9 @@ static result_t error_show_head(void)
     g.shown = 1;
   }
 
+  /* over any menu opened since it was built, in the same stack */
+  wuss_window_restack(win, wuss_ZORDER_FRONT);
+
   return result_OK;
 }
 
@@ -565,9 +576,14 @@ static result_t error_create(wuss_t *wuss)
   size = SIZE2D(1, 1);
   rc = wuss_dialogue_create(g.task, size, "Error", NULL, NULL, &g.dialogue);
   if (rc != result_OK)
+  {
     wuss_task_destroy(g.task);
+    return rc;
+  }
 
-  return rc;
+  error_over_menus(wuss_dialogue_window(g.dialogue));
+
+  return result_OK;
 }
 
 result_t wuss_error_report(wuss_t                 *wuss,
@@ -824,6 +840,7 @@ result_t wuss_error_reserve(wuss_t *wuss)
                             &reserve.dialogue);
   if (rc != result_OK)
     goto failure;
+  error_over_menus(wuss_dialogue_window(reserve.dialogue));
 
   /* one line: a message too long for that is cut, not wrapped. The label
    * starts blank, so that its text block holds the longest message */
