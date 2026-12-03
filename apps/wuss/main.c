@@ -17,6 +17,10 @@
 #include <SDL3/SDL_filesystem.h>
 #endif
 
+#ifdef WUSS_MACMENU
+#include "macos/macmenu.h"
+#endif
+
 #ifdef FORTIFY
 #include "fortify/fortify.h"
 #endif
@@ -564,6 +568,10 @@ static result_t run_wuss(const char    *resources,
   logf_info("wuss: wuss_frontend_open -> rc=0x%X (%s)", rc, wuss_result_string(rc));
   if (rc != result_OK)
     goto Failure;
+
+#ifdef WUSS_MACMENU
+  macmenu_install(filing_root);
+#endif
 
   /* bitmap_set_palette reads every entry a paletted format's bitmap_init
    * needs (up to 256 for p8); pad scr_palette with palette's 16 UI colours,

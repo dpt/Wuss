@@ -121,6 +121,12 @@ enum
  * \param[in] root Directory path; copied. NULL restores the default. */
 void filing_set_root(const char *root);
 
+/* The directory that Filer's "Open root" opens: the filing_set_root path, or
+ * the default.
+ *
+ * \return Directory path. Valid until the next filing_set_root. */
+const char *filing_root(void);
+
 /* Start the app that opens files of type, for a DataOpen nobody claimed.
  * Returns result_OK once the app is installed, or result_NOT_FOUND if no app
  * opens that type. */

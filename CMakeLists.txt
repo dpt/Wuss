@@ -679,6 +679,18 @@ if(BUILD_APPS)
         target_compile_definitions(wuss PRIVATE USE_SDL SDL_MALLOC=)
         target_link_libraries(wuss SDL3::SDL3)
 
+        if(APPLE)
+            # "Open root" in the application menu SDL makes
+            enable_language(OBJC)
+            target_sources(wuss PRIVATE
+                apps/wuss/macos/macmenu.h
+                apps/wuss/macos/macmenu.m)
+            set_source_files_properties(apps/wuss/macos/macmenu.m
+                PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+            target_compile_definitions(wuss PRIVATE WUSS_MACMENU)
+            target_link_libraries(wuss "-framework Cocoa")
+        endif()
+
         if(APPLE AND WUSS_MACOS_BUNDLE)
             # Wuss.app: resources/ and the Homebrew dylibs go inside the
             # bundle at install time, so the app runs from any directory

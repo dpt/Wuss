@@ -148,7 +148,7 @@ static int filing_join(char       *out,
 #endif
 }
 
-static const char *filing_root(void)
+const char *filing_root(void)
 {
   return g.root[0] != '\0' ? g.root : filing_default_root();
 }
