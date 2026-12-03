@@ -222,6 +222,7 @@ typedef struct lettering
   wuss_window_t      *preview;
   wuss_icon_t        *field;     /* the text previewed */
   wuss_icon_t        *arrow;     /* opens the sample menu, to fill field */
+  int                 preview_h; /* preview's content height at last layout */
   char                custom[LT_CUSTOM_MAX];
   int                 mono;
   int                 scale;     /* 1..LT_SCALES */
@@ -2887,6 +2888,8 @@ static result_t lettering_handle(wuss_window_t      *window,
   box_t            box;
   wuss_icon_spec_t arrow;
   box_t            old;
+  box_t            content;
+  int              h;
   int              e;
 
   lt = task_data;
@@ -2918,11 +2921,16 @@ static result_t lettering_handle(wuss_window_t      *window,
     }
     else if (window != NULL && window == lt->preview && lt->field != NULL)
     {
-      /* a plain move leaves the field, and so the text's wrap, as it was */
+      /* a plain move leaves the field, and so the text's wrap, as it was;
+       * a change of height alone moves the bottom of the sample */
       box = lettering_field_box(lt, &arrow);
       wuss_icon_get_bbox(lt->field, &old);
-      if (event->kind == wuss_EVENT_OPEN && box_equal(&box, &old))
+      wuss_window_get_content_bounds(lt->preview, &content);
+      h = content.y1 - content.y0;
+      if (event->kind == wuss_EVENT_OPEN && box_equal(&box, &old) &&
+          h == lt->preview_h)
         return result_OK;
+      lt->preview_h = h;
 
       wuss_icon_set_bbox(lt->preview, lt->field, &box);
       wuss_icon_set_bbox(lt->preview, lt->arrow, &arrow.bbox);
