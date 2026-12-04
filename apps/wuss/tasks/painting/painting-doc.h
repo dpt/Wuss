@@ -39,6 +39,16 @@ result_t paintingdoc_create_filled(size2d_t        size,
                                    colour_t        colour,
                                    paintingdoc_t **doc);
 
+/* limit the canvas to the colours of a depth in bits: 1 (black and white), 2
+ * (four greys), 4 (the Wimp 16), 8 (3-3-2 rgb) or 32 for no limit. Pixels
+ * already there are snapped, and so is every later edit. Alpha is kept as
+ * transparent or opaque. */
+void paintingdoc_set_depth(paintingdoc_t *doc, int bits);
+
+/* fill out (at least 16 entries) with the whole palette of a depth, and
+ * return its size; 0 if the depth has none to list (8 and 32) */
+int paintingdoc_depth_palette(int bits, colour_t *out);
+
 /* free a canvas and its undo history. doc may be NULL */
 void paintingdoc_destroy(paintingdoc_t *doc);
 

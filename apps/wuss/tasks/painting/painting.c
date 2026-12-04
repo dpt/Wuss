@@ -247,6 +247,8 @@ static result_t painting_build(painting_task_t            *task,
   wuss_task_t    *delegate;
   const colour_t *desktop;
   int             ndesktop;
+  colour_t        depth_pal[PAINTING_PALETTE_MAX];
+  int             ndepth;
   wuss_place_t    place;
   size2d_t        stage;
   int             i;
@@ -275,11 +277,16 @@ static result_t painting_build(painting_task_t            *task,
   task->swatches.gap     = OB_SWATCH_GAP;
   task->swatches.outline = 1;
   desktop = wuss_get_palette(task->base.wuss, &ndesktop);
-  painting_palette_set(task, desktop, ndesktop);
+  ndepth  = paintingdoc_depth_palette(params->depth, depth_pal);
+  if (ndepth > 0)
+    painting_palette_set(task, depth_pal, ndepth);
+  else
+    painting_palette_set(task, desktop, ndesktop);
 
   rc = paintingdoc_create_filled(params->size, params->bg, &task->doc);
   if (rc != result_OK)
     return rc;
+  paintingdoc_set_depth(task->doc, params->depth);
   paintingdoc_set_oom(task->doc, painting_oom, task->base.wuss);
   painting_docs++;
 
@@ -455,7 +462,7 @@ static result_t painting_build(painting_task_t            *task,
                       wuss_MENU_ITEM_NONE, &task->chan_menu);
 
   rc = paintingnew_create(&task->resize, task->base.wuss, "Canvas size",
-                          "Resize", painting_resize_accept, task);
+                          "Resize", 0, painting_resize_accept, task);
   if (rc != result_OK)
     return rc;
 
@@ -586,6 +593,7 @@ static result_t painting_create(wuss_t *wuss, void **out)
   params.size = SIZE2D(PAINTING_CANVAS_W, PAINTING_CANVAS_H);
   params.bg   = colour_rgb(0xFF, 0xFF, 0xFF);
   params.fg   = colour_rgb(0x00, 0x00, 0x00);
+  params.depth = 32;
 
   return painting_create_with(wuss, &params, out);
 }
@@ -613,7 +621,7 @@ static result_t painting_new_dialogue(wuss_t *wuss)
   if (g.painting_new == NULL)
   {
     rc = paintingnew_create(&g.painting_new, wuss, "New Painting", "Create",
-                            painting_accept_new, wuss);
+                            1, painting_accept_new, wuss);
     if (rc != result_OK)
       return rc;
   }
