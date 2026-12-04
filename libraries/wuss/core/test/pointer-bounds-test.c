@@ -41,6 +41,29 @@ static result_t quiet_handle(wuss_window_t      *window,
   return result_OK;
 }
 
+/* releases delivered to a button icon, and to the slider */
+static const wuss_icon_t *g_button;
+static int                g_button_ups;
+static int                g_slider_ups;
+
+static result_t counting_handle(wuss_window_t      *window,
+                                const wuss_event_t *event,
+                                void               *task_data)
+{
+  NOT_USED(window);
+  NOT_USED(task_data);
+
+  if (event->kind == wuss_EVENT_ICON && event->data.icon.action == wuss_MOUSE_UP)
+  {
+    if (event->data.icon.icon == g_button)
+      g_button_ups++;
+    else
+      g_slider_ups++;
+  }
+
+  return result_OK;
+}
+
 static void press(wuss_t *wuss, point_t p)
 {
   wuss_mouse_click(wuss, p, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
@@ -83,6 +106,7 @@ result_t wuss_pointer_bounds_test(const char *resources)
   wuss_window_t   *window;
   wuss_icon_spec_t spec;
   wuss_icon_t     *slider;
+  wuss_icon_t     *button;
   box_t            bounds;
   box_t            want;
   box_t            content;
@@ -102,7 +126,7 @@ result_t wuss_pointer_bounds_test(const char *resources)
     goto Failure;
   wuss = fixture.wuss;
 
-  task = mk_task(wuss, quiet_handle, NULL);
+  task = mk_task(wuss, counting_handle, NULL);
   if (task == NULL)
     goto Failure;
 
@@ -120,6 +144,12 @@ result_t wuss_pointer_bounds_test(const char *resources)
   rc = wuss_icon_create(window, &spec, &slider);
   if (rc != result_OK)
     goto Failure;
+
+  wuss_icon_spec_action(&spec, (box_t) { 70, 0, 120, 20 }, "Go", 0);
+  rc = wuss_icon_create(window, &spec, &button);
+  if (rc != result_OK)
+    goto Failure;
+  g_button = button;
 
   printf("test: nothing held, nothing locked, and no bounds can be set\n");
 
@@ -152,6 +182,20 @@ result_t wuss_pointer_bounds_test(const char *resources)
   release(wuss, POINT(bounds.x0, bounds.y0));
   if (wuss_get_pointer_bounds(wuss, &bounds))
     FAIL("slider lock outlived its release");
+
+  printf("test: a slider released over another button is not absorbed by it\n");
+
+  /* the pointer is unbounded, so it can stop over the button */
+  wuss__icon_box_to_screen(&content, POINT(0, 0), &button->spec.bbox,
+                           &screen_box);
+  g_button_ups = g_slider_ups = 0;
+  press(wuss, POINT(want.x0 + 5, want.y0 + 5));
+  wuss_mouse_move(wuss, POINT(screen_box.x0 + 5, screen_box.y0 + 5), NULL);
+  release(wuss, POINT(screen_box.x0 + 5, screen_box.y0 + 5));
+  if (g_button_ups != 0)
+    FAIL("button activated by a slider release");
+  if (g_slider_ups != 1)
+    FAIL("slider not told of its release");
 
   printf("test: the next press drops a stale lock; a capture's task can set "
          "one\n");

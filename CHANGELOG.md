@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Painting: the New dialogue offers a colour depth (2, 4, 16, 256 or millions of colours). A limited canvas snaps every edit to that palette, and the palette bar lists it.
 
+### Fixed
+
+- A slider drag released over another button no longer activates that button. The slider takes its own release wherever the unbounded pointer stops.
+
 ## [0.28.0] - 2026-12-04
 
 ### Changed

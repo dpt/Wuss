@@ -4,20 +4,23 @@
 #include "../core/geometry.h"
 #include "../core/input.h"
 
-void wuss__icon_release_held(wuss_t             *wuss,
-                             point_t             p,
-                             wuss_mouse_action_t action)
+int wuss__icon_release_held(wuss_t             *wuss,
+                            point_t             p,
+                            wuss_mouse_action_t action,
+                            result_t           *rc)
 {
   wuss_icon_t   *pressed;
   wuss_window_t *presswin;
+  wuss_button_t  button;
   point_t        doc_point;
   int            still_over;
 
   if (action != wuss_MOUSE_UP || wuss->pressed.icon == NULL)
-    return;
+    return 0;
 
   pressed  = wuss->pressed.icon;
   presswin = wuss->pressed.window;
+  button   = wuss->pressed.button;
 
   doc_point = wuss__screen_to_doc(presswin, p);
 
@@ -25,7 +28,7 @@ void wuss__icon_release_held(wuss_t             *wuss,
                 wuss__icon_hit_test(presswin, doc_point) == pressed);
 
   if (still_over)
-    return;
+    return 0;
 
   wuss->pressed.icon   = NULL;
   wuss->pressed.window = NULL;
@@ -34,6 +37,16 @@ void wuss__icon_release_held(wuss_t             *wuss,
     wuss__icon_set_state(pressed, wuss_ICON_STATE_PRESSED, 0);
     wuss__icon_invalidate(presswin, pressed);
   }
+
+  /* a slider drag ends wherever the pointer is, as the sausage drag does: the
+   * slider is told, and the release goes no further, so it cannot activate
+   * whatever the unbounded pointer stopped over */
+  if (pressed->spec.type != wuss_ICON_TYPE_SLIDER)
+    return 0;
+
+  *rc = wuss__icon_deliver(presswin, pressed, action, button);
+
+  return 1;
 }
 
 int wuss__icon_click(wuss_window_t      *window,

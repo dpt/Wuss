@@ -33,13 +33,16 @@ static inline int wuss__furniture_click(wuss_window_t      *window,
 
 #ifndef WUSS_ICONS
 /* No icon layer: nothing is ever held or hit. */
-static inline void wuss__icon_release_held(wuss_t             *wuss,
-                                           point_t             p,
-                                           wuss_mouse_action_t action)
+static inline int wuss__icon_release_held(wuss_t             *wuss,
+                                          point_t             p,
+                                          wuss_mouse_action_t action,
+                                          result_t           *rc)
 {
   NOT_USED(wuss);
   NOT_USED(p);
   NOT_USED(action);
+  NOT_USED(rc);
+  return 0;
 }
 
 static inline int wuss__icon_click(wuss_window_t      *window,

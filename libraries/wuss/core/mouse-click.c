@@ -52,7 +52,13 @@ static result_t mouse_click(wuss_t             *wuss,
   if (action == wuss_MOUSE_DOWN)
     button = wuss__double_click(wuss, wuss__window_at(wuss, p), p, button);
 
-  wuss__icon_release_held(wuss, p, action);
+  if (wuss__icon_release_held(wuss, p, action, &rc))
+  {
+    if (hit != NULL)
+      *hit = wuss__window_at(wuss, p);
+
+    return rc;
+  }
 
   held = wuss__furniture_release(wuss, action);
   if (held != NULL)
