@@ -276,7 +276,7 @@ result_t task_handle_event(wuss_window_t      *window,
     result_t rc;
 
     if (window == g_task_items[TASK_ITEM_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(g_tasks.menu_task);
     else
       rc = result_OK;
     if (rc != result_OK)
@@ -356,10 +356,10 @@ result_t tasks_open_menu(void)
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("Wuss", "Graphical User Interface");
 
-  wuss_proginfo_set_desc(&desc);
-  g_task_items[TASK_ITEM_INFO].window = wuss_proginfo_window(g_tasks.menu_task);
+  g_task_items[TASK_ITEM_INFO].window =
+    wuss_proginfo_window(g_tasks.menu_task, &desc);
 
-  return wuss_iconbar_menu_open(g_tasks.menu_task, &g_task_menu, NULL);
+  return wuss_iconbar_open_menu(g_tasks.menu_task, &g_task_menu, NULL);
 }
 #endif
 
@@ -384,7 +384,7 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
   if (code == wuss_KEY_F1 + 6 && !ctrl)
   {
     if (task != NULL)
-      (void) wuss_task_cycle_windows(g_tasks.wuss, task, shift ? -1 : 1);
+      (void) wuss_task_cycle_windows(task, shift ? -1 : 1);
     return 1;
   }
 
@@ -393,11 +393,11 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
     if (ctrl)
     {
       if (task != NULL)
-        (void) wuss_task_front(g_tasks.wuss, task);
+        (void) wuss_task_front(task);
     }
     else
     {
-      (void) wuss_cycle_tasks(g_tasks.wuss, shift ? -1 : 1);
+      (void) wuss_task_cycle_apps(g_tasks.wuss, shift ? -1 : 1);
     }
     return 1;
   }
@@ -407,15 +407,15 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
     if (ctrl)
       (void) wuss_task_show_all(g_tasks.wuss);
     else if (task != NULL)
-      (void) (shift ? wuss_task_hide_others(g_tasks.wuss, task)
-                    : wuss_task_hide_app(g_tasks.wuss, task));
+      (void) (shift ? wuss_task_hide_others(task)
+                    : wuss_task_hide_app(task));
     return 1;
   }
 
   if (code == wuss_KEY_F1 + 8 && ctrl && !shift)
   {
     if (task != NULL)
-      (void) wuss_task_close_windows(g_tasks.wuss, task);
+      (void) wuss_task_close_windows(task);
     return 1;
   }
 
@@ -428,14 +428,13 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
   if (code == '`' || code == '~')
   {
     if (task != NULL)
-      (void) wuss_task_cycle_windows(g_tasks.wuss, task,
-                                     (shift || code == '~') ? -1 : 1);
+      (void) wuss_task_cycle_windows(task, (shift || code == '~') ? -1 : 1);
     return 1;
   }
 
   if (code == 9)
   {
-    (void) wuss_cycle_tasks(g_tasks.wuss, shift ? -1 : 1);
+    (void) wuss_task_cycle_apps(g_tasks.wuss, shift ? -1 : 1);
     return 1;
   }
 
@@ -457,8 +456,8 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
   if (code == 'h' || code == 'H')
   {
     if (task != NULL)
-      (void) (shift ? wuss_task_hide_others(g_tasks.wuss, task)
-                    : wuss_task_hide_app(g_tasks.wuss, task));
+      (void) (shift ? wuss_task_hide_others(task)
+                    : wuss_task_hide_app(task));
     return 1;
   }
 
@@ -613,6 +612,7 @@ g_run_types[] =
 {
   { filetype_RISCOS_PNG,      "Viewing" },
   { filetype_RISCOS_JPEG,     "Viewing" },
+  { filetype_RISCOS_GIF,      "Viewing" },
   { filetype_RISCOS_TEXT,     "Reading" },
   { filetype_RISCOS_MARKDOWN, "Reading" }
 };
@@ -664,8 +664,8 @@ void tasks_spawn(const char *names)
 
 result_t tasks_shutdown(void)
 {
-  return wuss_send_recorded(g_tasks.wuss, g_tasks.menu_task, NULL,
-                            wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
+  return wuss_send_recorded(g_tasks.menu_task, NULL, wuss_MESSAGE_PRE_QUIT,
+                            NULL, 0, 0, NULL);
 }
 
 void tasks_reap_apps(void)

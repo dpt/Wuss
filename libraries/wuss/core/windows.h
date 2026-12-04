@@ -70,9 +70,10 @@ result_t wuss__window_resize(wuss_window_t *window, size2d_t size);
 
 /* The window whose toolbar group "window" belongs to: its parent if it is a
  * toolbar, else itself. */
-static inline wuss_window_t *wuss__toolbar_root(wuss_window_t *window)
+static inline wuss_window_t *wuss__toolbar_root(const wuss_window_t *window)
 {
-  return window->toolbar.parent != NULL ? window->toolbar.parent : window;
+  return window->toolbar.parent != NULL ? window->toolbar.parent
+                                        : (wuss_window_t *) window;
 }
 
 /* Move every toolbar of "parent" to where it belongs against the parent's

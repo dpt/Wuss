@@ -76,7 +76,7 @@ void wuss_destroy(wuss_t *doomed)
        * Closing also clears any menu level's saved focus on them.
        * REAPING (set above) keeps autoclose from freeing the task here. */
       while (task->windows.next != NULL)
-        wuss_window_close(wuss__window_from_task_link(task->windows.next));
+        wuss_window_destroy(wuss__window_from_task_link(task->windows.next));
 
       wuss__free(doomed, e);
     }
@@ -124,6 +124,9 @@ void wuss_destroy(wuss_t *doomed)
 #ifdef WUSS_ICONBAR
   wuss__iconbar_free(doomed);
 #endif
+
+  wuss__colourmenu_free(doomed);
+  wuss__fontmenu_free(doomed);
 
   bmfontcache_destroy(doomed->font_cache); /* after the task sweep above, so
                                             * every acquired font has already

@@ -202,7 +202,7 @@ static int display_resolution_index(const wuss_t *wuss)
   size2d_t size;
   int      i;
 
-  size = wuss_get_screen_size(wuss);
+  wuss_get_screen_size(wuss, &size);
   for (i = 0; i < (int) NELEMS(g_display_resolutions); i++)
     if (g_display_resolutions[i].w == size.w &&
         g_display_resolutions[i].h == size.h)
@@ -255,9 +255,11 @@ static result_t display_change(display_task_t *dc)
 
   res   = wuss_stringset_get_index(dc->resolution);
   depth = wuss_stringset_get_index(dc->colours);
-  size  = (res < (int) NELEMS(g_display_resolutions))
-        ? g_display_resolutions[res] : wuss_get_screen_size(dc->base.wuss);
-  rc    = app_set_mode(size, g_display_depths[depth]);
+  if (res < (int) NELEMS(g_display_resolutions))
+    size = g_display_resolutions[res];
+  else
+    wuss_get_screen_size(dc->base.wuss, &size);
+  rc = app_set_mode(size, g_display_depths[depth]);
   if (rc != result_OK)
     display_sync(dc);
 
@@ -357,7 +359,7 @@ static result_t display_relayout(display_task_t *dc)
 
   window = dc->base.window;
 
-  rc = task_fit_window(window, size);
+  rc = task_refit_window(window, size);
   if (rc != result_OK)
     return rc;
 
@@ -369,9 +371,9 @@ static result_t display_relayout(display_task_t *dc)
   wuss_icon_set_bbox(window, dc->pointer, &boxes[DISPLAY_ST_POINTER]);
   wuss_icon_set_bbox(window, dc->cancel, &boxes[DISPLAY_ST_CANCEL]);
   wuss_icon_set_bbox(window, dc->change, &boxes[DISPLAY_ST_CHANGE]);
-  wuss_stringset_set_bbox(dc->colours, boxes[DISPLAY_ST_COLOURS]);
-  wuss_stringset_set_bbox(dc->resolution, boxes[DISPLAY_ST_RESOLUTION]);
-  wuss_stringset_set_bbox(dc->zoom, boxes[DISPLAY_ST_ZOOM]);
+  wuss_stringset_set_bbox(dc->colours, &boxes[DISPLAY_ST_COLOURS]);
+  wuss_stringset_set_bbox(dc->resolution, &boxes[DISPLAY_ST_RESOLUTION]);
+  wuss_stringset_set_bbox(dc->zoom, &boxes[DISPLAY_ST_ZOOM]);
 
   return result_OK;
 }
@@ -433,25 +435,25 @@ static result_t display_init(display_task_t *task)
   task->labels[1] = made[DISPLAY_ICON_RESOLUTION_LABEL];
   task->labels[2] = made[DISPLAY_ICON_ZOOM_LABEL];
 
-  rc = wuss_stringset_create(&task->zoom, task->base.window,
-                             boxes[DISPLAY_ST_ZOOM], "Zoom", -1,
-                             g_display_zoom_labels,
-                             NELEMS(g_display_zoom_labels), NULL, NULL);
+  rc = wuss_stringset_create(task->base.window, boxes[DISPLAY_ST_ZOOM], "Zoom",
+                             -1, g_display_zoom_labels,
+                             NELEMS(g_display_zoom_labels), NULL, NULL,
+                             &task->zoom);
   if (rc != result_OK)
     return rc;
 
   /* mode picks only update the fields; Change applies them */
-  rc = wuss_stringset_create(&task->colours, task->base.window,
-                             boxes[DISPLAY_ST_COLOURS], "Colours", -1,
-                             g_display_depth_labels,
-                             NELEMS(g_display_depth_labels), NULL, NULL);
+  rc = wuss_stringset_create(task->base.window, boxes[DISPLAY_ST_COLOURS],
+                             "Colours", -1, g_display_depth_labels,
+                             NELEMS(g_display_depth_labels), NULL, NULL,
+                             &task->colours);
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_stringset_create(&task->resolution, task->base.window,
-                             boxes[DISPLAY_ST_RESOLUTION], "Resolution", -1,
-                             g_display_resolution_labels,
-                             NELEMS(g_display_resolution_labels), NULL, NULL);
+  rc = wuss_stringset_create(task->base.window, boxes[DISPLAY_ST_RESOLUTION],
+                             "Resolution", -1, g_display_resolution_labels,
+                             NELEMS(g_display_resolution_labels), NULL, NULL,
+                             &task->resolution);
   if (rc != result_OK)
     return rc;
 
@@ -566,7 +568,7 @@ static result_t display_create(wuss_t *wuss, void **out)
   /* one closed but not yet quit no longer counts */
   if (g_display != NULL && g_display->base.window != NULL)
   {
-    (void) wuss_task_front(wuss, g_display->base.delegate);
+    (void) wuss_task_front(g_display->base.delegate);
     if (out)
       *out = g_display;
     return result_OK;

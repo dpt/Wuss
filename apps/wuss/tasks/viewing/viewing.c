@@ -3,6 +3,7 @@
 #ifdef WUSS_APP
 
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,13 +14,16 @@
 #include "base/debug.h"
 #include "base/utils.h"
 #include "framebuf/bitmap.h"
+#include "framebuf/bitmap-anim.h"
 #include "framebuf/palettes.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
 #include "geom/stage.h"
 #include "io/dirlist.h"
 #include "io/path.h"
+#include "text/numfmt.h"
 #include "wuss/component/colourmenu.h"
+#include "wuss/component/info.h"
 #include "wuss/component/scaleview.h"
 #include "wuss/menu.h"
 #include "wuss/menu-desc.h"
@@ -31,7 +35,8 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
-/* window's task: a loaded PNG or JPEG, alpha-tested against the window
+/* window's task: a loaded PNG, JPEG or GIF (animated GIFs play, looping),
+ * alpha-tested against the window
  * background (this test screen is paletted, so fully-transparent source
  * pixels are skipped and everything else is drawn at full strength). The
  * window starts empty; a wuss_MESSAGE_DATA_LOAD sent to it, whose payload is
@@ -44,7 +49,10 @@ typedef struct viewing_task
   taskapp_instance_t base;
   char           path[DPTLIB_MAXPATH]; /* file shown; "" until one is
                                        * loaded */
-  bitmap_t       bitmap;    /* owned: base freed by the caller when done */
+  bitmap_t       bitmap;    /* owned: base freed by the caller when done;
+                             * for an animation, a copy of anim.canvas */
+  bitmap_anim_t  anim;      /* owned: an animated GIF's frames; nframes is
+                             * 0 for a still image */
   int            alpha;     /* nonzero: bitmap has transparent pixels, so
                              * draw checks behind it */
   wuss_menu_t   *menu;      /* owned: MENU-button demo tree, built from a
@@ -69,6 +77,8 @@ typedef struct viewing_task
   int            scale;     /* percent; tiling ignores it */
   wuss_scaleview_t *scaleview; /* owned: "Scale view" dialogue, a leaf of
                                 * the "Display" submenu; freed at QUIT */
+  wuss_info_t   *info;      /* owned: "Info" box, refilled as each image
+                             * loads; freed at QUIT */
 }
 viewing_task_t;
 
@@ -86,6 +96,7 @@ static const int viewing_zooms[] =
 /* rows of the main menu (its caption is not a row) */
 enum
 {
+  VIEWING_MENU_INFO,
   VIEWING_MENU_DISPLAY,
   VIEWING_MENU_COLOURS,
   VIEWING_MENU_STAGE,
@@ -154,14 +165,12 @@ static result_t viewing_init(viewing_task_t *task)
     "Pasteboard", "Paper", "Shadow", "Border"
   };
 
-  result_t  rc;
-  colour_t *colour_fields[4];
+  result_t        rc;
+  colour_t       *colour_fields[4];
+  wuss_info_row_t row;
 
-  /* No autoclose: QUIT is delivered at wuss_destroy instead. Closing the
-   * main window early leaks this block until then -- fine for a demo. The
-   * window opens with the first image, sized and placed for it */
-  wuss_task_set_autoclose(task->base.delegate, 0);
-
+  /* The window opens with the first image, sized and placed for it. Closing
+   * it closes the hidden dialogues too, so autoclose frees the instance. */
   task->bitmap.size = SIZE2D(VIEWING_EMPTYSZ, VIEWING_EMPTYSZ); /* no pixels */
   task->dithering   = screen_DITHER_BLUE_NOISE;
   task->stage       = 1;
@@ -179,15 +188,19 @@ static result_t viewing_init(viewing_task_t *task)
   wuss_colourlist_init(&task->colours, task->base.wuss, 4, colour_fields,
                        colour_names);
 
-  rc = wuss_scaleview_create(&task->scaleview, task->base.wuss,
-                             viewing_scaleview_choice, task);
+  rc = wuss_scaleview_create(task->base.wuss, viewing_scaleview_choice, task,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
   dithermenu_init(&task->dither, task->dithering);
   dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
 
-  return result_OK;
+  /* filled by viewing_info_update as each image loads */
+  row.label = "Name";
+  row.value = "";
+  return wuss_info_create(task->base.delegate, "Image information", &row, 1,
+                          &task->info);
 }
 
 /* Draw the image, zoomed, at (x, y), over checks if it has transparent
@@ -330,17 +343,128 @@ static void viewing_title(viewing_task_t *ic)
                      ic->tile ? 100 : ic->scale);
 }
 
+/* rows of the Info box */
+enum
+{
+  VIEWING_INFO_NAME,
+  VIEWING_INFO_FORMAT,
+  VIEWING_INFO_DIMENSIONS,
+  VIEWING_INFO_TRANSPARENCY,
+  VIEWING_INFO_FILE_SIZE,
+  VIEWING_INFO_MEMORY,
+  VIEWING_INFO__LIMIT
+};
+
+#define VIEWING_INFO_VALUE 32 /* bytes of each value but the name */
+
+/* Refill the Info box for the image shown. The format and file size come
+ * from the file, so a RAM transfer, which has none, shows them as unknown. */
+static result_t viewing_info_update(viewing_task_t *ic)
+{
+  static const char *const labels[VIEWING_INFO__LIMIT] =
+  {
+    "Name", "Format", "Dimensions", "Transparency", "File size", "Memory"
+  };
+
+  wuss_info_row_t rows[VIEWING_INFO__LIMIT];
+  char            values[VIEWING_INFO__LIMIT][VIEWING_INFO_VALUE];
+  const char     *format;
+  long            size;
+  FILE           *f;
+  unsigned char   magic[4];
+  char            w[numfmt_GROUPED_MAX];
+  char            h[numfmt_GROUPED_MAX];
+  char            n[numfmt_GROUPED_MAX];
+  int             i;
+
+  format = ic->anim.nframes > 0 ? "Animated GIF" : "Unknown";
+  size   = -1;
+  f      = path_is_full(ic->path) ? fopen(ic->path, "rb") : NULL;
+  if (f != NULL)
+  {
+    /* name the format from its signature, not the leaf's extension, which
+     * RISC OS has none of */
+    memset(magic, 0, sizeof(magic));
+    (void) fread(magic, 1, sizeof(magic), f);
+    if (magic[0] == 0x89 && magic[1] == 'P' && magic[2] == 'N' &&
+        magic[3] == 'G')
+      format = "PNG";
+    else if (magic[0] == 0xFF && magic[1] == 0xD8)
+      format = "JPEG";
+    else if (magic[0] == 'G' && magic[1] == 'I' && magic[2] == 'F' &&
+             ic->anim.nframes == 0)
+      format = "GIF";
+
+    if (fseek(f, 0, SEEK_END) == 0)
+      size = ftell(f);
+    fclose(f);
+  }
+
+  numfmt_grouped((unsigned long long) ic->bitmap.size.w, w);
+  numfmt_grouped((unsigned long long) ic->bitmap.size.h, h);
+  snprintf(values[VIEWING_INFO_FORMAT], VIEWING_INFO_VALUE, "%s", format);
+  if (ic->anim.nframes > 0)
+    snprintf(values[VIEWING_INFO_DIMENSIONS], VIEWING_INFO_VALUE,
+             "%s x %s pixels, %s frames", w, h,
+             numfmt_grouped((unsigned long long) ic->anim.nframes, n));
+  else
+    snprintf(values[VIEWING_INFO_DIMENSIONS], VIEWING_INFO_VALUE,
+             "%s x %s pixels", w, h);
+  snprintf(values[VIEWING_INFO_TRANSPARENCY], VIEWING_INFO_VALUE, "%s",
+           ic->alpha ? "Yes" : "No");
+  if (size < 0)
+    snprintf(values[VIEWING_INFO_FILE_SIZE], VIEWING_INFO_VALUE, "Unknown");
+  else
+    snprintf(values[VIEWING_INFO_FILE_SIZE], VIEWING_INFO_VALUE, "%s bytes",
+             numfmt_grouped((unsigned long long) size, n));
+  snprintf(values[VIEWING_INFO_MEMORY], VIEWING_INFO_VALUE, "%s bytes",
+           numfmt_grouped((unsigned long long) ic->bitmap.rowbytes *
+                          (unsigned long long) ic->bitmap.size.h, n));
+
+  for (i = 0; i < VIEWING_INFO__LIMIT; i++)
+  {
+    rows[i].label = labels[i];
+    rows[i].value = values[i];
+  }
+  rows[VIEWING_INFO_NAME].value = path_leaf(ic->path);
+
+  return wuss_info_set_rows(ic->info, rows, VIEWING_INFO__LIMIT);
+}
+
+/* Free the image shown */
+static void viewing_release(viewing_task_t *ic)
+{
+  if (ic->anim.nframes > 0)
+    bitmap_anim_destroy(NULL, &ic->anim);
+  else
+    free(ic->bitmap.base);
+  ic->bitmap.base = NULL;
+}
+
 /* Show next, an rgba8888 bitmap whose pixels it takes, named path, resizing
- * the window to fit */
-static result_t viewing_take(viewing_task_t *ic,
-                             const bitmap_t *next,
-                             const char     *path)
+ * the window to fit. If anim is not NULL, it is taken instead and next is
+ * ignored. */
+static result_t viewing_take(viewing_task_t      *ic,
+                             const bitmap_t      *next,
+                             const bitmap_anim_t *anim,
+                             const char          *path)
 {
   result_t rc;
 
-  free(ic->bitmap.base);
-  ic->bitmap = *next;
-  ic->alpha  = bitmap_has_transparency(&ic->bitmap);
+  viewing_release(ic);
+  if (anim != NULL)
+  {
+    ic->anim   = *anim;
+    ic->bitmap = ic->anim.canvas;
+    ic->alpha  = 1; /* the canvas starts transparent */
+    bitmap_anim_play(&ic->anim, 0, ic->anim.nframes - 1, 1,
+                     wuss_get_time(ic->base.wuss));
+  }
+  else
+  {
+    ic->bitmap = *next;
+    ic->alpha  = bitmap_has_transparency(&ic->bitmap);
+  }
 
   rc = viewing_fit(ic);
   if (rc != result_OK)
@@ -348,15 +472,24 @@ static result_t viewing_take(viewing_task_t *ic,
 
   snprintf(ic->path, sizeof(ic->path), "%s", path);
   viewing_title(ic);
-  return result_OK;
+  return viewing_info_update(ic);
 }
 
-/* Load the PNG or JPEG at path and show it, resizing the window to fit. On failure
- * the current image stays and the error is returned. */
+/* Load the PNG, JPEG or GIF at path and show it, resizing the window to fit.
+ * On failure the current image stays and the error is returned. */
 static result_t viewing_show(viewing_task_t *ic, const char *path)
 {
-  result_t rc;
-  bitmap_t next;
+  result_t      rc;
+  bitmap_anim_t anim;
+  bitmap_t      next;
+
+  /* a GIF of more than one frame plays; anything else is a still */
+  if (bitmap_anim_load_gif(NULL, &anim, path) == result_OK)
+  {
+    if (anim.nframes > 1)
+      return viewing_take(ic, NULL, &anim, path);
+    bitmap_anim_destroy(NULL, &anim);
+  }
 
   rc = bitmap_load_deep(NULL, &next, path, pixelfmt_rgba8888);
   if (rc != result_OK)
@@ -365,7 +498,7 @@ static result_t viewing_show(viewing_task_t *ic, const char *path)
     return rc;
   }
 
-  return viewing_take(ic, &next, path);
+  return viewing_take(ic, &next, NULL, path);
 }
 
 /* taskapp_data_load_bitmap_fn_t: show a RAM transfer, titled leafname */
@@ -373,12 +506,12 @@ static result_t viewing_show_bitmap(void       *instance,
                                     bitmap_t   *bm,
                                     const char *leafname)
 {
-  (void) viewing_take(instance, bm, leafname);
+  (void) viewing_take(instance, bm, NULL, leafname);
   free(bm); /* its pixels are taken */
   return result_OK;
 }
 
-/* Show the PNG or JPEG 'step' places (+1 or -1) from the current one in its
+/* Show the PNG, JPEG or GIF 'step' places (+1 or -1) from the current one in its
  * directory, in leafname order and wrapping at either end. Files that fail
  * to load are skipped. */
 static result_t viewing_page(viewing_task_t *ic, int step)
@@ -480,10 +613,11 @@ static int viewing_fit_percent(const viewing_task_t *ic, size2d_t avail)
 }
 
 /* The "Scale view" dialogue's choice */
-static void viewing_scaleview_choice(wuss_scaleview_choice_t choice,
-                                     int                     percent,
-                                     void                   *opaque)
+static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
+                                         int                     percent,
+                                         void                   *opaque)
 {
+  result_t        rc;
   viewing_task_t *ic;
   size2d_t        avail;
   box_t           visible;
@@ -500,9 +634,11 @@ static void viewing_scaleview_choice(wuss_scaleview_choice_t choice,
     wuss_window_move(ic->base.window, POINT(content.x0 - visible.x0,
                                             content.y0 - visible.y0));
     wuss_window_get_max_content(ic->base.window, &avail);
-    if (viewing_zoom(ic, viewing_fit_percent(ic, avail)) == result_OK)
-      (void) wuss_window_place(ic->base.window, &dithermenu_fit_place);
-    return;
+    rc = viewing_zoom(ic, viewing_fit_percent(ic, avail));
+    if (rc != result_OK)
+      return rc;
+    (void) wuss_window_place(ic->base.window, &dithermenu_fit_place);
+    return result_OK;
   }
   else if (choice == wuss_SCALEVIEW_FIT_WINDOW)
   {
@@ -511,7 +647,7 @@ static void viewing_scaleview_choice(wuss_scaleview_choice_t choice,
     percent = viewing_fit_percent(ic, avail);
   }
 
-  (void) viewing_zoom(ic, percent);
+  return viewing_zoom(ic, percent);
 }
 
 /* Arrows, Page Up/Down and Home/End scroll the image; Space shows the next
@@ -607,7 +743,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
   int          i;
 
   rc = wuss_menu_create_from_desc(&m,
-         "Viewing, Display, Colours, !~Stage, !Tile, ~Reset origin",
+         "Viewing, Info, Display, Colours, !~Stage, !Tile, ~Reset origin",
          ic->stage, ic->tile, ic->tile, !ic->tile);
   if (rc != result_OK)
     return rc;
@@ -631,6 +767,11 @@ static result_t viewing_open_menu(viewing_task_t *ic)
 
     if (it->text == NULL)
       continue;
+    if (strcmp(it->text, "Info") == 0)
+    {
+      it->window = wuss_info_window(ic->info); /* borrowed, as below */
+      continue;
+    }
     if (strcmp(it->text, "Display") == 0)
       it->submenu = &ic->dither.display;
     else if (strcmp(it->text, "Colours") == 0)
@@ -666,7 +807,7 @@ static result_t viewing_mouse(viewing_task_t *ic, const wuss_event_t *event)
       return viewing_open_menu(ic);
 
     if (!ic->tile)
-      return wuss_drag_start_grab(ic->base.wuss, ic->base.window);
+      return wuss_drag_start_grab(ic->base.window);
 
     if (event->data.mouse.button & wuss_BUTTON_SELECT)
     {
@@ -705,12 +846,8 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   wuss_menu_disable_item_live(ic->base.menu_handle, menu,
                               VIEWING_MENU_RESET_ORIGIN, !ic->tile);
 
-  /* "Display"'s "Scale view": its submenu is not open alongside this one, so
-   * shading the row it is built from is enough */
-  if (ic->tile)
-    ic->dither.display_items[DITHERMENU_SCALE].flags |= wuss_MENU_ITEM_DISABLED;
-  else
-    ic->dither.display_items[DITHERMENU_SCALE].flags &= ~wuss_MENU_ITEM_DISABLED;
+  wuss_menu_disable_item_live(ic->base.menu_handle, &ic->dither.display,
+                              DITHERMENU_SCALE, ic->tile);
 
   /* a resize stops at the screen's edge, so start from its top left */
   if (ic->tile)
@@ -726,6 +863,14 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
     return rc;
 
   return wuss_window_place(ic->base.window, &task_place);
+}
+
+/* Step an animation on once its frame's delay is up */
+static void viewing_idle(viewing_task_t *ic)
+{
+  if (ic->anim.nframes > 0 && ic->base.window != NULL &&
+      bitmap_anim_tick(&ic->anim, wuss_get_time(ic->base.wuss)))
+    wuss_window_invalidate_visible(ic->base.window);
 }
 
 static result_t viewing_handle(wuss_window_t      *window,
@@ -747,7 +892,7 @@ static result_t viewing_handle(wuss_window_t      *window,
     return viewing_mouse(ic, event);
 
   case wuss_EVENT_MENU_SELECT:
-    if (wuss_colourlist_selected(&ic->colours, event))
+    if (wuss_colourlist_selected(&ic->colours, ic->base.wuss, event))
     {
       wuss_window_invalidate_visible(ic->base.window);
       return result_OK;
@@ -789,6 +934,21 @@ static result_t viewing_handle(wuss_window_t      *window,
   case wuss_EVENT_MESSAGE:
     return viewing_message(ic, window, event);
 
+  case wuss_EVENT_CLOSE:
+    if (window == ic->base.window)
+    {
+      /* the hidden dialogues are more windows on this autoclose task: close
+       * them too, else the instance outlives its window. Close the menu
+       * first, as it borrows them. */
+      wuss_menu_close(ic->base.menu_handle);
+      ic->base.menu_handle = NULL;
+      wuss_info_destroy(ic->info);
+      ic->info = NULL;
+      wuss_scaleview_destroy(ic->scaleview);
+      ic->scaleview = NULL;
+    }
+    return result_OK;
+
   case wuss_EVENT_CLOSE_ADJUST:
     if (window != ic->base.window)
       return result_OK;
@@ -798,7 +958,12 @@ static result_t viewing_handle(wuss_window_t      *window,
   case wuss_EVENT_QUIT:
     wuss_menu_destroy(ic->menu);
     wuss_scaleview_destroy(ic->scaleview);
-    free(ic->bitmap.base);
+    wuss_info_destroy(ic->info);
+    viewing_release(ic);
+    return result_OK;
+
+  case wuss_EVENT_IDLE:
+    viewing_idle(ic);
     return result_OK;
 
   case wuss_EVENT_KEY:
@@ -813,12 +978,12 @@ result_t viewing_app_create(wuss_t *wuss)
 {
   static const unsigned short opens[] =
   {
-    filetype_RISCOS_PNG, filetype_RISCOS_JPEG, 0
+    filetype_RISCOS_PNG, filetype_RISCOS_JPEG, filetype_RISCOS_GIF, 0
   };
   static const taskapp_desc_t desc =
   {
     .name          = "Viewing",
-    .purpose       = "View PNG and JPEG images",
+    .purpose       = "View PNG, JPEG and GIF images",
     .data_load     = (taskapp_data_load_fn_t) viewing_show,
     .data_load_bitmap = viewing_show_bitmap,
     .drop_only     = true,

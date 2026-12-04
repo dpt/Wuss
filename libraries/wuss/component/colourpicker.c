@@ -317,8 +317,9 @@ static void cp_set_colour(wuss_colourpicker_t *picker, colour_t colour)
 }
 
 /* v has changed: requantise, repaint and report if the colour moved. The
- * callback comes last: it may destroy the picker */
-static void cp_changed(wuss_colourpicker_t *picker, int from_hex)
+ * callback comes last: it may destroy the picker. Returns the callback's
+ * result. */
+static result_t cp_changed(wuss_colourpicker_t *picker, int from_hex)
 {
   colourspace_rgb_t rgb;
   colour_t          colour;
@@ -326,19 +327,19 @@ static void cp_changed(wuss_colourpicker_t *picker, int from_hex)
   cp_to_rgb(picker->model, picker->v, &rgb);
   colour = colourspace_to_colour(&rgb);
   if (colour.primary == picker->colour.primary)
-    return;
+    return result_OK;
 
   picker->colour = colour;
   cp_sync_swatch(picker, CP_SWATCH_NEW, colour);
   if (!from_hex)
     cp_sync_hex(picker); /* leave the user's typing alone */
 
-  picker->fn(colour, picker->opaque);
+  return picker->fn(colour, picker->opaque);
 }
 
 /* ----------------------------------------------------------------------- */
 
-static result_t cp_action_ok(void *opaque, wuss_button_t button)
+static result_t cp_action_ok(wuss_button_t button, void *opaque)
 {
   wuss_colourpicker_t *picker;
 
@@ -354,9 +355,9 @@ static result_t cp_action_ok(void *opaque, wuss_button_t button)
   return wuss_dialogue_hide(picker->dialogue);
 }
 
-static result_t cp_action_cancel(void *opaque, wuss_button_t button)
+static result_t cp_action_cancel(wuss_button_t button, void *opaque)
 {
-  result_t             rc;
+  result_t             rc, crc;
   wuss_colourpicker_t *picker;
 
   picker = opaque;
@@ -368,7 +369,9 @@ static result_t cp_action_cancel(void *opaque, wuss_button_t button)
   if (!(button & wuss_BUTTON_ADJUST))
     rc = wuss_dialogue_hide(picker->dialogue);
 
-  picker->fn(picker->old, picker->opaque);
+  crc = picker->fn(picker->old, picker->opaque);
+  if (rc == result_OK)
+    rc = crc;
 
   return rc;
 }
@@ -396,9 +399,8 @@ static result_t cp_icon(wuss_colourpicker_t *picker,
       continue;
 
     picker->v[i] = value / model->channels[i].scale;
-    cp_changed(picker, 0);
 
-    return result_OK;
+    return cp_changed(picker, 0);
   }
 
   if (event->data.icon.action != wuss_MOUSE_UP)
@@ -433,9 +435,8 @@ static result_t cp_icon(wuss_colourpicker_t *picker,
     colourspace_from_colour(colour, &rgb);
     cp_from_rgb(picker->model, &rgb, picker->v);
     cp_sync_sliders(picker);
-    cp_changed(picker, 1);
 
-    return result_OK;
+    return cp_changed(picker, 1);
   }
 
   rc = result_OK;
@@ -568,7 +569,7 @@ static void cp_layout(const wuss_t *wuss, cp_boxes_t *b)
 
   cancel_w = wuss__button_width(wuss, "Cancel",
                                 wuss_STD_SECONDARY_BUTTON_BORDER);
-  ok_w     = wuss__button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
+  ok_w     = wuss__button_width(wuss, "Set", wuss_STD_PRIMARY_BUTTON_BORDER);
   ok_w     = MAX(ok_w, cancel_w);
 
   width  = label_w + CP_SLIDER_W + value_w + 2 * wuss_STD_GAP;
@@ -646,8 +647,8 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(&picker->dialogue, wuss, picker->window,
-                                      NULL, picker);
+  rc = wuss_dialogue_create_on_window(picker->window, NULL, picker,
+                                      &picker->dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -681,7 +682,7 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
 
   wuss_icon_spec_writable(&specs[n++], b.hex, "", CP_HEX_SIZE, 0);
   wuss_icon_spec_action(&specs[n++], b.cancel, "Cancel", 0);
-  wuss_icon_spec_action(&specs[n++], b.ok, "OK", 1);
+  wuss_icon_spec_action(&specs[n++], b.ok, "Set", 1);
 
   rc = wuss_icon_create_array(cp_window(picker), specs, n, made);
   if (rc != result_OK)
@@ -719,11 +720,11 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_colourpicker_create(wuss_colourpicker_t           **out,
-                                  wuss_t                         *wuss,
+result_t wuss_colourpicker_create(wuss_t                         *wuss,
                                   const char                     *title,
                                   wuss_colourpicker_changed_fn_t *fn,
-                                  void                           *opaque)
+                                  void                           *opaque,
+                                  wuss_colourpicker_t           **out)
 {
   result_t             rc;
   wuss_colourpicker_t *picker;
@@ -776,7 +777,7 @@ void wuss_colourpicker_destroy(wuss_colourpicker_t *doomed)
   alloc = doomed->alloc;
 
   wuss_dialogue_destroy(doomed->dialogue);
-  wuss_window_close(doomed->window); /* and its icons */
+  wuss_window_destroy(doomed->window); /* and its icons */
   wuss_task_destroy(doomed->task);
   alloc.free(doomed);
 }
@@ -806,8 +807,8 @@ result_t wuss_colourpicker_open(wuss_colourpicker_t *picker, colour_t colour)
     wuss_window_get_visible_bounds(win, &outer);
     wuss_window_get_content_bounds(win, &content);
     size = box_size(&outer);
-    scr  = wuss_get_screen_size(picker->wuss);
-    at   = wuss_get_pointer(picker->wuss);
+    wuss_get_screen_size(picker->wuss, &scr);
+    wuss_get_pointer(picker->wuss, &at);
     at.x = CLAMP(at.x - size.w / 2, 0, MAX(scr.w - size.w, 0));
     at.y = CLAMP(at.y - size.h / 2, 0, MAX(scr.h - size.h, 0));
     wuss_window_move(win, POINT(at.x + content.x0 - outer.x0,

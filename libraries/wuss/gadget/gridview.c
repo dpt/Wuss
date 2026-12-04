@@ -109,12 +109,12 @@ struct wuss_gridview
 
 /* Item "index"'s appearance, cleared first so the callback need only set
  * what it has. */
-static void gridview_get_item(const wuss_gridview_t *gv,
-                              int                    index,
-                              wuss_gridview_item_t  *item)
+static void gridview_get_item(wuss_gridview_t      *gv,
+                              int                   index,
+                              wuss_gridview_item_t *item)
 {
   memset(item, 0, sizeof(*item));
-  gv->item_fn(index, gv->opaque, item);
+  gv->item_fn(gv, index, item, gv->opaque);
 }
 
 /* A glyph's size in the small modes: half, rounded up. */
@@ -315,13 +315,13 @@ static const bitmap_t *gridview_small_glyph(wuss_gridview_t *gv,
   return small;
 }
 
-result_t wuss_gridview_create(wuss_gridview_t            **out,
-                              wuss_window_t               *window,
+result_t wuss_gridview_create(wuss_window_t               *window,
                               int                          count,
                               wuss_gridview_item_fn_t     *item_fn,
                               int                          label_chars,
                               wuss_gridview_activate_fn_t *activate,
-                              void                        *opaque)
+                              void                        *opaque,
+                              wuss_gridview_t            **out)
 {
   wuss_t          *wuss;
   wuss_gridview_t *gv;
@@ -595,13 +595,13 @@ static void gridview_drag_maybe(wuss_gridview_t *gv, point_t point)
                                 &drawn);
     hotspot = POINT((gv->press_point.x - at.x) * item.glyph->size.w / drawn.w,
                     (gv->press_point.y - at.y) * item.glyph->size.h / drawn.h);
-    rc = wuss_drag_start_bitmap(wuss, gv->window, item.glyph, hotspot);
+    rc = wuss_drag_start_bitmap(gv->window, item.glyph, hotspot);
   }
   else
   {
     hotspot = POINT(gv->press_point.x - cell.x0,
                     gv->press_point.y - cell.y0);
-    rc = wuss_drag_start(wuss, gv->window, gv->cell, hotspot);
+    rc = wuss_drag_start(gv->window, gv->cell, hotspot);
   }
   if (rc == result_OK)
     wuss->drag.button = gv->press_button; /* as an icon drag does */
@@ -666,7 +666,7 @@ static void gridview_scroll_to(wuss_gridview_t *gv, int index)
 
 /* Return: activate the cursor item if selected, else the first selected one,
  * deselecting it first as a double-click does. Returns 1 if consumed. */
-static int gridview_return(wuss_gridview_t *gv)
+static int gridview_return(wuss_gridview_t *gv, result_t *out_result)
 {
   int index;
 
@@ -684,15 +684,16 @@ static int gridview_return(wuss_gridview_t *gv)
   bitvec_clear(gv->selected, (bitvec_index_t) index);
   gridview_invalidate_cell(gv, index);
 
-  gv->activate(gv, index, wuss_BUTTON_SELECT | wuss_BUTTON_DOUBLE,
-               gv->opaque);
+  *out_result = gv->activate(gv, index,
+                             wuss_BUTTON_SELECT | wuss_BUTTON_DOUBLE,
+                             gv->opaque);
   return 1;
 }
 
 /* An arrow key: select only the item beside the cursor, or the first selected
  * item (or item 0) if there is no cursor yet. Return activates. Returns 1 if
  * consumed. */
-static int gridview_key(wuss_gridview_t *gv, int code)
+static int gridview_key(wuss_gridview_t *gv, int code, result_t *out_result)
 {
   int index;
 
@@ -700,7 +701,7 @@ static int gridview_key(wuss_gridview_t *gv, int code)
     return 0;
 
   if (code == wuss_KEY_RETURN)
-    return gridview_return(gv);
+    return gridview_return(gv, out_result);
 
   if (code != wuss_KEY_LEFT && code != wuss_KEY_RIGHT &&
       code != wuss_KEY_UP && code != wuss_KEY_DOWN)
@@ -734,16 +735,17 @@ static int gridview_key(wuss_gridview_t *gv, int code)
   }
 
   wuss_gridview_select(gv, index);
-  gridview_scroll_to(gv, index);
   return 1;
 }
 
 /* ----------------------------------------------------------------------- */
 
-static void gridview_draw_cell(wuss_gridview_t    *gv,
-                               const wuss_event_t *event,
-                               int                 index)
+/* draw item index; returns the draw callback's result */
+static result_t gridview_draw_cell(wuss_gridview_t    *gv,
+                                   const wuss_event_t *event,
+                                   int                 index)
 {
+  result_t             rc;
   wuss_t              *wuss;
   screen_t            *scr;
   bmfont_t            *font;
@@ -766,16 +768,16 @@ static void gridview_draw_cell(wuss_gridview_t    *gv,
   wuss__icon_box_to_screen(event->data.redraw.bounds,
                           event->data.redraw.scroll, &doc_box, &screen_box);
   if (box_intersection(&scr->clip, &screen_box, &clipped_clip))
-    return;
+    return result_OK;
   if (gv->draw != NULL)
   {
     box_t saved;
 
     saved    = scr->clip;
     scr->clip = clipped_clip;
-    gv->draw(gv, event, index, &screen_box, gv->opaque);
+    rc = gv->draw(gv, event, index, &screen_box, gv->opaque);
     scr->clip = saved;
-    return;
+    return rc;
   }
 
   clipped      = *scr;
@@ -834,7 +836,7 @@ static void gridview_draw_cell(wuss_gridview_t    *gv,
   }
 
   if (font == NULL)
-    return;
+    return result_OK;
 
   bmfont_get_info(font, NULL, &height, &ascent, NULL);
 
@@ -916,6 +918,8 @@ static void gridview_draw_cell(wuss_gridview_t    *gv,
     pos.y = label_y + ascent;
     wuss__text_draw(wuss, font, &clipped, buf, len, fg, bg, &pos, NULL);
   }
+
+  return result_OK;
 }
 
 /* Undoes the selection a MENU click made, unless the menu's action changed
@@ -933,9 +937,12 @@ static void gridview_menu_undo(wuss_gridview_t *gv)
 /* ----------------------------------------------------------------------- */
 
 int wuss_gridview_handle_event(wuss_gridview_t    *gv,
-                               const wuss_event_t *event)
+                               const wuss_event_t *event,
+                               result_t           *out_result)
 {
   int index, i, first, last;
+
+  *out_result = result_OK;
 
   if (gv->menu_closed && event->kind != wuss_EVENT_MENU_CLOSED)
     gridview_menu_undo(gv);
@@ -959,9 +966,10 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
 
   case wuss_EVENT_REDRAW:
   {
-    wuss_t *wuss;
-    box_t   content;
-    int     clip_y0, clip_y1;
+    result_t rc;
+    wuss_t  *wuss;
+    box_t    content;
+    int      clip_y0, clip_y1;
 
     wuss    = gv->window->task->wuss;
     content = *event->data.redraw.content;
@@ -984,8 +992,13 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
              event->data.redraw.scroll.y - gv->inset) / gv->cell.h;
     first = MAX(first, 0) * gv->columns;
     last  = MIN((last + 1) * gv->columns, gv->count);
+    /* draw every cell, keeping the first failure */
     for (i = first; i < last; i++)
-      gridview_draw_cell(gv, event, i);
+    {
+      rc = gridview_draw_cell(gv, event, i);
+      if (*out_result == result_OK)
+        *out_result = rc;
+    }
     wuss_rubberband_draw(&gv->band, event, wuss->palette[wuss->button.fg]);
     return 1;
   }
@@ -1086,7 +1099,8 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
         gridview_invalidate_cell(gv, index);
       }
 
-      gv->activate(gv, index, event->data.mouse.button, gv->opaque);
+      *out_result = gv->activate(gv, index, event->data.mouse.button,
+                                 gv->opaque);
     }
 
     return 1;
@@ -1109,7 +1123,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
   case wuss_EVENT_KEY:
     if (event->data.key.modifiers & (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT))
       return 0; /* leave chords to shortcuts */
-    return gridview_key(gv, event->data.key.code);
+    return gridview_key(gv, event->data.key.code, out_result);
 
   default:
     return 0;
@@ -1129,6 +1143,12 @@ void wuss_gridview_clear_selection(wuss_gridview_t *gv)
     return;
 
   gridview_clear_selected(gv);
+}
+
+void wuss_gridview_keep_menu_selection(wuss_gridview_t *gv)
+{
+  gv->menu_index  = -1;
+  gv->menu_closed = 0;
 }
 
 void wuss_gridview_select_all(wuss_gridview_t *gv)
@@ -1155,6 +1175,7 @@ void wuss_gridview_select(wuss_gridview_t *gv, int index)
   (void) bitvec_set(gv->selected, (bitvec_index_t) index);
   gridview_invalidate_cell(gv, index);
   gv->cursor = index;
+  gridview_scroll_to(gv, index);
 }
 
 int wuss_gridview_selected_count(const wuss_gridview_t *gv)
@@ -1201,9 +1222,9 @@ result_t wuss_gridview_set_count(wuss_gridview_t *gv, int count)
   return result_OK;
 }
 
-size2d_t wuss_gridview_get_cell_size(const wuss_gridview_t *gv)
+void wuss_gridview_get_cell_size(const wuss_gridview_t *gv, size2d_t *cell)
 {
-  return gv->cell;
+  *cell = gv->cell;
 }
 
 void wuss_gridview_remeasure(wuss_gridview_t *gv)
@@ -1322,9 +1343,9 @@ int wuss_gridview_get_columns(const wuss_gridview_t *gv)
   return gv->columns;
 }
 
-box_t wuss_gridview_cell_box(const wuss_gridview_t *gv, int index)
+void wuss_gridview_cell_box(const wuss_gridview_t *gv, int index, box_t *box)
 {
-  return gridview_cell_box(gv, index);
+  *box = gridview_cell_box(gv, index);
 }
 
 int wuss_gridview_width_for_columns(const wuss_gridview_t *gv, int columns)
@@ -1351,8 +1372,7 @@ int wuss_gridview_hit_test(const wuss_gridview_t *gv, point_t point)
   return gridview_hit_test(gv, point);
 }
 
-result_t wuss_gridview_window_create(wuss_gridview_t            **out,
-                                     wuss_task_t                 *task,
+result_t wuss_gridview_window_create(wuss_task_t                 *task,
                                      const wuss_place_t          *place,
                                      const char                  *title,
                                      int                          count,
@@ -1361,6 +1381,7 @@ result_t wuss_gridview_window_create(wuss_gridview_t            **out,
                                      wuss_gridview_activate_fn_t *activate,
                                      void                        *opaque,
                                      wuss_window_flags_t          omit,
+                                     wuss_gridview_t            **out,
                                      wuss_window_t              **window)
 {
   static const wuss_place_t spare = { wuss_PLACE_SPARE, wuss_ALIGN_CENTRE,
@@ -1384,11 +1405,11 @@ result_t wuss_gridview_window_create(wuss_gridview_t            **out,
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_gridview_create(out, win, count, item_fn, label_chars, activate,
-                            opaque);
+  rc = wuss_gridview_create(win, count, item_fn, label_chars, activate, opaque,
+                            out);
   if (rc != result_OK)
   {
-    wuss_window_close(win);
+    wuss_window_destroy(win);
     return rc;
   }
 

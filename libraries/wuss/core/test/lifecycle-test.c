@@ -230,6 +230,10 @@ result_t wuss_lifecycle_test(const char *resources)
     wuss_config_t      cfg;
     wuss_t            *cfgw;
     wuss_task_t       *cfgdel;
+    box_t              cfgbox;
+    wuss_window_t     *cfgwin;
+    wuss_icon_spec_t   cfgspec;
+    wuss_icon_t       *cfgicon;
 
     memset(&cfg, 0, sizeof(cfg));
     cfg.furniture.title.bg = wuss_COLOUR_BLUE;  /* -> index 2 */
@@ -244,12 +248,31 @@ result_t wuss_lifecycle_test(const char *resources)
     cfgdel = mk_task(cfgw, test_handle, &tc_cfg);
     if (cfgdel == NULL) { wuss_destroy(cfgw); goto Failure; }
 
+    /* a window and an icon given a symbolic chrome colour follow it across
+     * the swap; a raw index stays */
+    cfgbox.x0 = 0; cfgbox.y0 = 30; cfgbox.x1 = 80; cfgbox.y1 = 90;
+    rc = wuss_window_create(cfgdel, &cfgbox, "cfg", wuss_WINDOW_DEFAULT,
+                            wuss_BACKDROP_COLOUR(wuss_COLOUR_TITLE_BG),
+                            SIZE2D(80, 60), SIZE2D(0, 0), &cfgwin);
+    if (rc == result_OK)
+    {
+      wuss_icon_spec_label(&cfgspec, (box_t) BOX_POS_SIZE(4, 4, 56, 16), "x",
+                           0);
+      cfgspec.fg = wuss_COLOUR_TITLE_BG;
+      cfgspec.bg = 1;
+      rc = wuss_icon_create(cfgwin, &cfgspec, &cfgicon);
+    }
+    if (rc != result_OK) { wuss_destroy(cfgw); goto Failure; }
+
     cfg.furniture.title.bg = wuss_COLOUR_RED;   /* -> index 0 */
     cfg.body.window        = wuss_COLOUR_WHITE; /* -> index 3 */
     rc = wuss_set_config(cfgw, &cfg);
     if (rc != result_OK ||
         wuss__resolve_colour(cfgw, wuss_COLOUR_TITLE_BG) != 0 ||
         wuss__resolve_colour(cfgw, wuss_COLOUR_WINDOW) != 3 ||
+        cfgwin->bg.fill.colour != 0 ||
+        cfgicon->spec.fg != 0 ||
+        cfgicon->spec.bg != 1 ||
         tc_cfg.palette_count != 1)
     {
       wuss_destroy(cfgw);
@@ -257,9 +280,28 @@ result_t wuss_lifecycle_test(const char *resources)
     }
 
 #ifdef WUSS_FURNITURE
-    /* a positive height replaces the titlebar height; 0 keeps it */
+    /* a positive height replaces the titlebar height; 0 keeps it; AUTO
+     * drops it for the derived height, which a later font change follows */
     {
-      wuss_config_t got;
+      wuss_config_t  got;
+      box_t          tinybox;
+      wuss_window_t *tiny;
+      size2d_t       need;
+      box_t          content;
+
+      /* a window at its minimum grows to fit the bigger furniture */
+      tinybox.x0 = 100; tinybox.y0 = 100; tinybox.x1 = 140; tinybox.y1 = 140;
+      rc = wuss_window_create(cfgdel, &tinybox, "tiny", wuss_WINDOW_DEFAULT,
+                              wuss_BACKDROP_COLOUR(wuss_COLOUR_WINDOW),
+                              SIZE2D(200, 200), SIZE2D(0, 0), &tiny);
+      if (rc == result_OK)
+        rc = wuss_window_resize(tiny, SIZE2D(WUSS_MIN_CONTENT,
+                                             WUSS_MIN_CONTENT));
+      if (rc != result_OK)
+      {
+        wuss_destroy(cfgw);
+        goto Failure;
+      }
 
       cfg.titlebar_height = 31;
       rc = wuss_set_config(cfgw, &cfg);
@@ -268,6 +310,32 @@ result_t wuss_lifecycle_test(const char *resources)
         rc = wuss_set_config(cfgw, &cfg);
       wuss_get_config(cfgw, &got);
       if (rc != result_OK || got.titlebar_height != 31)
+      {
+        wuss_destroy(cfgw);
+        goto Failure;
+      }
+
+      wuss__furniture_min_content(tiny, &need);
+      wuss__content_box(tiny, &content);
+      if (need.w <= WUSS_MIN_CONTENT ||
+          content.x1 - content.x0 < need.w ||
+          content.y1 - content.y0 < need.h)
+      {
+        printf("FAIL: tiny window content %dx%d below furniture minimum "
+               "%dx%d\n", content.x1 - content.x0, content.y1 - content.y0,
+               need.w, need.h);
+        wuss_destroy(cfgw);
+        goto Failure;
+      }
+
+      cfg.titlebar_height = wuss_TITLEBAR_HEIGHT_AUTO;
+      rc = wuss_set_config(cfgw, &cfg);
+      cfg.titlebar_height = 0;
+      wuss_get_config(cfgw, &got);
+      if (rc != result_OK ||
+          cfgw->titlebar_height_config != 0 ||
+          got.titlebar_height != wuss__titlebar_height_auto(cfgw) ||
+          got.titlebar_height == 31)
       {
         wuss_destroy(cfgw);
         goto Failure;
@@ -571,7 +639,7 @@ BackdropFail:
 BackdropOK: ;
   }
 
-  printf("test: wuss_set_font re-derives the titlebar height and keeps each "
+  printf("test: wuss_set_font_n re-derives the titlebar height and keeps each "
          "window's content size\n");
 
   {
@@ -623,7 +691,7 @@ BackdropOK: ;
     wuss_window_get_content_bounds(sfwin, &before);
 
     sfdesc.font = tall;
-    rc = wuss_set_font(sfw, 0, &sfdesc);
+    rc = wuss_set_font_n(sfw, 0, &sfdesc);
     wuss_window_get_content_bounds(sfwin, &after);
 
     if (rc != result_OK || wuss_get_font(sfw) != tall ||
@@ -639,7 +707,7 @@ BackdropOK: ;
       goto Failure;
     }
 
-    if (wuss_set_font(sfw, wuss_MAX_FONTS, &sfdesc) != result_BAD_ARG)
+    if (wuss_set_font_n(sfw, wuss_MAX_FONTS, &sfdesc) != result_BAD_ARG)
     {
       wuss_destroy(sfw);
       goto Failure;

@@ -52,7 +52,7 @@ enum
 /* displays one 256-codepoint Unicode page of a bitmap font as a grid
  * (16 columns to start; the window width sets a power-of-two count), so the
  * font can be eyeballed at a glance. A MENU click on the window opens a menu
- * whose "Font" row is the shared wuss_fontmenu singleton over
+ * whose "Font" row is the wuss's shared wuss_fontmenu over
  * resources/bmfonts, swapping the font in place, and whose "Page" row lists
  * the pages the current font has glyphs in. A click on a glyph opens a
  * window showing it zoomed; SELECT and ADJUST clicks elsewhere step to the
@@ -104,9 +104,9 @@ chars_task_t;
 
 /* ----------------------------------------------------------------------- */
 
-/* the shared fontmenu singleton, retargeted at task->wuss's bmfonts dir --
- * cheap to call repeatedly since wuss_fontmenu_menu only rebuilds when the
- * dir or wuss_t actually changes */
+/* task->wuss's shared font menu, retargeted at its bmfonts dir -- cheap to
+ * call repeatedly since wuss_fontmenu_menu only rebuilds when the dir or
+ * flags actually change */
 static const wuss_menu_t *chars_fontmenu(chars_task_t *task)
 {
   const char *resources;
@@ -114,8 +114,20 @@ static const wuss_menu_t *chars_fontmenu(chars_task_t *task)
 
   resources   = wuss_get_resources(task->base.wuss);
   bmfonts_dir = pathf("%s/resources/bmfonts", resources);
-  return wuss_fontmenu_menu(bmfonts_dir, "Font", task->base.wuss,
-                            wuss_FONTMENU_NONE);
+  return wuss_fontmenu_menu(task->base.wuss, bmfonts_dir, "Font",
+                            wuss_FONTMENU_NESTED);
+}
+
+/* the font menu's index for the font labelled name, or -1 if not listed */
+static int chars_font_index(chars_task_t *task, const char *name)
+{
+  int i;
+
+  for (i = 0; i < task->nfonts; i++)
+    if (strcmp(wuss_fontmenu_name(task->base.wuss, i), name) == 0)
+      return i;
+
+  return -1;
 }
 
 /* the rows of the grid for page that hold at least one glyph of font:
@@ -218,8 +230,12 @@ static int chars_cols_for_width(int cell_w, int fit_w)
 
 /* chars_task_t.gv's item callback: cells are drawn by chars_draw_cell, so
  * there is no glyph or label to supply */
-static void chars_item(int index, void *opaque, wuss_gridview_item_t *out)
+static void chars_item(wuss_gridview_t      *gridview,
+                       int                   index,
+                       wuss_gridview_item_t *out,
+                       void                 *opaque)
 {
+  NOT_USED(gridview);
   NOT_USED(index);
   NOT_USED(opaque);
 
@@ -254,7 +270,10 @@ static void chars_sync(chars_task_t *task)
 /* offer a window event to the gridview and follow any change of columns */
 static void chars_relayout(chars_task_t *task, const wuss_event_t *event)
 {
-  (void) wuss_gridview_handle_event(task->gv, event);
+  result_t rc;
+
+  /* no activate callback, so nothing to fail */
+  (void) wuss_gridview_handle_event(task->gv, event, &rc);
   if (wuss_gridview_get_columns(task->gv) != task->cols)
     chars_sync(task);
 }
@@ -288,14 +307,12 @@ static bmfont_t *chars_load_named(chars_task_t *task, const char *name)
  * font, which the picker may not list */
 static result_t chars_edit(chars_task_t *task)
 {
-  const wuss_menu_t *menu;
-  const char        *name;
-  char               filename[DPTLIB_MAXPATH];
+  const char *name;
+  char        filename[DPTLIB_MAXPATH];
 
-  menu = chars_fontmenu(task);
-  if (menu != NULL && task->current >= 0 && task->current < menu->nitems)
-    name = menu->items[task->current].text;
-  else
+  (void) chars_fontmenu(task);
+  name = wuss_fontmenu_name(task->base.wuss, task->current);
+  if (name == NULL)
     name = wuss_get_font_name_n(task->base.wuss, 0);
   if (name == NULL)
     return result_OK;
@@ -585,12 +602,12 @@ static result_t chars_pre_submenu_open(chars_task_t       *task,
   {
     const wuss_menu_t *fontmenu;
 
-    /* the fontmenu singleton may have been rebuilt (at a new address) by
+    /* the shared font menu may have been rebuilt (at a new address) by
      * another task since task->menu_items[index].submenu was cached in
      * chars_create -- re-fetch instead of handing the spawner a stale
      * pointer, and before ticking, as a rebuild would drop the tick */
     fontmenu = chars_fontmenu(task);
-    wuss_fontmenu_set_ticked(task->current);
+    wuss_fontmenu_set_ticked(task->base.wuss, task->current);
     return wuss_menu_open_submenu_now(handle, index, fontmenu);
   }
 
@@ -611,10 +628,11 @@ static result_t chars_init(chars_task_t *task)
   wuss_t            *wuss;
   bmfont_t          *font;
   const wuss_menu_t *menu;
+  int                nfonts;
   const char        *sysname;
-  int                i;
-  size2d_t           grid;
   int                cell_w, cell_h;
+  size2d_t           screen;
+  size2d_t           grid;
 
   wuss = task->base.wuss;
 
@@ -636,18 +654,17 @@ static result_t chars_init(chars_task_t *task)
   if (menu == NULL)
     return result_OOM;
 
-  task->fonts = calloc((size_t) menu->nitems, sizeof(*task->fonts));
-  if (menu->nitems > 0 && task->fonts == NULL)
+  nfonts      = wuss_fontmenu_count(wuss);
+  task->fonts = calloc((size_t) nfonts, sizeof(*task->fonts));
+  if (nfonts > 0 && task->fonts == NULL)
     return result_OOM;
-  task->nfonts = menu->nitems; /* QUIT walks fonts[] by this */
+  task->nfonts = nfonts; /* QUIT walks fonts[] by this */
 
   /* tick the system font's row, if the picker lists it. fonts[current]
    * stays NULL: the system font is wuss's, not ours to release. */
   sysname = wuss_get_font_name_n(wuss, 0);
   if (sysname != NULL)
-    for (i = 0; i < task->nfonts; i++)
-      if (strcmp(menu->items[i].text, sysname) == 0)
-        task->current = i;
+    task->current = chars_font_index(task, sysname);
 
   /* optional: without it the numbers use the wuss system font */
   task->index_font = chars_load_named(task, CHARS_INDEX_FONT);
@@ -655,8 +672,8 @@ static result_t chars_init(chars_task_t *task)
   /* 16 columns may not fit a small screen; OPEN is not sent at create, so cap
    * here and rewrap against the real (screen-capped) content size after */
   chars_cell_size(task, font, &cell_w, &cell_h);
-  task->cols = MIN(task->cols, chars_cols_for_width(cell_w,
-                   wuss_get_screen_size(wuss).w));
+  wuss_get_screen_size(wuss, &screen);
+  task->cols = MIN(task->cols, chars_cols_for_width(cell_w, screen.w));
   grid = chars_window_size(task, font);
   /* chars_redraw paints every cell itself */
   rc = wuss_window_create_at(task->base.delegate,
@@ -674,8 +691,8 @@ static result_t chars_init(chars_task_t *task)
 
   /* columns are limited by the screen and window, not by the item count,
    * which follows the columns (chars_sync) */
-  rc = wuss_gridview_create(&task->gv, task->base.window, CHARS_PAGE_SIZE,
-                            chars_item, 1, NULL, task);
+  rc = wuss_gridview_create(task->base.window, CHARS_PAGE_SIZE, chars_item, 1,
+                            NULL, task, &task->gv);
   if (rc != result_OK)
     return rc;
 
@@ -731,7 +748,7 @@ static void chars_draw_grid(const chars_task_t *cc,
   int       first, last, i;
 
   scr    = event->data.redraw.scr;
-  cell   = wuss_gridview_cell_box(cc->gv, 0);
+  wuss_gridview_cell_box(cc->gv, 0, &cell);
   cell_w = cell.x1 - cell.x0;
   cell_h = cell.y1 - cell.y0;
   x      = cell.x0 + event->data.redraw.bounds->x0 - event->data.redraw.scroll.x;
@@ -753,11 +770,11 @@ static void chars_draw_grid(const chars_task_t *cc,
 /* wuss_gridview_draw_fn_t: one cell, the index above the glyph, with a rule
  * for the baseline and a blue rule for the glyph's advance width. The cell's
  * background and edges are left to chars_draw_grid and the gridview. */
-static void chars_draw_cell(wuss_gridview_t    *gv,
-                            const wuss_event_t *event,
-                            int                 index,
-                            const box_t        *screen_box,
-                            void               *opaque)
+static result_t chars_draw_cell(wuss_gridview_t    *gv,
+                                const wuss_event_t *event,
+                                int                 index,
+                                const box_t        *screen_box,
+                                void               *opaque)
 {
   chars_task_t  *cc;
   screen_t      *scr;
@@ -796,7 +813,7 @@ static void chars_draw_cell(wuss_gridview_t    *gv,
               &pos, NULL);
 
   if (bmfont_lookup(cc->font, cp) < 0)
-    return; /* no glyph for this codepoint: leave the cell blank */
+    return result_OK; /* no glyph for this codepoint: leave the cell blank */
 
   len   = utf8_encode(cp, utf8);
   pos.x = x + CHARS_PAD;
@@ -809,6 +826,8 @@ static void chars_draw_cell(wuss_gridview_t    *gv,
   blue  = colour_rgb(0x66, 0x66, 0xFF);
   adv_y = y + cell_h - 1 - CHARS_PAD;
   screen_draw_line(scr, pos.x, adv_y, pos.x + advance - 1, adv_y, blue);
+
+  return result_OK;
 }
 
 static result_t chars_handle(wuss_window_t      *window,
@@ -828,7 +847,7 @@ static result_t chars_handle(wuss_window_t      *window,
   case wuss_EVENT_CLOSE:
     /* the zoom window goes with the grid */
     if (window == cc->base.window && cc->zoom != NULL)
-      wuss_window_close(cc->zoom);
+      wuss_window_destroy(cc->zoom);
     if (window == cc->base.window || window == cc->zoom)
       cc->zoom = NULL;
     return result_OK;
@@ -875,22 +894,20 @@ static result_t chars_handle(wuss_window_t      *window,
           event->data.menu_select.index == CHARS_MENU_EDIT)
         return chars_edit(cc);
 
-      name = wuss_fontmenu_selected(event);
+      name = wuss_fontmenu_selected(cc->base.wuss, event);
       if (name == NULL)
         return result_OK;
 
-      rc = chars_set_font(cc, event->data.menu_select.index, name);
+      rc = chars_set_font(cc, chars_font_index(cc, name), name);
 
       /* ADJUST keeps the chain open without rebuilding it, so the fresh-open
        * tick set in chars_pre_submenu_open is now stale on screen; retick
-       * the still-open font level in place to match cc->current (a no-op
-       * once a SELECT pick has closed the chain). Use the event's own menu,
-       * not a fresh chars_fontmenu(cc) -- that can rebuild the fontmenu
-       * singleton at a new address while this handle's chain node still
-       * points at the old one, which would leave the open submenu's
-       * node->menu dangling. */
-      wuss_menu_tick_exclusive_live(cc->base.menu_handle,
-                                    event->data.menu_select.menu,
+       * the still-open family and face levels in place to match
+       * cc->current (a no-op once a SELECT pick has closed the chain). Do
+       * not call chars_fontmenu(cc) first -- that can rebuild the fontmenu
+       * singleton at a new address while this handle's chain still points
+       * at the old one. */
+      wuss_fontmenu_set_ticked_live(cc->base.wuss, cc->base.menu_handle,
                                     cc->current);
 
       return rc;
@@ -906,7 +923,10 @@ static result_t chars_handle(wuss_window_t      *window,
   case wuss_EVENT_REDRAW:
     if (window == cc->base.window)
     {
-      (void) wuss_gridview_handle_event(cc->gv, event);
+      result_t rc;
+
+      /* a REDRAW calls no activate, so nothing to fail */
+      (void) wuss_gridview_handle_event(cc->gv, event, &rc);
       chars_draw_grid(cc, event);
     }
     else if (window != NULL && window == cc->zoom)

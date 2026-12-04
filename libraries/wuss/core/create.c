@@ -20,7 +20,7 @@ result_t wuss_create(screen_t               *scr,
                      const wuss_config_t    *config,
                      const alloc_t          *alloc,
                      const char             *resources,
-                     wuss_t                **wuss)
+                     wuss_t                **out)
 {
   /* Built-in fallback palette when the caller passes NULL: black and white.
    * wuss makes no other assumptions about palette contents or length. */
@@ -36,8 +36,8 @@ result_t wuss_create(screen_t               *scr,
   int      s;
   int      i;
 
-  assert(scr  != NULL);
-  assert(wuss != NULL);
+  assert(scr != NULL);
+  assert(out != NULL);
 
   if (nfonts < 0 || nfonts > wuss_MAX_FONTS || (nfonts > 0 && fonts == NULL))
     return result_BAD_ARG;
@@ -51,6 +51,11 @@ result_t wuss_create(screen_t               *scr,
 #ifdef WUSS_FURNITURE
   w->toolsprites            = NULL; /* read by wuss__apply_config */
   w->titlebar_height_config = 0;    /* likewise */
+#endif
+#ifdef WUSS_COMPONENTS
+  w->colourmenu = NULL; /* built lazily; see component.h */
+  w->fontmenu   = NULL;
+  memset(&w->proginfo, 0, sizeof(w->proginfo));
 #endif
 
   wuss__fontset_init(&w->fonts, fonts, nfonts);
@@ -109,6 +114,9 @@ result_t wuss_create(screen_t               *scr,
   w->hourglass.depth    = 0;
   w->hourglass.fn       = NULL;
   w->hourglass.opaque   = NULL;
+  w->oom.busy           = 0;
+  w->oom.fn             = NULL;
+  w->oom.opaque         = NULL;
 #ifdef WUSS_ICONS
   w->pressed.icon       = NULL;
   w->pressed.window     = NULL;
@@ -203,7 +211,7 @@ result_t wuss_create(screen_t               *scr,
     return result_OOM;
   }
 
-  *wuss = w;
+  *out = w;
 
   return result_OK;
 }

@@ -242,7 +242,7 @@ result_t histview_open(histview_t     *hv,
   if (rc != result_OK)
   {
     if (hv->pane != NULL)
-      wuss_window_close(hv->pane);
+      wuss_window_destroy(hv->pane);
     hv->pane = NULL;
     histview_close(hv);
     return rc;
@@ -265,7 +265,7 @@ void histview_close(histview_t *hv)
   if (hv->window == NULL)
     return;
 
-  wuss_window_close(hv->window); /* and the pane */
+  wuss_window_destroy(hv->window); /* and the pane */
   hv->window = NULL;
   hv->pane   = NULL;
 }
@@ -345,6 +345,7 @@ static void histview_redraw(histview_t *hv, const wuss_event_t *event)
 static result_t histview_pane_icon(histview_t *hv, const wuss_event_t *event)
 {
   wuss_icon_t *icon;
+  point_t      at;
 
   if (event->data.icon.action != wuss_MOUSE_UP)
     return result_OK;
@@ -358,9 +359,9 @@ static result_t histview_pane_icon(histview_t *hv, const wuss_event_t *event)
   }
   else if (icon == hv->pane_icons[PANE_COMPONENTS])
   {
+    wuss_get_pointer(hv->base->wuss, &at);
     return wuss_menu_open_ticked(hv->base->delegate, &hv->menu,
-                                 hv->components,
-                                 wuss_get_pointer(hv->base->wuss),
+                                 hv->components, at,
                                  &hv->base->menu_handle);
   }
 

@@ -157,7 +157,7 @@ static result_t tone_fillout(void *opaque)
   return rc;
 }
 
-static result_t tone_reset(void *opaque, wuss_button_t button)
+static result_t tone_reset(wuss_button_t button, void *opaque)
 {
   toneedit_t *edit;
 
@@ -234,8 +234,8 @@ result_t toneedit_create(wuss_t                *wuss,
   if (rc != result_OK)
     goto failure;
 
-  rc = wuss_dialogue_create(&edit->dialogue, task, SIZE2D(width, height),
-                            "Tone", tone_fillout, edit);
+  rc = wuss_dialogue_create(task, SIZE2D(width, height), "Tone",
+                            tone_fillout, edit, &edit->dialogue);
   if (rc != result_OK)
     goto failure;
 

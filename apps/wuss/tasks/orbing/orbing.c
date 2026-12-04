@@ -705,14 +705,15 @@ static result_t orbing_pick(orbing_task_t *task, int which)
 
 /* wuss_colourpicker_changed_fn_t: the picked field takes any 24-bit colour,
  * its colour set showing it exactly */
-static void orbing_picker_changed(colour_t colour, void *opaque)
+static result_t orbing_picker_changed(colour_t colour, void *opaque)
 {
   orbing_task_t *task;
 
   task = opaque;
 
   if (task->base.window == NULL)
-    return; /* closing: the QUIT that frees the picker is on its way */
+    return result_OK; /* closing: the QUIT that frees the picker is on its
+                       * way */
 
   if (task->picker_which == ORBING_COLOUR_LIGHT)
     task->lights[task->picker_light].colour = colour;
@@ -720,6 +721,8 @@ static void orbing_picker_changed(colour_t colour, void *opaque)
     *orbing_colour_field(task, task->picker_which) = colour;
   orbing_sync_colours(task);
   orbing_invalidate_preview(task);
+
+  return result_OK;
 }
 
 /* the stack item laying out each strip icon */
@@ -747,6 +750,7 @@ static result_t orbing_strip_relayout(orbing_task_t *task)
   box_t    boxes[SS__LIMIT];
   int      icon;
   int      which;
+  box_t    line;
 
   rc = orbing_strip_solve(task->base.wuss, &strip_sz, boxes);
   if (rc != result_OK)
@@ -771,9 +775,8 @@ static result_t orbing_strip_relayout(orbing_task_t *task)
 
   for (which = 0; which < ORBING_NCOLOURS; which++)
   {
-    rc = wuss_colourset_set_bbox(task->colour_sets[which],
-                                 orbing_colour_line(task->base.wuss, boxes,
-                                                    which));
+    line = orbing_colour_line(task->base.wuss, boxes, which);
+    rc   = wuss_colourset_set_bbox(task->colour_sets[which], &line);
     if (rc != result_OK)
       return rc;
   }
@@ -830,14 +833,15 @@ static result_t orbing_strip_create(orbing_task_t *task,
 
   for (which = 0; which < ORBING_NCOLOURS; which++)
   {
-    rc = wuss_colourset_create(&task->colour_sets[which], task->pane,
+    rc = wuss_colourset_create(task->pane,
                                orbing_colour_line(task->base.wuss, boxes,
                                                   which),
                                "Colour",
                                boxes[SS_ROW + 1].x1 - boxes[SS_ROW + 1].x0,
                                /* line up with the sliders */
-                               0, NULL, NULL); /* its button opens the
-                                                * picker instead */
+                               0, NULL, NULL, /* its button opens the
+                                               * picker instead */
+                               &task->colour_sets[which]);
     if (rc != result_OK)
       return rc;
   }
@@ -915,8 +919,8 @@ static result_t orbing_init(orbing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_colourpicker_create(&task->picker, wuss, NULL,
-                                orbing_picker_changed, task);
+  rc = wuss_colourpicker_create(wuss, NULL, orbing_picker_changed, task,
+                                &task->picker);
   if (rc != result_OK)
     return rc;
 

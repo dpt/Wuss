@@ -155,6 +155,15 @@ static result_t keys_redraw(wuss_window_t      *window,
   return result_OK;
 }
 
+/* Set the menu's shading from the history, for the next open and in place on
+ * any level now open, as an ADJUST pick leaves the menu open. Clear has
+ * nothing to do with an empty history. */
+static void keys_menu_update(keys_task_t *kt)
+{
+  wuss_menu_disable_item_live(kt->base.menu_handle, &kt->base.menu,
+                              KEYS_MENU_CLEAR, kt->nkeys == 0);
+}
+
 static result_t keys_mouse(keys_task_t *kt, const wuss_event_t *event)
 {
 
@@ -162,9 +171,7 @@ static result_t keys_mouse(keys_task_t *kt, const wuss_event_t *event)
       !(event->data.mouse.button & wuss_BUTTON_MENU))
     return result_OK;
 
-  /* Clear has nothing to do with an empty history */
-  wuss_menu_disable_item_live(NULL, &kt->base.menu, KEYS_MENU_CLEAR,
-                              kt->nkeys == 0);
+  keys_menu_update(kt);
 
   return wuss_menu_open_at_pointer(kt->base.delegate, &kt->base.menu,
                                    &kt->base.menu_handle);
@@ -197,6 +204,7 @@ static result_t keys_handle(wuss_window_t      *window,
             (size_t) (kt->nkeys - 1) * sizeof(kt->mods[0]));
     kt->keys[0] = event->data.key.code;
     kt->mods[0] = event->data.key.modifiers;
+    keys_menu_update(kt);
     wuss_window_invalidate_visible(window);
     return result_OK;
 
@@ -209,6 +217,7 @@ static result_t keys_handle(wuss_window_t      *window,
         kt->base.window != NULL)
     {
       kt->nkeys = 0;
+      keys_menu_update(kt);
       wuss_window_invalidate_visible(kt->base.window);
     }
     return result_OK;

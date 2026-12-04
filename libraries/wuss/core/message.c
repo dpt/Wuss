@@ -44,8 +44,7 @@ static result_t enqueue(wuss_t *wuss, const wuss_message_t *msg)
   return result_OK;
 }
 
-static result_t send_common(wuss_t                  *wuss,
-                            wuss_task_t             *sender,
+static result_t send_common(wuss_task_t             *sender,
                             const wuss_msg_target_t *target,
                             int                      action,
                             const void              *data,
@@ -54,8 +53,13 @@ static result_t send_common(wuss_t                  *wuss,
                             int                      recorded,
                             unsigned int            *my_ref_out)
 {
+  wuss_t        *wuss;
   wuss_message_t msg;
   unsigned int   my_ref;
+
+  assert(sender != NULL);
+
+  wuss = sender->wuss;
 
   if (size > wuss_MESSAGE_DATA_SIZE)
     return result_WUSS_MESSAGE_TOO_BIG;
@@ -86,20 +90,17 @@ static result_t send_common(wuss_t                  *wuss,
   return enqueue(wuss, &msg);
 }
 
-result_t wuss_send_to(wuss_t                  *wuss,
-                      wuss_task_t             *sender,
+result_t wuss_send_to(wuss_task_t             *sender,
                       const wuss_msg_target_t *target,
                       int                      action,
                       const void              *data,
                       size_t                   size,
                       unsigned int             your_ref)
 {
-  return send_common(wuss, sender, target, action, data, size, your_ref, 0,
-                     NULL);
+  return send_common(sender, target, action, data, size, your_ref, 0, NULL);
 }
 
-result_t wuss_send_recorded_to(wuss_t                  *wuss,
-                               wuss_task_t             *sender,
+result_t wuss_send_recorded_to(wuss_task_t             *sender,
                                const wuss_msg_target_t *target,
                                int                      action,
                                const void              *data,
@@ -107,12 +108,10 @@ result_t wuss_send_recorded_to(wuss_t                  *wuss,
                                unsigned int             your_ref,
                                unsigned int            *my_ref)
 {
-  return send_common(wuss, sender, target, action, data, size, your_ref, 1,
-                     my_ref);
+  return send_common(sender, target, action, data, size, your_ref, 1, my_ref);
 }
 
-result_t wuss_send(wuss_t        *wuss,
-                   wuss_task_t   *sender,
+result_t wuss_send(wuss_task_t   *sender,
                    wuss_window_t *window,
                    int            action,
                    const void    *data,
@@ -122,11 +121,10 @@ result_t wuss_send(wuss_t        *wuss,
   wuss_msg_target_t target = { NULL, NULL };
 
   target.window = window;
-  return wuss_send_to(wuss, sender, &target, action, data, size, your_ref);
+  return wuss_send_to(sender, &target, action, data, size, your_ref);
 }
 
-result_t wuss_send_recorded(wuss_t        *wuss,
-                            wuss_task_t   *sender,
+result_t wuss_send_recorded(wuss_task_t   *sender,
                             wuss_window_t *window,
                             int            action,
                             const void    *data,
@@ -137,16 +135,19 @@ result_t wuss_send_recorded(wuss_t        *wuss,
   wuss_msg_target_t target = { NULL, NULL };
 
   target.window = window;
-  return wuss_send_recorded_to(wuss, sender, &target, action, data, size,
-                               your_ref, my_ref);
+  return wuss_send_recorded_to(sender, &target, action, data, size, your_ref,
+                               my_ref);
 }
 
-result_t wuss_acknowledge(wuss_t               *wuss,
-                          wuss_task_t          *recipient,
-                          const wuss_message_t *msg)
+result_t wuss_acknowledge(wuss_task_t *recipient, const wuss_message_t *msg)
 {
+  wuss_t        *wuss;
   wuss_message_t ack;
   wuss_event_t   event;
+
+  assert(recipient != NULL);
+
+  wuss = recipient->wuss;
 
   if (wuss->msg.acking != NULL && msg->my_ref == wuss->msg.acking->my_ref)
     wuss->msg.acked = 1;
@@ -357,7 +358,7 @@ void wuss__message_purge_task(wuss_t *wuss, wuss_task_t *task)
   int i;
 
   /* Drop unsent: nothing to bounce, the sender is gone. Messages addressed
-   * to the task's windows are bounced as wuss_window_close reaps each one. */
+   * to the task's windows are bounced as wuss_window_destroy reaps each one. */
   for (i = 0; i < wuss->msg.count; )
   {
     if (wuss->msg.queue[i].sender == task)

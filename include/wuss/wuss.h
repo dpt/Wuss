@@ -495,6 +495,10 @@ wuss_backdrop_t;
 #define wuss_BACKDROP_PATTERN(c, p, b) \
   ((wuss_backdrop_t) { { (c), (p), (b), NULL }, NULL })
 
+/** wuss_config_t titlebar_height value that drops any explicit height and
+ *  derives it again from the toolsprites or fonts. */
+#define wuss_TITLEBAR_HEIGHT_AUTO (-1)
+
 /**
  * Optional creation-time configuration.
  *
@@ -506,8 +510,9 @@ wuss_backdrop_t;
 typedef struct wuss_config
 {
   /**
-   * Titlebar height in pixels, or 0 to derive from font metrics (or a
-   * built-in fallback if no font). Ignored when WUSS_FURNITURE is off.
+   * Titlebar height in pixels, or 0 (or \ref wuss_TITLEBAR_HEIGHT_AUTO) to
+   * derive from font metrics (or a built-in fallback if no font). Ignored
+   * when WUSS_FURNITURE is off.
    */
   int            titlebar_height;
 
@@ -735,7 +740,7 @@ wuss_font_desc_t;
  *                       bundled files; wuss itself never reads it. Must
  *                       outlive the wuss_t. NULL if not needed -- see
  *                       wuss_get_resources.
- * \param[out] wuss      Newly created window manager.
+ * \param[out] out       Newly created window manager.
  * \return \ref result_OK on success, \ref result_BAD_ARG if \p nfonts is
  *         negative or exceeds \ref wuss_MAX_FONTS, \ref
  *         result_WUSS_BAD_COLOUR if any of config's palette entries are out
@@ -749,7 +754,7 @@ result_t wuss_create(screen_t               *scr,
                      const wuss_config_t    *config,
                      const alloc_t          *alloc,
                      const char             *resources,
-                     wuss_t                **wuss);
+                     wuss_t                **out);
 
 /**
  * Fetch the resources root path passed to wuss_create (see its \p resources
@@ -852,9 +857,11 @@ result_t wuss_set_colour_fill(wuss_t            *wuss,
  *
  * A positive config->titlebar_height replaces the titlebar height, growing
  * or shrinking each window's visible box so its content size is kept; 0
- * keeps the current height. An existing window whose background is the old
- * body.window or body.menu colour moves to the new one; any other background
- * is kept.
+ * keeps the current height; \ref wuss_TITLEBAR_HEIGHT_AUTO drops any
+ * explicit height and derives it again from the toolsprites or fonts. A
+ * window background or icon colour given as a symbolic colour (e.g. \ref
+ * wuss_COLOUR_WINDOW) follows the new config; one given as a raw palette
+ * index is kept.
  *
  * \param[in] wuss   Window manager.
  * \param[in] config New config, copied in.
@@ -904,13 +911,22 @@ int wuss_drag_past_threshold(const wuss_t *wuss, point_t from, point_t to);
 void wuss_set_time(wuss_t *wuss, unsigned int ms);
 
 /**
+ * Fetch the time last given to \ref wuss_set_time, e.g. to pace an animation
+ * from wuss_EVENT_IDLE. Compare times by difference, as the clock wraps.
+ *
+ * \param[in] wuss Window manager.
+ * \return Current time in milliseconds.
+ */
+unsigned int wuss_get_time(const wuss_t *wuss);
+
+/**
  * Fetch the current screen size (the size of the screen_t passed to
  * wuss_create, or since applied by wuss_resize).
  *
- * \param[in] wuss Window manager.
- * \return Current screen size in pixels.
+ * \param[in]  wuss Window manager.
+ * \param[out] size Current screen size in pixels.
  */
-size2d_t wuss_get_screen_size(const wuss_t *wuss);
+void wuss_get_screen_size(const wuss_t *wuss, size2d_t *size);
 
 /**
  * Change the screen wuss draws onto and update every window to fit it.
@@ -979,9 +995,9 @@ wuss_font_class_t wuss_get_font_class_n(const wuss_t *wuss, int index);
  *
  * \param[in] wuss  Window manager.
  * \param[in] index Font slot, 0..\ref wuss_MAX_FONTS - 1.
- * \return The slot's name (borrowed, valid until wuss_set_font replaces the
- *         slot or wuss_destroy), or NULL if the slot is out of range, was
- *         not filled, or was given no name.
+ * \return The slot's name (borrowed, valid until wuss_set_font_n replaces
+ *         the slot or wuss_destroy), or NULL if the slot is out of range,
+ *         was not filled, or was given no name.
  */
 const char *wuss_get_font_name_n(const wuss_t *wuss, int index);
 
@@ -1017,9 +1033,9 @@ bmfontcache_t *wuss_get_font_cache(const wuss_t *wuss);
  *         of range or desc->font is NULL, else the first non-OK result
  *         returned by a task's handle callback.
  */
-result_t wuss_set_font(wuss_t                 *wuss,
-                       int                     index,
-                       const wuss_font_desc_t *desc);
+result_t wuss_set_font_n(wuss_t                 *wuss,
+                         int                     index,
+                         const wuss_font_desc_t *desc);
 
 /**
  * Measure a run of text in one of wuss's configured fonts (see
@@ -1085,10 +1101,10 @@ result_t wuss_text_draw(const wuss_t  *wuss,
  * pop-up menu under the pointer from a task's icon handler, which gets no
  * coordinate of its own.
  *
- * \param[in] wuss Window manager.
- * \return Last pointer position, screen space.
+ * \param[in]  wuss Window manager.
+ * \param[out] p    Last pointer position, screen space.
  */
-point_t wuss_get_pointer(const wuss_t *wuss);
+void wuss_get_pointer(const wuss_t *wuss, point_t *p);
 
 /**
  * The pointer shape that suits what the pointer is over or doing. Wuss draws
@@ -1147,9 +1163,8 @@ result_t wuss_redraw(wuss_t *wuss);
  *
  * \param[in] wuss Window manager.
  * \param[in] box  Screen-space region to mark dirty.
- * \return \ref result_OK.
  */
-result_t wuss_invalidate(wuss_t *wuss, const box_t *box);
+void wuss_invalidate(wuss_t *wuss, const box_t *box);
 
 /**
  * Redraw only the region accumulated by wuss_invalidate calls (and any
@@ -1414,7 +1429,6 @@ result_t wuss_key_up(wuss_t              *wuss,
  * data.drag_end.drop_icon is the icon (address both with wuss_msg_target_t);
  * otherwise drop_icon is NULL.
  *
- * \param[in] wuss    Window manager.
  * \param[in] window  Window the drag is considered to originate from; also
  *                    the wuss_EVENT_DRAG_END recipient. Must belong to a
  *                    task with a handle.
@@ -1425,8 +1439,7 @@ result_t wuss_key_up(wuss_t              *wuss,
  * \return \ref result_OK on success, \ref result_BAD_ARG if window is NULL,
  *         has no task handle, or size is not positive.
  */
-result_t wuss_drag_start(wuss_t        *wuss,
-                         wuss_window_t *window,
+result_t wuss_drag_start(wuss_window_t *window,
                          size2d_t       size,
                          point_t        hotspot);
 
@@ -1451,7 +1464,6 @@ typedef void (wuss_drag_draw_fn_t)(screen_t    *scr,
  * honoured. When wuss_config_t::mouse.outline_drags is set, an ants box of
  * the bitmap's size is drawn instead.
  *
- * \param[in] wuss    Window manager.
  * \param[in] window  As wuss_drag_start.
  * \param[in] bitmap  Image to drag. Borrowed, not copied: it must outlive
  *                    the drag, until wuss_EVENT_DRAG_END or the window
@@ -1460,8 +1472,7 @@ typedef void (wuss_drag_draw_fn_t)(screen_t    *scr,
  * \return \ref result_OK on success, \ref result_BAD_ARG if bitmap is NULL
  *         or as wuss_drag_start.
  */
-result_t wuss_drag_start_bitmap(wuss_t         *wuss,
-                                wuss_window_t  *window,
+result_t wuss_drag_start_bitmap(wuss_window_t  *window,
                                 const bitmap_t *bitmap,
                                 point_t         hotspot);
 
@@ -1471,7 +1482,6 @@ result_t wuss_drag_start_bitmap(wuss_t         *wuss,
  * wuss_config_t::mouse.outline_drags is set, an ants box of \p size is drawn
  * instead and \p draw is never called.
  *
- * \param[in] wuss    Window manager.
  * \param[in] window  As wuss_drag_start.
  * \param[in] size    Size of the image, screen pixels.
  * \param[in] hotspot Offset within the image that tracks the pointer.
@@ -1480,8 +1490,7 @@ result_t wuss_drag_start_bitmap(wuss_t         *wuss,
  * \return \ref result_OK on success, \ref result_BAD_ARG if draw is NULL or
  *         as wuss_drag_start.
  */
-result_t wuss_drag_start_object(wuss_t              *wuss,
-                                wuss_window_t       *window,
+result_t wuss_drag_start_object(wuss_window_t       *window,
                                 size2d_t             size,
                                 point_t              hotspot,
                                 wuss_drag_draw_fn_t *draw,
@@ -1497,12 +1506,11 @@ result_t wuss_drag_start_object(wuss_t              *wuss,
  * wuss_drag_start, except that Escape also restores the scroll offset the
  * grab started from. wuss_EVENT_SCROLL is not delivered.
  *
- * \param[in] wuss   Window manager.
  * \param[in] window As wuss_drag_start.
  * \return \ref result_OK on success, \ref result_BAD_ARG if window is NULL
  *         or has no task handle.
  */
-result_t wuss_drag_start_grab(wuss_t *wuss, wuss_window_t *window);
+result_t wuss_drag_start_grab(wuss_window_t *window);
 
 /**
  * Whether a core drag session (see wuss_drag_start) is currently active.
@@ -1611,7 +1619,7 @@ void wuss_hourglass_off(wuss_t *wuss);
 /**
  * Called by wuss_oom to tell the user that memory has run out. It must not
  * allocate: it shows something built in advance, such as the window that
- * wuss_error_oom_prepare makes.
+ * wuss_error_reserve makes.
  *
  * \param[in] opaque Value passed to wuss_set_oom_handler.
  */

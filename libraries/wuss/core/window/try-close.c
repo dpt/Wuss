@@ -25,7 +25,7 @@ result_t wuss_window_try_close(wuss_window_t *window)
   /* CLOSE while the window is still alive, then the unvetoable teardown. */
   (void) wuss__deliver_kind(window->task, window, wuss_EVENT_CLOSE);
 
-  wuss_window_close(window);
+  wuss_window_destroy(window);
 
   return result_OK;
 }

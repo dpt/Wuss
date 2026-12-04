@@ -303,7 +303,7 @@ static result_t clock_mouse(clock_task_t *cc, wuss_button_t button)
 static result_t clock_menu_select(clock_task_t       *cc,
                                   const wuss_event_t *event)
 {
-  if (wuss_colourlist_selected(&cc->colours, event))
+  if (wuss_colourlist_selected(&cc->colours, cc->base.wuss, event))
     wuss_window_invalidate_visible(cc->base.window);
 
   return result_OK;

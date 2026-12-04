@@ -16,6 +16,7 @@
 #include "framebuf/pixelfmt.h"
 #include "framebuf/screen.h"
 #include "io/path.h"
+#include "wuss/menu.h"
 #include "wuss/task.h"
 #include "wuss/wuss.h"
 #include "wuss/window.h"
@@ -27,6 +28,7 @@
 
 #include "../../core/impl.h"
 #include "../../icon.h"
+#include "../../menu.h"
 #include "../../test/harness.h"
 
 /* ----------------------------------------------------------------------- */
@@ -44,7 +46,7 @@ typedef struct error_test_state
 }
 error_test_state_t;
 
-static void error_test_choice(wuss_error_choice_t choice, void *opaque)
+static result_t error_test_choice(wuss_error_choice_t choice, void *opaque)
 {
   error_test_state_t *state;
 
@@ -56,9 +58,12 @@ static void error_test_choice(wuss_error_choice_t choice, void *opaque)
   if (state->again)
   {
     state->again = 0;
-    (void) wuss_error_report(state->wuss, NULL, "Again", "Reported from a callback",
+    return wuss_error_report(state->wuss, NULL, "Again",
+                             "Reported from a callback",
                              wuss_ERROR_BUTTONS_OK, NULL, NULL);
   }
+
+  return result_OK;
 }
 
 /* the icon on the window with this label, or NULL */
@@ -111,6 +116,18 @@ static result_t error_test_click(wuss_t        *wuss,
   return wuss_mouse_click(wuss, p, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
 }
 
+/* the owner of the test's menu: takes nothing */
+static result_t error_test_owner(wuss_window_t      *window,
+                                 const wuss_event_t *event,
+                                 void               *task_data)
+{
+  NOT_USED(window);
+  NOT_USED(event);
+  NOT_USED(task_data);
+
+  return result_OK;
+}
+
 /* an allocator with no memory, and the calls made to it */
 static int error_test_nomem_calls;
 
@@ -150,6 +167,15 @@ result_t error_test(const char *resources)
   int                claimed, width;
   alloc_t            saved;
   int                calls;
+  wuss_task_t       *owner;
+  wuss_window_t     *menuwin;
+
+  static const wuss_menu_item_t menu_items[] =
+  {
+    { "A long enough menu row to lie under the report", wuss_MENU_ITEM_NONE,
+      NULL }
+  };
+  static const wuss_menu_t menu = { "Menu", menu_items, NELEMS(menu_items) };
 
   state.wuss  = NULL;
   state.calls = 0;
@@ -202,11 +228,12 @@ result_t error_test(const char *resources)
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
-  if (win == NULL || win->nicons != 3 || wuss_error_pending(wuss) != 1 ||
-      error_test_icon(win, "OK") == NULL ||
+  /* the message may wrap, to keep the window near 8:3: an icon per line */
+  if (win == NULL || win->nicons < 3 || wuss_error_pending(wuss) != 1 ||
+      error_test_icon(win, "Dismiss") == NULL ||
       strcmp(wuss_window_get_title(win), "Disc") != 0)
     goto Failure;
-  rc = error_test_click(wuss, win, "OK");
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
   if (state.calls != 1 || state.last != wuss_ERROR_OK ||
@@ -237,11 +264,43 @@ result_t error_test(const char *resources)
   win = error_test_window(wuss);
   if (win == NULL)
     goto Failure;
-  rc = error_test_click(wuss, win, "OK");
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
   if (state.calls != 3 || state.last != wuss_ERROR_OK)
     goto Failure;
+
+  printf("test: wuss_error shows in front of an open menu, which a click on "
+         "it leaves open\n");
+  owner = mk_task(wuss, error_test_owner, NULL);
+  if (owner == NULL)
+  {
+    rc = result_OOM;
+    goto Failure;
+  }
+  rc = wuss_menu_open(owner, &menu,
+                      POINT(8, ERROR_TEST_H / 2 - 8), NULL);
+  if (rc != result_OK)
+    goto Failure;
+  menuwin = error_test_window(wuss); /* the menu lies under the centre */
+  if (menuwin == NULL || !wuss__menu_contains(wuss, menuwin))
+    goto Failure;
+  rc = wuss_error_report(wuss, NULL, NULL, "In front",
+                         wuss_ERROR_BUTTONS_OK, NULL, NULL);
+  if (rc != result_OK)
+    goto Failure;
+  win = error_test_window(wuss);
+  if (win == NULL || win == menuwin)
+    goto Failure;
+  rc = error_test_click(wuss, win, "Dismiss");
+  if (rc != result_OK)
+    goto Failure;
+  /* one click answers the report */
+  if (wuss_error_pending(wuss) != 0 ||
+      (win->flags & wuss_WINDOW_HIDDEN) == 0 ||
+      wuss__menu_chain(wuss) == NULL)
+    goto Failure;
+  wuss_menu_close(wuss__menu_chain(wuss));
 
   printf("test: wuss_error RETURN and ESCAPE\n");
   rc = wuss_error_report(wuss, NULL, NULL, "Continue?",
@@ -292,7 +351,7 @@ result_t error_test(const char *resources)
       strcmp(wuss_window_get_title(win), "First") != 0 ||
       win->nicons != 3)
     goto Failure;
-  rc = error_test_click(wuss, win, "OK");
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
   if (state.calls != 6 || wuss_error_pending(wuss) != 1 ||
@@ -316,7 +375,7 @@ result_t error_test(const char *resources)
   win = error_test_window(wuss);
   if (win == NULL)
     goto Failure;
-  rc = error_test_click(wuss, win, "OK");
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
   if (state.calls != 8 || wuss_error_pending(wuss) != 1 ||
@@ -327,7 +386,8 @@ result_t error_test(const char *resources)
   win = error_test_window(wuss);
   if (win == NULL)
     goto Failure;
-  rc = error_test_click(wuss, win, "OK"); /* the report left by the callback */
+  /* the report left by the callback */
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
 
@@ -340,13 +400,13 @@ result_t error_test(const char *resources)
   win = error_test_window(wuss);
   if (win == NULL)
     goto Failure;
-  if (wuss_task_close_windows(wuss, wuss_window_get_task(win)) == result_OK)
+  if (wuss_task_close_windows(wuss_window_get_task(win)) == result_OK)
     goto Failure; /* vetoed */
   if (state.calls != 9 || state.last != wuss_ERROR_CANCEL ||
       wuss_error_pending(wuss) != 0 || (win->flags & wuss_WINDOW_HIDDEN) == 0)
     goto Failure; /* the reports below reuse the live window */
 
-  printf("test: wuss_error app icon adds an icon and widens the window\n");
+  printf("test: wuss_error app icon adds an icon\n");
   rc = wuss_error_report(wuss, NULL, NULL, "Plain", wuss_ERROR_BUTTONS_OK,
                          NULL, NULL);
   if (rc != result_OK)
@@ -356,7 +416,7 @@ result_t error_test(const char *resources)
     goto Failure;
   wuss_window_get_content_bounds(win, &content);
   width = content.x1 - content.x0;
-  rc = error_test_click(wuss, win, "OK");
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
   rc = wuss_error_report(wuss, "error", NULL, "Plain", wuss_ERROR_BUTTONS_OK,
@@ -366,10 +426,11 @@ result_t error_test(const char *resources)
   win = error_test_window(wuss);
   if (win == NULL || win->nicons != 4)
     goto Failure;
+  /* not narrower; a short message is padded out to 8:3 either way */
   wuss_window_get_content_bounds(win, &content);
-  if (content.x1 - content.x0 <= width)
+  if (content.x1 - content.x0 < width)
     goto Failure;
-  rc = error_test_click(wuss, win, "OK");
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
   rc = wuss_error_report(wuss, "no_such_entry", NULL, "Plain",
@@ -382,14 +443,14 @@ result_t error_test(const char *resources)
   wuss_window_get_content_bounds(win, &content);
   if (content.x1 - content.x0 != width)
     goto Failure;
-  rc = error_test_click(wuss, win, "OK");
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
   if (wuss_error_pending(wuss) != 0)
     goto Failure;
 
-  printf("test: wuss_error_oom_prepare shows without allocating\n");
-  rc = wuss_error_oom_prepare(wuss);
+  printf("test: wuss_error_reserve shows without allocating\n");
+  rc = wuss_error_reserve(wuss);
   if (rc != result_OK)
     goto Failure;
   saved = wuss->alloc;
@@ -410,11 +471,28 @@ result_t error_test(const char *resources)
   if (calls == 0 || calls > 3 || win == NULL ||
       strcmp(wuss_window_get_title(win), "Out of memory") != 0)
     goto Failure;
-  rc = error_test_click(wuss, win, "OK");
+  rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
   if ((win->flags & wuss_WINDOW_HIDDEN) == 0 ||
-      wuss_error_oom_prepare(wuss) != result_OK)
+      wuss_error_reserve(wuss) != result_OK)
+    goto Failure;
+
+  printf("test: a report that cannot be made shows in the reserve\n");
+  wuss->alloc.malloc  = error_test_nomem_malloc;
+  wuss->alloc.realloc = error_test_nomem_realloc;
+  rc = wuss_error_report(wuss, NULL, "Lost", "Not made", wuss_ERROR_BUTTONS_OK,
+                         error_test_choice, &state);
+  wuss->alloc = saved;
+  win         = error_test_window(wuss);
+  if (rc != result_OOM || win == NULL ||
+      strcmp(wuss_window_get_title(win), "Lost") != 0 ||
+      error_test_icon(win, "Not made") == NULL)
+    goto Failure;
+  rc = error_test_click(wuss, win, "Dismiss");
+  if (rc != result_OK)
+    goto Failure;
+  if ((win->flags & wuss_WINDOW_HIDDEN) == 0)
     goto Failure;
 
   printf("test: wuss_destroy with a report waiting answers nothing\n");

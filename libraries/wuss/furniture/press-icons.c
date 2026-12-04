@@ -16,7 +16,7 @@ result_t wuss__furniture_press_close(wuss_window_t                   *win,
   {
     /* Lit even though the window may not survive the call below: a veto
      * leaves it armed for the ordinary MOUSE_UP release, and a successful
-     * close tears the window down and wuss_window_close clears this pressed
+     * close tears the window down and wuss_window_destroy clears this pressed
      * state. */
     wuss__furniture_hold(win, element->region);
 

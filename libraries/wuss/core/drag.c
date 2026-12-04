@@ -1,6 +1,5 @@
 /* wuss/drag.c -- wuss - minimal window manager */
 
-#include <assert.h>
 #include <limits.h>
 
 #include "impl.h"
@@ -34,17 +33,18 @@ static void draw_bitmap(screen_t *scr, const box_t *box, void *opaque)
   (void) screen_copy_bitmap(scr, box->x0, box->y0, opaque);
 }
 
-static result_t drag_begin(wuss_t              *wuss,
-                           wuss_window_t       *window,
+static result_t drag_begin(wuss_window_t       *window,
                            size2d_t             size,
                            point_t              hotspot,
                            wuss_drag_draw_fn_t *draw,
                            void                *opaque)
 {
-  assert(wuss != NULL);
+  wuss_t *wuss;
 
   if (window == NULL || window->task->handle == NULL)
     return result_BAD_ARG;
+
+  wuss = window->wuss;
 
   /* the drag owns the pointer from here: a press that was captured by the
    * window starting the drag must not keep intercepting moves and the release */
@@ -68,8 +68,7 @@ static result_t drag_begin(wuss_t              *wuss,
   return result_OK;
 }
 
-static result_t drag_start(wuss_t              *wuss,
-                           wuss_window_t       *window,
+static result_t drag_start(wuss_window_t       *window,
                            size2d_t             size,
                            point_t              hotspot,
                            wuss_drag_draw_fn_t *draw,
@@ -78,19 +77,17 @@ static result_t drag_start(wuss_t              *wuss,
   if (size.w <= 0 || size.h <= 0)
     return result_BAD_ARG;
 
-  return drag_begin(wuss, window, size, hotspot, draw, opaque);
+  return drag_begin(window, size, hotspot, draw, opaque);
 }
 
-result_t wuss_drag_start(wuss_t        *wuss,
-                         wuss_window_t *window,
+result_t wuss_drag_start(wuss_window_t *window,
                          size2d_t       size,
                          point_t        hotspot)
 {
-  return drag_start(wuss, window, size, hotspot, NULL, NULL);
+  return drag_start(window, size, hotspot, NULL, NULL);
 }
 
-result_t wuss_drag_start_bitmap(wuss_t         *wuss,
-                                wuss_window_t  *window,
+result_t wuss_drag_start_bitmap(wuss_window_t  *window,
                                 const bitmap_t *bitmap,
                                 point_t         hotspot)
 {
@@ -98,12 +95,11 @@ result_t wuss_drag_start_bitmap(wuss_t         *wuss,
     return result_BAD_ARG;
 
   /* the drawer only reads the bitmap: the cast just fits the opaque slot */
-  return drag_start(wuss, window, bitmap->size, hotspot,
-                    draw_bitmap, (void *) bitmap);
+  return drag_start(window, bitmap->size, hotspot, draw_bitmap,
+                    (void *) bitmap);
 }
 
-result_t wuss_drag_start_object(wuss_t              *wuss,
-                                wuss_window_t       *window,
+result_t wuss_drag_start_object(wuss_window_t       *window,
                                 size2d_t             size,
                                 point_t              hotspot,
                                 wuss_drag_draw_fn_t *draw,
@@ -112,7 +108,7 @@ result_t wuss_drag_start_object(wuss_t              *wuss,
   if (draw == NULL)
     return result_BAD_ARG;
 
-  return drag_start(wuss, window, size, hotspot, draw, opaque);
+  return drag_start(window, size, hotspot, draw, opaque);
 }
 
 /* The box the pointer can move within, from "p", before "window" runs out of
@@ -136,14 +132,17 @@ static void grab_bounds(const wuss_window_t *window, point_t p, box_t *out)
   }
 }
 
-result_t wuss_drag_start_grab(wuss_t *wuss, wuss_window_t *window)
+result_t wuss_drag_start_grab(wuss_window_t *window)
 {
   result_t rc;
+  wuss_t  *wuss;
 
   /* an empty box: the ants' paths all fall through to doing nothing */
-  rc = drag_begin(wuss, window, SIZE2D(0, 0), POINT(0, 0), NULL, NULL);
+  rc = drag_begin(window, SIZE2D(0, 0), POINT(0, 0), NULL, NULL);
   if (rc != result_OK)
     return rc;
+
+  wuss = window->wuss;
 
   wuss->drag.grab         = 1;
   wuss->drag.grab_pointer = wuss->pointer;
@@ -234,7 +233,7 @@ void wuss__drag_end(wuss_t        *wuss,
   (void) wuss__deliver(window->task, window, &event);
 }
 
-/* Called from wuss_window_close: abandon an active drag whose source window
+/* Called from wuss_window_destroy: abandon an active drag whose source window
  * is closing. No wuss_EVENT_DRAG_END -- the task hears about the window
  * going through PRE_CLOSE/CLOSE, and may already have been sent QUIT. */
 void wuss__drag_forget_window(wuss_t *wuss, wuss_window_t *window)

@@ -92,9 +92,9 @@ static result_t edit_blur_create(effectstack_edit_t *edit)
   height  = 2 * wuss_STD_INSET + wuss_STD_GLYPH_SIZE + wuss_STD_GAP +
             wuss_std_height(wuss, wuss_STD_SLIDER);
 
-  rc = wuss_dialogue_create(&dlg->dialogue, edit->stack->base->delegate,
+  rc = wuss_dialogue_create(edit->stack->base->delegate,
                             SIZE2D(width, height), "Blur", edit_blur_fillout,
-                            dlg);
+                            dlg, &dlg->dialogue);
   if (rc != result_OK)
     return rc;
 

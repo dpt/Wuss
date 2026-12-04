@@ -86,7 +86,7 @@ void wuss__message_task_close_down(wuss_t *wuss, wuss_task_t *task);
 /* Purge "window" from the message queue: messages addressed to it are
  * removed and recorded ones bounce to their senders as
  * wuss_EVENT_MESSAGE_BOUNCED (delivered inline, before this returns). Called
- * by wuss_window_close while the window is still alive, so no queued message
+ * by wuss_window_destroy while the window is still alive, so no queued message
  * ever outlives its target. */
 void wuss__message_purge_window(wuss_t *wuss, wuss_window_t *window);
 /* As wuss__message_purge_window, for messages addressed to a work-area or

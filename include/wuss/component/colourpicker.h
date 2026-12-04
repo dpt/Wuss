@@ -58,30 +58,32 @@ typedef struct wuss_colourpicker wuss_colourpicker_t;
  *
  * \param[in] colour The colour, opaque.
  * \param[in] opaque As passed to wuss_colourpicker_create.
+ * \return \ref result_OK, or a failure, which the picker's window handler
+ *         returns.
  */
-typedef void (wuss_colourpicker_changed_fn_t)(colour_t  colour,
-                                              void     *opaque);
+typedef result_t (wuss_colourpicker_changed_fn_t)(colour_t  colour,
+                                                  void     *opaque);
 
 /* ----------------------------------------------------------------------- */
 
 /**
  * Create a colour picker: a hidden window on a task of its own.
  *
- * \param[out] out    Filled with the new handle on success, untouched on
- *                    failure.
  * \param[in]  wuss   Window manager.
  * \param[in]  title  Titlebar caption, or NULL for "Colour"; copied.
  * \param[in]  fn     Called on every change.
  * \param[in]  opaque Passed back to \p fn.
+ * \param[out] out    Filled with the new handle on success, untouched on
+ *                    failure.
  * \return \ref result_OK, \ref result_OOM, \ref result_NULL_ARG if \p out,
  *         \p wuss or \p fn is NULL, or a wuss_task_create /
  *         wuss_window_create / wuss_icon_create code.
  */
-result_t wuss_colourpicker_create(wuss_colourpicker_t           **out,
-                                  wuss_t                         *wuss,
+result_t wuss_colourpicker_create(wuss_t                         *wuss,
                                   const char                     *title,
                                   wuss_colourpicker_changed_fn_t *fn,
-                                  void                           *opaque);
+                                  void                           *opaque,
+                                  wuss_colourpicker_t           **out);
 
 /**
  * Free a colour picker, closing its window and task without reporting

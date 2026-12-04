@@ -174,7 +174,7 @@ result_t wuss_resize_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_d);
+    wuss_window_destroy(win_d);
   }
 
   printf("test: wuss_window_resize on a non-topmost window blits the un-occluded content and never dirties the occluder\n");
@@ -287,8 +287,8 @@ result_t wuss_resize_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_o);
-    wuss_window_close(win_d);
+    wuss_window_destroy(win_o);
+    wuss_window_destroy(win_d);
   }
 
   printf("test: shrinking a window repaints its content right up to the new content box's own edge\n");
@@ -371,7 +371,7 @@ result_t wuss_resize_test(const char *resources)
     if (bad)
       goto Failure; /* stale sliver left along the new content box's edge */
 
-    wuss_window_close(win_s);
+    wuss_window_destroy(win_s);
   }
 
   printf("test: a fast resize-grow past the scroll clamp never blits a not-yet-painted sliver\n");
@@ -480,7 +480,7 @@ result_t wuss_resize_test(const char *resources)
       }
     }
 
-    wuss_window_close(win_s);
+    wuss_window_destroy(win_s);
   }
 
   printf("test: a fast resize drag that jumps size and reverses direction never blits a not-yet-painted sliver\n");
@@ -568,7 +568,7 @@ result_t wuss_resize_test(const char *resources)
         goto Failure; /* a not-yet-painted sliver got blitted as if settled */
     }
 
-    wuss_window_close(win_e);
+    wuss_window_destroy(win_e);
   }
 
   printf("test: a long unflushed batch of resize calls (matching a high-poll-rate mouse) never blits a not-yet-painted sliver\n");
@@ -695,8 +695,8 @@ result_t wuss_resize_test(const char *resources)
         goto Failure; /* a not-yet-painted sliver got blitted as if settled */
     }
 
-    wuss_window_close(win_occ);
-    wuss_window_close(win_f);
+    wuss_window_destroy(win_occ);
+    wuss_window_destroy(win_f);
   }
 
   printf("test: wuss_WINDOW_NO_RESIZE_BLIT redraws the whole window instead of blitting\n");
@@ -776,7 +776,7 @@ result_t wuss_resize_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_nb);
+    wuss_window_destroy(win_nb);
   }
 
   printf("test: resizing a window only invalidates the grown/shrunk sliver\n");
@@ -871,7 +871,7 @@ result_t wuss_resize_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_m2);
+    wuss_window_destroy(win_m2);
   }
 
   printf("test: resizing a wuss_WINDOW_NO_RESIZE_BLIT window redraws it fully\n");
@@ -920,7 +920,7 @@ result_t wuss_resize_test(const char *resources)
     if (dirty_area < full_area)
       goto Failure; /* NO_RESIZE_BLIT must fully redraw, not just the sliver */
 
-    wuss_window_close(win_nb2);
+    wuss_window_destroy(win_nb2);
   }
 
   printf("test: resizing a wuss_WINDOW_NO_RESIZE_BLIT window drops its cached "
@@ -984,7 +984,7 @@ result_t wuss_resize_test(const char *resources)
     if (!found)
       goto Failure;
 
-    wuss_window_close(win_fl);
+    wuss_window_destroy(win_fl);
   }
 
   wuss_fixture_close(&fixture);

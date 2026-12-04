@@ -162,7 +162,7 @@ static int split(const bitmap_t *bm,
 
 result_t wuss_toolsprites_load(const alloc_t       *alloc,
                                const char          *filename,
-                               wuss_toolsprites_t **sprites)
+                               wuss_toolsprites_t **out)
 {
   result_t            rc;
   bitmap_t            sheet;
@@ -175,10 +175,10 @@ result_t wuss_toolsprites_load(const alloc_t       *alloc,
   int                 i;
   bitmap_t            cut;
 
-  if (filename == NULL || sprites == NULL)
+  if (filename == NULL || out == NULL)
     return result_NULL_ARG;
 
-  *sprites = NULL;
+  *out = NULL;
 
   if (alloc == NULL)
     alloc = &alloc_default;
@@ -259,7 +259,7 @@ result_t wuss_toolsprites_load(const alloc_t       *alloc,
   alloc->free(sheet.base);
   alloc->free(sheet.palette);
 
-  *sprites = ts;
+  *out = ts;
 
   return result_OK;
 
@@ -272,20 +272,20 @@ Failure:
   return rc;
 }
 
-void wuss_toolsprites_destroy(wuss_toolsprites_t *sprites)
+void wuss_toolsprites_destroy(wuss_toolsprites_t *doomed)
 {
   int i;
 
-  if (sprites == NULL)
+  if (doomed == NULL)
     return;
 
   for (i = 0; i < wuss_TOOLSPRITE__COUNT; i++)
   {
-    sprites->alloc->free(sprites->sprites[i].base);
-    sprites->alloc->free(sprites->sprites[i].palette);
+    doomed->alloc->free(doomed->sprites[i].base);
+    doomed->alloc->free(doomed->sprites[i].palette);
   }
 
-  sprites->alloc->free(sprites);
+  doomed->alloc->free(doomed);
 }
 
 const bitmap_t *wuss_toolsprites_get(const wuss_toolsprites_t *sprites,

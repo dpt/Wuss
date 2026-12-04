@@ -8,6 +8,123 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-04
+
+### Changed
+
+- **Breaking:** the program information dialogue is no longer a
+  process-wide singleton. Each `wuss_t` owns its own.
+  `wuss_proginfo_handle_pre_show` takes the home task.
+- **Breaking:** `wuss_invalidate` returns `void`, as
+  `wuss_window_invalidate` does. It could not fail.
+- **Breaking:** `wuss_iconbar_menu_open` and `wuss_iconbar_window_open` are
+  now `wuss_iconbar_open_menu` and `wuss_iconbar_open_window`, verb first
+  as `wuss_menu_open_window` is.
+- **Breaking:** `wuss_get_screen_size`, `wuss_get_pointer`,
+  `wuss_gridview_get_cell_size` and `wuss_gridview_cell_box` return `void`
+  and write through an out-param, as the window getters do.
+- **Breaking:** `wuss_stringset_set_bbox` and `wuss_colourset_set_bbox`
+  take `const box_t *`, as `wuss_icon_set_bbox` does.
+- **Breaking:** the colour and font menus are no longer process-wide
+  singletons. Each `wuss_t` owns its own, built lazily and freed by
+  `wuss_destroy`. `wuss_colourmenu_set_none`, `_set_title`, `_set_ticked`,
+  `_set_ticked_rgb`, `_selected`, `_selected_rgb`,
+  `wuss_colourlist_selected`, `wuss_fontmenu_selected` and
+  `wuss_fontmenu_set_ticked` take the `wuss_t`. `wuss_fontmenu_menu`
+  returns NULL for a NULL `wuss_t`.
+- **Breaking:** `wuss_cycle_tasks` is now `wuss_task_cycle_apps`, beside
+  `wuss_task_cycle_windows`.
+- **Breaking:** `wuss_colourmenu_selected` now returns non-zero on a match
+  and writes the palette index through an out-param, as
+  `wuss_colourmenu_selected_rgb` does.
+- **Breaking:** `wuss_iconbar_icon_destroy` takes only the icon. It finds
+  the window manager through the icon's owner task.
+- **Breaking:** `wuss_saveas_handle_event` takes a `result_t *out_result`,
+  as `wuss_colourset_handle_event` does. A failed save is no longer
+  swallowed: it keeps the dialogue open and is reported with
+  `wuss_error_report`.
+- **Breaking:** `wuss_gridview_activate_fn_t` returns `result_t`, and
+  `wuss_gridview_handle_event` takes a `result_t *out_result` that receives
+  it.
+- **Breaking:** `wuss_nodeview_activate_fn_t` and `wuss_nodeview_changed_fn_t`
+  return `result_t`, and `wuss_nodeview_handle_event` takes a
+  `result_t *out_result` that receives it.
+- **Breaking:** `wuss_tagcloud_toggle_fn_t` returns `result_t`, and
+  `wuss_tagcloud_handle_event` takes a `result_t *out_result` that receives
+  it.
+- **Breaking:** `wuss_colourpicker_changed_fn_t` returns `result_t`. The
+  picker's window handler returns a failure from it.
+- **Breaking:** `wuss_colourramp_changed_fn_t` returns `result_t`. The ramp
+  editor's window handler returns a failure from it.
+- **Breaking:** `wuss_dcs_choice_fn_t` returns `result_t`. The dialogue's
+  window handler, or `wuss_dcs_open` on a reopen, returns a failure from it.
+- **Breaking:** `wuss_error_choice_fn_t` returns `result_t`. The error
+  window's handler returns the first failure from the callbacks it calls.
+- **Breaking:** `wuss_scaleview_choice_fn_t` returns `result_t`. The
+  dialogue's window handler returns a failure from it.
+- **Breaking:** `wuss_gridview_draw_fn_t` returns `result_t`.
+  `wuss_gridview_handle_event` passes back the first failure through its
+  `out_result`, and still draws the other cells.
+- **Breaking:** `wuss_dialogue_action_fn_t` takes `(button, opaque)`, so
+  `opaque` comes last as in every other callback.
+- **Breaking:** `wuss_gridview_item_fn_t` takes `(index, out, opaque)`, so
+  `opaque` comes last, after the out-param.
+- **Breaking:** `wuss_task_raise_children` takes only the parent task. It
+  finds the window manager through the task.
+- **Breaking:** `wuss_task_close_windows` takes only the task.
+- **Breaking:** `wuss_task_set_hidden` takes `(task, hidden)`.
+- **Breaking:** `wuss_task_has_windows` takes only the task.
+- **Breaking:** `wuss_task_is_hidden` takes only the task.
+- **Breaking:** `wuss_task_front` takes only the task.
+- **Breaking:** `wuss_task_focus_front` takes only the task.
+- **Breaking:** `wuss_task_cycle_windows` takes `(task, step)`.
+- **Breaking:** `wuss_task_hide_app` takes only the task.
+- **Breaking:** `wuss_task_hide_others` takes only the task.
+- `wuss_task_is_hidden` takes a `const` task.
+- `wuss_window_is_front` takes a `const` window.
+- `wuss_task_has_windows` takes a `const` task.
+- **Breaking:** `wuss_dialogue_create_on_window` no longer takes `wuss`; it uses the window's.
+- **Breaking:** `wuss_proginfo_window` takes the desc; `wuss_proginfo_set_desc` is gone.
+- **Breaking:** `wuss_proginfo_release` is renamed `wuss_proginfo_destroy`, to match every other destructor.
+- `wuss_colourmenu_prepare` and `wuss_colourmenu_prepare_rgb` set up the colour menu (title, None row, tick) in one call, as `wuss_colourmenu_open_rgb` already did.
+- **Breaking:** `wuss_iconbar_icon_create` no longer takes `wuss`; it uses the owner task's.
+- **Breaking:** `wuss_send`, `wuss_send_recorded`, `wuss_send_to`, `wuss_send_recorded_to` and `wuss_acknowledge` no longer take `wuss`; they use the sending (or acknowledging) task's.
+- **Breaking:** `wuss_drag_start`, `wuss_drag_start_bitmap`, `wuss_drag_start_object` and `wuss_drag_start_grab` no longer take `wuss`; they use the window's.
+- **Breaking:** `wuss_gridview_item_fn_t` now takes the gridview first, as the other gridview callbacks do.
+- **Breaking:** `wuss_stringset_delete` is now `wuss_stringset_remove`, so that its name says it removes the icons, which `wuss_stringset_destroy` leaves.
+- **Breaking:** `wuss_fontmenu_menu` now takes `wuss` first, as `wuss_colourmenu_menu` does.
+- **Breaking:** `wuss_set_font` is now `wuss_set_font_n`, matching the slot-indexed getters `wuss_get_font_n`, `wuss_get_font_class_n` and `wuss_get_font_name_n`.
+
+### Added
+
+- `wuss_colourmenu_open` opens the palette colour menu as a submenu, as `wuss_colourmenu_open_rgb` does for RGB colours.
+- `wuss_FONTMENU_NESTED` lists font families, each with a submenu of its faces. `wuss_fontmenu_count`, `wuss_fontmenu_name` and `wuss_fontmenu_set_ticked_live` work with font indices in either layout. Chars' Font menu, Lettering's Open face menu and Configuring's system font menu use it.
+- Viewing opens GIF images and plays animated GIFs, and has an image Info box. Configuring's Mousing section shows an animated dog.
+- Lettering: Transform thickens or outlines glyphs. Find (F4) locates a character's glyph. A glyph's editor sets its characters, and a glyph moved in the grid carries its codepoints. Save writes the map. Glyphs with more than one character are marked. The Edit rows name what they act on. The app icon is updated.
+- Filing: copy through a Save As box. Name and Info boxes open as submenus. The Filer's stub rows work.
+- `wuss_saveas_set_dir` and `wuss_saveas_set_save_text` set a Save As box's directory and save text.
+- Numbers in Viewing, Filing and Lettering group digits with commas.
+- Gridview scrolls a selected item into view.
+- Windows come back on-screen when resized. A resize held against a screen edge pushes the window back.
+- Dialogue default buttons carry the dialogue's verb.
+- Configuring's Timing settings apply on Return.
+- The error window wraps reports to 8:3 and labels its button OK Dismiss. Any failed report shows in a reserved window.
+- macOS: `WUSS_MACOS_BUNDLE` builds a self-contained `Wuss.app`. Its app menu has Open root.
+
+### Fixed
+
+- Menu ticks and shading stay live in Filing, Appsfiler, Taskapp, Keys, Minesweeping, Texturing, Oscillating, Compositing, Sofa, Checker, Greebling, Curving, Gradient, Configuring, Jottings and Tagging (after Delete, Left and Right keys, ADJUST picks and timers).
+- Filing keeps the selection a menu click made while Delete confirms.
+- Lettering redraws the preview when only its height changes.
+- Error reports show in front of an open menu.
+- Save As reports a save with nowhere to go.
+- The app resolves the resources root to a full path.
+- Windows grow to fit furniture after a titlebar change. Section windows in Configuring stay resizable after a config change.
+- A theme switch refreshes colours and titlebar height, and keeps Jottings note colours.
+- The icon bar places icons and labels as RISC OS does.
+- Viewing frees each instance when its window closes.
+- `wuss_create` initialises the out-of-memory state.
+
 ## [0.27.0] - 2026-11-26
 
 ### Added

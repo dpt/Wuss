@@ -105,7 +105,7 @@ result_t wuss_content_test(const char *resources)
     if (tc_s.last_scroll_x != 3 + scroll.x || tc_s.last_scroll_y != 4 + scroll.y)
       goto Failure;
 
-    wuss_window_close(win_s);
+    wuss_window_destroy(win_s);
   }
 
   printf("test: content bounds survive furniture, including the interior rules\n");
@@ -152,7 +152,7 @@ result_t wuss_content_test(const char *resources)
     if (content_r.x1 - content_r.x0 != 61 || content_r.y1 - content_r.y0 != 47)
       goto Failure;
 
-    wuss_window_close(win_r);
+    wuss_window_destroy(win_r);
   }
 
   wuss_fixture_close(&fixture);

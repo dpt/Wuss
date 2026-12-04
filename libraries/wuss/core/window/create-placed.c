@@ -194,7 +194,7 @@ static result_t place_footprint(wuss_t              *wuss,
   point_t  want;
 
   /* the footprint centred on the pointer */
-  ptr    = wuss_get_pointer(wuss);
+  wuss_get_pointer(wuss, &ptr);
   want.x = ptr.x - fw / 2;
   want.y = ptr.y - fh / 2;
 
@@ -244,7 +244,7 @@ result_t wuss_window_create_at(wuss_task_t        *task,
                                wuss_backdrop_t     bg,
                                size2d_t            doc,
                                size2d_t            min_doc,
-                               wuss_window_t     **window)
+                               wuss_window_t     **out)
 {
   result_t rc;
   wuss_t  *wuss;
@@ -253,9 +253,9 @@ result_t wuss_window_create_at(wuss_task_t        *task,
   point_t  origin;
   box_t    content;
 
-  assert(task   != NULL);
-  assert(place  != NULL);
-  assert(window != NULL);
+  assert(task  != NULL);
+  assert(place != NULL);
+  assert(out   != NULL);
 
   wuss = task->wuss;
 
@@ -291,7 +291,7 @@ result_t wuss_window_create_at(wuss_task_t        *task,
   content.y1 = content.y0 + size.h;
 
   return wuss_window_create(task, &content, title, flags, bg,
-                            doc, min_doc, window);
+                            doc, min_doc, out);
 }
 
 result_t wuss_window_place(wuss_window_t      *window,
@@ -342,11 +342,11 @@ result_t wuss_window_create_placed(wuss_task_t        *task,
                                    wuss_backdrop_t     bg,
                                    size2d_t            doc,
                                    size2d_t            min_doc,
-                                   wuss_window_t     **window)
+                                   wuss_window_t     **out)
 {
   static const wuss_place_t spare = { wuss_PLACE_SPARE, wuss_ALIGN_CENTRE,
                                        NULL, { 0, 0 }, { 0, 0, 0, 0 } };
 
   return wuss_window_create_at(task, &spare, size, title, flags, bg,
-                               doc, min_doc, window);
+                               doc, min_doc, out);
 }

@@ -19,7 +19,7 @@ wuss_window_t *wuss__z_first(wuss_t *wuss)
   return first_from(wuss, 0);
 }
 
-int wuss_window_is_front(wuss_window_t *window)
+int wuss_window_is_front(const wuss_window_t *window)
 {
   list_t        *l;
   wuss_window_t *front;

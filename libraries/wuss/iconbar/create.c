@@ -138,19 +138,20 @@ static int iconbar_beside(const wuss_t              *wuss,
   return -1;
 }
 
-result_t wuss_iconbar_icon_create(wuss_t                         *wuss,
-                                  wuss_task_t                    *owner,
+result_t wuss_iconbar_icon_create(wuss_task_t                    *owner,
                                   const wuss_iconbar_icon_spec_t *spec,
-                                  wuss_iconbar_icon_t           **icon)
+                                  wuss_iconbar_icon_t           **out)
 {
   result_t             rc;
+  wuss_t              *wuss;
   int                  pos;
   wuss_iconbar_icon_t *it;
   box_t                slot;
 
-  assert(wuss  != NULL);
   assert(owner != NULL);
   assert(spec  != NULL);
+
+  wuss = owner->wuss;
 
   if (spec->anchor != NULL)
   {
@@ -214,8 +215,8 @@ result_t wuss_iconbar_icon_create(wuss_t                         *wuss,
   }
   wuss__zoombox_take(wuss, &slot);
 
-  if (icon != NULL)
-    *icon = it;
+  if (out != NULL)
+    *out = it;
 
   return result_OK;
 }

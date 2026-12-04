@@ -594,7 +594,7 @@ result_t wuss_test(const char *resources)
     if (visible.x0 != 0 || visible.y0 != 0 ||
         visible.x1 != 200 || visible.y1 != 200)
       goto Failure;
-    wuss_window_close(win_big);
+    wuss_window_destroy(win_big);
   }
 
   printf("test: title-less, no-outline window has no furniture, so visible == content\n");
@@ -702,8 +702,8 @@ result_t wuss_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_e);
-    wuss_window_close(win_f);
+    wuss_window_destroy(win_e);
+    wuss_window_destroy(win_f);
   }
 
   printf("test: wuss_window_set_background\n");
@@ -716,7 +716,7 @@ result_t wuss_test(const char *resources)
   if (rc != result_OK)
     goto Failure;
 
-  wuss_window_close(win_d);
+  wuss_window_destroy(win_d);
 
   printf("test: ADJUST-click on a window's back icon brings it to front\n");
 
@@ -855,8 +855,8 @@ result_t wuss_test(const char *resources)
     if (content.x1 - content.x0 != width || content.y1 - content.y0 != height)
       goto Failure; /* clamped to the same size as dragging to exactly the doc extent: not left to grow past it */
 
-    wuss_window_close(win_g);
-    wuss_window_close(win_h);
+    wuss_window_destroy(win_g);
+    wuss_window_destroy(win_h);
   }
 
   printf("test: drag-resize stops at min_doc, not just WUSS_MIN_CONTENT\n");
@@ -902,7 +902,7 @@ result_t wuss_test(const char *resources)
     if (content.x1 - content.x0 != 80 || content.y1 - content.y0 != 60)
       goto Failure; /* floored at min_doc, not squeezed down to WUSS_MIN_CONTENT */
 
-    wuss_window_close(win_m);
+    wuss_window_destroy(win_m);
   }
 
   printf("test: drag-resize stops where the window's furniture still fits\n");
@@ -951,7 +951,7 @@ result_t wuss_test(const char *resources)
     if (vdown.y0 < vup.y1 || hright.x0 < hleft.x1)
       goto Failure; /* scroll arrows overlap */
 
-    wuss_window_close(win_f);
+    wuss_window_destroy(win_f);
   }
 
   printf("test: drag-resize never grows a window's total size past the screen's, on either axis\n");
@@ -995,7 +995,7 @@ result_t wuss_test(const char *resources)
     if (visible.x1 - visible.x0 > 200 || visible.y1 - visible.y0 > 200)
       goto Failure; /* total footprint capped at the screen size, wherever the window sits */
 
-    wuss_window_close(win_s);
+    wuss_window_destroy(win_s);
   }
 
   {
@@ -1045,7 +1045,7 @@ result_t wuss_test(const char *resources)
     if (visible.x1 - visible.x0 > 200 || visible.y1 - visible.y0 > 200)
       goto Failure; /* total footprint still capped at the screen size, even with a negative x0/y0 */
 
-    wuss_window_close(win_e);
+    wuss_window_destroy(win_e);
   }
 
   printf("test: destroy mid-drag then move doesn't crash\n");
@@ -1078,7 +1078,7 @@ result_t wuss_test(const char *resources)
   if (hit != win_c)
     goto Failure;
 
-  wuss_window_close(win_c);
+  wuss_window_destroy(win_c);
 
   rc = wuss_mouse_move(wuss, POINT(20, 20), &hit);
   if (rc != result_OK)
@@ -1134,7 +1134,7 @@ result_t wuss_test(const char *resources)
     if (((unsigned char) got[WUSS_TITLE_MAX - 3]) != 'a')
       goto Failure;
 
-    wuss_window_close(win_title);
+    wuss_window_destroy(win_title);
   }
 
 
@@ -1289,7 +1289,7 @@ result_t wuss_test(const char *resources)
     wuss_window_get_content_bounds(win_big, &content);
     if (content.x1 - content.x0 != 200 || content.y1 - content.y0 != 200)
       goto Failure;
-    wuss_window_close(win_big);
+    wuss_window_destroy(win_big);
   }
 
   printf("test: redraw delivers REDRAW events\n");
@@ -1373,7 +1373,7 @@ result_t wuss_test(const char *resources)
 
   printf("test: window_close delivers CLOSE and drops the window\n");
 
-  wuss_window_close(win_b);
+  wuss_window_destroy(win_b);
   rc = wuss_mouse_click(wuss, POINT(140, 140), wuss_BUTTON_SELECT,
                         wuss_MOUSE_DOWN, &hit);
   if (rc != result_OK || hit != NULL)

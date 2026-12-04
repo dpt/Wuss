@@ -3,6 +3,7 @@
 #if defined(WUSS_APP) && defined(WUSS_ICONBAR)
 
 #include <errno.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,7 +19,12 @@
 
 #include "base/debug.h"
 #include "base/utils.h"
+#include "geom/box.h"
+#include "geom/stack.h"
+#include "io/fileops.h"
 #include "io/path.h"
+#include "text/numfmt.h"
+#include "wuss/component/dialogue.h"
 #include "wuss/component/error.h"
 #include "wuss/component/proginfo.h"
 #include "wuss/icon-spec.h"
@@ -32,6 +38,63 @@
 #define FILING_LABEL_CHARS 12
 #define FILING_COLUMNS     4  /* initial window width, in cells */
 #define FILING_MAX_ROWS    4  /* initial window height cap, in cells */
+#define FILING_PROMPT_LEN  64 /* name box capacity, in characters */
+#define FILING_PROMPT_SHOW 24 /* name box width, in average characters */
+
+/* name box icons, in creation order */
+enum
+{
+  FILING_PROMPT_FIELD,
+  FILING_PROMPT_CANCEL,
+  FILING_PROMPT_OK,
+  FILING_PROMPT__LIMIT
+};
+
+/* name box layout items, sized from the font in filing_prompt_solve. See
+ * docs/windowing/wuss-layout.md */
+enum
+{
+  FILING_ST_ROOT,
+  FILING_ST_FIELD_ROW,
+  FILING_ST_FIELD,
+  FILING_ST_BUTTONS,
+  FILING_ST_SPACER,
+  FILING_ST_CANCEL,
+  FILING_ST_OK,
+  FILING_ST__LIMIT
+};
+
+static const stack_item_t g_filing_stack[FILING_ST__LIMIT] =
+{
+  [FILING_ST_ROOT]      = { .kind = stack_KIND_VBOX, .parent = -1,
+                            .gap = wuss_STD_GAP, .pad = wuss_STD_INSETS },
+
+  [FILING_ST_FIELD_ROW] = STACK_HBOX(FILING_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_START),
+  [FILING_ST_FIELD]     = STACK_LEAF(FILING_ST_FIELD_ROW, 0, 0, stack_ALIGN_CENTRE),
+
+  [FILING_ST_BUTTONS]   = STACK_HBOX(FILING_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_END),
+  [FILING_ST_SPACER]    = STACK_SPACER(FILING_ST_BUTTONS, 1), /* push the buttons right */
+  [FILING_ST_CANCEL]    = STACK_LEAF(FILING_ST_BUTTONS, 0, 0, stack_ALIGN_CENTRE),
+  [FILING_ST_OK]        = STACK_LEAF(FILING_ST_BUTTONS, 0, 0, stack_ALIGN_CENTRE),
+};
+
+/* the stack item laying out each name box icon */
+static const int g_filing_prompt_item[FILING_PROMPT__LIMIT] =
+{
+  [FILING_PROMPT_FIELD]  = FILING_ST_FIELD,
+  [FILING_PROMPT_CANCEL] = FILING_ST_CANCEL,
+  [FILING_PROMPT_OK]     = FILING_ST_OK
+};
+
+/* the fileops access bit each Access row toggles */
+static const unsigned int g_filing_access_bit[FILING_ACCESS__LIMIT] =
+{
+  [FILING_ACCESS_LOCKED]       = fileops_LOCKED,
+  [FILING_ACCESS_OWNER_READ]   = fileops_OWNER_READ,
+  [FILING_ACCESS_OWNER_WRITE]  = fileops_OWNER_WRITE,
+  [FILING_ACCESS_PUBLIC_READ]  = fileops_PUBLIC_READ,
+  [FILING_ACCESS_PUBLIC_WRITE] = fileops_PUBLIC_WRITE
+};
 
 static struct
 {
@@ -85,9 +148,36 @@ static int filing_join(char       *out,
 #endif
 }
 
-static const char *filing_root(void)
+const char *filing_root(void)
 {
   return g.root[0] != '\0' ? g.root : filing_default_root();
+}
+
+/* report a failure, or with title set a result, printf-style */
+static void filing_report(filing_task_t *task,
+                          const char    *title,
+                          const char    *fmt,
+                          ...)
+{
+  va_list args;
+  char    message[256];
+
+  va_start(args, fmt);
+  vsnprintf(message, sizeof(message), fmt, args);
+  va_end(args);
+
+  (void) wuss_error_report(task->wuss, "file_dir",
+                           title != NULL ? title : "Filing", message,
+                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
+}
+
+/* why the last file operation failed: errno's text, if it set one */
+static const char *filing_why(result_t rc)
+{
+  if (errno != 0)
+    return strerror(errno);
+
+  return wuss_result_string(rc);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -142,6 +232,7 @@ static void filing_rescan(filing_window_t *fw)
   if (dirlist_scan(NULL, fw->path, &fresh) != result_OK)
     return;
 
+  dirlist_sort(fresh, fw->sort);
   dirlist_destroy(fw->listing);
   fw->listing = fresh;
   (void) wuss_gridview_set_count(fw->gridview, dirlist_count(fresh));
@@ -211,6 +302,7 @@ static void filing_info(filing_window_t       *fw,
 
   long long size;
   int       u;
+  char      num[numfmt_GROUPED_MAX];
   struct tm *tm;
 
   if (!entry->is_dir)
@@ -225,8 +317,9 @@ static void filing_info(filing_window_t       *fw,
       /* rounded, as the RISC OS Filer: 1536 bytes shows as 2 Kbytes */
       for (u = 0; u < 2 && size >= 1024 * 1024; u++)
         size /= 1024;
-      snprintf(fw->size_text, sizeof(fw->size_text), "%lld %cbytes",
-               (size + 512) / 1024, units[u]);
+      snprintf(fw->size_text, sizeof(fw->size_text), "%s %cbytes",
+               numfmt_grouped((unsigned long long) (size + 512) / 1024, num),
+               units[u]);
     }
     out->info[0] = fw->size_text;
   }
@@ -252,10 +345,15 @@ static void filing_info(filing_window_t       *fw,
     out->info[2] = fw->date_text;
 }
 
-static void filing_item(int index, void *opaque, wuss_gridview_item_t *out)
+static void filing_item(wuss_gridview_t      *gridview,
+                        int                   index,
+                        wuss_gridview_item_t *out,
+                        void                 *opaque)
 {
   filing_window_t       *fw;
   const dirlist_entry_t *entry;
+
+  NOT_USED(gridview);
 
   fw    = opaque;
   entry = dirlist_get(fw->listing, index);
@@ -292,7 +390,7 @@ static int filing_hidden(filing_task_t *task)
 {
   int hidden;
 
-  hidden = wuss_task_is_hidden(task->wuss, task->delegate) != 0;
+  hidden = wuss_task_is_hidden(task->delegate) != 0;
   if (hidden != task->hidden)
     filing_label_hide(task, hidden);
 
@@ -304,7 +402,7 @@ static result_t filing_set_hidden(filing_task_t *task, int hidden)
 {
   filing_label_hide(task, hidden);
 
-  return wuss_task_set_hidden(task->wuss, task->delegate, hidden);
+  return wuss_task_set_hidden(task->delegate, hidden);
 }
 
 /* Broadcast a recorded DataOpen for the file at path, of the given type, for
@@ -320,7 +418,7 @@ static void filing_send_open(filing_task_t *task,
   open.filetype = type;
   snprintf(open.path, sizeof(open.path), "%s", path);
 
-  (void) wuss_send_recorded(task->wuss, task->delegate, NULL,
+  (void) wuss_send_recorded(task->delegate, NULL,
                             wuss_MESSAGE_DATA_OPEN, &open, sizeof(open), 0,
                             my_ref);
 }
@@ -355,11 +453,12 @@ static void filing_open_bounced(filing_task_t        *task,
                            wuss_ERROR_BUTTONS_OK, NULL, NULL);
 }
 
-static void filing_activate(wuss_gridview_t *gridview,
-                            int              index,
-                            wuss_button_t    button,
-                            void            *opaque)
+static result_t filing_activate(wuss_gridview_t *gridview,
+                                int              index,
+                                wuss_button_t    button,
+                                void            *opaque)
 {
+  result_t               rc;
   filing_window_t       *fw;
   const dirlist_entry_t *entry;
   char                   child[DPTLIB_MAXPATH];
@@ -369,24 +468,27 @@ static void filing_activate(wuss_gridview_t *gridview,
   fw    = opaque;
   entry = dirlist_get(fw->listing, index);
   if (entry == NULL)
-    return;
+    return result_OK;
 
   if (filing_join(child, sizeof(child), fw->path, entry->leaf) >=
       (int) sizeof(child))
-    return;
+    return result_OK;
 
   /* as RISC OS: a double ADJUST opens the child in this viewer's place and
    * closes this one. That frees fw's slot and destroys gridview; neither is
    * used after. A file is opened by whichever app claims its DataOpen, which
    * is queued, so closing this viewer straight after does not affect it. */
+  rc = result_OK;
   if (entry->is_dir)
-    (void) filing_open_path(fw->owner, child, fw->window,
-                           button & wuss_BUTTON_ADJUST);
+    rc = filing_open_path(fw->owner, child, fw->window,
+                          button & wuss_BUTTON_ADJUST);
   else
     filing_send_open(fw->owner, child, entry->type, NULL);
 
-  if (button & wuss_BUTTON_ADJUST)
+  if (rc == result_OK && (button & wuss_BUTTON_ADJUST))
     (void) wuss_window_try_close(fw->window);
+
+  return rc;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -441,7 +543,7 @@ static void filing_drop(filing_task_t      *task,
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
 
-  if (wuss_send_recorded_to(task->wuss, task->delegate, &target,
+  if (wuss_send_recorded_to(task->delegate, &target,
                             wuss_MESSAGE_DATA_LOAD, path,
                             strlen(path) + 1, 0, &ref) != result_OK ||
       (event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0)
@@ -466,9 +568,9 @@ static result_t filing_open_path(filing_task_t       *task,
   filing_window_t *fw;
   int              slot;
   dirlist_t       *listing;
+  filing_window_t *from;
   wuss_place_t     place;
   wuss_window_t   *window;
-  filing_window_t *from;
 
 #ifndef __riscos
   /* "." or "a/../b" becomes the full path, for the title and so that the
@@ -503,8 +605,13 @@ static result_t filing_open_path(filing_task_t       *task,
   if (rc != result_OK)
     return rc;
 
+  /* a new window sorts as the window it was opened from */
+  from = filing_find_by_window(task, parent);
+
   fw           = &task->windows[slot];
   fw->owner    = task;
+  fw->sort     = from != NULL ? from->sort : dirlist_SORT_NAME;
+  dirlist_sort(listing, fw->sort);
   fw->gridview = NULL; /* so filing_item sees no stale one while measuring */
   fw->listing  = listing; /* wuss_gridview_create measures through filing_item */
   snprintf(fw->path, sizeof(fw->path), "%s", path);
@@ -513,10 +620,10 @@ static result_t filing_open_path(filing_task_t       *task,
   if (over)
     place.offset = POINT(0, 0);
 
-  rc = wuss_gridview_window_create(&fw->gridview, task->delegate, &place,
-                                   path, dirlist_count(listing), filing_item,
+  rc = wuss_gridview_window_create(task->delegate, &place, path,
+                                   dirlist_count(listing), filing_item,
                                    FILING_LABEL_CHARS, filing_activate, fw,
-                                   0, &window);
+                                   0, &fw->gridview, &window);
   if (rc != result_OK)
   {
     dirlist_destroy(listing);
@@ -526,8 +633,7 @@ static result_t filing_open_path(filing_task_t       *task,
 
   wuss_gridview_set_drag(fw->gridview, filing_drag);
 
-  /* a new window shows its contents as the window it was opened from */
-  from = filing_find_by_window(task, parent);
+  /* and shows its contents as that window does */
   if (from != NULL)
     wuss_gridview_set_mode(fw->gridview,
                            wuss_gridview_get_mode(from->gridview));
@@ -577,27 +683,46 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
   task->wuss     = wuss;
   task->nwindows = 0;
 
-  /* rows not yet implemented are shaded */
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_COPY, "Copy",
-                 wuss_MENU_ITEM_DISABLED);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_RENAME, "Rename",
-                 wuss_MENU_ITEM_DISABLED);
+  WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_LOCKED, "Locked",
+#ifdef __riscos
+                 wuss_MENU_ITEM_NONE);
+#else
+                 wuss_MENU_ITEM_DISABLED); /* no such bit here */
+#endif
+  WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_OWNER_READ,
+                 "Owner read", wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_OWNER_WRITE,
+                 "Owner write", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_PUBLIC_READ,
+                 "Public read", wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_PUBLIC_WRITE,
+                 "Public write", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(task->access_menu, "Access", task->access_menu_items,
+                  NELEMS(task->access_menu_items));
+
+  /* the name box, Copy and Info rows get their windows from
+   * filing_prompt_create. Copy's Save As box is filled by filing_menu_update,
+   * as its own task never sees PRE_SHOW. */
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_COPY, "Copy",
+                        wuss_MENU_ITEM_NONE, NULL);
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_RENAME,
+                        "Rename", wuss_MENU_ITEM_PRE_OPEN, NULL);
   WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_DELETE, "Delete",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_ACCESS, "Access",
-                 wuss_MENU_ITEM_DISABLED);
+  WUSS_MENU_ITEM_MENU(task->sel_menu_items, FILING_SEL_MENU_ACCESS, "Access",
+                      wuss_MENU_ITEM_NONE, &task->access_menu);
   WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_COUNT, "Count",
-                 wuss_MENU_ITEM_DISABLED);
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_HELP, "Help",
-                 wuss_MENU_ITEM_DISABLED);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_INFO, "Info",
-                 wuss_MENU_ITEM_DISABLED);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_FIND, "Find",
-                 wuss_MENU_ITEM_DISABLED);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_SET_TYPE, "Set type",
-                 wuss_MENU_ITEM_DISABLED);
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_INFO, "Info",
+                        wuss_MENU_ITEM_PRE_OPEN, NULL);
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_FIND, "Find",
+                        wuss_MENU_ITEM_PRE_OPEN, NULL);
+  WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_SET_TYPE,
+                        "Set type", wuss_MENU_ITEM_PRE_OPEN, NULL);
   WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_STAMP, "Stamp",
-                 wuss_MENU_ITEM_DISABLED);
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->sel_menu, "Selection", task->sel_menu_items,
                   NELEMS(task->sel_menu_items));
 
@@ -608,30 +733,29 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
   WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_FULL, "Full info",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SORT_NAME,
-                 "Sort by name",
-                 wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_DISABLED);
+                 "Sort by name", wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SORT_TYPE,
-                 "Sort by type", wuss_MENU_ITEM_DISABLED);
+                 "Sort by type", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SORT_SIZE,
-                 "Sort by size", wuss_MENU_ITEM_DISABLED);
+                 "Sort by size", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SORT_DATE,
-                 "Sort by date", wuss_MENU_ITEM_DISABLED);
+                 "Sort by date", wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->display_menu, "Display", task->display_menu_items,
                   NELEMS(task->display_menu_items));
 
-  /* the RISC OS Filer's defaults */
+  /* the RISC OS Filer's defaults; filing_menu_update ticks them */
+  task->options = (1u << FILING_OPTIONS_CONFIRM_DELETES) |
+                  (1u << FILING_OPTIONS_VERBOSE);
   WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_CONFIRM_ALL,
-                 "Confirm all", wuss_MENU_ITEM_DISABLED);
+                 "Confirm all", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_CONFIRM_DELETES,
-                 "Confirm deletes",
-                 wuss_MENU_ITEM_TICKED | wuss_MENU_ITEM_DISABLED);
+                 "Confirm deletes", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_VERBOSE, "Verbose",
-                 wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_TICKED |
-                 wuss_MENU_ITEM_DISABLED);
+                 wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_FORCE, "Force",
-                 wuss_MENU_ITEM_DISABLED);
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_NEWER, "Newer",
-                 wuss_MENU_ITEM_DISABLED);
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_FASTER, "Faster",
                  wuss_MENU_ITEM_DISABLED);
   WUSS_MENU_TITLE(task->options_menu, "Options", task->options_menu_items,
@@ -647,8 +771,8 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
                  "Clear selection", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, FILING_MENU_OPTIONS, "Options",
                       wuss_MENU_ITEM_NONE, &task->options_menu);
-  WUSS_MENU_ITEM(task->menu_items, FILING_MENU_NEW_DIRECTORY,
-                 "New directory", wuss_MENU_ITEM_DISABLED);
+  WUSS_MENU_ITEM_WINDOW(task->menu_items, FILING_MENU_NEW_DIRECTORY,
+                        "New directory", wuss_MENU_ITEM_PRE_OPEN, NULL);
   WUSS_MENU_ITEM(task->menu_items, FILING_MENU_OPEN_PARENT, "Open parent",
                  wuss_MENU_ITEM_NONE);
   task->menu_items[FILING_MENU_OPEN_PARENT].shortcut = "^" WUSS_MENU_SHIFT "UP";
@@ -695,8 +819,7 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
   spec.side     = wuss_ICONBAR_LEFT;
   spec.priority = 0x60000000; /* outermost */
   spec.image = task->glyph_directory;
-  rc = wuss_iconbar_icon_create(wuss, task->delegate, &spec,
-                                &task->iconbar_icon);
+  rc = wuss_iconbar_icon_create(task->delegate, &spec, &task->iconbar_icon);
   if (rc != result_OK)
   {
     wuss_task_destroy(task->delegate); /* unregister; its QUIT frees the
@@ -731,7 +854,14 @@ void filing_destroy(filing_task_t *task)
     dirlist_destroy(task->windows[i].listing);
   }
 
-  free(task);
+  /* whichever QUIT comes last frees the block. During wuss_destroy the name
+   * box's task is already being reaped, so its QUIT may come before or
+   * after. */
+  task->delegate = NULL;
+  if (task->prompt_task != NULL)
+    wuss_task_destroy(task->prompt_task); /* no-op while reaping */
+  else
+    free(task);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -824,19 +954,93 @@ static void filing_label_selection(filing_task_t         *task,
                                FILING_MENU_SELECTION, task->sel_text);
 }
 
-/* Delete every selected item in fw, closing any window open on a deleted
- * directory, then rescan. The first failure is reported.
- * ponytail: remove() takes only files and empty directories; add a recursive
- * delete (in DPTLib's io) if full directories should go too. */
-static void filing_delete_selection(filing_task_t *task, filing_window_t *fw)
+/* the first selected item in fw, or NULL */
+static const dirlist_entry_t *filing_first_selected(const filing_window_t *fw)
 {
-  int                    failed;
-  int                    i;
+  int i;
+
+  for (i = 0; i < dirlist_count(fw->listing); i++)
+    if (wuss_gridview_is_selected(fw->gridview, i))
+      return dirlist_get(fw->listing, i);
+
+  return NULL;
+}
+
+/* close every window open on path or on a directory inside it, as one that
+ * is deleted or renamed */
+static void filing_close_under(filing_task_t *task, const char *path)
+{
+  size_t      len;
+  int         i;
+  const char *open;
+
+  len = strlen(path);
+  for (i = 0; i < task->nwindows; i++)
+  {
+    if (task->windows[i].window == NULL)
+      continue;
+
+    open = task->windows[i].path;
+    if (strncmp(open, path, len) == 0 &&
+        (open[len] == '\0' || open[len] == '/' || open[len] == '.'))
+      (void) wuss_window_try_close(task->windows[i].window);
+  }
+}
+
+/* rescan the window open on the directory holding path, if any. Its
+ * selection goes, as items may have moved. */
+static void filing_rescan_parent(filing_task_t *task, const char *path)
+{
+  char             parent[DPTLIB_MAXPATH];
+  filing_window_t *fw;
+
+  if (!path_parent(path, parent, sizeof(parent)))
+    return;
+
+  fw = filing_find_window(task, parent);
+  if (fw == NULL)
+    return;
+
+  wuss_gridview_clear_selection(fw->gridview);
+  filing_rescan(fw);
+}
+
+/* Do op (a FILING_SEL_MENU_x row) to every selected item in fw: Delete,
+ * Stamp, Count or, with bit, toggle one access bit as the first item has it.
+ * Then rescan, and report the first failure, the count, or with Verbose what
+ * was done to more than one item. */
+static void filing_selection_op(filing_task_t   *task,
+                                filing_window_t *fw,
+                                int              op,
+                                unsigned int     bit)
+{
+  result_t               rc;
+  const char            *verb;
+  int                    set;
   const dirlist_entry_t *entry;
   char                   path[DPTLIB_MAXPATH];
+  unsigned int           access;
+  fileops_count_t        total;
+  fileops_count_t        one;
+  int                    done;
+  int                    failed;
   char                   message[256];
-  filing_window_t       *open;
+  int                    i;
 
+  verb = op == FILING_SEL_MENU_DELETE ? "delete" :
+         op == FILING_SEL_MENU_STAMP  ? "stamp"  :
+         op == FILING_SEL_MENU_COUNT  ? "count"  : "set access of";
+
+  /* every item takes the bit's new state from the first */
+  set   = 0;
+  entry = filing_first_selected(fw);
+  if (op == FILING_SEL_MENU_ACCESS && entry != NULL &&
+      filing_join(path, sizeof(path), fw->path, entry->leaf) <
+      (int) sizeof(path) && fileops_get_access(path, &access) == result_OK)
+    set = (access & bit) == 0;
+
+  memset(&total, 0, sizeof(total));
+  done   = 0;
   failed = 0;
   for (i = 0; i < dirlist_count(fw->listing); i++)
   {
@@ -849,53 +1053,890 @@ static void filing_delete_selection(filing_task_t *task, filing_window_t *fw)
         (int) sizeof(path))
       continue;
 
-    if (remove(path) != 0)
+    errno = 0;
+    switch (op)
+    {
+    case FILING_SEL_MENU_DELETE:
+      rc = fileops_delete(path);
+      break;
+
+    case FILING_SEL_MENU_STAMP:
+      rc = fileops_stamp(path);
+      break;
+
+    case FILING_SEL_MENU_COUNT:
+      rc = fileops_count(path, &one);
+      if (rc == result_OK)
+      {
+        total.files += one.files;
+        total.dirs  += one.dirs;
+        total.bytes += one.bytes;
+      }
+      break;
+
+    default: /* FILING_SEL_MENU_ACCESS */
+      rc = fileops_get_access(path, &access);
+      if (rc == result_OK)
+        rc = fileops_set_access(path, set ? access | bit : access & ~bit);
+      break;
+    }
+
+    if (rc != result_OK)
     {
       if (failed++ == 0)
-        snprintf(message, sizeof(message), "Cannot delete '%s': %s",
-                 entry->leaf, strerror(errno));
+        snprintf(message, sizeof(message), "Cannot %s '%s': %s", verb,
+                 entry->leaf, filing_why(rc));
       continue;
     }
 
-    open = filing_find_window(task, path);
-    if (open != NULL)
-      (void) wuss_window_try_close(open->window);
+    done++;
+    if (op == FILING_SEL_MENU_DELETE)
+      filing_close_under(task, path);
   }
+
+  if (op != FILING_SEL_MENU_COUNT)
+  {
+    /* selection is by index, which a rescan may move */
+    if (op == FILING_SEL_MENU_DELETE ||
+        (op == FILING_SEL_MENU_STAMP && fw->sort == dirlist_SORT_DATE))
+      wuss_gridview_clear_selection(fw->gridview);
+    filing_rescan(fw);
+  }
+
+  if (failed)
+    filing_report(task, NULL, "%s", message);
+  else if (op == FILING_SEL_MENU_COUNT)
+    filing_report(task, "Count", "%lld files, %lld directories, %lld bytes",
+                  total.files, total.dirs, total.bytes);
+  else if ((task->options & (1u << FILING_OPTIONS_VERBOSE)) && done > 1)
+    filing_report(task, "Filing", "Done to %d items: %s", done, verb);
+}
+
+/* error box choice: run the Delete or Stamp that waited for it */
+static result_t filing_confirmed(wuss_error_choice_t choice, void *opaque)
+{
+  filing_task_t   *task;
+  filing_window_t *fw;
+
+  task = opaque;
+  fw   = filing_find_by_window(task, task->confirm_window);
+
+  task->confirm_window = NULL;
+  if (choice == wuss_ERROR_OK && fw != NULL)
+    filing_selection_op(task, fw, task->confirm_op, 0);
+
+  return result_OK;
+}
+
+/* Delete or Stamp the selection in fw, first asking if the options say to.
+ * ponytail: the box's callback holds the task block, which lives as long as
+ * the app does. */
+static void filing_confirm(filing_task_t *task, filing_window_t *fw, int op)
+{
+  unsigned int           ask;
+  const dirlist_entry_t *entry;
+  int                    n;
+  char                   message[256];
+  char                   num[numfmt_GROUPED_MAX];
+
+  ask =1u << FILING_OPTIONS_CONFIRM_ALL;
+  if (op == FILING_SEL_MENU_DELETE)
+    ask |= 1u << FILING_OPTIONS_CONFIRM_DELETES;
+  if ((task->options & ask) == 0)
+  {
+    filing_selection_op(task, fw, op, 0);
+    return;
+  }
+
+  entry = filing_first_selected(fw);
+  n     = wuss_gridview_selected_count(fw->gridview);
+  if (entry == NULL)
+    return;
+
+  if (n == 1)
+    snprintf(message, sizeof(message), "%s '%s'?",
+             op == FILING_SEL_MENU_DELETE ? "Delete" : "Stamp", entry->leaf);
+  else
+    snprintf(message, sizeof(message), "%s %s items?",
+             op == FILING_SEL_MENU_DELETE ? "Delete" : "Stamp",
+             numfmt_grouped((unsigned long long) n, num));
+
+  /* the box answers after the gridview would undo a menu click's selection */
+  wuss_gridview_keep_menu_selection(fw->gridview);
+
+  task->confirm_window = fw->window;
+  task->confirm_op     = op;
+  (void) wuss_error_report(task->wuss, "file_dir", "Filing", message,
+                           wuss_ERROR_BUTTONS_OK_CANCEL, filing_confirmed,
+                           task);
+}
+
+/* Point Copy's Save As box at entry in fw. It shows the leaf. Save copies
+ * into fw's directory, a drag copies where the icon is dropped. */
+static void filing_copy_fill(filing_task_t         *task,
+                             filing_window_t       *fw,
+                             const dirlist_entry_t *entry)
+{
+  if (entry == NULL ||
+      filing_join(task->copy_src, sizeof(task->copy_src), fw->path,
+                  entry->leaf) >= (int) sizeof(task->copy_src))
+    return;
+
+  wuss_saveas_set_filetype(task->copy, &entry->type);
+  wuss_saveas_set_leafname(task->copy, entry->leaf);
+  wuss_saveas_set_dir(task->copy, fw->path);
+}
+
+/* fill the Info box with the first selected item's name, type, size, access
+ * and date */
+static result_t filing_info_fill(filing_task_t *task, filing_window_t *fw)
+{
+  enum
+  {
+    FILING_INFO_NAME,
+    FILING_INFO_TYPE,
+    FILING_INFO_SIZE,
+    FILING_INFO_ACCESS,
+    FILING_INFO_DATE,
+    FILING_INFO__LIMIT
+  };
+
+  const dirlist_entry_t *entry;
+  char                   path[DPTLIB_MAXPATH];
+  unsigned int           a;
+  char                   type[16];
+  char                   num[numfmt_GROUPED_MAX];
+  char                   size[numfmt_GROUPED_MAX + 6];
+  char                   access[8];
+  char                   date[24];
+  wuss_info_row_t        rows[FILING_INFO__LIMIT];
+
+  entry = filing_first_selected(fw);
+  if (entry == NULL ||
+      filing_join(path, sizeof(path), fw->path, entry->leaf) >=
+      (int) sizeof(path))
+    return result_OK;
+
+  if (fileops_get_access(path, &a) != result_OK)
+    a = 0;
+
+  if (entry->is_dir)
+    snprintf(type, sizeof(type), "Directory");
+  else if (entry->type.name != NULL && entry->type.name[0] != '\0')
+    snprintf(type, sizeof(type), "%s", entry->type.name);
+  else
+    snprintf(type, sizeof(type), "&%03X", entry->type.riscos & 0xFFFu);
+
+  snprintf(size, sizeof(size), "%s bytes",
+           numfmt_grouped((unsigned long long) entry->size, num));
+
+  /* access as the RISC OS Filer shows it: LWR/wr */
+  snprintf(access, sizeof(access), "%s%s%s/%s%s",
+           (a & fileops_LOCKED)       ? "L" : "",
+           (a & fileops_OWNER_WRITE)  ? "W" : "",
+           (a & fileops_OWNER_READ)   ? "R" : "",
+           (a & fileops_PUBLIC_WRITE) ? "w" : "",
+           (a & fileops_PUBLIC_READ)  ? "r" : "");
+
+  snprintf(date, sizeof(date), "Unknown");
+  if (entry->mtime != 0)
+    strftime(date, sizeof(date), "%H:%M:%S %d-%b-%Y",
+             localtime(&entry->mtime));
+
+  rows[FILING_INFO_NAME].label   = "Name";
+  rows[FILING_INFO_NAME].value   = entry->leaf;
+  rows[FILING_INFO_TYPE].label   = "Type";
+  rows[FILING_INFO_TYPE].value   = type;
+  rows[FILING_INFO_SIZE].label   = "Size";
+  rows[FILING_INFO_SIZE].value   = size;
+  rows[FILING_INFO_ACCESS].label = "Access";
+  rows[FILING_INFO_ACCESS].value = access;
+  rows[FILING_INFO_DATE].label   = "Date";
+  rows[FILING_INFO_DATE].value   = date;
+
+  return wuss_info_set_rows(task->info, rows, FILING_INFO__LIMIT);
+}
+
+/* Find the help file of the directory entry in fw, as RISC OS runs an
+ * application's !Help. Fills path (capacity DPTLIB_MAXPATH) and type and
+ * returns 1 if there is one, else returns 0. */
+static int filing_help_path(const filing_window_t *fw,
+                            const dirlist_entry_t *entry,
+                            char                  *path,
+                            filetype_t            *type)
+{
+  static const struct
+  {
+    const char    *leaf;
+    unsigned short type;
+  }
+  helps[] =
+  {
+    { "!Help",     filetype_RISCOS_TEXT     },
+    { "README.md", filetype_RISCOS_MARKDOWN },
+    { "README",    filetype_RISCOS_TEXT     }
+  };
+
+  char   dir[DPTLIB_MAXPATH];
+  size_t i;
+
+  if (entry == NULL || !entry->is_dir ||
+      filing_join(dir, sizeof(dir), fw->path, entry->leaf) >=
+      (int) sizeof(dir))
+    return 0;
+
+  for (i = 0; i < NELEMS(helps); i++)
+    if (filing_join(path, DPTLIB_MAXPATH, dir, helps[i].leaf) <
+        DPTLIB_MAXPATH && path_exists(path))
+    {
+      *type = filetype_from_riscos(helps[i].type);
+      return 1;
+    }
+
+  return 0;
+}
+
+/* open the first selected directory's help file. The menu shades Help when
+ * there is none. */
+static void filing_show_help(filing_task_t *task, filing_window_t *fw)
+{
+  char       path[DPTLIB_MAXPATH];
+  filetype_t type;
+
+  if (filing_help_path(fw, filing_first_selected(fw), path, &type))
+    filing_send_open(task, path, type, NULL);
+}
+
+/* ----------------------------------------------------------------------- */
+
+/* the name box's prompt_row for New directory, which is not a selection row */
+#define FILING_PROMPT_NEW_DIRECTORY FILING_SEL_MENU__LIMIT
+
+static void filing_menu_update(filing_task_t *task);
+static result_t filing_prompt_fill(filing_task_t   *task,
+                                   filing_window_t *fw,
+                                   int              row);
+
+/* lay the name box out for the current desktop font */
+static result_t filing_prompt_solve(const wuss_t *wuss,
+                                    size2d_t     *size,
+                                    box_t         boxes[FILING_ST__LIMIT])
+{
+  result_t     rc;
+  stack_item_t items[FILING_ST__LIMIT];
+  int          field_h;
+  int          primary_h;
+  int          secondary_h;
+  box_t        root;
+
+  memcpy(items, g_filing_stack, sizeof(items));
+
+  field_h     = wuss_std_height(wuss, wuss_STD_FIELD);
+  primary_h   = wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
+  secondary_h = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
+
+  items[FILING_ST_FIELD_ROW].axis_size = field_h;
+  items[FILING_ST_FIELD].axis_size     = FILING_PROMPT_SHOW *
+                                         task_text_width(wuss, "n");
+  items[FILING_ST_FIELD].cross_size    = field_h;
+  items[FILING_ST_BUTTONS].axis_size   = primary_h;
+  items[FILING_ST_CANCEL].axis_size    =
+    task_button_width(wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
+  items[FILING_ST_CANCEL].cross_size   = secondary_h;
+  /* wide enough for the longest verb filing_prompt_fill gives it */
+  items[FILING_ST_OK].axis_size        =
+    MAX(task_button_width(wuss, "Create", wuss_STD_PRIMARY_BUTTON_BORDER),
+        task_button_width(wuss, "Rename", wuss_STD_PRIMARY_BUTTON_BORDER));
+  items[FILING_ST_OK].cross_size       = primary_h;
+
+  rc = stack_smallest(items, NELEMS(items), size);
+  if (rc != result_OK)
+    return rc;
+
+  root = (box_t) BOX_POS_SIZE(0, 0, size->w, size->h);
+  return stack_solve(items, NELEMS(items), &root, boxes);
+}
+
+/* close the menu chain the name box hangs off */
+static void filing_prompt_dismiss(filing_task_t *task)
+{
+  wuss_menu_close(task->menu_handle);
+  task->menu_handle = NULL;
+}
+
+static result_t filing_prompt_cancel(wuss_button_t button, void *opaque)
+{
+  filing_task_t *task;
+
+  task = opaque;
+
+  /* ADJUST leaves the box open, as on RISC OS */
+  if (!(button & wuss_BUTTON_ADJUST))
+    filing_prompt_dismiss(task);
+
+  return result_OK;
+}
+
+/* the entry named leaf in fw's listing, or NULL */
+static const dirlist_entry_t *filing_find_entry(const filing_window_t *fw,
+                                                const char            *leaf)
+{
+  const dirlist_entry_t *entry;
+  int                    i;
+
+  for (i = 0; i < dirlist_count(fw->listing); i++)
+  {
+    entry = dirlist_get(fw->listing, i);
+    if (entry != NULL && strcmp(entry->leaf, leaf) == 0)
+      return entry;
+  }
+
+  return NULL;
+}
+
+/* Set the type of the file at src, which fw lists as entry, from text: a
+ * RISC OS number ("&FFF") or an extension ("txt"). Off RISC OS the type is
+ * the extension, so the file is renamed and dst is set to its new path. */
+static result_t filing_set_type(const filing_window_t *fw,
+                                const dirlist_entry_t *entry,
+                                const char            *src,
+                                const char            *text,
+                                char                  *dst,
+                                size_t                 cap)
+{
+  filetype_t type;
+#ifndef __riscos
+  char dotted[16];
+  char stem[256];
+  char leaf[256];
+#endif
+
+  if (text[0] == '&')
+    type = filetype_from_riscos((unsigned short) strtoul(text + 1, NULL, 16));
+  else
+    type = filetype_from_ext(text);
+
+  snprintf(dst, cap, "%s", src);
+
+#ifdef __riscos
+  NOT_USED(fw);
+  NOT_USED(entry);
+
+  return filetype_set(src, type);
+#else
+  if (type.ext == NULL || type.ext[0] == '\0')
+    return result_BAD_ARG; /* nothing to name it with */
+
+  /* the old extension goes, if the leaf has it */
+  snprintf(dotted, sizeof(dotted), ".%s",
+           entry->type.ext != NULL ? entry->type.ext : "");
+  if (dotted[1] == '\0' ||
+      !path_leaf_strip_ext(entry->leaf, dotted, stem, sizeof(stem)))
+    snprintf(stem, sizeof(stem), "%s", entry->leaf);
+
+  if (snprintf(leaf, sizeof(leaf), "%s.%s", stem, type.ext) >=
+      (int) sizeof(leaf) ||
+      filing_join(dst, cap, fw->path, leaf) >= (int) cap)
+    return result_BAD_ARG;
+
+  if (strcmp(dst, src) == 0)
+    return result_OK;
+  if (path_exists(dst))
+    return result_EXISTS;
+
+  return rename(src, dst) == 0 ? result_OK : result_BAD_ARG;
+#endif
+}
+
+/* Find text below dir: open the window on the first match's directory and
+ * select it there, or report that nothing matched. */
+static void filing_find(filing_task_t   *task,
+                        filing_window_t *fw,
+                        const char      *dir,
+                        const char      *text)
+{
+  result_t               rc;
+  char                   found[DPTLIB_MAXPATH];
+  char                   parent[DPTLIB_MAXPATH];
+  filing_window_t       *at;
+  const dirlist_entry_t *entry;
+  int                    i;
+
+  errno = 0;
+  rc    = fileops_find(dir, text, found, sizeof(found));
+  if (rc == result_NOT_FOUND)
+  {
+    filing_report(task, "Find", "'%s' not found", text);
+    return;
+  }
+  if (rc != result_OK)
+  {
+    filing_report(task, NULL, "Cannot find '%s': %s", text, filing_why(rc));
+    return;
+  }
+
+  if (!path_parent(found, parent, sizeof(parent)) ||
+      filing_open_path(task, parent, fw->window, 0) != result_OK)
+    return;
+
+  at = filing_find_window(task, parent);
+  if (at == NULL)
+    return;
+
+  for (i = 0; i < dirlist_count(at->listing); i++)
+  {
+    entry = dirlist_get(at->listing, i);
+    if (entry != NULL && strcmp(entry->leaf, path_leaf(found)) == 0)
+    {
+      wuss_gridview_select(at->gridview, i);
+      break;
+    }
+  }
+}
+
+/* run the row the name box was shown for, on the name typed */
+static void filing_prompt_run(filing_task_t *task, const char *text)
+{
+  result_t               rc;
+  filing_window_t       *fw;
+  char                   src[DPTLIB_MAXPATH];
+  char                   dst[DPTLIB_MAXPATH];
+  const dirlist_entry_t *entry;
+  const char            *verb;
+
+  fw = filing_find_by_window(task, task->prompt_window);
+  if (fw == NULL || text == NULL || text[0] == '\0')
+    return;
+
+  if (filing_join(src, sizeof(src), fw->path, task->prompt_leaf) >=
+      (int) sizeof(src))
+    return;
+
+  if (task->prompt_row == FILING_SEL_MENU_FIND)
+  {
+    filing_find(task, fw, task->prompt_leaf[0] != '\0' ? src : fw->path,
+                text);
+    return;
+  }
+
+  /* a full path names the destination, else a leaf in this directory */
+  if (path_is_full(text))
+    snprintf(dst, sizeof(dst), "%s", text);
+  else if (filing_join(dst, sizeof(dst), fw->path, text) >= (int) sizeof(dst))
+    return;
+
+  errno = 0;
+  switch (task->prompt_row)
+  {
+  case FILING_PROMPT_NEW_DIRECTORY:
+    verb = "create";
+    rc   = fileops_mkdir(dst);
+    break;
+
+  case FILING_SEL_MENU_RENAME:
+    verb = "rename";
+    if (path_exists(dst))
+      rc = result_EXISTS;
+    else
+      rc = rename(src, dst) == 0 ? result_OK : result_BAD_ARG;
+    if (rc == result_OK)
+      filing_close_under(task, src);
+    break;
+
+  default: /* FILING_SEL_MENU_SET_TYPE */
+    verb  = "set type of";
+    entry = filing_find_entry(fw, task->prompt_leaf);
+    rc    = entry != NULL ? filing_set_type(fw, entry, src, text, dst,
+                                            sizeof(dst))
+                          : result_FILE_NOT_FOUND;
+    break;
+  }
+
+  if (rc != result_OK)
+    filing_report(task, NULL, "Cannot %s '%s': %s", verb,
+                  task->prompt_row == FILING_PROMPT_NEW_DIRECTORY ?
+                  text : task->prompt_leaf, filing_why(rc));
 
   wuss_gridview_clear_selection(fw->gridview);
   filing_rescan(fw);
-
-  if (failed)
-    (void) wuss_error_report(task->wuss, "file_dir", "Filing", message,
-                             wuss_ERROR_BUTTONS_OK, NULL, NULL);
+  filing_rescan_parent(task, dst); /* a destination elsewhere */
 }
+
+static result_t filing_prompt_ok(wuss_button_t button, void *opaque)
+{
+  filing_task_t *task;
+  const char    *field;
+  char           text[FILING_PROMPT_LEN + 1];
+
+  task  = opaque;
+  field = wuss_icon_get_text(task->prompt_icons[FILING_PROMPT_FIELD]);
+
+  /* copied: the run may rescan and the box be dismissed */
+  snprintf(text, sizeof(text), "%s", field != NULL ? field : "");
+
+  if (!(button & wuss_BUTTON_ADJUST))
+    filing_prompt_dismiss(task);
+
+  filing_prompt_run(task, text);
+  filing_menu_update(task); /* ADJUST left the menu up; the run cleared the
+                             * selection */
+
+  return result_OK;
+}
+
+static result_t filing_prompt_relayout(filing_task_t *task)
+{
+  result_t       rc;
+  size2d_t       size;
+  box_t          boxes[FILING_ST__LIMIT];
+  wuss_window_t *window;
+  int            i;
+
+  rc = filing_prompt_solve(task->wuss, &size, boxes);
+  if (rc != result_OK)
+    return rc;
+
+  window = wuss_dialogue_window(task->prompt);
+
+  rc = task_fit_window(window, size);
+  if (rc != result_OK)
+    return rc;
+
+  for (i = 0; i < FILING_PROMPT__LIMIT; i++)
+    wuss_icon_set_bbox(window, task->prompt_icons[i],
+                       &boxes[g_filing_prompt_item[i]]);
+
+  return result_OK;
+}
+
+/* the name box and Info box's own task. Its QUIT frees both, and the task
+ * block too if the Filer's QUIT has already run. */
+static result_t filing_prompt_handle(wuss_window_t      *window,
+                                     const wuss_event_t *event,
+                                     void               *task_data)
+{
+  result_t         rc;
+  filing_task_t   *task;
+  filing_window_t *fw;
+  int              row;
+
+  task = task_data;
+
+  switch (event->kind)
+  {
+  case wuss_EVENT_ICON:
+    rc = result_OK;
+    (void) wuss_dialogue_handle_icon(task->prompt, event, &rc);
+    return rc;
+
+  case wuss_EVENT_KEY:
+    rc = result_WUSS_KEY_UNCLAIMED;
+    (void) wuss_dialogue_handle_key(task->prompt, event, &rc);
+    return rc;
+
+  case wuss_EVENT_CLOSE:
+    wuss_dialogue_handle_close(task->prompt, window);
+    return result_OK;
+
+  case wuss_EVENT_PRE_SHOW:
+    if (event->data.pre_show.handle == NULL)
+      return result_OK;
+    fw = filing_find_by_window(task, task->menu_window);
+    if (fw == NULL)
+      return result_OK; /* nothing to act on: the row stays inert */
+    /* filing_menu_update fills the Info box */
+    if (window == wuss_dialogue_window(task->prompt))
+    {
+      /* the name box hangs off New directory in the main menu and off
+       * selection rows, whose indices never equal New directory's */
+      row = event->data.pre_show.index;
+      if (row == FILING_MENU_NEW_DIRECTORY)
+        row = FILING_PROMPT_NEW_DIRECTORY;
+      rc = filing_prompt_fill(task, fw, row);
+      if (rc != result_OK)
+        return rc;
+    }
+    return wuss_menu_open_window_now(event->data.pre_show.handle,
+                                     event->data.pre_show.index);
+
+  case wuss_EVENT_SHOW:
+    /* not on PRE_SHOW: a still-hidden window cannot take the focus */
+    if (window == wuss_dialogue_window(task->prompt))
+      (void) wuss_icon_set_caret(window,
+                                 task->prompt_icons[FILING_PROMPT_FIELD], -1);
+    return result_OK;
+
+  case wuss_EVENT_RELAYOUT:
+    if (window != wuss_dialogue_window(task->prompt))
+      return result_OK; /* the Info box resizes as it next fills */
+    return filing_prompt_relayout(task);
+
+  case wuss_EVENT_QUIT:
+    wuss_dialogue_destroy(task->prompt);
+    wuss_info_destroy(task->info);
+    wuss_saveas_destroy(task->copy);
+    task->copy        = NULL;
+    task->info        = NULL;
+    task->prompt      = NULL;
+    task->prompt_task = NULL;
+    if (task->delegate == NULL)
+      free(task); /* the Filer's QUIT came first and left the block to us */
+    return result_OK;
+
+  default:
+    return result_OK;
+  }
+}
+
+/* wuss_saveas_save_fn_t: copy the item Copy was opened for to path, which a
+ * drag onto a Filer window or a full path typed in the box gives. opaque is
+ * the filing_task_t. */
+static result_t filing_copy_save(const char *path, void *opaque)
+{
+  result_t       rc;
+  filing_task_t *task;
+  unsigned int   flags;
+
+  task = opaque;
+
+  flags = 0;
+  if (task->options & (1u << FILING_OPTIONS_FORCE))
+    flags |= fileops_FORCE;
+  if (task->options & (1u << FILING_OPTIONS_NEWER))
+    flags |= fileops_NEWER;
+
+  rc = fileops_copy(task->copy_src, path, flags);
+  if (rc == result_OK)
+    filing_rescan_parent(task, path);
+
+  return rc;
+}
+
+static result_t filing_prompt_create(filing_task_t *task)
+{
+  result_t               rc;
+  wuss_task_desc_t       desc;
+  size2d_t               size;
+  box_t                  boxes[FILING_ST__LIMIT];
+  wuss_icon_spec_t       specs[FILING_PROMPT__LIMIT];
+  wuss_dialogue_action_t actions[2];
+  wuss_info_row_t        row;
+  filetype_t             type;
+  wuss_window_t         *window;
+
+  row.label = "Name";
+  row.value = "";
+
+  desc.handle    = filing_prompt_handle;
+  desc.task_data = task;
+  desc.name      = "Filing-Name";
+  rc = wuss_task_create(task->wuss, &desc, &task->prompt_task);
+  if (rc != result_OK)
+    return rc;
+
+  rc = filing_prompt_solve(task->wuss, &size, boxes);
+  if (rc != result_OK)
+    return rc;
+
+  rc = wuss_dialogue_create(task->prompt_task, size, "Name", NULL, task,
+                            &task->prompt);
+  if (rc != result_OK)
+    return rc;
+
+  wuss_icon_spec_writable(&specs[FILING_PROMPT_FIELD],
+                          boxes[FILING_ST_FIELD], "", FILING_PROMPT_LEN,
+                          wuss_ICON_FLAGS_JUSTIFY_LEFT);
+  wuss_icon_spec_action(&specs[FILING_PROMPT_CANCEL],
+                        boxes[FILING_ST_CANCEL], "Cancel", 0);
+  wuss_icon_spec_action(&specs[FILING_PROMPT_OK], boxes[FILING_ST_OK], "",
+                        1);
+  rc = wuss_icon_create_array(wuss_dialogue_window(task->prompt), specs,
+                              FILING_PROMPT__LIMIT, task->prompt_icons);
+  if (rc != result_OK)
+    return rc;
+
+  actions[0].icon = task->prompt_icons[FILING_PROMPT_CANCEL];
+  actions[0].fn   = filing_prompt_cancel;
+  actions[1].icon = task->prompt_icons[FILING_PROMPT_OK];
+  actions[1].fn   = filing_prompt_ok;
+  wuss_dialogue_set_cancel(task->prompt,
+                           task->prompt_icons[FILING_PROMPT_CANCEL]);
+
+  rc = wuss_dialogue_set_actions(task->prompt, actions, 2);
+  if (rc != result_OK)
+    return rc;
+
+  /* filled for the selection as it shows */
+  rc = wuss_info_create(task->prompt_task, "Info", &row, 1, &task->info);
+  if (rc != result_OK)
+    return rc;
+
+  /* filled with the item's type and path as the menu opens */
+  type = filetype_from_ext("");
+  rc   = wuss_saveas_create(task->wuss, &type, NULL, filing_copy_save, task,
+                            &task->copy);
+  if (rc != result_OK)
+    return rc;
+  wuss_window_set_title(wuss_saveas_window(task->copy), "Copy as");
+  rc = wuss_saveas_set_save_text(task->copy, "Copy");
+  if (rc != result_OK)
+    return rc;
+
+  window = wuss_dialogue_window(task->prompt);
+  task->menu_items[FILING_MENU_NEW_DIRECTORY].window  = window;
+  task->sel_menu_items[FILING_SEL_MENU_COPY].window     =
+    wuss_saveas_window(task->copy);
+  task->sel_menu_items[FILING_SEL_MENU_RENAME].window   = window;
+  task->sel_menu_items[FILING_SEL_MENU_FIND].window     = window;
+  task->sel_menu_items[FILING_SEL_MENU_SET_TYPE].window = window;
+  task->sel_menu_items[FILING_SEL_MENU_INFO].window     =
+    wuss_info_window(task->info);
+
+  return result_OK;
+}
+
+/* Fill the name box for row (a FILING_SEL_MENU_x row, or
+ * FILING_PROMPT_NEW_DIRECTORY), acting on fw and its first selected item,
+ * before it shows as that row's submenu. */
+static result_t filing_prompt_fill(filing_task_t   *task,
+                                   filing_window_t *fw,
+                                   int              row)
+{
+  result_t               rc;
+  const dirlist_entry_t *entry;
+  const char            *title;
+  const char            *verb;
+  char                   text[FILING_PROMPT_LEN + 1];
+  wuss_window_t         *win;
+
+  entry = filing_first_selected(fw);
+
+  task->prompt_row     = row;
+  task->prompt_window  = fw->window;
+  task->prompt_leaf[0] = '\0';
+  /* Find searches a selected directory, else the window's */
+  if (entry != NULL && row != FILING_PROMPT_NEW_DIRECTORY &&
+      (row != FILING_SEL_MENU_FIND || entry->is_dir))
+    snprintf(task->prompt_leaf, sizeof(task->prompt_leaf), "%s",
+             entry->leaf);
+
+  text[0] = '\0';
+  switch (row)
+  {
+  case FILING_PROMPT_NEW_DIRECTORY:
+    title = "New directory";
+    verb  = "Create";
+    snprintf(text, sizeof(text), "Directory");
+    break;
+
+  case FILING_SEL_MENU_RENAME:
+    title = "Rename as";
+    verb  = "Rename";
+    snprintf(text, sizeof(text), "%s", task->prompt_leaf);
+    break;
+
+  case FILING_SEL_MENU_FIND:
+    title = "Find";
+    verb  = "Find";
+    break;
+
+  default: /* FILING_SEL_MENU_SET_TYPE */
+    title = "Set type";
+    verb  = "Set";
+    if (entry == NULL)
+      break;
+    if (entry->type.ext != NULL && entry->type.ext[0] != '\0')
+      snprintf(text, sizeof(text), "%s", entry->type.ext);
+    else
+      snprintf(text, sizeof(text), "&%03X", entry->type.riscos & 0xFFFu);
+    break;
+  }
+
+  win = wuss_dialogue_window(task->prompt);
+  wuss_window_set_title(win, title);
+
+  rc = wuss_icon_set_text(win, task->prompt_icons[FILING_PROMPT_OK], verb);
+  if (rc != result_OK)
+    return rc;
+
+  return wuss_icon_set_text(win, task->prompt_icons[FILING_PROMPT_FIELD],
+                            text);
+}
+
+/* ----------------------------------------------------------------------- */
 
 /* set which rows apply to the window the menu was opened over, from its
  * listing and selection. Called as the menu opens and again after a pick that
  * leaves it open (ADJUST) and changes the selection. */
 static void filing_menu_update(filing_task_t *task)
 {
-  filing_window_t *fw;
-  char             parent[DPTLIB_MAXPATH];
-  int              count;
-  int              selected;
-  int              mode;
-  int              i;
+  filing_window_t       *fw;
+  char                   parent[DPTLIB_MAXPATH];
+  int                    count;
+  int                    selected;
+  int                    mode;
+  int                    sort;
+  const dirlist_entry_t *first;
+  unsigned int           access;
+  char                   path[DPTLIB_MAXPATH];
+  char                   help[DPTLIB_MAXPATH];
+  filetype_t             help_type;
+  int                    i;
 
   fw       = filing_find_by_window(task, task->menu_window);
   count    = fw != NULL ? dirlist_count(fw->listing) : 0;
   selected = fw != NULL ? wuss_gridview_selected_count(fw->gridview) : 0;
   mode     = fw != NULL ? (int) wuss_gridview_get_mode(fw->gridview) : -1;
+  sort     = fw != NULL ? FILING_DISPLAY_SORT_NAME + (int) fw->sort : -1;
+  first    = selected > 0 ? filing_first_selected(fw) : NULL;
+
+  /* the Access ticks show the first selected item's bits */
+  access = 0;
+  if (first != NULL &&
+      filing_join(path, sizeof(path), fw->path, first->leaf) <
+      (int) sizeof(path) && fileops_get_access(path, &access) != result_OK)
+    access = 0;
 
   filing_label_selection(task, fw, selected);
   filing_menu_enable(task, FILING_MENU_DISPLAY, fw != NULL);
-  /* tick the mode, and name as the only sort order */
+  /* tick the mode and the sort order */
   for (i = 0; i < FILING_DISPLAY__LIMIT; i++)
     wuss_menu_tick_item_live(task->menu_handle, &task->display_menu, i,
-                             i == mode || i == FILING_DISPLAY_SORT_NAME);
+                             i == mode || i == sort);
   filing_menu_enable(task, FILING_MENU_SELECTION, selected > 0);
+  /* rows that act on one item, or that name one */
+  wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
+                              FILING_SEL_MENU_COPY, selected != 1);
+  wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
+                              FILING_SEL_MENU_RENAME, selected != 1);
+  wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
+                              FILING_SEL_MENU_HELP,
+                              selected != 1 ||
+                              !filing_help_path(fw, first, help, &help_type));
+  wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
+                              FILING_SEL_MENU_INFO, selected != 1);
+  /* filled now, not on PRE_SHOW: wuss places the box by its size before
+   * PRE_SHOW, so a box that grows there runs off the screen */
+  if (selected == 1 && task->info != NULL)
+    (void) filing_info_fill(task, fw);
+  if (selected == 1 && task->copy != NULL)
+    filing_copy_fill(task, fw, first);
+  wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
+                              FILING_SEL_MENU_SET_TYPE,
+                              selected != 1 || first == NULL || first->is_dir);
+  for (i = 0; i < FILING_ACCESS__LIMIT; i++)
+    wuss_menu_tick_item_live(task->menu_handle, &task->access_menu, i,
+                             (access & g_filing_access_bit[i]) != 0);
+  for (i = 0; i < FILING_OPTIONS__LIMIT; i++)
+    wuss_menu_tick_item_live(task->menu_handle, &task->options_menu, i,
+                             (task->options & (1u << i)) != 0);
+  /* Newer only narrows Force */
+  wuss_menu_disable_item_live(task->menu_handle, &task->options_menu,
+                              FILING_OPTIONS_NEWER,
+                              !(task->options & (1u << FILING_OPTIONS_FORCE)));
   filing_menu_enable(task, FILING_MENU_SELECT_ALL, selected < count);
   filing_menu_enable(task, FILING_MENU_CLEAR_SELECTION, selected > 0);
+  filing_menu_enable(task, FILING_MENU_NEW_DIRECTORY, fw != NULL);
   filing_menu_enable(task, FILING_MENU_OPEN_PARENT,
                     fw != NULL &&
                     path_parent(fw->path, parent, sizeof(parent)));
@@ -905,28 +1946,46 @@ static void filing_menu_update(filing_task_t *task)
 #endif
 }
 
+/* Set the icon bar menu's label and shading from the windows, for the next
+ * open and in place on any level now open, as an ADJUST pick leaves the menu
+ * open. Close all and Hide have nothing to do with no windows. */
+static void filing_ib_menu_update(filing_task_t *task)
+{
+  int none;
+
+  (void) filing_hidden(task);
+
+  none = !wuss_task_has_windows(task->delegate);
+  wuss_menu_disable_item_live(task->menu_handle, &task->ib_menu,
+                              FILING_IB_MENU_CLOSE_ALL, none);
+  wuss_menu_disable_item_live(task->menu_handle, &task->ib_menu,
+                              FILING_IB_MENU_HIDE, none);
+}
+
 static result_t filing_iconbar_menu_open(filing_task_t *task)
 {
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("Filing", "Directory display and file save target");
 
-  int none;
-
-  (void) filing_hidden(task);
-  wuss_proginfo_set_desc(&desc);
   task->ib_menu_items[FILING_IB_MENU_INFO].window =
-    wuss_proginfo_window(task->delegate);
-  none = !wuss_task_has_windows(task->wuss, task->delegate);
-  wuss_menu_disable_item_live(NULL, &task->ib_menu, FILING_IB_MENU_CLOSE_ALL,
-                              none);
-  wuss_menu_disable_item_live(NULL, &task->ib_menu, FILING_IB_MENU_HIDE, none);
+    wuss_proginfo_window(task->delegate, &desc);
+  filing_ib_menu_update(task);
 
-  return wuss_iconbar_menu_open(task->delegate, &task->ib_menu,
+  return wuss_iconbar_open_menu(task->delegate, &task->ib_menu,
                                 &task->menu_handle);
 }
 
 static result_t filing_menu_open(filing_task_t *task, wuss_window_t *window)
 {
+  result_t rc;
+
+  if (task->prompt == NULL)
+  {
+    rc = filing_prompt_create(task); /* the windows some rows open */
+    if (rc != result_OK)
+      return rc;
+  }
+
   task->menu_window = window;
   filing_menu_update(task);
 
@@ -981,7 +2040,7 @@ static result_t filing_message(filing_task_t      *task,
                          * acknowledged, so the send bounces naturally */
 
     ack.unsafe = 0;
-    (void) wuss_send(task->wuss, task->delegate, payload->reply_window,
+    (void) wuss_send(task->delegate, payload->reply_window,
                      wuss_MESSAGE_DATA_SAVE_ACK, &ack, sizeof(ack),
                      msg->my_ref);
     return result_OK;
@@ -996,7 +2055,7 @@ static result_t filing_message(filing_task_t      *task,
     /* no state is kept between DataSaveAck and this DataLoad -- the file is
      * already on disk under fw->path, so just rescan and acknowledge */
     filing_rescan(fw);
-    (void) wuss_acknowledge(task->wuss, task->delegate, msg);
+    (void) wuss_acknowledge(task->delegate, msg);
     return result_OK;
   }
 
@@ -1035,14 +2094,15 @@ result_t filing_handle(wuss_window_t      *window,
   {
     filing_window_t *fw;
 
+    rc = result_OK;
     fw = filing_find_by_window(task, window);
     if (fw != NULL)
-      (void) wuss_gridview_handle_event(fw->gridview, event);
-    if (event->kind == wuss_EVENT_MOUSE &&
+      (void) wuss_gridview_handle_event(fw->gridview, event, &rc);
+    if (rc == result_OK && event->kind == wuss_EVENT_MOUSE &&
         (event->data.mouse.action == wuss_MOUSE_DOWN) &&
         (event->data.mouse.button & wuss_BUTTON_MENU))
       return filing_menu_open(task, window);
-    return result_OK;
+    return rc;
   }
 
   case wuss_EVENT_ICON:
@@ -1065,12 +2125,12 @@ result_t filing_handle(wuss_window_t      *window,
     fw = filing_find_root(task);
     if (fw != NULL && wuss_window_is_front(fw->window))
     {
-      (void) wuss_task_front(task->wuss, task->delegate);
+      (void) wuss_task_front(task->delegate);
       return result_OK;
     }
     rc = filing_open_path(task, filing_root(), NULL, 0);
     if (rc == result_OK) /* focus the root's window */
-      (void) wuss_task_focus_front(task->wuss, task->delegate);
+      (void) wuss_task_focus_front(task->delegate);
     return rc;
   }
 
@@ -1094,6 +2154,7 @@ result_t filing_handle(wuss_window_t      *window,
         for (i = 0; i < task->nwindows; i++)
           if (task->windows[i].window != NULL)
             (void) wuss_window_try_close(task->windows[i].window);
+        filing_ib_menu_update(task);
         return result_OK;
       }
       if (event->data.menu_select.index == FILING_IB_MENU_HIDE)
@@ -1102,14 +2163,47 @@ result_t filing_handle(wuss_window_t      *window,
       }
       return result_OK;
     }
-    if (wuss_menu_select_is(event, &task->sel_menu, FILING_SEL_MENU_DELETE))
+    if (event->data.menu_select.menu == &task->options_menu)
     {
-      fw = filing_find_by_window(task, task->menu_window);
+      task->options ^= 1u << event->data.menu_select.index;
+      filing_menu_update(task);
+      return result_OK;
+    }
+    fw = filing_find_by_window(task, task->menu_window);
+    if (event->data.menu_select.menu == &task->access_menu)
+    {
       if (fw != NULL)
       {
-        filing_delete_selection(task, fw);
+        filing_selection_op(task, fw, FILING_SEL_MENU_ACCESS,
+                            g_filing_access_bit[event->data.menu_select.index]);
         filing_menu_update(task);
       }
+      return result_OK;
+    }
+    if (event->data.menu_select.menu == &task->sel_menu)
+    {
+      if (fw == NULL)
+        return result_OK;
+
+      switch (event->data.menu_select.index)
+      {
+      case FILING_SEL_MENU_DELETE:
+      case FILING_SEL_MENU_STAMP:
+        filing_confirm(task, fw, event->data.menu_select.index);
+        break;
+
+      case FILING_SEL_MENU_COUNT:
+        filing_selection_op(task, fw, FILING_SEL_MENU_COUNT, 0);
+        break;
+
+      case FILING_SEL_MENU_HELP:
+        filing_show_help(task, fw);
+        break;
+
+      default:
+        break;
+      }
+      filing_menu_update(task);
       return result_OK;
     }
     if (event->data.menu_select.menu == &task->display_menu &&
@@ -1127,10 +2221,25 @@ result_t filing_handle(wuss_window_t      *window,
       }
       return result_OK;
     }
+    if (event->data.menu_select.menu == &task->display_menu)
+    {
+      fw = filing_find_by_window(task, task->menu_window);
+      if (fw != NULL)
+      {
+        /* rows are in dirlist_sort_t order. Selection is by index, so it
+         * would land on other items. */
+        fw->sort = (dirlist_sort_t) (event->data.menu_select.index -
+                                     FILING_DISPLAY_SORT_NAME);
+        dirlist_sort(fw->listing, fw->sort);
+        wuss_gridview_clear_selection(fw->gridview);
+        wuss_window_invalidate_visible(fw->window);
+        filing_menu_update(task);
+      }
+      return result_OK;
+    }
     if (event->data.menu_select.menu != &task->menu)
       return result_OK;
 
-    fw = filing_find_by_window(task, task->menu_window);
     switch (event->data.menu_select.index)
     {
     case FILING_MENU_SELECT_ALL:
@@ -1171,7 +2280,7 @@ result_t filing_handle(wuss_window_t      *window,
     result_t rc;
 
     if (window == task->ib_menu_items[FILING_IB_MENU_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(task->delegate);
     else
       rc = result_OK;
     if (rc != result_OK || event->data.pre_show.handle == NULL)
@@ -1185,11 +2294,13 @@ result_t filing_handle(wuss_window_t      *window,
   {
     int i;
 
+    /* MENU_CLOSED calls no activate, so nothing to fail */
     task->menu_handle = NULL;
     for (i = 0; i < task->nwindows; i++)
     {
       if (task->windows[i].gridview != NULL)
-        (void) wuss_gridview_handle_event(task->windows[i].gridview, event);
+        (void) wuss_gridview_handle_event(task->windows[i].gridview, event,
+                                          &rc);
     }
 
     return result_OK;
@@ -1252,18 +2363,20 @@ result_t filing_handle(wuss_window_t      *window,
   {
     int i;
 
-    /* a rubber band scrolls its window while held outside it */
+    /* a rubber band scrolls its window while held outside it; IDLE calls no
+     * activate, so nothing to fail */
     for (i = 0; i < task->nwindows; i++)
     {
       if (task->windows[i].gridview != NULL)
-        (void) wuss_gridview_handle_event(task->windows[i].gridview, event);
+        (void) wuss_gridview_handle_event(task->windows[i].gridview, event,
+                                          &rc);
     }
 
     return result_OK;
   }
 
   case wuss_EVENT_QUIT:
-    wuss_proginfo_release(task->delegate);
+    wuss_proginfo_destroy(task->delegate);
     filing_destroy(task);
     return result_OK;
 
@@ -1272,8 +2385,11 @@ result_t filing_handle(wuss_window_t      *window,
     filing_window_t *fw;
 
     fw = filing_find_by_window(task, window);
-    if (fw != NULL && wuss_gridview_handle_event(fw->gridview, event))
-      return result_OK;
+    if (fw != NULL && wuss_gridview_handle_event(fw->gridview, event, &rc))
+    {
+      filing_menu_update(task); /* an arrow or Return moves the selection */
+      return rc;
+    }
 
     task->menu_window = window;
     filing_menu_update(task);

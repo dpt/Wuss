@@ -11,6 +11,7 @@
 #define CONFIGURING_FIELD_BUF  6
 
 #include "framebuf/bitmap.h"
+#include "framebuf/bitmap-anim.h"
 #include "framebuf/pattern.h"
 #include "geom/box.h"
 #include "geom/point.h"
@@ -45,12 +46,12 @@ enum
  * g_tasks.reverse_scroll, read where each frontend fills
  * wuss_input_event_t.wheel) and a "Timing" frame with three writable fields
  * (double-click interval/distance, drag threshold) applied via an "Apply"
- * action calling wuss_set_config, beside a jack-in-the-box test area (a
- * double-click opens or closes the box, a drag moves it) for trying the
- * applied settings, and a "Pointer" frame with a string set
+ * action calling wuss_set_config, beside a test area holding an animated
+ * dog (a double-click makes it yap, a drag carries it, wagging) for trying
+ * the applied settings, and a "Pointer" frame with a string set
  * of pointer sizes (g_tasks.pointer_size), applied at once. "Fonts" shows the system font with a
  * "Choose" action opening the font menu (a pick is applied via
- * wuss_set_font). "Backdrop" has a foreground and a background colour swatch
+ * wuss_set_font_n). "Backdrop" has a foreground and a background colour swatch
  * row, a fill-pattern grid, a result swatch mixing the three, and a "Set
  * backdrop" action applying the result via wuss_set_backdrop. "Theme" shows
  * the current theme with a "Choose" action opening a menu of themes; a pick
@@ -80,17 +81,16 @@ typedef struct configuring_task
   wuss_icon_t         *apply_timing_icon;
   wuss_stringset_t    *pointer_size;     /* g_tasks.pointer_size */
   box_t                pointer_size_box; /* where it goes, document space */
-  box_t                jack_area;        /* the jack-in-the-box test area,
-                                          * document space */
-  const bitmap_t      *jack_sprites[2];  /* shut, open; borrowed from the icon
-                                          * pool, NULL if missing */
-  point_t              jack_offset;      /* the box's offset from its home at
-                                          * the bottom centre of jack_area */
-  point_t              jack_press;       /* where a press on the box landed */
-  point_t              jack_press_offset; /* jack_offset at that press */
-  int                  jack_open;        /* the jack is out */
-  int                  jack_pressed;     /* a press on the box is held */
-  int                  jack_dragging;    /* ...and is past the threshold */
+  box_t                dog_area;         /* the dog's test area, document
+                                          * space */
+  bitmap_anim_t        dog;              /* owned: the dog's frames;
+                                          * nframes is 0 if missing */
+  point_t              dog_offset;       /* the dog's offset from its home at
+                                          * the bottom centre of dog_area */
+  point_t              dog_press;        /* where a press on the dog landed */
+  point_t              dog_press_offset; /* dog_offset at that press */
+  int                  dog_pressed;      /* a press on the dog is held */
+  int                  dog_dragging;     /* ...and is past the threshold */
   char                 double_click_ms_text[CONFIGURING_FIELD_BUF];
                                              /* "65535\0" */
   char                 double_click_px_text[CONFIGURING_FIELD_BUF];

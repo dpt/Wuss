@@ -56,10 +56,12 @@ typedef struct wuss_nodeview wuss_nodeview_t;
  * \param[in] nodeview The gadget.
  * \param[in] node     The node.
  * \param[in] opaque   As passed to \ref wuss_nodeview_create.
+ * \return \ref result_OK, or a failure, which \ref
+ *         wuss_nodeview_handle_event passes back to the task.
  */
-typedef void (wuss_nodeview_activate_fn_t)(wuss_nodeview_t *nodeview,
-                                           nodegraph_node_t node,
-                                           void            *opaque);
+typedef result_t (wuss_nodeview_activate_fn_t)(wuss_nodeview_t *nodeview,
+                                               nodegraph_node_t node,
+                                               void            *opaque);
 
 /**
  * Changed callback: the user made or broke a link, so the graph wants
@@ -67,9 +69,11 @@ typedef void (wuss_nodeview_activate_fn_t)(wuss_nodeview_t *nodeview,
  *
  * \param[in] nodeview The gadget.
  * \param[in] opaque   As passed to \ref wuss_nodeview_create.
+ * \return \ref result_OK, or a failure, which \ref
+ *         wuss_nodeview_handle_event passes back to the task.
  */
-typedef void (wuss_nodeview_changed_fn_t)(wuss_nodeview_t *nodeview,
-                                          void            *opaque);
+typedef result_t (wuss_nodeview_changed_fn_t)(wuss_nodeview_t *nodeview,
+                                              void            *opaque);
 
 /**
  * Describe callback: fill one line of a node's settings, shown in its body
@@ -100,20 +104,20 @@ typedef int (wuss_nodeview_describe_fn_t)(wuss_nodeview_t *nodeview,
  * Create a node view of \p graph on \p window, with nothing selected. Sets
  * the window's document extent.
  *
- * \param[out] out      Filled with the new handle on success.
  * \param[in]  window   Window to draw on.
  * \param[in]  graph    Graph to show and edit. Must outlive the gadget.
  * \param[in]  activate Called on a double-click on a node, or NULL.
  * \param[in]  changed  Called when the user changes a link, or NULL.
  * \param[in]  opaque   Passed back to the callbacks.
+ * \param[out] out      Filled with the new handle on success.
  * \return \ref result_OK, \ref result_NULL_ARG or \ref result_OOM.
  */
-result_t wuss_nodeview_create(wuss_nodeview_t            **out,
-                              wuss_window_t               *window,
+result_t wuss_nodeview_create(wuss_window_t               *window,
                               nodegraph_t                 *graph,
                               wuss_nodeview_activate_fn_t *activate,
                               wuss_nodeview_changed_fn_t  *changed,
-                              void                        *opaque);
+                              void                        *opaque,
+                              wuss_nodeview_t            **out);
 
 /**
  * Free a node view. Safe to pass NULL. The graph is left alone.
@@ -125,13 +129,16 @@ void wuss_nodeview_destroy(wuss_nodeview_t *doomed);
 /**
  * Offer an event from the task's own handler.
  *
- * \param[in] nodeview Handle.
- * \param[in] event    The event, of any kind.
+ * \param[in]  nodeview   Handle.
+ * \param[in]  event      The event, of any kind.
+ * \param[out] out_result Receives \ref result_OK, or the activate or changed
+ *                        callback's failure.
  * \return 1 if the event was consumed, else 0. MENU clicks are never
  *         consumed, so the task can open its menu.
  */
 int wuss_nodeview_handle_event(wuss_nodeview_t    *nodeview,
-                               const wuss_event_t *event);
+                               const wuss_event_t *event,
+                               result_t           *out_result);
 
 /**
  * Redraw after the task changed the graph, e.g. added or removed a node.

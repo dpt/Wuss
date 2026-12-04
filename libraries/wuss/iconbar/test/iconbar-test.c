@@ -79,7 +79,7 @@ result_t wuss_iconbar_test(const char *resources)
     memset(&spec, 0, sizeof(spec));
     spec.text = "T";
 
-    rc = wuss_iconbar_icon_create(wuss, owner, &spec, &icon);
+    rc = wuss_iconbar_icon_create(owner, &spec, &icon);
     if (rc != result_OK || icon == NULL)
       goto Failure;
 
@@ -100,12 +100,12 @@ result_t wuss_iconbar_test(const char *resources)
       wuss_iconbar_icon_t *ic;
 
       spec.text = "Left";
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &ic);
+      rc = wuss_iconbar_icon_create(owner, &spec, &ic);
       if (rc != result_OK)
         goto Failure;
       spec.text = "Right";
       spec.side = wuss_ICONBAR_RIGHT;
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &ic);
+      rc = wuss_iconbar_icon_create(owner, &spec, &ic);
       if (rc != result_OK)
         goto Failure;
       spec.side = wuss_ICONBAR_LEFT;
@@ -121,8 +121,8 @@ result_t wuss_iconbar_test(const char *resources)
           b2.x1 != 200 - WUSS_ICONBAR_GAP)
         goto Failure;
 
-      wuss_iconbar_icon_destroy(wuss, wuss->iconbar.icons[2]);
-      wuss_iconbar_icon_destroy(wuss, wuss->iconbar.icons[1]);
+      wuss_iconbar_icon_destroy(wuss->iconbar.icons[2]);
+      wuss_iconbar_icon_destroy(wuss->iconbar.icons[1]);
 
       if (wuss_iconbar_icon_count(wuss) != 1)
         goto Failure;
@@ -138,24 +138,24 @@ result_t wuss_iconbar_test(const char *resources)
 
       spec.side     = wuss_ICONBAR_RIGHT;
       spec.text     = "a";
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &p0a);
+      rc = wuss_iconbar_icon_create(owner, &spec, &p0a);
       if (rc != result_OK) goto Failure;
       spec.text     = "h";
       spec.priority = 10;
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &hi);
+      rc = wuss_iconbar_icon_create(owner, &spec, &hi);
       if (rc != result_OK) goto Failure;
       spec.text     = "b";
       spec.priority = 0;
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &p0b);
+      rc = wuss_iconbar_icon_create(owner, &spec, &p0b);
       if (rc != result_OK) goto Failure;
       spec.text     = "m";
       spec.priority = 5;
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &mid);
+      rc = wuss_iconbar_icon_create(owner, &spec, &mid);
       if (rc != result_OK) goto Failure;
       spec.text     = "c";
       spec.priority = 0;
       spec.scan     = wuss_ICONBAR_SCAN_FROM_MIDDLE;
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &p0c);
+      rc = wuss_iconbar_icon_create(owner, &spec, &p0c);
       if (rc != result_OK) goto Failure;
       spec.scan     = wuss_ICONBAR_SCAN_FROM_EDGE;
 
@@ -170,15 +170,15 @@ result_t wuss_iconbar_test(const char *resources)
       spec.side   = wuss_ICONBAR_LEFT; /* overridden by the anchor's */
       spec.anchor = hi;
       spec.beside = wuss_ICONBAR_LEFT_OF;
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &x);
+      rc = wuss_iconbar_icon_create(owner, &spec, &x);
       if (rc != result_OK) goto Failure;
       spec.text   = "y";
       spec.beside = wuss_ICONBAR_RIGHT_OF;
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &y);
+      rc = wuss_iconbar_icon_create(owner, &spec, &y);
       if (rc != result_OK) goto Failure;
       spec.text   = "z";
       spec.anchor = icon; /* "T", on the left */
-      rc = wuss_iconbar_icon_create(wuss, owner, &spec, &z);
+      rc = wuss_iconbar_icon_create(owner, &spec, &z);
       if (rc != result_OK) goto Failure;
 
       if (!(slot_x0(wuss, y) > slot_x0(wuss, hi) &&
@@ -192,18 +192,18 @@ result_t wuss_iconbar_test(const char *resources)
       /* an anchor not on the bar; compared, never dereferenced */
       bogus       = (wuss_iconbar_icon_t *) &tc_bar;
       spec.anchor = bogus;
-      if (wuss_iconbar_icon_create(wuss, owner, &spec, &x) != result_BAD_ARG)
+      if (wuss_iconbar_icon_create(owner, &spec, &x) != result_BAD_ARG)
         goto Failure;
 
       memset(&spec, 0, sizeof(spec));
-      wuss_iconbar_icon_destroy(wuss, p0a);
-      wuss_iconbar_icon_destroy(wuss, hi);
-      wuss_iconbar_icon_destroy(wuss, p0b);
-      wuss_iconbar_icon_destroy(wuss, mid);
-      wuss_iconbar_icon_destroy(wuss, p0c);
-      wuss_iconbar_icon_destroy(wuss, x);
-      wuss_iconbar_icon_destroy(wuss, y);
-      wuss_iconbar_icon_destroy(wuss, z);
+      wuss_iconbar_icon_destroy(p0a);
+      wuss_iconbar_icon_destroy(hi);
+      wuss_iconbar_icon_destroy(p0b);
+      wuss_iconbar_icon_destroy(mid);
+      wuss_iconbar_icon_destroy(p0c);
+      wuss_iconbar_icon_destroy(x);
+      wuss_iconbar_icon_destroy(y);
+      wuss_iconbar_icon_destroy(z);
       if (wuss->iconbar.n != 1)
         goto Failure;
     }
@@ -219,7 +219,7 @@ result_t wuss_iconbar_test(const char *resources)
       spec.text = "Wide label";
       for (i = 0; i < 6; i++)
       {
-        rc = wuss_iconbar_icon_create(wuss, owner, &spec, &ic);
+        rc = wuss_iconbar_icon_create(owner, &spec, &ic);
         if (rc != result_OK)
           goto Failure;
       }
@@ -251,7 +251,7 @@ result_t wuss_iconbar_test(const char *resources)
       (void) wuss_idle(wuss);
       if (wuss->iconbar.scroll != 0)
         goto Failure;
-      wuss_window_close(cover);
+      wuss_window_destroy(cover);
 
       /* right end: scrolls left, icon 0 moves left of where it was */
       wuss->pointer = POINT(bar.x1 - 1, y);
@@ -277,7 +277,7 @@ result_t wuss_iconbar_test(const char *resources)
         goto Failure;
 
       for (i = 0; i < 6; i++)
-        wuss_iconbar_icon_destroy(wuss, wuss->iconbar.icons[1]);
+        wuss_iconbar_icon_destroy(wuss->iconbar.icons[1]);
       (void) wuss_idle(wuss);
       if (wuss->iconbar.n != 1 || wuss->iconbar.scroll != 0)
         goto Failure;
@@ -346,7 +346,7 @@ result_t wuss_iconbar_test(const char *resources)
       (void) wuss_idle(wuss);
       if (bar->stack != wuss_STACK_BACK)
         goto Failure;
-      wuss_window_close(dialogue);
+      wuss_window_destroy(dialogue);
 
       /* a full dwell pops it: over regular windows, behind the top stack */
       cover_box.y1 = 150;
@@ -364,11 +364,11 @@ result_t wuss_iconbar_test(const char *resources)
           wuss__z_first(wuss) != dialogue ||
           wuss__window_at(wuss, wuss->pointer) != bar)
         goto Failure;
-      wuss_window_close(dialogue);
+      wuss_window_destroy(dialogue);
 
       /* stays up while the pointer is over it, and survives hiding */
       (void) wuss_idle(wuss);
-      (void) wuss_task_set_hidden(wuss, bar->task, 1);
+      (void) wuss_task_set_hidden(bar->task, 1);
       if (bar->stack != wuss_STACK_TOP || (bar->flags & wuss_WINDOW_HIDDEN))
         goto Failure;
 
@@ -378,7 +378,7 @@ result_t wuss_iconbar_test(const char *resources)
           wuss__window_at(wuss, POINT(100, 199)) != cover)
         goto Failure;
 
-      wuss_window_close(cover);
+      wuss_window_destroy(cover);
       wuss_set_time(wuss, 0);
     }
 
@@ -435,7 +435,7 @@ result_t wuss_iconbar_test(const char *resources)
     if (rc != result_OK || tc_bar.icon_count == 0)
       goto Failure;
 
-    wuss_window_close(win_over);
+    wuss_window_destroy(win_over);
 
     /* a screen resize keeps the bar pinned to the new bottom edge rather
      * than nudging/shrinking it like an ordinary window */
@@ -446,7 +446,7 @@ result_t wuss_iconbar_test(const char *resources)
     if (!box_equal(&wuss->iconbar.window->visible, &bar_before))
       goto Failure; /* same screen size in -> same pinned box out */
 
-    wuss_iconbar_icon_destroy(wuss, icon);
+    wuss_iconbar_icon_destroy(icon);
     reap_test_tasks();
   }
 
@@ -526,7 +526,7 @@ result_t wuss_iconbar_test(const char *resources)
     memset(&spec, 0, sizeof(spec));
     spec.text  = "Img";
     spec.image = &img;
-    rc = wuss_iconbar_icon_create(fw, owner, &spec, &ic);
+    rc = wuss_iconbar_icon_create(owner, &spec, &ic);
     if (rc != result_OK)
       goto DrawFail;
 
@@ -534,11 +534,11 @@ result_t wuss_iconbar_test(const char *resources)
     spec.image = NULL;
     spec.side  = wuss_ICONBAR_RIGHT;
     spec.text  = "R1";
-    rc = wuss_iconbar_icon_create(fw, owner, &spec, &ic);
+    rc = wuss_iconbar_icon_create(owner, &spec, &ic);
     if (rc != result_OK)
       goto DrawFail;
     spec.text = "R2";
-    rc = wuss_iconbar_icon_create(fw, owner, &spec, &ic);
+    rc = wuss_iconbar_icon_create(owner, &spec, &ic);
     if (rc != result_OK)
       goto DrawFail;
     wuss__iconbar_slot_box(fw, 1, &b1);
@@ -585,7 +585,7 @@ result_t wuss_iconbar_test(const char *resources)
     spec.text = NULL;
     for (i = 0; i < 8; i++)
     {
-      rc = wuss_iconbar_icon_create(fw, owner, &spec, &ic);
+      rc = wuss_iconbar_icon_create(owner, &spec, &ic);
       if (rc != result_OK)
         goto DrawFail;
     }
@@ -596,7 +596,7 @@ result_t wuss_iconbar_test(const char *resources)
     wuss__iconbar_draw_icons(fw, &bar);
 
     while (fw->iconbar.n > 0)
-      wuss_iconbar_icon_destroy(fw, fw->iconbar.icons[0]);
+      wuss_iconbar_icon_destroy(fw->iconbar.icons[0]);
     wuss_task_destroy(owner);
     wuss_destroy(fw);
     free(pixels);

@@ -206,7 +206,7 @@ result_t wuss_slider_test(const char *resources)
 
   printf("test: min > max runs the slider backwards\n");
 
-  wuss_icon_delete(window, across);
+  wuss_icon_destroy(window, across);
   wuss_icon_spec_slider(&spec, (box_t) { 0, 0, 113, 20 },
                         wuss_SLIDER_HORIZONTAL, 100, 0, 0);
   rc = wuss_icon_create(window, &spec, &across);
@@ -224,7 +224,7 @@ result_t wuss_slider_test(const char *resources)
   if (wuss_icon_get_value(across) != 0) FAIL("reversed drag to the right");
   release(wuss, POINT(g.x1, mid));
 
-  wuss_window_close(window);
+  wuss_window_destroy(window);
   wuss_fixture_close(&fixture);
 
   return result_TEST_PASSED;

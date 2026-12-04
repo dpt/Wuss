@@ -14,6 +14,7 @@
 #define WUSS_SCROLL_REPEAT_DELAY    20 /* IDLE frames a held scroll arrow waits before auto-repeating */
 #define WUSS_SCROLL_REPEAT_INTERVAL 4  /* IDLE frames between auto-repeat steps after that */
 #define WUSS_SNAP_PX        4  /* a dragged window closer than this to a screen or safe area edge snaps to it */
+#define WUSS_RESIZE_PUSH_PX 4  /* pixels per IDLE frame a resize held against a screen edge pushes its window back */
 
 /* Cached furniture layout ------------------------------------------------- */
 
@@ -279,6 +280,11 @@ void wuss__scroll_sausage_box(const wuss_window_t *window,
 /* actions */
 void wuss__furniture_toggle_size(wuss_window_t *window, int safe);
 void wuss__furniture_drag_resize(wuss_window_t *window, point_t p);
+
+/* Called from idle.c once a frame: a resize drag held with the pointer
+ * against the right or bottom screen edge pushes its window back from that
+ * edge, so the size keeps growing until the document or screen runs out. */
+void wuss__furniture_resize_push(wuss_t *wuss);
 void wuss__furniture_drag_sausage(wuss_window_t *window,
                                   int            delta_px,
                                   int            scroll_start,

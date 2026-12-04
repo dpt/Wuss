@@ -172,7 +172,7 @@ result_t wuss_pointer_bounds_test(const char *resources)
 
   printf("test: a core drag starts unbounded and Escape ends its lock\n");
 
-  rc = wuss_drag_start(wuss, window, SIZE2D(8, 8), POINT(0, 0));
+  rc = wuss_drag_start(window, SIZE2D(8, 8), POINT(0, 0));
   if (rc != result_OK)
     goto Failure;
   if (wuss_get_pointer_bounds(wuss, &bounds))
@@ -228,7 +228,47 @@ result_t wuss_pointer_bounds_test(const char *resources)
   if (wuss_get_pointer_bounds(wuss, &bounds))
     FAIL("resize lock outlived its release");
 
-  wuss_window_close(window);
+  printf("test: a resize held against the right edge pushes the window "
+         "back\n");
+
+  wuss_window_resize(window, SIZE2D(100, 60));
+  wuss_window_move(window, POINT(120, content.y0));
+  wuss__resize_box(window, &resize);
+  at = POINT((resize.x0 + resize.x1) / 2, (resize.y0 + resize.y1) / 2);
+  press(wuss, at);
+  wuss_mouse_move(wuss, POINT(239, at.y), NULL);
+  wuss_window_get_content_bounds(window, &content);
+  if (content.x1 - content.x0 >= 160)
+    FAIL("resize reached the document width without a push");
+  for (x = 0; x < 100; x++)
+    wuss_idle(wuss);
+  wuss_window_get_content_bounds(window, &content);
+  if (content.x1 - content.x0 != 160 || content.x0 >= 120)
+    FAIL("push did not grow the window to the document width");
+  if (window->visible.x1 > 240 || content.y1 - content.y0 != 60)
+    FAIL("push left the screen or changed the height");
+  release(wuss, POINT(239, at.y));
+
+  printf("test: a resize brings a window off the top-left back on-screen\n");
+
+  wuss_window_resize(window, SIZE2D(100, 60));
+  wuss_window_move(window, POINT(-30, -10));
+  if (window->visible.x0 >= 0 || window->visible.y0 >= 0)
+    FAIL("window did not move off the top-left");
+  wuss__resize_box(window, &resize);
+  at = POINT((resize.x0 + resize.x1) / 2, (resize.y0 + resize.y1) / 2);
+  press(wuss, at);
+  if (window->visible.x0 >= 0 || window->visible.y0 >= 0)
+    FAIL("a press with no size change moved the window");
+  wuss_mouse_move(wuss, POINT(at.x + 10, at.y + 10), NULL);
+  if (window->visible.x0 != 0 || window->visible.y0 != 0)
+    FAIL("resize left the window off the top-left");
+  wuss__resize_box(window, &resize);
+  if (!box_contains_point(&resize, at.x + 10, at.y + 10))
+    FAIL("resize icon left the pointer");
+  release(wuss, POINT(at.x + 10, at.y + 10));
+
+  wuss_window_destroy(window);
   wuss_fixture_close(&fixture);
 
   return result_TEST_PASSED;

@@ -192,7 +192,7 @@ Because of the priority rule, the whole handshake completes within the
 
 ### Save As component
 
-- API: `wuss_saveas_create(&sa, wuss, &filetype, leafname, save_fn, opaque)`
+- API: `wuss_saveas_create(wuss, &filetype, leafname, save_fn, opaque, &sa)`
   with `save_fn(const char *path, void *opaque) -> result_t`, plus
   `wuss_saveas_set_leafname`, `wuss_saveas_set_filetype`,
   `wuss_saveas_get_path`, `wuss_saveas_open` (show the dialogue) and

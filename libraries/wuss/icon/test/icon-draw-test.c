@@ -296,7 +296,7 @@ result_t wuss_icon_draw_test(const char *resources)
       if (count(&env, &b, fg) == 0)
         FAIL("no text");
 
-      wuss_icon_delete(env.window, icon);
+      wuss_icon_destroy(env.window, icon);
     }
   }
 
@@ -327,7 +327,7 @@ result_t wuss_icon_draw_test(const char *resources)
         FAIL("background not filled");
 
       x[i] = leftmost(&env, &b, fg);
-      wuss_icon_delete(env.window, icon);
+      wuss_icon_destroy(env.window, icon);
     }
 
     printf("text starts at x=%d (left), %d (centre), %d (right)\n",
@@ -361,7 +361,7 @@ result_t wuss_icon_draw_test(const char *resources)
     if (count(&env, &b, bg) != (b.x1 - b.x0) * (b.y1 - b.y0))
       FAIL("disabled pattern not all ground");
 
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: action buttons: plain, pressed, default, disabled\n");
@@ -404,7 +404,7 @@ result_t wuss_icon_draw_test(const char *resources)
           count(&env, &inner, dark) == 0)
         FAIL("disabled button label");
     }
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
 
     /* default: the action surround round an accent-coloured face */
     wuss_icon_spec_action(&spec, (box_t) { 0, 0, 80, 32 }, "OK", 1);
@@ -422,7 +422,7 @@ result_t wuss_icon_draw_test(const char *resources)
         px(&env, b.x0 + 2 * bw, b.y0 + 2 * bw) != pixel_of(&env, dark))
       FAIL("pressed default button");
 
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: frame: divider border below the caption\n");
@@ -442,7 +442,7 @@ result_t wuss_icon_draw_test(const char *resources)
         count(&env, &caption, fg) == 0)
       FAIL("frame");
   }
-  wuss_icon_delete(env.window, icon);
+  wuss_icon_destroy(env.window, icon);
 
   printf("test: radio and option glyphs, no icon set\n");
 
@@ -469,7 +469,7 @@ result_t wuss_icon_draw_test(const char *resources)
     redraw(&env, icon);
     if (px(&env, cx, cy) != pixel_of(&env, fg))
       FAIL("selected radio has no centre");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
 
     /* option: a box, ticked when selected; right-justified puts the glyph
      * at the right edge */
@@ -494,7 +494,7 @@ result_t wuss_icon_draw_test(const char *resources)
     if (px(&env, b.x1 - 1, cy) != pixel_of(&env, dark) ||
         count(&env, &b, fg) != 0)
       FAIL("disabled option");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: bitmaps: missing image, bevel, latched\n");
@@ -515,7 +515,7 @@ result_t wuss_icon_draw_test(const char *resources)
     if (rc != result_OK) goto Failure;
     if (count(&env, &b, red) != (b.x1 - b.x0) * (b.y1 - b.y0))
       FAIL("missing bitmap placeholder");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
 
     /* an image in a ridge: raised at rest, sunk and filled when latched */
     rc = wuss_iconpool_load_resource(wuss, resources);
@@ -538,7 +538,7 @@ result_t wuss_icon_draw_test(const char *resources)
         px(&env, b.x0 + WUSS_BEVEL_WIDTH, b.y0 + WUSS_BEVEL_WIDTH) !=
           pixel_of(&env, white))
       FAIL("latched bitmap");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: disabled bitmap fades toward its ground\n");
@@ -572,7 +572,7 @@ result_t wuss_icon_draw_test(const char *resources)
     redraw(&env, icon);
     if (px(&env, b.x0, b.y0) != pixel_of(&env, colour_rgb(127, 127, 127)))
       FAIL("disabled bitmap not faded");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: radio from the icon set\n");
@@ -625,7 +625,7 @@ result_t wuss_icon_draw_test(const char *resources)
           FAIL("disabled glyph not faded");
       }
     }
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: menu entries: tick, arrow, swatches, hover, shortcuts\n");
@@ -676,7 +676,7 @@ result_t wuss_icon_draw_test(const char *resources)
     if (px(&env, b.x0 + wuss__menu_entry_gutter_left(fh), b.y0) !=
           pixel_of(&env, white))
       FAIL("disabled row highlit");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
 
     /* a colour swatch chip, then the hatched "None" chip */
     spec.flags            = wuss_ICON_FLAGS_SWATCH;
@@ -686,14 +686,14 @@ result_t wuss_icon_draw_test(const char *resources)
     swatch = wuss->palette[icon->spec.u.menu_entry.swatch];
     if (count(&env, &b, swatch) == 0)
       FAIL("swatch chip");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
 
     spec.u.menu_entry.swatch = wuss_NO_BACKGROUND;
     rc = draw(&env, &spec, &icon, &b);
     if (rc != result_OK) goto Failure;
     if (count(&env, &b, colour_rgb(0, 0, 0)) == 0)
       FAIL("hatched none chip");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
 
     /* a shortcut keycap: filled when enabled, outlined when disabled */
     spec.flags                  = 0;
@@ -715,7 +715,7 @@ result_t wuss_icon_draw_test(const char *resources)
       if (count(&env, &right, dark) >= filled)
         FAIL("disabled keycap still filled");
     }
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: sliders: horizontal, reversed, vertical\n");
@@ -741,7 +741,7 @@ result_t wuss_icon_draw_test(const char *resources)
     redraw(&env, icon);
     if (count(&env, &groove, value) != 0)
       FAIL("empty slider has a fill");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
 
     /* min > max runs the fill the other way: 25 of 100..0 is three quarters */
     wuss_icon_spec_slider(&spec, (box_t) { 0, 0, 100, 20 },
@@ -751,7 +751,7 @@ result_t wuss_icon_draw_test(const char *resources)
     if (px(&env, groove.x0 + (groove.x1 - groove.x0) * 2 / 3, groove.y0) !=
           pixel_of(&env, value))
       FAIL("reversed slider");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
 
     wuss_icon_spec_slider(&spec, (box_t) { 0, 0, 20, 100 },
                           wuss_SLIDER_VERTICAL, 0, 100, 50);
@@ -761,7 +761,7 @@ result_t wuss_icon_draw_test(const char *resources)
     if (px(&env, groove.x0, groove.y1 - 2) != pixel_of(&env, value) ||
         px(&env, groove.x0, groove.y0 + 1) != pixel_of(&env, track))
       FAIL("vertical slider");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: writable: outline, selection, caret, disabled\n");
@@ -804,7 +804,7 @@ result_t wuss_icon_draw_test(const char *resources)
     if (px(&env, b.x0, b.y0) != pixel_of(&env, dark) ||
         count(&env, &inner, fg) != 0)
       FAIL("disabled writable");
-    wuss_icon_delete(env.window, icon);
+    wuss_icon_destroy(env.window, icon);
   }
 
   printf("test: an icon scrolled wholly off its window draws nothing\n");
@@ -817,9 +817,9 @@ result_t wuss_icon_draw_test(const char *resources)
   wuss__icon_draw(wuss, env.window, icon, &env.content, POINT(1000, 1000));
   if (count(&env, &(box_t) { 0, 0, 240, 240 }, WIPE) != 240 * 240)
     FAIL("off-window icon touched the screen");
-  wuss_icon_delete(env.window, icon);
+  wuss_icon_destroy(env.window, icon);
 
-  wuss_window_close(env.window);
+  wuss_window_destroy(env.window);
   wuss_fixture_close(&fixture);
   bmfont_destroy(font);
 

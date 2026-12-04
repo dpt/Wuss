@@ -19,14 +19,12 @@ static void mark_region(box_t       *arr,
               max, what, box->x0, box->y0, box->x1, box->y1);
 }
 
-result_t wuss_invalidate(wuss_t *wuss, const box_t *box)
+void wuss_invalidate(wuss_t *wuss, const box_t *box)
 {
   assert(wuss != NULL);
   assert(box  != NULL);
 
   mark_region(wuss->dirty.box, &wuss->dirty.n, WUSS_MAX_DIRTY, "dirty", box);
-
-  return result_OK;
 }
 
 /* Mark a screen-space region as having changed pixels without needing a

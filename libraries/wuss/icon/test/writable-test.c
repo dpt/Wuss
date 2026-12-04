@@ -325,7 +325,7 @@ result_t wuss_writable_test(const char *resources)
     if (wuss_icon_set_caret(window, small, 0) != result_BAD_ARG)
       FAIL("disabled field took the caret");
 
-    wuss_icon_delete(window, small);
+    wuss_icon_destroy(window, small);
   }
 
   printf("test: paste replaces a selection, stops when full, fixes bad UTF-8\n");
@@ -380,7 +380,7 @@ result_t wuss_writable_test(const char *resources)
     if (wuss_icon_set_caret(other, stuck, 0) != result_BAD_ARG ||
         wuss->caret.icon != field)
       FAIL("unfocusable window took the caret");
-    wuss_window_close(other);
+    wuss_window_destroy(other);
 
     if (wuss_icon_set_caret(window, NULL, 0) != result_OK ||
         wuss->caret.icon != NULL || wuss->caret.window != NULL)
@@ -393,7 +393,7 @@ result_t wuss_writable_test(const char *resources)
       FAIL("key with no caret");
   }
 
-  wuss_window_close(window);
+  wuss_window_destroy(window);
   wuss_fixture_close(&fixture);
   bmfont_destroy(font);
 

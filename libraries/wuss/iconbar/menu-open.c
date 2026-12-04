@@ -5,15 +5,15 @@
 
 #if defined(WUSS_ICONBAR) && defined(WUSS_MENUS)
 
-result_t wuss_iconbar_menu_open(wuss_task_t        *task,
+result_t wuss_iconbar_open_menu(wuss_task_t        *task,
                                 const wuss_menu_t  *menu,
                                 wuss_menu_handle_t *out)
 {
-  return wuss_menu_open_above(task, menu, wuss_get_pointer(task->wuss).x,
+  return wuss_menu_open_above(task, menu, task->wuss->pointer.x,
                               WUSS_SAFE_INSET_BOTTOM(task->wuss), out);
 }
 
-result_t wuss_iconbar_window_open(wuss_task_t        *task,
+result_t wuss_iconbar_open_window(wuss_task_t        *task,
                                   wuss_window_t      *window,
                                   wuss_menu_handle_t *out)
 {
@@ -25,7 +25,7 @@ result_t wuss_iconbar_window_open(wuss_task_t        *task,
   wuss_window_get_content_bounds(window, &content);
 
   /* the content top-left that puts the footprint where a menu's would be */
-  at.x = wuss_get_pointer(task->wuss).x - (visible.x1 - visible.x0) / 2 +
+  at.x = task->wuss->pointer.x - (visible.x1 - visible.x0) / 2 +
          (content.x0 - visible.x0);
   at.y = task->wuss->scr->size.h - WUSS_SAFE_INSET_BOTTOM(task->wuss) -
          (visible.y1 - visible.y0) + (content.y0 - visible.y0);

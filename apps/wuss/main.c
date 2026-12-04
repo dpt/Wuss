@@ -1,11 +1,24 @@
 /* wuss/main.c -- Wuss - interactive minimal window manager demo */
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(_WIN32) && !defined(PATH_MAX)
+#define PATH_MAX _MAX_PATH /* MSVC's name for it */
+#endif
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
+
+#ifdef WUSS_MACOS_BUNDLE
+#include <SDL3/SDL_filesystem.h>
+#endif
+
+#ifdef WUSS_MACMENU
+#include "macos/macmenu.h"
 #endif
 
 #ifdef FORTIFY
@@ -556,6 +569,10 @@ static result_t run_wuss(const char    *resources,
   if (rc != result_OK)
     goto Failure;
 
+#ifdef WUSS_MACMENU
+  macmenu_install(filing_root);
+#endif
+
   /* bitmap_set_palette reads every entry a paletted format's bitmap_init
    * needs (up to 256 for p8); pad scr_palette with palette's 16 UI colours,
    * then the web-safe 216 (so a p8 screen has real range beyond the UI
@@ -637,7 +654,7 @@ static result_t run_wuss(const char    *resources,
     pointer_load(wuss);
 
     /* built now, while there is memory, so it can show when there is not */
-    rc = wuss_error_oom_prepare(wuss);
+    rc = wuss_error_reserve(wuss);
     if (rc != result_OK)
       goto Failure;  }
 
@@ -849,8 +866,34 @@ int main(int argc, char *argv[])
   const char *default_resources = ".";
 #endif
   result_t       rc;
+#ifdef WUSS_MACOS_BUNDLE
+  const char *base;
+  size_t      len;
+  static char bundle_resources[1024];
+#endif
   wuss_options_t opts;
+#ifndef __riscos
+  static char    full_resources[PATH_MAX];
+#endif
   theme_t        theme;
+
+#ifdef WUSS_MACOS_BUNDLE
+  /* In Wuss.app the root is Contents/Resources, not the current directory
+   * (Finder starts apps in "/"). SDL gives it with a trailing '/'. */
+  base = SDL_GetBasePath();
+  if (base != NULL)
+  {
+    len = strlen(base);
+    if (len > 1 && base[len - 1] == '/')
+      len--;
+    if (len < sizeof(bundle_resources))
+    {
+      memcpy(bundle_resources, base, len);
+      bundle_resources[len] = '\0';
+      default_resources = bundle_resources;
+    }
+  }
+#endif
 
   opts.resources    = default_resources;
   opts.theme        = "Default";
@@ -871,6 +914,17 @@ int main(int argc, char *argv[])
 
   if (!options_parse(argc, argv, &opts))
     return EXIT_FAILURE;
+
+#ifndef __riscos
+  /* a full root, so a document opened from under it (a face from the font
+   * menu) has a full path, which Save As saves back to on RETURN */
+#ifdef _WIN32
+  if (_fullpath(full_resources, opts.resources, sizeof(full_resources)))
+#else
+  if (realpath(opts.resources, full_resources))
+#endif
+    opts.resources = full_resources;
+#endif
 
 #ifdef WUSS_ICONBAR
   filing_set_root(opts.root);

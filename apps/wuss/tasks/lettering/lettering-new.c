@@ -230,8 +230,8 @@ static void letteringnew_dismiss(letteringnew_t *ln)
   ln->leaf_handle = NULL;
 }
 
-static result_t letteringnew_action_cancel(void         *opaque,
-                                           wuss_button_t button)
+static result_t letteringnew_action_cancel(wuss_button_t button,
+                                           void         *opaque)
 {
   letteringnew_t *ln;
 
@@ -244,8 +244,8 @@ static result_t letteringnew_action_cancel(void         *opaque,
   return result_OK;
 }
 
-static result_t letteringnew_action_create(void         *opaque,
-                                           wuss_button_t button)
+static result_t letteringnew_action_create(wuss_button_t button,
+                                           void         *opaque)
 {
   letteringnew_t       *ln;
   letteringnew_params_t params;
@@ -450,7 +450,7 @@ static result_t letteringnew_handle(wuss_window_t      *window,
   case wuss_EVENT_QUIT:
     wuss_dialogue_destroy(ln->dialogue); /* leaves ln->window */
     if (ln->window != NULL)
-      wuss_window_close(ln->window);
+      wuss_window_destroy(ln->window);
     if (ln->slot != NULL)
       *ln->slot = NULL;
     free(ln);
@@ -502,8 +502,7 @@ result_t letteringnew_create(letteringnew_t          **slot,
                             size, size, &ln->window);
   }
   if (rc == result_OK)
-    rc = wuss_dialogue_create_on_window(&ln->dialogue, wuss, ln->window,
-                                        NULL, ln);
+    rc = wuss_dialogue_create_on_window(ln->window, NULL, ln, &ln->dialogue);
   if (rc == result_OK)
     rc = letteringnew_build_icons(ln, boxes);
   if (rc != result_OK)
@@ -526,7 +525,7 @@ result_t letteringnew_open(letteringnew_t *ln)
 
   /* where an icon bar menu would open, as it is opened from the icon bar */
 #ifdef WUSS_ICONBAR
-  rc = wuss_iconbar_window_open(ln->task, win, &ln->menu_handle);
+  rc = wuss_iconbar_open_window(ln->task, win, &ln->menu_handle);
 #else
   /* unreachable: taskapp only offers this dialogue from an icon bar menu */
   rc = wuss_menu_open_window(ln->task, win, POINT(0, 0), &ln->menu_handle);

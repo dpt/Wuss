@@ -4,9 +4,10 @@
 
 #include "impl.h"
 
-size2d_t wuss_get_screen_size(const wuss_t *wuss)
+void wuss_get_screen_size(const wuss_t *wuss, size2d_t *size)
 {
   assert(wuss != NULL);
+  assert(size != NULL);
 
-  return wuss->scr->size;
+  *size = wuss->scr->size;
 }

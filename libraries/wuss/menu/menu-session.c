@@ -116,8 +116,10 @@ int wuss__menu_press(wuss_t              *wuss,
    * Presses inside the chain fall through to the menu window's own delegate.
    * A MENU press that lands on another window is not spent by the dismissal:
    * it falls through so that window's delegate can open its own menu at the
-   * new spot, matching the RISC OS "MENU moves the menu" feel. */
-  if (wuss->menu->chain == NULL || wuss__menu_contains(wuss, hit))
+   * new spot, matching the RISC OS "MENU moves the menu" feel. A press on
+   * an error report shown over the chain leaves it open too. */
+  if (wuss->menu->chain == NULL || wuss__menu_contains(wuss, hit) ||
+      (hit != NULL && wuss__window_keeps_menu(hit)))
     return 0;
 
   wuss__menu_abandon(wuss);

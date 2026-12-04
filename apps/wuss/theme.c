@@ -94,7 +94,10 @@ void theme_fill_config(const theme_t *theme, wuss_config_t *config)
 {
   memset(config, 0, sizeof(*config));
 
-  config->titlebar_height       = theme->titlebar;
+  /* a theme switch must drop the previous theme's explicit height */
+  config->titlebar_height       = (theme->titlebar > 0)
+                                ? theme->titlebar
+                                : wuss_TITLEBAR_HEIGHT_AUTO;
   config->backdrop.fill.pattern = screen_PATTERN_DOTS;
 
   if (strcmp(theme->palette, "RISC-OS") == 0)

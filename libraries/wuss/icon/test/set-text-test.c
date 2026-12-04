@@ -164,7 +164,7 @@ result_t wuss_set_text_test(const char *resources)
   if (rc != result_OK || strcmp(wuss_icon_get_text(field), "fits") != 0)
     FAIL("writable under OOM");
 
-  wuss_window_close(window);
+  wuss_window_destroy(window);
   wuss_fixture_close(&fixture);
 
   return result_TEST_PASSED;

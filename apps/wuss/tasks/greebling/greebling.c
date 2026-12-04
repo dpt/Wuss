@@ -345,15 +345,26 @@ static result_t greebling_select(greebling_task_t *task,
   return result_OK;
 }
 
+/* set every tick from the task's state, for the next open and in place on
+ * any level now open, as an ADJUST pick leaves the menu open */
+static void greebling_menu_update(greebling_task_t *task)
+{
+  wuss_menu_handle_t h;
+
+  h = task->base.menu_handle;
+  wuss_menu_tick_exclusive_live(h, &task->palette_menu, task->palette);
+  wuss_menu_tick_exclusive_live(h, &task->size_menu, task->size);
+  wuss_menu_tick_item_live(h, &task->base.menu, GREEBLING_MENU_RANDPAL,
+                           task->random_prefab_palettes);
+}
+
 /* Flip per-prefab random palettes and regenerate from the same seed so it is a
- * straight A/B of the pattern. The shared menu struct's tick is not touched
- * here: a fresh open re-syncs it from task state, and an ADJUST pick reticks
- * the open chain in place (see greebling_menu_select). Shared by the ADJUST
- * click and the menu row. */
+ * straight A/B of the pattern. */
 static result_t greebling_toggle_randpal(greebling_task_t *task,
                                          wuss_window_t    *window)
 {
   task->random_prefab_palettes = !task->random_prefab_palettes;
+  greebling_menu_update(task);
   greebling_generate(task);
   wuss_window_invalidate_extent(window);
 
@@ -367,6 +378,7 @@ static result_t greebling_toggle_randpal(greebling_task_t *task,
 static result_t greebling_set_palette(greebling_task_t *task, int index)
 {
   task->palette = (unsigned char) index;
+  greebling_menu_update(task);
   greebling_generate(task);
   wuss_window_invalidate_extent(task->base.window);
 
@@ -383,6 +395,7 @@ static result_t greebling_set_size(greebling_task_t *task, int index)
   task->size = index;
   task->cols = greebling_sizes[index].cols;
   task->rows = greebling_sizes[index].rows;
+  greebling_menu_update(task);
   greebling_generate(task);
 
   px = SIZE2D(task->cols * GREEBLING_TILE_PX, task->rows * GREEBLING_TILE_PX);
@@ -406,6 +419,7 @@ static result_t greebling_randomise(greebling_task_t *task)
 
   rng_seed(&s, task->seed);
   task->palette = (unsigned char) rng_range(&s, GREEBLING_NPALETTE);
+  greebling_menu_update(task);
 
   greebling_generate(task);
   wuss_window_invalidate_extent(task->base.window);
@@ -443,47 +457,21 @@ static result_t greebling_key(greebling_task_t *task,
 }
 
 /* Menu pick: the Random palettes row toggles per-prefab random palettes; a
- * Palette submenu row picks the base palette. An ADJUST pick keeps the chain
- * open without rebuilding it, so the tick set at open is now
- * stale on screen -- retick the still-open level in place. A SELECT pick has
- * already closed and freed the chain by the time this arrives, so the handle
- * is stale; drop it. */
+ * Palette submenu row picks the base palette. Each change ticks through
+ * greebling_menu_update, so an ADJUST pick's open menu stays right. */
 static result_t greebling_menu_select(greebling_task_t   *task,
                                       const wuss_event_t *event)
 {
-  result_t rc;
-
   if (event->data.menu_select.menu == &task->palette_menu)
-  {
-    rc = greebling_set_palette(task, event->data.menu_select.index);
-    wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->palette_menu,
-                                  task->palette);
-  }
-  else if (event->data.menu_select.menu == &task->size_menu)
-  {
-    rc = greebling_set_size(task, event->data.menu_select.index);
-    wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->size_menu,
-                                  task->size);
-  }
-  else if (wuss_menu_select_is(event, &task->base.menu, GREEBLING_MENU_RANDPAL))
-  {
-    rc = greebling_toggle_randpal(task, task->base.window);
-    wuss_menu_tick_item_live(task->base.menu_handle, &task->base.menu,
-                             GREEBLING_MENU_RANDPAL,
-                             task->random_prefab_palettes);
-  }
-  else if (wuss_menu_select_is(event, &task->base.menu, GREEBLING_MENU_RANDOMISE))
-  {
-    rc = greebling_randomise(task);
-    wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->palette_menu,
-                                  task->palette);
-  }
-  else
-  {
-    return result_OK;
-  }
+    return greebling_set_palette(task, event->data.menu_select.index);
+  if (event->data.menu_select.menu == &task->size_menu)
+    return greebling_set_size(task, event->data.menu_select.index);
+  if (wuss_menu_select_is(event, &task->base.menu, GREEBLING_MENU_RANDPAL))
+    return greebling_toggle_randpal(task, task->base.window);
+  if (wuss_menu_select_is(event, &task->base.menu, GREEBLING_MENU_RANDOMISE))
+    return greebling_randomise(task);
 
-  return rc;
+  return result_OK;
 }
 
 static result_t greebling_handle(wuss_window_t      *window,
@@ -504,15 +492,9 @@ static result_t greebling_handle(wuss_window_t      *window,
       return result_OK;
     if (event->data.mouse.button & wuss_BUTTON_MENU)
     {
-      unsigned int ticks;
-
-      wuss_menu_tick_exclusive(&task->palette_menu, task->palette);
-      wuss_menu_tick_exclusive(&task->size_menu, task->size);
-
-      ticks = task->random_prefab_palettes ? 1u << GREEBLING_MENU_RANDPAL : 0;
-      return wuss_menu_open_ticked(task->base.delegate, &task->base.menu, ticks,
-                                   wuss_get_pointer(task->base.wuss),
-                                   &task->base.menu_handle);
+      greebling_menu_update(task);
+      return wuss_menu_open_at_pointer(task->base.delegate, &task->base.menu,
+                                       &task->base.menu_handle);
     }
     if (event->data.mouse.button & wuss_BUTTON_SELECT)
       return greebling_select(task, window);

@@ -485,7 +485,7 @@ static result_t ball_menu_select(ball_task_t *bc, const wuss_event_t *event)
   int      i;
 
   old_bg = bc->bg;
-  if (!wuss_colourlist_selected(&bc->colours, event))
+  if (!wuss_colourlist_selected(&bc->colours, bc->base.wuss, event))
     return result_OK;
 
   for (i = 0; i < bc->nballs; i++)

@@ -113,35 +113,38 @@ static int raise_from(list_t *l, const wuss_task_t *root)
   return n + !(window->flags & wuss_WINDOW_HIDDEN);
 }
 
-int wuss_task_front(wuss_t *wuss, wuss_task_t *task)
+int wuss_task_front(wuss_task_t *task)
 {
   int n;
 
-  n = raise_from(wuss->z_order[wuss_STACK_MIDDLE].next, task_root(task));
-  (void) wuss_task_focus_front(wuss, task);
+  n = raise_from(task->wuss->z_order[wuss_STACK_MIDDLE].next,
+                 task_root(task));
+  (void) wuss_task_focus_front(task);
 
   return n > 0;
 }
 
-int wuss_task_focus_front(wuss_t *wuss, wuss_task_t *task)
+int wuss_task_focus_front(wuss_task_t *task)
 {
   wuss_window_t *window;
 
-  window = front_window(wuss, task_root(task), 0);
+  window = front_window(task->wuss, task_root(task), 0);
   if (window == NULL)
     return 0;
 
-  (void) wuss_set_focus(wuss, window);
+  (void) wuss_set_focus(task->wuss, window);
 
   return 1;
 }
 
-int wuss_task_cycle_windows(wuss_t *wuss, wuss_task_t *task, int step)
+int wuss_task_cycle_windows(wuss_task_t *task, int step)
 {
+  wuss_t            *wuss;
   const wuss_task_t *root;
   wuss_window_t     *window;
   wuss_window_t     *second;
 
+  wuss   = task->wuss;
   root   = task_root(task);
   second = front_window(wuss, root, 1);
   if (second == NULL)
@@ -163,7 +166,7 @@ int wuss_task_cycle_windows(wuss_t *wuss, wuss_task_t *task, int step)
   return 1;
 }
 
-int wuss_cycle_tasks(wuss_t *wuss, int step)
+int wuss_task_cycle_apps(wuss_t *wuss, int step)
 {
   const wuss_task_t *current;
   wuss_window_t     *window;
@@ -182,7 +185,7 @@ int wuss_cycle_tasks(wuss_t *wuss, int step)
     if (window == NULL)
       return 0; /* only one app */
 
-    return wuss_task_front(wuss, window->task);
+    return wuss_task_front(window->task);
   }
 
   /* previous: send the front app behind the rest, then raise the new front */
@@ -215,15 +218,15 @@ int wuss_cycle_tasks(wuss_t *wuss, int step)
 
   window = front_window(wuss, NULL, 0);
 
-  return wuss_task_front(wuss, window->task);
+  return wuss_task_front(window->task);
 }
 
-result_t wuss_task_hide_app(wuss_t *wuss, wuss_task_t *task)
+result_t wuss_task_hide_app(wuss_task_t *task)
 {
   result_t rc;
 
-  rc = wuss_task_set_hidden(wuss, task_root(task), 1);
-  focus_if_none(wuss);
+  rc = wuss_task_set_hidden(task_root(task), 1);
+  focus_if_none(task->wuss);
 
   return rc;
 }
@@ -253,7 +256,7 @@ static int app_has_window(wuss_t *wuss, const wuss_task_t *root)
   return 0;
 }
 
-result_t wuss_task_hide_others(wuss_t *wuss, wuss_task_t *task)
+result_t wuss_task_hide_others(wuss_task_t *task)
 {
   result_t           rc;
   result_t           first;
@@ -263,13 +266,14 @@ result_t wuss_task_hide_others(wuss_t *wuss, wuss_task_t *task)
 
   keep  = task_root(task);
   first = result_OK;
-  for (t = wuss->tasks.next; t != NULL; t = t->next)
+  for (t = task->wuss->tasks.next; t != NULL; t = t->next)
   {
     each = wuss__task_from_link(t);
-    if (task_root(each) == keep || !app_has_window(wuss, task_root(each)))
+    if (task_root(each) == keep ||
+        !app_has_window(task->wuss, task_root(each)))
       continue;
 
-    rc = wuss_task_set_hidden(wuss, each, 1);
+    rc = wuss_task_set_hidden(each, 1);
     if (first == result_OK)
       first = rc;
   }
@@ -286,7 +290,7 @@ result_t wuss_task_show_all(wuss_t *wuss)
   first = result_OK;
   for (t = wuss->tasks.next; t != NULL; t = t->next)
   {
-    rc = wuss_task_set_hidden(wuss, wuss__task_from_link(t), 0);
+    rc = wuss_task_set_hidden(wuss__task_from_link(t), 0);
     if (first == result_OK)
       first = rc;
   }

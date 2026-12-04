@@ -10,6 +10,9 @@
 #include "io/dirlist.h"
 #include "io/filetype.h"
 #include "io/path.h"
+#include "wuss/component/dialogue.h"
+#include "wuss/component/info.h"
+#include "wuss/component/saveas.h"
 #include "wuss/gadget/gridview.h"
 #include "wuss/iconbar.h"
 #include "wuss/menu.h"
@@ -21,8 +24,7 @@
 #define FILING_MAX_WINDOWS 16
 
 /* Filer menu rows, which act on the window the menu was opened over, laid
- * out as the RISC OS Filer's. Rows marked stub are not yet implemented and
- * stay shaded. Download only exists in the browser build, where
+ * out as the RISC OS Filer's. Download only exists in the browser build, where
  * saved files otherwise stay trapped in Emscripten's in-memory filesystem. */
 enum
 {
@@ -31,7 +33,7 @@ enum
   FILING_MENU_SELECT_ALL,
   FILING_MENU_CLEAR_SELECTION,
   FILING_MENU_OPTIONS,
-  FILING_MENU_NEW_DIRECTORY, /* stub */
+  FILING_MENU_NEW_DIRECTORY,
   FILING_MENU_OPEN_PARENT,
 #ifdef __EMSCRIPTEN__
   FILING_MENU_DOWNLOAD,
@@ -46,31 +48,46 @@ enum
   FILING_DISPLAY_LARGE,
   FILING_DISPLAY_SMALL,
   FILING_DISPLAY_FULL,
-  FILING_DISPLAY_SORT_NAME, /* stub: listings are always sorted by name */
-  FILING_DISPLAY_SORT_TYPE, /* stub */
-  FILING_DISPLAY_SORT_SIZE, /* stub */
-  FILING_DISPLAY_SORT_DATE, /* stub */
+  FILING_DISPLAY_SORT_NAME, /* sort orders, in dirlist_sort_t order */
+  FILING_DISPLAY_SORT_TYPE,
+  FILING_DISPLAY_SORT_SIZE,
+  FILING_DISPLAY_SORT_DATE,
   FILING_DISPLAY__LIMIT
 };
 
 /* rows of the submenu on FILING_MENU_SELECTION, which act on the selection */
 enum
 {
-  FILING_SEL_MENU_COPY,     /* stub */
-  FILING_SEL_MENU_RENAME,   /* stub */
+  FILING_SEL_MENU_COPY,
+  FILING_SEL_MENU_RENAME,
   FILING_SEL_MENU_DELETE,
-  FILING_SEL_MENU_ACCESS,   /* stub */
-  FILING_SEL_MENU_COUNT,    /* stub */
-  FILING_SEL_MENU_HELP,     /* stub */
-  FILING_SEL_MENU_INFO,     /* stub */
-  FILING_SEL_MENU_FIND,     /* stub */
-  FILING_SEL_MENU_SET_TYPE, /* stub */
-  FILING_SEL_MENU_STAMP,    /* stub */
+  FILING_SEL_MENU_ACCESS,
+  FILING_SEL_MENU_COUNT,
+  FILING_SEL_MENU_HELP,
+  FILING_SEL_MENU_INFO,
+  FILING_SEL_MENU_FIND,
+  FILING_SEL_MENU_SET_TYPE,
+  FILING_SEL_MENU_STAMP,
   FILING_SEL_MENU__LIMIT
 };
 
+/* rows of the submenu on FILING_SEL_MENU_ACCESS: each toggles one access bit
+ * on every selected item, ticked as the first selected item has it */
+enum
+{
+  FILING_ACCESS_LOCKED, /* RISC OS only */
+  FILING_ACCESS_OWNER_READ,
+  FILING_ACCESS_OWNER_WRITE,
+  FILING_ACCESS_PUBLIC_READ,
+  FILING_ACCESS_PUBLIC_WRITE,
+  FILING_ACCESS__LIMIT
+};
+
 /* rows of the submenu on FILING_MENU_OPTIONS: task-wide toggles, each kept as
- * its row's tick. Stub: all shaded, showing the RISC OS defaults. */
+ * its row's tick. Confirm all asks before Delete and Stamp, Confirm deletes
+ * before Delete. Verbose reports what an action on more than one item did.
+ * Force lets Copy replace, and Newer then replaces only older files. Faster
+ * has no meaning here and stays shaded. */
 enum
 {
   FILING_OPTIONS_CONFIRM_ALL,
@@ -103,6 +120,12 @@ enum
  *
  * \param[in] root Directory path; copied. NULL restores the default. */
 void filing_set_root(const char *root);
+
+/* The directory that Filer's "Open root" opens: the filing_set_root path, or
+ * the default.
+ *
+ * \return Directory path. Valid until the next filing_set_root. */
+const char *filing_root(void);
 
 /* Start the app that opens files of type, for a DataOpen nobody claimed.
  * Returns result_OK once the app is installed, or result_NOT_FOUND if no app
@@ -147,6 +170,7 @@ typedef struct filing_window
   wuss_window_t   *window;
   wuss_gridview_t *gridview;
   dirlist_t       *listing;
+  dirlist_sort_t   sort;
   char             path[DPTLIB_MAXPATH];
   /* filing_item's info strings for wuss_GRIDVIEW_FULL, each valid until its
    * next call */
@@ -194,6 +218,29 @@ struct filing_task
   wuss_menu_item_t       ib_menu_items[FILING_IB_MENU__LIMIT];
   wuss_menu_t            ib_menu;
   int                    hidden; /* windows hidden by Hide */
+
+  wuss_menu_item_t       access_menu_items[FILING_ACCESS__LIMIT];
+  wuss_menu_t            access_menu;
+  unsigned int           options; /* 1 << FILING_OPTIONS_x for each ticked */
+  wuss_window_t         *confirm_window; /* window a Delete or Stamp awaits
+                                          * confirmation for, or NULL */
+  int                    confirm_op;     /* FILING_SEL_MENU_DELETE or
+                                          * _STAMP */
+
+  /* the name box, made as the menu first opens on a task of its own (a
+   * dialogue cannot live on a task with other windows to hide), shown as the
+   * submenu of the rows that ask for a name: New directory, Rename, Find and
+   * Set type. The Info box lives on the same task. Copy has a Save As box
+   * instead, made at the same time, whose icon drags to another window. */
+  wuss_task_t           *prompt_task;
+  wuss_dialogue_t       *prompt;
+  wuss_icon_t           *prompt_icons[3]; /* field, Cancel, OK */
+  wuss_info_t           *info;            /* Info's submenu */
+  wuss_saveas_t         *copy;            /* Copy's submenu */
+  char                   copy_src[DPTLIB_MAXPATH]; /* item Copy copies */
+  int                    prompt_row;      /* the row that showed it */
+  wuss_window_t         *prompt_window;   /* the Filer window it acts on */
+  char                   prompt_leaf[256]; /* selected leaf it acts on */
 };
 
 wuss_window_fn_t filing_handle;

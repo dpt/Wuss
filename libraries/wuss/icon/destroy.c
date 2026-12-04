@@ -1,4 +1,4 @@
-/* wuss/icon/delete.c -- destroy a work-area icon */
+/* wuss/icon/destroy.c -- destroy a work-area icon */
 
 #include <stdlib.h>
 #include <string.h>
@@ -11,37 +11,37 @@
 #include "../core/alloc.h"
 #include "../core/dispatch.h"
 
-void wuss_icon_delete(wuss_window_t *window, wuss_icon_t *icon)
+void wuss_icon_destroy(wuss_window_t *window, wuss_icon_t *doomed)
 {
   int i;
 
-  if (icon == NULL)
+  if (doomed == NULL)
     return;
 
-  if (window->wuss->pressed.icon == icon)
+  if (window->wuss->pressed.icon == doomed)
   {
     window->wuss->pressed.icon   = NULL;
     window->wuss->pressed.window = NULL;
   }
-  if (window->wuss->hover.icon == icon)
+  if (window->wuss->hover.icon == doomed)
   {
     window->wuss->hover.icon   = NULL;
     window->wuss->hover.window = NULL;
   }
 
-  if (window->wuss->caret.icon == icon)
+  if (window->wuss->caret.icon == doomed)
   {
     window->wuss->caret.icon   = NULL;
     window->wuss->caret.window = NULL;
   }
 
-  wuss__message_purge_icon(window->wuss, icon);
+  wuss__message_purge_icon(window->wuss, doomed);
 
-  wuss__icon_invalidate(window, icon);
+  wuss__icon_invalidate(window, doomed);
 
   for (i = 0; i < window->nicons; i++)
   {
-    if (window->icons[i] == icon)
+    if (window->icons[i] == doomed)
     {
       /* Shift the rest down rather than swapping the last one in: array
        * order is draw and hit-test order, so it must be kept. */
@@ -52,6 +52,6 @@ void wuss_icon_delete(wuss_window_t *window, wuss_icon_t *icon)
     }
   }
 
-  wuss__free(window->wuss, (char *) icon->spec.text);
-  wuss__free(window->wuss, icon);
+  wuss__free(window->wuss, (char *) doomed->spec.text);
+  wuss__free(window->wuss, doomed);
 }

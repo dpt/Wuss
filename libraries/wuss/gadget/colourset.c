@@ -84,14 +84,14 @@ static int colourset_resolve(const wuss_t *wuss, wuss_colour_t colour)
   return (colour < wuss->npalette) ? colour : -1;
 }
 
-result_t wuss_colourset_create(wuss_colourset_t           **out,
-                               wuss_window_t               *window,
+result_t wuss_colourset_create(wuss_window_t               *window,
                                box_t                        bbox,
                                const char                  *title,
                                int                          title_width,
                                wuss_colour_t                colour,
                                wuss_colourset_changed_fn_t *changed,
-                               void                        *opaque)
+                               void                        *opaque,
+                               wuss_colourset_t           **out)
 {
   result_t          rc;
   wuss_t           *wuss;
@@ -189,7 +189,8 @@ void wuss_colourset_destroy(wuss_colourset_t *doomed)
   doomed->alloc.free(doomed);
 }
 
-result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset, box_t bbox)
+result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset,
+                                 const box_t      *bbox)
 {
   result_t         rc;
   wuss_icon_spec_t specs[3];
@@ -199,7 +200,7 @@ result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset, box_t bbox)
   bitmap_t         bm;
 
   /* size the field's image first, so a failure leaves everything put */
-  wuss__popup_layout(colourset->window->task->wuss, bbox, colourset->title,
+  wuss__popup_layout(colourset->window->task->wuss, *bbox, colourset->title,
                      colourset->title_icon ? colourset->title_width : -1,
                      "grightc", "grightc-p", specs, &field);
   size.w = MAX(field.x1 - field.x0 - 2 * WUSS_BEVEL_WIDTH, 1);
@@ -225,7 +226,7 @@ result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset, box_t bbox)
     bitmap_clear(&colourset->bm, colourset->rgb);
   }
 
-  wuss__popup_relayout(colourset->window, bbox, colourset->title,
+  wuss__popup_relayout(colourset->window, *bbox, colourset->title,
                        colourset->title_width, "grightc", "grightc-p",
                        colourset->button, colourset->title_icon, &field);
   wuss_icon_set_bbox(colourset->window, colourset->field, &field);
@@ -244,16 +245,12 @@ static result_t colourset_open(wuss_colourset_t *cs)
   const wuss_menu_t *menu;
 
   wuss = cs->window->task->wuss;
-  menu = wuss_colourmenu_menu(wuss);
+  menu = wuss_colourmenu_prepare(wuss, cs->title, 0,
+                                 wuss->palette[cs->colour].primary ==
+                                 cs->rgb.primary ? cs->colour
+                                                 : wuss_NO_BACKGROUND);
   if (menu == NULL)
     return result_OOM;
-
-  wuss_colourmenu_set_none(0);
-  (void) wuss_colourmenu_set_title(cs->title); /* ponytail: OOM keeps the
-                                                * old title */
-  wuss_colourmenu_set_ticked(wuss->palette[cs->colour].primary ==
-                             cs->rgb.primary ? cs->colour
-                                             : wuss_NO_BACKGROUND);
 
   return wuss__popup_open(cs->window, cs->button, menu, &cs->handle);
 }
@@ -264,7 +261,6 @@ int wuss_colourset_handle_event(wuss_colourset_t   *cs,
 {
   result_t      rc;
   wuss_colour_t colour;
-  int           ok;
 
   switch (event->kind)
   {
@@ -285,8 +281,8 @@ int wuss_colourset_handle_event(wuss_colourset_t   *cs,
 
     cs->picking = 0;
 
-    colour = wuss_colourmenu_selected(event, &ok); /* moves the tick too */
-    if (!ok)
+    /* moves the tick too */
+    if (!wuss_colourmenu_selected(cs->window->task->wuss, event, &colour))
       return 0;
 
     /* a pick of the nearest entry to an unmatched RGB is still a change */

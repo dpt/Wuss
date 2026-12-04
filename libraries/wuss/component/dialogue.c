@@ -62,12 +62,12 @@ static wuss_dialogue_t *dialogue_alloc(alloc_t                     alloc,
   return dialogue;
 }
 
-result_t wuss_dialogue_create(wuss_dialogue_t           **out,
-                              wuss_task_t                *task,
+result_t wuss_dialogue_create(wuss_task_t                *task,
                               size2d_t                    size,
                               const char                 *title,
                               wuss_dialogue_fillout_fn_t *fillout,
-                              void                       *opaque)
+                              void                       *opaque,
+                              wuss_dialogue_t           **out)
 {
   result_t         rc;
   wuss_dialogue_t *dialogue;
@@ -101,18 +101,17 @@ result_t wuss_dialogue_create(wuss_dialogue_t           **out,
   return result_OK;
 }
 
-result_t wuss_dialogue_create_on_window(wuss_dialogue_t           **out,
-                                        wuss_t                     *wuss,
-                                        wuss_window_t              *window,
+result_t wuss_dialogue_create_on_window(wuss_window_t              *window,
                                         wuss_dialogue_fillout_fn_t *fillout,
-                                        void                       *opaque)
+                                        void                       *opaque,
+                                        wuss_dialogue_t           **out)
 {
   wuss_dialogue_t *dialogue;
 
-  if (out == NULL || wuss == NULL || window == NULL)
+  if (out == NULL || window == NULL)
     return result_NULL_ARG;
 
-  dialogue = dialogue_alloc(wuss->alloc, fillout, opaque);
+  dialogue = dialogue_alloc(window->wuss->alloc, fillout, opaque);
   if (dialogue == NULL)
     return result_OOM;
   dialogue->owns_window = 0;
@@ -131,7 +130,7 @@ void wuss_dialogue_destroy(wuss_dialogue_t *doomed)
 
   alloc = doomed->alloc;
   if (doomed->owns_window)
-    wuss_window_close(doomed->window); /* frees the window and its icons */
+    wuss_window_destroy(doomed->window); /* frees the window and its icons */
   alloc.free(doomed);
 }
 
@@ -183,8 +182,8 @@ int wuss_dialogue_handle_icon(wuss_dialogue_t    *dialogue,
   {
     if (dialogue->actions[i].icon == event->data.icon.icon)
     {
-      *out_result = dialogue->actions[i].fn(dialogue->opaque,
-                                            event->data.icon.button);
+      *out_result = dialogue->actions[i].fn(event->data.icon.button,
+                                            dialogue->opaque);
       return 1;
     }
   }
@@ -212,8 +211,8 @@ int wuss_dialogue_handle_key(wuss_dialogue_t    *dialogue,
         ? (dialogue->actions[i].icon->spec.flags & wuss_ICON_FLAGS_DEFAULT) != 0
         : dialogue->actions[i].icon == dialogue->cancel)
     {
-      *out_result = dialogue->actions[i].fn(dialogue->opaque,
-                                            wuss_BUTTON_SELECT);
+      *out_result = dialogue->actions[i].fn(wuss_BUTTON_SELECT,
+                                            dialogue->opaque);
       return 1;
     }
   }
@@ -230,7 +229,7 @@ result_t wuss_dialogue_handle_pre_close(wuss_dialogue_t *dialogue)
       break;
 
   if (i < dialogue->nactions)
-    (void) dialogue->actions[i].fn(dialogue->opaque, wuss_BUTTON_SELECT);
+    (void) dialogue->actions[i].fn(wuss_BUTTON_SELECT, dialogue->opaque);
   else
     (void) wuss_dialogue_hide(dialogue);
 

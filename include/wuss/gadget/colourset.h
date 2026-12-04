@@ -68,8 +68,6 @@ typedef result_t (wuss_colourset_changed_fn_t)(wuss_colourset_t *colourset,
 /**
  * Create a colour set on \p window.
  *
- * \param[out] out     Filled with the new handle on success, untouched on
- *                     failure.
  * \param[in]  window  Window to put the gadget's icons on.
  * \param[in]  bbox    Bounding box, virtual document space, for the title,
  *                     field and button together. The title takes the left
@@ -86,19 +84,21 @@ typedef result_t (wuss_colourset_changed_fn_t)(wuss_colourset_t *colourset,
  * \param[in]  changed Called when the user picks a different colour, or NULL
  *                     for none.
  * \param[in]  opaque  Passed back to \p changed.
+ * \param[out] out     Filled with the new handle on success, untouched on
+ *                     failure.
  * \return \ref result_OK on success, \ref result_NULL_ARG if \p out or \p
  *         window is NULL, \ref result_WUSS_BAD_COLOUR if \p colour is out of
  *         range for the palette, \ref result_OOM, or a wuss_icon_create
  *         code.
  */
-result_t wuss_colourset_create(wuss_colourset_t           **out,
-                               wuss_window_t               *window,
+result_t wuss_colourset_create(wuss_window_t               *window,
                                box_t                        bbox,
                                const char                  *title,
                                int                          title_width,
                                wuss_colour_t                colour,
                                wuss_colourset_changed_fn_t *changed,
-                               void                        *opaque);
+                               void                        *opaque,
+                               wuss_colourset_t           **out);
 
 /**
  * The width a colour set's button takes at the right of its bounding box, so
@@ -130,7 +130,8 @@ void wuss_colourset_destroy(wuss_colourset_t *doomed);
  * \return \ref result_OK on success, or \ref result_OOM if the field's image
  *         could not be resized (the gadget is then left where it was).
  */
-result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset, box_t bbox);
+result_t wuss_colourset_set_bbox(wuss_colourset_t *colourset,
+                                 const box_t      *bbox);
 
 /**
  * Offer an event from the task's own handler: a wuss_EVENT_ICON on the

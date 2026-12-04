@@ -588,6 +588,18 @@ static result_t sofa_redraw(const wuss_event_t *event, void *task_data)
   return result_OK;
 }
 
+/* set every tick from the task's state, for the next open and in place on
+ * any level now open, as an ADJUST pick leaves the menu open */
+static void sofa_menu_update(sofa_task_t *sc)
+{
+  wuss_menu_handle_t h;
+
+  h = sc->base.menu_handle;
+  wuss_menu_tick_exclusive_live(h, &sc->model_menu, sc->shape);
+  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_PAUSE, !sc->spinning);
+  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_CYCLE, sc->cycling);
+}
+
 static result_t sofa_mouse(wuss_window_t *window,
                            wuss_button_t  button,
                            void          *task_data)
@@ -598,9 +610,7 @@ static result_t sofa_mouse(wuss_window_t *window,
 
   if (button & wuss_BUTTON_MENU)
   {
-    wuss_menu_tick_exclusive(&sc->model_menu, sc->shape);
-    wuss_menu_tick_item(&sc->base.menu, SOFA_MENU_PAUSE, !sc->spinning);
-    wuss_menu_tick_item(&sc->base.menu, SOFA_MENU_CYCLE, sc->cycling);
+    sofa_menu_update(sc);
 
     return wuss_menu_open_at_pointer(sc->base.delegate, &sc->base.menu,
                                      &sc->base.menu_handle);
@@ -643,6 +653,7 @@ static result_t sofa_key(sofa_task_t *sc, int code)
 
   sc->shape = (sc->shape + dir) % sofa_SHAPE__LIMIT;
   sc->turns = 0;
+  sofa_menu_update(sc);
   wuss_window_invalidate_visible(sc->base.window);
 
   return result_OK;
@@ -688,6 +699,7 @@ static result_t sofa_idle(void *task_data)
     {
       task->turns = 0;
       task->shape = (task->shape + 1) % sofa_SHAPE__LIMIT;
+      sofa_menu_update(task);
     }
   }
 
@@ -701,8 +713,7 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
   if (wuss_menu_select_is(event, &sc->base.menu, SOFA_MENU_PAUSE))
   {
     sc->spinning = !sc->spinning;
-    wuss_menu_tick_item_live(sc->base.menu_handle, &sc->base.menu, SOFA_MENU_PAUSE,
-                             !sc->spinning);
+    sofa_menu_update(sc);
     return result_OK;
   }
 
@@ -710,8 +721,7 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
   {
     sc->cycling = !sc->cycling;
     sc->turns   = 0; /* a re-enabled cycle gives the model its full turns */
-    wuss_menu_tick_item_live(sc->base.menu_handle, &sc->base.menu, SOFA_MENU_CYCLE,
-                             sc->cycling);
+    sofa_menu_update(sc);
     return result_OK;
   }
 
@@ -724,11 +734,7 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
     else
       sofa_defaults(sc);
 
-    wuss_menu_tick_exclusive_live(sc->base.menu_handle, &sc->model_menu, sc->shape);
-    wuss_menu_tick_item_live(sc->base.menu_handle, &sc->base.menu, SOFA_MENU_PAUSE,
-                             !sc->spinning);
-    wuss_menu_tick_item_live(sc->base.menu_handle, &sc->base.menu, SOFA_MENU_CYCLE,
-                             sc->cycling);
+    sofa_menu_update(sc);
     wuss_window_invalidate_visible(sc->base.window);
     return result_OK;
   }
@@ -739,12 +745,12 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
      * the idle auto-advance moves on */
     sc->shape = (sofa_shape_t) event->data.menu_select.index;
     sc->turns = 0;
-    wuss_menu_tick_exclusive_live(sc->base.menu_handle, &sc->model_menu, sc->shape);
+    sofa_menu_update(sc);
     wuss_window_invalidate_visible(sc->base.window);
     return result_OK;
   }
 
-  if (wuss_colourlist_selected(&sc->colours, event))
+  if (wuss_colourlist_selected(&sc->colours, sc->base.wuss, event))
     wuss_window_invalidate_visible(sc->base.window);
 
   return result_OK;

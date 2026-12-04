@@ -96,7 +96,7 @@ static void cr_layout(const wuss_t *wuss, cr_boxes_t *b)
 
   cancel_w = wuss__button_width(wuss, "Cancel",
                                 wuss_STD_SECONDARY_BUTTON_BORDER);
-  ok_w     = wuss__button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
+  ok_w     = wuss__button_width(wuss, "Set", wuss_STD_PRIMARY_BUTTON_BORDER);
   ok_w     = MAX(ok_w, cancel_w);
 
   /* the title, then a field fitting the widest name, then the arrow */
@@ -145,12 +145,14 @@ static void cr_invalidate(wuss_colourramp_t *ramp)
 }
 
 /* the stops have changed: rebuild the ramp, repaint and report. The
- * callback comes last: it may destroy the ramp */
-static void cr_changed(wuss_colourramp_t *ramp)
+ * callback comes last: it may destroy the ramp. Returns the callback's
+ * result. */
+static result_t cr_changed(wuss_colourramp_t *ramp)
 {
   colourspace_ramp(ramp->stops, ramp->nstops, ramp->ramp, CR_N, ramp->blend);
   cr_invalidate(ramp);
-  ramp->fn(ramp->stops, ramp->nstops, ramp->blend, ramp->opaque);
+
+  return ramp->fn(ramp->stops, ramp->nstops, ramp->blend, ramp->opaque);
 }
 
 /* wuss_stringset_changed_fn_t for the blend */
@@ -164,9 +166,8 @@ static result_t cr_blend_changed(wuss_stringset_t *stringset,
 
   ramp        = opaque;
   ramp->blend = (colourspace_blend_t) index;
-  cr_changed(ramp);
 
-  return result_OK;
+  return cr_changed(ramp);
 }
 
 static void cr_set(wuss_colourramp_t   *ramp,
@@ -203,13 +204,13 @@ static void cr_swap(wuss_colourramp_t *ramp, int i, int j)
 }
 
 /* move the selected stop, changing places with any it passes */
-static void cr_move(wuss_colourramp_t *ramp, unsigned int pos)
+static result_t cr_move(wuss_colourramp_t *ramp, unsigned int pos)
 {
   int s;
 
   s = ramp->selected;
   if (ramp->stops[s].pos == pos)
-    return;
+    return result_OK;
 
   ramp->stops[s].pos = pos;
   for (; s > 0 && ramp->stops[s - 1].pos > pos; s--)
@@ -218,16 +219,16 @@ static void cr_move(wuss_colourramp_t *ramp, unsigned int pos)
     cr_swap(ramp, s, s + 1);
   ramp->selected = s;
 
-  cr_changed(ramp);
+  return cr_changed(ramp);
 }
 
 /* add a stop at pos, in the ramp's colour there, and select it */
-static void cr_add(wuss_colourramp_t *ramp, unsigned int pos)
+static result_t cr_add(wuss_colourramp_t *ramp, unsigned int pos)
 {
   int i;
 
   if (ramp->nstops == WUSS_COLOURRAMP_MAX_STOPS)
-    return;
+    return result_OK;
 
   for (i = 0; i < ramp->nstops && ramp->stops[i].pos <= pos; i++)
     ;
@@ -241,13 +242,13 @@ static void cr_add(wuss_colourramp_t *ramp, unsigned int pos)
   ramp->selected = i;
   ramp->dragging = 1;
 
-  cr_changed(ramp);
+  return cr_changed(ramp);
 }
 
-static void cr_delete(wuss_colourramp_t *ramp, int i)
+static result_t cr_delete(wuss_colourramp_t *ramp, int i)
 {
   if (ramp->nstops <= 2)
-    return;
+    return result_OK;
 
   memmove(&ramp->stops[i], &ramp->stops[i + 1],
           (size_t) (ramp->nstops - i - 1) * sizeof(ramp->stops[0]));
@@ -266,20 +267,21 @@ static void cr_delete(wuss_colourramp_t *ramp, int i)
   else if (ramp->selected > i)
     ramp->selected--;
 
-  cr_changed(ramp);
+  return cr_changed(ramp);
 }
 
-static void cr_picked(colour_t colour, void *opaque)
+static result_t cr_picked(colour_t colour, void *opaque)
 {
   wuss_colourramp_t *ramp;
 
   ramp = opaque;
 
   if (ramp->editing < 0)
-    return;
+    return result_OK;
 
   ramp->stops[ramp->editing].colour = colour;
-  cr_changed(ramp);
+
+  return cr_changed(ramp);
 }
 
 /* open the colour picker on stop i */
@@ -289,8 +291,8 @@ static result_t cr_edit(wuss_colourramp_t *ramp, int i)
 
   if (ramp->picker == NULL)
   {
-    rc = wuss_colourpicker_create(&ramp->picker, ramp->wuss, "Stop colour",
-                                  cr_picked, ramp);
+    rc = wuss_colourpicker_create(ramp->wuss, "Stop colour", cr_picked, ramp,
+                                  &ramp->picker);
     if (rc != result_OK)
       return rc;
   }
@@ -346,7 +348,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
   {
   case wuss_MOUSE_MOVE:
     if (ramp->dragging && ramp->selected >= 0)
-      cr_move(ramp, cr_pos(ramp, p));
+      return cr_move(ramp, cr_pos(ramp, p));
     return result_OK;
 
   case wuss_MOUSE_UP:
@@ -362,7 +364,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
   if (button & wuss_BUTTON_ADJUST)
   {
     if (hit >= 0)
-      cr_delete(ramp, hit);
+      return cr_delete(ramp, hit);
     return result_OK;
   }
 
@@ -381,7 +383,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
 
   if (box_contains_point(&ramp->strip, p.x, p.y) ||
       box_contains_point(&ramp->track, p.x, p.y))
-    cr_add(ramp, cr_pos(ramp, p));
+    return cr_add(ramp, cr_pos(ramp, p));
 
   return result_OK;
 }
@@ -432,7 +434,7 @@ static void cr_redraw(const wuss_colourramp_t *ramp,
 
 /* ----------------------------------------------------------------------- */
 
-static result_t cr_action_ok(void *opaque, wuss_button_t button)
+static result_t cr_action_ok(wuss_button_t button, void *opaque)
 {
   wuss_colourramp_t *ramp;
 
@@ -451,7 +453,7 @@ static result_t cr_action_ok(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t cr_action_cancel(void *opaque, wuss_button_t button)
+static result_t cr_action_cancel(wuss_button_t button, void *opaque)
 {
   wuss_colourramp_t *ramp;
 
@@ -463,9 +465,7 @@ static result_t cr_action_cancel(void *opaque, wuss_button_t button)
   if (!(button & wuss_BUTTON_ADJUST))
     (void) wuss_dialogue_hide(ramp->dialogue);
 
-  cr_changed(ramp);
-
-  return result_OK;
+  return cr_changed(ramp);
 }
 
 /* re-lay out for a new system font: move the buttons and refit the window */
@@ -488,7 +488,7 @@ static result_t cr_relayout(wuss_colourramp_t *ramp)
   if (rc != result_OK)
     return rc;
 
-  wuss_stringset_set_bbox(ramp->blend_set, b.blend);
+  wuss_stringset_set_bbox(ramp->blend_set, &b.blend);
   wuss_icon_set_bbox(ramp->window, ramp->cancel, &b.cancel);
   wuss_icon_set_bbox(ramp->window, ramp->ok, &b.ok);
   ramp->strip = b.strip;
@@ -576,13 +576,13 @@ static result_t cr_build(wuss_colourramp_t *ramp, const char *title)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create_on_window(&ramp->dialogue, ramp->wuss,
-                                      ramp->window, NULL, ramp);
+  rc = wuss_dialogue_create_on_window(ramp->window, NULL, ramp,
+                                      &ramp->dialogue);
   if (rc != result_OK)
     return rc;
 
   wuss_icon_spec_action(&specs[0], b.cancel, "Cancel", 0);
-  wuss_icon_spec_action(&specs[1], b.ok, "OK", 1);
+  wuss_icon_spec_action(&specs[1], b.ok, "Set", 1);
 
   rc = wuss_icon_create_array(ramp->window, specs, 2, made);
   if (rc != result_OK)
@@ -602,19 +602,18 @@ static result_t cr_build(wuss_colourramp_t *ramp, const char *title)
   if (rc != result_OK)
     return rc;
 
-  return wuss_stringset_create(&ramp->blend_set, ramp->window, b.blend,
-                               "Blend", 0, cr_blend_names,
-                               colourspace_BLEND__COUNT, cr_blend_changed,
-                               ramp);
+  return wuss_stringset_create(ramp->window, b.blend, "Blend", 0,
+                               cr_blend_names, colourspace_BLEND__COUNT,
+                               cr_blend_changed, ramp, &ramp->blend_set);
 }
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_colourramp_create(wuss_colourramp_t           **out,
-                                wuss_t                       *wuss,
+result_t wuss_colourramp_create(wuss_t                       *wuss,
                                 const char                   *title,
                                 wuss_colourramp_changed_fn_t *fn,
-                                void                         *opaque)
+                                void                         *opaque,
+                                wuss_colourramp_t           **out)
 {
   static const colour_stop_t grey[2] =
   {
@@ -673,7 +672,7 @@ void wuss_colourramp_destroy(wuss_colourramp_t *doomed)
   wuss_colourpicker_destroy(doomed->picker);
   wuss_stringset_destroy(doomed->blend_set);
   wuss_dialogue_destroy(doomed->dialogue);
-  wuss_window_close(doomed->window); /* and its icons */
+  wuss_window_destroy(doomed->window); /* and its icons */
   wuss_task_destroy(doomed->task);
   alloc.free(doomed);
 }
@@ -717,8 +716,8 @@ result_t wuss_colourramp_open(wuss_colourramp_t   *ramp,
     wuss_window_get_visible_bounds(win, &outer);
     wuss_window_get_content_bounds(win, &content);
     size = box_size(&outer);
-    scr  = wuss_get_screen_size(ramp->wuss);
-    at   = wuss_get_pointer(ramp->wuss);
+    wuss_get_screen_size(ramp->wuss, &scr);
+    wuss_get_pointer(ramp->wuss, &at);
     at.x = CLAMP(at.x - size.w / 2, 0, MAX(scr.w - size.w, 0));
     at.y = CLAMP(at.y - size.h / 2, 0, MAX(scr.h - size.h, 0));
     wuss_window_move(win, POINT(at.x + content.x0 - outer.x0,

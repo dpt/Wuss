@@ -42,7 +42,7 @@ typedef struct dcs_test_state
 }
 dcs_test_state_t;
 
-static void dcs_test_choice(wuss_dcs_choice_t choice, void *opaque)
+static result_t dcs_test_choice(wuss_dcs_choice_t choice, void *opaque)
 {
   dcs_test_state_t *state;
 
@@ -50,6 +50,8 @@ static void dcs_test_choice(wuss_dcs_choice_t choice, void *opaque)
 
   state->calls++;
   state->last = (int) choice;
+
+  return result_OK;
 }
 
 /* the icon on the dialogue's window with this label, or NULL */
@@ -160,22 +162,22 @@ result_t dcs_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_dcs_create rejects NULL arguments\n");
-  if (wuss_dcs_create(NULL, wuss, wuss_DCS_KIND_DCS, "T", "m",
-                      dcs_test_choice, &state) != result_NULL_ARG ||
-      wuss_dcs_create(&dcs, NULL, wuss_DCS_KIND_DCS, "T", "m",
-                      dcs_test_choice, &state) != result_NULL_ARG ||
-      wuss_dcs_create(&dcs, wuss, wuss_DCS_KIND_DCS, "T", NULL,
-                      dcs_test_choice, &state) != result_NULL_ARG ||
-      wuss_dcs_create(&dcs, wuss, wuss_DCS_KIND_DCS, "T", "m",
-                      NULL, &state) != result_NULL_ARG ||
+  if (wuss_dcs_create(wuss, wuss_DCS_KIND_DCS, "T", "m",
+                      dcs_test_choice, &state, NULL) != result_NULL_ARG ||
+      wuss_dcs_create(NULL, wuss_DCS_KIND_DCS, "T", "m",
+                      dcs_test_choice, &state, &dcs) != result_NULL_ARG ||
+      wuss_dcs_create(wuss, wuss_DCS_KIND_DCS, "T", NULL,
+                      dcs_test_choice, &state, &dcs) != result_NULL_ARG ||
+      wuss_dcs_create(wuss, wuss_DCS_KIND_DCS, "T", "m",
+                      NULL, &state, &dcs) != result_NULL_ARG ||
       dcs != NULL)
     goto Failure;
   wuss_dcs_destroy(NULL); /* safe */
 
   printf("test: wuss_dcs buttons report Discard, Cancel and Save\n");
-  rc = wuss_dcs_create(&dcs, wuss, wuss_DCS_KIND_DCS, "Quit",
+  rc = wuss_dcs_create(wuss, wuss_DCS_KIND_DCS, "Quit",
                        "Document has unsaved changes", dcs_test_choice,
-                       &state);
+                       &state, &dcs);
   if (rc != result_OK)
     goto Failure;
 
@@ -315,7 +317,7 @@ result_t dcs_test(const char *resources)
   rc = wuss_dcs_open(dcs);
   if (rc != result_OK)
     goto Failure;
-  if (wuss_task_close_windows(wuss, wuss_window_get_task(win)) == result_OK)
+  if (wuss_task_close_windows(wuss_window_get_task(win)) == result_OK)
     goto Failure; /* vetoed */
   if (state.calls != 10 || state.last != wuss_DCS_CANCEL ||
       (win->flags & wuss_WINDOW_HIDDEN) == 0)
@@ -333,9 +335,9 @@ result_t dcs_test(const char *resources)
   printf("test: wuss_dcs Quit kind has Discard and Cancel only\n");
   state.calls = 0;
   state.last  = DCS_TEST_NONE;
-  rc = wuss_dcs_create(&dcs, wuss, wuss_DCS_KIND_QUIT, "Quit",
+  rc = wuss_dcs_create(wuss, wuss_DCS_KIND_QUIT, "Quit",
                        "3 documents have unsaved changes", dcs_test_choice,
-                       &state);
+                       &state, &dcs);
   if (rc != result_OK)
     goto Failure;
   rc = wuss_mouse_move(wuss, POINT(160, 120), NULL); /* it opens under here */

@@ -87,8 +87,6 @@ typedef result_t (wuss_saveas_bitmap_fn_t)(bitmap_t **out, void *opaque);
  * with a DRAGGABLE file icon, a leafname writable seeded from \p leafname,
  * Cancel and Save buttons, and a status line.
  *
- * \param[out] out      Filled with the new handle on success, untouched on
- *                      failure.
  * \param[in]  wuss     Window manager.
  * \param[in]  filetype File type offered in the DataSave protocol; copied.
  *                      Also picks the file icon: the icon-set entry
@@ -100,16 +98,18 @@ typedef result_t (wuss_saveas_bitmap_fn_t)(bitmap_t **out, void *opaque);
  * \param[in]  save_fn  Called to write the file once a path is known; must
  *                      not be NULL.
  * \param[in]  opaque   Passed back to \p save_fn.
+ * \param[out] out      Filled with the new handle on success, untouched on
+ *                      failure.
  * \return \ref result_OK on success, \ref result_OOM, \ref result_NULL_ARG
  *         if \p out, \p wuss or \p save_fn is NULL, or a
  *         wuss_task_create/wuss_dialogue_create/wuss_icon_create code.
  */
-result_t wuss_saveas_create(wuss_saveas_t        **out,
-                            wuss_t                *wuss,
+result_t wuss_saveas_create(wuss_t                *wuss,
                             const filetype_t      *filetype,
                             const char            *leafname,
                             wuss_saveas_save_fn_t *save_fn,
-                            void                  *opaque);
+                            void                  *opaque,
+                            wuss_saveas_t        **out);
 
 /**
  * Free a Save As dialogue: closes its window (and so its icons). Safe to
@@ -127,6 +127,28 @@ void wuss_saveas_destroy(wuss_saveas_t *doomed);
  * \param[in] leafname New leafname; copied. NULL means "".
  */
 void wuss_saveas_set_leafname(wuss_saveas_t *saveas, const char *leafname);
+
+/**
+ * Set the directory that Save (a click or Return) puts a bare leafname in.
+ * With none set, Save does nothing for a bare leafname, and the user must
+ * drag the icon. A full path in the writable ignores this directory. A drag
+ * ignores it too.
+ *
+ * \param[in] saveas Handle.
+ * \param[in] dir    Directory, with the host separator; copied. NULL or ""
+ *                   means none (the default).
+ */
+void wuss_saveas_set_dir(wuss_saveas_t *saveas, const char *dir);
+
+/**
+ * Replace the Save button's label, e.g. with "Copy". The button keeps the
+ * width it has for "Save", so use a label no longer than that.
+ *
+ * \param[in] saveas Handle.
+ * \param[in] text   New label; copied. NULL means "Save".
+ * \return \ref result_OK, or a wuss_icon_set_text code.
+ */
+result_t wuss_saveas_set_save_text(wuss_saveas_t *saveas, const char *text);
 
 /**
  * Replace the file type offered in the DataSave protocol, and redraw the
@@ -168,22 +190,29 @@ const char *wuss_saveas_get_path(const wuss_saveas_t *saveas);
  * else is left unconsumed.
  *
  * Save with the writable already holding a full path (see
- * io/path.h:path_is_full) calls \c save_fn directly. Otherwise dragging the
+ * io/path.h:path_is_full), or a bare leafname with a directory set by
+ * wuss_saveas_set_dir, calls \c save_fn directly. Otherwise dragging the
  * icon onto another window starts the DataSave protocol against it; on
  * success the writable is updated to the full path it was saved to and the
  * dialogue is dismissed -- its menu chain closed when shown as a menu leaf,
  * else hidden (as wuss_dialogue_hide) -- matching a real Save As's "closes
- * on completion". A bounce at any stage abandons the transfer silently.
+ * on completion". A bounce at any stage abandons the transfer silently. A
+ * failed \c save_fn (or message send) abandons the transfer too, keeps the
+ * dialogue open and is returned in \p out_result; the dialogue's own task
+ * reports it with wuss_error_report.
  *
- * \param[in] saveas Handle.
- * \param[in] window The event's window, exactly as delivered to a task's
- *                   handler (NULL for a broadcast message).
- * \param[in] event  The event.
+ * \param[in]  saveas     Handle.
+ * \param[in]  window     The event's window, exactly as delivered to a
+ *                        task's handler (NULL for a broadcast message).
+ * \param[in]  event      The event.
+ * \param[out] out_result Receives \ref result_OK, or the failure of the save
+ *                        the event triggered.
  * \return 1 if the event was this dialogue's and was consumed, else 0.
  */
 int wuss_saveas_handle_event(wuss_saveas_t      *saveas,
                              wuss_window_t      *window,
-                             const wuss_event_t *event);
+                             const wuss_event_t *event,
+                             result_t           *out_result);
 
 /**
  * Show the dialogue on its own, as a menu opened from a key press would be:

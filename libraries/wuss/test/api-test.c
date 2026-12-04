@@ -104,6 +104,7 @@ result_t wuss_api_test(const char *resources)
   bmfont_width_t    w2;
   int               split;
   unsigned int      gen;
+  point_t           ptr;
   wuss_msg_target_t target;
   const char       *text;
 
@@ -223,11 +224,14 @@ result_t wuss_api_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_get_pointer starts at the origin and follows moves\n");
-  if (wuss_get_pointer(wuss).x != 0 || wuss_get_pointer(wuss).y != 0)
+  wuss_get_pointer(wuss, &ptr);
+  if (ptr.x != 0 || ptr.y != 0)
     goto Failure;
   rc = wuss_mouse_move(wuss, POINT(123, 45), NULL);
-  if (rc != result_OK ||
-      wuss_get_pointer(wuss).x != 123 || wuss_get_pointer(wuss).y != 45)
+  if (rc != result_OK)
+    goto Failure;
+  wuss_get_pointer(wuss, &ptr);
+  if (ptr.x != 123 || ptr.y != 45)
     goto Failure;
 
   task = mk_task(wuss, api_handle, &at);
@@ -294,7 +298,7 @@ result_t wuss_api_test(const char *resources)
   printf("test: wuss_send_to queues a message for the target window\n");
   target.window = win;
   target.icon   = NULL;
-  rc = wuss_send_to(wuss, task, &target, API_TEST_ACTION, NULL, 0, 0);
+  rc = wuss_send_to(task, &target, API_TEST_ACTION, NULL, 0, 0);
   if (rc != result_OK || at.message_count != 0)
     goto Failure; /* never delivered inline */
   rc = wuss_idle(wuss);
@@ -318,13 +322,13 @@ result_t wuss_api_test(const char *resources)
 
   printf("test: wuss_task_raise_children reports whether there are "
          "children\n");
-  if (!wuss_task_raise_children(wuss, parent) ||
-      wuss_task_raise_children(wuss, child))
+  if (!wuss_task_raise_children(parent) ||
+      wuss_task_raise_children(child))
     goto Failure;
 
   printf("test: wuss_task_front needs a visible window and brings it "
          "forward\n");
-  if (wuss_task_front(wuss, parent))
+  if (wuss_task_front(parent))
     goto Failure; /* no windows yet */
   rc = wuss_window_create(child, &(box_t) BOX_POS_SIZE(100, 100, 40, 30),
                           "Child", wuss_WINDOW_DEFAULT, wuss_NO_BACKDROP,
@@ -334,18 +338,18 @@ result_t wuss_api_test(const char *resources)
   wuss_window_restack(win, wuss_ZORDER_FRONT);
   if (wuss_window_is_front(pwin))
     goto Failure;
-  if (!wuss_task_front(wuss, child) || !wuss_window_is_front(pwin))
+  if (!wuss_task_front(child) || !wuss_window_is_front(pwin))
     goto Failure;
 
   printf("test: wuss_task_is_hidden follows wuss_task_set_hidden\n");
-  if (wuss_task_is_hidden(wuss, parent))
+  if (wuss_task_is_hidden(parent))
     goto Failure;
-  rc = wuss_task_set_hidden(wuss, parent, 1);
-  if (rc != result_OK || !wuss_task_is_hidden(wuss, parent) ||
-      wuss_task_is_hidden(wuss, task))
+  rc = wuss_task_set_hidden(parent, 1);
+  if (rc != result_OK || !wuss_task_is_hidden(parent) ||
+      wuss_task_is_hidden(task))
     goto Failure;
-  rc = wuss_task_set_hidden(wuss, parent, 0);
-  if (rc != result_OK || wuss_task_is_hidden(wuss, parent))
+  rc = wuss_task_set_hidden(parent, 0);
+  if (rc != result_OK || wuss_task_is_hidden(parent))
     goto Failure;
 
   printf("test: wuss_clear_touched leaves no touched extent\n");

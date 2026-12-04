@@ -75,29 +75,32 @@ wuss_scaleview_choice_t;
  * \param[in] choice  What the user chose.
  * \param[in] percent The scale for wuss_SCALEVIEW_SCALE; 0 otherwise.
  * \param[in] opaque  As passed to wuss_scaleview_create.
+ * \return \ref result_OK, or a failure, which the dialogue's window handler
+ *         returns.
  */
-typedef void (wuss_scaleview_choice_fn_t)(wuss_scaleview_choice_t choice,
-                                          int                     percent,
-                                          void                   *opaque);
+typedef result_t
+(wuss_scaleview_choice_fn_t)(wuss_scaleview_choice_t choice,
+                             int                     percent,
+                             void                   *opaque);
 
 /* ----------------------------------------------------------------------- */
 
 /**
  * Create a Scale view dialogue: a hidden window on a task of its own.
  *
- * \param[out] out    Filled with the new handle on success, untouched on
- *                    failure.
  * \param[in]  wuss   Window manager.
  * \param[in]  fn     Called with the user's choice.
  * \param[in]  opaque Passed back to \p fn.
+ * \param[out] out    Filled with the new handle on success, untouched on
+ *                    failure.
  * \return \ref result_OK, \ref result_OOM, \ref result_NULL_ARG if \p out,
  *         \p wuss or \p fn is NULL, or a wuss_task_create /
  *         wuss_window_create / wuss_icon_create code.
  */
-result_t wuss_scaleview_create(wuss_scaleview_t          **out,
-                               wuss_t                     *wuss,
+result_t wuss_scaleview_create(wuss_t                     *wuss,
                                wuss_scaleview_choice_fn_t *fn,
-                               void                       *opaque);
+                               void                       *opaque,
+                               wuss_scaleview_t          **out);
 
 /**
  * Free a dialogue: dismisses it without reporting a choice, then closes its

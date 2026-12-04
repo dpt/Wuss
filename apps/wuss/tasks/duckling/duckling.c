@@ -263,7 +263,7 @@ static void duckling_send(duckling_t     *desk,
   actor.pos    = pos;
   /* the ponds on the ground, the ducks on them, their bubbles over all */
   actor.depth  = id > MAMA_ACTOR ? 0 : id % 2 == 1 ? 2 : 1;
-  (void) wuss_send_recorded(desk->wuss, desk->delegate, NULL,
+  (void) wuss_send_recorded(desk->delegate, NULL,
                             wuss_MESSAGE_PINBOARD_ACTOR, &actor,
                             sizeof(actor), 0, NULL);
 }
@@ -445,7 +445,7 @@ static box_t duckling_land(const duckling_t *desk, size2d_t duck)
 {
   size2d_t screen;
 
-  screen = wuss_get_screen_size(desk->wuss);
+  wuss_get_screen_size(desk->wuss, &screen);
   return duckling_room(0, 0, screen.w, screen.h - DUCK_ICONBAR, duck);
 }
 
@@ -758,8 +758,8 @@ static void duckling_idle(duckling_t *desk)
   if (desk->paused || wuss_is_dragging(desk->wuss))
     return; /* ponytail: any drag holds the ducks, not just one of them */
 
-  pointer = wuss_get_pointer(desk->wuss);
-  moved   = pointer.x != desk->pointer.x || pointer.y != desk->pointer.y;
+  wuss_get_pointer(desk->wuss, &pointer);
+  moved = pointer.x != desk->pointer.x || pointer.y != desk->pointer.y;
   if (moved)
     desk->still = 0;
   else if (desk->still < DUCK_SLEEP)
@@ -962,14 +962,13 @@ static result_t duckling_menu_open(duckling_t *desk)
   static const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC("Duckling", "Ducks that roam the backdrop");
 
-  wuss_proginfo_set_desc(&desc);
   desk->menu_items[DUCK_MENU_INFO].window =
-    wuss_proginfo_window(desk->delegate);
+    wuss_proginfo_window(desk->delegate, &desc);
   wuss_menu_tick_item(&desk->menu, DUCK_MENU_MAMA, desk->mama_out);
   wuss_menu_tick_item(&desk->menu, DUCK_MENU_PAUSE, desk->paused);
   duckling_shade_rows(desk);
 
-  return wuss_iconbar_menu_open(desk->delegate, &desk->menu,
+  return wuss_iconbar_open_menu(desk->delegate, &desk->menu,
                                 &desk->menu_handle);
 }
 
@@ -1044,7 +1043,7 @@ static result_t duckling_handle(wuss_window_t      *window,
 
   case wuss_EVENT_PRE_SHOW:
     if (window == desk->menu_items[DUCK_MENU_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(desk->delegate);
     else
       rc = result_OK;
     if (rc != result_OK || event->data.pre_show.handle == NULL)
@@ -1072,7 +1071,7 @@ static result_t duckling_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_QUIT:
-    wuss_proginfo_release(desk->delegate);
+    wuss_proginfo_destroy(desk->delegate);
     free(desk->bubble.base);
     free(desk);
     return result_OK;
@@ -1172,15 +1171,14 @@ result_t duckling_app_create(wuss_t *wuss)
 
   rng_seed(&desk->rng, (uint32_t) time(NULL) ^ (uint32_t) (size_t) desk);
   duckling_pond_add(desk);
-  desk->pointer = wuss_get_pointer(wuss);
+  wuss_get_pointer(wuss, &desk->pointer);
   duckling_add(desk);
 
   memset(&spec, 0, sizeof(spec));
   spec.text  = NULL;
   spec.side  = wuss_ICONBAR_RIGHT;
   spec.image = wuss_task_iconpool_find(desk->delegate, "app_duckling");
-  rc = wuss_iconbar_icon_create(wuss, desk->delegate, &spec,
-                                &desk->iconbar_icon);
+  rc = wuss_iconbar_icon_create(desk->delegate, &spec, &desk->iconbar_icon);
   if (rc != result_OK)
     goto failure;
 

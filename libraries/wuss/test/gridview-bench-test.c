@@ -43,9 +43,14 @@ typedef struct bench_source
 }
 bench_source_t;
 
-static void bench_item(int index, void *opaque, wuss_gridview_item_t *out)
+static void bench_item(wuss_gridview_t      *gridview,
+                       int                   index,
+                       wuss_gridview_item_t *out,
+                       void                 *opaque)
 {
   bench_source_t *src;
+
+  NOT_USED(gridview);
 
   src = opaque;
 
@@ -81,9 +86,10 @@ result_t gridview_bench_test(const char *resources)
   wuss_window_t   *window;
   wuss_gridview_t *gv;
   wuss_event_t     ev;
-  box_t            content, bounds;
+  box_t            content, bounds, at;
   void            *glyph_pixels;
   clock_t          t;
+  size2d_t         cell_size;
   int              rowbytes, visible, i, reps;
 
   printf("test: wuss_gridview with %d items\n", BENCH_COUNT);
@@ -156,22 +162,23 @@ result_t gridview_bench_test(const char *resources)
   /* ----- create: measures every item once ----- */
 
   t  = clock();
-  rc = wuss_gridview_create(&gv, window, BENCH_COUNT, bench_item, 12, NULL,
-                            &src);
+  rc = wuss_gridview_create(window, BENCH_COUNT, bench_item, 12, NULL, &src,
+                            &gv);
   if (rc != result_OK)
     goto failure;
   bench_report("create (measure + reflow)", 1, t);
   printf("    item_fn calls so far: %d (%.2f per item)\n", src.item_calls,
          (double) src.item_calls / BENCH_COUNT);
 
+  wuss_gridview_get_cell_size(gv, &cell_size);
   printf("    columns %d, cell %dx%d\n", wuss_gridview_get_columns(gv),
-         wuss_gridview_get_cell_size(gv).w, wuss_gridview_get_cell_size(gv).h);
+         cell_size.w, cell_size.h);
 
   ev.kind = wuss_EVENT_OPEN;
   reps    = 100;
   t       = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("OPEN (reflow)", reps, t);
 
   /* ----- redraw: only the visible rows should be touched ----- */
@@ -186,21 +193,21 @@ result_t gridview_bench_test(const char *resources)
   ev.data.redraw.scroll = POINT(0, 0);
   t                     = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("redraw, top of document", reps, t);
 
-  ev.data.redraw.scroll = POINT(0, wuss_gridview_cell_box(gv,
-                                                          BENCH_COUNT / 2).y0);
-  t = clock();
+  wuss_gridview_cell_box(gv, BENCH_COUNT / 2, &at);
+  ev.data.redraw.scroll = POINT(0, at.y0);
+  t                     = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("redraw, middle of document", reps, t);
 
-  ev.data.redraw.scroll = POINT(0, wuss_gridview_cell_box(gv,
-                                                          BENCH_COUNT - 1).y0);
-  t = clock();
+  wuss_gridview_cell_box(gv, BENCH_COUNT - 1, &at);
+  ev.data.redraw.scroll = POINT(0, at.y0);
+  t                     = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("redraw, end of document", reps, t);
 
   /* ----- selection ----- */
@@ -216,9 +223,9 @@ result_t gridview_bench_test(const char *resources)
   {
     box_t cell;
 
-    cell                = wuss_gridview_cell_box(gv, i * (BENCH_COUNT / reps));
+    wuss_gridview_cell_box(gv, i * (BENCH_COUNT / reps), &cell);
     ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("SELECT click (one selected)", reps, t);
 
@@ -231,9 +238,9 @@ result_t gridview_bench_test(const char *resources)
   {
     box_t cell;
 
-    cell                = wuss_gridview_cell_box(gv, i);
+    wuss_gridview_cell_box(gv, i, &cell);
     ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("ADJUST click, select all", BENCH_COUNT, t);
 
@@ -249,7 +256,7 @@ result_t gridview_bench_test(const char *resources)
 
   /* toggle just the cells on screen, twice over: each flip dirties a cell
    * that really is inside the window */
-  visible = (bounds.y1 - bounds.y0) / wuss_gridview_get_cell_size(gv).h *
+  visible = (bounds.y1 - bounds.y0) / cell_size.h *
             wuss_gridview_get_columns(gv);
   reps    = visible * 2;
   t       = clock();
@@ -257,9 +264,9 @@ result_t gridview_bench_test(const char *resources)
   {
     box_t cell;
 
-    cell                = wuss_gridview_cell_box(gv, i % visible);
+    wuss_gridview_cell_box(gv, i % visible, &cell);
     ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("ADJUST click, on-screen cells", reps, t);
 
@@ -278,7 +285,7 @@ result_t gridview_bench_test(const char *resources)
   ev.kind        = wuss_EVENT_RELAYOUT;
   t              = clock();
   for (i = 0; i < reps; i++)
-    (void) wuss_gridview_handle_event(gv, &ev);
+    (void) wuss_gridview_handle_event(gv, &ev, &rc);
   bench_report("RELAYOUT (remeasure + reflow)", reps, t);
   printf("    item_fn calls per RELAYOUT: %d\n", src.item_calls / reps);
 

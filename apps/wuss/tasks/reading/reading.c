@@ -27,7 +27,7 @@
 #include "../common/common.h"
 
 /* "Colours" leads to a submenu with one row per task->fg_index/bg_index;
- * both rows share the colourmenu singleton, retargeted per hover by
+ * both rows share the wuss's colour menu, retargeted per hover by
  * reading_pre_submenu_open (wuss_EVENT_PRE_SUBMENU_OPEN) so one instance
  * serves either row -- see saturn.c's SATURN_COLOURS_MENU_* for the same
  * pattern. */
@@ -63,9 +63,9 @@ enum { READING_ALIGN_LEFT = 0, READING_ALIGN_CENTRE, READING_ALIGN_RIGHT };
 
 /* ----------------------------------------------------------------------- */
 
-/* the shared fontmenu singleton, retargeted at task->base.wuss's bmfonts dir --
- * cheap to call repeatedly since wuss_fontmenu_menu only rebuilds when the
- * dir or wuss_t actually changes */
+/* task->base.wuss's shared font menu, retargeted at its bmfonts dir -- cheap
+ * to call repeatedly since wuss_fontmenu_menu only rebuilds when the dir or
+ * flags actually change */
 static const wuss_menu_t *reading_fontmenu(reading_task_t *task)
 {
   const char *resources;
@@ -73,7 +73,7 @@ static const wuss_menu_t *reading_fontmenu(reading_task_t *task)
 
   resources   = wuss_get_resources(task->base.wuss);
   bmfonts_dir = pathf("%s/resources/bmfonts", resources);
-  return wuss_fontmenu_menu(bmfonts_dir, "Font", task->base.wuss,
+  return wuss_fontmenu_menu(task->base.wuss, bmfonts_dir, "Font",
                             wuss_FONTMENU_FAMILIES);
 }
 
@@ -345,8 +345,8 @@ static result_t reading_open_menu(reading_task_t *task)
 /* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN, not just the
  * Foreground/Background rows -- "Font"/"Spacing" are each one too
  * (their submenu never changes, so they just open unchanged). Only the
- * Foreground/Background level needs to retarget the shared colourmenu
- * singleton before opening it -- see saturn.c's saturn_pre_submenu_open for
+ * Foreground/Background level needs to retarget the wuss's shared colour
+ * menu before opening it -- see saturn.c's saturn_pre_submenu_open for
  * the same pattern. */
 static result_t reading_pre_submenu_open(reading_task_t     *task,
                                          const wuss_event_t *event)
@@ -363,12 +363,12 @@ static result_t reading_pre_submenu_open(reading_task_t     *task,
     {
       const wuss_menu_t *fontmenu;
 
-      /* the fontmenu singleton may have been rebuilt (at a new address) by
+      /* the shared font menu may have been rebuilt (at a new address) by
        * another task since top_items[READING_MENU_FONT].submenu was cached in
        * reading_init -- re-fetch instead of handing the spawner a stale
        * pointer, and before ticking, as a rebuild would drop the tick */
       fontmenu = reading_fontmenu(task);
-      wuss_fontmenu_set_ticked(task->current);
+      wuss_fontmenu_set_ticked(task->base.wuss, task->current);
       return wuss_menu_open_submenu_now(handle, index, fontmenu);
     }
 
@@ -379,19 +379,13 @@ static result_t reading_pre_submenu_open(reading_task_t     *task,
   if (index == READING_COLOURS_MENU_FOREGROUND)
   {
     task->colourmenu_target = &task->fg_index;
-    wuss_colourmenu_set_none(0);
-    wuss_colourmenu_set_title("Foreground");
+    return wuss_colourmenu_open(task->base.wuss, event, "Foreground", 0,
+                                task->fg_index);
   }
-  else
-  {
-    task->colourmenu_target = &task->bg_index;
-    wuss_colourmenu_set_none(1);
-    wuss_colourmenu_set_title("Background");
-  }
-  wuss_colourmenu_set_ticked(*task->colourmenu_target);
 
-  return wuss_menu_open_submenu_now(handle, index,
-                                    wuss_colourmenu_menu(task->base.wuss));
+  task->colourmenu_target = &task->bg_index;
+  return wuss_colourmenu_open(task->base.wuss, event, "Background", 1,
+                              task->bg_index);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -675,9 +669,8 @@ static result_t reading_handle(wuss_window_t      *window,
       result_t      rc;
       const char   *name;
       wuss_colour_t picked;
-      int           mine;
 
-      name = wuss_fontmenu_selected(event);
+      name = wuss_fontmenu_selected(tcx->base.wuss, event);
       if (name != NULL)
       {
         rc = reading_set_family(tcx, event->data.menu_select.index, name);
@@ -685,7 +678,7 @@ static result_t reading_handle(wuss_window_t      *window,
         /* ADJUST keeps the chain open, so retick the still-open font level
          * in place (a no-op once a SELECT pick has closed it). Use the
          * event's own menu, not a fresh reading_fontmenu(): that can rebuild
-         * the singleton under the open chain. */
+         * the shared menu under the open chain. */
         wuss_menu_tick_exclusive_live(tcx->base.menu_handle,
                                       event->data.menu_select.menu,
                                       tcx->current);
@@ -697,8 +690,7 @@ static result_t reading_handle(wuss_window_t      *window,
         return reading_set_align(tcx, event->data.menu_select.index);
       if (tcx->colourmenu_target == NULL)
         return result_OK;
-      picked = wuss_colourmenu_selected(event, &mine);
-      if (!mine)
+      if (!wuss_colourmenu_selected(tcx->base.wuss, event, &picked))
         return result_OK;
       if (tcx->colourmenu_target == &tcx->fg_index)
         return reading_set_fg(tcx, picked);

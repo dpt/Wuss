@@ -56,15 +56,15 @@ struct wuss_stringset
 
 /* ----------------------------------------------------------------------- */
 
-result_t wuss_stringset_create(wuss_stringset_t           **out,
-                               wuss_window_t               *window,
+result_t wuss_stringset_create(wuss_window_t               *window,
                                box_t                        bbox,
                                const char                  *title,
                                int                          title_width,
                                const char *const           *strings,
                                int                          count,
                                wuss_stringset_changed_fn_t *changed,
-                               void                        *opaque)
+                               void                        *opaque,
+                               wuss_stringset_t           **out)
 {
   result_t          rc;
   wuss_t           *wuss;
@@ -134,15 +134,15 @@ void wuss_stringset_destroy(wuss_stringset_t *doomed)
   doomed->alloc.free(doomed);
 }
 
-void wuss_stringset_delete(wuss_stringset_t *doomed)
+void wuss_stringset_remove(wuss_stringset_t *doomed)
 {
   if (doomed == NULL)
     return;
 
-  wuss_icon_delete(doomed->window, doomed->suffix_icon);
-  wuss_icon_delete(doomed->window, doomed->title_icon);
-  wuss_icon_delete(doomed->window, doomed->arrow);
-  wuss_icon_delete(doomed->window, doomed->field);
+  wuss_icon_destroy(doomed->window, doomed->suffix_icon);
+  wuss_icon_destroy(doomed->window, doomed->title_icon);
+  wuss_icon_destroy(doomed->window, doomed->arrow);
+  wuss_icon_destroy(doomed->window, doomed->field);
   wuss_stringset_destroy(doomed);
 }
 
@@ -170,14 +170,14 @@ static void stringset_split(const wuss_stringset_t *ss,
   rest->x1   = suffix->x0 - wuss_STD_GAP;
 }
 
-void wuss_stringset_set_bbox(wuss_stringset_t *stringset, box_t bbox)
+void wuss_stringset_set_bbox(wuss_stringset_t *stringset, const box_t *bbox)
 {
   box_t rest;
   box_t suffix;
   box_t field;
 
-  stringset->bbox = bbox;
-  stringset_split(stringset, bbox, &rest, &suffix);
+  stringset->bbox = *bbox;
+  stringset_split(stringset, stringset->bbox, &rest, &suffix);
 
   wuss__popup_relayout(stringset->window, rest, stringset->title,
                        stringset->title_width, "gright", "gright-p",
@@ -198,7 +198,7 @@ result_t wuss_stringset_set_suffix(wuss_stringset_t *stringset,
   if (suffix != NULL && suffix[0] == '\0')
     suffix = NULL;
 
-  wuss_icon_delete(stringset->window, stringset->suffix_icon);
+  wuss_icon_destroy(stringset->window, stringset->suffix_icon);
   stringset->suffix_icon = NULL;
   stringset->suffix      = suffix;
 
@@ -210,12 +210,12 @@ result_t wuss_stringset_set_suffix(wuss_stringset_t *stringset,
     if (rc != result_OK)
     {
       stringset->suffix = NULL;
-      wuss_stringset_set_bbox(stringset, stringset->bbox);
+      wuss_stringset_set_bbox(stringset, &stringset->bbox);
       return rc;
     }
   }
 
-  wuss_stringset_set_bbox(stringset, stringset->bbox);
+  wuss_stringset_set_bbox(stringset, &stringset->bbox);
   return result_OK;
 }
 

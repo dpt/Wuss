@@ -63,8 +63,6 @@ typedef result_t (wuss_stringset_changed_fn_t)(wuss_stringset_t *stringset,
 /**
  * Create a string set on \p window, showing entry 0.
  *
- * \param[out] out     Filled with the new handle on success, untouched on
- *                     failure.
  * \param[in]  window  Window to put the gadget's icons on.
  * \param[in]  bbox    Bounding box, virtual document space, for the title,
  *                     field and arrow together. The title takes the left
@@ -83,19 +81,21 @@ typedef result_t (wuss_stringset_changed_fn_t)(wuss_stringset_t *stringset,
  * \param[in]  changed Called when the user picks a different entry, or NULL
  *                     for none.
  * \param[in]  opaque  Passed back to \p changed.
+ * \param[out] out     Filled with the new handle on success, untouched on
+ *                     failure.
  * \return \ref result_OK on success, \ref result_NULL_ARG if \p out, \p
  *         window or \p strings is NULL, \ref result_BAD_ARG if \p count is
  *         less than 1, \ref result_OOM, or a wuss_icon_create code.
  */
-result_t wuss_stringset_create(wuss_stringset_t           **out,
-                               wuss_window_t               *window,
+result_t wuss_stringset_create(wuss_window_t               *window,
                                box_t                        bbox,
                                const char                  *title,
                                int                          title_width,
                                const char *const           *strings,
                                int                          count,
                                wuss_stringset_changed_fn_t *changed,
-                               void                        *opaque);
+                               void                        *opaque,
+                               wuss_stringset_t           **out);
 
 /**
  * Free a string set, closing its menu if open. Its icons are left on the
@@ -107,13 +107,13 @@ result_t wuss_stringset_create(wuss_stringset_t           **out,
 void wuss_stringset_destroy(wuss_stringset_t *doomed);
 
 /**
- * Delete a string set's icons from its window, then free it as \ref
+ * Remove a string set's icons from its window, then free it as \ref
  * wuss_stringset_destroy does. For a gadget removed from a window that stays
  * open. Safe to pass NULL.
  *
  * \param[in] doomed Handle to free, or NULL.
  */
-void wuss_stringset_delete(wuss_stringset_t *doomed);
+void wuss_stringset_remove(wuss_stringset_t *doomed);
 
 /**
  * Lay a string set out again in a new bounding box, e.g. after a font
@@ -123,7 +123,7 @@ void wuss_stringset_delete(wuss_stringset_t *doomed);
  * \param[in] stringset Gadget to move.
  * \param[in] bbox      New bounding box, virtual document space.
  */
-void wuss_stringset_set_bbox(wuss_stringset_t *stringset, box_t bbox);
+void wuss_stringset_set_bbox(wuss_stringset_t *stringset, const box_t *bbox);
 
 /**
  * Give a string set a suffix label after its arrow, e.g. a unit such as

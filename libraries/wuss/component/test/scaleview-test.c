@@ -43,9 +43,9 @@ typedef struct sv_test_state
 }
 sv_test_state_t;
 
-static void sv_test_choice(wuss_scaleview_choice_t choice,
-                           int                     percent,
-                           void                   *opaque)
+static result_t sv_test_choice(wuss_scaleview_choice_t choice,
+                               int                     percent,
+                               void                   *opaque)
 {
   sv_test_state_t *state;
 
@@ -54,6 +54,8 @@ static void sv_test_choice(wuss_scaleview_choice_t choice,
   state->calls++;
   state->choice  = (int) choice;
   state->percent = percent;
+
+  return result_OK;
 }
 
 /* SELECT-click the button labelled text on the window under the pointer */
@@ -140,14 +142,14 @@ result_t scaleview_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_scaleview_create rejects NULL arguments\n");
-  if (wuss_scaleview_create(NULL, wuss, sv_test_choice, &state) !=
+  if (wuss_scaleview_create(wuss, sv_test_choice, &state, NULL) !=
       result_NULL_ARG ||
-      wuss_scaleview_create(&sv, wuss, NULL, &state) != result_NULL_ARG ||
+      wuss_scaleview_create(wuss, NULL, &state, &sv) != result_NULL_ARG ||
       sv != NULL)
     goto Failure;
   wuss_scaleview_destroy(NULL); /* safe */
 
-  rc = wuss_scaleview_create(&sv, wuss, sv_test_choice, &state);
+  rc = wuss_scaleview_create(wuss, sv_test_choice, &state, &sv);
   if (rc != result_OK)
     goto Failure;
   rc = wuss_mouse_move(wuss, POINT(160, 120), NULL);

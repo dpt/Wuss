@@ -94,7 +94,7 @@ shortcuts[] =
   { "Ctrl-Left",      "Start of field"      },
   { "Ctrl-Right",     "End of field"        },
   { "Dialogues",      NULL                  },
-  { "Return",         "OK"                  },
+  { "Return",         "Default action"      },
   { "Escape",         "Cancel"              },
   { "Debug",          NULL                  },
   { "Shift-F1",       "Redraw"              },
@@ -129,6 +129,8 @@ shortcuts[] =
   { "F3",             "Save"                },
   { "Left",           "Previous operator"   },
   { "Right",          "Next operator"       },
+  { "Configuring",    NULL                  },
+  { "Return",         "Apply timing"        },
   { "Curving",        NULL                  },
   { "F3",             "Save"                },
   { "H",              "Hull"                },
@@ -229,6 +231,7 @@ shortcuts[] =
   { "Delete",         "Clear glyph"         },
   { "Ctrl-A",         "Select all"          },
   { "Ctrl-Z",         "Clear selection"     },
+  { "F4",             "Find character"      },
   { "Ctrl-I",         "Invert glyph"        },
   { "Arrows",         "Nudge glyph"         },
   { "+",              "Zoom in"             },
@@ -376,10 +379,12 @@ shortcuts[] =
 
 /* wuss_gridview_item_fn_t: even cells are keys, odd cells actions; used
  * only to measure the cell, since shortcuts_draw_cell does the drawing */
-static void shortcuts_item(int                   index,
-                           void                 *opaque,
-                           wuss_gridview_item_t *out)
+static void shortcuts_item(wuss_gridview_t      *gridview,
+                           int                   index,
+                           wuss_gridview_item_t *out,
+                           void                 *opaque)
 {
+  NOT_USED(gridview);
   NOT_USED(opaque);
 
   out->glyph = NULL;
@@ -400,11 +405,11 @@ static colour_t shortcuts_colour(const shortcuts_task_t *task,
 /* wuss_gridview_draw_fn_t: the cell's text left-aligned, a group heading in
  * the bold weight (font slot 1) when one was supplied. The gridview has
  * already filled the background. */
-static void shortcuts_draw_cell(wuss_gridview_t    *gv,
-                                const wuss_event_t *event,
-                                int                 index,
-                                const box_t        *screen_box,
-                                void               *opaque)
+static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
+                                    const wuss_event_t *event,
+                                    int                 index,
+                                    const box_t        *screen_box,
+                                    void               *opaque)
 {
   shortcuts_task_t *task;
   const char       *text;
@@ -418,16 +423,16 @@ static void shortcuts_draw_cell(wuss_gridview_t    *gv,
   text = (index & 1) ? shortcuts[index / 2].action
                      : shortcuts[index / 2].keys;
   if (text == NULL)
-    return;
+    return result_OK;
 
-  slot = (shortcuts[index / 2].action == NULL &&
+  slot =(shortcuts[index / 2].action == NULL &&
           wuss_get_font_n(task->base.wuss, 1) != NULL) ? 1 : 0;
   bmfont_get_info(wuss_get_font_n(task->base.wuss, slot), NULL, &height, &ascent,
                   NULL);
   pos.x = screen_box->x0 + wuss_STD_GAP;
   pos.y = screen_box->y0 + (screen_box->y1 - screen_box->y0 - height) / 2 +
           ascent;
-  (void) wuss_text_draw(task->base.wuss, slot, event->data.redraw.scr, text,
+  return wuss_text_draw(task->base.wuss, slot, event->data.redraw.scr, text,
                         (int) strlen(text),
                         shortcuts_colour(task, 0x00, 0x00, 0x00),
                         shortcuts_colour(task, 0xFF, 0xFF, 0xFF), &pos, NULL);
@@ -437,11 +442,12 @@ static result_t shortcuts_init(shortcuts_task_t *task)
 {
   result_t rc;
 
-  rc = wuss_gridview_window_create(&task->gv, task->base.delegate, &task_place,
+  rc = wuss_gridview_window_create(task->base.delegate, &task_place,
                                    "Shortcuts",
                                    (int) NELEMS(shortcuts) * 2,
                                    shortcuts_item, SHORTCUTS_LABEL_CHARS,
-                                   NULL, task, 0, &task->base.window);
+                                   NULL, task, 0, &task->gv,
+                                   &task->base.window);
   if (rc != result_OK)
     return rc;
 
@@ -462,10 +468,12 @@ static result_t shortcuts_handle(wuss_window_t      *window,
                                  const wuss_event_t *event,
                                  void               *task_data)
 {
+  result_t          rc;
   shortcuts_task_t *st;
 
   NOT_USED(window);
 
+  rc = result_OK;
   st = task_data;
 
   switch (event->kind)
@@ -479,14 +487,14 @@ static result_t shortcuts_handle(wuss_window_t      *window,
     {
       wuss_gridview_set_background(st->gv,
                                    shortcuts_colour(st, 0xFF, 0xFF, 0xFF));
-      (void) wuss_gridview_handle_event(st->gv, event);
+      (void) wuss_gridview_handle_event(st->gv, event, &rc);
     }
-    return result_OK;
+    return rc;
 
   default:
     if (st->gv != NULL)
-      (void) wuss_gridview_handle_event(st->gv, event);
-    return result_OK;
+      (void) wuss_gridview_handle_event(st->gv, event, &rc);
+    return rc;
   }
 }
 

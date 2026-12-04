@@ -48,6 +48,7 @@ result_t wuss_set_palette(wuss_t         *wuss,
   memcpy(wuss->palette, palette, npalette * sizeof(*wuss->palette));
 
   wuss__rebuild_palettecache(wuss);
+  wuss__reresolve_colours(wuss);
 
   rc = wuss__broadcast_palette(wuss);
 

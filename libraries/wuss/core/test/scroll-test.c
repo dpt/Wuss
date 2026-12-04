@@ -134,8 +134,8 @@ result_t wuss_scroll_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_o);
-    wuss_window_close(win_s);
+    wuss_window_destroy(win_o);
+    wuss_window_destroy(win_s);
   }
 
   printf("test: wuss_window_set_scroll never blits a scrolled window's content over a mid-content occluder\n");
@@ -217,8 +217,8 @@ result_t wuss_scroll_test(const char *resources)
     if (((const uint32_t *) fixture.pixels)[occ_y * 200 + occ_x] != fb_o)
       goto Failure;
 
-    wuss_window_close(win_o);
-    wuss_window_close(win_m);
+    wuss_window_destroy(win_o);
+    wuss_window_destroy(win_m);
   }
 
   printf("test: wuss_window_set_scroll orders its blit sub-pieces so one never clobbers another's source\n");
@@ -301,8 +301,8 @@ result_t wuss_scroll_test(const char *resources)
     if (bad)
       goto Failure; /* a band blit clobbered another band's source */
 
-    wuss_window_close(win_o);
-    wuss_window_close(win_m);
+    wuss_window_destroy(win_o);
+    wuss_window_destroy(win_m);
   }
 
   printf("test: two wheel scrolls delivered before wuss_redraw_dirty runs never blit the first scroll's undrawn strip into the second scroll's content\n");
@@ -370,7 +370,7 @@ result_t wuss_scroll_test(const char *resources)
     if (bad)
       goto Failure; /* a stacked scroll's blit reused a stale strip */
 
-    wuss_window_close(win_w);
+    wuss_window_destroy(win_w);
   }
 
   printf("test: scrolling a window shrunk below its document size never marks a neighbour's screen area dirty\n");
@@ -460,8 +460,8 @@ result_t wuss_scroll_test(const char *resources)
     if (bad)
       goto Failure; /* S's scroll blit painted over N's screen area */
 
-    wuss_window_close(win_n);
-    wuss_window_close(win_s);
+    wuss_window_destroy(win_n);
+    wuss_window_destroy(win_s);
   }
 
   printf("test: wuss_window_invalidate_visible on a shrunk, scrolled window only dirties its own visible box\n");
@@ -528,7 +528,7 @@ result_t wuss_scroll_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_s);
+    wuss_window_destroy(win_s);
   }
 
   wuss_fixture_close(&fixture);

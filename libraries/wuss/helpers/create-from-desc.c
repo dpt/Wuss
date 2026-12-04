@@ -138,22 +138,22 @@ static Token getnext(Parser *parser, va_list *ap)
 
 /* ----------------------------------------------------------------------- */
 
-void wuss_menu_destroy(wuss_menu_t *menu)
+void wuss_menu_destroy(wuss_menu_t *doomed)
 {
   int i;
 
-  if (menu == NULL)
+  if (doomed == NULL)
     return;
 
-  for (i = 0; i < menu->nitems; i++)
+  for (i = 0; i < doomed->nitems; i++)
   {
-    free((void *) menu->items[i].text); /* discard const */
-    if (!(menu->items[i].flags & wuss_MENU_ITEM_BORROWED_SUBMENU))
-      wuss_menu_destroy((wuss_menu_t *) menu->items[i].submenu);
+    free((void *) doomed->items[i].text); /* discard const */
+    if (!(doomed->items[i].flags & wuss_MENU_ITEM_BORROWED_SUBMENU))
+      wuss_menu_destroy((wuss_menu_t *) doomed->items[i].submenu);
   }
-  free((void *) menu->title); /* discard const */
-  free((void *) menu->items); /* discard const */
-  free(menu);
+  free((void *) doomed->title); /* discard const */
+  free((void *) doomed->items); /* discard const */
+  free(doomed);
 }
 
 /* Deep-copy a caller-supplied menu tree so a '>' submenu can be owned by, and

@@ -193,10 +193,10 @@ fireworks_intensities[] =
 
 static result_t fireworks_strength_dialogue_create(fireworks_task_t *task);
 static result_t fireworks_strength_fillout(void *opaque);
-static result_t fireworks_strength_cancel(void         *opaque,
-                                          wuss_button_t button);
-static result_t fireworks_strength_apply_action(void         *opaque,
-                                                wuss_button_t button);
+static result_t fireworks_strength_cancel(wuss_button_t button,
+                                          void         *opaque);
+static result_t fireworks_strength_apply_action(wuss_button_t button,
+                                                void         *opaque);
 
 /* styles, in the order fireworks_init_styles sets them up */
 enum
@@ -622,8 +622,9 @@ static result_t fireworks_strength_dialogue_create(fireworks_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create(&task->strength_dialogue, task->base.delegate, min_sz,
-                            "Strength", fireworks_strength_fillout, task);
+  rc = wuss_dialogue_create(task->base.delegate, min_sz, "Strength",
+                            fireworks_strength_fillout, task,
+                            &task->strength_dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -730,7 +731,7 @@ static void fireworks_strength_apply(fireworks_task_t *task)
 /* Dialogue action callback for Cancel, split by button per the RISC OS
  * "ADJUST doesn't dismiss" convention: SELECT dismisses the menu chain;
  * ADJUST resets the dialogue to the default strength instead. */
-static result_t fireworks_strength_cancel(void *opaque, wuss_button_t button)
+static result_t fireworks_strength_cancel(wuss_button_t button, void *opaque)
 {
   fireworks_task_t *task;
 
@@ -749,8 +750,8 @@ static result_t fireworks_strength_cancel(void *opaque, wuss_button_t button)
 
 /* Dialogue action callback for Apply: SELECT applies and dismisses; ADJUST
  * applies but leaves the dialogue open. */
-static result_t fireworks_strength_apply_action(void         *opaque,
-                                                wuss_button_t button)
+static result_t fireworks_strength_apply_action(wuss_button_t button,
+                                                void         *opaque)
 {
   fireworks_task_t *task;
 
@@ -964,7 +965,7 @@ static result_t fireworks_menu_select(fireworks_task_t   *pt,
 {
   int index;
 
-  if (wuss_colourlist_selected(&pt->colours, event))
+  if (wuss_colourlist_selected(&pt->colours, pt->base.wuss, event))
     return result_OK; /* the next idle tick repaints */
 
   if (event->data.menu_select.menu == &pt->gravity_menu)

@@ -65,12 +65,12 @@ static result_t msg_handle(wuss_window_t      *window,
     mt->last_message = *event->data.message;
 
     if (mt->reply_on_receipt)
-      (void) wuss_send(mt->wuss, mt->self,
+      (void) wuss_send(mt->self,
                        mt->reply_target ? mt->reply_target : NULL,
                        MSG_TEST_REPLY_ACTION, NULL, 0,
                        event->data.message->my_ref);
     else if (mt->ack_on_receipt)
-      (void) wuss_acknowledge(mt->wuss, mt->self, event->data.message);
+      (void) wuss_acknowledge(mt->self, event->data.message);
     break;
 
   case wuss_EVENT_MESSAGE_BOUNCED:
@@ -124,8 +124,8 @@ static result_t shutdown_handle(wuss_window_t      *window,
   {
     if (event->kind == wuss_EVENT_MESSAGE &&
         message->action == wuss_MESSAGE_SHUTDOWN)
-      return wuss_send_recorded(st->wuss, st->self, NULL,
-                                wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
+      return wuss_send_recorded(st->self, NULL, wuss_MESSAGE_PRE_QUIT, NULL,
+                                0, 0, NULL);
     if (event->kind == wuss_EVENT_MESSAGE_BOUNCED &&
         message->action == wuss_MESSAGE_PRE_QUIT)
       st->quit++;
@@ -139,7 +139,7 @@ static result_t shutdown_handle(wuss_window_t      *window,
     if (st->unsaved && !st->discarded)
     {
       st->objections++;
-      return wuss_acknowledge(st->wuss, st->self, message);
+      return wuss_acknowledge(st->self, message);
     }
   }
 
@@ -188,8 +188,8 @@ result_t wuss_message_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    rc = wuss_send(wuss, delegate_send, win_recv, MSG_TEST_ACTION,
-                   payload, sizeof(payload), 0);
+    rc = wuss_send(delegate_send, win_recv, MSG_TEST_ACTION, payload,
+                   sizeof(payload), 0);
     if (rc != result_OK)
       goto Failure;
 
@@ -213,7 +213,7 @@ result_t wuss_message_test(const char *resources)
     if (memcmp(tc_recv.last_message.data, payload, sizeof(payload)) != 0)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 
@@ -222,8 +222,8 @@ result_t wuss_message_test(const char *resources)
   {
     static char toobig[wuss_MESSAGE_DATA_SIZE + 1];
 
-    rc = wuss_send(wuss, mk_task(wuss, NULL, NULL), NULL, MSG_TEST_ACTION,
-                   toobig, sizeof(toobig), 0);
+    rc = wuss_send(mk_task(wuss, NULL, NULL), NULL, MSG_TEST_ACTION, toobig,
+                   sizeof(toobig), 0);
     if (rc != result_WUSS_MESSAGE_TOO_BIG)
       goto Failure;
 
@@ -258,8 +258,8 @@ result_t wuss_message_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    rc = wuss_send_recorded(wuss, delegate_send, win_recv, MSG_TEST_ACTION,
-                            NULL, 0, 0, &my_ref);
+    rc = wuss_send_recorded(delegate_send, win_recv, MSG_TEST_ACTION, NULL,
+                            0, 0, &my_ref);
     if (rc != result_OK || my_ref == 0)
       goto Failure;
 
@@ -270,7 +270,7 @@ result_t wuss_message_test(const char *resources)
     if (tc_recv.message_count != 1)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 
@@ -305,7 +305,7 @@ result_t wuss_message_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    rc = wuss_send_recorded(wuss, delegate_send, win_recv,
+    rc = wuss_send_recorded(delegate_send, win_recv,
                             wuss_MESSAGE_RAM_TRANSMIT, NULL, 0, 0, &my_ref);
     if (rc != result_OK)
       goto Failure;
@@ -321,7 +321,7 @@ result_t wuss_message_test(const char *resources)
         tc_send.last_message.your_ref != my_ref)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 
@@ -354,8 +354,8 @@ result_t wuss_message_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    rc = wuss_send_recorded(wuss, delegate_send, win_recv, MSG_TEST_ACTION,
-                            NULL, 0, 0, &my_ref);
+    rc = wuss_send_recorded(delegate_send, win_recv, MSG_TEST_ACTION, NULL,
+                            0, 0, &my_ref);
     if (rc != result_OK)
       goto Failure;
 
@@ -370,7 +370,7 @@ result_t wuss_message_test(const char *resources)
     if (tc_send.last_message.my_ref != my_ref)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 
@@ -401,14 +401,14 @@ result_t wuss_message_test(const char *resources)
 
     memset(&spec, 0, sizeof(spec));
     spec.text = "M";
-    rc = wuss_iconbar_icon_create(wuss, delegate_recv, &spec, &icon);
+    rc = wuss_iconbar_icon_create(delegate_recv, &spec, &icon);
     if (rc != result_OK) goto Failure;
     target.window = wuss->iconbar.window;
     target.icon   = icon;
 
     /* acknowledged: delivered with no window, no bounce */
-    rc = wuss_send_recorded_to(wuss, delegate_send, &target, MSG_TEST_ACTION,
-                               NULL, 0, 0, &my_ref);
+    rc = wuss_send_recorded_to(delegate_send, &target, MSG_TEST_ACTION, NULL,
+                               0, 0, &my_ref);
     if (rc != result_OK || my_ref == 0) goto Failure;
     rc = wuss_idle(wuss);
     if (rc != result_OK) goto Failure;
@@ -419,8 +419,8 @@ result_t wuss_message_test(const char *resources)
 
     /* not acknowledged: bounces */
     tc_recv.ack_on_receipt = 0;
-    rc = wuss_send_recorded_to(wuss, delegate_send, &target, MSG_TEST_ACTION,
-                               NULL, 0, 0, &my_ref);
+    rc = wuss_send_recorded_to(delegate_send, &target, MSG_TEST_ACTION, NULL,
+                               0, 0, &my_ref);
     if (rc != result_OK) goto Failure;
     rc = wuss_idle(wuss);
     if (rc != result_OK) goto Failure;
@@ -429,10 +429,10 @@ result_t wuss_message_test(const char *resources)
       goto Failure;
 
     /* icon destroyed before the queue drains: bounces, never delivered */
-    rc = wuss_send_recorded_to(wuss, delegate_send, &target, MSG_TEST_ACTION,
-                               NULL, 0, 0, NULL);
+    rc = wuss_send_recorded_to(delegate_send, &target, MSG_TEST_ACTION, NULL,
+                               0, 0, NULL);
     if (rc != result_OK) goto Failure;
-    wuss_iconbar_icon_destroy(wuss, icon);
+    wuss_iconbar_icon_destroy(icon);
     rc = wuss_idle(wuss);
     if (rc != result_OK) goto Failure;
     if (tc_recv.message_count != 2 || tc_send.bounced_count != 2)
@@ -485,13 +485,13 @@ result_t wuss_message_test(const char *resources)
 
     /* an icon without its window is no target */
     target.icon = icon;
-    rc = wuss_send_recorded_to(wuss, delegate_send, &target, MSG_TEST_ACTION,
-                               NULL, 0, 0, NULL);
+    rc = wuss_send_recorded_to(delegate_send, &target, MSG_TEST_ACTION, NULL,
+                               0, 0, NULL);
     if (rc != result_BAD_ARG) goto Failure;
 
     target.window = win_recv;
-    rc = wuss_send_recorded_to(wuss, delegate_send, &target, MSG_TEST_ACTION,
-                               NULL, 0, 0, NULL);
+    rc = wuss_send_recorded_to(delegate_send, &target, MSG_TEST_ACTION, NULL,
+                               0, 0, NULL);
     if (rc != result_OK) goto Failure;
     rc = wuss_idle(wuss);
     if (rc != result_OK) goto Failure;
@@ -500,16 +500,16 @@ result_t wuss_message_test(const char *resources)
       goto Failure;
 
     /* deleted before the queue drains: bounces, never delivered */
-    rc = wuss_send_recorded_to(wuss, delegate_send, &target, MSG_TEST_ACTION,
-                               NULL, 0, 0, NULL);
+    rc = wuss_send_recorded_to(delegate_send, &target, MSG_TEST_ACTION, NULL,
+                               0, 0, NULL);
     if (rc != result_OK) goto Failure;
-    wuss_icon_delete(win_recv, icon);
+    wuss_icon_destroy(win_recv, icon);
     rc = wuss_idle(wuss);
     if (rc != result_OK) goto Failure;
     if (tc_recv.message_count != 1 || tc_send.bounced_count != 1)
       goto Failure;
 
-    wuss_window_close(win_recv);
+    wuss_window_destroy(win_recv);
     reap_test_tasks();
   }
 #endif /* WUSS_ICONS */
@@ -555,8 +555,8 @@ result_t wuss_message_test(const char *resources)
 
     tc_recv.reply_target = win_send; /* address the reply back at the sender's window */
 
-    rc = wuss_send_recorded(wuss, delegate_send, win_recv, MSG_TEST_ACTION,
-                            NULL, 0, 0, &my_ref);
+    rc = wuss_send_recorded(delegate_send, win_recv, MSG_TEST_ACTION, NULL,
+                            0, 0, &my_ref);
     if (rc != result_OK)
       goto Failure;
 
@@ -578,8 +578,8 @@ result_t wuss_message_test(const char *resources)
     if (tc_send.last_message.your_ref != my_ref)
       goto Failure;
 
-    wuss_window_close(win_recv);
-    wuss_window_close(win_send);
+    wuss_window_destroy(win_recv);
+    wuss_window_destroy(win_send);
     reap_test_tasks();
   }
 
@@ -608,7 +608,7 @@ result_t wuss_message_test(const char *resources)
     if (delegate_send == NULL) goto Failure;
     tc_send.self = delegate_send;
 
-    rc = wuss_send(wuss, delegate_send, NULL, MSG_TEST_ACTION, NULL, 0, 0);
+    rc = wuss_send(delegate_send, NULL, MSG_TEST_ACTION, NULL, 0, 0);
     if (rc != result_OK)
       goto Failure;
 
@@ -650,8 +650,8 @@ result_t wuss_message_test(const char *resources)
     if (delegate_send == NULL) goto Failure;
     tc_send.self = delegate_send;
 
-    rc = wuss_send_recorded(wuss, delegate_send, NULL, MSG_TEST_ACTION,
-                            NULL, 0, 0, NULL);
+    rc = wuss_send_recorded(delegate_send, NULL, MSG_TEST_ACTION, NULL, 0, 0,
+                            NULL);
     if (rc != result_OK)
       goto Failure;
 
@@ -696,12 +696,13 @@ result_t wuss_message_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
 
-    rc = wuss_send_recorded(wuss, delegate_send, win_recv, MSG_TEST_ACTION,
-                            NULL, 0, 0, NULL);
+    rc = wuss_send_recorded(delegate_send, win_recv, MSG_TEST_ACTION, NULL,
+                            0, 0, NULL);
     if (rc != result_OK)
       goto Failure;
 
-    wuss_window_close(win_recv); /* still queued -- close it before it drains */
+    /* still queued -- destroy it before it drains */
+    wuss_window_destroy(win_recv);
 
     /* bounced by the close itself: nothing may stay queued against the
      * freed window, for a later purge or reused address to trip over */
@@ -755,14 +756,14 @@ result_t wuss_message_test(const char *resources)
 
     /* queued, addressed to delegate_recv, which is about to be destroyed
      * still holding it -- must bounce back to delegate_send */
-    rc = wuss_send_recorded(wuss, delegate_send, win_recv, MSG_TEST_ACTION,
-                            NULL, 0, 0, NULL);
+    rc = wuss_send_recorded(delegate_send, win_recv, MSG_TEST_ACTION, NULL,
+                            0, 0, NULL);
     if (rc != result_OK)
       goto Failure;
 
     /* queued, sent by delegate_recv (the one about to be destroyed) -- must
      * be dropped, not delivered to the bystander */
-    rc = wuss_send(wuss, delegate_recv, NULL, MSG_TEST_ACTION, NULL, 0, 0);
+    rc = wuss_send(delegate_recv, NULL, MSG_TEST_ACTION, NULL, 0, 0);
     if (rc != result_OK)
       goto Failure;
 
@@ -832,8 +833,8 @@ result_t wuss_message_test(const char *resources)
     st_b.self = mk_task(wuss, shutdown_handle, &st_b);
     if (st_b.self == NULL) goto Failure;
 
-    rc = wuss_send_recorded(wuss, st_launcher.self, NULL,
-                            wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
+    rc = wuss_send_recorded(st_launcher.self, NULL, wuss_MESSAGE_PRE_QUIT,
+                            NULL, 0, 0, NULL);
     if (rc != result_OK)
       goto Failure;
 
@@ -880,8 +881,8 @@ result_t wuss_message_test(const char *resources)
     st_later.self = mk_task(wuss, shutdown_handle, &st_later);
     if (st_later.self == NULL) goto Failure;
 
-    rc = wuss_send_recorded(wuss, st_launcher.self, NULL,
-                            wuss_MESSAGE_PRE_QUIT, NULL, 0, 0, NULL);
+    rc = wuss_send_recorded(st_launcher.self, NULL, wuss_MESSAGE_PRE_QUIT,
+                            NULL, 0, 0, NULL);
     if (rc != result_OK)
       goto Failure;
 
@@ -900,8 +901,7 @@ result_t wuss_message_test(const char *resources)
      * broadcasts PreQuit again, and this time nobody objects. The whole
      * exchange finishes within one drain. */
     st_unsaved.discarded = 1;
-    rc = wuss_send(wuss, st_unsaved.self, NULL, wuss_MESSAGE_SHUTDOWN, NULL,
-                   0, 0);
+    rc = wuss_send(st_unsaved.self, NULL, wuss_MESSAGE_SHUTDOWN, NULL, 0, 0);
     if (rc != result_OK)
       goto Failure;
 

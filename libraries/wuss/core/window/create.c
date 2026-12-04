@@ -33,7 +33,7 @@ result_t wuss_window_create(wuss_task_t        *task,
                             wuss_backdrop_t     bg,
                             size2d_t            doc,
                             size2d_t            min_doc,
-                            wuss_window_t     **window)
+                            wuss_window_t     **out)
 {
   wuss_t        *wuss;
   box_t          screen;
@@ -43,7 +43,7 @@ result_t wuss_window_create(wuss_task_t        *task,
 
   assert(task    != NULL);
   assert(content != NULL);
-  assert(window  != NULL);
+  assert(out     != NULL);
 
   wuss = task->wuss;
 
@@ -144,6 +144,7 @@ result_t wuss_window_create(wuss_task_t        *task,
 
   win->task = task;
 
+  win->bg_raw        = bg.fill;
   bg.fill.colour     = wuss__resolve_colour(wuss, bg.fill.colour);
   bg.fill.pattern_bg = wuss__resolve_colour(wuss, bg.fill.pattern_bg);
 
@@ -183,7 +184,7 @@ result_t wuss_window_create(wuss_task_t        *task,
   if (!(flags & (wuss_WINDOW_HIDDEN | wuss_WINDOW_PINNED)))
     wuss__zoombox_take(wuss, &win->visible);
 
-  *window = win;
+  *out = win;
 
   return result_OK;
 }

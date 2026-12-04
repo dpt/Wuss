@@ -113,11 +113,11 @@ void wuss__menu_close_from(struct wuss__menu *node)
     {
       wuss_window_t *win;
 
-      /* unhook first: wuss_window_close abandons the chain for a window it
+      /* unhook first: wuss_window_destroy abandons the chain for a window it
        * still contains, and a submenu is closed with the chain linked */
       win          = node->window;
       node->window = NULL;
-      wuss_window_close(win);
+      wuss_window_destroy(win);
     }
     wuss__free(w, node);
   }
@@ -487,7 +487,7 @@ result_t wuss_menu_open_at_pointer(wuss_task_t        *task,
                                    const wuss_menu_t  *menu,
                                    wuss_menu_handle_t *out)
 {
-  return wuss_menu_open(task, menu, wuss_get_pointer(task->wuss), out);
+  return wuss_menu_open(task, menu, task->wuss->pointer, out);
 }
 
 struct wuss__menu *wuss__menu_live_root(wuss_menu_handle_t handle)

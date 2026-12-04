@@ -7,7 +7,7 @@
 
 #include "../impl.h"
 
-int wuss_task_raise_children(wuss_t *wuss, wuss_task_t *parent)
+int wuss_task_raise_children(wuss_task_t *parent)
 {
   list_t      *t;
   list_t      *w;
@@ -15,7 +15,7 @@ int wuss_task_raise_children(wuss_t *wuss, wuss_task_t *parent)
   int          found;
 
   found = 0;
-  for (t = wuss->tasks.next; t != NULL; t = t->next)
+  for (t = parent->wuss->tasks.next; t != NULL; t = t->next)
   {
     child = wuss__task_from_link(t);
     if (child->parent != parent)

@@ -125,6 +125,7 @@ Menu shortcuts (fire when the task has the focus):
 | F9            | Redo            | lettering painting                                                                                                                                                    |
 | Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
 | Delete        | Clear (glyph)   | lettering                                                                                                                                                             |
+| F4            | Find (character) | lettering                                                                                                                                                            |
 | Ctrl-X C V    | Cut, Copy, Paste (pixels) | painting                                                                                                                                                    |
 | Ctrl-A Z I    | Select all, Clear selection, Invert | lettering painting                                                                                                                                |
 | F Delete      | Fill, Clear selection (foreground, background) | painting                                                                                                                               |
@@ -153,6 +154,7 @@ Direct keys:
 | checker                             | Left / Right        | Previous / next pattern                                 |
 | checker                             | Up / Down           | Wider / narrower bands                                  |
 | compositing                         | Left / Right        | Previous / next operator                                |
+| configuring                         | Return              | Apply the Timing settings (Mousing window)              |
 | curving                             | Left / Right        | Previous / next curve kind                              |
 | curving                             | Up / Down           | Scroll (wheel equivalent)                               |
 | doughnut                            | Arrows              | Rotate (a / b)                                          |
@@ -212,11 +214,11 @@ Direct keys:
 | zxtask                              | Arrows              | Kempston joystick                                       |
 | zxtask                              | `.`                 | Kempston fire                                           |
 | zxtask                              | Other ASCII         | Spectrum keyboard (Shift = Caps Shift)                  |
-| dialogues                           | Return / Escape     | OK / Cancel                                             |
+| dialogues                           | Return / Escape     | default action (e.g. Rename) / Cancel                   |
 
 `zxtask` is the Spectrum games, Chase H.Q. and The Great Escape.
 
-Tasks with no key handling (all keys unclaimed): palette configuring icons display reading pinboard pooling taskmanager. `keys` is the key-test task and records everything but the function keys.
+Tasks with no key handling (all keys unclaimed): palette icons display reading pinboard pooling taskmanager. `keys` is the key-test task and records everything but the function keys.
 
 ## Collisions to avoid
 
@@ -250,7 +252,7 @@ Adopt all of these as defined by the guide. Keys marked "new" have no code today
 | F9         | Redo                                     |
 | F7 F10 F11 | Free for apps and the system (see below) |
 
-Done: F3 is the Save shortcut on every task with a Save row (Ctrl-S is gone), painting Undo is F8 and painting Redo is F9. The other keys need a function no task has yet: Help (F1), Load (F2), Insert (Shift-F2), Find (F4), Go to (F5) and Sort (F6). Wire each when a task gains the function: give its menu row the shortcut label and the shortcut dispatcher does the rest.
+Done: F3 is the Save shortcut on every task with a Save row (Ctrl-S is gone), painting Undo is F8, painting Redo is F9 and lettering Find is F4. The other keys need a function no task has yet: Help (F1), Load (F2), Insert (Shift-F2), Go to (F5) and Sort (F6). Wire each when a task gains the function: give its menu row the shortcut label and the shortcut dispatcher does the rest.
 
 ### Ctrl keys
 
@@ -376,7 +378,7 @@ The guide is silent on these, so macOS chords lead. Each has a function-key fall
 - **Clipboard**: done. `wuss_clipboard_set`, `wuss_clipboard_get` and `wuss_clipboard_generation` hold the text, and the SDL frontend syncs it with the host clipboard around each key press. The RISC OS frontend has no host bridge.
 - **Selection**: done for writables, as an anchor beside the caret index. There is no mouse drag, double-click or Shift-arrow selection yet.
 - **Hide and restore**: done. `wuss_task_set_hidden` hides an app's windows (never the back stack, which holds the icon bar). `wuss_task_hide_app`, `wuss_task_hide_others` and `wuss_task_show_all` sit behind Ctrl-H, Ctrl-Shift-H and Ctrl-F11, and the F11 forms. Show all focuses the frontmost window rather than the last one hidden.
-- **Cycle and raise**: done as `wuss_task_front`, `wuss_task_cycle_windows` and `wuss_cycle_tasks`, with no recency list. Next app raises the rearmost other app and previous app sends the front app behind the rest, so repeated presses walk the whole z-order. Only visible focusable regular windows take part, and an app is a task together with its child tasks.
+- **Cycle and raise**: done as `wuss_task_front`, `wuss_task_cycle_windows` and `wuss_task_cycle_apps`, with no recency list. Next app raises the rearmost other app and previous app sends the front app behind the rest, so repeated presses walk the whole z-order. Only visible focusable regular windows take part, and an app is a task together with its child tasks.
 - **Quit app**: done as `taskapp_quit`. An icon bar app counts its modified documents and asks with a Quit? dialogue. Any other task falls back to `wuss_task_close_windows`.
 - **Quit Wuss**: done as `tasks_shutdown`, after the RISC OS desktop shutdown protocol. The launcher broadcasts a recorded `wuss_MESSAGE_PRE_QUIT`. An app with unsaved documents acknowledges it, which stops the shutdown, and asks with a Quit? dialogue. Discard sends `wuss_MESSAGE_SHUTDOWN`, which starts the shutdown again. If nobody objects, the message bounces and Wuss quits.
 

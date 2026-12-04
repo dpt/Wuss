@@ -39,7 +39,7 @@ void wuss_task_destroy(wuss_task_t *doomed)
 
   wuss = doomed->wuss;
 
-  /* Mark the teardown so wuss_window_close's autoclose path doesn't also
+  /* Mark the teardown so wuss_window_destroy's autoclose path doesn't also
    * fire QUIT and free the node from under us. */
   doomed->flags |= wuss_TASK__REAPING;
 
@@ -80,10 +80,10 @@ void wuss_task_destroy(wuss_task_t *doomed)
   wuss__message_purge_task(wuss, doomed);
 
   /* Force-close every window the task owns, in task-list order. No
-   * PRE_CLOSE/CLOSE -- wuss_window_close is the unvetoable teardown. Each
+   * PRE_CLOSE/CLOSE -- wuss_window_destroy is the unvetoable teardown. Each
    * close unlinks the window's task_link, so re-read the head each time. */
   while ((e = doomed->windows.next) != NULL)
-    wuss_window_close(wuss__window_from_task_link(e));
+    wuss_window_destroy(wuss__window_from_task_link(e));
 
 #ifdef WUSS_ICONBAR
   wuss__iconbar_task_destroyed(wuss, doomed);

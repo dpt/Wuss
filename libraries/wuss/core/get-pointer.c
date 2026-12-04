@@ -4,9 +4,10 @@
 
 #include "impl.h"
 
-point_t wuss_get_pointer(const wuss_t *wuss)
+void wuss_get_pointer(const wuss_t *wuss, point_t *p)
 {
   assert(wuss != NULL);
+  assert(p != NULL);
 
-  return wuss->pointer;
+  *p = wuss->pointer;
 }

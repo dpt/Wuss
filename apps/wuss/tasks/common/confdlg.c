@@ -100,7 +100,7 @@ static void confdlg_dismiss(confdlg_t *conf)
 }
 
 /* SELECT dismisses the menu chain; ADJUST resets the sliders instead */
-static result_t confdlg_cancel(void *opaque, wuss_button_t button)
+static result_t confdlg_cancel(wuss_button_t button, void *opaque)
 {
   confdlg_t *conf;
 
@@ -137,7 +137,7 @@ static result_t confdlg_commit(confdlg_t    *conf,
   return conf->desc->applied(conf->instance, old);
 }
 
-static result_t confdlg_apply(void *opaque, wuss_button_t button)
+static result_t confdlg_apply(wuss_button_t button, void *opaque)
 {
   confdlg_t *conf;
 
@@ -146,7 +146,7 @@ static result_t confdlg_apply(void *opaque, wuss_button_t button)
   return confdlg_commit(conf, button, *confdlg_field(conf, 0));
 }
 
-static result_t confdlg_default(void *opaque, wuss_button_t button)
+static result_t confdlg_default(wuss_button_t button, void *opaque)
 {
   result_t   rc;
   confdlg_t *conf;
@@ -281,8 +281,9 @@ static result_t confdlg_relayout(confdlg_t *conf)
   for (row = 0; row < conf->desc->nrows; row++)
     if (conf->sets[row] != NULL)
       wuss_stringset_set_bbox(conf->sets[row],
-                              boxes[confdlg_icon_item(conf,
-                                                      row * ICONS_PER_ROW + 1)]);
+                              &boxes[confdlg_icon_item(conf,
+                                                       row * ICONS_PER_ROW +
+                                                       1)]);
 
   return result_OK;
 }
@@ -323,8 +324,8 @@ result_t confdlg_create(confdlg_t            *conf,
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create(&conf->dialogue, instance->delegate, min_sz,
-                            "Configuration", confdlg_fillout, conf);
+  rc = wuss_dialogue_create(instance->delegate, min_sz, "Configuration",
+                            confdlg_fillout, conf, &conf->dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -379,12 +380,12 @@ result_t confdlg_create(confdlg_t            *conf,
     r = &desc->rows[row];
     if (r->strings != NULL)
     {
-      rc = wuss_stringset_create(&conf->sets[row],
-                                 wuss_dialogue_window(conf->dialogue),
+      rc = wuss_stringset_create(wuss_dialogue_window(conf->dialogue),
                                  boxes[confdlg_icon_item(conf,
                                                          row * ICONS_PER_ROW + 1)],
                                  r->label, -1, r->strings,
-                                 r->max - r->min + 1, NULL, NULL);
+                                 r->max - r->min + 1, NULL, NULL,
+                                 &conf->sets[row]);
       if (rc != result_OK)
         goto exit;
       rc = wuss_stringset_set_index(conf->sets[row],

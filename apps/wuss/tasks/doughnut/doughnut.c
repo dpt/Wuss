@@ -605,7 +605,7 @@ static result_t doughnut_menu_select(doughnut_task_t    *task,
                                 NELEMS(doughnut_tubes),
                                 event->data.menu_select.index);
 
-  if (wuss_colourlist_selected(&task->colours, event))
+  if (wuss_colourlist_selected(&task->colours, task->base.wuss, event))
   {
     doughnut_palette_build(task);
     wuss_window_invalidate_visible(task->base.window);

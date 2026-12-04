@@ -31,9 +31,14 @@ typedef struct pooling_task
 pooling_task_t;
 
 /* wuss_gridview_item_fn_t: opaque is the pooling_task_t */
-static void pooling_item(int index, void *opaque, wuss_gridview_item_t *out)
+static void pooling_item(wuss_gridview_t      *gridview,
+                         int                   index,
+                         wuss_gridview_item_t *out,
+                         void                 *opaque)
 {
   pooling_task_t *task;
+
+  NOT_USED(gridview);
 
   task = opaque;
 
@@ -45,12 +50,12 @@ static result_t pooling_init(pooling_task_t *task)
 {
   result_t rc;
 
-  rc = wuss_gridview_window_create(&task->gv, task->base.delegate, &task_place,
+  rc = wuss_gridview_window_create(task->base.delegate, &task_place,
                                    "Sprite pool",
                                    wuss_iconpool_count(task->base.wuss),
                                    pooling_item,
                                    POOLING_LABEL_CHARS, NULL, task, 0,
-                                   &task->base.window);
+                                   &task->gv, &task->base.window);
   if (rc != result_OK)
     return rc;
 
@@ -64,6 +69,7 @@ static result_t pooling_handle(wuss_window_t      *window,
                                const wuss_event_t *event,
                                void               *task_data)
 {
+  result_t        rc;
   pooling_task_t *pt;
 
   NOT_USED(window);
@@ -77,9 +83,10 @@ static result_t pooling_handle(wuss_window_t      *window,
     return result_OK;
 
   default:
+    rc = result_OK;
     if (pt->gv != NULL)
-      (void) wuss_gridview_handle_event(pt->gv, event);
-    return result_OK;
+      (void) wuss_gridview_handle_event(pt->gv, event, &rc);
+    return rc;
   }
 }
 

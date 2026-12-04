@@ -29,11 +29,11 @@ result_t snapshot_bitmap(wuss_window_t    *window,
 
 /* create a Save As dialogue for PNG files: wuss_saveas_create with the
  * filetype filled in */
-result_t snapshot_saveas_create(wuss_saveas_t        **out,
-                                wuss_t                *wuss,
+result_t snapshot_saveas_create(wuss_t                *wuss,
                                 const char            *leafname,
                                 wuss_saveas_save_fn_t *save_fn,
-                                void                  *opaque);
+                                void                  *opaque,
+                                wuss_saveas_t        **out);
 
 #endif /* WUSS_APP */
 

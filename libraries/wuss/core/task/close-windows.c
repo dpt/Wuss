@@ -7,11 +7,15 @@
 
 #include "../impl.h"
 
-result_t wuss_task_close_windows(wuss_t *wuss, wuss_task_t *task)
+result_t wuss_task_close_windows(wuss_task_t *task)
 {
   result_t       rc;
+  wuss_t        *wuss;
   list_t        *t;
   wuss_window_t *window;
+
+  /* read now: the last close may free the task */
+  wuss = task->wuss;
 
   for (;;)
   {

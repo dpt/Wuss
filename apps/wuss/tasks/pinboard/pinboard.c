@@ -181,7 +181,7 @@ static int pinboard_rows(const pinboard_t *pb)
 {
   size2d_t screen;
 
-  screen = wuss_get_screen_size(pb->wuss);
+  wuss_get_screen_size(pb->wuss, &screen);
 
   return MAX((screen.h - PINBOARD_ICONBAR - PINBOARD_MARGIN) /
              PINBOARD_CELL_H(pb->wuss), 1);
@@ -191,7 +191,7 @@ static int pinboard_columns(const pinboard_t *pb)
 {
   size2d_t screen;
 
-  screen = wuss_get_screen_size(pb->wuss);
+  wuss_get_screen_size(pb->wuss, &screen);
 
   return MAX((screen.w - 2 * PINBOARD_MARGIN) / PINBOARD_CELL_W, 1);
 }
@@ -385,14 +385,14 @@ static void pinboard_open(pinboard_t *pb, int i)
   pin = &pb->pins[i];
   if (pin->is_dir)
   {
-    (void) wuss_send(pb->wuss, pb->task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
+    (void) wuss_send(pb->task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
                      pin->path, strlen(pin->path) + 1, 0);
     return;
   }
 
   open.filetype = pin->type;
   snprintf(open.path, sizeof(open.path), "%s", pin->path);
-  (void) wuss_send_recorded(pb->wuss, pb->task, NULL, wuss_MESSAGE_DATA_OPEN,
+  (void) wuss_send_recorded(pb->task, NULL, wuss_MESSAGE_DATA_OPEN,
                             &open, sizeof(open), 0, NULL);
 }
 
@@ -408,7 +408,7 @@ static void pinboard_open_bounced(pinboard_t *pb, const wuss_message_t *msg)
       tasks_run_type(((const wuss_data_open_t *) msg->data)->filetype) ==
         result_OK)
   {
-    (void) wuss_send_recorded(pb->wuss, pb->task, NULL,
+    (void) wuss_send_recorded(pb->task, NULL,
                               wuss_MESSAGE_DATA_OPEN, msg->data, msg->size,
                               0, &pb->open_retry);
     return;
@@ -438,7 +438,7 @@ static void pinboard_reveal_selection(pinboard_t *pb)
 
   for (i = 0; i < pb->npins; i++)
     if (pb->pins[i].selected && path_parent(pb->pins[i].path, dir, sizeof(dir)))
-      (void) wuss_send(pb->wuss, pb->task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
+      (void) wuss_send(pb->task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
                        dir, strlen(dir) + 1, 0);
 }
 
@@ -621,8 +621,8 @@ static void pinboard_redraw(pinboard_t *pb, const wuss_event_t *event)
   int             n;
   const colour_t *palette;
 
-  scr    = event->data.redraw.scr;
-  screen = wuss_get_screen_size(pb->wuss);
+  scr = event->data.redraw.scr;
+  wuss_get_screen_size(pb->wuss, &screen);
 
   if (pb->have_image && pb->image_mode == PINBOARD_IMAGE_CENTRE)
     (void) screen_copy_bitmap_dithered(scr,
@@ -695,11 +695,11 @@ static void pinboard_drag_maybe(pinboard_t *pb, point_t p)
   {
     at = POINT(pb->hotspot.x - (PINBOARD_CELL_W - glyph->size.w) / 2,
                pb->hotspot.y - PINBOARD_PAD);
-    rc = wuss_drag_start_bitmap(pb->wuss, pb->window, glyph, at);
+    rc = wuss_drag_start_bitmap(pb->window, glyph, at);
   }
   else
   {
-    rc = wuss_drag_start(pb->wuss, pb->window,
+    rc = wuss_drag_start(pb->window,
                          SIZE2D(PINBOARD_CELL_W, PINBOARD_CELL_H(pb->wuss)),
                          pb->hotspot);
   }
@@ -725,7 +725,7 @@ static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
 
   if (event->data.drag_end.drop == pb->window)
   {
-    p = wuss_get_pointer(pb->wuss);
+    wuss_get_pointer(pb->wuss, &p);
     p = POINT(p.x - pb->hotspot.x + PINBOARD_CELL_W / 2,
               p.y - pb->hotspot.y + PINBOARD_CELL_H(pb->wuss) / 2);
     pinboard_invalidate_pin(pb, i);
@@ -739,7 +739,7 @@ static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
 
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
-  (void) wuss_send_to(pb->wuss, pb->task, &target, wuss_MESSAGE_DATA_LOAD,
+  (void) wuss_send_to(pb->task, &target, wuss_MESSAGE_DATA_LOAD,
                       pb->pins[i].path, strlen(pb->pins[i].path) + 1, 0);
 }
 
@@ -858,7 +858,7 @@ static void pinboard_actor_send(pinboard_t                *pb,
 {
   ref->owner = pb->actors[i].owner;
   ref->id    = pb->actors[i].id;
-  (void) wuss_send(pb->wuss, pb->task, NULL, action, ref, size, 0);
+  (void) wuss_send(pb->task, NULL, action, ref, size, 0);
 }
 
 /* a SELECT or ADJUST press on actor i: tell its owner */
@@ -889,7 +889,7 @@ static void pinboard_actor_drag_maybe(pinboard_t *pb, point_t p)
   pb->hotspot     = POINT(pb->press_point.x - a->pos.x,
                           pb->press_point.y - a->pos.y);
 
-  if (wuss_drag_start_bitmap(pb->wuss, pb->window, a->bitmap,
+  if (wuss_drag_start_bitmap(pb->window, a->bitmap,
                              pb->hotspot) != result_OK)
     return;
 
@@ -911,7 +911,7 @@ static void pinboard_actor_drag_end(pinboard_t         *pb,
 
   if (!event->data.drag_end.cancelled)
   {
-    p                 = wuss_get_pointer(pb->wuss);
+    wuss_get_pointer(pb->wuss, &p);
     pb->actors[i].pos = POINT(p.x - pb->hotspot.x, p.y - pb->hotspot.y);
   }
   pinboard_invalidate_actor(pb, i);
@@ -986,14 +986,13 @@ static result_t pinboard_menu_select(pinboard_t         *pb,
 {
   result_t           rc;
   const wuss_menu_t *menu;
-  int                index, ok, pin;
+  int                index, pin;
   wuss_colour_t      colour;
 
   menu  = event->data.menu_select.menu;
   index = event->data.menu_select.index;
 
-  colour = wuss_colourmenu_selected(event, &ok);
-  if (ok)
+  if (wuss_colourmenu_selected(pb->wuss, event, &colour))
   {
     if (colour != wuss_NO_BACKGROUND)
     {
@@ -1202,6 +1201,7 @@ static result_t pinboard_message(pinboard_t         *pb,
   char                  path[DPTLIB_MAXPATH];
   const char           *dot;
   int                   cell;
+  point_t               p;
   int                   i;
 
   msg = event->data.message;
@@ -1220,7 +1220,7 @@ static result_t pinboard_message(pinboard_t         *pb,
       return result_OK;
     pinboard_actor_message(pb, msg->sender,
                            (const wuss_pinboard_actor_t *) msg->data);
-    return wuss_acknowledge(pb->wuss, pb->task, msg);
+    return wuss_acknowledge(pb->task, msg);
   }
 
   if (msg->action != wuss_MESSAGE_PINBOARD_PIN &&
@@ -1244,17 +1244,18 @@ static result_t pinboard_message(pinboard_t         *pb,
         !bitmap_loads_filetype(filetype_from_ext(dot).riscos) ||
         pinboard_set_image(pb, path) != result_OK)
       return result_OK;
-    return wuss_acknowledge(pb->wuss, pb->task, msg);
+    return wuss_acknowledge(pb->task, msg);
   }
   else
   {
-    cell = pinboard_cell_at(pb, wuss_get_pointer(pb->wuss));
+    wuss_get_pointer(pb->wuss, &p);
+    cell = pinboard_cell_at(pb, p);
   }
 
   if (pinboard_pin(pb, path, cell) != result_OK)
     return result_OK;
 
-  return wuss_acknowledge(pb->wuss, pb->task, msg);
+  return wuss_acknowledge(pb->task, msg);
 }
 
 static void pinboard_destroy(pinboard_t *pb)
@@ -1266,6 +1267,24 @@ static void pinboard_destroy(pinboard_t *pb)
   pinboard_drop_image(pb);
   free(pb->pins);
   free(pb);
+}
+
+/* Take the label and backdrop colours from the live config again, after a
+ * theme switch. The start-up image stays the one Clear goes back to. */
+static void pinboard_take_colours(pinboard_t *pb)
+{
+  wuss_config_t   config;
+  const bitmap_t *image;
+
+  wuss_get_config(pb->wuss, &config);
+
+  image                = pb->initial.image;
+  pb->initial          = config.backdrop;
+  pb->initial.image    = image;
+  pb->backdrop         = config.backdrop;
+  pb->label_fg         = config.button.fg;
+  pb->label_bg         = config.body.window;
+  pb->label_accent     = config.accent.colour;
 }
 
 static result_t pinboard_handle(wuss_window_t      *window,
@@ -1293,6 +1312,11 @@ static result_t pinboard_handle(wuss_window_t      *window,
   case wuss_EVENT_RELAYOUT:
     /* a new screen size: the scaled image is remade at the next redraw */
     pinboard_drop_scaled(pb);
+    wuss_window_invalidate_visible(pb->window);
+    return result_OK;
+
+  case wuss_EVENT_PALETTE:
+    pinboard_take_colours(pb);
     wuss_window_invalidate_visible(pb->window);
     return result_OK;
 

@@ -68,7 +68,7 @@ extern "C"
  *                     to doc, and to the built-in floor, so it can never
  *                     make a window unusably small or larger than its
  *                     document.
- * \param[out] window  Newly created window. Becomes the frontmost window of
+ * \param[out] out     Newly created window. Becomes the frontmost window of
  *                     its stack: middle unless flags includes
  *                     wuss_WINDOW_STACK_TOP or wuss_WINDOW_STACK_BACK.
  * \return \ref result_OK on success, \ref result_WUSS_TOO_SMALL if content's
@@ -84,7 +84,7 @@ result_t wuss_window_create(wuss_task_t        *task,
                             wuss_backdrop_t     bg,
                             size2d_t            doc,
                             size2d_t            min_doc,
-                            wuss_window_t     **window);
+                            wuss_window_t     **out);
 
 /**
  * Create a window, letting Wuss choose its position.
@@ -105,7 +105,7 @@ result_t wuss_window_create(wuss_task_t        *task,
  * \param[in]  bg      Content background, as wuss_window_create.
  * \param[in]  doc     Virtual document extent, as wuss_window_create.
  * \param[in]  min_doc Minimum content size, as wuss_window_create.
- * \param[out] window  Newly created window. Becomes the topmost window.
+ * \param[out] out     Newly created window. Becomes the topmost window.
  * \return \ref result_OK on success, \ref result_WUSS_TOO_SMALL if size's
  *         width or height is not positive, \ref result_OOM if the layout
  *         tracker could not be created, or another result code from
@@ -118,7 +118,7 @@ result_t wuss_window_create_placed(wuss_task_t        *task,
                                    wuss_backdrop_t     bg,
                                    size2d_t            doc,
                                    size2d_t            min_doc,
-                                   wuss_window_t     **window);
+                                   wuss_window_t     **out);
 
 /**
  * Where an anchored window goes on the screen: one horizontal value OR'd
@@ -207,7 +207,7 @@ wuss_place_t;
  * \param[in]  bg      Content background, as wuss_window_create.
  * \param[in]  doc     Virtual document extent, as wuss_window_create.
  * \param[in]  min_doc Minimum content size, as wuss_window_create.
- * \param[out] window  Newly created window, as wuss_window_create.
+ * \param[out] out     Newly created window, as wuss_window_create.
  * \return \ref result_OK on success, \ref result_WUSS_TOO_SMALL if size's
  *         width or height is not positive, \ref result_OOM if the layout
  *         tracker could not be created, or another result code from
@@ -221,7 +221,7 @@ result_t wuss_window_create_at(wuss_task_t        *task,
                                wuss_backdrop_t     bg,
                                size2d_t            doc,
                                size2d_t            min_doc,
-                               wuss_window_t     **window);
+                               wuss_window_t     **out);
 
 /**
  * Move an open window to where \p place would open one of its current size,
@@ -245,7 +245,7 @@ result_t wuss_window_place(wuss_window_t      *window,
  *
  * \param[in] doomed Window to destroy. NULL is a no-op.
  */
-void wuss_window_close(wuss_window_t *doomed);
+void wuss_window_destroy(wuss_window_t *doomed);
 
 /**
  * Attempt to close a window, giving its task a chance to veto.
@@ -253,7 +253,7 @@ void wuss_window_close(wuss_window_t *doomed);
  * Fires wuss_EVENT_PRE_CLOSE to the task; a non-OK return vetoes the close,
  * the window stays open and that result is returned. Otherwise fires
  * wuss_EVENT_CLOSE (while the window is still alive) and then destroys the
- * window as per wuss_window_close.
+ * window as per wuss_window_destroy.
  *
  * This is the path the titlebar close icon takes.
  *
@@ -355,6 +355,14 @@ result_t wuss_window_resize(wuss_window_t *window, size2d_t size);
  */
 result_t wuss_window_set_doc(wuss_window_t *window, size2d_t doc);
 
+/**
+ * Fetch a window's virtual document extent.
+ *
+ * \param[in]  window Window to query.
+ * \param[out] doc    Filled in with the document extent.
+ */
+void wuss_window_get_doc(const wuss_window_t *window, size2d_t *doc);
+
 /** Pass as a component of wuss_window_set_min_size to leave that axis as it
  * is. */
 #define wuss_KEEP (-1)
@@ -403,7 +411,7 @@ void wuss_window_restack(wuss_window_t *window, wuss_zorder_t reason);
  * \param[in] window Window to test.
  * \return Non-zero if frontmost, else zero. Zero if \p window is hidden.
  */
-int wuss_window_is_front(wuss_window_t *window);
+int wuss_window_is_front(const wuss_window_t *window);
 
 /**
  * Count every window in all stacks, toolbars, panes and menus included.
@@ -585,7 +593,7 @@ wuss_edge_t;
  * The toolbar is moved into the parent's stack, directly above the parent,
  * and from then on the group restacks together: restacking either window
  * restacks both. Hiding or showing the parent hides or shows its toolbars.
- * Closing the parent closes its toolbars too, as wuss_window_close does,
+ * Closing the parent closes its toolbars too, as wuss_window_destroy does,
  * without any events of their own. wuss_window_move does nothing to a
  * toolbar; wuss_window_resize works and re-lays out the group.
  *

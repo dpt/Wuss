@@ -22,6 +22,13 @@ Each config has its own build directory. There is **no** plain `build/`. Never r
 - `build-sdl/` — Release, ASan on, tests and apps on (`BUILD_APPS=ON`). Use it for the interactive `wuss` app (target `wuss`) and for anything under `apps/wuss/tasks/`.
 - `build-wuss-min/` — Release, tests with `WUSS_FURNITURE=OFF`. It checks that the subsystem options still build when trimmed. If it is missing, configure with `cmake -B build-wuss-min -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=YES -DWUSS_FURNITURE=OFF -DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
 - RISC OS: GCCSDK cross build through `cmake/riscos.cmake`. No build directory exists for it. Leave it alone unless you work on RISC OS.
+- `build-macos/` — Release, no ASan, `WUSS_MACOS_BUNDLE=ON`. It makes a self-contained `Wuss.app`. If it is missing, follow these steps:
+  1. Configure with `cmake -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_APPS=ON -DWUSS_MACOS_BUNDLE=ON -DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
+  2. Build with `cmake --build build-macos --target wuss`.
+  3. Assemble with `cmake --install build-macos --prefix "$PWD/build-macos/dist"`. This step copies `resources/` (without `test` and `sources`) and DPTLib's bmfonts into the bundle. `fixup_bundle` copies the Homebrew dylibs into `Contents/Frameworks`. Then `codesign` signs the bundle ad hoc.
+  4. Run `open build-macos/dist/Wuss.app`. The app finds its resources in `Contents/Resources` through `SDL_GetBasePath`. `--resources` still overrides that.
+
+  Do not turn on `USE_ASAN` here, or `fixup_bundle` also copies the ASan runtime. The bundle is for one architecture and has no Developer ID signature or notarisation. The icon is `apps/wuss/macos/wuss.icns`, made from `resources/wuss-large.png` with `sips` and `iconutil`.
 - `build-emscripten/` — WebAssembly build of the `wuss` app. If it is missing, follow these steps:
   1. Configure with `emcmake cmake -B build-emscripten -G Ninja -DBUILD_APPS=ON -DBUILD_TESTS=OFF`.
   2. Build with `cmake --build build-emscripten --target wuss`.
@@ -31,10 +38,7 @@ Each config has its own build directory. There is **no** plain `build/`. Never r
 
 CMake options:
 
-- `BUILD_TESTS`.
 - `BUILD_APPS`: the `wuss` app. It needs `WUSS_FURNITURE` and `WUSS_COMPONENTS`, and SDL3 off RISC OS.
-- `USE_ASAN`: ASan + UBSan. DPTLib reads the same cache variable.
-- Subsystems, all default ON: `WUSS_FURNITURE`, `WUSS_ICONBAR`, `WUSS_ICONS`, `WUSS_MENUS` (implies icons), `WUSS_GADGETS` (implies menus), `WUSS_COMPONENTS` (implies gadgets).
 - DPTLib's own options (`USE_FORTIFY`, `DPTLIB_IMAGES_READ_ONLY`) pass through.
 
 `BUILD_APPS` turns on DPTLib's `DPTLIB_CRT` off RISC OS, with `DPTLIB_CRT_VULKAN` off. Wuss cannot recreate its window to reclaim a swapchain on Linux.
@@ -77,9 +81,7 @@ To drive the real `wuss` app headless:
 1. Write a script. The commands are `move`, `click`, `key`, `wait N`, `dump`, `png FILE` and `quit`. See `apps/wuss/script.h`.
 2. From the repo root, run `SDL_VIDEODRIVER=dummy build-sdl/wuss --script FILE`.
 
-`png` dumps the framebuffer, not the desktop.
-
-Painting task: run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --script FILE`. To open a canvas, use `click select 447 450`, `wait 5`, `click select 578 411`, `wait 10`. The canvas content starts at y=121. The size bar pane is 222,90–622,120. Slider end caps ignore clicks, so click inside the trough. Crop and zoom screenshots with `sips` (no PIL).
+`png` dumps the framebuffer, not the desktop. For the Painting task, see `apps/wuss/AGENTS.md`.
 
 ### Adding a new test
 
@@ -149,6 +151,10 @@ A change can add, remove, rebind or rename a key. The key can be a system chord,
 
 A new task with keys gets its own group in the table. Leave out a task's key when a system chord shadows it. That key never reaches the task.
 
+## Menus
+
+Before you build or change any task menu, read `apps/wuss/AGENTS.md` and `docs/windowing/menu-standard.md`.
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/): `<type>[optional scope]: <description>`, e.g. `fix(menu): keep ticks live`. Common types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build`. For breaking changes, add a `!` before the colon (or a `BREAKING CHANGE:` footer).
@@ -163,10 +169,4 @@ times out, the agent does not have the key. Ask the user to `ssh-add`. Do not tr
 
 ## Releases
 
-Run DPTLib's `tools/release.py` from the repo root: `python3 ../DPTLib/tools/release.py <command>`. See DPTLib's AGENTS.md for the steps (`check`, `cut --test`, `merge`, `push`, `start`). Wuss differs in three ways:
-
-- `merge` makes a `--no-ff` merge commit on `main`, as Wuss always did.
-- `cut` also changes the `Unreleased.` line in `SUMMARY.md` to `Released YYYY-MM-DD.`. `check` needs the summary headed `# Wuss X.Y.Z`.
-- `check` refuses a DPTLib `GIT_TAG` that is not a release tag (e.g. `develop`). Release DPTLib and bump the pin first.
-
-After `start`, when you summarise the new version's changes, rewrite `SUMMARY.md` for that version.
+For a release, use the `release` skill (`.claude/skills/release/SKILL.md`).

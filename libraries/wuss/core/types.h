@@ -38,6 +38,7 @@
 #include "../icon.h"
 #endif
 #include "../menu.h"
+#include "../component.h"
 
 
 #define WUSS_TITLE_MAX               255
@@ -69,11 +70,13 @@
 #define WUSS_FALLBACK_FONT_HEIGHT 10
 
 /* The icon bar's height is a WUSS_ICONBAR_ICON high icon, WUSS_ICONBAR_TEXT_PAD
- * of clear space, a label of the system font and WUSS_ICONBAR_MARGIN, split
- * 5:3 above:below the icon and label. See wuss__iconbar_height */
+ * of clear space, a label of the system font, WUSS_ICONBAR_ABOVE above them
+ * and WUSS_ICONBAR_BELOW below them, as RISC OS lays out its icon bar. See
+ * wuss__iconbar_height */
 #define WUSS_ICONBAR_ICON     34
 #define WUSS_ICONBAR_TEXT_PAD 2
-#define WUSS_ICONBAR_MARGIN   21
+#define WUSS_ICONBAR_ABOVE    8
+#define WUSS_ICONBAR_BELOW    4
 
 /* The safe area wuss_window_create_at places windows in: the screen inset by
  * WUSS_SAFE_INSET, and at the bottom by WUSS_SAFE_INSET_BOTTOM(wuss), which
@@ -125,7 +128,8 @@ typedef enum wuss_window_state
   wuss_WINDOW_STATE_TOGGLED = 1 << 0, /* currently at TOGGLE_SIZE's "full" size */
   wuss_WINDOW_STATE_TASK_HIDDEN = 1 << 1, /* hidden by wuss_task_set_hidden */
   wuss_WINDOW_STATE_PARENT_HIDDEN = 1 << 2, /* toolbar hidden along with its parent */
-  wuss_WINDOW_STATE_PANE = 1 << 3 /* toolbar attached inside its parent; see wuss_window_attach_pane */
+  wuss_WINDOW_STATE_PANE = 1 << 3, /* toolbar attached inside its parent; see wuss_window_attach_pane */
+  wuss_WINDOW_STATE_KEEPS_MENU = 1 << 4 /* a press on it leaves an open menu chain open: error reports */
 }
 wuss_window_state_t;
 
@@ -397,7 +401,7 @@ struct wuss
     unsigned int  ms;
     point_t       point;
     wuss_button_t button;
-    /* Cleared to NULL by wuss_window_close like pointer_window/focus, so a
+    /* Cleared to NULL by wuss_window_destroy like pointer_window/focus, so a
      * reused allocation can never false-match. */
     wuss_window_t *window;
   }
@@ -480,6 +484,12 @@ struct wuss
 #ifdef WUSS_MENUS
   /* Opaque; defined in menu/impl.h, reached only via wuss__menu_* (menu.h). */
   struct wuss__menu_session *menu;
+#endif
+#ifdef WUSS_COMPONENTS
+  /* Opaque; per-wuss colour and font menus, built lazily (component.h). */
+  struct wuss__colourmenu   *colourmenu;
+  struct wuss__fontmenu     *fontmenu;
+  struct wuss__proginfo      proginfo;
 #endif
 #ifdef WUSS_ICONBAR
   struct
@@ -578,6 +588,8 @@ struct wuss_window
   wuss_task_t        *task;   /* owning task, set at create, immutable; never
                               * NULL */
   wuss_backdrop_t     bg; /* content background; colour==wuss_NO_BACKGROUND: none */
+  wuss_fill_t         bg_raw; /* bg.fill as given, symbolic colours kept so a
+                               * theme switch can resolve them again */
   wuss_window_flags_t flags;
   wuss_stack_t        stack;  /* which wuss_t::z_order list link is on */
   point_t             scroll; /* offset into virtual content space of the
@@ -614,5 +626,15 @@ struct wuss_window
   int                 cap_icons;
 #endif
 };
+
+static inline int wuss__window_keeps_menu(const wuss_window_t *window)
+{
+  return (window->state & wuss_WINDOW_STATE_KEEPS_MENU) != 0;
+}
+
+static inline void wuss__window_set_keeps_menu(wuss_window_t *window)
+{
+  window->state |= wuss_WINDOW_STATE_KEEPS_MENU;
+}
 
 #endif /* WUSS_CORE_TYPES_H */

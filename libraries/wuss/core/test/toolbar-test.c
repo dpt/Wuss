@@ -103,12 +103,12 @@ result_t wuss_toolbar_test(const char *resources)
     if (rc != result_OK) goto Failure;
     if (wuss_window_attach(bad, parent, wuss_EDGE_LEFT, wuss_ALIGN_TOP, 0) !=
         result_BAD_ARG) goto Failure;
-    wuss_window_close(bad);
+    wuss_window_destroy(bad);
 
     if (mk_toolbar(other, 20, 20, &stray) != result_OK) goto Failure;
     if (wuss_window_attach(stray, parent, wuss_EDGE_LEFT, wuss_ALIGN_TOP, 0)
         != result_BAD_ARG) goto Failure;
-    wuss_window_close(stray);
+    wuss_window_destroy(stray);
 
     if (wuss_window_attach(parent, parent, wuss_EDGE_LEFT, wuss_ALIGN_TOP,
                            0) != result_BAD_ARG) goto Failure;
@@ -232,7 +232,7 @@ result_t wuss_toolbar_test(const char *resources)
     if (!z_run_is(wuss, order, 2)) goto Failure;
     order[0] = top; order[1] = parent;
     if (!z_run_is(wuss, order, 2)) goto Failure;
-    wuss_window_close(stray);
+    wuss_window_destroy(stray);
 
     /* a hidden toolbar frees its slot */
     rc = wuss_window_set_hidden(left1, 1);
@@ -279,15 +279,15 @@ result_t wuss_toolbar_test(const char *resources)
     wuss_window_get_visible_bounds(left1, &box);
     wuss_window_get_visible_bounds(left2, &v2);
     if (box.x0 != v1.x0 || v2.x1 != pv.x0 + 1) goto Failure;
-    wuss_window_close(left1);
+    wuss_window_destroy(left1);
 
     /* closing a toolbar alone leaves the parent's list intact */
-    wuss_window_close(right);
+    wuss_window_destroy(right);
     if (parent->toolbar.first != left2 || left2->toolbar.next != top)
       goto Failure;
 
     /* closing the parent takes the rest with it */
-    wuss_window_close(parent);
+    wuss_window_destroy(parent);
     if (owner->windows.next != NULL) goto Failure;
 
     rc = wuss_redraw_dirty(wuss);

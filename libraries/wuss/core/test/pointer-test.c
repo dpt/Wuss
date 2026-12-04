@@ -195,7 +195,7 @@ result_t wuss_pointer_test(const char *resources)
     wuss_mouse_move(wuss, POINT(190, 190), NULL);
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
 
-    rc = wuss_drag_start_grab(wuss, win);
+    rc = wuss_drag_start_grab(win);
     if (rc != result_OK) goto Fail;
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
     wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);

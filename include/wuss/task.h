@@ -70,10 +70,10 @@ typedef enum wuss_event_kind
    *  create). */
   wuss_EVENT_SHOW,
   /** A window is about to close via wuss_window_try_close; a non-OK return
-   *  vetoes it. Never fired by wuss_window_close. */
+   *  vetoes it. Never fired by wuss_window_destroy. */
   wuss_EVENT_PRE_CLOSE,
   /** A window has closed after a successful wuss_window_try_close. Never
-   *  fired by wuss_window_close. This is not a veto point: PRE_CLOSE has
+   *  fired by wuss_window_destroy. This is not a veto point: PRE_CLOSE has
    *  already been accepted and wuss frees the window the instant this
    *  handler returns, so the task must drop any wuss_window_t it holds for
    *  this window here -- keeping or using it afterwards is a use-after-free.
@@ -116,7 +116,7 @@ typedef enum wuss_event_kind
   wuss_EVENT_GAIN_FOCUS,
   /** This window has lost the input focus: to another window, to none, or
    *  because it is being hidden or closed via wuss_window_try_close. Not
-   *  fired by wuss_window_close. Carries no data. */
+   *  fired by wuss_window_destroy. Carries no data. */
   wuss_EVENT_LOSE_FOCUS,
   /** A key was pressed while this window had the input focus. Return \ref
    *  result_WUSS_KEY_UNCLAIMED to decline it. */
@@ -441,21 +441,21 @@ wuss_task_desc_t;
  *
  * \param[in]  wuss Window manager.
  * \param[in]  desc Task descriptor; copied in (name is borrowed).
- * \param[out] task Newly registered task.
+ * \param[out] out  Newly registered task.
  * \return \ref result_OK on success, \ref result_OOM if the task node could
  *         not be allocated.
  */
 result_t wuss_task_create(wuss_t                 *wuss,
                           const wuss_task_desc_t *desc,
-                          wuss_task_t           **task);
+                          wuss_task_t           **out);
 
 /**
  * Unregister and free a task.
  *
  * Fires one wuss_EVENT_QUIT to the task's handle (its windows are still
- * alive), then force-closes every window the task owns via wuss_window_close
- * (no wuss_EVENT_PRE_CLOSE / wuss_EVENT_CLOSE), unlinks the task from the
- * manager and frees it.
+ * alive), then force-closes every window the task owns via
+ * wuss_window_destroy (no wuss_EVENT_PRE_CLOSE / wuss_EVENT_CLOSE), unlinks
+ * the task from the manager and frees it.
  *
  * \param[in] doomed Task to destroy. NULL is a no-op.
  */
@@ -465,7 +465,7 @@ void wuss_task_destroy(wuss_task_t *doomed);
  * Opt a task into self-destruct once its last window closes.
  *
  * With autoclose set, the moment a task's window list becomes empty (whether
- * via wuss_window_close or the wuss_window_try_close close path) the task
+ * via wuss_window_destroy or the wuss_window_try_close close path) the task
  * behaves as if wuss_task_destroy had been called: one wuss_EVENT_QUIT is
  * delivered, then the task is unlinked and freed. Free task_data from the
  * wuss_EVENT_QUIT case, not wuss_EVENT_CLOSE -- a closing window would
@@ -485,11 +485,10 @@ void wuss_task_set_autoclose(wuss_task_t *task, int on);
  * Bring the windows of every child of \p parent (see wuss_set_task_parent)
  * to the front of their stacks.
  *
- * \param[in] wuss   Window manager.
  * \param[in] parent Task whose children to raise.
  * \return Non-zero if \p parent has any child task, else zero.
  */
-int wuss_task_raise_children(wuss_t *wuss, wuss_task_t *parent);
+int wuss_task_raise_children(wuss_task_t *parent);
 
 /**
  * Close every window of \p task via wuss_window_try_close, so each task gets
@@ -497,12 +496,11 @@ int wuss_task_raise_children(wuss_t *wuss, wuss_task_t *parent);
  * remaining windows open. A task with autoclose set is destroyed when its
  * last window closes.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Task whose windows to close.
  * \return \ref result_OK if every window closed, else the result that
  *         vetoed.
  */
-result_t wuss_task_close_windows(wuss_t *wuss, wuss_task_t *task);
+result_t wuss_task_close_windows(wuss_task_t *task);
 
 /**
  * Hide or show every window of \p task and of its child tasks (see
@@ -514,25 +512,23 @@ result_t wuss_task_close_windows(wuss_t *wuss, wuss_task_t *task);
  * Revealing fires wuss_EVENT_PRE_SHOW per window, which a handler may leave
  * unrevealed. Windows created while the task is hidden are not affected.
  *
- * \param[in] wuss   Window manager.
  * \param[in] task   Task whose windows, and its children's, to hide or show.
  * \param[in] hidden Non-zero to hide, zero to show.
  * \return \ref result_OK, or the first non-OK result from a
  *         wuss_EVENT_PRE_SHOW handler (the remaining windows are still
  *         processed).
  */
-result_t wuss_task_set_hidden(wuss_t *wuss, wuss_task_t *task, int hidden);
+result_t wuss_task_set_hidden(wuss_task_t *task, int hidden);
 
 /**
  * Whether \p task or any of its child tasks has a window that
  * wuss_task_set_hidden would act on: one that is visible, or that it hid. A
  * window hidden in its own right (a borrowed dialogue, say) does not count.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Task to test, with its children.
  * \return Non-zero if there is such a window, else zero.
  */
-int wuss_task_has_windows(wuss_t *wuss, wuss_task_t *task);
+int wuss_task_has_windows(const wuss_task_t *task);
 
 /**
  * Count the tasks, child tasks included.
@@ -563,33 +559,30 @@ const char *wuss_task_get_name(const wuss_task_t *task);
  * Test whether \p task, with its children, is hidden: it has windows hidden
  * by wuss_task_set_hidden (or the hide keys) and none visible.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Task to test, with its children.
  * \return Non-zero if hidden, else zero.
  */
-int wuss_task_is_hidden(wuss_t *wuss, wuss_task_t *task);
+int wuss_task_is_hidden(const wuss_task_t *task);
 
 /**
  * Bring every window of the app that \p task belongs to (its root task: the
  * parent, else itself) to the front of the regular windows, keeping their
  * order, and focus the frontmost.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app.
  * \return Non-zero if the app has a visible window, else zero.
  */
-int wuss_task_front(wuss_t *wuss, wuss_task_t *task);
+int wuss_task_front(wuss_task_t *task);
 
 /**
  * Focus the frontmost window of the app that \p task belongs to (its root
  * task: the parent, else itself), leaving the stacking order alone. A new
  * window opens in front of its stack, so this focuses one just opened.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app.
  * \return Non-zero if a window took the focus, else zero.
  */
-int wuss_task_focus_front(wuss_t *wuss, wuss_task_t *task);
+int wuss_task_focus_front(wuss_task_t *task);
 
 /**
  * Fetch the root task of the app that \p task belongs to: its parent, else
@@ -606,12 +599,11 @@ wuss_task_t *wuss_task_get_root(const wuss_task_t *task);
  * to the back and the next one comes forward. Only visible focusable regular
  * windows take part.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app.
  * \param[in] step Positive for next, else previous.
  * \return Non-zero if the app has two or more such windows, else zero.
  */
-int wuss_task_cycle_windows(wuss_t *wuss, wuss_task_t *task, int step);
+int wuss_task_cycle_windows(wuss_task_t *task, int step);
 
 /**
  * Cycle through the apps: a positive \p step raises the rearmost app (see
@@ -621,28 +613,26 @@ int wuss_task_cycle_windows(wuss_t *wuss, wuss_task_t *task, int step);
  * \param[in] step Positive for next, else previous.
  * \return Non-zero if there is more than one app to cycle, else zero.
  */
-int wuss_cycle_tasks(wuss_t *wuss, int step);
+int wuss_task_cycle_apps(wuss_t *wuss, int step);
 
 /**
  * Hide the app that \p task belongs to, as wuss_task_set_hidden does for its
  * root task, then focus the frontmost visible window.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app.
  * \return As wuss_task_set_hidden.
  */
-result_t wuss_task_hide_app(wuss_t *wuss, wuss_task_t *task);
+result_t wuss_task_hide_app(wuss_task_t *task);
 
 /**
  * Hide every app that has a window on screen except the one \p task belongs
  * to. Apps with only back-stack windows (the icon bar) are left alone.
  *
- * \param[in] wuss Window manager.
  * \param[in] task Any task of the app to keep.
  * \return The first non-OK result from wuss_task_set_hidden, else \ref
  *         result_OK.
  */
-result_t wuss_task_hide_others(wuss_t *wuss, wuss_task_t *task);
+result_t wuss_task_hide_others(wuss_task_t *task);
 
 /**
  * Reveal every window wuss_task_set_hidden hid, in every app, and focus the

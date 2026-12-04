@@ -275,12 +275,12 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   y      = SB_MARGIN + (line_h - row_h) / 2; /* centred in the line */
 
   for (i = 0; i < pt->nsizebar_icons; i++)
-    wuss_icon_delete(pt->sizebar, pt->sizebar_icons[i]);
+    wuss_icon_destroy(pt->sizebar, pt->sizebar_icons[i]);
   pt->nsizebar_icons = 0;
   pt->perfect_icon   = NULL;
   pt->snap_icon      = NULL;
   pt->reflect_icon   = NULL;
-  wuss_stringset_delete(pt->sizebar_set);
+  wuss_stringset_remove(pt->sizebar_set);
   pt->sizebar_set    = NULL;
   pt->ramp_icon      = NULL;
   pt->ramp_edit_icon = NULL;
@@ -429,10 +429,10 @@ static result_t painting_sizebar_build(painting_task_t *pt)
 
   if (set == painting_SETTING_NOZZLE)
   {
-    rc = wuss_stringset_create(&pt->sizebar_set, pt->sizebar, set_box,
-                               "Nozzle", -1, painting_nozzle_names,
+    rc = wuss_stringset_create(pt->sizebar, set_box, "Nozzle", -1,
+                               painting_nozzle_names,
                                paintingdoc_NOZZLE__COUNT,
-                               painting_nozzle_changed, pt);
+                               painting_nozzle_changed, pt, &pt->sizebar_set);
     if (rc == result_OK)
       rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->nozzle);
     if (rc != result_OK)
@@ -440,10 +440,9 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   }
   else if (set == painting_SETTING_SHAPE)
   {
-    rc = wuss_stringset_create(&pt->sizebar_set, pt->sizebar, set_box,
-                               "Shape", -1, painting_gradient_names,
-                               screen_GRADIENT__COUNT, painting_shape_changed,
-                               pt);
+    rc = wuss_stringset_create(pt->sizebar, set_box, "Shape", -1,
+                               painting_gradient_names, screen_GRADIENT__COUNT,
+                               painting_shape_changed, pt, &pt->sizebar_set);
     if (rc == result_OK)
       rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->gradient);
     if (rc != result_OK)
@@ -617,7 +616,7 @@ result_t painting_optionbar_redraw(painting_task_t    *pt,
 }
 
 /* wuss_colourpicker_changed_fn_t: the edited chip takes the colour */
-static void painting_picker_changed(colour_t colour, void *opaque)
+static result_t painting_picker_changed(colour_t colour, void *opaque)
 {
   painting_task_t *pt;
 
@@ -626,6 +625,8 @@ static void painting_picker_changed(colour_t colour, void *opaque)
   *pt->picking = colour;
   if (pt->optionbar != NULL)
     wuss_window_invalidate_visible(pt->optionbar);
+
+  return result_OK;
 }
 
 /* open the colour picker on the chip at colour */
@@ -635,8 +636,8 @@ static result_t painting_pick_chip(painting_task_t *pt, colour_t *colour)
 
   if (pt->picker == NULL)
   {
-    rc = wuss_colourpicker_create(&pt->picker, pt->base.wuss, NULL,
-                                  painting_picker_changed, pt);
+    rc = wuss_colourpicker_create(pt->base.wuss, NULL,
+                                  painting_picker_changed, pt, &pt->picker);
     if (rc != result_OK)
       return rc;
   }
@@ -660,10 +661,10 @@ static void painting_ramp_seed(painting_task_t *pt)
 }
 
 /* wuss_colourramp_changed_fn_t: the gradient takes the edited ramp */
-static void painting_ramp_changed(const colour_stop_t *stops,
-                                  int                  nstops,
-                                  colourspace_blend_t  blend,
-                                  void                *opaque)
+static result_t painting_ramp_changed(const colour_stop_t *stops,
+                                      int                  nstops,
+                                      colourspace_blend_t  blend,
+                                      void                *opaque)
 {
   painting_task_t *pt;
 
@@ -672,6 +673,8 @@ static void painting_ramp_changed(const colour_stop_t *stops,
   memcpy(pt->ramp, stops, (size_t) nstops * sizeof(*stops));
   pt->nramp = nstops;
   pt->blend = blend;
+
+  return result_OK;
 }
 
 /* open the ramp editor on the gradient's ramp, and switch the ramp on */
@@ -681,8 +684,8 @@ static result_t painting_ramp_edit(painting_task_t *pt)
 
   if (pt->ramp_editor == NULL)
   {
-    rc = wuss_colourramp_create(&pt->ramp_editor, pt->base.wuss, NULL,
-                                painting_ramp_changed, pt);
+    rc = wuss_colourramp_create(pt->base.wuss, NULL, painting_ramp_changed,
+                                pt, &pt->ramp_editor);
     if (rc != result_OK)
       return rc;
   }
@@ -702,6 +705,7 @@ static result_t painting_tone_edit(painting_task_t *pt)
 {
   result_t         rc;
   wuss_dialogue_t *dlg;
+  point_t          at;
 
   if (pt->tone == NULL)
   {
@@ -727,8 +731,9 @@ static result_t painting_tone_edit(painting_task_t *pt)
   if (rc != result_OK)
     return rc;
 
+  wuss_get_pointer(pt->base.wuss, &at);
   return wuss_menu_open_window(pt->base.delegate, wuss_dialogue_window(dlg),
-                               wuss_get_pointer(pt->base.wuss), NULL);
+                               at, NULL);
 }
 
 /* ADJUST on the foreground or background chip opens the colour picker on
@@ -1141,7 +1146,7 @@ static result_t painting_layerbar_build(painting_task_t *pt, int n)
 
   if (pt->nlayerbar_rows > 0)
     for (i = 0; i < LB_ICON_COUNT(pt->nlayerbar_rows); i++)
-      wuss_icon_delete(pt->layerbar, pt->layerbar_icons[i]);
+      wuss_icon_destroy(pt->layerbar, pt->layerbar_icons[i]);
   pt->nlayerbar_rows = 0;
 
   memset(specs, 0, sizeof(specs));

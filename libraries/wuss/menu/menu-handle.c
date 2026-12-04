@@ -40,7 +40,7 @@ static int wuss__pointer_over_titlebar(const wuss_window_t *window)
   point_t p;
   box_t   content;
 
-  p = wuss_get_pointer(window->wuss);
+  p = window->wuss->pointer;
   wuss__content_box(window, &content);
 
   return box_contains_point(&window->visible, p.x, p.y)
@@ -53,8 +53,7 @@ static int wuss__pointer_over_icon(wuss_window_t     *window,
                                    const wuss_icon_t *icon)
 {
   return wuss__icon_hit_test(window,
-                             wuss__screen_to_doc(window,
-                                                 wuss_get_pointer(window->wuss)))
+                             wuss__screen_to_doc(window, window->wuss->pointer))
       == icon;
 }
 
@@ -69,7 +68,7 @@ static int wuss__pointer_over_row_arrow(wuss_window_t     *window,
   box_t   bbox;
   int     gutter;
 
-  doc = wuss__screen_to_doc(window, wuss_get_pointer(window->wuss));
+  doc = wuss__screen_to_doc(window, window->wuss->pointer);
 
   wuss_icon_get_bbox(icon, &bbox);
   gutter = wuss__menu_entry_gutter_right(

@@ -151,11 +151,11 @@ result_t wuss_focus_test(const char *resources)
     rc = wuss_window_set_hidden(win_g, 0);
     if (rc != result_OK) goto Failure;
     if (wuss_set_focus(wuss, win_g) != result_OK) goto Failure;
-    wuss_window_close(win_g);
+    wuss_window_destroy(win_g);
     if (wuss_get_focus(wuss) != NULL || tc_f.lose_focus_count != 3)
       goto Failure;
 
-    wuss_window_close(win_n);
+    wuss_window_destroy(win_n);
     rc = wuss_redraw_dirty(wuss);
     if (rc != result_OK) goto Failure;
   }

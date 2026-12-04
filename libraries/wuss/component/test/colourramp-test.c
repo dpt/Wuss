@@ -49,10 +49,10 @@ typedef struct cr_test_state
 }
 cr_test_state_t;
 
-static void cr_test_changed(const colour_stop_t *stops,
-                            int                  nstops,
-                            colourspace_blend_t  blend,
-                            void                *opaque)
+static result_t cr_test_changed(const colour_stop_t *stops,
+                                int                  nstops,
+                                colourspace_blend_t  blend,
+                                void                *opaque)
 {
   cr_test_state_t *state;
 
@@ -63,6 +63,8 @@ static void cr_test_changed(const colour_stop_t *stops,
   state->calls++;
   memcpy(state->last, stops, (size_t) nstops * sizeof(*stops));
   state->nlast = nstops;
+
+  return result_OK;
 }
 
 /* the screen point at ramp position pos, y in content space */
@@ -176,16 +178,16 @@ result_t colourramp_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_colourramp_create rejects NULL arguments\n");
-  if (wuss_colourramp_create(NULL, wuss, NULL, cr_test_changed,
-                             &state) != result_NULL_ARG ||
-      wuss_colourramp_create(&ramp, wuss, NULL, NULL,
-                             &state) != result_NULL_ARG ||
+  if (wuss_colourramp_create(wuss, NULL, cr_test_changed, &state,
+                             NULL) != result_NULL_ARG ||
+      wuss_colourramp_create(wuss, NULL, NULL, &state,
+                             &ramp) != result_NULL_ARG ||
       ramp != NULL)
     goto Failure;
   wuss_colourramp_destroy(NULL); /* safe */
 
   printf("test: wuss_colourramp opens on the stops given\n");
-  rc = wuss_colourramp_create(&ramp, wuss, NULL, cr_test_changed, &state);
+  rc = wuss_colourramp_create(wuss, NULL, cr_test_changed, &state, &ramp);
   if (rc != result_OK)
     goto Failure;
   if (wuss_colourramp_open(ramp, bw, 1, colourspace_BLEND_RGB) !=

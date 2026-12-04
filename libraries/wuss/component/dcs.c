@@ -84,7 +84,7 @@ struct wuss_dcs
 /* ----------------------------------------------------------------------- */
 
 /* dismiss the dialogue and report the choice. The callback comes last: it
- * may destroy or reopen the dialogue */
+ * may destroy or reopen the dialogue. Returns the callback's result. */
 static result_t dcs_choose(wuss_dcs_t *dcs, wuss_dcs_choice_t choice)
 {
   if (!dcs->pending)
@@ -94,26 +94,24 @@ static result_t dcs_choose(wuss_dcs_t *dcs, wuss_dcs_choice_t choice)
   wuss_menu_close(dcs->menu_handle);
   dcs->menu_handle = NULL;
 
-  dcs->fn(choice, dcs->opaque);
-
-  return result_OK;
+  return dcs->fn(choice, dcs->opaque);
 }
 
-static result_t dcs_action_discard(void *opaque, wuss_button_t button)
+static result_t dcs_action_discard(wuss_button_t button, void *opaque)
 {
   NOT_USED(button);
 
   return dcs_choose(opaque, wuss_DCS_DISCARD);
 }
 
-static result_t dcs_action_cancel(void *opaque, wuss_button_t button)
+static result_t dcs_action_cancel(wuss_button_t button, void *opaque)
 {
   NOT_USED(button);
 
   return dcs_choose(opaque, wuss_DCS_CANCEL);
 }
 
-static result_t dcs_action_save(void *opaque, wuss_button_t button)
+static result_t dcs_action_save(wuss_button_t button, void *opaque)
 {
   NOT_USED(button);
 
@@ -202,7 +200,7 @@ static result_t dcs_build_icons(wuss_dcs_t *dcs,
     return rc;
 
   for (i = 0; i < dcs->nicons; i++)
-    wuss_icon_delete(wuss_dialogue_window(dcs->dialogue), dcs->icons[i]);
+    wuss_icon_destroy(wuss_dialogue_window(dcs->dialogue), dcs->icons[i]);
   memcpy(dcs->icons, icons, sizeof(*icons) * (size_t) n);
   dcs->nicons = n;
 
@@ -264,13 +262,13 @@ static result_t dcs_task_handle(wuss_window_t      *window,
   }
 }
 
-result_t wuss_dcs_create(wuss_dcs_t          **out,
-                         wuss_t               *wuss,
+result_t wuss_dcs_create(wuss_t               *wuss,
                          wuss_dcs_kind_t       kind,
                          const char           *title,
                          const char           *message,
                          wuss_dcs_choice_fn_t *fn,
-                         void                 *opaque)
+                         void                 *opaque,
+                         wuss_dcs_t          **out)
 {
   result_t         rc;
   wuss_dcs_t      *dcs;
@@ -307,8 +305,8 @@ result_t wuss_dcs_create(wuss_dcs_t          **out,
   if (rc != result_OK)
     goto failure;
 
-  rc = wuss_dialogue_create(&dcs->dialogue, dcs->task, size, title, NULL,
-                            dcs);
+  rc = wuss_dialogue_create(dcs->task, size, title, NULL, dcs,
+                            &dcs->dialogue);
   if (rc != result_OK)
     goto failure;
 
@@ -379,7 +377,7 @@ result_t wuss_dcs_open(wuss_dcs_t *dcs)
   wuss_window_get_content_bounds(win, &content);
 
   /* centred on the pointer, where the click that prompted it was */
-  at    = wuss_get_pointer(dcs->wuss);
+  wuss_get_pointer(dcs->wuss, &at);
   at.x -= (content.x1 - content.x0) / 2;
   at.y -= (content.y1 - content.y0) / 2;
 

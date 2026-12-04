@@ -108,13 +108,15 @@ wuss_gridview_item_t;
 /**
  * Item callback: fills \p out with item \p index's appearance.
  *
- * \param[in]  index  Item index, 0..count-1.
- * \param[in]  opaque As passed to \ref wuss_gridview_create.
- * \param[out] out    Filled with the item's glyph and label.
+ * \param[in]  gridview The gadget.
+ * \param[in]  index    Item index, 0..count-1.
+ * \param[out] out      Filled with the item's glyph and label.
+ * \param[in]  opaque   As passed to \ref wuss_gridview_create.
  */
-typedef void (wuss_gridview_item_fn_t)(int                    index,
-                                       void                  *opaque,
-                                       wuss_gridview_item_t  *out);
+typedef void (wuss_gridview_item_fn_t)(wuss_gridview_t       *gridview,
+                                       int                    index,
+                                       wuss_gridview_item_t  *out,
+                                       void                  *opaque);
 
 /**
  * Activate callback: the user double-clicked item \p index. The callback may
@@ -125,11 +127,13 @@ typedef void (wuss_gridview_item_fn_t)(int                    index,
  * \param[in] button   The double-click's buttons: wuss_BUTTON_SELECT or
  *                     wuss_BUTTON_ADJUST, with wuss_BUTTON_DOUBLE.
  * \param[in] opaque   As passed to \ref wuss_gridview_create.
+ * \return \ref result_OK, or a failure, which \ref
+ *         wuss_gridview_handle_event passes back to the task.
  */
-typedef void (wuss_gridview_activate_fn_t)(wuss_gridview_t *gridview,
-                                           int              index,
-                                           wuss_button_t    button,
-                                           void            *opaque);
+typedef result_t (wuss_gridview_activate_fn_t)(wuss_gridview_t *gridview,
+                                               int              index,
+                                               wuss_button_t    button,
+                                               void            *opaque);
 
 /**
  * Optional cell draw callback: draws item \p index in place of the default
@@ -140,12 +144,15 @@ typedef void (wuss_gridview_activate_fn_t)(wuss_gridview_t *gridview,
  * \param[in] index      Item index.
  * \param[in] screen_box The cell's box in screen coordinates.
  * \param[in] opaque     As passed to \ref wuss_gridview_create.
+ * \return \ref result_OK, or a failure, which \ref
+ *         wuss_gridview_handle_event passes back through its \p out_result.
+ *         The other cells are still drawn.
  */
-typedef void (wuss_gridview_draw_fn_t)(wuss_gridview_t    *gridview,
-                                       const wuss_event_t *event,
-                                       int                 index,
-                                       const box_t        *screen_box,
-                                       void               *opaque);
+typedef result_t (wuss_gridview_draw_fn_t)(wuss_gridview_t    *gridview,
+                                           const wuss_event_t *event,
+                                           int                 index,
+                                           const box_t        *screen_box,
+                                           void               *opaque);
 
 /**
  * Drag callback: the user pressed SELECT or ADJUST on item \p index and
@@ -171,8 +178,6 @@ typedef int (wuss_gridview_drag_fn_t)(wuss_gridview_t *gridview,
  * Create a grid view on \p window, showing \p count items with none
  * selected.
  *
- * \param[out] out          Filled with the new handle on success, untouched
- *                          on failure.
  * \param[in]  window       Window to draw the grid on.
  * \param[in]  count        Number of items; at least 0.
  * \param[in]  item_fn      Called on demand for each item's appearance.
@@ -181,17 +186,19 @@ typedef int (wuss_gridview_drag_fn_t)(wuss_gridview_t *gridview,
  * \param[in]  activate     Called on a double-click on an item, or NULL for
  *                          none.
  * \param[in]  opaque       Passed back to \p item_fn and \p activate.
+ * \param[out] out          Filled with the new handle on success, untouched
+ *                          on failure.
  * \return \ref result_OK on success, \ref result_NULL_ARG if \p out, \p
  *         window or \p item_fn is NULL, \ref result_BAD_ARG if \p count is
  *         negative or \p label_chars is less than 1, or \ref result_OOM.
  */
-result_t wuss_gridview_create(wuss_gridview_t            **out,
-                              wuss_window_t               *window,
+result_t wuss_gridview_create(wuss_window_t               *window,
                               int                          count,
                               wuss_gridview_item_fn_t     *item_fn,
                               int                          label_chars,
                               wuss_gridview_activate_fn_t *activate,
-                              void                        *opaque);
+                              void                        *opaque,
+                              wuss_gridview_t            **out);
 
 /**
  * Create a window and a grid view on it, ready for a browser-style task: a
@@ -201,8 +208,6 @@ result_t wuss_gridview_create(wuss_gridview_t            **out,
  * wuss_gridview_fit_window once the task can route the window's events to
  * wuss_gridview_handle_event.
  *
- * \param[out] out         Filled with the new handle on success, untouched
- *                         on failure.
  * \param[in]  task        Task that owns the window.
  * \param[in]  place       Where to open the window, placed at its initial
  *                         320x240 size; NULL for the next spare region,
@@ -215,13 +220,14 @@ result_t wuss_gridview_create(wuss_gridview_t            **out,
  * \param[in]  opaque      As \ref wuss_gridview_create.
  * \param[in]  omit        Default furniture to leave off, e.g.
  *                         wuss_WINDOW_CLOSE; 0 for the default set.
+ * \param[out] out         Filled with the new handle on success, untouched
+ *                         on failure.
  * \param[out] window      Filled with the new window on success.
  * \return \ref result_OK on success, or a result code from
  *         wuss_window_create_at or \ref wuss_gridview_create; no window is
  *         left behind on failure.
  */
-result_t wuss_gridview_window_create(wuss_gridview_t            **out,
-                                     wuss_task_t                 *task,
+result_t wuss_gridview_window_create(wuss_task_t                 *task,
                                      const wuss_place_t          *place,
                                      const char                  *title,
                                      int                          count,
@@ -230,6 +236,7 @@ result_t wuss_gridview_window_create(wuss_gridview_t            **out,
                                      wuss_gridview_activate_fn_t *activate,
                                      void                        *opaque,
                                      wuss_window_flags_t          omit,
+                                     wuss_gridview_t            **out,
                                      wuss_window_t              **window);
 
 /**
@@ -286,8 +293,10 @@ void wuss_gridview_destroy(wuss_gridview_t *doomed);
  * updates its document extent -- offer it whenever the window's width may
  * have changed, not only on the first open.
  *
- * \param[in] gridview Handle.
- * \param[in] event    The event, of any kind.
+ * \param[in]  gridview   Handle.
+ * \param[in]  event      The event, of any kind.
+ * \param[out] out_result Receives \ref result_OK, or the activate callback's
+ *                        failure.
  * \return 1 if the event was the gadget's and was consumed, else 0. A REDRAW
  *         is consumed only when it targets this gadget's window; a MOUSE
  *         DOWN outside every cell is consumed too, since it starts a rubber
@@ -296,7 +305,8 @@ void wuss_gridview_destroy(wuss_gridview_t *doomed);
  *         the grid's edge, or a Return that activated an item.
  */
 int wuss_gridview_handle_event(wuss_gridview_t    *gridview,
-                               const wuss_event_t *event);
+                               const wuss_event_t *event,
+                               result_t           *out_result);
 
 /**
  * Fetch item \p index's selected state.
@@ -316,6 +326,15 @@ int wuss_gridview_is_selected(const wuss_gridview_t *gridview, int index);
 void wuss_gridview_clear_selection(wuss_gridview_t *gridview);
 
 /**
+ * Keep a selection that a menu click made. The gridview otherwise undoes it
+ * at the next event. A task whose action finishes later (a confirm box)
+ * calls this first.
+ *
+ * \param[in] gridview Handle.
+ */
+void wuss_gridview_keep_menu_selection(wuss_gridview_t *gridview);
+
+/**
  * Select every item, invalidating the cells that were not already selected.
  *
  * \param[in] gridview Handle.
@@ -323,8 +342,9 @@ void wuss_gridview_clear_selection(wuss_gridview_t *gridview);
 void wuss_gridview_select_all(wuss_gridview_t *gridview);
 
 /**
- * Select only item \p index, invalidating the cells whose state changes. An
- * out-of-range index is ignored.
+ * Select only item \p index, invalidating the cells whose state changes, and
+ * scroll the least that brings it fully into view. An out-of-range index is
+ * ignored.
  *
  * \param[in] gridview Handle.
  * \param[in] index    Item index, 0..count-1.
@@ -364,10 +384,11 @@ result_t wuss_gridview_set_count(wuss_gridview_t *gridview, int count);
  * Fetch the cell size fixed at \ref wuss_gridview_create, e.g. for a caller
  * sizing its window to fit a known item count before the first OPEN.
  *
- * \param[in] gridview Handle.
- * \return The glyph+label cell size, including padding.
+ * \param[in]  gridview Handle.
+ * \param[out] cell     The glyph+label cell size, including padding.
  */
-size2d_t wuss_gridview_get_cell_size(const wuss_gridview_t *gridview);
+void wuss_gridview_get_cell_size(const wuss_gridview_t *gridview,
+                                 size2d_t              *cell);
 
 /**
  * Re-measure the cell after the window's font or palette changed, then
@@ -476,11 +497,13 @@ void wuss_gridview_set_draw(wuss_gridview_t         *gridview,
 int wuss_gridview_get_columns(const wuss_gridview_t *gridview);
 
 /**
- * \param[in] gridview Handle.
- * \param[in] index    Item index.
- * \return Item \p index's box in document coordinates.
+ * \param[in]  gridview Handle.
+ * \param[in]  index    Item index.
+ * \param[out] box      Item \p index's box in document coordinates.
  */
-box_t wuss_gridview_cell_box(const wuss_gridview_t *gridview, int index);
+void wuss_gridview_cell_box(const wuss_gridview_t *gridview,
+                            int                    index,
+                            box_t                 *box);
 
 /**
  * \param[in] gridview Handle.

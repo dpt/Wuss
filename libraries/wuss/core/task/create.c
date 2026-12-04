@@ -13,13 +13,13 @@
 
 result_t wuss_task_create(wuss_t                 *wuss,
                           const wuss_task_desc_t *desc,
-                          wuss_task_t           **task)
+                          wuss_task_t           **out)
 {
   wuss_task_t *t;
 
   assert(wuss != NULL);
   assert(desc != NULL);
-  assert(task != NULL);
+  assert(out  != NULL);
 
   t = wuss__malloc(wuss, sizeof(*t));
   if (t == NULL)
@@ -42,7 +42,7 @@ result_t wuss_task_create(wuss_t                 *wuss,
 
   list_add_to_tail(&wuss->tasks, &t->link);
 
-  *task = t;
+  *out = t;
 
   return result_OK;
 }

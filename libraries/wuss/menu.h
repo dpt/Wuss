@@ -130,8 +130,8 @@ int wuss__menu_press(wuss_t              *wuss,
  * key was claimed. */
 int wuss__menu_key(wuss_t *wuss, int code);
 
-/* wuss_window_close: `doomed` is about to go. Forgets it as a focus lender and
- * abandons the chain if it is one of the chain's windows. */
+/* wuss_window_destroy: `doomed` is about to go. Forgets it as a focus lender
+ * and abandons the chain if it is one of the chain's windows. */
 void wuss__menu_window_closing(wuss_t *wuss, wuss_window_t *doomed);
 
 /* A task is about to get its QUIT: abandon the chain if the task owns it. */
@@ -171,7 +171,7 @@ result_t wuss__menu_deliver_closed(wuss_task_t *task, int picked);
 /* True if `window` is one of the open menu chain's windows, including a
  * borrowed-window level -- lets a component shown as a leaf dismiss the
  * whole chain (wuss__menu_abandon) rather than just hide itself, and
- * wuss_window_close tear the chain down before freeing a window in it.
+ * wuss_window_destroy tear the chain down before freeing a window in it.
  * Defined in menu/menu-session.c. */
 int wuss__menu_contains(wuss_t *wuss, const wuss_window_t *window);
 

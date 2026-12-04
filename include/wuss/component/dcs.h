@@ -65,8 +65,11 @@ wuss_dcs_choice_t;
  *
  * \param[in] choice What the user chose.
  * \param[in] opaque As passed to wuss_dcs_create.
+ * \return \ref result_OK, or a failure, which the dialogue's window handler
+ *         returns.
  */
-typedef void (wuss_dcs_choice_fn_t)(wuss_dcs_choice_t choice, void *opaque);
+typedef result_t (wuss_dcs_choice_fn_t)(wuss_dcs_choice_t  choice,
+                                        void              *opaque);
 
 /* ----------------------------------------------------------------------- */
 
@@ -74,8 +77,6 @@ typedef void (wuss_dcs_choice_fn_t)(wuss_dcs_choice_t choice, void *opaque);
  * Create a Discard/Cancel/Save dialogue: a hidden window on a task of its
  * own, sized to fit \p message and the buttons.
  *
- * \param[out] out     Filled with the new handle on success, untouched on
- *                     failure.
  * \param[in]  wuss    Window manager.
  * \param[in]  kind    Which buttons to have. The Quit variant is for "N
  *                     documents have unsaved changes" on quitting, where
@@ -85,17 +86,19 @@ typedef void (wuss_dcs_choice_fn_t)(wuss_dcs_choice_t choice, void *opaque);
  * \param[in]  message The question, on one line; copied.
  * \param[in]  fn      Called with the user's choice.
  * \param[in]  opaque  Passed back to \p fn.
+ * \param[out] out     Filled with the new handle on success, untouched on
+ *                     failure.
  * \return \ref result_OK, \ref result_OOM, \ref result_NULL_ARG if \p out,
  *         \p wuss, \p message or \p fn is NULL, or a wuss_task_create /
  *         wuss_window_create / wuss_icon_create code.
  */
-result_t wuss_dcs_create(wuss_dcs_t           **out,
-                         wuss_t                *wuss,
-                         wuss_dcs_kind_t        kind,
-                         const char            *title,
-                         const char            *message,
-                         wuss_dcs_choice_fn_t  *fn,
-                         void                  *opaque);
+result_t wuss_dcs_create(wuss_t               *wuss,
+                         wuss_dcs_kind_t       kind,
+                         const char           *title,
+                         const char           *message,
+                         wuss_dcs_choice_fn_t *fn,
+                         void                 *opaque,
+                         wuss_dcs_t          **out);
 
 /**
  * Free a dialogue: dismisses it without reporting a choice, then closes its

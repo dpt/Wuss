@@ -129,10 +129,10 @@ result_t wuss_stack_test(const char *resources)
                             SIZE2D(60, 60), SIZE2D(20, 20), &bad);
     if (rc != result_BAD_ARG) goto Failure;
 
-    wuss_window_close(top);
-    wuss_window_close(mid_a);
-    wuss_window_close(mid_b);
-    wuss_window_close(back);
+    wuss_window_destroy(top);
+    wuss_window_destroy(mid_a);
+    wuss_window_destroy(mid_b);
+    wuss_window_destroy(back);
 
     rc = wuss_redraw_dirty(wuss);
     if (rc != result_OK) goto Failure;
@@ -198,15 +198,15 @@ result_t wuss_stack_test(const char *resources)
     if (rc != result_OK) goto Failure;
 
     /* once closed, another may be made */
-    wuss_window_close(bd);
+    wuss_window_destroy(bd);
     rc = wuss_window_create(owner, &box, NULL, wuss_WINDOW_BACKDROP,
                             wuss_NO_BACKDROP, SIZE2D(60, 60), SIZE2D(20, 20),
                             &bd);
     if (rc != result_OK) goto Failure;
 
-    wuss_window_close(bd);
-    wuss_window_close(mid);
-    wuss_window_close(back);
+    wuss_window_destroy(bd);
+    wuss_window_destroy(mid);
+    wuss_window_destroy(back);
 
     rc = wuss_redraw_dirty(wuss);
     if (rc != result_OK) goto Failure;

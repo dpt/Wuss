@@ -187,15 +187,14 @@ static void sv_dismiss(wuss_scaleview_t *sv)
 }
 
 /* dismiss the dialogue and report the choice. The callback comes last: it
- * may destroy or reopen the dialogue */
+ * may destroy or reopen the dialogue. Returns the callback's result. */
 static result_t sv_choose(wuss_scaleview_t       *sv,
                           wuss_scaleview_choice_t choice,
                           int                     percent)
 {
   sv_dismiss(sv);
-  sv->fn(choice, percent, sv->opaque);
 
-  return result_OK;
+  return sv->fn(choice, percent, sv->opaque);
 }
 
 /* report the choice: ADJUST leaves the dialogue open, as in RISC OS */
@@ -208,17 +207,14 @@ static result_t sv_act(wuss_scaleview_t       *sv,
     sv->percent = percent;
 
   if (button & wuss_BUTTON_ADJUST)
-  {
-    sv->fn(choice, percent, sv->opaque);
-    return result_OK;
-  }
+    return sv->fn(choice, percent, sv->opaque);
 
   return sv_choose(sv, choice, percent);
 }
 
 /* ADJUST puts the view's scale back in the field and leaves the dialogue
  * open, as in RISC OS */
-static result_t sv_action_cancel(void *opaque, wuss_button_t button)
+static result_t sv_action_cancel(wuss_button_t button, void *opaque)
 {
   wuss_scaleview_t *sv;
 
@@ -232,7 +228,7 @@ static result_t sv_action_cancel(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t sv_action_scale(void *opaque, wuss_button_t button)
+static result_t sv_action_scale(wuss_button_t button, void *opaque)
 {
   wuss_scaleview_t *sv;
 
@@ -241,12 +237,12 @@ static result_t sv_action_scale(void *opaque, wuss_button_t button)
   return sv_act(sv, button, wuss_SCALEVIEW_SCALE, sv_get_percent(sv));
 }
 
-static result_t sv_action_fit_screen(void *opaque, wuss_button_t button)
+static result_t sv_action_fit_screen(wuss_button_t button, void *opaque)
 {
   return sv_act(opaque, button, wuss_SCALEVIEW_FIT_SCREEN, 0);
 }
 
-static result_t sv_action_fit_window(void *opaque, wuss_button_t button)
+static result_t sv_action_fit_window(wuss_button_t button, void *opaque)
 {
   return sv_act(opaque, button, wuss_SCALEVIEW_FIT_WINDOW, 0);
 }
@@ -384,7 +380,7 @@ static result_t sv_build_icons(wuss_scaleview_t *sv,
     return rc;
 
   for (i = 0; i < sv->nicons; i++)
-    wuss_icon_delete(wuss_dialogue_window(sv->dialogue), sv->icons[i]);
+    wuss_icon_destroy(wuss_dialogue_window(sv->dialogue), sv->icons[i]);
   memcpy(sv->icons, icons, sizeof(icons));
   sv->nicons = SV_ICON__COUNT;
 
@@ -514,10 +510,10 @@ static result_t sv_task_handle(wuss_window_t      *window,
   }
 }
 
-result_t wuss_scaleview_create(wuss_scaleview_t          **out,
-                               wuss_t                     *wuss,
+result_t wuss_scaleview_create(wuss_t                     *wuss,
                                wuss_scaleview_choice_fn_t *fn,
-                               void                       *opaque)
+                               void                       *opaque,
+                               wuss_scaleview_t          **out)
 {
   result_t          rc;
   wuss_scaleview_t *sv;
@@ -554,8 +550,8 @@ result_t wuss_scaleview_create(wuss_scaleview_t          **out,
   if (rc != result_OK)
     goto failure;
 
-  rc = wuss_dialogue_create(&sv->dialogue, sv->task, size, "Scale view",
-                            NULL, sv);
+  rc = wuss_dialogue_create(sv->task, size, "Scale view", NULL, sv,
+                            &sv->dialogue);
   if (rc != result_OK)
     goto failure;
 
@@ -605,7 +601,7 @@ result_t wuss_scaleview_open(wuss_scaleview_t *sv, int percent)
   wuss_window_get_content_bounds(win, &content);
 
   /* centred on the pointer, where the click that prompted it was */
-  at    = wuss_get_pointer(sv->wuss);
+  wuss_get_pointer(sv->wuss, &at);
   at.x -= (content.x1 - content.x0) / 2;
   at.y -= (content.y1 - content.y0) / 2;
 

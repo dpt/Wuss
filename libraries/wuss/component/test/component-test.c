@@ -72,7 +72,7 @@ static result_t dialogue_test_fillout(void *opaque)
   return dt->fillout_rc;
 }
 
-static result_t dialogue_test_ok(void *opaque, wuss_button_t button)
+static result_t dialogue_test_ok(wuss_button_t button, void *opaque)
 {
   dialogue_test_t *dt = opaque;
 
@@ -81,7 +81,7 @@ static result_t dialogue_test_ok(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t dialogue_test_cancel(void *opaque, wuss_button_t button)
+static result_t dialogue_test_cancel(wuss_button_t button, void *opaque)
 {
   dialogue_test_t *dt = opaque;
 
@@ -224,7 +224,7 @@ static result_t saveas_recv_handle(wuss_window_t      *window,
     payload = (const wuss_data_save_t *) event->data.message->data;
     if (tc->ram && payload->ram)
     {
-      (void) wuss_send(tc->wuss, tc->self, payload->reply_window,
+      (void) wuss_send(tc->self, payload->reply_window,
                        wuss_MESSAGE_RAM_FETCH, NULL, 0,
                        event->data.message->my_ref);
       return result_OK;
@@ -232,13 +232,13 @@ static result_t saveas_recv_handle(wuss_window_t      *window,
 
     ack.unsafe = tc->unsafe;
     snprintf(ack.path, sizeof(ack.path), "%s/saved.txt", tc->dir);
-    (void) wuss_send(tc->wuss, tc->self, payload->reply_window,
+    (void) wuss_send(tc->self, payload->reply_window,
                      wuss_MESSAGE_DATA_SAVE_ACK, &ack, sizeof(ack),
                      event->data.message->my_ref);
   }
   else if (event->data.message->action == wuss_MESSAGE_DATA_LOAD)
   {
-    (void) wuss_acknowledge(tc->wuss, tc->self, event->data.message);
+    (void) wuss_acknowledge(tc->self, event->data.message);
   }
   else if (event->data.message->action == wuss_MESSAGE_RAM_TRANSMIT &&
            !tc->refuse_ram)
@@ -249,7 +249,7 @@ static result_t saveas_recv_handle(wuss_window_t      *window,
     if (payload->bitmap->format == pixelfmt_rgba8888)
       tc->received = payload->bitmap->size;
     bitmap_destroy(NULL, payload->bitmap);
-    (void) wuss_acknowledge(tc->wuss, tc->self, event->data.message);
+    (void) wuss_acknowledge(tc->self, event->data.message);
   }
 
   return result_OK;
@@ -294,11 +294,11 @@ result_t wuss_component_test(const char *resources)
     dtask = mk_task(wuss, test_handle, &dtc);
     if (dtask == NULL)                                   goto DialogueFail;
 
-    if (wuss_dialogue_create(NULL, dtask, SIZE2D(100, 60), "D",
-                             NULL, NULL) != result_NULL_ARG)
+    if (wuss_dialogue_create(dtask, SIZE2D(100, 60), "D", NULL, NULL,
+                             NULL) != result_NULL_ARG)
       goto DialogueFail;
-    rc = wuss_dialogue_create(&dlg, dtask, SIZE2D(100, 60), "D",
-                              dialogue_test_fillout, NULL);
+    rc = wuss_dialogue_create(dtask, SIZE2D(100, 60), "D",
+                              dialogue_test_fillout, NULL, &dlg);
     if (rc != result_OK)                                 goto DialogueFail;
     wuss_dialogue_set_opaque(dlg, &dt);
 
@@ -391,10 +391,10 @@ result_t wuss_component_test(const char *resources)
     if ((dwin->flags & wuss_WINDOW_FOCUSABLE) == 0)      goto DialogueFail;
 
     /* a dialogue on a borrowed window leaves it alone when destroyed */
-    if (wuss_dialogue_create_on_window(&borrow, wuss, NULL, NULL, NULL) !=
+    if (wuss_dialogue_create_on_window(NULL, NULL, NULL, &borrow) !=
         result_NULL_ARG)
       goto DialogueFail;
-    rc = wuss_dialogue_create_on_window(&borrow, wuss, dwin, NULL, NULL);
+    rc = wuss_dialogue_create_on_window(dwin, NULL, NULL, &borrow);
     if (rc != result_OK)                                 goto DialogueFail;
     if (wuss_dialogue_window(borrow) != dwin ||
         wuss_dialogue_handle_pre_show(borrow) != result_OK)
@@ -426,7 +426,7 @@ DialogueOK: ;
 
     dir = pathf("%s/resources/bmfonts", resources);
 
-    fmm = wuss_fontmenu_menu(dir, "Font", NULL, wuss_FONTMENU_NONE);
+    fmm = wuss_fontmenu_menu(wuss, dir, "Font", wuss_FONTMENU_NONE);
     if (fmm == NULL)                                     goto FontMenuFail;
     if (fmm->title == NULL || strcmp(fmm->title, "Font") != 0)
       goto FontMenuFail;
@@ -446,31 +446,33 @@ DialogueOK: ;
     ev.data.menu_select.menu   = fmm;
     ev.data.menu_select.index  = 1;
     ev.data.menu_select.button = wuss_BUTTON_SELECT;
-    name = wuss_fontmenu_selected(&ev);
+    name = wuss_fontmenu_selected(wuss, &ev);
     if (name == NULL || strcmp(name, fmm->items[1].text) != 0)
       goto FontMenuFail;
 
     /* wrong event kind, foreign menu and out-of-range index all decline */
     ev.kind = wuss_EVENT_IDLE;
-    if (wuss_fontmenu_selected(&ev) != NULL)             goto FontMenuFail;
+    if (wuss_fontmenu_selected(wuss, &ev) != NULL)       goto FontMenuFail;
     ev.kind                   = wuss_EVENT_MENU_SELECT;
     ev.data.menu_select.menu  = NULL;
-    if (wuss_fontmenu_selected(&ev) != NULL)             goto FontMenuFail;
+    if (wuss_fontmenu_selected(wuss, &ev) != NULL)       goto FontMenuFail;
     ev.data.menu_select.menu  = fmm;
     ev.data.menu_select.index = fmm->nitems;
-    if (wuss_fontmenu_selected(&ev) != NULL)             goto FontMenuFail;
+    if (wuss_fontmenu_selected(wuss, &ev) != NULL)       goto FontMenuFail;
 
-    if (wuss_fontmenu_menu(NULL, "Font", NULL, wuss_FONTMENU_NONE) != NULL)
+    if (wuss_fontmenu_menu(NULL, dir, "Font", wuss_FONTMENU_NONE) != NULL)
+      goto FontMenuFail;
+    if (wuss_fontmenu_menu(wuss, NULL, "Font", wuss_FONTMENU_NONE) != NULL)
       goto FontMenuFail;
 
     /* a SYSTEM-class wuss font is dropped from the menu; NONE-class and
-     * unnamed slots are not -- also exercises the singleton rebuilding when
-     * handed a different wuss_t for the same dir */
+     * unnamed slots are not -- syswuss builds a menu of its own */
     {
       const char      *sysfontfile;
       bmfont_t        *sysfont;
       wuss_font_desc_t sysdescs[2];
       wuss_t          *syswuss;
+      int              sysok;
 
       sysfontfile = pathf("%s/resources/bmfonts/Symbols/Regular.png",
                           resources);
@@ -496,17 +498,20 @@ DialogueOK: ;
        * the now-stale pointer */
       dir = pathf("%s/resources/bmfonts", resources);
 
-      fmm = wuss_fontmenu_menu(dir, "Font", syswuss, wuss_FONTMENU_NONE);
-      wuss_destroy(syswuss);
-      bmfont_destroy(sysfont);
-      if (fmm == NULL)                                    goto FontMenuFail;
-      for (i = 0; i < fmm->nitems; i++)
+      /* syswuss owns the menu, so check it before wuss_destroy frees it */
+      fmm = wuss_fontmenu_menu(syswuss, dir, "Font", wuss_FONTMENU_NONE);
+      sysok = fmm != NULL;
+      for (i = 0; sysok && i < fmm->nitems; i++)
         if (strcmp(fmm->items[i].text, "Symbols Regular") == 0)
-          goto FontMenuFail;
-      for (i = 0; i < fmm->nitems; i++)
+          sysok = 0;
+      for (i = 0; sysok && i < fmm->nitems; i++)
         if (strcmp(fmm->items[i].text, "Tiny Regular") == 0)
           break;
-      if (i == fmm->nitems)                               goto FontMenuFail;
+      if (sysok && i == fmm->nitems)
+        sysok = 0;
+      wuss_destroy(syswuss);
+      bmfont_destroy(sysfont);
+      if (!sysok)                                         goto FontMenuFail;
     }
 
     /* wuss_FONTMENU_FAMILIES lists each family once, by family name alone --
@@ -515,7 +520,7 @@ DialogueOK: ;
       int found;
 
       dir = pathf("%s/resources/bmfonts", resources);
-      fmm = wuss_fontmenu_menu(dir, "Font", NULL, wuss_FONTMENU_FAMILIES);
+      fmm = wuss_fontmenu_menu(wuss, dir, "Font", wuss_FONTMENU_FAMILIES);
       if (fmm == NULL)                                    goto FontMenuFail;
 
       found = 0;
@@ -533,21 +538,70 @@ DialogueOK: ;
       ev.data.menu_select.menu   = fmm;
       ev.data.menu_select.index  = 0;
       ev.data.menu_select.button = wuss_BUTTON_SELECT;
-      name = wuss_fontmenu_selected(&ev);
+      name = wuss_fontmenu_selected(wuss, &ev);
       if (name == NULL || strcmp(name, fmm->items[0].text) != 0)
         goto FontMenuFail;
 
       /* changing flags alone rebuilds back to faces (the build's own pathf
        * calls clobbered dir, so re-derive it) */
       dir = pathf("%s/resources/bmfonts", resources);
-      fmm = wuss_fontmenu_menu(dir, "Font", NULL, wuss_FONTMENU_NONE);
+      fmm = wuss_fontmenu_menu(wuss, dir, "Font", wuss_FONTMENU_NONE);
       if (fmm == NULL || strchr(fmm->items[0].text, ' ') == NULL)
         goto FontMenuFail;
     }
 
-    /* missing directory is surfaced by leaving the singleton unbuilt, not
+    /* wuss_FONTMENU_NESTED lists families, each with a submenu of styles; a
+     * pick resolves to the whole "Family Style" name and ticks both rows */
+    {
+      const wuss_menu_t *sub;
+      int                fam;
+      int                index;
+
+      dir = pathf("%s/resources/bmfonts", resources);
+      fmm = wuss_fontmenu_menu(wuss, dir, "Face", wuss_FONTMENU_NESTED);
+      if (fmm == NULL)                                    goto FontMenuFail;
+
+      fam = -1;
+      for (i = 0; i < fmm->nitems; i++)
+        if (strcmp(fmm->items[i].text, "MS Sans Serif") == 0)
+          fam = i;
+      if (fam < 0 || fmm->items[fam].submenu == NULL)    goto FontMenuFail;
+      if (wuss_fontmenu_count(wuss) < fmm->nitems)       goto FontMenuFail;
+
+      sub                        = fmm->items[fam].submenu;
+      ev.kind                    = wuss_EVENT_MENU_SELECT;
+      ev.data.menu_select.menu   = sub;
+      ev.data.menu_select.index  = 0;
+      ev.data.menu_select.button = wuss_BUTTON_SELECT;
+      name = wuss_fontmenu_selected(wuss, &ev);
+      if (name == NULL || strncmp(name, "MS Sans Serif ", 14) != 0 ||
+          strcmp(name + 14, sub->items[0].text) != 0)
+        goto FontMenuFail;
+
+      index = -1;
+      for (i = 0; i < wuss_fontmenu_count(wuss); i++)
+        if (wuss_fontmenu_name(wuss, i) == name)
+          index = i;
+      if (index < 0)                                      goto FontMenuFail;
+
+      wuss_fontmenu_set_ticked(wuss, index);
+      if ((fmm->items[fam].flags & wuss_MENU_ITEM_TICKED) == 0 ||
+          (sub->items[0].flags & wuss_MENU_ITEM_TICKED) == 0)
+        goto FontMenuFail;
+      wuss_fontmenu_set_ticked(wuss, -1);
+      if ((fmm->items[fam].flags & wuss_MENU_ITEM_TICKED) != 0 ||
+          (sub->items[0].flags & wuss_MENU_ITEM_TICKED) != 0)
+        goto FontMenuFail;
+
+      /* the top-level family row is not a pick */
+      ev.data.menu_select.menu  = fmm;
+      ev.data.menu_select.index = fam;
+      if (wuss_fontmenu_selected(wuss, &ev) != NULL)      goto FontMenuFail;
+    }
+
+    /* missing directory is surfaced by leaving the menu unbuilt, not
      * swallowed */
-    if (wuss_fontmenu_menu("no/such/dir/here", NULL, NULL,
+    if (wuss_fontmenu_menu(wuss, "no/such/dir/here", NULL,
                            wuss_FONTMENU_NONE) != NULL)
       goto FontMenuFail;
 
@@ -565,13 +619,12 @@ FontMenuOK: ;
     const wuss_menu_t *cmm;
     wuss_event_t       ev;
     wuss_colour_t      picked;
-    int                ok;
     int                i;
 
-    wuss_colourmenu_set_none(0);
+    wuss_colourmenu_set_none(wuss, 0);
     cmm = wuss_colourmenu_menu(wuss);
     if (cmm == NULL)                                     goto ColourMenuFail;
-    rc = wuss_colourmenu_set_title("Colour");
+    rc = wuss_colourmenu_set_title(wuss, "Colour");
     if (rc != result_OK)                                 goto ColourMenuFail;
     if (cmm->title == NULL || strcmp(cmm->title, "Colour") != 0)
       goto ColourMenuFail;
@@ -591,28 +644,28 @@ FontMenuOK: ;
     ev.data.menu_select.menu   = cmm;
     ev.data.menu_select.index  = 1;
     ev.data.menu_select.button = wuss_BUTTON_SELECT;
-    ok = -1;
-    picked = wuss_colourmenu_selected(&ev, &ok);
-    if (!ok || picked != (wuss_colour_t) 1)             goto ColourMenuFail;
+    picked = (wuss_colour_t) 99;
+    if (!wuss_colourmenu_selected(wuss, &ev, &picked))   goto ColourMenuFail;
+    if (picked != (wuss_colour_t) 1)                     goto ColourMenuFail;
 
-    /* wrong event kind, foreign menu and out-of-range index all decline */
+    /* wrong event kind, foreign menu and out-of-range index all decline and
+     * leave the out-param alone */
+    picked = (wuss_colour_t) 99;
     ev.kind = wuss_EVENT_IDLE;
-    if (wuss_colourmenu_selected(&ev, &ok) != 0 || ok)
-      goto ColourMenuFail;
+    if (wuss_colourmenu_selected(wuss, &ev, &picked))    goto ColourMenuFail;
     ev.kind                   = wuss_EVENT_MENU_SELECT;
     ev.data.menu_select.menu  = NULL;
-    if (wuss_colourmenu_selected(&ev, &ok) != 0 || ok)
-      goto ColourMenuFail;
+    if (wuss_colourmenu_selected(wuss, &ev, &picked))    goto ColourMenuFail;
     ev.data.menu_select.menu  = cmm;
     ev.data.menu_select.index = cmm->nitems;
-    if (wuss_colourmenu_selected(&ev, &ok) != 0 || ok)
-      goto ColourMenuFail;
+    if (wuss_colourmenu_selected(wuss, &ev, &picked))    goto ColourMenuFail;
+    if (picked != (wuss_colour_t) 99)                    goto ColourMenuFail;
 
     if (wuss_colourmenu_menu(NULL) != NULL)              goto ColourMenuFail;
 
     /* with_none (the default) appends a dashed-off "None" row resolving to
      * wuss_NO_BACKGROUND */
-    wuss_colourmenu_set_none(1);
+    wuss_colourmenu_set_none(wuss, 1);
     cmm = wuss_colourmenu_menu(wuss);
     if (cmm == NULL)                                     goto ColourMenuFail;
     if (cmm->items[0].swatch != (wuss_colour_t) 0)       goto ColourMenuFail;
@@ -627,9 +680,8 @@ FontMenuOK: ;
     ev.data.menu_select.menu   = cmm;
     ev.data.menu_select.index  = cmm->nitems - 1;
     ev.data.menu_select.button = wuss_BUTTON_SELECT;
-    ok = -1;
-    picked = wuss_colourmenu_selected(&ev, &ok);
-    if (!ok || picked != wuss_NO_BACKGROUND)             goto ColourMenuFail;
+    if (!wuss_colourmenu_selected(wuss, &ev, &picked))   goto ColourMenuFail;
+    if (picked != wuss_NO_BACKGROUND)                   goto ColourMenuFail;
 
     /* set_ticked marks exactly one row (swatch and tick together); the RGB
      * form finds it by exact palette match; an unmatched value clears all */
@@ -643,29 +695,45 @@ FontMenuOK: ;
       pal = wuss_get_palette(wuss, &npal);
       if (pal == NULL || npal < 2)                       goto ColourMenuFail;
 
-      wuss_colourmenu_set_ticked((wuss_colour_t) 1);
+      wuss_colourmenu_set_ticked(wuss, (wuss_colour_t) 1);
       for (t = 0; t < cmm->nitems; t++)
         if (CM_TICKED(t) != (t == 1))                    goto ColourMenuFail;
 
-      wuss_colourmenu_set_ticked_rgb(pal[0]);
+      wuss_colourmenu_set_ticked_rgb(wuss, pal[0]);
       for (t = 0; t < cmm->nitems; t++)
         if (CM_TICKED(t) != (t == 0))                    goto ColourMenuFail;
 
-      wuss_colourmenu_set_ticked(wuss_NO_BACKGROUND);
+      wuss_colourmenu_set_ticked(wuss, wuss_NO_BACKGROUND);
       for (t = 0; t < cmm->nitems; t++)
         if (CM_TICKED(t) != (t == cmm->nitems - 1))      goto ColourMenuFail;
 
-      wuss_colourmenu_set_ticked_rgb(colour_rgba(1, 2, 3, 4));
+      wuss_colourmenu_set_ticked_rgb(wuss, colour_rgba(1, 2, 3, 4));
       for (t = 0; t < cmm->nitems; t++)
         if (CM_TICKED(t))                                goto ColourMenuFail;
+
+      /* prepare does title, None row and tick in one call */
+      if (wuss_colourmenu_prepare(wuss, "Ink", 0, (wuss_colour_t) 1) != cmm)
+        goto ColourMenuFail;
+      if (strcmp(cmm->title, "Ink") != 0 || cmm->nitems != npal)
+        goto ColourMenuFail;
+      for (t = 0; t < cmm->nitems; t++)
+        if (CM_TICKED(t) != (t == 1))                    goto ColourMenuFail;
+
+      if (wuss_colourmenu_prepare_rgb(wuss, "Paper", pal[0]) != cmm)
+        goto ColourMenuFail;
+      if (strcmp(cmm->title, "Paper") != 0 || cmm->nitems != npal)
+        goto ColourMenuFail;
+      for (t = 0; t < cmm->nitems; t++)
+        if (CM_TICKED(t) != (t == 0))                    goto ColourMenuFail;
+      wuss_colourmenu_set_none(wuss, 1); /* back to the default */
 
 #undef CM_TICKED
     }
 
     /* actually open and redraw it, so the "None" row's hatched chip gets
      * rasterised for real, not just checked as data -- needs its own
-     * font-equipped wuss, unlike the shared fontless "wuss" above; also
-     * exercises the singleton rebuilding when handed a different wuss_t */
+     * font-equipped wuss, unlike the shared fontless "wuss" above, which
+     * builds a colour menu of its own */
     {
       const char        *cmfontfile;
       bmfont_t          *cmfont;
@@ -706,7 +774,6 @@ FontMenuOK: ;
       rc = wuss_task_create(cmwuss, &cmdesc, &cmowner);
       if (rc != result_OK) { free(cmpixels); goto ColourMenuFail; }
 
-      wuss_colourmenu_set_none(1);
       cmrealm = wuss_colourmenu_menu(cmwuss);
       if (cmrealm == NULL) { free(cmpixels); goto ColourMenuFail; }
 
@@ -772,14 +839,14 @@ FontMenuOK: ;
         ev.data.menu_select.menu   = cmrealm;
         ev.data.menu_select.index  = 0;
         ev.data.menu_select.button = wuss_BUTTON_ADJUST;
-        if (!wuss_colourlist_selected(&cl, &ev))         goto ColourMenuFail;
+        if (!wuss_colourlist_selected(&cl, cmwuss, &ev)) goto ColourMenuFail;
         if (fg.primary != pal[0].primary)                goto ColourMenuFail;
 
         /* close first: an open menu's row count must not change */
         wuss_menu_close(wuss__menu_chain(cmwuss));
-        wuss_colourmenu_set_none(1);
+        wuss_colourmenu_set_none(cmwuss, 1);
         ev.data.menu_select.index = npal;
-        if (wuss_colourlist_selected(&cl, &ev))          goto ColourMenuFail;
+        if (wuss_colourlist_selected(&cl, cmwuss, &ev))  goto ColourMenuFail;
         if (fg.primary != pal[0].primary)                goto ColourMenuFail;
 
         wuss_task_destroy(clowner); /* before cltc goes out of scope */
@@ -818,14 +885,14 @@ ColourMenuOK: ;
     if (pair.target != NULL)                             goto ColourPairFail;
 
     /* a pick before any row has been hovered changes nothing */
-    wuss_colourmenu_set_none(0);
+    wuss_colourmenu_set_none(wuss, 0);
     cpm = wuss_colourmenu_menu(wuss);
     if (cpm == NULL)                                     goto ColourPairFail;
     ev.kind                    = wuss_EVENT_MENU_SELECT;
     ev.data.menu_select.menu   = cpm;
     ev.data.menu_select.index  = 1;
     ev.data.menu_select.button = wuss_BUTTON_SELECT;
-    if (wuss_colourlist_selected(&pair, &ev))            goto ColourPairFail;
+    if (wuss_colourlist_selected(&pair, wuss, &ev))      goto ColourPairFail;
 
     /* a PRE_SUBMENU_OPEN for some other menu is declined */
     ev.kind                          = wuss_EVENT_PRE_SUBMENU_OPEN;
@@ -840,14 +907,14 @@ ColourMenuOK: ;
     ev.kind                    = wuss_EVENT_MENU_SELECT;
     ev.data.menu_select.menu   = cpm;
     ev.data.menu_select.index  = 1;
-    if (!wuss_colourlist_selected(&pair, &ev))           goto ColourPairFail;
+    if (!wuss_colourlist_selected(&pair, wuss, &ev))     goto ColourPairFail;
     if (bg.primary != wuss_get_palette(wuss, NULL)[1].primary)
       goto ColourPairFail;
     if (fg.primary != colour_rgb(1, 2, 3).primary)       goto ColourPairFail;
 
     /* a foreign menu is not a colour pick */
     ev.data.menu_select.menu = NULL;
-    if (wuss_colourlist_selected(&pair, &ev))            goto ColourPairFail;
+    if (wuss_colourlist_selected(&pair, wuss, &ev))      goto ColourPairFail;
 
     /* N named rows: labels carried through, bad counts refused */
     {
@@ -933,14 +1000,15 @@ ColourPairOK: ;
     if (rc != result_OK) goto ColourSetFail;
 
     /* an out-of-range colour is refused */
-    if (wuss_colourset_create(&cs, cswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
-                              "Fill", 0, wuss_NO_BACKGROUND, NULL, NULL) !=
-        result_WUSS_BAD_COLOUR)
+    if (wuss_colourset_create(cswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
+                              "Fill", 0, wuss_NO_BACKGROUND, NULL, NULL,
+                              &cs) != result_WUSS_BAD_COLOUR)
       goto ColourSetFail;
 
     calls = 0;
-    rc = wuss_colourset_create(&cs, cswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
-                               "Fill", 40, 0, colourset_test_changed, &calls);
+    rc = wuss_colourset_create(cswin, (box_t) BOX_POS_SIZE(4, 4, 120, 22),
+                               "Fill", 40, 0, colourset_test_changed, &calls,
+                               &cs);
     if (rc != result_OK) goto ColourSetFail;
     if (wuss_colourset_get_colour(cs) != 0) goto ColourSetFail;
 
@@ -962,7 +1030,7 @@ ColourPairOK: ;
 
     /* moving it into a taller box resizes the field's image to match,
      * still showing the colour */
-    if (wuss_colourset_set_bbox(cs, (box_t) BOX_POS_SIZE(4, 30, 140, 30)) !=
+    if (wuss_colourset_set_bbox(cs, &(box_t) BOX_POS_SIZE(4, 30, 140, 30)) !=
         result_OK)
       goto ColourSetFail;
     if (field->spec.bbox.y0 != 30 || field->spec.bbox.y1 != 60 ||
@@ -974,7 +1042,7 @@ ColourPairOK: ;
     if ((*fpx & 0xFFFFFF) != 0) goto ColourSetFail;
     if (wuss__icon_hit_test(cswin, POINT(4 + 140 - 2, 30 + 15)) != button)
       goto ColourSetFail;
-    if (wuss_colourset_set_bbox(cs, (box_t) BOX_POS_SIZE(4, 4, 120, 22)) !=
+    if (wuss_colourset_set_bbox(cs, &(box_t) BOX_POS_SIZE(4, 4, 120, 22)) !=
         result_OK)
       goto ColourSetFail;
     fpx = field->spec.u.bitmap.image->base; /* the image was reallocated */
@@ -1110,6 +1178,7 @@ ColourSetOK: ;
     wuss_icon_t     *sa_leaf, *sa_cancel, *sa_save;
     char             sa_path[DPTLIB_MAXPATH];
     int              sa_save_calls;
+    result_t         sa_rc;
 
     if (!make_scratch_dir(sa_scratch, sizeof(sa_scratch))) goto SaveAsFail;
 
@@ -1147,8 +1216,8 @@ ColourSetOK: ;
     sa_ft.riscos = 0xfff;
     sa_ft.ext    = "txt";
     sa_save_calls = 0;
-    rc = wuss_saveas_create(&sa, sawuss, &sa_ft, "Untitled",
-                            saveas_test_save, &sa_save_calls);
+    rc = wuss_saveas_create(sawuss, &sa_ft, "Untitled", saveas_test_save,
+                            &sa_save_calls, &sa);
     if (rc != result_OK) goto SaveAsFail;
     sawin = wuss_saveas_window(sa);
 
@@ -1156,15 +1225,17 @@ ColourSetOK: ;
     sa_cancel = sawin->icons[2];
     sa_save   = sawin->icons[3];
 
-    /* Save with no full path yet does nothing (prompts, does not call
-     * save_fn) */
+    /* Save with no full path yet reports where to drag, does not call
+     * save_fn and keeps the dialogue open */
+    (void) wuss_window_set_hidden(sawin, 0);
     ev.kind             = wuss_EVENT_ICON;
     ev.data.icon.icon   = sa_save;
     ev.data.icon.action = wuss_MOUSE_UP;
     ev.data.icon.button = wuss_BUTTON_SELECT;
     ev.data.icon.value  = 0;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
-    if (sa_save_calls != 0) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
+    if (sa_save_calls != 0 || sa_rc != result_OK) goto SaveAsFail;
+    if ((sawin->flags & wuss_WINDOW_HIDDEN) != 0) goto SaveAsFail;
 
     /* dragging the file icon onto the receiver's window starts the DataSave
      * protocol; the receiver picks a scratch path and acks it, saveas
@@ -1175,7 +1246,7 @@ ColourSetOK: ;
     ev.data.drag_end.point     = POINT(50, 50);
     ev.data.drag_end.cancelled = 0;
     ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
 
     rc = wuss_idle(sawuss);
     if (rc != result_OK) goto SaveAsFail;
@@ -1197,8 +1268,17 @@ ColourSetOK: ;
     ev.data.icon.action = wuss_MOUSE_UP;
     ev.data.icon.button = wuss_BUTTON_SELECT;
     ev.data.icon.value  = 0;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
-    if (sa_save_calls != 1) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
+    if (sa_save_calls != 1 || sa_rc != result_OK) goto SaveAsFail;
+
+    /* a failed direct save is returned and keeps the dialogue open */
+    (void) wuss_window_set_hidden(sawin, 0);
+    (void) wuss_icon_set_text(sawin, sa_leaf, "/nonexistent-wuss-saveas/x");
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
+    if (sa_save_calls != 2 || sa_rc == result_OK) goto SaveAsFail;
+    if ((sawin->flags & wuss_WINDOW_HIDDEN) != 0) goto SaveAsFail;
+    (void) wuss_icon_set_text(sawin, sa_leaf, sa_path);
+    sa_save_calls = 1;
 
     /* Cancel hides the dialogue */
     (void) wuss_window_set_hidden(sawin, 0);
@@ -1207,7 +1287,7 @@ ColourSetOK: ;
     ev.data.icon.action = wuss_MOUSE_UP;
     ev.data.icon.button = wuss_BUTTON_SELECT;
     ev.data.icon.value  = 0;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
     if ((sawin->flags & wuss_WINDOW_HIDDEN) == 0) goto SaveAsFail;
 
     /* an ADJUST drag-save completes but leaves the dialogue open */
@@ -1218,7 +1298,7 @@ ColourSetOK: ;
     ev.data.drag_end.point     = POINT(50, 50);
     ev.data.drag_end.cancelled = 0;
     ev.data.drag_end.button    = wuss_BUTTON_ADJUST;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
     rc = wuss_idle(sawuss);
     if (rc != result_OK) goto SaveAsFail;
     if (sa_save_calls != 2) goto SaveAsFail;
@@ -1233,8 +1313,8 @@ ColourSetOK: ;
     ev.data.drag_end.drop      = sarecvwin;
     ev.data.drag_end.point     = POINT(50, 50);
     ev.data.drag_end.cancelled = 0;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
-    if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail; /* 2nd, ignored */
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
+    if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail; /* 2nd, ignored */
     rc = wuss_idle(sawuss);
     if (rc != result_OK) goto SaveAsFail;
     sarecv_tc.suppress_ack = 0;
@@ -1260,7 +1340,7 @@ ColourSetOK: ;
       ev.data.drag_end.drop      = silentwin;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 0;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
 
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
@@ -1269,7 +1349,7 @@ ColourSetOK: ;
        * ignored as "already running" */
       (void) wuss_icon_set_text(sawin, sa_leaf, "fourth");
       ev.data.drag_end.drop = sarecvwin;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (sa_save_calls != 3) goto SaveAsFail;
@@ -1280,8 +1360,8 @@ ColourSetOK: ;
       wuss_message_t msg;
 
       if (wuss_saveas_window(NULL) != NULL) goto SaveAsFail;
-      if (wuss_saveas_handle_event(NULL, sawin, &ev)) goto SaveAsFail;
-      if (wuss_saveas_create(NULL, sawuss, NULL, "x", saveas_test_save,
+      if (wuss_saveas_handle_event(NULL, sawin, &ev, &sa_rc)) goto SaveAsFail;
+      if (wuss_saveas_create(sawuss, NULL, "x", saveas_test_save, NULL,
                              NULL) != result_NULL_ARG) goto SaveAsFail;
       wuss_saveas_destroy(NULL);
 
@@ -1291,7 +1371,7 @@ ColourSetOK: ;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 1;
       ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (sa_save_calls != 3) goto SaveAsFail;
@@ -1301,15 +1381,15 @@ ColourSetOK: ;
       ev.data.icon.action = wuss_MOUSE_UP;
       ev.data.icon.button = wuss_BUTTON_SELECT;
       ev.data.icon.value  = 0;
-      if (wuss_saveas_handle_event(sa, sarecvwin, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(sa, sarecvwin, &ev, &sa_rc)) goto SaveAsFail;
 
       memset(&msg, 0, sizeof(msg));
       msg.action        = wuss_MESSAGE_DATA_SAVE_ACK;
       ev.kind           = wuss_EVENT_MESSAGE;
       ev.data.message   = &msg;
-      if (wuss_saveas_handle_event(sa, NULL, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(sa, NULL, &ev, &sa_rc)) goto SaveAsFail;
       ev.kind           = wuss_EVENT_MESSAGE_BOUNCED;
-      if (wuss_saveas_handle_event(sa, NULL, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(sa, NULL, &ev, &sa_rc)) goto SaveAsFail;
 
       /* the leafname can be set, but not while a transfer is running; a
        * bounce of someone else's message leaves the transfer running */
@@ -1322,12 +1402,12 @@ ColourSetOK: ;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 0;
       ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       wuss_saveas_set_leafname(sa, "ignored");
       if (strcmp(wuss_saveas_get_path(sa), "renamed") != 0) goto SaveAsFail;
       ev.kind         = wuss_EVENT_MESSAGE_BOUNCED;
       ev.data.message = &msg;
-      if (wuss_saveas_handle_event(sa, NULL, &ev)) goto SaveAsFail;
+      if (wuss_saveas_handle_event(sa, NULL, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss); /* the unanswered DataSave bounces */
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.suppress_ack = 0;
@@ -1340,7 +1420,7 @@ ColourSetOK: ;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 0;
       ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.dir = sa_scratch;
@@ -1349,14 +1429,14 @@ ColourSetOK: ;
 
       /* a scrap (unsafe) DataSaveAck saves but keeps the leafname */
       sarecv_tc.unsafe = 1;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.unsafe = 0;
       if (sa_save_calls != 5) goto SaveAsFail;
       if (strcmp(wuss_saveas_get_path(sa), "renamed") != 0) goto SaveAsFail;
 
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (sa_save_calls != 6) goto SaveAsFail;
@@ -1378,7 +1458,7 @@ ColourSetOK: ;
       ev.data.drag_end.point     = POINT(50, 50);
       ev.data.drag_end.cancelled = 0;
       ev.data.drag_end.button    = wuss_BUTTON_SELECT;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (saveas_test_bitmap_calls != 1 || sa_save_calls != 6) goto SaveAsFail;
@@ -1388,7 +1468,7 @@ ColourSetOK: ;
       if (strcmp(wuss_saveas_get_path(sa), sa_path) != 0) goto SaveAsFail;
 
       sarecv_tc.refuse_ram = 1;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.refuse_ram = 0;
@@ -1396,7 +1476,7 @@ ColourSetOK: ;
 
       /* the bounce ended the transfer: a fresh drag starts another */
       sarecv_tc.ram = 0;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       if (saveas_test_bitmap_calls != 2 || sa_save_calls != 7) goto SaveAsFail;
@@ -1457,7 +1537,7 @@ ColourSetOK: ;
 
       ev.kind          = wuss_EVENT_KEY;
       ev.data.key.code = wuss_KEY_ESCAPE;
-      if (!wuss_saveas_handle_event(sa, sawin, &ev)) goto SaveAsFail;
+      if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       if ((sawin->flags & wuss_WINDOW_HIDDEN) == 0) goto SaveAsFail;
     }
 

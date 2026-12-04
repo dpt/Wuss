@@ -26,50 +26,74 @@
 #define COLOURMENU_LABEL_SIZE 8 /* "#RRGGBB" and its terminator */
 
 /* ponytail: flat list, one item per palette entry plus a trailing "None"
- * row (always built, shown/hidden via g.npalette/g.menu->nitems), index
- * order. One process-wide singleton -- no per-task instances, no
- * create/destroy -- rebuilt lazily when the caller's wuss_t or its palette
- * size changes. */
-static struct
+ * row (always built, shown/hidden via npalette/menu->nitems), index order.
+ * One per wuss_t, built on first use and freed by wuss_destroy. Not rebuilt
+ * when the palette changes. */
+struct wuss__colourmenu
 {
-  alloc_t           alloc;
-  const wuss_t     *wuss;      /* whose palette menu was built from */
   int               npalette;  /* palette rows in menu, None excluded */
-  wuss_menu_t      *menu;
+  wuss_menu_t      *menu;      /* one block: menu, items, then labels */
   wuss_menu_item_t *items;
   char             *title;
-  int               with_none; /* survives rebuild; caller's last
-                                * wuss_colourmenu_set_none call */
-}
-g = { .with_none = 1 };
+  int               with_none; /* caller's last wuss_colourmenu_set_none */
+};
 
-/* Free the singleton's owned blocks -- its title, then the menu with its items
- * and labels -- leaving g.menu/g.wuss cleared so the next call rebuilds from
- * scratch. */
-static void colourmenu_free(void)
+/* The menu is a cache the owner keeps for its callers, so it is reached
+ * through a const wuss_t like the palette it shows. */
+static struct wuss__colourmenu *colourmenu_state(const wuss_t *wuss)
 {
-  if (g.menu == NULL)
-    return; /* never built, or already freed -- g.alloc may be unset */
+  wuss_t                  *owner;
+  struct wuss__colourmenu *cm;
 
-  g.alloc.free(g.title);
-  g.title = NULL;
-  g.alloc.free(g.menu);
-  g.menu     = NULL;
-  g.items    = NULL;
-  g.wuss     = NULL;
-  g.npalette = 0;
+  owner = (wuss_t *) wuss; /* discard const: see above */
+  if (owner->colourmenu != NULL)
+    return owner->colourmenu;
+
+  cm = owner->alloc.malloc(sizeof(*cm));
+  if (cm == NULL)
+    return NULL;
+
+  cm->npalette  = 0;
+  cm->menu      = NULL;
+  cm->items     = NULL;
+  cm->title     = NULL;
+  cm->with_none = 1;
+
+  owner->colourmenu = cm;
+  return cm;
 }
 
-/* (Re)build the singleton against wuss's current palette. */
-static result_t colourmenu_build(const wuss_t *wuss)
+/* The built menu, or NULL if wuss has not built one yet. */
+static struct wuss__colourmenu *colourmenu_built(const wuss_t *wuss)
+{
+  if (wuss == NULL || wuss->colourmenu == NULL ||
+      wuss->colourmenu->menu == NULL)
+    return NULL;
+
+  return wuss->colourmenu;
+}
+
+void wuss__colourmenu_free(wuss_t *wuss)
+{
+  struct wuss__colourmenu *cm;
+
+  cm = wuss->colourmenu;
+  if (cm == NULL)
+    return;
+
+  wuss->alloc.free(cm->title);
+  wuss->alloc.free(cm->menu);
+  wuss->alloc.free(cm);
+  wuss->colourmenu = NULL;
+}
+
+/* Build cm's menu against wuss's current palette. */
+static result_t colourmenu_build(const wuss_t            *wuss,
+                                 struct wuss__colourmenu *cm)
 {
   int   npalette;
   char *labels;
   int   i;
-
-  colourmenu_free();
-
-  g.alloc = wuss->alloc;
 
   npalette = wuss->npalette;
   if (npalette > wuss_COLOUR_SYMBOLIC)
@@ -78,25 +102,26 @@ static result_t colourmenu_build(const wuss_t *wuss)
                                       * not real palette slots -- don't hand
                                       * them out as swatches */
 
-  g.menu = g.alloc.malloc(sizeof(*g.menu) +
-                          (size_t) (npalette + 1) * sizeof(*g.items) +
-                          (size_t) npalette * COLOURMENU_LABEL_SIZE);
-  if (g.menu == NULL)
+  cm->title = alloc_strdup(&wuss->alloc, "Colour");
+  if (cm->title == NULL)
     return result_OOM;
 
-  g.items = (wuss_menu_item_t *) (g.menu + 1);
-  labels  = (char *) (g.items + npalette + 1);
-  memset(g.items, 0, (size_t) (npalette + 1) * sizeof(*g.items));
-
-  g.title = alloc_strdup(&g.alloc, "Colour");
-  if (g.title == NULL)
+  cm->menu = wuss->alloc.malloc(sizeof(*cm->menu) +
+                                (size_t) (npalette + 1) * sizeof(*cm->items) +
+                                (size_t) npalette * COLOURMENU_LABEL_SIZE);
+  if (cm->menu == NULL)
   {
-    colourmenu_free();
+    wuss->alloc.free(cm->title);
+    cm->title = NULL;
     return result_OOM;
   }
 
-  g.menu->title = g.title;
-  g.menu->items = g.items;
+  cm->items = (wuss_menu_item_t *) (cm->menu + 1);
+  labels    = (char *) (cm->items + npalette + 1);
+  memset(cm->items, 0, (size_t) (npalette + 1) * sizeof(*cm->items));
+
+  cm->menu->title = cm->title;
+  cm->menu->items = cm->items;
 
   for (i = 0; i < npalette; i++)
   {
@@ -105,121 +130,198 @@ static result_t colourmenu_build(const wuss_t *wuss)
     colour_get_rgb(&wuss->palette[i], &r, &gr, &b);
     snprintf(labels, COLOURMENU_LABEL_SIZE, "#%02X%02X%02X", r, gr, b);
 
-    g.items[i].text   = labels;
-    g.items[i].flags  = wuss_MENU_ITEM_SWATCH;
-    g.items[i].swatch = (wuss_colour_t) i;
+    cm->items[i].text   = labels;
+    cm->items[i].flags  = wuss_MENU_ITEM_SWATCH;
+    cm->items[i].swatch = (wuss_colour_t) i;
 
     labels += COLOURMENU_LABEL_SIZE;
   }
 
-  g.items[npalette].text   = "None";
-  g.items[npalette].flags  = wuss_MENU_ITEM_SWATCH | wuss_MENU_ITEM_DASHED;
-  g.items[npalette].swatch = wuss_NO_BACKGROUND;
+  cm->items[npalette].text   = "None";
+  cm->items[npalette].flags  = wuss_MENU_ITEM_SWATCH | wuss_MENU_ITEM_DASHED;
+  cm->items[npalette].swatch = wuss_NO_BACKGROUND;
 
-  g.npalette     = npalette;
-  g.menu->nitems = g.with_none ? npalette + 1 : npalette;
-  g.wuss         = wuss;
+  cm->npalette     = npalette;
+  cm->menu->nitems = cm->with_none ? npalette + 1 : npalette;
 
   return result_OK;
 }
 
 const wuss_menu_t *wuss_colourmenu_menu(const wuss_t *wuss)
 {
+  struct wuss__colourmenu *cm;
+
   if (wuss == NULL)
     return NULL;
 
-  if (wuss != g.wuss)
-    if (colourmenu_build(wuss) != result_OK)
+  cm = colourmenu_state(wuss);
+  if (cm == NULL)
+    return NULL;
+
+  if (cm->menu == NULL)
+    if (colourmenu_build(wuss, cm) != result_OK)
       return NULL;
 
-  return g.menu;
+  return cm->menu;
 }
 
-void wuss_colourmenu_set_none(int with_none)
+void wuss_colourmenu_set_none(const wuss_t *wuss, int with_none)
 {
-  g.with_none = with_none;
+  struct wuss__colourmenu *cm;
 
-  if (g.menu == NULL)
+  if (wuss == NULL)
     return;
 
-  g.menu->nitems = with_none ? g.npalette + 1 : g.npalette;
+  cm = colourmenu_state(wuss);
+  if (cm == NULL)
+    return;
+
+  cm->with_none = with_none;
+
+  if (cm->menu == NULL)
+    return;
+
+  cm->menu->nitems = with_none ? cm->npalette + 1 : cm->npalette;
 }
 
-result_t wuss_colourmenu_set_title(const char *title)
+result_t wuss_colourmenu_set_title(const wuss_t *wuss, const char *title)
 {
-  char *copy;
+  struct wuss__colourmenu *cm;
+  char                    *copy;
 
-  if (g.menu == NULL)
+  cm = colourmenu_built(wuss);
+  if (cm == NULL)
     return result_NULL_ARG;
 
-  copy = alloc_strdup(&g.alloc, title ? title : "Colour");
+  copy = alloc_strdup(&wuss->alloc, title ? title : "Colour");
   if (copy == NULL)
   {
-    wuss_oom((wuss_t *) g.wuss); /* callers drop the result */
+    wuss_oom((wuss_t *) wuss); /* callers drop the result */
     return result_OOM;
   }
 
-  g.alloc.free(g.title);
-  g.title       = copy;
-  g.menu->title = g.title;
+  wuss->alloc.free(cm->title);
+  cm->title       = copy;
+  cm->menu->title = cm->title;
 
   return result_OK;
 }
 
-void wuss_colourmenu_set_ticked(wuss_colour_t colour)
+void wuss_colourmenu_set_ticked(const wuss_t *wuss, wuss_colour_t colour)
 {
-  int i;
+  struct wuss__colourmenu *cm;
+  int                      i;
 
-  if (g.menu == NULL)
+  cm = colourmenu_built(wuss);
+  if (cm == NULL)
     return;
 
   /* walk the None row too, even while hidden, so its tick clears */
-  for (i = 0; i < g.npalette + 1; i++)
-    if (g.items[i].swatch == colour)
-      g.items[i].flags |= wuss_MENU_ITEM_TICKED;
+  for (i = 0; i < cm->npalette + 1; i++)
+    if (cm->items[i].swatch == colour)
+      cm->items[i].flags |= wuss_MENU_ITEM_TICKED;
     else
-      g.items[i].flags &= ~(wuss_menu_item_flags_t) wuss_MENU_ITEM_TICKED;
+      cm->items[i].flags &= ~(wuss_menu_item_flags_t) wuss_MENU_ITEM_TICKED;
 }
 
-void wuss_colourmenu_set_ticked_rgb(colour_t colour)
+void wuss_colourmenu_set_ticked_rgb(const wuss_t *wuss, colour_t colour)
 {
+  struct wuss__colourmenu *cm;
   wuss_colour_t index;
   int           i;
 
-  if (g.menu == NULL)
+  cm = colourmenu_built(wuss);
+  if (cm == NULL)
     return;
 
   index = wuss_COLOUR_SYMBOLIC; /* never a row's swatch: ticks nothing */
-  for (i = 0; i < g.npalette; i++)
-    if (g.wuss->palette[i].primary == colour.primary)
+  for (i = 0; i < cm->npalette; i++)
+    if (wuss->palette[i].primary == colour.primary)
     {
       index = (wuss_colour_t) i;
       break;
     }
 
-  wuss_colourmenu_set_ticked(index);
+  wuss_colourmenu_set_ticked(wuss, index);
 }
 
-wuss_colour_t wuss_colourmenu_selected(const wuss_event_t *ev, int *ok)
+int wuss_colourmenu_selected(const wuss_t       *wuss,
+                             const wuss_event_t *ev,
+                             wuss_colour_t      *colour)
 {
-  int index;
+  struct wuss__colourmenu *cm;
+  int                      index;
 
-  if (ok != NULL)
-    *ok = 0;
+  cm = colourmenu_built(wuss);
+  if (cm == NULL)
+    return 0;
 
-  index = wuss_menu_select_index(ev, g.menu);
+  index = wuss_menu_select_index(ev, cm->menu);
   if (index < 0)
     return 0;
 
   /* the pick is now the current colour: move the tick to it, both for the
    * next open and on the rows of a chain an ADJUST pick left open (a no-op
    * once a SELECT pick has torn the chain down) */
-  wuss_colourmenu_set_ticked(g.menu->items[index].swatch);
-  wuss_menu_tick_exclusive_live(wuss__menu_chain(g.wuss), g.menu, index);
+  wuss_colourmenu_set_ticked(wuss, cm->items[index].swatch);
+  wuss_menu_tick_exclusive_live(wuss__menu_chain(wuss), cm->menu, index);
 
-  if (ok != NULL)
-    *ok = 1;
-  return g.menu->items[index].swatch;
+  *colour = cm->items[index].swatch;
+  return 1;
+}
+
+const wuss_menu_t *wuss_colourmenu_prepare(const wuss_t *wuss,
+                                           const char   *title,
+                                           int           with_none,
+                                           wuss_colour_t ticked)
+{
+  const wuss_menu_t *menu;
+
+  /* build first: set_title needs the menu to exist */
+  menu = wuss_colourmenu_menu(wuss);
+  if (menu == NULL)
+    return NULL;
+
+  wuss_colourmenu_set_none(wuss, with_none);
+  (void) wuss_colourmenu_set_title(wuss, title); /* ponytail: OOM keeps the
+                                                  * old title */
+  wuss_colourmenu_set_ticked(wuss, ticked);
+
+  return menu;
+}
+
+const wuss_menu_t *wuss_colourmenu_prepare_rgb(const wuss_t *wuss,
+                                               const char   *title,
+                                               colour_t      ticked)
+{
+  const wuss_menu_t *menu;
+
+  menu = wuss_colourmenu_menu(wuss);
+  if (menu == NULL)
+    return NULL;
+
+  wuss_colourmenu_set_none(wuss, 0);
+  (void) wuss_colourmenu_set_title(wuss, title);
+  wuss_colourmenu_set_ticked_rgb(wuss, ticked);
+
+  return menu;
+}
+
+result_t wuss_colourmenu_open(const wuss_t       *wuss,
+                              const wuss_event_t *ev,
+                              const char         *title,
+                              int                 with_none,
+                              wuss_colour_t       ticked)
+{
+  const wuss_menu_t *menu;
+
+  menu = wuss_colourmenu_prepare(wuss, title, with_none, ticked);
+  if (menu == NULL)
+    return result_OOM;
+
+  return wuss_menu_open_submenu_now(ev->data.pre_submenu_open.handle,
+                                    ev->data.pre_submenu_open.index,
+                                    menu);
 }
 
 result_t wuss_colourmenu_open_rgb(const wuss_t       *wuss,
@@ -229,32 +331,27 @@ result_t wuss_colourmenu_open_rgb(const wuss_t       *wuss,
 {
   const wuss_menu_t *menu;
 
-  /* build first: set_title needs the singleton to exist */
-  menu = wuss_colourmenu_menu(wuss);
+  menu = wuss_colourmenu_prepare_rgb(wuss, title, ticked);
   if (menu == NULL)
     return result_OOM;
-
-  wuss_colourmenu_set_none(0);
-  (void) wuss_colourmenu_set_title(title);
-  wuss_colourmenu_set_ticked_rgb(ticked);
 
   return wuss_menu_open_submenu_now(ev->data.pre_submenu_open.handle,
                                     ev->data.pre_submenu_open.index,
                                     menu);
 }
 
-int wuss_colourmenu_selected_rgb(const wuss_event_t *ev, colour_t *colour)
+int wuss_colourmenu_selected_rgb(const wuss_t       *wuss,
+                                 const wuss_event_t *ev,
+                                 colour_t           *colour)
 {
   const colour_t *palette;
   int             npalette;
   wuss_colour_t   picked;
-  int             ok;
 
-  picked = wuss_colourmenu_selected(ev, &ok);
-  if (!ok)
+  if (!wuss_colourmenu_selected(wuss, ev, &picked))
     return 0;
 
-  palette = wuss_get_palette(g.wuss, &npalette);
+  palette = wuss_get_palette(wuss, &npalette);
   if (picked >= (wuss_colour_t) npalette)
     return 0;
 
@@ -320,7 +417,7 @@ void wuss_colourlist_init_pair(wuss_colourlist_t *list,
 int wuss_colourlist_pre_open(wuss_colourlist_t  *list,
                              const wuss_t       *wuss,
                              const wuss_event_t *ev,
-                             result_t           *rc)
+                             result_t           *out_result)
 {
   int index;
 
@@ -334,15 +431,17 @@ int wuss_colourlist_pre_open(wuss_colourlist_t  *list,
 
   list->target = list->fields[index];
 
-  *rc = wuss_colourmenu_open_rgb(wuss, ev, list->names[index], *list->target);
+  *out_result = wuss_colourmenu_open_rgb(wuss, ev, list->names[index],
+                                         *list->target);
   return 1;
 }
 
 int wuss_colourlist_selected(wuss_colourlist_t  *list,
+                             const wuss_t       *wuss,
                              const wuss_event_t *ev)
 {
   if (list->target == NULL)
     return 0;
 
-  return wuss_colourmenu_selected_rgb(ev, list->target);
+  return wuss_colourmenu_selected_rgb(wuss, ev, list->target);
 }

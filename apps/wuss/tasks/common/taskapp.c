@@ -62,7 +62,7 @@ static result_t app_data_save(wuss_t               *wuss,
 
   /* take a bitmap straight from the saver when both sides can */
   if (payload->ram && desc->data_load_bitmap != NULL)
-    return wuss_send(wuss, task, payload->reply_window,
+    return wuss_send(task, payload->reply_window,
                      wuss_MESSAGE_RAM_FETCH, NULL, 0, msg->my_ref);
 
   if (!path_leaf_valid(payload->leafname) ||
@@ -70,7 +70,7 @@ static result_t app_data_save(wuss_t               *wuss,
     return result_OK;
 
   ack.unsafe = 1;
-  return wuss_send(wuss, task, payload->reply_window,
+  return wuss_send(task, payload->reply_window,
                    wuss_MESSAGE_DATA_SAVE_ACK, &ack, sizeof(ack),
                    msg->my_ref);
 }
@@ -117,7 +117,7 @@ static void app_load_bitmap(wuss_t               *wuss,
   wuss_hourglass_off(wuss);
 
   if (rc == result_OK)
-    (void) wuss_acknowledge(wuss, delegate, msg);
+    (void) wuss_acknowledge(delegate, msg);
 }
 
 result_t taskapp_window_data_load(wuss_t                *wuss,
@@ -139,7 +139,7 @@ result_t taskapp_window_data_load(wuss_t                *wuss,
   path[len] = '\0';
 
   if (app_load(wuss, load, instance, path) == result_OK)
-    (void) wuss_acknowledge(wuss, delegate, msg);
+    (void) wuss_acknowledge(delegate, msg);
 
   return result_OK;
 }
@@ -161,7 +161,7 @@ static bool instance_modified(taskapp_instance_t *instance)
 }
 
 /* wuss_dcs_choice_fn_t: opaque is the taskapp_instance_t */
-static void instance_chosen(wuss_dcs_choice_t choice, void *opaque)
+static result_t instance_chosen(wuss_dcs_choice_t choice, void *opaque)
 {
   taskapp_instance_t *instance;
 
@@ -180,8 +180,10 @@ static void instance_chosen(wuss_dcs_choice_t choice, void *opaque)
      * fails, ask where */
     if (instance->path[0] == '\0' ||
         instance_save(instance->path, instance) != result_OK)
-      (void) wuss_saveas_open(instance->saveas);
+      return wuss_saveas_open(instance->saveas);
   }
+
+  return result_OK;
 }
 
 /* ask before closing a modified instance, vetoing the close meanwhile */
@@ -191,10 +193,10 @@ static result_t instance_ask(taskapp_instance_t *instance)
 
   if (instance->dcs == NULL)
   {
-    rc = wuss_dcs_create(&instance->dcs, instance->wuss, wuss_DCS_KIND_DCS,
+    rc = wuss_dcs_create(instance->wuss, wuss_DCS_KIND_DCS,
                          instance->desc->name,
                          "This document has unsaved changes",
-                         instance_chosen, instance);
+                         instance_chosen, instance, &instance->dcs);
     if (rc != result_OK)
       return rc;
   }
@@ -376,8 +378,8 @@ result_t taskapp_instance_create(wuss_t               *wuss,
 
   if (desc->save_name != NULL || desc->save != NULL)
   {
-    rc = snapshot_saveas_create(&instance->saveas, wuss, desc->save_name,
-                                instance_save, instance);
+    rc = snapshot_saveas_create(wuss, desc->save_name, instance_save, instance,
+                                &instance->saveas);
     if (rc != result_OK)
       goto failure;
     wuss_saveas_set_bitmap_fn(instance->saveas,
@@ -496,7 +498,7 @@ static bool app_hidden(app_t *app)
 {
   bool hidden;
 
-  hidden = wuss_task_is_hidden(app->wuss, app->task) != 0;
+  hidden = wuss_task_is_hidden(app->task) != 0;
   if (hidden != app->hidden)
     app_label_hide(app, hidden);
 
@@ -507,7 +509,7 @@ static result_t app_set_hidden(app_t *app, bool hidden)
 {
   app_label_hide(app, hidden);
 
-  return wuss_task_set_hidden(app->wuss, app->task, hidden);
+  return wuss_task_set_hidden(app->task, hidden);
 }
 
 static result_t app_spawn(app_t             *app,
@@ -525,7 +527,7 @@ static result_t app_spawn(app_t             *app,
   wuss_set_task_parent(app->wuss, NULL);
 
   if (rc == result_OK) /* focus the new instance; it opened in front */
-    (void) wuss_task_focus_front(app->wuss, app->task);
+    (void) wuss_task_focus_front(app->task);
   else
     logf_error("wuss: %s create failed, rc=0x%X (%s)", app->desc->name, rc,
                wuss_result_string(rc));
@@ -578,7 +580,7 @@ static result_t app_new(app_t *app)
    * menu sits above the regular windows, out of wuss_task_focus_front's
    * reach) */
   if (rc == result_OK && wuss_get_focus(app->wuss) == focus)
-    (void) wuss_task_focus_front(app->wuss, app->task);
+    (void) wuss_task_focus_front(app->task);
 
   return rc;
 }
@@ -592,7 +594,7 @@ static result_t app_reopen(app_t *app, bool fresh)
   if (!fresh && app_hidden(app)) /* only reveals; opens nothing new */
     return app_set_hidden(app, false);
   if (app->desc->drop_only ||
-      (!fresh && wuss_task_front(app->wuss, app->task)))
+      (!fresh && wuss_task_front(app->task)))
     return result_OK;
   return app_new(app);
 }
@@ -654,7 +656,7 @@ static result_t app_data_load(app_t *app, const wuss_message_t *msg)
     return result_OK;
 
   if (app_load(app->wuss, app->desc->data_load, instance, path) == result_OK)
-    (void) wuss_acknowledge(app->wuss, app->task, msg);
+    (void) wuss_acknowledge(app->task, msg);
 
   return result_OK;
 }
@@ -680,7 +682,7 @@ static result_t app_data_open(app_t *app, const wuss_message_t *msg)
       (app->desc->claims != NULL && !app->desc->claims(open->path)))
     return result_OK;
 
-  (void) wuss_acknowledge(app->wuss, app->task, msg);
+  (void) wuss_acknowledge(app->task, msg);
 
   if (app_spawn_instance(app, &instance) == result_OK)
     (void) app_load(app->wuss, app->desc->data_load, instance, open->path);
@@ -704,19 +706,20 @@ static int app_modified(const app_t *app)
 
 /* wuss_dcs_choice_fn_t: opaque is the app_t. Discard quits; when a PreQuit
  * asked, the shutdown then starts again, past this app. */
-static void app_quit_chosen(wuss_dcs_choice_t choice, void *opaque)
+static result_t app_quit_chosen(wuss_dcs_choice_t choice, void *opaque)
 {
   app_t *app;
 
   app = opaque;
 
   if (choice != wuss_DCS_DISCARD)
-    return;
+    return result_OK;
 
   app->quit = true;
   if (app->shutdown)
-    (void) wuss_send(app->wuss, app->task, NULL, wuss_MESSAGE_SHUTDOWN, NULL,
-                     0, 0);
+    return wuss_send(app->task, NULL, wuss_MESSAGE_SHUTDOWN, NULL, 0, 0);
+
+  return result_OK;
 }
 
 /* ask whether to quit with n modified documents */
@@ -732,8 +735,8 @@ static result_t app_ask_quit(app_t *app, int n, bool shutdown)
              n);
 
   if (app->dcs == NULL)
-    rc = wuss_dcs_create(&app->dcs, app->wuss, wuss_DCS_KIND_QUIT,
-                         app->desc->name, message, app_quit_chosen, app);
+    rc = wuss_dcs_create(app->wuss, wuss_DCS_KIND_QUIT, app->desc->name,
+                         message, app_quit_chosen, app, &app->dcs);
   else
     rc = wuss_dcs_set_message(app->dcs, message);
   if (rc != result_OK)
@@ -765,8 +768,18 @@ static result_t app_pre_quit(app_t *app, const wuss_message_t *msg)
   if (n == 0)
     return result_OK;
 
-  (void) wuss_acknowledge(app->wuss, app->task, msg);
+  (void) wuss_acknowledge(app->task, msg);
   return app_ask_quit(app, n, true);
+}
+
+/* Set the icon bar menu's Hide label and shading from the windows, for the
+ * next open and in place on any level now open, as an ADJUST pick leaves the
+ * menu open. Hide has nothing to do with no windows. */
+static void app_menu_update(app_t *app)
+{
+  (void) app_hidden(app);
+  wuss_menu_disable_item_live(app->menu_handle, &app->menu, app->hide_row,
+                              !wuss_task_has_windows(app->task));
 }
 
 static result_t app_menu_open(app_t *app)
@@ -774,13 +787,39 @@ static result_t app_menu_open(app_t *app)
   const wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC(app->desc->name, app->desc->purpose);
 
-  (void) app_hidden(app);
-  wuss_proginfo_set_desc(&desc);
-  app->menu_items[APP_MENU_INFO].window = wuss_proginfo_window(app->task);
-  wuss_menu_disable_item_live(NULL, &app->menu, app->hide_row,
-                              !wuss_task_has_windows(app->wuss, app->task));
+  app->menu_items[APP_MENU_INFO].window = wuss_proginfo_window(app->task,
+                                                               &desc);
+  app_menu_update(app);
 
-  return wuss_iconbar_menu_open(app->task, &app->menu, &app->menu_handle);
+  return wuss_iconbar_open_menu(app->task, &app->menu, &app->menu_handle);
+}
+
+/* a pick that opens a window unshades Hide */
+static result_t app_menu_select(app_t *app, const wuss_event_t *event)
+{
+  result_t rc;
+  int      index;
+
+  index = event->data.menu_select.index;
+  if (event->data.menu_select.menu != &app->menu)
+    rc = app->desc->open_select != NULL ?
+         app->desc->open_select(app->wuss, event) : result_OK;
+  else if (index == app->quit_row)
+    return app_quit(app); /* app may be gone */
+  else if (index == app->hide_row)
+    rc = app_set_hidden(app, !app_hidden(app));
+  else if (index == app->new_row)
+    rc = app_new(app);
+  else if (index == app->create_row)
+    rc = app_spawn_instance(app, NULL);
+  else if (index == app->adjust_row)
+    rc = app_spawn(app, app_adjust_adapter, app, NULL);
+  else
+    return result_OK;
+
+  app_menu_update(app);
+
+  return rc;
 }
 
 static result_t app_handle(wuss_window_t      *window,
@@ -818,20 +857,7 @@ static result_t app_handle(wuss_window_t      *window,
     return app_data_load(app, event->data.message);
 
   case wuss_EVENT_MENU_SELECT:
-    if (event->data.menu_select.menu != &app->menu)
-      return app->desc->open_select != NULL ?
-             app->desc->open_select(app->wuss, event) : result_OK;
-    if (event->data.menu_select.index == app->quit_row)
-      return app_quit(app);
-    else if (event->data.menu_select.index == app->hide_row)
-      return app_set_hidden(app, !app_hidden(app));
-    else if (event->data.menu_select.index == app->new_row)
-      return app_new(app);
-    else if (event->data.menu_select.index == app->create_row)
-      return app_spawn_instance(app, NULL);
-    else if (event->data.menu_select.index == app->adjust_row)
-      return app_spawn(app, app_adjust_adapter, app, NULL);
-    return result_OK;
+    return app_menu_select(app, event);
 
   case wuss_EVENT_MENU_CLOSED:
     app->menu_handle = NULL;
@@ -851,7 +877,7 @@ static result_t app_handle(wuss_window_t      *window,
     result_t rc;
 
     if (window == app->menu_items[APP_MENU_INFO].window)
-      rc = wuss_proginfo_handle_pre_show();
+      rc = wuss_proginfo_handle_pre_show(app->task);
     else
       rc = result_OK;
     if (rc != result_OK || event->data.pre_show.handle == NULL)
@@ -863,7 +889,7 @@ static result_t app_handle(wuss_window_t      *window,
 
   case wuss_EVENT_QUIT:
     wuss_dcs_destroy(app->dcs);
-    wuss_proginfo_release(app->task);
+    wuss_proginfo_destroy(app->task);
     for (link = &g.apps; *link != app; link = &(*link)->next)
       ;
     *link = app->next;
@@ -976,7 +1002,7 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc)
     spec.text = "";
   spec.side     = wuss_ICONBAR_RIGHT;
   spec.priority = desc->iconbar_priority;
-  rc = wuss_iconbar_icon_create(wuss, app->task, &spec, &app->icon);
+  rc = wuss_iconbar_icon_create(app->task, &spec, &app->icon);
   if (rc != result_OK)
   {
     wuss_task_destroy(app->task); /* its QUIT unlinks and frees app */
@@ -997,7 +1023,7 @@ result_t taskapp_quit(wuss_t *wuss, wuss_task_t *task)
     if (app->task == root && !app->desc->no_quit)
       return app_quit(app);
 
-  return wuss_task_close_windows(wuss, task);
+  return wuss_task_close_windows(task);
 }
 
 void taskapp_reap(void)
@@ -1040,7 +1066,9 @@ result_t taskapp_reopen(const char *name, bool fresh)
 
 result_t taskapp_quit(wuss_t *wuss, wuss_task_t *task)
 {
-  return wuss_task_close_windows(wuss, task);
+  NOT_USED(wuss);
+
+  return wuss_task_close_windows(task);
 }
 
 void taskapp_reap(void)

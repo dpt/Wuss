@@ -42,7 +42,7 @@ typedef struct cp_test_state
 }
 cp_test_state_t;
 
-static void cp_test_changed(colour_t colour, void *opaque)
+static result_t cp_test_changed(colour_t colour, void *opaque)
 {
   cp_test_state_t *state;
 
@@ -50,6 +50,8 @@ static void cp_test_changed(colour_t colour, void *opaque)
 
   state->calls++;
   state->last = colour;
+
+  return result_OK;
 }
 
 /* the first shown icon on the window with this text, or NULL */
@@ -177,19 +179,19 @@ result_t colourpicker_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_colourpicker_create rejects NULL arguments\n");
-  if (wuss_colourpicker_create(NULL, wuss, NULL, cp_test_changed,
-                               &state) != result_NULL_ARG ||
-      wuss_colourpicker_create(&picker, NULL, NULL, cp_test_changed,
-                               &state) != result_NULL_ARG ||
-      wuss_colourpicker_create(&picker, wuss, NULL, NULL,
-                               &state) != result_NULL_ARG ||
+  if (wuss_colourpicker_create(wuss, NULL, cp_test_changed, &state,
+                               NULL) != result_NULL_ARG ||
+      wuss_colourpicker_create(NULL, NULL, cp_test_changed, &state,
+                               &picker) != result_NULL_ARG ||
+      wuss_colourpicker_create(wuss, NULL, NULL, &state,
+                               &picker) != result_NULL_ARG ||
       picker != NULL)
     goto Failure;
   wuss_colourpicker_destroy(NULL); /* safe */
 
   printf("test: wuss_colourpicker opens on the colour given\n");
-  rc = wuss_colourpicker_create(&picker, wuss, NULL, cp_test_changed,
-                                &state);
+  rc = wuss_colourpicker_create(wuss, NULL, cp_test_changed, &state,
+                                &picker);
   if (rc != result_OK)
     goto Failure;
   rc = wuss_mouse_move(wuss, POINT(CP_TEST_W / 2, CP_TEST_H / 2), NULL);
@@ -265,7 +267,7 @@ result_t colourpicker_test(const char *resources)
   rc = cp_test_type_hex(wuss, win, hex, "ff8800");
   if (rc != result_OK)
     goto Failure;
-  rc = cp_test_click(wuss, win, "OK", wuss_BUTTON_ADJUST);
+  rc = cp_test_click(wuss, win, "Set", wuss_BUTTON_ADJUST);
   if (rc != result_OK)
     goto Failure;
   if ((win->flags & wuss_WINDOW_HIDDEN) != 0)
@@ -277,7 +279,7 @@ result_t colourpicker_test(const char *resources)
     goto Failure; /* cancel goes back to the colour OK kept */
 
   printf("test: wuss_colourpicker SELECT-OK closes\n");
-  rc = cp_test_click(wuss, win, "OK", wuss_BUTTON_SELECT);
+  rc = cp_test_click(wuss, win, "Set", wuss_BUTTON_SELECT);
   if (rc != result_OK)
     goto Failure;
   if ((win->flags & wuss_WINDOW_HIDDEN) == 0)
@@ -308,7 +310,7 @@ result_t colourpicker_test(const char *resources)
   rc = cp_test_type_hex(wuss, win, hex, "#000");
   if (rc != result_OK)
     goto Failure;
-  if (wuss_task_close_windows(wuss, wuss_window_get_task(win)) == result_OK)
+  if (wuss_task_close_windows(wuss_window_get_task(win)) == result_OK)
     goto Failure; /* vetoed */
   if (state.last.primary != blue.primary ||
       (win->flags & wuss_WINDOW_HIDDEN) == 0)

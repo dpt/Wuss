@@ -18,7 +18,7 @@ void wuss__iconbar_task_destroyed(wuss_t *wuss, wuss_task_t *task)
   for (i = wuss->iconbar.n - 1; i >= 0; i--)
   {
     if (wuss->iconbar.icons[i]->owner == task)
-      wuss_iconbar_icon_destroy(wuss, wuss->iconbar.icons[i]);
+      wuss_iconbar_icon_destroy(wuss->iconbar.icons[i]);
   }
 }
 

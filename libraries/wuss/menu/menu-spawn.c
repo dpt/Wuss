@@ -321,7 +321,7 @@ result_t wuss__menu_spawn(wuss_t             *wuss,
   if (rc != result_OK)
   {
     wuss__free(wuss, specs);
-    wuss_window_close(node->window);
+    wuss_window_destroy(node->window);
     wuss__free(wuss, node);
     return rc;
   }

@@ -187,7 +187,7 @@ result_t wuss_iconpool_test(const char *resources)
         goto Failure;
       rc = result_OK;
 
-      wuss_window_close(win_ic);
+      wuss_window_destroy(win_ic);
     }
 
     /* entries know their names; out-of-range indices have none */
@@ -588,7 +588,7 @@ result_t wuss_iconpool_test(const char *resources)
       { free(rle_bm.base); goto Failure; }
 
     free(rle_bm.base);
-    wuss_window_close(win_rb);
+    wuss_window_destroy(win_rb);
   }
 
   wuss_fixture_close(&fixture);

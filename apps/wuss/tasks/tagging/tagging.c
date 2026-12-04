@@ -184,7 +184,7 @@ static result_t tagging_name_solve(const wuss_t *wuss,
     task_button_width(wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
   items[TAGGING_ST_CANCEL].cross_size   = secondary_h;
   items[TAGGING_ST_OK].axis_size        =
-    task_button_width(wuss, "OK", wuss_STD_PRIMARY_BUTTON_BORDER);
+    task_button_width(wuss, "Rename", wuss_STD_PRIMARY_BUTTON_BORDER);
   items[TAGGING_ST_OK].cross_size       = primary_h;
 
   rc = stack_smallest(items, NELEMS(items), size);
@@ -245,10 +245,10 @@ static result_t tagging_push(tagging_task_t *tt)
 }
 
 /* wuss_tagcloud_toggle_fn_t: opaque is the tagging_task_t */
-static void tagging_toggled(wuss_tagcloud_t *tagcloud,
-                            int              index,
-                            int              highlighted,
-                            void            *opaque)
+static result_t tagging_toggled(wuss_tagcloud_t *tagcloud,
+                                int              index,
+                                int              highlighted,
+                                void            *opaque)
 {
   tagging_task_t *tt;
 
@@ -257,6 +257,8 @@ static void tagging_toggled(wuss_tagcloud_t *tagcloud,
   tt = opaque;
   tt->tags[index].highlighted = highlighted;
   tt->current                 = index;
+
+  return result_OK;
 }
 
 static result_t tagging_delete(tagging_task_t *tt, int index)
@@ -279,7 +281,7 @@ static void tagging_name_dismiss(tagging_task_t *tt)
   tt->name_handle = NULL;
 }
 
-static result_t tagging_name_cancel(void *opaque, wuss_button_t button)
+static result_t tagging_name_cancel(wuss_button_t button, void *opaque)
 {
   tagging_task_t *tt;
 
@@ -292,7 +294,7 @@ static result_t tagging_name_cancel(void *opaque, wuss_button_t button)
   return result_OK;
 }
 
-static result_t tagging_name_ok(void *opaque, wuss_button_t button)
+static result_t tagging_name_ok(wuss_button_t button, void *opaque)
 {
   tagging_task_t *tt;
   const char     *text;
@@ -417,8 +419,8 @@ static result_t tagging_name_create(tagging_task_t *tt)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_dialogue_create(&tt->name_dialogue, tt->name_task, size,
-                            "Tag name", NULL, tt);
+  rc = wuss_dialogue_create(tt->name_task, size, "Tag name", NULL, tt,
+                            &tt->name_dialogue);
   if (rc != result_OK)
     return rc;
 
@@ -427,7 +429,7 @@ static result_t tagging_name_create(tagging_task_t *tt)
                           wuss_ICON_FLAGS_JUSTIFY_LEFT);
   wuss_icon_spec_action(&specs[TAGGING_NAME_CANCEL],
                         boxes[TAGGING_ST_CANCEL], "Cancel", 0);
-  wuss_icon_spec_action(&specs[TAGGING_NAME_OK], boxes[TAGGING_ST_OK], "OK",
+  wuss_icon_spec_action(&specs[TAGGING_NAME_OK], boxes[TAGGING_ST_OK], "Add",
                         1);
   rc = wuss_icon_create_array(wuss_dialogue_window(tt->name_dialogue), specs,
                               TAGGING_NAME__LIMIT, tt->name_icons);
@@ -450,6 +452,7 @@ static result_t tagging_name_open(tagging_task_t *tt, int renaming)
 {
   result_t       rc;
   wuss_window_t *win;
+  point_t        at;
 
   win          = wuss_dialogue_window(tt->name_dialogue);
   tt->renaming = renaming;
@@ -459,8 +462,13 @@ static result_t tagging_name_open(tagging_task_t *tt, int renaming)
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_menu_open_window(tt->name_task, win, wuss_get_pointer(tt->wuss),
-                             &tt->name_handle);
+  rc = wuss_icon_set_text(win, tt->name_icons[TAGGING_NAME_OK],
+                          renaming >= 0 ? "Rename" : "Add");
+  if (rc != result_OK)
+    return rc;
+
+  wuss_get_pointer(tt->wuss, &at);
+  rc = wuss_menu_open_window(tt->name_task, win, at, &tt->name_handle);
   if (rc != result_OK)
     return rc;
 
@@ -487,28 +495,33 @@ static unsigned int tagging_display_ticks(const tagging_task_t *tt)
   return ticks;
 }
 
-/* Set the Display ticks and the Tag row from the task, ahead of opening the
- * menu or dispatching a shortcut through it. */
+/* Set the Display ticks and the Tag row from the task, in the items for the
+ * next open and in place on any level now open, as an ADJUST pick leaves the
+ * menu open. Run ahead of opening the menu or dispatching a shortcut through
+ * it, and after every pick. */
 static void tagging_menu_refresh(tagging_task_t *tt)
 {
-  wuss_menu_tick_set(&tt->display_menu, tagging_display_ticks(tt));
+  wuss_menu_handle_t h;
+  int                none;
+  int                i;
 
-  if (tt->current >= 0)
-  {
-    snprintf(tt->tag_text, sizeof(tt->tag_text), "Tag '%s'",
-             tt->tags[tt->current].name);
-    tt->menu_items[TAGGING_MENU_TAG].flags &= ~wuss_MENU_ITEM_DISABLED;
-  }
-  else
-  {
-    snprintf(tt->tag_text, sizeof(tt->tag_text), "Tag ''");
-    tt->menu_items[TAGGING_MENU_TAG].flags |= wuss_MENU_ITEM_DISABLED;
-  }
+  h    = tt->menu_handle;
+  none = tt->current < 0;
+
+  wuss_menu_tick_set_live(h, &tt->display_menu, tagging_display_ticks(tt));
+
+  snprintf(tt->tag_text, sizeof(tt->tag_text), "Tag '%s'",
+           none ? "" : tt->tags[tt->current].name);
+  wuss_menu_set_item_text_live(h, &tt->menu, TAGGING_MENU_TAG, tt->tag_text);
+  wuss_menu_disable_item_live(h, &tt->menu, TAGGING_MENU_TAG, none);
+  for (i = 0; i < TAGGING_TAG__LIMIT; i++)
+    wuss_menu_disable_item_live(h, &tt->tag_menu, i, none);
 }
 
 static result_t tagging_menu_select(tagging_task_t     *tt,
                                     const wuss_event_t *event)
 {
+  result_t           rc;
   const wuss_menu_t *menu;
   int                index;
 
@@ -522,7 +535,11 @@ static result_t tagging_menu_select(tagging_task_t     *tt,
     return tagging_name_open(tt, tt->current);
 
   if (menu == &tt->tag_menu && index == TAGGING_TAG_DELETE)
-    return tagging_delete(tt, tt->current);
+  {
+    rc = tagging_delete(tt, tt->current);
+    tagging_menu_refresh(tt);
+    return rc;
+  }
 
   if (menu != &tt->display_menu)
     return result_OK;
@@ -556,8 +573,6 @@ static result_t tagging_menu_select(tagging_task_t     *tt,
 
   wuss_tagcloud_set_options(tt->tagcloud, &tt->options);
   tagging_menu_refresh(tt);
-  wuss_menu_tick_set_live(tt->menu_handle, &tt->display_menu,
-                          tagging_display_ticks(tt));
 
   return result_OK;
 }
@@ -649,8 +664,8 @@ result_t tagging_create(wuss_t *wuss, tagging_task_t **out)
                                SIZE2D(480, 320), SIZE2D(0, 0),
                                &task->window);
   if (rc == result_OK)
-    rc = wuss_tagcloud_create(&task->tagcloud, task->window, tagging_toggled,
-                              task);
+    rc = wuss_tagcloud_create(task->window, tagging_toggled, task,
+                              &task->tagcloud);
   if (rc == result_OK)
     rc = tagging_push(task);
   if (rc != result_OK)
@@ -697,14 +712,15 @@ result_t tagging_handle(wuss_window_t      *window,
                         const wuss_event_t *event,
                         void               *task_data)
 {
+  result_t        rc;
   tagging_task_t *tt;
   int             index;
 
   tt = task_data;
 
   if (window != NULL && window == tt->window && tt->tagcloud != NULL &&
-      wuss_tagcloud_handle_event(tt->tagcloud, event))
-    return result_OK;
+      wuss_tagcloud_handle_event(tt->tagcloud, event, &rc))
+    return rc;
 
   switch (event->kind)
   {

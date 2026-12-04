@@ -35,7 +35,7 @@ result_t wuss__capture_deliver(wuss_t             *wuss,
   return wuss__deliver(win->task, win, &event);
 }
 
-/* Called from wuss_window_close: the struct is about to be freed. */
+/* Called from wuss_window_destroy: the struct is about to be freed. */
 void wuss__capture_forget_window(wuss_t *wuss, wuss_window_t *window)
 {
   if (wuss->capture == window)

@@ -121,28 +121,25 @@ wuss_iconbar_icon_spec_t;
  * 34 pixels with neither) and is 8 pixels from its neighbours and the bar's
  * edge. The bar is invalidated so the next redraw paints it.
  *
- * \param[in]  wuss  Window manager.
  * \param[in]  owner Task to receive this icon's wuss_EVENT_ICON events (as a
  *                   task-view event, window == NULL). Must not be NULL.
  * \param[in]  spec  Icon description; copied.
- * \param[out] icon  Filled in with the new icon handle, or NULL if the
+ * \param[out] out   Filled in with the new icon handle, or NULL if the
  *                   caller does not need it.
  * \return \ref result_OK on success, \ref result_OOM on allocation failure,
  *         \ref result_BAD_ARG if spec->anchor is not on the bar.
  */
-result_t wuss_iconbar_icon_create(wuss_t                         *wuss,
-                                  wuss_task_t                    *owner,
+result_t wuss_iconbar_icon_create(wuss_task_t                    *owner,
                                   const wuss_iconbar_icon_spec_t *spec,
-                                  wuss_iconbar_icon_t           **icon);
+                                  wuss_iconbar_icon_t           **out);
 
 /**
  * Remove an icon from the icon bar, closing the gap and invalidating its
- * bounding box so the next redraw clears it. Safe to pass NULL for \p icon.
+ * bounding box so the next redraw clears it. Safe to pass NULL.
  *
- * \param[in] wuss Window manager.
- * \param[in] icon Icon to remove, or NULL.
+ * \param[in] doomed Icon to remove, or NULL.
  */
-void wuss_iconbar_icon_destroy(wuss_t *wuss, wuss_iconbar_icon_t *icon);
+void wuss_iconbar_icon_destroy(wuss_iconbar_icon_t *doomed);
 
 /**
  * Count the icons on the icon bar.
@@ -164,12 +161,12 @@ int wuss_iconbar_icon_count(const wuss_t *wuss);
  * \param[out] out  Filled with the chain handle, or NULL if not wanted.
  * \return \ref result_OK, \ref result_OOM, or a wuss_window_create code.
  */
-result_t wuss_iconbar_menu_open(wuss_task_t        *task,
+result_t wuss_iconbar_open_menu(wuss_task_t        *task,
                                 const wuss_menu_t  *menu,
                                 wuss_menu_handle_t *out);
 
 /**
- * Open the caller's own \p window where wuss_iconbar_menu_open would open a
+ * Open the caller's own \p window where wuss_iconbar_open_menu would open a
  * menu: centred on the pointer's x with its bottom edge the bar's standard
  * gap above the bottom of the screen. It is shown and dismissed as a menu,
  * as wuss_menu_open_window. Suits a dialogue opened from an icon bar icon.
@@ -179,7 +176,7 @@ result_t wuss_iconbar_menu_open(wuss_task_t        *task,
  * \param[out] out    Filled with the chain handle, or NULL if not wanted.
  * \return \ref result_OK, \ref result_OOM, or a wuss_window_set_hidden code.
  */
-result_t wuss_iconbar_window_open(wuss_task_t        *task,
+result_t wuss_iconbar_open_window(wuss_task_t        *task,
                                   wuss_window_t      *window,
                                   wuss_menu_handle_t *out);
 #endif /* WUSS_MENUS */

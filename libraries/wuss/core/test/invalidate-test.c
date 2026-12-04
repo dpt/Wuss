@@ -53,15 +53,11 @@ result_t wuss_invalidate_test(const char *resources)
 
     outer.x0 = 10; outer.y0 = 10;
     outer.x1 = 90; outer.y1 = 90;
-    rc = wuss_invalidate(wuss, &outer);
-    if (rc != result_OK)
-      goto Failure;
+    wuss_invalidate(wuss, &outer);
 
     inner.x0 = 30; inner.y0 = 30;
     inner.x1 = 50; inner.y1 = 50; /* fully inside outer: must not shrink it */
-    rc = wuss_invalidate(wuss, &inner);
-    if (rc != result_OK)
-      goto Failure;
+    wuss_invalidate(wuss, &inner);
 
     if (wuss_get_dirty_count(wuss) != 1)
       goto Failure;
@@ -178,7 +174,7 @@ result_t wuss_invalidate_test(const char *resources)
         goto Failure;
     }
 
-    wuss_window_close(win_iv);
+    wuss_window_destroy(win_iv);
   }
 
   wuss_fixture_close(&fixture);

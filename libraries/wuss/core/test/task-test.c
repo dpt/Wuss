@@ -82,7 +82,7 @@ static result_t close_on_idle_handle(wuss_window_t      *window,
 
       doomed              = g.close_on_idle_win;
       g.close_on_idle_win = NULL;
-      wuss_window_close(doomed); /* reaps this task mid-walk */
+      wuss_window_destroy(doomed); /* reaps this task mid-walk */
     }
     return result_OK;
   }
@@ -215,7 +215,7 @@ result_t wuss_task_test(const char *resources)
       goto Failure;
 
     /* first close: task still owns a window, so no reap and no QUIT */
-    wuss_window_close(win_ac1);
+    wuss_window_destroy(win_ac1);
     if (tc_ac.stop_count != 0)
       goto Failure;
 
@@ -226,7 +226,7 @@ result_t wuss_task_test(const char *resources)
       goto Failure;
 
     /* last close: reap fires one QUIT and unregisters the task */
-    wuss_window_close(win_ac2);
+    wuss_window_destroy(win_ac2);
     if (tc_ac.stop_count != 1)
       goto Failure;
 
@@ -330,8 +330,8 @@ result_t wuss_task_test(const char *resources)
     if (tc_w2.idle_count != 1 || tc_w3.idle_count != 2)
       goto Failure;
 
-    wuss_window_close(win_w1); /* autoclose: reaps w1 */
-    wuss_window_close(win_w3); /* autoclose: reaps w3 */
+    wuss_window_destroy(win_w1); /* autoclose: reaps w1 */
+    wuss_window_destroy(win_w3); /* autoclose: reaps w3 */
     mk_task_count = 0; /* all three tasks reaped themselves; drop stale entries */
   }
 
@@ -396,15 +396,15 @@ result_t wuss_task_test(const char *resources)
                             box_size(&box_h), SIZE2D(0, 0), &win_own);
     if (rc != result_OK) goto Failure;
 
-    if (!wuss_task_has_windows(wuss, parent_h)) goto Failure;
+    if (!wuss_task_has_windows(parent_h)) goto Failure;
 
-    rc = wuss_task_set_hidden(wuss, parent_h, 1);
+    rc = wuss_task_set_hidden(parent_h, 1);
     if (rc != result_OK) goto Failure;
     if (!(win_p->flags & wuss_WINDOW_HIDDEN) ||
         !(win_c->flags & wuss_WINDOW_HIDDEN))
       goto Failure; /* parent and child both hidden */
 
-    rc = wuss_task_set_hidden(wuss, parent_h, 0);
+    rc = wuss_task_set_hidden(parent_h, 0);
     if (rc != result_OK) goto Failure;
     if ((win_p->flags & wuss_WINDOW_HIDDEN) ||
         (win_c->flags & wuss_WINDOW_HIDDEN))
@@ -412,9 +412,9 @@ result_t wuss_task_test(const char *resources)
     if (!(win_own->flags & wuss_WINDOW_HIDDEN))
       goto Failure; /* a window hidden in its own right stays so */
 
-    wuss_window_close(win_p);
-    wuss_window_close(win_c);
-    if (wuss_task_has_windows(wuss, parent_h))
+    wuss_window_destroy(win_p);
+    wuss_window_destroy(win_c);
+    if (wuss_task_has_windows(parent_h))
       goto Failure; /* only the window hidden in its own right is left */
 
     wuss_task_destroy(parent_h); /* takes child_h with it */
@@ -534,33 +534,33 @@ result_t wuss_task_test(const char *resources)
     if (rc != result_OK) goto Failure;
 
     /* front to back: b1 a2 a1 */
-    if (!wuss_task_focus_front(wuss, app_a) ||
+    if (!wuss_task_focus_front(app_a) ||
         wuss_get_focus(wuss) != a2 || wuss__z_first(wuss) != b1)
       goto Failure; /* A's front window takes the focus; nothing restacks */
-    if (!wuss_task_cycle_windows(wuss, app_a, 1) ||
+    if (!wuss_task_cycle_windows(app_a, 1) ||
         wuss_get_focus(wuss) != a1)
       goto Failure; /* rearmost window of A comes forward */
-    if (!wuss_task_cycle_windows(wuss, app_a, -1) ||
+    if (!wuss_task_cycle_windows(app_a, -1) ||
         wuss_get_focus(wuss) != a2)
       goto Failure; /* front window of A goes back, the next comes forward */
-    if (wuss_task_cycle_windows(wuss, app_b, 1))
+    if (wuss_task_cycle_windows(app_b, 1))
       goto Failure; /* one window: nothing to cycle */
 
     /* front to back: a2 b1 a1 */
-    if (!wuss_cycle_tasks(wuss, 1) || wuss_get_focus(wuss) != b1)
+    if (!wuss_task_cycle_apps(wuss, 1) || wuss_get_focus(wuss) != b1)
       goto Failure; /* rearmost other app comes forward */
-    if (!wuss_cycle_tasks(wuss, -1) || wuss_get_focus(wuss) != a2)
+    if (!wuss_task_cycle_apps(wuss, -1) || wuss_get_focus(wuss) != a2)
       goto Failure; /* front app goes behind the rest */
 
-    rc = wuss_task_hide_others(wuss, app_a);
+    rc = wuss_task_hide_others(app_a);
     if (rc != result_OK) goto Failure;
     if (!(b1->flags & wuss_WINDOW_HIDDEN) ||
         (a1->flags & wuss_WINDOW_HIDDEN) || (a2->flags & wuss_WINDOW_HIDDEN))
       goto Failure;
-    if (wuss_cycle_tasks(wuss, 1))
+    if (wuss_task_cycle_apps(wuss, 1))
       goto Failure; /* a lone visible app */
 
-    rc = wuss_task_hide_app(wuss, app_a);
+    rc = wuss_task_hide_app(app_a);
     if (rc != result_OK) goto Failure;
     if (!(a1->flags & wuss_WINDOW_HIDDEN) || wuss_get_focus(wuss) != NULL)
       goto Failure;
@@ -571,9 +571,9 @@ result_t wuss_task_test(const char *resources)
         wuss_get_focus(wuss) == NULL)
       goto Failure;
 
-    wuss_window_close(a1);
-    wuss_window_close(a2);
-    wuss_window_close(b1);
+    wuss_window_destroy(a1);
+    wuss_window_destroy(a2);
+    wuss_window_destroy(b1);
     reap_test_tasks();
     rc = result_OK;
   }

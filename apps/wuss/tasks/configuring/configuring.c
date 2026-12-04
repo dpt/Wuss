@@ -61,12 +61,16 @@
 #define CONFIGURING_BAYER_ROWS DIVIDE_ROUNDING_UP(CONFIGURING_NBAYER, CONFIGURING_GRID_COLS)
 #define CONFIGURING_GRID_ROWS  (CONFIGURING_HATCH_ROWS + CONFIGURING_BAYER_ROWS)
 
-/* The Timing frame's jack-in-the-box test area: a sunken well holding a box
- * which a double-click opens or closes and a drag moves. The box is drawn
- * from the "jack-shut" and "jack-open" icon-pool sprites, whose bottom edges
- * line up. JACK_INSET keeps a sprite clear of the well's border. */
-#define CONFIGURING_JACK_AREA_W  80
-#define CONFIGURING_JACK_INSET   4
+/* The Timing frame's test area: a sunken well holding an animated dog which
+ * a double-click makes yap and a drag carries. DOG_INSET keeps the dog clear
+ * of the well's border. Frame ranges of dog.gif: */
+#define CONFIGURING_DOG_AREA_W   80
+#define CONFIGURING_DOG_INSET    4
+#define CONFIGURING_DOG_REST     0  /* still, at rest */
+#define CONFIGURING_DOG_WAG0     0  /* tail wag, looped while carried */
+#define CONFIGURING_DOG_WAG1     3
+#define CONFIGURING_DOG_YAP0     4  /* yap, played once on a double-click */
+#define CONFIGURING_DOG_YAP1     11
 
 #define CONFIGURING_G_LABEL    1 /* size groups, see stack_item_t::group */
 #define CONFIGURING_G_UNIT     2
@@ -108,7 +112,7 @@ enum
   CONFIGURING_ST_TIMING_BUTTON_HBOX,
   CONFIGURING_ST_TIMING_BUTTON_SPACER,
   CONFIGURING_ST_TIMING_BUTTON,
-  CONFIGURING_ST_JACK,
+  CONFIGURING_ST_DOG,
   CONFIGURING_ST_POINTER,
   CONFIGURING_ST_POINTER_HBOX,
   CONFIGURING_ST_POINTER_LABEL,
@@ -228,7 +232,7 @@ static const stack_item_t g_configuring_stack[CONFIGURING_ST__LIMIT] =
     .align     = stack_ALIGN_FILL,
   },
 
-  /* the timing rows, and the jack-in-the-box test area to their right; the
+  /* the timing rows, and the dog's test area to their right; the
    * row's height is set by configuring_label_widths */
   [CONFIGURING_ST_TIMING_HBOX] =
   {
@@ -341,10 +345,10 @@ static const stack_item_t g_configuring_stack[CONFIGURING_ST__LIMIT] =
                                          0,
                                          stack_ALIGN_FILL),
 
-  [CONFIGURING_ST_JACK] = STACK_LEAF(CONFIGURING_ST_TIMING_HBOX,
-                                     CONFIGURING_JACK_AREA_W,
-                                     0,
-                                     stack_ALIGN_FILL),
+  [CONFIGURING_ST_DOG] = STACK_LEAF(CONFIGURING_ST_TIMING_HBOX,
+                                    CONFIGURING_DOG_AREA_W,
+                                    0,
+                                    stack_ALIGN_FILL),
 
   [CONFIGURING_ST_POINTER] =
   {
@@ -646,7 +650,7 @@ static const char *const g_configuring_pointer_sizes[POINTER_NSIZES] =
   "23"
 };
 
-/* The system font faces this task has handed to wuss_set_font, and their
+/* The system font faces this task has handed to wuss_set_font_n, and their
  * names: wuss borrows both, so they live here rather than in any one
  * window's task block. NULL until the first pick (the start-up faces are
  * main's to free). */
@@ -976,7 +980,7 @@ static void configuring_section_specs(configuring_task_t *task,
                        "Size", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
 
   task->pointer_size_box = boxes[CONFIGURING_ST_POINTER_SIZE];
-  task->jack_area        = boxes[CONFIGURING_ST_JACK];
+  task->dog_area         = boxes[CONFIGURING_ST_DOG];
 }
 
 /* Point section's icon fields at icons (indexed by CONFIGURING_ICON_*), or
@@ -1089,14 +1093,14 @@ static result_t configuring_section_relayout(configuring_task_t *task,
   if (rc != result_OK)
     return rc;
 
-  rc = task_fit_window(window, doc);
+  rc = task_refit_window(window, doc);
   if (rc != result_OK)
     return rc;
 
   for (i = sec->first_icon; i < sec->last_icon; i++)
     wuss_icon_set_bbox(window, g_configuring_icons[i], &specs[i].bbox);
   if (section == CONFIGURING_SECTION_MOUSING)
-    wuss_stringset_set_bbox(task->pointer_size, task->pointer_size_box);
+    wuss_stringset_set_bbox(task->pointer_size, &task->pointer_size_box);
 
   /* the swatches have no icons but may have moved */
   wuss_window_invalidate_extent(window);
@@ -1176,11 +1180,11 @@ static result_t configuring_section_open(configuring_task_t *task,
     wuss_icon_set_selected(window, task->solid_drags_icon,
                            !config.mouse.outline_drags);
 
-    rc = wuss_stringset_create(&task->pointer_size, window,
-                               task->pointer_size_box, "Pointer size", -1,
-                               g_configuring_pointer_sizes,
+    rc = wuss_stringset_create(window, task->pointer_size_box, "Pointer size",
+                               -1, g_configuring_pointer_sizes,
                                NELEMS(g_configuring_pointer_sizes),
-                               configuring_pointer_size_changed, NULL);
+                               configuring_pointer_size_changed, NULL,
+                               &task->pointer_size);
     if (rc != result_OK)
       return rc; /* the window is bound, so it stays open */
     rc = wuss_stringset_set_suffix(task->pointer_size, "pixels");
@@ -1202,17 +1206,20 @@ static result_t configuring_section_open(configuring_task_t *task,
   return wuss_set_focus(task->base.wuss, window);
 
 failure:
-  wuss_window_close(window);
+  wuss_window_destroy(window);
   return rc;
 }
 
 /* ----------------------------------------------------------------------- */
 
-static void configuring_item(int                   index,
-                             void                 *opaque,
-                             wuss_gridview_item_t *out)
+static void configuring_item(wuss_gridview_t      *gridview,
+                             int                   index,
+                             wuss_gridview_item_t *out,
+                             void                 *opaque)
 {
   configuring_task_t *task;
+
+  NOT_USED(gridview);
 
   task = opaque;
 
@@ -1249,13 +1256,18 @@ static result_t configuring_init(configuring_task_t *task)
   for (i = 0; i < CONFIGURING_SECTION__LIMIT; i++)
     task->glyphs[i] = wuss_task_iconpool_find(delegate,
                                               g_configuring_sections[i].glyph);
-  task->jack_sprites[0] = wuss_task_iconpool_find(delegate, "jack-shut");
-  task->jack_sprites[1] = wuss_task_iconpool_find(delegate, "jack-open");
 
-  rc = wuss_gridview_window_create(&task->gridview, delegate, &task_place,
-                                   "Configuring", CONFIGURING_SECTION__LIMIT,
+  /* no dog is no failure: a failed load leaves nframes 0 and the test area
+   * empty */
+  (void) bitmap_anim_load_gif(NULL, &task->dog,
+                              pathf("%s/resources/wuss-tasks/configuring/dog.gif",
+                                    wuss_get_resources(task->base.wuss)));
+
+  rc = wuss_gridview_window_create(delegate, &task_place, "Configuring",
+                                   CONFIGURING_SECTION__LIMIT,
                                    configuring_item, CONFIGURING_LABEL_CHARS,
-                                   NULL, task, 0, &task->base.window);
+                                   NULL, task, 0, &task->gridview,
+                                   &task->base.window);
   if (rc != result_OK)
     return rc;
 
@@ -1303,62 +1315,100 @@ static result_t configuring_plot_swatch(wuss_window_t *window,
   return wuss_icon_plot(window, &spec, bounds, scroll);
 }
 
-/* ----- jack in the box ----------------------------------------------- */
+/* ----- dog ------------------------------------------------------------- */
 
-/* The bottom-left of the box at home: the bottom centre of the test area. */
-static point_t configuring_jack_home(const configuring_task_t *task,
-                                     const bitmap_t           *sprite)
+/* The bottom-left of the dog at home: the bottom centre of the test area. */
+static point_t configuring_dog_home(const configuring_task_t *task)
 {
-  return POINT((task->jack_area.x0 + task->jack_area.x1 - sprite->size.w) / 2,
-               task->jack_area.y1 - CONFIGURING_JACK_INSET);
+  return POINT((task->dog_area.x0 + task->dog_area.x1 -
+                task->dog.canvas.size.w) / 2,
+               task->dog_area.y1 - CONFIGURING_DOG_INSET);
 }
 
-/* The box's sprite, shut or open, placed jack_offset from home and clamped
- * inside the area's sunken border. Empty if the sprite is missing. */
-static box_t configuring_jack_box(const configuring_task_t *task)
+/* The dog's canvas, placed dog_offset from home and clamped inside the
+ * area's sunken border. Empty if the dog is missing. */
+static box_t configuring_dog_box(const configuring_task_t *task)
 {
-  const bitmap_t *sprite;
+  const bitmap_t *canvas;
   box_t           area;
   point_t         home;
   int             x, y;
 
-  sprite = task->jack_sprites[task->jack_open];
-  if (sprite == NULL)
+  if (task->dog.nframes == 0)
     return (box_t) BOX_INIT;
 
-  area = task->jack_area;
-  home = configuring_jack_home(task, sprite);
-  x    = home.x + task->jack_offset.x;
-  y    = home.y + task->jack_offset.y;
-  x    = CLAMP(x, area.x0 + CONFIGURING_JACK_INSET,
-               area.x1 - CONFIGURING_JACK_INSET - sprite->size.w);
-  y    = CLAMP(y, area.y0 + CONFIGURING_JACK_INSET + sprite->size.h,
-               area.y1 - CONFIGURING_JACK_INSET);
+  canvas = &task->dog.canvas;
+  area   = task->dog_area;
+  home   = configuring_dog_home(task);
+  x      = home.x + task->dog_offset.x;
+  y      = home.y + task->dog_offset.y;
+  x      = CLAMP(x, area.x0 + CONFIGURING_DOG_INSET,
+                 area.x1 - CONFIGURING_DOG_INSET - canvas->size.w);
+  y      = CLAMP(y, area.y0 + CONFIGURING_DOG_INSET + canvas->size.h,
+                 area.y1 - CONFIGURING_DOG_INSET);
 
-  return (box_t) BOX_POS_SIZE(x, y - sprite->size.h, sprite->size.w,
-                              sprite->size.h);
+  return (box_t) BOX_POS_SIZE(x, y - canvas->size.h, canvas->size.w,
+                              canvas->size.h);
 }
 
-/* Store the clamped box's position back into jack_offset, so a drag past an
+/* Store the clamped dog's position back into dog_offset, so a drag past an
  * edge doesn't bank distance the pointer must win back. */
-static void configuring_jack_settle(configuring_task_t *task)
+static void configuring_dog_settle(configuring_task_t *task)
 {
-  const bitmap_t *sprite;
-  box_t           box;
-  point_t         home;
+  box_t   box;
+  point_t home;
 
-  sprite = task->jack_sprites[task->jack_open];
-  if (sprite == NULL)
+  if (task->dog.nframes == 0)
     return;
 
-  box               = configuring_jack_box(task);
-  home              = configuring_jack_home(task, sprite);
-  task->jack_offset = POINT(box.x0 - home.x, box.y1 - home.y);
+  box              = configuring_dog_box(task);
+  home             = configuring_dog_home(task);
+  task->dog_offset = POINT(box.x0 - home.x, box.y1 - home.y);
 }
 
-/* Redraw the test area: a sunken well holding the box, shut or open. */
-static result_t configuring_jack_redraw(configuring_task_t *task,
-                                        const wuss_event_t *event)
+/* Play the dog's frames first to last, looped or once. */
+static void configuring_dog_play(configuring_task_t *task,
+                                 int                 first,
+                                 int                 last,
+                                 int                 loop)
+{
+  wuss_window_t *window;
+
+  if (task->dog.nframes <= last)
+    return;
+
+  bitmap_anim_play(&task->dog, first, last, loop,
+                   wuss_get_time(task->base.wuss));
+  window = task->windows[CONFIGURING_SECTION_MOUSING];
+  if (window != NULL)
+    wuss_window_invalidate(window, &task->dog_area);
+}
+
+/* Step the dog on once its frame's delay is up; a yap that is done goes
+ * back to rest. */
+static void configuring_dog_idle(configuring_task_t *task)
+{
+  wuss_window_t *window;
+  int            changed;
+
+  window = task->windows[CONFIGURING_SECTION_MOUSING];
+  if (task->dog.nframes == 0 || window == NULL)
+    return;
+
+  changed = bitmap_anim_tick(&task->dog, wuss_get_time(task->base.wuss));
+  if (!task->dog.playing && task->dog.current != CONFIGURING_DOG_REST)
+  {
+    bitmap_anim_seek(&task->dog, CONFIGURING_DOG_REST);
+    changed = 1;
+  }
+
+  if (changed)
+    wuss_window_invalidate(window, &task->dog_area);
+}
+
+/* Redraw the test area: a sunken well holding the dog. */
+static result_t configuring_dog_redraw(configuring_task_t *task,
+                                       const wuss_event_t *event)
 {
   result_t         rc;
   wuss_window_t   *window;
@@ -1370,23 +1420,23 @@ static result_t configuring_jack_redraw(configuring_task_t *task,
   bounds = event->data.redraw.bounds;
   scroll = event->data.redraw.scroll;
 
-  wuss_icon_spec_display(&spec, task->jack_area, "", 0);
+  wuss_icon_spec_display(&spec, task->dog_area, "", 0);
   rc = wuss_icon_plot(window, &spec, bounds, scroll);
-  if (rc != result_OK || task->jack_sprites[task->jack_open] == NULL)
+  if (rc != result_OK || task->dog.nframes == 0)
     return rc;
 
   memset(&spec, 0, sizeof(spec));
   spec.type           = wuss_ICON_TYPE_BITMAP;
-  spec.bbox           = configuring_jack_box(task);
-  spec.u.bitmap.image = task->jack_sprites[task->jack_open];
+  spec.bbox           = configuring_dog_box(task);
+  spec.u.bitmap.image = &task->dog.canvas;
   return wuss_icon_plot(window, &spec, bounds, scroll);
 }
 
-/* SELECT in the test area: a double-click opens or shuts the box; a press on
- * the box, once the pointer moves past the drag threshold, drags it. Both
- * use the settings wuss holds, so they test what was last applied. */
-static result_t configuring_jack_mouse(configuring_task_t *task,
-                                       const wuss_event_t *event)
+/* SELECT in the test area: a double-click makes the dog yap; a press on the
+ * dog, once the pointer moves past the drag threshold, carries it, wagging.
+ * Both use the settings wuss holds, so they test what was last applied. */
+static result_t configuring_dog_mouse(configuring_task_t *task,
+                                      const wuss_event_t *event)
 {
   wuss_window_t *window;
   point_t        pt;
@@ -1399,46 +1449,52 @@ static result_t configuring_jack_mouse(configuring_task_t *task,
   {
   case wuss_MOUSE_DOWN:
     if (!(event->data.mouse.button & wuss_BUTTON_SELECT) ||
-        !box_contains_point(&task->jack_area, pt.x, pt.y))
+        !box_contains_point(&task->dog_area, pt.x, pt.y))
       return result_OK;
 
     if (event->data.mouse.button & wuss_BUTTON_DOUBLE)
     {
-      task->jack_open    = !task->jack_open;
-      task->jack_pressed = 0;
-      configuring_jack_settle(task);
-      wuss_window_invalidate(window, &task->jack_area);
+      task->dog_pressed = 0;
+      configuring_dog_play(task, CONFIGURING_DOG_YAP0, CONFIGURING_DOG_YAP1,
+                           0);
       return result_OK;
     }
 
-    hit                 = configuring_jack_box(task);
-    task->jack_pressed  = box_contains_point(&hit, pt.x, pt.y);
-    task->jack_dragging = 0;
-    task->jack_press    = pt;
-    configuring_jack_settle(task);
-    task->jack_press_offset = task->jack_offset;
+    hit                = configuring_dog_box(task);
+    task->dog_pressed  = box_contains_point(&hit, pt.x, pt.y);
+    task->dog_dragging = 0;
+    task->dog_press    = pt;
+    configuring_dog_settle(task);
+    task->dog_press_offset = task->dog_offset;
     return result_OK;
 
   case wuss_MOUSE_MOVE:
-    if (!task->jack_pressed)
+    if (!task->dog_pressed)
       return result_OK;
 
-    if (!task->jack_dragging &&
-        !wuss_drag_past_threshold(task->base.wuss, task->jack_press, pt))
-      return result_OK;
+    if (!task->dog_dragging)
+    {
+      if (!wuss_drag_past_threshold(task->base.wuss, task->dog_press, pt))
+        return result_OK;
 
-    task->jack_dragging = 1;
-    task->jack_offset   = POINT(task->jack_press_offset.x + pt.x -
-                                task->jack_press.x,
-                                task->jack_press_offset.y + pt.y -
-                                task->jack_press.y);
-    configuring_jack_settle(task);
-    wuss_window_invalidate(window, &task->jack_area);
+      task->dog_dragging = 1;
+      configuring_dog_play(task, CONFIGURING_DOG_WAG0, CONFIGURING_DOG_WAG1,
+                           1);
+    }
+
+    task->dog_offset = POINT(task->dog_press_offset.x + pt.x -
+                             task->dog_press.x,
+                             task->dog_press_offset.y + pt.y -
+                             task->dog_press.y);
+    configuring_dog_settle(task);
+    wuss_window_invalidate(window, &task->dog_area);
     return result_OK;
 
   case wuss_MOUSE_UP:
-    task->jack_pressed  = 0;
-    task->jack_dragging = 0;
+    if (task->dog_dragging)
+      task->dog.playing = 0; /* the next idle puts it back at rest */
+    task->dog_pressed  = 0;
+    task->dog_dragging = 0;
     return result_OK;
 
   default:
@@ -1520,37 +1576,48 @@ static result_t configuring_redraw(configuring_task_t *task,
   return result_OK;
 }
 
-/* the shared fontmenu singleton, retargeted at task->base.wuss's bmfonts dir */
+/* task->base.wuss's shared font menu, retargeted at its bmfonts dir */
 static const wuss_menu_t *configuring_fontmenu(configuring_task_t *task)
 {
   const char *resources;
 
   resources = wuss_get_resources(task->base.wuss);
-  return wuss_fontmenu_menu(pathf("%s/resources/bmfonts", resources), "Font",
-                            task->base.wuss, wuss_FONTMENU_NONE);
+  return wuss_fontmenu_menu(task->base.wuss,
+                            pathf("%s/resources/bmfonts", resources), "Font",
+                            wuss_FONTMENU_NESTED);
+}
+
+/* Tick the system font in the font menu, redrawing it if open. */
+static void configuring_tick_font(configuring_task_t *task)
+{
+  const char *current;
+  int         n;
+  int         ticked;
+  int         i;
+
+  current = wuss_get_font_name_n(task->base.wuss, 0);
+  n       = current != NULL ? wuss_fontmenu_count(task->base.wuss) : 0;
+  ticked  = -1;
+  for (i = 0; i < n; i++)
+    if (strcmp(wuss_fontmenu_name(task->base.wuss, i), current) == 0)
+      ticked = i;
+
+  wuss_fontmenu_set_ticked_live(task->base.wuss, task->base.menu_handle,
+                                ticked);
 }
 
 /* Open the font menu at the pointer with the system font's row ticked. */
 static result_t configuring_open_fontmenu(configuring_task_t *task)
 {
   const wuss_menu_t *menu;
-  const char        *current;
-  int                ticked;
-  int                i;
 
   menu = configuring_fontmenu(task);
   if (menu == NULL)
     return result_OOM;
 
-  current = wuss_get_font_name_n(task->base.wuss, 0);
-  ticked  = -1;
-  if (current != NULL)
-    for (i = 0; i < menu->nitems; i++)
-      if (strcmp(menu->items[i].text, current) == 0)
-        ticked = i;
-
-  wuss_fontmenu_set_ticked(ticked);
-  return wuss_menu_open_at_pointer(task->base.delegate, menu, NULL);
+  configuring_tick_font(task);
+  return wuss_menu_open_at_pointer(task->base.delegate, menu,
+                                   &task->base.menu_handle);
 }
 
 /* Make the face labelled name ("Family Style") the system font, and the next
@@ -1623,7 +1690,7 @@ static result_t configuring_set_font(configuring_task_t *task,
     desc.name       = g.names[i];
 
     /* the slot is replaced even when a task's relayout handler fails */
-    frc = wuss_set_font(task->base.wuss, i, &desc);
+    frc = wuss_set_font_n(task->base.wuss, i, &desc);
     if (frc != result_OK && rc == result_OK)
       rc = frc;
 
@@ -1666,7 +1733,8 @@ static result_t configuring_open_thememenu(configuring_task_t *task)
   WUSS_MENU_TITLE(task->theme_menu, "Theme", task->theme_items,
                   task->ntheme_names);
 
-  return wuss_menu_open_at_pointer(task->base.delegate, &task->theme_menu, NULL);
+  return wuss_menu_open_at_pointer(task->base.delegate, &task->theme_menu,
+                                   &task->base.menu_handle);
 }
 
 /* Apply theme "name": its palette, chrome colours, titlebar height and
@@ -1680,11 +1748,11 @@ static result_t configuring_set_theme(configuring_task_t *task,
   const char         *resources;
   theme_t             theme;
   colour_t            palette[wuss_SYSTEM_PALETTE_LENGTH];
-  wuss_config_t       old;
-  wuss_config_t       config;
   bmfontfamily_t     *family;
   const bmfontface_t *regular;
   char                label[128];
+  wuss_config_t       old;
+  wuss_config_t       config;
 
   resources = wuss_get_resources(task->base.wuss);
 
@@ -1696,16 +1764,34 @@ static result_t configuring_set_theme(configuring_task_t *task,
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_set_palette(task->base.wuss, palette, wuss_SYSTEM_PALETTE_LENGTH);
+  /* find the font before changing anything, so a missing one leaves the
+   * old theme whole */
+  rc = bmfontfamily_scan(NULL,
+                         pathf("%s/resources/bmfonts/%s", resources,
+                               theme.font),
+                         &family);
   if (rc != result_OK)
     return rc;
 
-  /* before the config, which takes its titlebar height from the sprites */
+  regular = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
+                              bmfontfamily_SLANT_UPRIGHT);
+  if (regular != NULL)
+    snprintf(label, sizeof(label), "%s %s", theme.font, regular->style);
+  bmfontfamily_destroy(family);
+  if (regular == NULL)
+    return result_NOT_FOUND;
+
+  /* the sprites can fail to load, so before the palette; and before the
+   * config, which takes its titlebar height from the sprites */
   rc = wuss_set_toolsprites(task->base.wuss,
                             (theme.toolsprites[0] != '\0')
                             ? pathf("%s/resources/%s", resources,
                                     theme.toolsprites)
                             : NULL);
+  if (rc != result_OK)
+    return rc;
+
+  rc = wuss_set_palette(task->base.wuss, palette, wuss_SYSTEM_PALETTE_LENGTH);
   if (rc != result_OK)
     return rc;
 
@@ -1724,21 +1810,6 @@ static result_t configuring_set_theme(configuring_task_t *task,
   /* wuss no longer uses the old theme's tile */
   bitmap_destroy(NULL, (bitmap_t *) old.body.window_tile);
 
-  rc = bmfontfamily_scan(NULL,
-                         pathf("%s/resources/bmfonts/%s", resources,
-                               theme.font),
-                         &family);
-  if (rc != result_OK)
-    return rc;
-
-  regular = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
-                              bmfontfamily_SLANT_UPRIGHT);
-  if (regular != NULL)
-    snprintf(label, sizeof(label), "%s %s", theme.font, regular->style);
-  bmfontfamily_destroy(family);
-  if (regular == NULL)
-    return result_NOT_FOUND;
-
   rc = configuring_set_font(task, label);
   if (rc != result_OK)
     return rc;
@@ -1749,6 +1820,25 @@ static result_t configuring_set_theme(configuring_task_t *task,
                             task->theme_name_icon, theme_current());
 
   return rc;
+}
+
+/* Store the Timing frame's three fields in the config, from Apply or Return */
+static result_t configuring_apply_timing(configuring_task_t *cc)
+{
+  wuss_config_t config;
+
+  /* Round-trip the rest of the config unchanged: wuss_set_config replaces
+   * every field, there is no partial update. */
+  wuss_get_config(cc->base.wuss, &config);
+  config.mouse.double_click_ms   = atoi(wuss_icon_get_text(cc->double_click_ms_icon));
+  config.mouse.double_click_px   = atoi(wuss_icon_get_text(cc->double_click_px_icon));
+  config.mouse.drag_threshold_px = atoi(wuss_icon_get_text(cc->drag_threshold_px_icon));
+
+  if (config.mouse.double_click_ms < 0 || config.mouse.double_click_px < 0 ||
+      config.mouse.drag_threshold_px < 0)
+    return result_BAD_ARG;
+
+  return wuss_set_config(cc->base.wuss, &config);
 }
 
 static result_t configuring_icon(const wuss_event_t *event, void *task_data)
@@ -1811,20 +1901,7 @@ static result_t configuring_icon(const wuss_event_t *event, void *task_data)
   }
   else if (icon == cc->apply_timing_icon)
   {
-    wuss_config_t config;
-
-    /* Round-trip the rest of the config unchanged: wuss_set_config replaces
-     * every field, there is no partial update. */
-    wuss_get_config(cc->base.wuss, &config);
-    config.mouse.double_click_ms   = atoi(wuss_icon_get_text(cc->double_click_ms_icon));
-    config.mouse.double_click_px   = atoi(wuss_icon_get_text(cc->double_click_px_icon));
-    config.mouse.drag_threshold_px = atoi(wuss_icon_get_text(cc->drag_threshold_px_icon));
-
-    if (config.mouse.double_click_ms < 0 || config.mouse.double_click_px < 0 ||
-        config.mouse.drag_threshold_px < 0)
-      return result_BAD_ARG;
-
-    return wuss_set_config(cc->base.wuss, &config);
+    return configuring_apply_timing(cc);
   }
 
   return result_OK;
@@ -1891,6 +1968,8 @@ static result_t configuring_handle(wuss_window_t      *window,
 
   if (window != NULL && window == cc->base.window)
   {
+    result_t rc;
+
     if (event->kind == wuss_EVENT_CLOSE)
     {
       wuss_gridview_destroy(cc->gridview);
@@ -1898,7 +1977,8 @@ static result_t configuring_handle(wuss_window_t      *window,
       return result_OK;
     }
 
-    (void) wuss_gridview_handle_event(cc->gridview, event);
+    /* no activate callback, so nothing to fail */
+    (void) wuss_gridview_handle_event(cc->gridview, event, &rc);
 
     /* as RISC OS Configure: one click opens a section */
     if (event->kind == wuss_EVENT_MOUSE &&
@@ -1930,7 +2010,7 @@ static result_t configuring_handle(wuss_window_t      *window,
   {
   case wuss_EVENT_REDRAW:
     if (window == cc->windows[CONFIGURING_SECTION_MOUSING])
-      return configuring_jack_redraw(cc, event);
+      return configuring_dog_redraw(cc, event);
     if (window != cc->windows[CONFIGURING_SECTION_BACKDROP])
       return result_OK;
 
@@ -1941,7 +2021,7 @@ static result_t configuring_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MOUSE:
     if (window == cc->windows[CONFIGURING_SECTION_MOUSING])
-      return configuring_jack_mouse(cc, event);
+      return configuring_dog_mouse(cc, event);
 
     if (window == cc->windows[CONFIGURING_SECTION_BACKDROP] &&
         event->data.mouse.action == wuss_MOUSE_DOWN &&
@@ -1952,18 +2032,27 @@ static result_t configuring_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MENU_SELECT:
     {
+      result_t    rc;
       const char *name;
       int         index;
 
+      /* an ADJUST pick leaves the menu open: move its tick too */
       index = wuss_menu_select_index(event, &cc->theme_menu);
       if (index >= 0 && index < cc->ntheme_names)
-        return configuring_set_theme(cc, cc->theme_names[index]);
+      {
+        rc = configuring_set_theme(cc, cc->theme_names[index]);
+        wuss_menu_tick_exclusive_live(cc->base.menu_handle, &cc->theme_menu,
+                                      index);
+        return rc;
+      }
 
-      name = wuss_fontmenu_selected(event);
+      name = wuss_fontmenu_selected(cc->base.wuss, event);
       if (name == NULL)
         return result_OK;
 
-      return configuring_set_font(cc, name);
+      rc = configuring_set_font(cc, name);
+      configuring_tick_font(cc); /* an ADJUST pick leaves the menu open */
+      return rc;
     }
 
   case wuss_EVENT_CLOSE:
@@ -1982,12 +2071,20 @@ static result_t configuring_handle(wuss_window_t      *window,
     }
     return result_OK;
 
+  case wuss_EVENT_IDLE:
+    configuring_dog_idle(cc);
+    return result_OK;
+
   case wuss_EVENT_QUIT:
     wuss_stringset_destroy(cc->pointer_size);
     wuss_gridview_destroy(cc->gridview);
+    bitmap_anim_destroy(NULL, &cc->dog);
     return result_OK;
 
   case wuss_EVENT_KEY:
+    if (window == cc->windows[CONFIGURING_SECTION_MOUSING] &&
+        event->data.key.code == wuss_KEY_RETURN)
+      return configuring_apply_timing(cc);
     return result_WUSS_KEY_UNCLAIMED;
 
   case wuss_EVENT_RELAYOUT:
