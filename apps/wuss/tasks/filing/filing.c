@@ -1161,6 +1161,9 @@ static void filing_confirm(filing_task_t *task, filing_window_t *fw, int op)
              op == FILING_SEL_MENU_DELETE ? "Delete" : "Stamp",
              numfmt_grouped((unsigned long long) n, num));
 
+  /* the box answers after the gridview would undo a menu click's selection */
+  wuss_gridview_keep_menu_selection(fw->gridview);
+
   task->confirm_window = fw->window;
   task->confirm_op     = op;
   (void) wuss_error_report(task->wuss, "file_dir", "Filing", message,

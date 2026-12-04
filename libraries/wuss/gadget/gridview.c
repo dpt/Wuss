@@ -1145,6 +1145,12 @@ void wuss_gridview_clear_selection(wuss_gridview_t *gv)
   gridview_clear_selected(gv);
 }
 
+void wuss_gridview_keep_menu_selection(wuss_gridview_t *gv)
+{
+  gv->menu_index  = -1;
+  gv->menu_closed = 0;
+}
+
 void wuss_gridview_select_all(wuss_gridview_t *gv)
 {
   int i;

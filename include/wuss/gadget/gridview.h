@@ -326,6 +326,15 @@ int wuss_gridview_is_selected(const wuss_gridview_t *gridview, int index);
 void wuss_gridview_clear_selection(wuss_gridview_t *gridview);
 
 /**
+ * Keep a selection that a menu click made. The gridview otherwise undoes it
+ * at the next event. A task whose action finishes later (a confirm box)
+ * calls this first.
+ *
+ * \param[in] gridview Handle.
+ */
+void wuss_gridview_keep_menu_selection(wuss_gridview_t *gridview);
+
+/**
  * Select every item, invalidating the cells that were not already selected.
  *
  * \param[in] gridview Handle.
