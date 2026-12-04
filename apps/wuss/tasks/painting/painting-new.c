@@ -369,6 +369,11 @@ static result_t paintingnew_build_icons(paintingnew_t *pn,
   wuss_icon_set_selected(wuss_dialogue_window(pn->dialogue),
                          pn->icons[PN_ICON_DEPTH + PN_DEPTHS - 1], 1);
 
+  /* the collapsed depth row has empty boxes, but its icons still draw */
+  if (!pn->with_depth)
+    for (i = PN_ICON_DEPTH_LABEL; i < PN_ICON_CANCEL; i++)
+      wuss_icon_set_hidden(wuss_dialogue_window(pn->dialogue), pn->icons[i], 1);
+
   actions[0].icon = pn->icons[PN_ICON_CANCEL];
   actions[0].fn   = paintingnew_action_cancel;
   actions[1].icon = pn->icons[PN_ICON_CREATE];
