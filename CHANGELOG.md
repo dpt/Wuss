@@ -97,6 +97,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `wuss_colourmenu_open` opens the palette colour menu as a submenu, as `wuss_colourmenu_open_rgb` does for RGB colours.
 - `wuss_FONTMENU_NESTED` lists font families, each with a submenu of its faces. `wuss_fontmenu_count`, `wuss_fontmenu_name` and `wuss_fontmenu_set_ticked_live` work with font indices in either layout. Chars' Font menu, Lettering's Open face menu and Configuring's system font menu use it.
+- Viewing opens GIF images and plays animated GIFs, and has an image Info box. Configuring's Mousing section shows an animated dog.
+- Lettering: Transform thickens or outlines glyphs. Find (F4) locates a character's glyph. A glyph's editor sets its characters, and a glyph moved in the grid carries its codepoints. Save writes the map. Glyphs with more than one character are marked. The Edit rows name what they act on. The app icon is updated.
+- Filing: copy through a Save As box. Name and Info boxes open as submenus. The Filer's stub rows work.
+- `wuss_saveas_set_dir` and `wuss_saveas_set_save_text` set a Save As box's directory and save text.
+- Numbers in Viewing, Filing and Lettering group digits with commas.
+- Gridview scrolls a selected item into view.
+- Windows come back on-screen when resized. A resize held against a screen edge pushes the window back.
+- Dialogue default buttons carry the dialogue's verb.
+- Configuring's Timing settings apply on Return.
+- The error window wraps reports to 8:3 and labels its button OK Dismiss. Any failed report shows in a reserved window.
+- macOS: `WUSS_MACOS_BUNDLE` builds a self-contained `Wuss.app`. Its app menu has Open root.
+
+### Fixed
+
+- Menu ticks and shading stay live in Filing, Appsfiler, Taskapp, Keys, Minesweeping, Texturing, Oscillating, Compositing, Sofa, Checker, Greebling, Curving, Gradient, Configuring, Jottings and Tagging (after Delete, Left and Right keys, ADJUST picks and timers).
+- Filing keeps the selection a menu click made while Delete confirms.
+- Lettering redraws the preview when only its height changes.
+- Error reports show in front of an open menu.
+- Save As reports a save with nowhere to go.
+- The app resolves the resources root to a full path.
+- Windows grow to fit furniture after a titlebar change. Section windows in Configuring stay resizable after a config change.
+- A theme switch refreshes colours and titlebar height, and keeps Jottings note colours.
+- The icon bar places icons and labels as RISC OS does.
+- Viewing frees each instance when its window closes.
+- `wuss_create` initialises the out-of-memory state.
 
 ## [0.27.0] - 2026-11-26
 
