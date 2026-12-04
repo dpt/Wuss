@@ -286,6 +286,8 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   screen_t                *scr;
   const nodegraph_class_t *cls;
   bmfont_t                *font;
+  bmfont_t                *bold;
+  int                      title_ascent;
   box_t                    box, reach, title, body, clip;
   screen_t                 clipped;
   colour_t                 fg, body_bg, title_bg;
@@ -332,16 +334,20 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   {
     clipped      = *scr;
     clipped.clip = clip;
+
+    /* the title bar is bold */
+    bold = wuss__bold_font(wuss);
+    bmfont_get_info(bold, NULL, NULL, &title_ascent, NULL);
     pos.x = title.x0 + NODEVIEW_PAD;
-    pos.y = title.y0 + NODEVIEW_PAD / 2 + ascent;
-    (void) wuss__text_draw_str(wuss, font, &clipped, cls->name, fg,
+    pos.y = title.y0 + NODEVIEW_PAD / 2 + title_ascent;
+    (void) wuss__text_draw_str(wuss, bold, &clipped, cls->name, fg,
                                wuss__text_ground(wuss, title_bg), &pos,
                                NULL);
 
     /* the handle, never reused, numbers the node at the title's right */
     snprintf(number, sizeof(number), "%d", n + 1);
-    pos.x = title.x1 - NODEVIEW_PAD - wuss__text_width(font, number);
-    (void) wuss__text_draw_str(wuss, font, &clipped, number, fg,
+    pos.x = title.x1 - NODEVIEW_PAD - wuss__text_width(bold, number);
+    (void) wuss__text_draw_str(wuss, bold, &clipped, number, fg,
                                wuss__text_ground(wuss, title_bg), &pos,
                                NULL);
   }
