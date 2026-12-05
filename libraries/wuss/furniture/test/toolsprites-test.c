@@ -110,6 +110,9 @@ result_t wuss_toolsprites_test(const char *resources)
     goto Failure;
   if (!ts_test_size(ts, wuss_TOOLSPRITE_BACK, 20, 20) ||
       !ts_test_size(ts, wuss_TOOLSPRITE_BLANK, 20, 20) ||
+      !ts_test_size(ts, wuss_TOOLSPRITE_TOGGLE_SMALL_PRESSED, 20, 20) ||
+      !ts_test_size(ts, wuss_TOOLSPRITE_VBLANK_MIDDLE, 20, 218) ||
+      !ts_test_size(ts, wuss_TOOLSPRITE_VBLANK_TOP, 20, 3) ||
       !ts_test_size(ts, wuss_TOOLSPRITE_TITLE_LEFT, 3, 20) ||
       !ts_test_size(ts, wuss_TOOLSPRITE_TITLE_MIDDLE, 128, 20) ||
       !ts_test_size(ts, wuss_TOOLSPRITE_HWELL_MIDDLE, 218, 20) ||

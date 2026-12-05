@@ -8,9 +8,12 @@
  * wholly transparent pixels part each strip into its sprites.
  *
  * Strip 1 holds the icons, normal then pressed: back, close, up, down, left,
- * right and resize. Then toggle-big, toggle-small and blank.
+ * right, resize, toggle-big and toggle-small. Then blank.
  *
- * Strip 2 holds the title bar: left end, middle and right end.
+ * Strip 2 holds the title bar: left end, middle and right end. Then the
+ * blank vertical scroll bar: well with no sausage, stored turned clockwise
+ * like strip 4, so bottom end, middle and top end. A window with a resize
+ * icon and no scroll bars draws it above the icon.
  *
  * Strip 3 holds the horizontal scroll bar: well left end, well middle,
  * sausage left end, middle and right end, the active sausage's three, well
@@ -60,13 +63,18 @@ typedef enum wuss_toolsprite
   wuss_TOOLSPRITE_RESIZE,
   wuss_TOOLSPRITE_RESIZE_PRESSED,
   wuss_TOOLSPRITE_TOGGLE_BIG,
+  wuss_TOOLSPRITE_TOGGLE_BIG_PRESSED,
   wuss_TOOLSPRITE_TOGGLE_SMALL,
+  wuss_TOOLSPRITE_TOGGLE_SMALL_PRESSED,
   wuss_TOOLSPRITE_BLANK,
 
-  /* strip 2: title bar */
+  /* strip 2: title bar, then the blank vertical scroll bar, upright */
   wuss_TOOLSPRITE_TITLE_LEFT,
   wuss_TOOLSPRITE_TITLE_MIDDLE,
   wuss_TOOLSPRITE_TITLE_RIGHT,
+  wuss_TOOLSPRITE_VBLANK_TOP,
+  wuss_TOOLSPRITE_VBLANK_MIDDLE,
+  wuss_TOOLSPRITE_VBLANK_BOTTOM,
 
   /* strip 3: horizontal scroll bar */
   wuss_TOOLSPRITE_HWELL_LEFT,

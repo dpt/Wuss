@@ -274,10 +274,9 @@ static int icon_sprite(const wuss_window_t    *window,
   case wuss_FURNITURE_HSCROLL_LEFT:  sprite = wuss_TOOLSPRITE_LEFT;   break;
   case wuss_FURNITURE_HSCROLL_RIGHT: sprite = wuss_TOOLSPRITE_RIGHT;  break;
   case wuss_FURNITURE_TOGGLE_SIZE:
-    if (pressed)
-      return -1;
-    return wuss__window_toggled(window) ? wuss_TOOLSPRITE_TOGGLE_SMALL
-                                        : wuss_TOOLSPRITE_TOGGLE_BIG;
+    sprite = wuss__window_toggled(window) ? wuss_TOOLSPRITE_TOGGLE_SMALL
+                                          : wuss_TOOLSPRITE_TOGGLE_BIG;
+    break;
   default:
     return -1;
   }
@@ -363,6 +362,24 @@ static void draw_sprites(wuss_t        *wuss,
       if (sprite >= 0)
         put_sprite(wuss, &clip, (wuss_toolsprite_t) sprite, box.x0, box.y0);
     }
+  }
+
+  /* resize without scrollbars: a blank vertical bar where the well and arrows
+   * would be, down to the resize icon. Matches the band in layout.c. */
+  if ((window->flags & wuss_WINDOW_RESIZE) &&
+      !(window->flags & (wuss_WINDOW_VSCROLL | wuss_WINDOW_HSCROLL)))
+  {
+    /* the column of the resize icon, as a vertical scroll strip would run:
+     * from the titlebar down to the icon, less a divider */
+    wuss__resize_box(window, &box);
+    wuss__titlebar_box(window, &bar);
+    bar.x0 = box.x0;
+    bar.x1 = box.x1;
+    bar.y0 = bar.y1;
+    bar.y1 = box.y0 - WUSS_DIVIDER_PX;
+    box_grow(&bar, 1);
+    put_bar(wuss, &clip, 0, wuss_TOOLSPRITE_VBLANK_TOP,
+            wuss_TOOLSPRITE_VBLANK_MIDDLE, wuss_TOOLSPRITE_VBLANK_BOTTOM, &bar);
   }
 
   if ((window->flags & wuss_WINDOW_VSCROLL) &&

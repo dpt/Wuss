@@ -17,7 +17,7 @@
 
 #define TOOLSPRITES_NSTRIPS   4
 #define TOOLSPRITES_VERTICAL  3  /* the strip stored turned clockwise */
-#define TOOLSPRITES_MAX_STRIP 17 /* sprites in the longest strip */
+#define TOOLSPRITES_MAX_STRIP 19 /* sprites in the longest strip */
 
 struct wuss_toolsprites
 {
@@ -26,7 +26,10 @@ struct wuss_toolsprites
 };
 
 /* the sprites in each strip, from the top of the sheet */
-static const int strip_count[TOOLSPRITES_NSTRIPS] = { 17, 3, 9, 9 };
+static const int strip_count[TOOLSPRITES_NSTRIPS] = { 19, 6, 9, 9 };
+
+/* the first sprite of strip 2 that is stored turned clockwise */
+#define TOOLSPRITES_TURNED_FROM 3
 
 /* every sprite in sheet order: left to right along each strip in turn. The
  * vertical strip runs bottom to top. */
@@ -47,12 +50,17 @@ static const wuss_toolsprite_t sheet_order[wuss_TOOLSPRITE__COUNT] =
   wuss_TOOLSPRITE_RESIZE,
   wuss_TOOLSPRITE_RESIZE_PRESSED,
   wuss_TOOLSPRITE_TOGGLE_BIG,
+  wuss_TOOLSPRITE_TOGGLE_BIG_PRESSED,
   wuss_TOOLSPRITE_TOGGLE_SMALL,
+  wuss_TOOLSPRITE_TOGGLE_SMALL_PRESSED,
   wuss_TOOLSPRITE_BLANK,
 
   wuss_TOOLSPRITE_TITLE_LEFT,
   wuss_TOOLSPRITE_TITLE_MIDDLE,
   wuss_TOOLSPRITE_TITLE_RIGHT,
+  wuss_TOOLSPRITE_VBLANK_BOTTOM,
+  wuss_TOOLSPRITE_VBLANK_MIDDLE,
+  wuss_TOOLSPRITE_VBLANK_TOP,
 
   wuss_TOOLSPRITE_HWELL_LEFT,
   wuss_TOOLSPRITE_HWELL_MIDDLE,
@@ -240,7 +248,8 @@ result_t wuss_toolsprites_load(const alloc_t       *alloc,
       if (rc != result_OK)
         goto Failure;
 
-      if (s != TOOLSPRITES_VERTICAL)
+      if (s != TOOLSPRITES_VERTICAL &&
+          !(s == 1 && i >= TOOLSPRITES_TURNED_FROM))
       {
         ts->sprites[sheet_order[k]] = cut;
         continue;
