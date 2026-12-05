@@ -907,80 +907,13 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 
 /* ----- transform ----- */
 
-/* whether the transform would push any ink of glyph gid off the cell */
-static int lettering_transform_clips(const lettering_t *lt,
-                                     int                gid,
-                                     unsigned           matrix)
-{
-  int x, y;
-  int dx, dy;
-  int tx, ty;
-
-  for (y = 0; y < lt->h; y++)
-    for (x = 0; x < lt->w; x++)
-    {
-      if (!bmfont_get_ink(lt->font, gid, x, y))
-        continue;
-      for (dy = -1; dy <= 1; dy++)
-        for (dx = -1; dx <= 1; dx++)
-        {
-          if (!(matrix & LETTERINGTRANSFORM_CELL(dx + 1, dy + 1)))
-            continue;
-          tx = x + dx;
-          ty = y + dy;
-          if (tx < 0 || tx >= lt->w || ty < 0 || ty >= lt->h)
-            return 1;
-        }
-    }
-
-  return 0;
-}
-
-/* pixel (x, y) of a glyph that was before, once transformed */
-static int lettering_transform_ink(const lettering_t                 *lt,
-                                   const unsigned char               *before,
-                                   int                                x,
-                                   int                                y,
-                                   const letteringtransform_params_t *params)
-{
-  int was;
-  int dx, dy;
-  int sx, sy;
-
-  was = before[y * lt->w + x];
-  if (was && !params->outline)
-    return 1;
-
-  /* ink lands here from each ticked neighbour's opposite side */
-  for (dy = -1; dy <= 1; dy++)
-    for (dx = -1; dx <= 1; dx++)
-    {
-      if (!(params->matrix & LETTERINGTRANSFORM_CELL(dx + 1, dy + 1)))
-        continue;
-      sx = x - dx;
-      sy = y - dy;
-      if (sx >= 0 && sx < lt->w && sy >= 0 && sy < lt->h &&
-          before[sy * lt->w + sx])
-        return !was;
-    }
-
-  return 0;
-}
-
 /* thicken or outline every target glyph, as one undo step. Changes nothing
  * if any glyph would lose ink off the cell */
 static void lettering_transform(lettering_t                       *lt,
                                 const letteringtransform_params_t *params)
 {
-  size_t               cell;
-  int                  i;
-  int                  gid;
-  int                  reach;
-  int                  slot;
-  const unsigned char *before;
-  int                  x, y;
-  int                  changed;
-  int                  ink;
+  int i;
+  int gid;
 
   if (params->matrix == 0)
     return;
@@ -991,7 +924,7 @@ static void lettering_transform(lettering_t                       *lt,
   for (gid = lettering_next_target(lt, &i); gid >= 0;
        gid = lettering_next_target(lt, &i))
   {
-    if (lettering_transform_clips(lt, gid, params->matrix))
+    if (bmfont_spread_clips(lt->font, gid, params->matrix))
     {
       lettering_report(lt->base.wuss,
                        "Grow the cell first: the transform would push ink "
@@ -1000,31 +933,13 @@ static void lettering_transform(lettering_t                       *lt,
     }
   }
 
-  /* ink that spreads right widens the glyph by a pixel */
-  reach = (params->matrix & (LETTERINGTRANSFORM_CELL(2, 0) |
-                             LETTERINGTRANSFORM_CELL(2, 1) |
-                             LETTERINGTRANSFORM_CELL(2, 2))) != 0;
-
-  cell = lettering_cell(lt);
   lettering_begin(lt);
   i = 0;
   for (gid = lettering_next_target(lt, &i); gid >= 0;
        gid = lettering_next_target(lt, &i))
   {
-    slot    = lettering_touch(lt, gid);
-    before  = lt->pend_ink + (size_t) slot * cell;
-    changed = 0;
-    for (y = 0; y < lt->h; y++)
-      for (x = 0; x < lt->w; x++)
-      {
-        ink = lettering_transform_ink(lt, before, x, y, params);
-        if (ink != before[y * lt->w + x])
-          changed = 1;
-        bmfont_set_ink(lt->font, gid, x, y, ink);
-      }
-    if (changed)
-      bmfont_set_advance(lt->font, gid,
-                         MIN(lt->pend_adv[slot] + reach, lt->w));
+    (void) lettering_touch(lt, gid); /* keeps the glyph for undo */
+    (void) bmfont_spread(lt->font, gid, params->matrix, params->outline);
   }
 
   lettering_commit(lt, 0);

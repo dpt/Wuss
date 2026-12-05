@@ -6,18 +6,19 @@
 #ifdef WUSS_APP
 
 #include "base/result.h"
+#include "framebuf/bmfont.h"
 #include "wuss/wuss.h"
 #include "wuss/window.h"
 
 /* the cell of the 3 x 3 matrix at (column, row), each 0..2, as a bit of
  * letteringtransform_params_t::matrix. The centre, (1, 1), is never set */
-#define LETTERINGTRANSFORM_CELL(column, row) (1u << ((row) * 3 + (column)))
+#define LETTERINGTRANSFORM_CELL(column, row) bmfont_SPREAD(column, row)
 
 /* what the box asks for */
 typedef struct letteringtransform_params
 {
-  unsigned matrix;  /* the ticked cells: each copies the ink one pixel
-                     * towards it */
+  unsigned matrix;  /* the ticked cells, as for bmfont_spread(): each copies
+                     * the ink one pixel towards it */
   int      outline; /* non-zero to keep only the new ink */
 }
 letteringtransform_params_t;
