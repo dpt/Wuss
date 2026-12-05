@@ -22,9 +22,23 @@
 #include "wuss/toolsprites.h"
 #include "wuss/window.h"
 
+#include "../../core/impl.h"
 #include "../../test/harness.h"
 
 /* ----------------------------------------------------------------------- */
+
+/* Non-zero if the content of "window" is at least its furniture's minimum. */
+static int ts_test_fits(wuss_window_t *window)
+{
+  box_t    content;
+  size2d_t need;
+
+  wuss__content_box(window, &content);
+  wuss__furniture_min_content(window, &need);
+
+  return content.x1 - content.x0 >= need.w &&
+         content.y1 - content.y0 >= need.h;
+}
 
 /* Non-zero if the content of "window" is w by h. */
 static int ts_test_content(wuss_window_t *window, int w, int h)
@@ -75,6 +89,8 @@ result_t wuss_toolsprites_test(const char *resources)
   box_t               box;
   wuss_window_t      *full;
   wuss_window_t      *bare;
+  wuss_window_t      *tiny;
+  size2d_t            min;
 
   ts             = NULL;
   fixture.wuss   = NULL;
@@ -154,6 +170,31 @@ result_t wuss_toolsprites_test(const char *resources)
   if (rc != result_OK || !ts_test_content(full, 100, 80) ||
       !ts_test_content(bare, 100, 80) ||
       wuss_redraw_dirty(fixture.wuss) != result_OK)
+    goto Failure;
+
+  printf("test: wuss_set_toolsprites grows a small window to fit\n");
+  box.x0 = 150;
+  box.y0 = 150;
+  box.x1 = 160;
+  box.y1 = 160;
+  rc = wuss_window_create(task, &box, "Tiny", wuss_WINDOW_DEFAULT,
+                          wuss_NO_BACKDROP, SIZE2D(400, 400), SIZE2D(0, 0),
+                          &tiny);
+  if (rc != result_OK)
+    goto Failure;
+  wuss__min_content(tiny, &min);
+  if (wuss_window_resize(tiny, min) != result_OK || !ts_test_fits(tiny))
+    goto Failure;
+  if (wuss_set_toolsprites(fixture.wuss, NULL) != result_OK ||
+      wuss_set_toolsprites(fixture.wuss,
+                           pathf("%s/resources/wuss/toolsprites.png",
+                                 resources)) != result_OK ||
+      !ts_test_fits(tiny) || !ts_test_fits(full) || !ts_test_fits(bare))
+    goto Failure;
+
+  printf("test: wuss_window_resize keeps the furniture's minimum\n");
+  if (wuss_window_resize(tiny, SIZE2D(1, 1)) != result_OK ||
+      !ts_test_fits(tiny))
     goto Failure;
 
   printf("test: wuss_set_toolsprites(NULL) goes back to flat colours\n");

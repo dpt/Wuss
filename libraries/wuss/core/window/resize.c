@@ -40,6 +40,7 @@ result_t wuss__window_resize(wuss_window_t *window, size2d_t size)
   point_t  carve;
   point_t  clamped;
   size2d_t max;
+  size2d_t need;
 
   if (!wuss__size_ok(size.w, size.h))
     return result_WUSS_TOO_SMALL;
@@ -59,7 +60,13 @@ result_t wuss__window_resize(wuss_window_t *window, size2d_t size)
   size.w = MIN(size.w, max.w);
   size.h = MIN(size.h, max.h);
 
-  outline_px      = wuss__outline_px(window);
+  /* never below what the furniture needs, however small the caller's
+   * layout is: a bigger titlebar (a theme change) enlarges the minimum */
+  wuss__furniture_min_content(window, &need);
+  size.w = MAX(size.w, need.w);
+  size.h = MAX(size.h, need.h);
+
+  outline_px     = wuss__outline_px(window);
   titlebar_height = wuss__titlebar_height(window);
   before          = window->visible;
   old_scroll      = window->scroll;
