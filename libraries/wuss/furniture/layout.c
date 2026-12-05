@@ -118,7 +118,9 @@ void wuss__furniture_layout_build(wuss_window_t *window)
 
     wuss__resize_box(window, &resize);
 
-    top_seam  = (window->flags & wuss_WINDOW_VSCROLL) ? WUSS_DIVIDER_PX : 0;
+    /* also with no scrollbars: the icon then tops the resize-only column */
+    top_seam  = (window->flags & (wuss_WINDOW_VSCROLL | wuss_WINDOW_HSCROLL)) !=
+                wuss_WINDOW_HSCROLL ? WUSS_DIVIDER_PX : 0;
     left_seam = (window->flags & wuss_WINDOW_HSCROLL) ? WUSS_DIVIDER_PX : 0;
 
     if (top_seam > 0)
