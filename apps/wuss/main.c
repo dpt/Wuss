@@ -569,7 +569,8 @@ static result_t run_wuss(const char    *resources,
   if (rc != result_OK)
     goto Failure;
 
-#ifdef WUSS_MACMENU
+#if defined(WUSS_MACMENU) && defined(WUSS_ICONBAR)
+  /* "Open root" reveals the Filer root, and Filing needs the icon bar */
   macmenu_install(filing_root);
 #endif
 
