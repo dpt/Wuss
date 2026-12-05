@@ -970,11 +970,22 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
     }
   }
 
+  icon = event->data.icon.icon;
+
+  /* the Edit buttons open their dialogue on the press, like a menu */
+  if (event->data.icon.action == wuss_MOUSE_DOWN &&
+      (event->data.icon.button &
+       (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
+  {
+    if (icon != NULL && icon == pt->ramp_edit_icon)
+      return painting_ramp_edit(pt);
+    if (icon != NULL && icon == pt->tone_edit_icon)
+      return painting_tone_edit(pt);
+  }
+
   /* a radio, option or button acts on MOUSE_UP */
   if (event->data.icon.action != wuss_MOUSE_UP)
     return result_OK;
-
-  icon = event->data.icon.icon;
 
   /* the options have already toggled themselves */
   if (icon != NULL && icon == pt->perfect_icon)
@@ -998,15 +1009,11 @@ result_t painting_toolbar_icon(painting_task_t    *pt,
     pt->use_ramp = wuss_icon_get_selected(icon);
     return result_OK;
   }
-  if (icon != NULL && icon == pt->ramp_edit_icon)
-    return painting_ramp_edit(pt);
   if (icon != NULL && icon == pt->tone_icon)
   {
     pt->use_tone = wuss_icon_get_selected(icon);
     return result_OK;
   }
-  if (icon != NULL && icon == pt->tone_edit_icon)
-    return painting_tone_edit(pt);
 
   /* a click has latched the mirror button on, so flip the mirror and match
    * the button to it */

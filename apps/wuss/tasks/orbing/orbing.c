@@ -1558,7 +1558,8 @@ static result_t orbing_icon(orbing_task_t      *task,
         wuss_colourset_button(task->colour_sets[which]))
       continue;
 
-    if (event->data.icon.action != wuss_MOUSE_UP ||
+    /* the picker opens on the press, like a menu */
+    if (event->data.icon.action != wuss_MOUSE_DOWN ||
         !(event->data.icon.button &
           (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
       return result_OK;
