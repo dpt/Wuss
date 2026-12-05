@@ -85,9 +85,9 @@ enum
 
 /* rows of the submenu on FILING_MENU_OPTIONS: task-wide toggles, each kept as
  * its row's tick. Confirm all asks before Delete and Stamp, Confirm deletes
- * before Delete. Verbose reports what an action on more than one item did.
- * Force lets Copy replace, and Newer then replaces only older files. Faster
- * has no meaning here and stays shaded. */
+ * before Delete. Verbose is kept for a future feature and does nothing yet:
+ * no completion box. Force lets Copy replace, and Newer then replaces only
+ * older files. Faster has no meaning here and stays shaded. */
 enum
 {
   FILING_OPTIONS_CONFIRM_ALL,

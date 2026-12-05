@@ -1007,8 +1007,8 @@ static void filing_rescan_parent(filing_task_t *task, const char *path)
 
 /* Do op (a FILING_SEL_MENU_x row) to every selected item in fw: Delete,
  * Stamp, Count or, with bit, toggle one access bit as the first item has it.
- * Then rescan, and report the first failure, the count, or with Verbose what
- * was done to more than one item. */
+ * Then rescan, and report the first failure or the count. A success is
+ * silent. */
 static void filing_selection_op(filing_task_t   *task,
                                 filing_window_t *fw,
                                 int              op,
@@ -1022,7 +1022,6 @@ static void filing_selection_op(filing_task_t   *task,
   unsigned int           access;
   fileops_count_t        total;
   fileops_count_t        one;
-  int                    done;
   int                    failed;
   char                   message[256];
   int                    i;
@@ -1040,7 +1039,6 @@ static void filing_selection_op(filing_task_t   *task,
     set = (access & bit) == 0;
 
   memset(&total, 0, sizeof(total));
-  done   = 0;
   failed = 0;
   for (i = 0; i < dirlist_count(fw->listing); i++)
   {
@@ -1089,7 +1087,6 @@ static void filing_selection_op(filing_task_t   *task,
       continue;
     }
 
-    done++;
     if (op == FILING_SEL_MENU_DELETE)
       filing_close_under(task, path);
   }
@@ -1108,8 +1105,6 @@ static void filing_selection_op(filing_task_t   *task,
   else if (op == FILING_SEL_MENU_COUNT)
     filing_report(task, "Count", "%lld files, %lld directories, %lld bytes",
                   total.files, total.dirs, total.bytes);
-  else if ((task->options & (1u << FILING_OPTIONS_VERBOSE)) && done > 1)
-    filing_report(task, "Filing", "Done to %d items: %s", done, verb);
 }
 
 /* error box choice: run the Delete or Stamp that waited for it */
