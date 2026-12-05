@@ -12,7 +12,8 @@ Every menu opens on the press (`wuss_MOUSE_DOWN`), never on the release. This
 covers a MENU press on a window or on an icon bar icon, and a press on a
 pop-up arrow (`gright`, `grightc`) or on any other button that opens a menu.
 The release that follows is eaten by the menu. `wuss_menu_open` also drops the
-pressed look of the icon that opened it.
+pressed look of the icon that opened it. A button that opens a dialogue box
+(e.g. Painting's Edit buttons or a picker) also acts on the press.
 
 Lay out a window menu in two steps. First build the logical layout from
 the top-level entries below. Then reduce it to the physical layout the user

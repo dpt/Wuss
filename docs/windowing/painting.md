@@ -1,6 +1,6 @@
 # [Wuss](https://github.com/dpt/Wuss) > painting
 
-Painting is a basic painting task in the `wuss` demo. It also shows how a task
+Painting is a basic painting task in the `wuss` app. It also shows how a task
 draws into its own bitmap, captures the mouse during a stroke and saves and
 loads PNG files.
 
@@ -13,7 +13,7 @@ The sources are in `apps/wuss/tasks/painting/`:
 
 ## Using it
 
-Run `wuss -t Painting` (or pick Painting from the demo's icon bar) and click the
+Run `wuss -t Painting` (or pick Painting from the app's icon bar) and click the
 icon. The New dialogue opens above the icon bar. Menu > New... on the icon
 bar opens the same dialogue.
 
@@ -49,7 +49,7 @@ makes an instance of its own.
   filled rect, flood fill, spray, select (rectangle), ellipse select, lasso,
   magic wand and colour picker. Press `B` `K` `E` `L` `R` `X` `F` `P` `S`
   `Q` `O` `W` or `I` to
-  pick one. Other keys pass on to the demo's
+  pick one. Other keys pass on to the app's
   hotkeys. The toolbox groups its buttons: selection tools at the top, then
   painting tools, then shapes, each outline beside its filled form. The
   slider sets the width, 1 to 32 pixels. For spray it sets the

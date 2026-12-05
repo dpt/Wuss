@@ -8,7 +8,7 @@ This document specifies how the desktop backdrop behaves. It covers:
 - how the user changes its look
 - where notes live.
 
-The core `wuss_WINDOW_BACKDROP` flag and the Pinboard and Jottings demo tasks
+The core `wuss_WINDOW_BACKDROP` flag and the Pinboard and Jottings tasks
 implement it. Where the implementation falls
 short of the original specification, the text says so. See
 [ADR 0002](../adr/0002-backdrop-is-a-window.md) for why the backdrop is a
@@ -50,7 +50,7 @@ One public window flag, `wuss_WINDOW_BACKDROP`:
 
 ## Pinboard task
 
-The Pinboard is a demo task under `apps/wuss/tasks/pinboard/`. It owns the
+The Pinboard is a task under `apps/wuss/tasks/pinboard/`. It owns the
 backdrop window and is the only thing that gives the backdrop behaviour. With
 the Pinboard not running, the desktop is backdrop paint only.
 

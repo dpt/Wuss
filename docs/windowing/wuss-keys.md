@@ -1,6 +1,6 @@
 # [Wuss](https://github.com/dpt/Wuss) > key reference
 
-Survey of every key the wuss demo (`apps/wuss`) and its libraries react to. It splits them into two kinds:
+Survey of every key the `wuss` app (`apps/wuss`) and its libraries react to. It splits them into two kinds:
 
 - **system** keys, which wuss or the launcher handles, whatever has the focus
 - **application** keys, which one task handles when its window has the focus.

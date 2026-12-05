@@ -64,4 +64,4 @@ All tasks share one process and one message bus (`include/wuss/message.h`), so a
   4. Close the target.
   5. Assert that the bounce clears the link.
 - `./build-asan/WussTest-debug -resources .`
-- Headless demo script (`build-sdl/wuss --tasks Painting --script FILE`): open Painting and Viewing, Shift-drag the Save As icon onto Viewing, paint a stroke, `wait 30`, `png`, and check Viewing shows the stroke.
+- Headless script (`build-sdl/wuss --tasks Painting --script FILE`): open Painting and Viewing, Shift-drag the Save As icon onto Viewing, paint a stroke, `wait 30`, `png`, and check Viewing shows the stroke.
