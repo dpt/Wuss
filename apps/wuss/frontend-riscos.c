@@ -659,6 +659,21 @@ bool wuss_frontend_set_crt(wuss_frontend_t *fe, bool on)
   return false;
 }
 
+void wuss_frontend_get_crt_params(const wuss_frontend_t *fe,
+                                  float                  params[wuss_CRT__LIMIT])
+{
+  NOT_USED(fe);
+
+  memset(params, 0, wuss_CRT__LIMIT * sizeof(*params));
+}
+
+void wuss_frontend_set_crt_params(wuss_frontend_t *fe,
+                                  const float      params[wuss_CRT__LIMIT])
+{
+  NOT_USED(fe);
+  NOT_USED(params);
+}
+
 bool wuss_frontend_hide_pointer(wuss_frontend_t *fe, bool hide)
 {
   NOT_USED(fe);

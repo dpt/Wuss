@@ -40,6 +40,7 @@ enum
   DISPLAY_ST_CRT_ROW,
   DISPLAY_ST_CRT_LABEL,
   DISPLAY_ST_CRT,
+  DISPLAY_ST_CRT_SETTINGS,
   DISPLAY_ST_POINTER_ROW,
   DISPLAY_ST_POINTER_LABEL,
   DISPLAY_ST_POINTER,
@@ -71,6 +72,7 @@ static const stack_item_t g_display_stack[DISPLAY_ST__LIMIT] =
   [DISPLAY_ST_CRT_ROW]          = STACK_HBOX(DISPLAY_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_START),
   [DISPLAY_ST_CRT_LABEL]        = STACK_SPACER_GROUP(DISPLAY_ST_CRT_ROW, 0, DISPLAY_G_LABEL), /* empty first column */
   [DISPLAY_ST_CRT]              = STACK_LEAF_EX(DISPLAY_ST_CRT_ROW, 0, 0, stack_ALIGN_CENTRE, 1, 0, 0),
+  [DISPLAY_ST_CRT_SETTINGS]     = STACK_LEAF(DISPLAY_ST_CRT_ROW, 0, 0, stack_ALIGN_CENTRE),
 
   [DISPLAY_ST_POINTER_ROW]      = STACK_HBOX(DISPLAY_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_START),
   [DISPLAY_ST_POINTER_LABEL]    = STACK_SPACER_GROUP(DISPLAY_ST_POINTER_ROW, 0, DISPLAY_G_LABEL),
@@ -88,10 +90,58 @@ enum
   DISPLAY_ICON_RESOLUTION_LABEL,
   DISPLAY_ICON_ZOOM_LABEL,
   DISPLAY_ICON_CRT,
+  DISPLAY_ICON_CRT_SETTINGS,
   DISPLAY_ICON_POINTER,
   DISPLAY_ICON_CANCEL,
   DISPLAY_ICON_CHANGE,
   DISPLAY_NICONS
+};
+
+/* the CRT dialogue's rows, one per knob: each slider runs from 0 to max,
+ * which is the knob's value times g_display_crt_scale */
+#define DISPLAY_CRT_ROW(knob_, label_, max_) \
+  [knob_] = { label_, 0, max_, 0, (knob_) * sizeof(int), NULL }
+
+static const confdlg_row_t g_display_crt_rows[wuss_CRT__LIMIT] =
+{
+  DISPLAY_CRT_ROW(wuss_CRT_CURVATURE,       "Curvature",       100),
+  DISPLAY_CRT_ROW(wuss_CRT_BLOOM_THRESHOLD, "Bloom threshold", 100),
+  DISPLAY_CRT_ROW(wuss_CRT_BLOOM_INTENSITY, "Bloom",           100),
+  DISPLAY_CRT_ROW(wuss_CRT_BRIGHTNESS,      "Brightness",      200),
+  DISPLAY_CRT_ROW(wuss_CRT_CONTRAST,        "Contrast",        200),
+  DISPLAY_CRT_ROW(wuss_CRT_SATURATION,      "Saturation",      200),
+  DISPLAY_CRT_ROW(wuss_CRT_SCANLINES,       "Scanlines",       100),
+  DISPLAY_CRT_ROW(wuss_CRT_VIGNETTE,        "Vignette",        100),
+  DISPLAY_CRT_ROW(wuss_CRT_CHROMA_BLEED,    "Chroma bleed",    100),
+  DISPLAY_CRT_ROW(wuss_CRT_GLITCH,          "Glitch",          100)
+};
+
+static const int g_display_crt_scale[wuss_CRT__LIMIT] =
+{
+  [wuss_CRT_CURVATURE]       = 1000,
+  [wuss_CRT_BLOOM_THRESHOLD] = 100,
+  [wuss_CRT_BLOOM_INTENSITY] = 1000,
+  [wuss_CRT_BRIGHTNESS]      = 100,
+  [wuss_CRT_CONTRAST]        = 100,
+  [wuss_CRT_SATURATION]      = 100,
+  [wuss_CRT_SCANLINES]       = 100,
+  [wuss_CRT_VIGNETTE]        = 100,
+  [wuss_CRT_CHROMA_BLEED]    = 100,
+  [wuss_CRT_GLITCH]          = 100
+};
+
+/* what the CRT dialogue's Default restores: the frontend's starting knobs,
+ * read when Display first opens, before anything can change them */
+static int  g_display_crt_defaults[wuss_CRT__LIMIT];
+static bool g_display_crt_defaults_read;
+
+static result_t display_crt_applied(void *instance, int old);
+
+static const confdlg_desc_t g_display_crt_conf =
+{
+  g_display_crt_rows, wuss_CRT__LIMIT,
+  g_display_crt_defaults, sizeof(g_display_crt_defaults),
+  display_crt_applied
 };
 
 /* fixed set of depths the Colours picker offers, in bits per pixel;
@@ -217,11 +267,19 @@ static int display_resolution_index(const wuss_t *wuss)
   return i;
 }
 
+/* Settings... is shaded while the CRT effect option is off */
+static void display_shade_crt_settings(display_task_t *dc)
+{
+  wuss_icon_set_disabled(dc->base.window, dc->crt_settings,
+                         !wuss_icon_get_selected(dc->crt));
+}
+
 /* show the settings actually in force, e.g. after app_set_mode refused a
  * pick, or to revert the fields */
 static void display_sync(display_task_t *dc)
 {
   wuss_icon_set_selected(dc->base.window, dc->crt, g_tasks.crt);
+  display_shade_crt_settings(dc);
   wuss_icon_set_selected(dc->base.window, dc->pointer, g_tasks.pointer);
   (void) wuss_stringset_set_index(dc->zoom,
                                   wuss_frontend_get_zoom(g_tasks.frontend) - 1);
@@ -246,6 +304,9 @@ static result_t display_change(display_task_t *dc)
   if (!!wuss_icon_get_selected(dc->crt) != g_tasks.crt)
   {
     tasks_set_crt(!g_tasks.crt);
+    /* untick and shade when the platform has no CRT effect */
+    wuss_icon_set_selected(dc->base.window, dc->crt, g_tasks.crt);
+    display_shade_crt_settings(dc);
     /* the new surface starts empty: present the whole frame */
     g_tasks.debug_redraw_all = true;
   }
@@ -264,6 +325,54 @@ static result_t display_change(display_task_t *dc)
     display_sync(dc);
 
   return rc;
+}
+
+/* ----------------------------------------------------------------------- */
+
+/* read the frontend's CRT knobs into knobs, as slider values */
+static void display_crt_read(int knobs[wuss_CRT__LIMIT])
+{
+  float params[wuss_CRT__LIMIT];
+  int   k;
+
+  wuss_frontend_get_crt_params(g_tasks.frontend, params);
+  for (k = 0; k < wuss_CRT__LIMIT; k++)
+    knobs[k] = (int) (params[k] * g_display_crt_scale[k] + 0.5f);
+}
+
+/* confdlg_applied_fn_t: the CRT dialogue's Apply or Default wrote the knobs */
+static result_t display_crt_applied(void *instance, int old)
+{
+  display_task_t *dc;
+  float           params[wuss_CRT__LIMIT];
+  int             k;
+
+  NOT_USED(old);
+
+  dc = instance;
+
+  for (k = 0; k < wuss_CRT__LIMIT; k++)
+    params[k] = (float) dc->crt_knobs[k] / g_display_crt_scale[k];
+  wuss_frontend_set_crt_params(g_tasks.frontend, params);
+
+  return result_OK;
+}
+
+/* show the CRT dialogue at the pointer, refilled from the knobs in force */
+static void display_crt_open(display_task_t *dc)
+{
+  wuss_window_t *win;
+  wuss_place_t   place;
+
+  display_crt_read(dc->crt_knobs);
+
+  win = wuss_dialogue_window(dc->crt_conf.dialogue);
+  (void) wuss_window_set_hidden(win, 1); /* so showing refills it */
+  place       = g_display_place;
+  place.flags = wuss_PLACE_POINTER;
+  (void) wuss_window_place(win, &place);
+  (void) wuss_window_set_hidden(win, 0);
+  wuss_window_restack(win, wuss_ZORDER_FRONT);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -332,6 +441,13 @@ static result_t display_layout(const wuss_t *wuss,
                               task_text_width(wuss, "CRT effect");
   items[DISPLAY_ST_POINTER].min = wuss_STD_GLYPH_SIZE + wuss_STD_GAP +
     task_text_width(wuss, "Software pointer");
+
+  /* Settings... sits beside the CRT effect option */
+  items[DISPLAY_ST_CRT_ROW].axis_size     = MAX(row_h, button_h);
+  items[DISPLAY_ST_CRT_SETTINGS].axis_size =
+    task_button_width(wuss, "Settings...", wuss_STD_SECONDARY_BUTTON_BORDER);
+  items[DISPLAY_ST_CRT_SETTINGS].cross_size = button_h;
+
   items[DISPLAY_ST_CANCEL].min =
     task_button_width(wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
   items[DISPLAY_ST_CHANGE].min =
@@ -368,6 +484,8 @@ static result_t display_relayout(display_task_t *dc)
                      &boxes[DISPLAY_ST_RESOLUTION_LABEL]);
   wuss_icon_set_bbox(window, dc->labels[2], &boxes[DISPLAY_ST_ZOOM_LABEL]);
   wuss_icon_set_bbox(window, dc->crt, &boxes[DISPLAY_ST_CRT]);
+  wuss_icon_set_bbox(window, dc->crt_settings,
+                     &boxes[DISPLAY_ST_CRT_SETTINGS]);
   wuss_icon_set_bbox(window, dc->pointer, &boxes[DISPLAY_ST_POINTER]);
   wuss_icon_set_bbox(window, dc->cancel, &boxes[DISPLAY_ST_CANCEL]);
   wuss_icon_set_bbox(window, dc->change, &boxes[DISPLAY_ST_CHANGE]);
@@ -416,6 +534,8 @@ static result_t display_init(display_task_t *task)
                        "Zoom", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
   wuss_icon_spec_option(&specs[DISPLAY_ICON_CRT],
                         boxes[DISPLAY_ST_CRT], "CRT effect");
+  wuss_icon_spec_action(&specs[DISPLAY_ICON_CRT_SETTINGS],
+                        boxes[DISPLAY_ST_CRT_SETTINGS], "Settings...", 0);
   wuss_icon_spec_option(&specs[DISPLAY_ICON_POINTER],
                         boxes[DISPLAY_ST_POINTER], "Software pointer");
   wuss_icon_spec_action(&specs[DISPLAY_ICON_CANCEL],
@@ -427,13 +547,30 @@ static result_t display_init(display_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  task->crt       = made[DISPLAY_ICON_CRT];
-  task->pointer   = made[DISPLAY_ICON_POINTER];
-  task->cancel    = made[DISPLAY_ICON_CANCEL];
-  task->change    = made[DISPLAY_ICON_CHANGE];
-  task->labels[0] = made[DISPLAY_ICON_COLOURS_LABEL];
-  task->labels[1] = made[DISPLAY_ICON_RESOLUTION_LABEL];
-  task->labels[2] = made[DISPLAY_ICON_ZOOM_LABEL];
+  task->crt          = made[DISPLAY_ICON_CRT];
+  task->crt_settings = made[DISPLAY_ICON_CRT_SETTINGS];
+  task->pointer      = made[DISPLAY_ICON_POINTER];
+  task->cancel       = made[DISPLAY_ICON_CANCEL];
+  task->change       = made[DISPLAY_ICON_CHANGE];
+  task->labels[0]    = made[DISPLAY_ICON_COLOURS_LABEL];
+  task->labels[1]    = made[DISPLAY_ICON_RESOLUTION_LABEL];
+  task->labels[2]    = made[DISPLAY_ICON_ZOOM_LABEL];
+
+  if (!g_display_crt_defaults_read)
+  {
+    display_crt_read(g_display_crt_defaults);
+    g_display_crt_defaults_read = true;
+  }
+  display_crt_read(task->crt_knobs);
+
+  /* hidden until Settings... */
+  rc = confdlg_create(&task->crt_conf, &task->base, &g_display_crt_conf,
+                      task->crt_knobs);
+  if (rc != result_OK)
+    return rc;
+
+  wuss_window_set_title(wuss_dialogue_window(task->crt_conf.dialogue),
+                        "CRT effect");
 
   rc = wuss_stringset_create(task->base.window, boxes[DISPLAY_ST_ZOOM], "Zoom",
                              -1, g_display_zoom_labels,
@@ -482,18 +619,31 @@ static result_t display_handle(wuss_window_t      *window,
   result_t        rc;
   display_task_t *dc;
 
-  NOT_USED(window);
-
   dc = task_data;
 
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
+    if (window == wuss_dialogue_window(dc->crt_conf.dialogue))
+      return confdlg_event(&dc->crt_conf, window, event);
+
     if (display_offer(dc, event, &rc))
       return rc;
 
+    if (event->data.icon.icon == dc->crt)
+    {
+      display_shade_crt_settings(dc);
+      return result_OK;
+    }
+
     if (event->data.icon.action != wuss_MOUSE_UP)
       return result_OK;
+
+    if (event->data.icon.icon == dc->crt_settings)
+    {
+      display_crt_open(dc);
+      return result_OK;
+    }
 
     if (event->data.icon.icon == dc->change)
     {
@@ -527,7 +677,13 @@ static result_t display_handle(wuss_window_t      *window,
     (void) wuss_stringset_handle_event(dc->resolution, event, &rc);
     return result_OK;
 
+  case wuss_EVENT_PRE_SHOW:
+  case wuss_EVENT_CLOSE:
+    /* closing Display's own window takes the CRT dialogue with it */
+    return confdlg_event(&dc->crt_conf, window, event);
+
   case wuss_EVENT_QUIT:
+    (void) confdlg_event(&dc->crt_conf, window, event);
     wuss_stringset_destroy(dc->zoom);
     wuss_stringset_destroy(dc->colours);
     wuss_stringset_destroy(dc->resolution);
@@ -539,6 +695,9 @@ static result_t display_handle(wuss_window_t      *window,
     return result_WUSS_KEY_UNCLAIMED;
 
   case wuss_EVENT_RELAYOUT:
+    if (window == wuss_dialogue_window(dc->crt_conf.dialogue))
+      return confdlg_event(&dc->crt_conf, window, event);
+
     return display_relayout(dc);
 
   default:
