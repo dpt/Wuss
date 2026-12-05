@@ -54,7 +54,7 @@ enum
  * wuss_set_font_n). "Backdrop" has a foreground and a background colour swatch
  * row, a fill-pattern grid, a result swatch mixing the three, and a "Set
  * backdrop" action applying the result via wuss_set_backdrop. "Theme" shows
- * the current theme with a "Choose" action opening a menu of themes; a pick
+ * the current theme in a string set of the themes; a pick
  * applies its palette, chrome, titlebar height and font. "Windowing" has a
  * "Windows" frame with two option icons turning a dragged window's snapping
  * to screen edges and to the safe area on or off
@@ -111,14 +111,13 @@ typedef struct configuring_task
   screen_pattern_t     pattern; /* selected pattern swatch; also the
                                  * result's tile */
   wuss_icon_t         *set_backdrop_icon;
-  wuss_icon_t         *theme_name_icon;
-  wuss_icon_t         *choose_theme_icon;
   wuss_icon_t         *snap_icon;
   wuss_icon_t         *snap_safe_icon;
-  char               theme_names[THEME_MAX][32];
+  wuss_stringset_t    *theme_set;       /* the current theme */
+  box_t                theme_box;       /* where it goes, document space */
+  char                 theme_names[THEME_MAX][32];
+  const char          *theme_strings[THEME_MAX]; /* theme_names, for theme_set */
   int                  ntheme_names;
-  wuss_menu_item_t     theme_items[THEME_MAX];
-  wuss_menu_t          theme_menu;
 }
 configuring_task_t;
 

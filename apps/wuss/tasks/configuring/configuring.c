@@ -137,8 +137,7 @@ enum
   CONFIGURING_ST_THEME,
   CONFIGURING_ST_THEME_HBOX,
   CONFIGURING_ST_THEME_LABEL,
-  CONFIGURING_ST_THEME_NAME,
-  CONFIGURING_ST_THEME_BUTTON,
+  CONFIGURING_ST_THEME_FIELD,
   CONFIGURING_ST_WINDOWING,
   CONFIGURING_ST_SNAP,
   CONFIGURING_ST_SNAP_SAFE,
@@ -510,15 +509,10 @@ static const stack_item_t g_configuring_stack[CONFIGURING_ST__LIMIT] =
                                                   stack_ALIGN_FILL,
                                                   CONFIGURING_G_LABEL),
 
-  [CONFIGURING_ST_THEME_NAME] = STACK_LEAF(CONFIGURING_ST_THEME_HBOX,
-                                           0,
-                                           0,
-                                           stack_ALIGN_FILL),
-
-  [CONFIGURING_ST_THEME_BUTTON] = STACK_LEAF(CONFIGURING_ST_THEME_HBOX,
-                                             0,
-                                             0,
-                                             stack_ALIGN_FILL),
+  [CONFIGURING_ST_THEME_FIELD] = STACK_LEAF(CONFIGURING_ST_THEME_HBOX,
+                                            0,
+                                            0,
+                                            stack_ALIGN_FILL),
 
   [CONFIGURING_ST_WINDOWING] =
   {
@@ -583,8 +577,6 @@ enum
   /* Theme */
   CONFIGURING_ICON_THEME_FRAME,
   CONFIGURING_ICON_THEME_LABEL,
-  CONFIGURING_ICON_THEME_NAME,
-  CONFIGURING_ICON_THEME_CHOOSE,
   /* Windowing */
   CONFIGURING_ICON_WINDOWING_FRAME,
   CONFIGURING_ICON_SNAP,
@@ -795,11 +787,11 @@ static void configuring_label_widths(const wuss_t *wuss, stack_item_t *items)
   items[CONFIGURING_ST_TIMING_BUTTON].axis_size =
     task_button_width(wuss, "Apply", wuss_STD_SECONDARY_BUTTON_BORDER);
   items[CONFIGURING_ST_FONT_BUTTON].axis_size   = choose_w;
-  items[CONFIGURING_ST_THEME_BUTTON].axis_size  = choose_w;
   items[CONFIGURING_ST_FONT_NAME].axis_size =
     MAX(name_w, task_field_width(wuss, font_name ? font_name : ""));
-  items[CONFIGURING_ST_THEME_NAME].axis_size =
-    MAX(name_w, task_field_width(wuss, theme_current()));
+  items[CONFIGURING_ST_THEME_FIELD].axis_size =
+    MAX(name_w, task_field_width(wuss, theme_current())) + choose_w +
+    2 * wuss_STD_GAP;
 
   items[CONFIGURING_ST_SWAP].cross_size = wuss_STD_GLYPH_SIZE + wuss_STD_GAP +
     task_text_width(wuss, "Swap right/middle mouse buttons");
@@ -908,13 +900,7 @@ static void configuring_section_specs(configuring_task_t *task,
                          boxes[CONFIGURING_ST_THEME_LABEL],
                          "Theme", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
 
-    wuss_icon_spec_display(&specs[CONFIGURING_ICON_THEME_NAME],
-                           boxes[CONFIGURING_ST_THEME_NAME],
-                           theme_current(), 0);
-
-    configuring_arrow_spec(task->base.wuss,
-                           boxes[CONFIGURING_ST_THEME_BUTTON],
-                           &specs[CONFIGURING_ICON_THEME_CHOOSE]);
+    task->theme_box = boxes[CONFIGURING_ST_THEME_FIELD];
     return;
   }
 
@@ -1064,12 +1050,10 @@ static void configuring_section_bind(configuring_task_t *task,
     break;
 
   case CONFIGURING_SECTION_THEME:
-    task->theme_name_icon   = CONFIGURING_BIND(CONFIGURING_ICON_THEME_NAME);
-    task->choose_theme_icon = CONFIGURING_BIND(CONFIGURING_ICON_THEME_CHOOSE);
     break;
 
   case CONFIGURING_SECTION_WINDOWING:
-    task->snap_icon      = CONFIGURING_BIND(CONFIGURING_ICON_SNAP);
+    task->snap_icon      =CONFIGURING_BIND(CONFIGURING_ICON_SNAP);
     task->snap_safe_icon = CONFIGURING_BIND(CONFIGURING_ICON_SNAP_SAFE);
     break;
   }
@@ -1152,6 +1136,8 @@ static result_t configuring_section_relayout(configuring_task_t *task,
     wuss_icon_set_bbox(window, g_configuring_icons[i], &specs[i].bbox);
   if (section == CONFIGURING_SECTION_MOUSING)
     wuss_stringset_set_bbox(task->pointer_size, &task->pointer_size_box);
+  if (section == CONFIGURING_SECTION_THEME)
+    wuss_stringset_set_bbox(task->theme_set, &task->theme_box);
 
   /* the swatches have no icons but may have moved */
   wuss_window_invalidate_extent(window);
@@ -1171,6 +1157,10 @@ static result_t configuring_pointer_size_changed(wuss_stringset_t *stringset,
   return result_OK;
 }
 
+static result_t configuring_theme_changed(wuss_stringset_t *stringset,
+                                          int               index,
+                                          void             *opaque);
+
 /* Open section's window, or bring it to the front if open */
 static result_t configuring_section_open(configuring_task_t *task,
                                          int                 section)
@@ -1182,6 +1172,10 @@ static result_t configuring_section_open(configuring_task_t *task,
   wuss_place_t                 place;
   wuss_window_t               *window;
   wuss_icon_t                **icons;
+  int                          i;
+  int                          current;
+
+  current = 0;
 
   if (task->windows[section] != NULL)
   {
@@ -1242,6 +1236,28 @@ static result_t configuring_section_open(configuring_task_t *task,
     if (rc != result_OK)
       return rc;
     (void) wuss_stringset_set_index(task->pointer_size, g_tasks.pointer_size);
+  }
+  else if (section == CONFIGURING_SECTION_THEME)
+  {
+    rc = theme_list(wuss_get_resources(task->base.wuss), task->theme_names,
+                    &task->ntheme_names);
+    if (rc != result_OK)
+      return rc;
+
+    for (i = 0; i < task->ntheme_names; i++)
+    {
+      task->theme_strings[i] = task->theme_names[i];
+      if (strcmp(task->theme_names[i], theme_current()) == 0)
+        current = i;
+    }
+
+    rc = wuss_stringset_create(window, task->theme_box, "Theme", -1,
+                               task->theme_strings, task->ntheme_names,
+                               configuring_theme_changed, task,
+                               &task->theme_set);
+    if (rc != result_OK)
+      return rc;
+    (void) wuss_stringset_set_index(task->theme_set, current);
   }
   else if (section == CONFIGURING_SECTION_WINDOWING)
   {
@@ -1657,18 +1673,30 @@ static void configuring_tick_font(configuring_task_t *task)
                                 ticked);
 }
 
-/* Open the font menu at the pointer with the system font's row ticked. */
+/* Open the font menu beside the arrow button, as a string set does, with the
+ * system font's row ticked. */
 static result_t configuring_open_fontmenu(configuring_task_t *task)
 {
   const wuss_menu_t *menu;
+  wuss_window_t     *window;
+  box_t              content;
+  box_t              bbox;
+  point_t            scroll;
 
   menu = configuring_fontmenu(task);
   if (menu == NULL)
     return result_OOM;
 
+  window = task->windows[CONFIGURING_SECTION_FONTS];
+  wuss_window_get_content_bounds(window, &content);
+  wuss_window_get_scroll(window, &scroll);
+  wuss_icon_get_bbox(task->choose_font_icon, &bbox);
+
   configuring_tick_font(task);
-  return wuss_menu_open_at_pointer(task->base.delegate, menu,
-                                   &task->base.menu_handle);
+  return wuss_menu_open(task->base.delegate, menu,
+                        POINT(content.x0 - scroll.x + bbox.x1,
+                              content.y0 - scroll.y + bbox.y0),
+                        &task->base.menu_handle);
 }
 
 /* Make the face labelled name ("Family Style") the system font, and the next
@@ -1766,28 +1794,6 @@ static result_t configuring_set_font(configuring_task_t *task,
   return rc;
 }
 
-/* Open the theme menu at the pointer with the current theme's row ticked. */
-static result_t configuring_open_thememenu(configuring_task_t *task)
-{
-  result_t rc;
-  int      i;
-
-  rc = theme_list(wuss_get_resources(task->base.wuss), task->theme_names,
-                  &task->ntheme_names);
-  if (rc != result_OK)
-    return rc;
-
-  for (i = 0; i < task->ntheme_names; i++)
-    WUSS_MENU_ITEM(task->theme_items, i, task->theme_names[i],
-                   strcmp(task->theme_names[i], theme_current()) == 0
-                   ? wuss_MENU_ITEM_TICKED : wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(task->theme_menu, "Theme", task->theme_items,
-                  task->ntheme_names);
-
-  return wuss_menu_open_at_pointer(task->base.delegate, &task->theme_menu,
-                                   &task->base.menu_handle);
-}
-
 /* Apply theme "name": its palette, chrome colours, titlebar height and
  * font. The mouse settings and backdrop image are kept.
  * ponytail: the icon pool is only swapped at start-up (--theme), as icons
@@ -1866,9 +1872,27 @@ static result_t configuring_set_theme(configuring_task_t *task,
     return rc;
 
   theme_set_current(theme.name);
-  if (task->theme_name_icon != NULL)
-    rc = wuss_icon_set_text(task->windows[CONFIGURING_SECTION_THEME],
-                            task->theme_name_icon, theme_current());
+
+  return result_OK;
+}
+
+/* A pick from the Theming window's string set applies that theme. If it
+ * fails the field goes back to the theme still in force. */
+static result_t configuring_theme_changed(wuss_stringset_t *stringset,
+                                          int               index,
+                                          void             *opaque)
+{
+  result_t            rc;
+  configuring_task_t *task;
+  int                 i;
+
+  task = opaque;
+
+  rc = configuring_set_theme(task, task->theme_names[index]);
+  if (rc != result_OK)
+    for (i = 0; i < task->ntheme_names; i++)
+      if (strcmp(task->theme_names[i], theme_current()) == 0)
+        (void) wuss_stringset_set_index(stringset, i);
 
   return rc;
 }
@@ -1938,10 +1962,6 @@ static result_t configuring_icon(const wuss_event_t *event, void *task_data)
   else if (icon == cc->choose_font_icon)
   {
     return configuring_open_fontmenu(cc);
-  }
-  else if (icon == cc->choose_theme_icon)
-  {
-    return configuring_open_thememenu(cc);
   }
   else if (icon == cc->set_backdrop_icon)
   {
@@ -2014,6 +2034,7 @@ static result_t configuring_handle(wuss_window_t      *window,
 {
   configuring_task_t *cc;
   int                 i;
+  wuss_stringset_t   *sets[2];
 
   cc = task_data;
 
@@ -2047,13 +2068,18 @@ static result_t configuring_handle(wuss_window_t      *window,
     return result_OK;
   }
 
-  if (cc->pointer_size != NULL)
+  sets[0] = cc->pointer_size;
+  sets[1] = cc->theme_set;
+  for (i = 0; i < NELEMS(sets); i++)
   {
     result_t rc;
 
+    if (sets[i] == NULL)
+      continue;
+
     if (event->kind == wuss_EVENT_MENU_CLOSED)
-      (void) wuss_stringset_handle_event(cc->pointer_size, event, &rc);
-    else if (wuss_stringset_handle_event(cc->pointer_size, event, &rc))
+      (void) wuss_stringset_handle_event(sets[i], event, &rc);
+    else if (wuss_stringset_handle_event(sets[i], event, &rc))
       return rc;
   }
 
@@ -2085,17 +2111,6 @@ static result_t configuring_handle(wuss_window_t      *window,
     {
       result_t    rc;
       const char *name;
-      int         index;
-
-      /* an ADJUST pick leaves the menu open: move its tick too */
-      index = wuss_menu_select_index(event, &cc->theme_menu);
-      if (index >= 0 && index < cc->ntheme_names)
-      {
-        rc = configuring_set_theme(cc, cc->theme_names[index]);
-        wuss_menu_tick_exclusive_live(cc->base.menu_handle, &cc->theme_menu,
-                                      index);
-        return rc;
-      }
 
       name = wuss_fontmenu_selected(cc->base.wuss, event);
       if (name == NULL)
@@ -2120,6 +2135,11 @@ static result_t configuring_handle(wuss_window_t      *window,
       wuss_stringset_destroy(cc->pointer_size);
       cc->pointer_size = NULL;
     }
+    if (cc->windows[CONFIGURING_SECTION_THEME] == NULL)
+    {
+      wuss_stringset_destroy(cc->theme_set);
+      cc->theme_set = NULL;
+    }
     return result_OK;
 
   case wuss_EVENT_IDLE:
@@ -2128,6 +2148,7 @@ static result_t configuring_handle(wuss_window_t      *window,
 
   case wuss_EVENT_QUIT:
     wuss_stringset_destroy(cc->pointer_size);
+    wuss_stringset_destroy(cc->theme_set);
     wuss_gridview_destroy(cc->gridview);
     bitmap_anim_destroy(NULL, &cc->dog);
     return result_OK;
