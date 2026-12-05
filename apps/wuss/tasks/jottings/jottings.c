@@ -928,8 +928,18 @@ static result_t jotting_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_CLOSE_ADJUST:
-    return task_close_adjust(note->wuss, note->delegate, window, note->path,
-                             event);
+  {
+    char where[DPTLIB_MAXPATH];
+
+    /* a note with no file yet will be saved in the Notes directory, so open
+     * that: path_parent of a leaf in it */
+    if (note->path[0] != '\0')
+      snprintf(where, sizeof(where), "%s", note->path);
+    else
+      snprintf(where, sizeof(where), "%s" JOTTING_SEP "x", g_notes);
+
+    return task_close_adjust(note->wuss, note->delegate, window, where, event);
+  }
 
   case wuss_EVENT_MESSAGE_BOUNCED:
     if (event->data.message->action == wuss_MESSAGE_PINBOARD_PIN)
