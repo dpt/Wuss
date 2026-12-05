@@ -163,14 +163,10 @@ static uint32_t *row_of(const bitmap_t *bm, int y)
  * is transparent, else opaque. 8 bit is 3-3-2 rgb, 4 bit the Wimp 16 */
 static uint32_t snap_pixel(int depth, uint32_t px)
 {
-  colour_t     wimp[palette_WIMP16__LENGTH];
-  unsigned int r, g, b;
-  unsigned int lum;
-  unsigned int best;
-  unsigned int d;
-  unsigned int dr, dg, db;
-  int          i;
-  int          n;
+  colour_t       wimp[palette_WIMP16__LENGTH];
+  unsigned int   r, g, b;
+  unsigned int   lum;
+  pixelfmt_any_t n;
 
   if ((px >> 24) < 128)
     return 0;
@@ -194,18 +190,8 @@ static uint32_t snap_pixel(int depth, uint32_t px)
 
   case 4:
     define_wimp16_palette(wimp);
-    best = ~0u;
-    n    = 0;
-    for (i = 0; i < palette_WIMP16__LENGTH; i++)
-    {
-      colour_get_rgb(&wimp[i], &dr, &dg, &db);
-      d = (r - dr) * (r - dr) + (g - dg) * (g - dg) + (b - db) * (b - db);
-      if (d < best)
-      {
-        best = d;
-        n    = i;
-      }
-    }
+    n = colour_to_pixel(wimp, palette_WIMP16__LENGTH, colour_rgb(r, g, b),
+                        pixelfmt_p4);
     colour_get_rgb(&wimp[n], &r, &g, &b);
     break;
 
