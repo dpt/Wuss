@@ -261,10 +261,6 @@ typedef struct painting_task
   point_t            anchor;    /* where the stroke began */
   point_t            last;      /* where the stroke last reached */
   wuss_key_modifiers_t mods;    /* keys held as the stroke last reached */
-  int                space;     /* non-zero: Space is down, so a drag pans */
-  int                panning;   /* non-zero: a Space drag is panning */
-  point_t            pan;       /* the content point the pan holds under the
-                                 * pointer */
   point_t           *lasso;     /* points dragged out so far by the lasso or
                                  * path */
   int                nlasso, caplasso;

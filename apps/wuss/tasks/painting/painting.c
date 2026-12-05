@@ -1414,7 +1414,6 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case '=': case '+': return painting_zoom(pt, +1);
   case '-':           return painting_zoom(pt, -1);
   case '1':           return painting_zoom(pt, 0);
-  case ' ':           pt->space = 1;                     return result_OK;
   case wuss_KEY_RETURN:
     paintingdoc_commit(pt->doc);
     return result_OK;
@@ -1594,43 +1593,6 @@ static result_t painting_view_all(painting_task_t *pt)
   return rc;
 }
 
-/* with Space down a SELECT drag pans the canvas, scrolling so the content
- * point pressed stays under the pointer. returns non-zero if it took the
- * event */
-static int painting_pan(painting_task_t *pt, const wuss_event_t *event)
-{
-  point_t p;
-
-  p = event->data.mouse.point;
-
-  switch (event->data.mouse.action)
-  {
-  case wuss_MOUSE_DOWN:
-    if (!pt->space || pt->held ||
-        !(event->data.mouse.button & wuss_BUTTON_SELECT))
-      return 0;
-    pt->panning = 1;
-    pt->pan     = p;
-    return 1;
-
-  case wuss_MOUSE_MOVE:
-    if (!pt->panning)
-      return 0;
-    wuss_window_scroll_by(pt->base.window,
-                          POINT(pt->pan.x - p.x, pt->pan.y - p.y));
-    return 1;
-
-  case wuss_MOUSE_UP:
-    if (!pt->panning)
-      return 0;
-    pt->panning = 0;
-    return 1;
-
-  default:
-    return 0;
-  }
-}
-
 /* a MENU click on the canvas opens the menu, with Undo greyed out when
  * there is nothing to undo and Clear selection when there is nothing
  * selected */
@@ -1685,8 +1647,6 @@ static result_t painting_handle(wuss_window_t      *window,
     }
     if (window != pt->base.window)
       return result_OK; /* between the bars' buttons, or on the tone editor */
-    if (painting_pan(pt, event))
-      return result_OK;
     return painting_mouse(pt, event);
 
   case wuss_EVENT_ICON:
@@ -1723,15 +1683,6 @@ static result_t painting_handle(wuss_window_t      *window,
     return painting_key(pt, event->data.key.code,
                         event->data.key.modifiers);
   }
-
-  case wuss_EVENT_KEY_UP:
-    if (event->data.key.code == ' ')
-      pt->space = 0;
-    return result_OK;
-
-  case wuss_EVENT_LOSE_FOCUS:
-    pt->space = 0; /* its release goes to the new focus */
-    return result_OK;
 
   case wuss_EVENT_MENU_CLOSED:
   {

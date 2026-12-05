@@ -669,6 +669,26 @@ result_t wuss_drag_test(const char *resources)
       goto Failure;
     wuss_window_destroy(win_f);
 
+    /* Alt-MENU on a scrolling window grabs it; Alt-SELECT does not */
+    wuss_set_modifiers(wuss, wuss_KEY_MOD_ALT);
+    rc = wuss_mouse_click(wuss, POINT(20, 25), wuss_BUTTON_SELECT,
+                          wuss_MOUSE_DOWN, NULL);
+    if (rc != result_OK || wuss_is_dragging(wuss))
+      goto Failure;
+    rc = wuss_mouse_click(wuss, POINT(20, 25), wuss_BUTTON_SELECT,
+                          wuss_MOUSE_UP, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_mouse_click(wuss, POINT(20, 25), wuss_BUTTON_MENU,
+                          wuss_MOUSE_DOWN, NULL);
+    if (rc != result_OK || !wuss_is_dragging(wuss))
+      goto Failure;
+    rc = wuss_mouse_click(wuss, POINT(20, 25), wuss_BUTTON_MENU,
+                          wuss_MOUSE_UP, NULL);
+    if (rc != result_OK || wuss_is_dragging(wuss))
+      goto Failure;
+    wuss_set_modifiers(wuss, wuss_KEY_MOD_NONE);
+
     /* closing the window abandons the grab */
     rc = wuss_drag_start_grab(win_e);
     if (rc != result_OK)

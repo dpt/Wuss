@@ -43,6 +43,7 @@ A task's menu shortcuts only fire while one of its windows has the focus (`wuss_
 | Ctrl-Shift-Esc          | Kill app, with no prompts           | `tasks_system_key`     |
 | Ctrl-Shift-Q            | Quit Wuss (not on Emscripten)       | `tasks_system_key`     |
 | Ctrl-Shift-3            | Save screenshot (not on Emscripten) | `apps/wuss/main.c`     |
+| Alt-MENU-drag           | Pan a scrolling window              | `core/mouse-click.c`   |
 | Escape                  | Cancel a window drag or resize      | `core/key.c`           |
 | Escape                  | Dismiss the open menu chain         | `menu/menu.c`          |
 | Return                  | Press the dialogue's default button | `component/dialogue.c` |
@@ -190,7 +191,6 @@ Direct keys:
 | painting                            | Return              | Commit moved pixels where they lie                      |
 | painting                            | Escape              | Put moved pixels back, else drop selection              |
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
-| painting                            | Space + drag        | Pan the view                                            |
 | painting                            | Tab                 | Hide all toolbars, or restore those it last hid         |
 | saturn                              | Left / Right        | Previous / next seed                                    |
 | sofa                                | Left / Right        | Previous / next model                                   |
