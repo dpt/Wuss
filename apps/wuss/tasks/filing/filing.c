@@ -2111,10 +2111,11 @@ result_t filing_handle(wuss_window_t      *window,
 
     if (window != NULL)
       return result_OK; /* not the icon bar icon */
+    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU) /* opens on press */
+      return event->data.iconbar_icon.action == wuss_MOUSE_DOWN ?
+             filing_iconbar_menu_open(task) : result_OK;
     if (event->data.iconbar_icon.action != wuss_MOUSE_UP)
       return result_OK;
-    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU)
-      return filing_iconbar_menu_open(task);
     if (filing_hidden(task)) /* the click only reveals; it opens nothing new */
       return filing_set_hidden(task, 0);
     if ((event->data.iconbar_icon.button & wuss_BUTTON_SELECT) == 0)

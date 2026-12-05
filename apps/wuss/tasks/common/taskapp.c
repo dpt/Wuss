@@ -834,10 +834,13 @@ static result_t app_handle(wuss_window_t      *window,
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
-    if (window != NULL || event->data.iconbar_icon.action != wuss_MOUSE_UP)
+    if (window != NULL)
       return result_OK;
-    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU)
-      return app_menu_open(app);
+    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU) /* opens on press */
+      return event->data.iconbar_icon.action == wuss_MOUSE_DOWN ?
+             app_menu_open(app) : result_OK;
+    if (event->data.iconbar_icon.action != wuss_MOUSE_UP)
+      return result_OK;
     if (app_hidden(app)) /* the click only reveals; it opens nothing new */
       return app_set_hidden(app, false);
     if ((event->data.iconbar_icon.button & wuss_BUTTON_SELECT) == 0)

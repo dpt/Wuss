@@ -299,10 +299,10 @@ result_t wuss_gadget_test(const char *resources)
     ev.kind = wuss_EVENT_IDLE;
     if (wuss_stringset_handle_event(ss, &ev, &ssrc)) goto StringSetFail;
 
-    /* a SELECT click on the arrow opens the gadget's menu */
+    /* a SELECT press on the arrow opens the gadget's menu */
     ev.kind              = wuss_EVENT_ICON;
     ev.data.icon.icon    = arrow;
-    ev.data.icon.action  = wuss_MOUSE_UP;
+    ev.data.icon.action  = wuss_MOUSE_DOWN;
     ev.data.icon.button  = wuss_BUTTON_SELECT;
     ev.data.icon.value   = 0;
     if (!wuss_stringset_handle_event(ss, &ev, &ssrc) || ssrc != result_OK)
@@ -363,7 +363,7 @@ result_t wuss_gadget_test(const char *resources)
 
       ev.kind             = wuss_EVENT_ICON;
       ev.data.icon.icon   = wuss__icon_hit_test(sswin, POINT(122, 51));
-      ev.data.icon.action = wuss_MOUSE_UP;
+      ev.data.icon.action = wuss_MOUSE_DOWN;
       ev.data.icon.button = wuss_BUTTON_SELECT;
       ev.data.icon.value  = 0;
       if (!wuss_stringset_handle_event(ss, &ev, &ssrc) || ssrc != result_OK)

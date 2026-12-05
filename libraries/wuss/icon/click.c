@@ -4,6 +4,25 @@
 #include "../core/geometry.h"
 #include "../core/input.h"
 
+void wuss__icon_press_cancel(wuss_t *wuss)
+{
+  wuss_icon_t   *pressed;
+  wuss_window_t *presswin;
+
+  pressed  = wuss->pressed.icon;
+  presswin = wuss->pressed.window;
+  if (pressed == NULL)
+    return;
+
+  wuss->pressed.icon   = NULL;
+  wuss->pressed.window = NULL;
+  if (wuss__icon_pressed(pressed))
+  {
+    wuss__icon_set_state(pressed, wuss_ICON_STATE_PRESSED, 0);
+    wuss__icon_invalidate(presswin, pressed);
+  }
+}
+
 int wuss__icon_release_held(wuss_t             *wuss,
                             point_t             p,
                             wuss_mouse_action_t action,

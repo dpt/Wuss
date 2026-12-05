@@ -329,10 +329,13 @@ static result_t taskmanager_handle(wuss_window_t      *window,
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
-    if (window != NULL || event->data.iconbar_icon.action != wuss_MOUSE_UP)
+    if (window != NULL)
       return result_OK;
-    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU)
-      return tasks_open_menu();
+    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU) /* opens on press */
+      return event->data.iconbar_icon.action == wuss_MOUSE_DOWN ?
+             tasks_open_menu() : result_OK;
+    if (event->data.iconbar_icon.action != wuss_MOUSE_UP)
+      return result_OK;
     if (event->data.iconbar_icon.button & wuss_BUTTON_SELECT)
       return taskmanager_open_apps();
     return result_OK; /* ADJUST: nothing yet */

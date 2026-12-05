@@ -1924,6 +1924,11 @@ static result_t configuring_icon(const wuss_event_t *event, void *task_data)
   cc   = task_data;
   icon = event->data.icon.icon;
 
+  /* the font menu opens on the press, like every menu */
+  if (event->data.icon.action == wuss_MOUSE_DOWN &&
+      icon == cc->choose_font_icon)
+    return configuring_open_fontmenu(cc);
+
   if (event->data.icon.action != wuss_MOUSE_UP)
     return result_OK;
 
@@ -1958,10 +1963,6 @@ static result_t configuring_icon(const wuss_event_t *event, void *task_data)
     wuss_get_config(cc->base.wuss, &config);
     config.mouse.no_safe_area_snap = !wuss_icon_get_selected(icon);
     return wuss_set_config(cc->base.wuss, &config);
-  }
-  else if (icon == cc->choose_font_icon)
-  {
-    return configuring_open_fontmenu(cc);
   }
   else if (icon == cc->set_backdrop_icon)
   {

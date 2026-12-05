@@ -2940,7 +2940,7 @@ static result_t lettering_handle(wuss_window_t      *window,
 
   case wuss_EVENT_ICON:
     if (lt->arrow != NULL && event->data.icon.icon == lt->arrow &&
-        event->data.icon.action == wuss_MOUSE_UP &&
+        event->data.icon.action == wuss_MOUSE_DOWN &&
         (event->data.icon.button &
          (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
       return lettering_open_menu(lt, &lt->sample_menu);

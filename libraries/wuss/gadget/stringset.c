@@ -243,7 +243,7 @@ int wuss_stringset_handle_event(wuss_stringset_t   *ss,
       return 0;
 
     rc = result_OK;
-    if (event->data.icon.action == wuss_MOUSE_UP &&
+    if (event->data.icon.action == wuss_MOUSE_DOWN &&
         (event->data.icon.button & WUSS_BUTTON_CLICK))
       rc = stringset_open(ss);
     *out_result = rc;

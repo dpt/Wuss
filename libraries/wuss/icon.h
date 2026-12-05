@@ -280,6 +280,11 @@ wuss_icon_t *wuss__icon_hit_test(wuss_window_t *window, point_t doc_point);
 
 /* Pointer clicks (icon/click.c), called from core/mouse-click.c. */
 
+/* Drop the held (pressed) icon without completing its click. A menu opened by
+ * the press calls this: the release that follows is eaten by the menu, so the
+ * icon would otherwise stay drawn pressed. */
+void wuss__icon_press_cancel(wuss_t *wuss);
+
 /* On a MOUSE_UP, drop the held (pressed) icon if the up will not reach it
  * through the window hit-test -- it landed on another window, or off the icon.
  * An up back on the pressed icon leaves it held for wuss__icon_click to

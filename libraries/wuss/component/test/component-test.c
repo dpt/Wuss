@@ -1054,10 +1054,10 @@ ColourPairOK: ;
     ev.data.menu_select.button = wuss_BUTTON_SELECT;
     if (wuss_colourset_handle_event(cs, &ev, &csrc)) goto ColourSetFail;
 
-    /* a SELECT click on the button opens the colour menu */
+    /* a SELECT press on the button opens the colour menu */
     ev.kind              = wuss_EVENT_ICON;
     ev.data.icon.icon    = button;
-    ev.data.icon.action  = wuss_MOUSE_UP;
+    ev.data.icon.action  = wuss_MOUSE_DOWN;
     ev.data.icon.button  = wuss_BUTTON_SELECT;
     ev.data.icon.value   = 0;
     if (!wuss_colourset_handle_event(cs, &ev, &csrc) || csrc != result_OK)
@@ -1118,7 +1118,7 @@ ColourPairOK: ;
     /* an abandoned chain leaves no pick in flight either */
     ev.kind              = wuss_EVENT_ICON;
     ev.data.icon.icon    = button;
-    ev.data.icon.action  = wuss_MOUSE_UP;
+    ev.data.icon.action  = wuss_MOUSE_DOWN;
     ev.data.icon.button  = wuss_BUTTON_SELECT;
     ev.data.icon.value   = 0;
     if (!wuss_colourset_handle_event(cs, &ev, &csrc) || csrc != result_OK)
@@ -1136,7 +1136,7 @@ ColourPairOK: ;
     /* destroying it closes the menu */
     ev.kind              = wuss_EVENT_ICON;
     ev.data.icon.icon    = button;
-    ev.data.icon.action  = wuss_MOUSE_UP;
+    ev.data.icon.action  = wuss_MOUSE_DOWN;
     ev.data.icon.button  = wuss_BUTTON_SELECT;
     ev.data.icon.value   = 0;
     if (!wuss_colourset_handle_event(cs, &ev, &csrc) || csrc != result_OK)

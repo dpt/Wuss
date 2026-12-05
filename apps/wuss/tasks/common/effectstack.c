@@ -767,16 +767,24 @@ static result_t effectstack_pane_icon(effectstack_t      *stack,
     return result_OK;
   }
 
+  icon = event->data.icon.icon;
+
+  /* the buttons that open a menu do so on the press */
+  if (event->data.icon.action == wuss_MOUSE_DOWN &&
+      (event->data.icon.button & (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
+  {
+    if (icon == stack->pane_icons[PANE_ADD])
+      return wuss_menu_open_at_pointer(stack->base->delegate,
+                                       &stack->add_menu,
+                                       &stack->base->menu_handle);
+    if (icon == stack->pane_icons[PANE_EDIT])
+      return effectstack_edit_selected(stack);
+  }
+
   if (event->data.icon.action != wuss_MOUSE_UP)
     return result_OK;
 
-  icon = event->data.icon.icon;
-  if (icon == stack->pane_icons[PANE_ADD])
-    return wuss_menu_open_at_pointer(stack->base->delegate, &stack->add_menu,
-                                     &stack->base->menu_handle);
-  else if (icon == stack->pane_icons[PANE_EDIT])
-    return effectstack_edit_selected(stack);
-  else if (icon == stack->pane_icons[PANE_DELETE])
+  if (icon == stack->pane_icons[PANE_DELETE])
     effectstack_delete_selected(stack);
   else if (icon == stack->pane_icons[PANE_RESET])
     effectstack_reset(stack);

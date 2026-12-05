@@ -8,6 +8,12 @@ The icon bar menu is not covered here. `taskapp` builds it (Info, New or New...,
 Hide, Quit). Help and Choices... will join it when wuss has help text and a
 choices system.
 
+Every menu opens on the press (`wuss_MOUSE_DOWN`), never on the release. This
+covers a MENU press on a window or on an icon bar icon, and a press on a
+pop-up arrow (`gright`, `grightc`) or on any other button that opens a menu.
+The release that follows is eaten by the menu. `wuss_menu_open` also drops the
+pressed look of the icon that opened it.
+
 Lay out a window menu in two steps. First build the logical layout from
 the top-level entries below. Then reduce it to the physical layout the user
 sees.

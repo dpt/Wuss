@@ -993,7 +993,7 @@ static result_t duckling_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_ICON:
-    if (window == NULL && event->data.iconbar_icon.action == wuss_MOUSE_UP &&
+    if (window == NULL && event->data.iconbar_icon.action == wuss_MOUSE_DOWN &&
         (event->data.iconbar_icon.button & wuss_BUTTON_MENU))
       return duckling_menu_open(desk);
     return result_OK;
