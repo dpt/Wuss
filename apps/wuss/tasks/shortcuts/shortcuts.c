@@ -234,6 +234,8 @@ shortcuts[] =
   { "Ctrl-Z",         "Clear selection"     },
   { "F4",             "Find character"      },
   { "Ctrl-I",         "Invert glyph"        },
+  { "Shift-H",        "Flip horizontally"   },
+  { "Shift-V",        "Flip vertically"     },
   { "Arrows",         "Nudge glyph"         },
   { "+",              "Zoom in"             },
   { "-",              "Zoom out"            },

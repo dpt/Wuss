@@ -130,7 +130,7 @@ Menu shortcuts (fire when the task has the focus):
 | Ctrl-X C V    | Cut, Copy, Paste (pixels) | painting                                                                                                                                                    |
 | Ctrl-A Z I    | Select all, Clear selection, Invert | lettering painting                                                                                                                                |
 | F Delete      | Fill, Clear selection (foreground, background) | painting                                                                                                                               |
-| Shift-H V     | Flip horizontally, vertically | painting                                                                                                                                                |
+| Shift-H V     | Flip horizontally, vertically | lettering painting                                                                                                                                      |
 | Shift-R L     | Rotate right, left | painting                                                                                                                                                           |
 | R             | Restart         | sudoku                                                                                                                                                                |
 | F2 F3         | List, Cloud     | tagging                                                                                                                                                               |

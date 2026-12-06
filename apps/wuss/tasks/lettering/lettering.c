@@ -84,6 +84,8 @@ enum
 {
   LT_GLYPH_EDIT,
   LT_GLYPH_INVERT,
+  LT_GLYPH_FLIP_H,
+  LT_GLYPH_FLIP_V,
   LT_GLYPH_CHARACTERS,
   LT_GLYPH__COUNT
 };
@@ -154,7 +156,9 @@ enum
   LT_OP_CLEAR,
   LT_OP_INVERT,
   LT_OP_PASTE,
-  LT_OP_NUDGE
+  LT_OP_NUDGE,
+  LT_OP_FLIP_H,
+  LT_OP_FLIP_V
 };
 
 typedef enum lettering_stroke
@@ -861,6 +865,12 @@ static int lettering_op_ink(const lettering_t   *lt,
       return 0;
     return g.clip.ink[y * g.clip.w + x];
 
+  case LT_OP_FLIP_H: /* dx is the span mirrored; ink past it stays */
+    return before[y * lt->w + (x < dx ? dx - 1 - x : x)];
+
+  case LT_OP_FLIP_V:
+    return before[(lt->h - 1 - y) * lt->w + x];
+
   default: /* LT_OP_NUDGE: what is pushed off an edge is lost */
     sx = x - dx;
     sy = y - dy;
@@ -870,7 +880,9 @@ static int lettering_op_ink(const lettering_t   *lt,
   }
 }
 
-/* op on every target glyph, as one undo step. A nudge moves by (dx, dy) */
+/* op on every target glyph, as one undo step. A nudge moves by (dx, dy). A
+ * horizontal flip mirrors each glyph within its advance, or the whole cell
+ * if it has none */
 static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 {
   size_t               cell;
@@ -895,6 +907,12 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
     before = lt->pend_ink + (size_t) slot * cell;
     if (op == LT_OP_PASTE)
       bmfont_set_advance(lt->font, gid, MIN(g.clip.adv, lt->w));
+    if (op == LT_OP_FLIP_H)
+    {
+      dx = MIN(bmfont_get_advance(lt->font, gid), lt->w);
+      if (dx <= 0)
+        dx = lt->w;
+    }
     for (y = 0; y < lt->h; y++)
       for (x = 0; x < lt->w; x++)
         bmfont_set_ink(lt->font, gid, x, y,
@@ -2317,6 +2335,8 @@ static void lettering_menu_update(lettering_t *lt)
                    lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_FIND, lt->target < 0);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_INVERT, targets);
+  lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_H, targets);
+  lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_V, targets);
   lettering_enable(lt, &lt->face_menu, LT_FACE_RAISE, ascent > 1);
   lettering_enable(lt, &lt->face_menu, LT_FACE_LOWER, ascent < lt->h - 2);
 }
@@ -2412,8 +2432,12 @@ static void lettering_menus_build(lettering_t *lt)
                       wuss_MENU_ITEM_NONE, &lt->edit_menu);
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_INVERT, "Invert",
                           wuss_MENU_ITEM_DASHED, "^I");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_FLIP_H, "Flip horizontally",
+                          wuss_MENU_ITEM_NONE, WUSS_MENU_SHIFT "H");
+  WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_FLIP_V, "Flip vertically",
+                          wuss_MENU_ITEM_NONE, WUSS_MENU_SHIFT "V");
   WUSS_MENU_ITEM_WINDOW(items, LT_GLYPH_CHARACTERS, "Characters",
-                        wuss_MENU_ITEM_PRE_OPEN,
+                        wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
                         letteringprompt_window(lt->chars));
   WUSS_MENU_TITLE(lt->glyph_menu, "Glyph", items, LT_GLYPH__COUNT);
 
@@ -2581,6 +2605,16 @@ static result_t lettering_menu_select(lettering_t        *lt,
   if (menu == &lt->glyph_menu && index == LT_GLYPH_INVERT)
   {
     lettering_apply(lt, LT_OP_INVERT, 0, 0);
+    return result_OK;
+  }
+  if (menu == &lt->glyph_menu && index == LT_GLYPH_FLIP_H)
+  {
+    lettering_apply(lt, LT_OP_FLIP_H, 0, 0);
+    return result_OK;
+  }
+  if (menu == &lt->glyph_menu && index == LT_GLYPH_FLIP_V)
+  {
+    lettering_apply(lt, LT_OP_FLIP_V, 0, 0);
     return result_OK;
   }
   if (menu == &lt->grid_scale_menu)
