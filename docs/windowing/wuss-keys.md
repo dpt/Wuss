@@ -42,6 +42,7 @@ A task's menu shortcuts only fire while one of its windows has the focus (`wuss_
 | Ctrl-F9 / Ctrl-Q        | Quit app, with unsaved-data prompts | `tasks_system_key`     |
 | Ctrl-Shift-Esc          | Kill app, with no prompts           | `tasks_system_key`     |
 | Ctrl-Shift-Q            | Quit Wuss (not on Emscripten)       | `tasks_system_key`     |
+| Alt-Return              | Toggle full screen (SDL only)       | `frontend-sdl.c`       |
 | Ctrl-Shift-3            | Save screenshot (not on Emscripten) | `apps/wuss/main.c`     |
 | Alt-MENU-drag           | Pan a scrolling window              | `core/mouse-click.c`   |
 | Escape                  | Cancel a window drag or resize      | `core/key.c`           |

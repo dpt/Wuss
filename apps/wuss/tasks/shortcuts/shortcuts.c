@@ -73,6 +73,9 @@ shortcuts[] =
   { "Ctrl-Shift-Q",   "Quit Wuss"           },
   { "Ctrl-Shift-3",   "Save screenshot"     },
 #endif
+#ifndef __riscos
+  { "Alt-Return",     "Toggle full screen"  },
+#endif
   { "Ctrl-=",         "Zoom in"             },
   { "Ctrl--",         "Zoom out"            },
   { "Ctrl-0",         "Actual size"         },
