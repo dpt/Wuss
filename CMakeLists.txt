@@ -426,6 +426,7 @@ if(BUILD_TESTS)
         apps/test/main.c
         libraries/wuss/test/api-test.c
         libraries/wuss/test/gridview-bench-test.c
+        libraries/wuss/test/hexing-doc-test.c
         libraries/wuss/test/painting-doc-test.c
         libraries/wuss/test/texturing-gen-test.c
         libraries/wuss/test/harness.c
@@ -469,6 +470,8 @@ if(BUILD_TESTS)
         libraries/wuss/core/test/pane-test.c
         libraries/wuss/furniture/test/furniture-test.c
         libraries/wuss/furniture/test/toolsprites-test.c
+        apps/wuss/tasks/hexing/hexing-doc.c
+        apps/wuss/tasks/hexing/hexing-doc.h
         apps/wuss/tasks/painting/painting-doc.c
         apps/wuss/tasks/painting/painting-doc.h
         apps/wuss/tasks/texturing/texturing-gen.c
@@ -565,6 +568,9 @@ if(BUILD_APPS)
         apps/wuss/tasks/palette/palette.c
         apps/wuss/tasks/fireworks/fireworks.c
         apps/wuss/tasks/pinboard/pinboard.c
+        apps/wuss/tasks/hexing/hexing.c
+        apps/wuss/tasks/hexing/hexing-doc.c
+        apps/wuss/tasks/hexing/hexing-doc.h
         apps/wuss/tasks/jottings/jottings.c
         apps/wuss/tasks/pooling/pooling.c
         apps/wuss/tasks/shortcuts/shortcuts.c

@@ -32,6 +32,7 @@ test_t;
 static const test_t tests[] =
 {
   { "gridview-bench", gridview_bench_test },
+  { "hexingdoc",     hexingdoc_test     },
   { "paintingdoc",   paintingdoc_test   },
   { "texturinggen",  texturinggen_test  },
   { "wuss",       wuss_test       },

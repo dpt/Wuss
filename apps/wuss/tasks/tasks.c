@@ -137,6 +137,7 @@ g_utilities_tasks[] =
 {
   { "Clock", clock_app_create },
   { "Configuring", configuring_app_create },
+  { "Hexing", hexing_app_create },
   { "Pooling", pooling_app_create },
   { "Shortcuts", shortcuts_app_create }
 },

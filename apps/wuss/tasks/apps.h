@@ -25,6 +25,7 @@ result_t fireworks_app_create(wuss_t *wuss);
 result_t gradient_app_create(wuss_t *wuss);
 result_t greatescape_app_create(wuss_t *wuss);
 result_t greebling_app_create(wuss_t *wuss);
+result_t hexing_app_create(wuss_t *wuss);
 result_t icons_app_create(wuss_t *wuss);
 result_t jottings_app_create(wuss_t *wuss);
 result_t keys_app_create(wuss_t *wuss);

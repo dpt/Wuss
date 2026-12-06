@@ -8,6 +8,7 @@
 typedef result_t (testfn_t)(const char *resources);
 
 extern testfn_t gridview_bench_test,
+                hexingdoc_test,
                 paintingdoc_test,
                 texturinggen_test,
                 wuss_api_test,
