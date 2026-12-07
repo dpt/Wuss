@@ -1922,14 +1922,21 @@ static size2d_t lettering_grid_cell(const lettering_t *lt)
                 lt->label_h + 3 * LT_PAD + lt->h * lt->grid_scale);
 }
 
-/* rescale the grid, and fit its window to the new cells */
+/* rescale the grid, and fit its window to the new cells, keeping the column
+ * count the user has */
 static void lettering_set_grid_scale(lettering_t *lt, int scale)
 {
+  int cols;
+
+  cols = wuss_gridview_get_columns(lt->gv);
+  if (cols < 1)
+    cols = LT_GRID_COLS;
+
   lt->grid_scale = scale;
   wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->grid_scale_menu,
                                 scale - 1);
   wuss_gridview_set_cell_size(lt->gv, lettering_grid_cell(lt));
-  wuss_gridview_fit_window(lt->gv, LT_GRID_COLS, LT_GRID_ROWS, NULL);
+  wuss_gridview_fit_window(lt->gv, cols, LT_GRID_ROWS, NULL);
 }
 
 /* ----- face info ----- */
@@ -2329,6 +2336,51 @@ static int lettering_trim_edges(lettering_t *lt, int edges[4])
 
 /* ----- menus ----- */
 
+/* the cell bottom, as bmfont keeps it: the last row when the baseline is
+ * past the cell (no grid rows), else ascent + descent */
+static int lettering_cell_bottom(const lettering_t *lt)
+{
+  int ascent;
+  int descent;
+
+  bmfont_get_info(lt->font, NULL, NULL, &ascent, &descent);
+
+  return (ascent < lt->h) ? ascent + descent : lt->h - 1;
+}
+
+/* whether bmfont_resize accepts the cell edit: the cell 3 to 32 wide, 2+
+ * tall and its height + 1 no more than 3x its width, and the baseline,
+ * which moves with the top edge, still above the cell bottom */
+static int lettering_cell_edit_fits(const lettering_t *lt, int index)
+{
+  int top;
+  int bottom;
+  int w, h;
+  int ascent;
+  int newbottom;
+
+  top    = lettering_cell_edits[index].top;
+  bottom = lettering_cell_edits[index].bottom;
+  w      = lt->w + lettering_cell_edits[index].left +
+           lettering_cell_edits[index].right;
+  h      = lt->h + top + bottom;
+  if (w < 3 || w > 32 || h < 2 || h + 1 > w * 3)
+    return 0;
+
+  bmfont_get_info(lt->font, NULL, NULL, &ascent, NULL);
+  if (ascent >= lt->h)
+    return 1; /* no grid rows */
+
+  /* the cell bottom moves with the top edge, and with the bottom edge too
+   * when it is the last row */
+  newbottom = lettering_cell_bottom(lt) + top;
+  if (lettering_cell_bottom(lt) == lt->h - 1)
+    newbottom += bottom;
+  newbottom = MIN(newbottom, h - 1);
+
+  return ascent + top >= 1 && ascent + top < newbottom;
+}
+
 /* shade the row, for the next open and, if open, on screen */
 static void lettering_enable(lettering_t       *lt,
                              const wuss_menu_t *menu,
@@ -2399,10 +2451,14 @@ static void lettering_menu_update(lettering_t *lt)
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_INVERT, targets);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_H, targets);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_V, targets);
-  lettering_enable(lt, &lt->face_menu, LT_FACE_RAISE, ascent > 1);
-  lettering_enable(lt, &lt->face_menu, LT_FACE_LOWER, ascent < lt->h - 2);
+  lettering_enable(lt, &lt->face_menu, LT_FACE_RAISE,
+                   ascent > 1 && ascent - 1 < lettering_cell_bottom(lt));
+  lettering_enable(lt, &lt->face_menu, LT_FACE_LOWER,
+                   ascent + 1 < lettering_cell_bottom(lt));
   lettering_enable(lt, &lt->face_menu, LT_FACE_TRIM,
                    lettering_trim_edges(lt, edges));
+  for (i = 0; i < LT_CELL_EDITS; i++)
+    lettering_enable(lt, &lt->cell_menu, i, lettering_cell_edit_fits(lt, i));
 }
 
 /* taskapp_desc_t::open_menu: the icon bar menu's "Open face" submenu,
