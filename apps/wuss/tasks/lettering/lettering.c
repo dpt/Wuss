@@ -108,6 +108,7 @@ enum
 {
   LT_FACE_ADD_ROW,
   LT_FACE_CELL,
+  LT_FACE_TRIM,
   LT_FACE_RAISE,
   LT_FACE_LOWER,
   LT_FACE__COUNT
@@ -2266,6 +2267,66 @@ static result_t lettering_find_accept(const char *text, void *opaque)
   return result_OK;
 }
 
+/* ----- trim ----- */
+
+/* the columns and rows Trim removes at each edge (left, top, right, bottom):
+ * the blank margin outside every glyph's ink and advance width, less what
+ * keeps the baseline and cell bottom inside and the cell a size bmfont
+ * accepts. Return non-zero if there is anything to trim */
+static int lettering_trim_edges(lettering_t *lt, int edges[4])
+{
+  int ascent;
+  int x0, y0, x1, y1;
+  int adv;
+  int gid;
+  int y;
+  int x;
+  int w, h;
+  int short_by;
+  int give;
+
+  bmfont_get_info(lt->font, NULL, NULL, &ascent, NULL);
+
+  /* the ink's bounding box, inclusive, and the widest advance */
+  x0  = lt->w;
+  y0  = lt->h;
+  x1  = -1;
+  y1  = -1;
+  adv = 0;
+  for (gid = 0; gid < lt->count; gid++)
+  {
+    adv = MAX(adv, (int) bmfont_get_advance(lt->font, gid));
+    for (y = 0; y < lt->h; y++)
+      for (x = 0; x < lt->w; x++)
+        if (bmfont_get_ink(lt->font, gid, x, y))
+        {
+          x0 = MIN(x0, x);
+          y0 = MIN(y0, y);
+          x1 = MAX(x1, x);
+          y1 = MAX(y1, y);
+        }
+  }
+
+  edges[0] = (x1 < 0) ? 0 : x0;                /* no ink: keep the left */
+  edges[1] = MIN(y0, ascent - 1);              /* baseline stays at 1+ */
+  edges[2] = lt->w - MAX(x1 + 1, adv);         /* advances stay whole */
+  edges[3] = lt->h - MAX(y1 + 1, ascent + 2);  /* a row below the baseline */
+
+  /* the cell must stay 3+ wide and its height + 1 no more than 3x its width:
+   * give columns back, at the right first */
+  h        = lt->h - edges[1] - edges[3];
+  w        = lt->w - edges[0] - edges[2];
+  short_by = MAX(3, DIVIDE_ROUNDING_UP(h + 1, 3)) - w;
+  if (short_by > 0)
+  {
+    give      = MIN(short_by, edges[2]);
+    edges[2] -= give;
+    edges[0] -= MIN(short_by - give, edges[0]);
+  }
+
+  return edges[0] || edges[1] || edges[2] || edges[3];
+}
+
 /* ----- menus ----- */
 
 /* shade the row, for the next open and, if open, on screen */
@@ -2317,6 +2378,7 @@ static void lettering_menu_update(lettering_t *lt)
   int i;
   int targets;
   int ascent;
+  int edges[4];
 
   i       = 0;
   targets = lettering_next_target(lt, &i) >= 0;
@@ -2339,6 +2401,8 @@ static void lettering_menu_update(lettering_t *lt)
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_V, targets);
   lettering_enable(lt, &lt->face_menu, LT_FACE_RAISE, ascent > 1);
   lettering_enable(lt, &lt->face_menu, LT_FACE_LOWER, ascent < lt->h - 2);
+  lettering_enable(lt, &lt->face_menu, LT_FACE_TRIM,
+                   lettering_trim_edges(lt, edges));
 }
 
 /* taskapp_desc_t::open_menu: the icon bar menu's "Open face" submenu,
@@ -2403,6 +2467,7 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_ITEM(items, LT_FACE_ADD_ROW, "Add row", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(items, LT_FACE_CELL, "Cell", wuss_MENU_ITEM_NONE,
                       &lt->cell_menu);
+  WUSS_MENU_ITEM(items, LT_FACE_TRIM, "Trim", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(items, LT_FACE_RAISE, "Raise baseline",
                  wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM(items, LT_FACE_LOWER, "Lower baseline", wuss_MENU_ITEM_NONE);
@@ -2511,9 +2576,13 @@ static result_t lettering_edit_select(lettering_t *lt, int index)
   return result_OK;
 }
 
-/* add or remove a column or row at an edge of the cell. The undo history
+/* add or remove columns and rows at the edges of the cell. The undo history
  * holds cells of the old size, so it is dropped. Not undoable */
-static result_t lettering_resize(lettering_t *lt, int edit)
+static result_t lettering_resize(lettering_t *lt,
+                                 int          left,
+                                 int          top,
+                                 int          right,
+                                 int          bottom)
 {
   result_t            rc;
   int                 i;
@@ -2522,10 +2591,7 @@ static result_t lettering_resize(lettering_t *lt, int edit)
 
   lettering_end_stroke(lt);
 
-  rc = bmfont_resize(lt->font, lettering_cell_edits[edit].left,
-                     lettering_cell_edits[edit].top,
-                     lettering_cell_edits[edit].right,
-                     lettering_cell_edits[edit].bottom);
+  rc = bmfont_resize(lt->font, left, top, right, bottom);
   if (rc == result_BAD_ARG)
   {
     lettering_report(lt->base.wuss,
@@ -2567,10 +2633,16 @@ static result_t lettering_resize(lettering_t *lt, int edit)
 
 static result_t lettering_face_select(lettering_t *lt, int index)
 {
+  int edges[4];
+
   switch (index)
   {
   case LT_FACE_ADD_ROW:
     return lettering_add_row(lt);
+  case LT_FACE_TRIM:
+    if (!lettering_trim_edges(lt, edges))
+      break;
+    return lettering_resize(lt, -edges[0], -edges[1], -edges[2], -edges[3]);
   case LT_FACE_RAISE:
     lettering_move_baseline(lt, -1);
     break;
@@ -2599,7 +2671,10 @@ static result_t lettering_menu_select(lettering_t        *lt,
   if (menu == &lt->face_menu)
     return lettering_face_select(lt, index);
   if (menu == &lt->cell_menu)
-    return lettering_resize(lt, index);
+    return lettering_resize(lt, lettering_cell_edits[index].left,
+                            lettering_cell_edits[index].top,
+                            lettering_cell_edits[index].right,
+                            lettering_cell_edits[index].bottom);
   if (menu == &lt->base.menu && index == LT_MENU_PREVIEW)
     return lettering_preview_open(lt);
   if (menu == &lt->glyph_menu && index == LT_GLYPH_INVERT)
