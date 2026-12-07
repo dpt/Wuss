@@ -436,8 +436,8 @@ static void hourglass(int busy, void *opaque)
 /* click windows to bring to front, drag titlebars to move; the redraw-all
  * input redraws the whole screen, the pixel-stress input does it one pixel at
  * a time to catch tasks that misbehave under a 1x1 clip; the palette task's
- * picker menu swaps the system palette live (wuss_set_palette, picked up by
- * menu_handle's wuss_EVENT_PALETTE case); the quit input or closing the
+ * picker menu swaps the system palette live (wuss_set_palette; the physical
+ * palette stays); the quit input or closing the
  * window exits */
 static result_t run_wuss(const char    *resources,
                          const theme_t *theme,

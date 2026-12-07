@@ -6,9 +6,7 @@
 #include "base/debug.h"
 #include "base/result.h"
 #include "base/utils.h"
-#include "framebuf/bitmap.h"
 #include "framebuf/colour.h"
-#include "framebuf/pixelfmt.h"
 #include "wuss/iconbar.h"
 #include "wuss/task.h"
 #include "wuss/wuss.h"
@@ -247,30 +245,11 @@ result_t task_handle_event(wuss_window_t      *window,
 
   NOT_USED(task_data);
 
+  /* A desktop palette change leaves the physical palette alone:
+   * wuss_set_palette rematches the fills to the unchanged screen palette.
+   * Only tasks_set_screen_palette and a mode change replace it. */
   if (event->kind == wuss_EVENT_PALETTE)
-  {
-    /* wuss_set_palette already updated wuss's own copy and re-cached
-     * furniture; read the new array back and push it on to the framebuffer
-     * bitmap and any physical palette, so callers (e.g. the palette picker)
-     * never need to know the frontend exists. bitmap_set_palette reads
-     * every entry g.bm's own format needs (up to 256 for p8), not just
-     * wuss's fixed-size UI palette, so pad out to match -- same as the
-     * startup array run_wuss builds. */
-    const colour_t *palette;
-    int             npalette;
-    colour_t        scr_palette[256];
-    int             scr_nentries;
-
-    palette      = wuss_get_palette(g_tasks.wuss, &npalette);
-    scr_nentries = pixelfmt_paletted_nentries(g_tasks.bm->format);
-    if (scr_nentries > 0)
-    {
-      tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-      bitmap_set_palette(NULL, g_tasks.bm, scr_palette);
-      wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
-    }
     return result_OK;
-  }
 
   if (event->kind == wuss_EVENT_PRE_SHOW)
   {
