@@ -478,7 +478,19 @@ if(BUILD_TESTS)
         apps/wuss/tasks/painting/painting-doc.h
         apps/wuss/tasks/texturing/texturing-gen.c
         apps/wuss/tasks/texturing/texturing-gen.h
+        apps/wuss/tasks/filing/filing-test.c
         libraries/wuss/test/wuss-test.c)
+
+    # the Filing task itself, built as in the app, for its own test
+    if(WUSS_FURNITURE AND WUSS_ICONBAR AND WUSS_COMPONENTS)
+        list(APPEND TEST_SOURCES
+            apps/wuss/tasks/filing/filing.c
+            apps/wuss/tasks/filing/filing.h)
+        set_source_files_properties(
+            apps/wuss/tasks/filing/filing.c
+            apps/wuss/tasks/filing/filing-test.c
+            PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
+    endif()
 
     source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${TEST_SOURCES})
 
