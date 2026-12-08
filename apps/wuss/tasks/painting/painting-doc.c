@@ -993,15 +993,17 @@ box_t paintingdoc_brush(paintingdoc_t       *doc,
                         colour_t             colour,
                         paintingdoc_pot_t   *pot)
 {
-  box_t    dirty;
-  int      r, n;
-  uint32_t per_left;
-  int      i;
-  uint32_t cover;
-  int      cx, cy, dx, dy, x, y;
+  box_t          dirty;
+  pixelfmt_any_t pxl;
+  int            r, n;
+  uint32_t       per_left;
+  int            i;
+  uint32_t       cover;
+  int            cx, cy, dx, dy, x, y;
 
-  r = MAX(size, 1) / 2;
-  n = MAX(abs(b.x - a.x), abs(b.y - a.y));
+  pxl = screen_colour_to_pixel(&doc->scr, colour);
+  r   = MAX(size, 1) / 2;
+  n   = MAX(abs(b.x - a.x), abs(b.y - a.y));
 
   /* 2^24 / load, so a stamp's cover, left * 2^17 / load, needs no divide;
    * 0 if the paint never runs out */
@@ -1045,7 +1047,7 @@ box_t paintingdoc_brush(paintingdoc_t       *doc,
             (rng_hash32(pot->seed, y * doc->bm.size.w + x) & 0xFFFFu) >= cover)
           continue;
 
-        screen_set_pixel(&doc->scr, x, y, colour);
+        screen_set_pixel_value(&doc->scr, x, y, pxl);
       }
     }
   }
@@ -1121,9 +1123,11 @@ box_t paintingdoc_spray(paintingdoc_t *doc,
                         colour_t       colour,
                         rng_t         *rng)
 {
-  box_t dirty;
-  int   n, x, y, w;
+  box_t          dirty;
+  pixelfmt_any_t pxl;
+  int            n, x, y, w;
 
+  pxl    = screen_colour_to_pixel(&doc->scr, colour);
   radius = MAX(radius, 1);
   w      = 2 * radius + 1;
 
@@ -1148,7 +1152,7 @@ box_t paintingdoc_spray(paintingdoc_t *doc,
     if (x < 0 || y < 0 || x >= doc->bm.size.w || y >= doc->bm.size.h)
       continue;
 
-    screen_set_pixel(&doc->scr, x, y, colour);
+    screen_set_pixel_value(&doc->scr, x, y, pxl);
   }
 
   dirty = clipped_box(doc, p, p, radius);
