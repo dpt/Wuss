@@ -58,6 +58,7 @@ enum
 /* rows of the submenu on FILING_MENU_SELECTION, which act on the selection */
 enum
 {
+  FILING_SEL_MENU_OPEN_WITH,
   FILING_SEL_MENU_COPY,
   FILING_SEL_MENU_RENAME,
   FILING_SEL_MENU_DELETE,
@@ -138,6 +139,53 @@ typedef result_t (*filing_run_fn_t)(filetype_t type);
  *
  * \param[in] fn Run function, or NULL for none. */
 void filing_set_run_fn(filing_run_fn_t fn);
+
+/* Fill names (capacity max) with the names of the apps that can open files
+ * of type: first those that list the type, in name order, then those that
+ * take any type. Sets *nspecific to the number of the former, and *dflt to
+ * the app that a double-click opens the type with (one of names), or NULL
+ * if there is none. Returns the number of names. */
+typedef int (*filing_editors_fn_t)(filetype_t   type,
+                                   const char **names,
+                                   int          max,
+                                   int         *nspecific,
+                                   const char **dflt);
+
+/* Open the file at path in a new instance of the app called name, starting
+ * the app first if need be. */
+typedef result_t (*filing_open_with_fn_t)(const char *name,
+                                          const char *path);
+
+/* Set the functions behind the Selection menu's "Open with" submenu. With
+ * none set, the row stays shaded.
+ *
+ * \param[in] editors Lists the apps for a filetype, or NULL for none.
+ * \param[in] open    Opens a file in a named app, or NULL for none. */
+void filing_set_open_with_fns(filing_editors_fn_t   editors,
+                              filing_open_with_fn_t open);
+
+/* The most rows the "Open with" submenu shows */
+#define FILING_OPEN_WITH_MAX 16
+
+/* The apps that can open files of every one of the ntypes types, as the
+ * editors function lists them for one type, in names (capacity
+ * FILING_OPEN_WITH_MAX). When every type has the same default app, that app
+ * comes first and *ndefault is 1; otherwise *ndefault is 0. Sets *nspecific
+ * to the number of apps that list a type (the default included), ahead of
+ * those that take any. Returns the number of names: 0 when ntypes is 0 or
+ * there is no editors function. Exposed for the tests.
+ *
+ * \param[in]  types     Filetypes; repeats are allowed.
+ * \param[in]  ntypes    Number of types.
+ * \param[out] names     The apps' names.
+ * \param[out] nspecific Number of names that list a type.
+ * \param[out] ndefault  1 if names[0] is the default app, else 0.
+ * \return Number of names. */
+int filing_editors_common(const filetype_t *types,
+                          int               ntypes,
+                          const char      **names,
+                          int              *nspecific,
+                          int              *ndefault);
 
 /* window D's task: a RISC OS-style Filer. A System menu row and an icon bar
  * icon both open (or, if already open, bring to the front) a window on the
@@ -225,6 +273,11 @@ struct filing_task
 
   wuss_menu_item_t       access_menu_items[FILING_ACCESS__LIMIT];
   wuss_menu_t            access_menu;
+  /* the submenu on FILING_SEL_MENU_OPEN_WITH: one row per app that can open
+   * every selected file, rebuilt by filing_menu_update */
+  const char            *open_with_names[FILING_OPEN_WITH_MAX];
+  wuss_menu_item_t       open_with_items[FILING_OPEN_WITH_MAX];
+  wuss_menu_t            open_with_menu;
   unsigned int           options; /* 1 << FILING_OPTIONS_x for each ticked */
   wuss_window_t         *confirm_window; /* window a Delete or Stamp awaits
                                           * confirmation for, or NULL */

@@ -58,6 +58,9 @@ reading_task_t;
 /* install the icon bar app that opens Reading windows on demand */
 result_t reading_app_create(wuss_t *wuss);
 
+/* the app's description, for a Filer's "Open with" */
+extern const taskapp_desc_t reading_desc;
+
 /* open a Reading window showing the file at path; the app must be installed
  * (reading_app_create) first */
 result_t reading_open_file(wuss_t *wuss, const char *path);

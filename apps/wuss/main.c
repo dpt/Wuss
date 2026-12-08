@@ -971,6 +971,7 @@ int main(int argc, char *argv[])
 #ifdef WUSS_ICONBAR
   filing_set_root(opts.root);
   filing_set_run_fn(tasks_run_type);
+  filing_set_open_with_fns(tasks_editors, tasks_open_with);
 #endif
 
   if (opts.script != NULL)

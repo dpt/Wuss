@@ -100,6 +100,8 @@ static struct
 {
   char             root[DPTLIB_MAXPATH];
   filing_run_fn_t  run;
+  filing_editors_fn_t   editors;
+  filing_open_with_fn_t open_with;
 
   /* the task installed by filing_app_create, so installing it again (e.g.
    * from both the startup list and AppsFiler) does not add a second icon */
@@ -110,6 +112,78 @@ g;
 void filing_set_run_fn(filing_run_fn_t fn)
 {
   g.run = fn;
+}
+
+void filing_set_open_with_fns(filing_editors_fn_t   editors,
+                              filing_open_with_fn_t open)
+{
+  g.editors   = editors;
+  g.open_with = open;
+}
+
+int filing_editors_common(const filetype_t *types,
+                          int               ntypes,
+                          const char      **names,
+                          int              *nspecific,
+                          int              *ndefault)
+{
+  const char *dflt;
+  int         n;
+  int         t;
+  const char *got[FILING_OPEN_WITH_MAX];
+  int         gotspecific;
+  const char *gotdflt;
+  int         ngot;
+  int         nspec;
+  int         keep;
+  int         i;
+  int         j;
+
+  *nspecific = 0;
+  *ndefault  = 0;
+  if (ntypes == 0 || g.editors == NULL)
+    return 0;
+
+  n = g.editors(types[0], names, FILING_OPEN_WITH_MAX, nspecific, &dflt);
+
+  /* keep only the names every other type lists too, in the same order */
+  for (t = 1; t < ntypes; t++)
+  {
+    ngot = g.editors(types[t], got, FILING_OPEN_WITH_MAX, &gotspecific,
+                     &gotdflt);
+    if (dflt != NULL && (gotdflt == NULL || strcmp(dflt, gotdflt) != 0))
+      dflt = NULL;
+    nspec      = *nspecific;
+    *nspecific = 0;
+    keep       = 0;
+    for (i = 0; i < n; i++)
+    {
+      for (j = 0; j < ngot; j++)
+        if (strcmp(names[i], got[j]) == 0)
+          break;
+      if (j == ngot)
+        continue;
+
+      if (i < nspec)
+        (*nspecific)++;
+      names[keep++] = names[i];
+    }
+    n = keep;
+  }
+
+  /* move the default to the front; the rows ahead of it shift down */
+  if (dflt != NULL)
+    for (i = 0; i < n; i++)
+      if (strcmp(names[i], dflt) == 0)
+      {
+        for (j = i; j > 0; j--)
+          names[j] = names[j - 1];
+        names[0]  = dflt;
+        *ndefault = 1;
+        break;
+      }
+
+  return n;
 }
 
 void filing_set_root(const char *root)
@@ -845,7 +919,13 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
 
   /* the name box, Copy and Info rows get their windows from
    * filing_prompt_create. Copy's Save As box is filled by filing_menu_update,
-   * as its own task never sees PRE_SHOW. */
+   * as its own task never sees PRE_SHOW. Open with's rows are filled by
+   * filing_menu_update too. */
+  WUSS_MENU_TITLE(task->open_with_menu, "Open with", task->open_with_items,
+                  0);
+  WUSS_MENU_ITEM_MENU(task->sel_menu_items, FILING_SEL_MENU_OPEN_WITH,
+                      "Open with", wuss_MENU_ITEM_NONE,
+                      &task->open_with_menu);
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_COPY, "Copy",
                         wuss_MENU_ITEM_NONE, NULL);
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_RENAME,
@@ -1996,6 +2076,103 @@ static result_t filing_prompt_fill(filing_task_t   *task,
 
 /* ----------------------------------------------------------------------- */
 
+/* ponytail: a selection of more distinct filetypes than this shades Open
+ * with. Raise it if that ever bites */
+#define FILING_OPEN_WITH_TYPES 16
+
+/* Fill types (capacity max) with the distinct filetypes of the files
+ * selected in fw; directories are skipped. Returns their number, or 0 if
+ * there are more than max. */
+static int filing_selected_types(const filing_window_t *fw,
+                                 filetype_t            *types,
+                                 int                    max)
+{
+  int                    n;
+  int                    i;
+  const dirlist_entry_t *entry;
+  int                    j;
+
+  n = 0;
+  for (i = 0; i < dirlist_count(fw->listing); i++)
+  {
+    if (!wuss_gridview_is_selected(fw->gridview, i))
+      continue;
+
+    entry = dirlist_get(fw->listing, i);
+    if (entry == NULL || entry->is_dir)
+      continue;
+
+    for (j = 0; j < n; j++)
+      if (types[j].riscos == entry->type.riscos)
+        break;
+    if (j < n)
+      continue;
+
+    if (n == max)
+      return 0;
+    types[n++] = entry->type;
+  }
+
+  return n;
+}
+
+/* fill the Open with submenu with a row for each app that can open every
+ * file selected in fw, and shade its row when there is none. Dividers set
+ * the default app (first) and the apps that take any type (last) apart
+ * from the rest. */
+static void filing_open_with_update(filing_task_t         *task,
+                                    const filing_window_t *fw)
+{
+  filetype_t types[FILING_OPEN_WITH_TYPES];
+  int        ntypes;
+  int        nspecific;
+  int        ndefault;
+  int        n;
+  int        i;
+
+  ntypes = fw != NULL ? filing_selected_types(fw, types, NELEMS(types)) : 0;
+  n      = filing_editors_common(types, ntypes, task->open_with_names,
+                                 &nspecific, &ndefault);
+  for (i = 0; i < n; i++)
+    WUSS_MENU_ITEM(task->open_with_items, i, task->open_with_names[i],
+                   i > 0 && (i == ndefault || i == nspecific)
+                   ? wuss_MENU_ITEM_DASHED : wuss_MENU_ITEM_NONE);
+  task->open_with_menu.nitems = n;
+
+  wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
+                              FILING_SEL_MENU_OPEN_WITH, n == 0);
+}
+
+/* open every file selected in fw in the app on Open with's row */
+static void filing_open_with(filing_task_t         *task,
+                             const filing_window_t *fw,
+                             int                    row)
+{
+  const char            *name;
+  int                    i;
+  const dirlist_entry_t *entry;
+  char                   path[DPTLIB_MAXPATH];
+
+  if (g.open_with == NULL || row < 0 ||
+      row >= task->open_with_menu.nitems)
+    return;
+
+  name = task->open_with_names[row];
+  for (i = 0; i < dirlist_count(fw->listing); i++)
+  {
+    if (!wuss_gridview_is_selected(fw->gridview, i))
+      continue;
+
+    entry = dirlist_get(fw->listing, i);
+    if (entry == NULL || entry->is_dir ||
+        filing_join(path, sizeof(path), fw->path, entry->leaf) >=
+        (int) sizeof(path))
+      continue;
+
+    (void) g.open_with(name, path);
+  }
+}
+
 /* set which rows apply to the window the menu was opened over, from its
  * listing and selection. Called as the menu opens and again after a pick that
  * leaves it open (ADJUST) and changes the selection. */
@@ -2035,6 +2212,7 @@ static void filing_menu_update(filing_task_t *task)
     wuss_menu_tick_item_live(task->menu_handle, &task->display_menu, i,
                              i == mode || i == sort);
   filing_menu_enable(task, FILING_MENU_SELECTION, selected > 0);
+  filing_open_with_update(task, fw);
   /* rows that act on one item, or that name one */
   wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
                               FILING_SEL_MENU_COPY, selected != 1);
@@ -2330,6 +2508,12 @@ result_t filing_handle(wuss_window_t      *window,
                             g_filing_access_bit[event->data.menu_select.index]);
         filing_menu_update(task);
       }
+      return result_OK;
+    }
+    if (event->data.menu_select.menu == &task->open_with_menu)
+    {
+      if (fw != NULL)
+        filing_open_with(task, fw, event->data.menu_select.index);
       return result_OK;
     }
     if (event->data.menu_select.menu == &task->sel_menu)

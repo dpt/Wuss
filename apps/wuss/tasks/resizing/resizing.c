@@ -388,23 +388,24 @@ static result_t resizing_handle(wuss_window_t      *window,
   }
 }
 
+const taskapp_desc_t resizing_desc =
+{
+  .name          = "Resizing",
+  .purpose       = "Image resizing",
+  .data_load     = (taskapp_data_load_fn_t) resizing_show,
+  .drop_only     = true,
+  .instance_size = sizeof(resizing_task_t),
+  .init          = (taskapp_init_fn_t) resizing_init,
+  .handle        = resizing_handle,
+  .save          = resizing_saveas_save,
+  .save_bitmap   = resizing_saveas_bitmap,
+  .data_load_bitmap = resizing_show_bitmap,
+  .edits         = taskapp_image_types
+};
+
 result_t resizing_app_create(wuss_t *wuss)
 {
-  static const taskapp_desc_t desc =
-  {
-    .name          = "Resizing",
-    .purpose       = "Image resizing",
-    .data_load     = (taskapp_data_load_fn_t) resizing_show,
-    .drop_only     = true,
-    .instance_size = sizeof(resizing_task_t),
-    .init          = (taskapp_init_fn_t) resizing_init,
-    .handle        = resizing_handle,
-    .save          = resizing_saveas_save,
-    .save_bitmap   = resizing_saveas_bitmap,
-    .data_load_bitmap = resizing_show_bitmap
-  };
-
-  return taskapp_install(wuss, &desc);
+  return taskapp_install(wuss, &resizing_desc);
 }
 
 #endif /* WUSS_APP */

@@ -1467,24 +1467,25 @@ static result_t dithering_handle(wuss_window_t      *window,
   }
 }
 
+const taskapp_desc_t dithering_desc =
+{
+  .name          = "Dithering",
+  .purpose       = "Error-diffusion image dithering",
+  .data_load     = (taskapp_data_load_fn_t) dithering_show,
+  .drop_only     = true,
+  .instance_size = sizeof(dithering_task_t),
+  .init          = (taskapp_init_fn_t) dithering_init,
+  .handle        = dithering_handle,
+  .all_windows   = true, /* the palette window takes clicks too */
+  .save          = dithering_saveas_save,
+  .save_bitmap   = dithering_saveas_bitmap,
+  .data_load_bitmap = dithering_show_bitmap,
+  .edits         = taskapp_image_types
+};
+
 result_t dithering_app_create(wuss_t *wuss)
 {
-  static const taskapp_desc_t desc =
-  {
-    .name          = "Dithering",
-    .purpose       = "Error-diffusion image dithering",
-    .data_load     = (taskapp_data_load_fn_t) dithering_show,
-    .drop_only     = true,
-    .instance_size = sizeof(dithering_task_t),
-    .init          = (taskapp_init_fn_t) dithering_init,
-    .handle        = dithering_handle,
-    .all_windows   = true, /* the palette window takes clicks too */
-    .save          = dithering_saveas_save,
-    .save_bitmap   = dithering_saveas_bitmap,
-    .data_load_bitmap = dithering_show_bitmap
-  };
-
-  return taskapp_install(wuss, &desc);
+  return taskapp_install(wuss, &dithering_desc);
 }
 
 #endif /* WUSS_APP */

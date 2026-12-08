@@ -15,6 +15,7 @@
 #if defined(WUSS_APP) && defined(WUSS_ICONBAR)
 
 #include "geom/box.h"
+#include "io/filetype.h"
 #include "io/path.h"
 #include "wuss/iconbar.h"
 #include "wuss/message.h"
@@ -60,6 +61,130 @@ static result_t saver_handle(wuss_window_t      *window,
     saver->bounced_count++;
     saver->last_message = *event->data.message;
   }
+
+  return result_OK;
+}
+
+/* ----------------------------------------------------------------------- */
+
+/* filing_editors_fn_t: two image apps (Viewing the default for PNG, none
+ * for GIF) and a text app (the default), then Hexing for any type */
+static int fake_editors(filetype_t   type,
+                        const char **names,
+                        int          max,
+                        int         *nspecific,
+                        const char **dflt)
+{
+  int n;
+
+  NOT_USED(max);
+
+  n     = 0;
+  *dflt = NULL;
+  if (type.riscos == filetype_RISCOS_PNG ||
+      type.riscos == filetype_RISCOS_GIF)
+  {
+    names[n++] = "Painting";
+    names[n++] = "Viewing";
+    if (type.riscos == filetype_RISCOS_PNG)
+      *dflt = "Viewing";
+  }
+  else if (type.riscos == filetype_RISCOS_TEXT)
+  {
+    names[n++] = "Reading";
+    *dflt      = "Reading";
+  }
+  *nspecific = n;
+  names[n++] = "Hexing";
+
+  return n;
+}
+
+/* whether filing_editors_common gives the expected names for types */
+static int editors_match(const filetype_t  *types,
+                         int                ntypes,
+                         const char *const *expected,
+                         int                nexpected,
+                         int                nspecific_expected,
+                         int                ndefault_expected)
+{
+  const char *names[FILING_OPEN_WITH_MAX];
+  int         nspecific;
+  int         ndefault;
+  int         n;
+  int         i;
+
+  n = filing_editors_common(types, ntypes, names, &nspecific, &ndefault);
+  if (n != nexpected || nspecific != nspecific_expected ||
+      ndefault != ndefault_expected)
+    return 0;
+  for (i = 0; i < n; i++)
+    if (strcmp(names[i], expected[i]) != 0)
+      return 0;
+
+  return 1;
+}
+
+static result_t open_with_test(void)
+{
+  static const char *const image[] = { "Viewing", "Painting", "Hexing" };
+  static const char *const plain[] = { "Painting", "Viewing", "Hexing" };
+  static const char *const any[]   = { "Hexing" };
+
+  filetype_t png;
+  filetype_t gif;
+  filetype_t text;
+  filetype_t data;
+  filetype_t types[3];
+
+  png  = filetype_from_riscos(filetype_RISCOS_PNG);
+  gif  = filetype_from_riscos(filetype_RISCOS_GIF);
+  text = filetype_from_riscos(filetype_RISCOS_TEXT);
+  data = filetype_from_riscos(0xFFD);
+
+  printf("test: Open with lists nothing without an editors function\n");
+
+  filing_set_open_with_fns(NULL, NULL);
+  if (!editors_match(&png, 1, NULL, 0, 0, 0))
+    return result_TEST_FAILED;
+
+  filing_set_open_with_fns(fake_editors, NULL);
+
+  printf("test: Open with lists nothing for no files\n");
+
+  if (!editors_match(types, 0, NULL, 0, 0, 0))
+    return result_TEST_FAILED;
+
+  printf("test: Open with lists the default app, then one type's apps, "
+         "then those for any\n");
+
+  types[0] = png;
+  types[1] = png;
+  if (!editors_match(types, 1, image, 3, 2, 1) ||
+      !editors_match(types, 2, image, 3, 2, 1))
+    return result_TEST_FAILED;
+
+  printf("test: Open with puts no app first when the defaults differ\n");
+
+  types[1] = gif;
+  if (!editors_match(&gif, 1, plain, 3, 2, 0) ||
+      !editors_match(types, 2, plain, 3, 2, 0))
+    return result_TEST_FAILED;
+
+  printf("test: Open with lists only the apps every type shares\n");
+
+  types[1] = text;
+  types[2] = png;
+  if (!editors_match(types, 2, any, 1, 0, 0) ||
+      !editors_match(types, 3, any, 1, 0, 0))
+    return result_TEST_FAILED;
+
+  printf("test: Open with lists only Hexing for an unlisted type\n");
+
+  if (!editors_match(&data, 1, any, 1, 0, 0))
+    return result_TEST_FAILED;
+
+  filing_set_open_with_fns(NULL, NULL);
 
   return result_OK;
 }
@@ -175,6 +300,10 @@ result_t filing_test(const char *resources)
     goto Failure;
   }
 
+  rc = open_with_test();
+  if (rc != result_OK)
+    goto Failure;
+
   filing_set_root(NULL);
   wuss_fixture_close(&fixture);
 
@@ -182,6 +311,7 @@ result_t filing_test(const char *resources)
 
 Failure:
   printf("filing_test: failed (rc=0x%X)\n", rc);
+  filing_set_open_with_fns(NULL, NULL);
   filing_set_root(NULL);
   wuss_fixture_close(&fixture);
 

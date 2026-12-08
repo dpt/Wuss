@@ -612,6 +612,70 @@ result_t tasks_run_type(filetype_t type)
   return result_NOT_FOUND;
 }
 
+/* The apps a Filer's "Open with" can offer, in name order. Their names are
+ * as in the tables above. */
+static const taskapp_desc_t *const g_editors[] =
+{
+  &dithering_desc,
+  &effecting_desc,
+  &hexing_desc,
+  &jottings_desc,
+  &painting_desc,
+  &reading_desc,
+  &resizing_desc,
+  &viewing_desc
+};
+
+int tasks_editors(filetype_t   type,
+                  const char **names,
+                  int          max,
+                  int         *nspecific,
+                  const char **dflt)
+{
+  size_t                i;
+  int                   n;
+  int                   any;
+  const taskapp_desc_t *desc;
+
+  /* the default is the app a double-click starts */
+  *dflt = NULL;
+  for (i = 0; i < NELEMS(g_run_types); i++)
+    if (g_run_types[i].filetype == type.riscos)
+      *dflt = g_run_types[i].name;
+
+  /* the apps that list the type, then those that take any */
+  n = 0;
+  for (any = 0; any < 2; any++)
+  {
+    if (any)
+      *nspecific = n;
+    for (i = 0; i < NELEMS(g_editors) && n < max; i++)
+    {
+      desc = g_editors[i];
+      if (desc->edits_any == (any != 0) && taskapp_edits(desc, type.riscos))
+        names[n++] = desc->name;
+    }
+  }
+
+  return n;
+}
+
+result_t tasks_open_with(const char *name, const char *path)
+{
+  result_t rc;
+
+  /* install only if not running: some installs open a window of their own
+   * (Jottings' welcome note) */
+  rc = taskapp_open(name, path);
+  if (rc != result_NOT_FOUND)
+    return rc;
+
+  if (!tasks_spawn_one(name))
+    return result_NOT_FOUND;
+
+  return taskapp_open(name, path);
+}
+
 void tasks_spawn(const char *names)
 {
   const char *p;

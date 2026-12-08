@@ -397,24 +397,25 @@ static result_t effecting_handle(wuss_window_t      *window,
   }
 }
 
+const taskapp_desc_t effecting_desc =
+{
+  .name          = "Effecting",
+  .purpose       = "Apply effects to images",
+  .data_load     = (taskapp_data_load_fn_t) effecting_show,
+  .drop_only     = true,
+  .instance_size = sizeof(effecting_task_t),
+  .init          = (taskapp_init_fn_t) effecting_init,
+  .handle        = effecting_handle,
+  .all_windows   = true, /* the list window takes clicks and keys too */
+  .save          = effecting_saveas_save,
+  .save_bitmap   = effecting_saveas_bitmap,
+  .data_load_bitmap = effecting_show_bitmap,
+  .edits         = taskapp_image_types
+};
+
 result_t effecting_app_create(wuss_t *wuss)
 {
-  static const taskapp_desc_t desc =
-  {
-    .name          = "Effecting",
-    .purpose       = "Apply effects to images",
-    .data_load     = (taskapp_data_load_fn_t) effecting_show,
-    .drop_only     = true,
-    .instance_size = sizeof(effecting_task_t),
-    .init          = (taskapp_init_fn_t) effecting_init,
-    .handle        = effecting_handle,
-    .all_windows   = true, /* the list window takes clicks and keys too */
-    .save          = effecting_saveas_save,
-    .save_bitmap   = effecting_saveas_bitmap,
-    .data_load_bitmap = effecting_show_bitmap
-  };
-
-  return taskapp_install(wuss, &desc);
+  return taskapp_install(wuss, &effecting_desc);
 }
 
 #endif /* WUSS_APP */

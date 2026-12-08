@@ -974,26 +974,22 @@ static result_t viewing_handle(wuss_window_t      *window,
   }
 }
 
+const taskapp_desc_t viewing_desc =
+{
+  .name          = "Viewing",
+  .purpose       = "View PNG, JPEG and GIF images",
+  .data_load     = (taskapp_data_load_fn_t) viewing_show,
+  .data_load_bitmap = viewing_show_bitmap,
+  .drop_only     = true,
+  .opens         = taskapp_image_types,
+  .instance_size = sizeof(viewing_task_t),
+  .init          = (taskapp_init_fn_t) viewing_init,
+  .handle        = viewing_handle
+};
+
 result_t viewing_app_create(wuss_t *wuss)
 {
-  static const unsigned short opens[] =
-  {
-    filetype_RISCOS_PNG, filetype_RISCOS_JPEG, filetype_RISCOS_GIF, 0
-  };
-  static const taskapp_desc_t desc =
-  {
-    .name          = "Viewing",
-    .purpose       = "View PNG, JPEG and GIF images",
-    .data_load     = (taskapp_data_load_fn_t) viewing_show,
-    .data_load_bitmap = viewing_show_bitmap,
-    .drop_only     = true,
-    .opens         = opens,
-    .instance_size = sizeof(viewing_task_t),
-    .init          = (taskapp_init_fn_t) viewing_init,
-    .handle        = viewing_handle
-  };
-
-  return taskapp_install(wuss, &desc);
+  return taskapp_install(wuss, &viewing_desc);
 }
 
 #endif /* WUSS_APP */

@@ -781,14 +781,20 @@ static const unsigned short jottings_opens[] =
   filetype_RISCOS_MARKDOWN, 0
 };
 
-static const taskapp_desc_t jottings_desc =
+static const unsigned short jottings_edits[] =
+{
+  filetype_RISCOS_TEXT, 0
+};
+
+const taskapp_desc_t jottings_desc =
 {
   .name      = "Jottings",
   .purpose   = "Sticky notes for the desktop",
   .create    = (taskapp_create_fn_t) jotting_create,
   .data_load = (taskapp_data_load_fn_t) jotting_load,
   .opens     = jottings_opens,
-  .claims    = jottings_claims
+  .claims    = jottings_claims,
+  .edits     = jottings_edits
 };
 
 /* make a note showing text, or a blank one being edited for NULL */

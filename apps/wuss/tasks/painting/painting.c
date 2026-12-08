@@ -542,7 +542,7 @@ static result_t painting_create(wuss_t *wuss, void **out);
 static result_t painting_new_dialogue(wuss_t *wuss);
 static wuss_window_fn_t painting_handle;
 
-static const taskapp_desc_t painting_desc =
+const taskapp_desc_t painting_desc =
 {
   .name          = "Painting",
   .purpose       = "Basic painting",
@@ -555,7 +555,8 @@ static const taskapp_desc_t painting_desc =
   .save_name     = "painting.png",
   .save          = painting_saveas_save,
   .save_bitmap   = painting_saveas_bitmap,
-  .modified      = painting_modified
+  .modified      = painting_modified,
+  .edits         = taskapp_image_types
 };
 
 /* as painting_create, but with a canvas of the given size and colour */

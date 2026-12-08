@@ -108,7 +108,7 @@ static result_t hexing_save(const char *path, void *opaque);
 static bool hexing_modified(void *instance);
 static result_t hexing_open(void *instance, const char *path);
 
-static const taskapp_desc_t hexing_desc =
+const taskapp_desc_t hexing_desc =
 {
   .name          = "Hexing",
   .purpose       = "Hex editor",
@@ -118,7 +118,8 @@ static const taskapp_desc_t hexing_desc =
   .handle        = hexing_handle,
   .save_name     = "Data",
   .save          = hexing_save,
-  .modified      = hexing_modified
+  .modified      = hexing_modified,
+  .edits_any     = true
 };
 
 /* ----------------------------------------------------------------------- */

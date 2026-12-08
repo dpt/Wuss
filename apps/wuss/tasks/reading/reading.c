@@ -406,7 +406,7 @@ static const unsigned short reading_opens[] =
 
 static wuss_window_fn_t reading_handle;
 
-static const taskapp_desc_t reading_desc =
+const taskapp_desc_t reading_desc =
 {
   .name          = "Reading",
   .purpose       = "Read Markdown and text files",

@@ -371,6 +371,9 @@ painting_task_t;
 /* install the icon bar app that opens paint windows on demand */
 result_t painting_app_create(wuss_t *wuss);
 
+/* the app's description, for a Filer's "Open with" */
+extern const taskapp_desc_t painting_desc;
+
 #endif /* WUSS_APP */
 
 #endif /* TASKS_PAINTING_H */

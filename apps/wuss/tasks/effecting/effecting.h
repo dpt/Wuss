@@ -60,6 +60,9 @@ effecting_task_t;
 /* install the icon bar app that opens effects windows on demand */
 result_t effecting_app_create(wuss_t *wuss);
 
+/* the app's description, for a Filer's "Open with" */
+extern const taskapp_desc_t effecting_desc;
+
 #endif /* WUSS_APP */
 
 #endif /* TASKS_EFFECTING_H */

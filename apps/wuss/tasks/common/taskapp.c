@@ -15,6 +15,7 @@
 #include "base/debug.h"
 #include "base/utils.h"
 #include "framebuf/bitmap.h"
+#include "io/filetype.h"
 #include "io/path.h"
 #include "wuss/component/proginfo.h"
 #include "wuss/iconbar.h"
@@ -428,6 +429,35 @@ void taskapp_glyph_name(const char *name, char leaf[TASKAPP_GLYPH_NAME_MAX])
   leaf[n] = '\0';
 }
 
+/* ----- Open with ------------------------------------------------------- */
+
+const unsigned short taskapp_image_types[] =
+{
+  filetype_RISCOS_PNG, filetype_RISCOS_JPEG, filetype_RISCOS_GIF, 0
+};
+
+/* whether type is in the 0-terminated list types, which may be NULL */
+static bool app_type_listed(const unsigned short *types, unsigned short type)
+{
+  if (types == NULL)
+    return false;
+
+  for (; *types != 0; types++)
+    if (*types == type)
+      return true;
+
+  return false;
+}
+
+bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type)
+{
+  if (desc->data_load == NULL)
+    return false;
+
+  return desc->edits_any || app_type_listed(desc->opens, type) ||
+         app_type_listed(desc->edits, type);
+}
+
 #ifdef WUSS_ICONBAR
 
 /* ----- icon bar apps ----------------------------------------------------
@@ -625,6 +655,28 @@ result_t taskapp_reopen(const char *name, bool fresh)
       return app_reopen(app, fresh);
 
   return result_NOT_FOUND;
+}
+
+result_t taskapp_open(const char *name, const char *path)
+{
+  result_t rc;
+  app_t   *app;
+  void    *instance;
+
+  for (app = g.apps; app != NULL; app = app->next)
+    if (strcmp(app->desc->name, name) == 0)
+      break;
+  if (app == NULL || app->desc->data_load == NULL)
+    return result_NOT_FOUND;
+
+  rc = app_spawn_instance(app, &instance);
+  if (rc != result_OK)
+    return rc;
+
+  /* the app reports a load that fails itself */
+  (void) app_load(app->wuss, app->desc->data_load, instance, path);
+
+  return result_OK;
 }
 
 /* A file dropped on the icon: open an instance and load it. An instance that
@@ -1063,6 +1115,14 @@ result_t taskapp_reopen(const char *name, bool fresh)
 {
   NOT_USED(name);
   NOT_USED(fresh);
+
+  return result_NOT_FOUND;
+}
+
+result_t taskapp_open(const char *name, const char *path)
+{
+  NOT_USED(name);
+  NOT_USED(path);
 
   return result_NOT_FOUND;
 }
