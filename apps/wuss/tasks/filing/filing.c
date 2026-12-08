@@ -1161,9 +1161,9 @@ static void filing_confirm(filing_task_t *task, filing_window_t *fw, int op)
 
   task->confirm_window = fw->window;
   task->confirm_op     = op;
-  (void) wuss_error_report(task->wuss, "file_dir", "Filing", message,
-                           wuss_ERROR_BUTTONS_OK_CANCEL, filing_confirmed,
-                           task);
+  (void) wuss_error_confirm(task->wuss, "file_dir", "Filing", message,
+                            op == FILING_SEL_MENU_DELETE ? "Delete" : "Stamp",
+                            filing_confirmed, task);
 }
 
 /* Point Copy's Save As box at entry in fw. It shows the leaf. Save copies

@@ -256,15 +256,20 @@ result_t error_test(const char *resources)
   if (state.calls != 2 || state.last != wuss_ERROR_CANCEL)
     goto Failure;
 
-  rc = wuss_error_report(wuss, NULL, NULL, "Continue?",
-                         wuss_ERROR_BUTTONS_OK_CANCEL, error_test_choice,
-                         &state);
+  printf("test: wuss_error_confirm labels OK with its verb\n");
+  if (wuss_error_confirm(wuss, NULL, NULL, "Reset?", NULL, NULL, NULL) !=
+      result_NULL_ARG)
+    goto Failure;
+  rc = wuss_error_confirm(wuss, NULL, NULL, "Reset?", "Reset",
+                          error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
-  if (win == NULL)
+  if (win == NULL || win->nicons != 4 ||
+      error_test_icon(win, "Dismiss") != NULL ||
+      error_test_icon(win, "Cancel") == NULL)
     goto Failure;
-  rc = error_test_click(wuss, win, "Dismiss");
+  rc = error_test_click(wuss, win, "Reset");
   if (rc != result_OK)
     goto Failure;
   if (state.calls != 3 || state.last != wuss_ERROR_OK)

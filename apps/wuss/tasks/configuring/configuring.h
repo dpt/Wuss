@@ -66,6 +66,7 @@ typedef struct configuring_task
   wuss_gridview_t    *gridview; /* its grid */
   const bitmap_t     *glyphs[CONFIGURING_SECTION__LIMIT]; /* borrowed from
                                                            * the icon pool */
+  const bitmap_t     *defaults_glyph; /* the "Defaults" item's, borrowed */
   wuss_window_t      *windows[CONFIGURING_SECTION__LIMIT]; /* NULL when
                                                             * closed */
 

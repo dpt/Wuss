@@ -511,6 +511,8 @@ if(BUILD_APPS)
     set(WUSS_APP_SOURCES
         apps/wuss/tasks/appsfiler/appsfiler.c
         apps/wuss/tasks/appsfiler/appsfiler.h
+        apps/wuss/choices.c
+        apps/wuss/choices.h
         apps/wuss/main.c
         apps/wuss/options.c
         apps/wuss/options.h

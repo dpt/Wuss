@@ -5,7 +5,8 @@
  *
  * A wuss component: the equivalent of RISC OS's Wimp_ReportError. It puts up
  * a message with an OK button, labelled Dismiss, and, optionally, a Cancel
- * button, and reports which was chosen through a callback.
+ * button, and reports which was chosen through a callback. A confirmation
+ * (wuss_error_confirm) labels its OK button with the action's verb.
  *
  * Unlike the Wimp's, the report is not modal. It is an ordinary window, and
  * there is only ever one of them: a singleton, created on the first
@@ -96,6 +97,30 @@ result_t wuss_error_report(wuss_t                 *wuss,
                            wuss_error_buttons_t    buttons,
                            wuss_error_choice_fn_t *fn,
                            void                   *opaque);
+
+/**
+ * Ask the user to confirm an action: as wuss_error_report with
+ * wuss_ERROR_BUTTONS_OK_CANCEL, but the OK button reads \p verb, not
+ * Dismiss, so that it says what it does.
+ *
+ * \param[in] wuss     Window manager.
+ * \param[in] app_icon As for wuss_error_report.
+ * \param[in] title    As for wuss_error_report.
+ * \param[in] message  The question, on one line; copied.
+ * \param[in] verb     The OK button's text, e.g. "Delete"; copied.
+ * \param[in] fn       As for wuss_error_report. wuss_ERROR_OK means the
+ *                     action was confirmed.
+ * \param[in] opaque   Passed back to \p fn.
+ * \return As for wuss_error_report, or \ref result_NULL_ARG if \p verb is
+ *         NULL.
+ */
+result_t wuss_error_confirm(wuss_t                 *wuss,
+                            const char             *app_icon,
+                            const char             *title,
+                            const char             *message,
+                            const char             *verb,
+                            wuss_error_choice_fn_t *fn,
+                            void                   *opaque);
 
 /**
  * The number of reports waiting, the one showing included.

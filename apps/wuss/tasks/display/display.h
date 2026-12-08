@@ -47,6 +47,10 @@ result_t display_app_create(wuss_t *wuss);
 /* open a display window now; the app must be installed first */
 result_t display_open(wuss_t *wuss);
 
+/* show the settings in force in the open display window, if any, after
+ * something else changed them (a reset of the choices) */
+void display_refresh(void);
+
 #endif /* WUSS_APP */
 
 #endif /* TASKS_DISPLAY_H */

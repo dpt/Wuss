@@ -296,9 +296,8 @@ static void jotting_delete(jotting_t *note)
   g_doomed = note;
   snprintf(message, sizeof(message), "Delete the note %s?",
            path_leaf(note->path));
-  (void) wuss_error_report(note->wuss, NULL, "Jottings", message,
-                           wuss_ERROR_BUTTONS_OK_CANCEL, jotting_delete_chosen,
-                           NULL);
+  (void) wuss_error_confirm(note->wuss, NULL, "Jottings", message, "Delete",
+                            jotting_delete_chosen, NULL);
 }
 
 static result_t jotting_set_editing(jotting_t *note, bool editing)

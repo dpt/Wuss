@@ -15,6 +15,7 @@
 #include "wuss/message.h"
 #include "wuss/component/proginfo.h"
 
+#include "choices.h"
 #include "frontend.h"
 #include "tasks.h"
 
@@ -479,7 +480,8 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers)
       (code == '=' || code == '+' || code == '-'))
   {
     wuss_frontend_zoom(g_tasks.frontend, code == '-' ? -1 : 1);
-    return result_OK;
+    g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+    return choices_save();
   }
 
   /* Ctrl-0: actual size */
@@ -487,7 +489,8 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers)
   {
     while (wuss_frontend_get_zoom(g_tasks.frontend) > 1)
       wuss_frontend_zoom(g_tasks.frontend, -1);
-    return result_OK;
+    g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+    return choices_save();
   }
 
   key.kind               = wuss_EVENT_KEY;

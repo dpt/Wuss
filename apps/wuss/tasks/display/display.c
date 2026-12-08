@@ -18,6 +18,7 @@
 #include "wuss/icon.h"
 
 #include "../tasks.h" /* app_set_mode, app_get_depth */
+#include "../../choices.h"
 
 #include "display.h"
 #include "../common/taskapp.h"
@@ -288,7 +289,15 @@ static void display_sync(display_task_t *dc)
                                   display_resolution_index(dc->base.wuss));
 }
 
-/* apply every pick; on refusal show the settings still in force */
+void display_refresh(void)
+{
+  if (g_display != NULL && g_display->zoom != NULL)
+    display_sync(g_display);
+}
+
+/* apply every pick; on refusal show the settings still in force. Only what
+ * the user changed goes into the choices, so a setting from the command line
+ * stays out of them. */
 static result_t display_change(display_task_t *dc)
 {
   result_t rc;
@@ -296,14 +305,21 @@ static result_t display_change(display_task_t *dc)
   int      res;
   int      depth;
   size2d_t size;
+  size2d_t old_size;
+  int      old_depth;
 
   zoom = wuss_stringset_get_index(dc->zoom) + 1;
-  wuss_frontend_zoom(g_tasks.frontend,
-                     zoom - wuss_frontend_get_zoom(g_tasks.frontend));
+  if (zoom != wuss_frontend_get_zoom(g_tasks.frontend))
+  {
+    wuss_frontend_zoom(g_tasks.frontend,
+                       zoom - wuss_frontend_get_zoom(g_tasks.frontend));
+    g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+  }
 
   if (!!wuss_icon_get_selected(dc->crt) != g_tasks.crt)
   {
     tasks_set_crt(!g_tasks.crt);
+    g_choices.crt = g_tasks.crt;
     /* untick and shade when the platform has no CRT effect */
     wuss_icon_set_selected(dc->base.window, dc->crt, g_tasks.crt);
     display_shade_crt_settings(dc);
@@ -312,19 +328,38 @@ static result_t display_change(display_task_t *dc)
   }
 
   if (!!wuss_icon_get_selected(dc->pointer) != g_tasks.pointer)
+  {
     tasks_set_pointer(!g_tasks.pointer);
+    g_choices.pointer = g_tasks.pointer;
+  }
 
   res   = wuss_stringset_get_index(dc->resolution);
   depth = wuss_stringset_get_index(dc->colours);
+  wuss_get_screen_size(dc->base.wuss, &old_size);
+  old_depth = app_get_depth();
   if (res < (int) NELEMS(g_display_resolutions))
     size = g_display_resolutions[res];
   else
-    wuss_get_screen_size(dc->base.wuss, &size);
+    size = old_size;
   rc = app_set_mode(size, g_display_depths[depth]);
   if (rc != result_OK)
+  {
     display_sync(dc);
+    (void) choices_save();
+    return rc;
+  }
 
-  return rc;
+  /* a picked size only: "current" may be a full screen's */
+  if (res < (int) NELEMS(g_display_resolutions) &&
+      (size.w != old_size.w || size.h != old_size.h))
+  {
+    g_choices.res_width  = size.w;
+    g_choices.res_height = size.h;
+  }
+  if (g_display_depths[depth] != old_depth)
+    g_choices.depth = g_display_depths[depth];
+
+  return choices_save();
 }
 
 /* ----------------------------------------------------------------------- */

@@ -23,6 +23,7 @@
 
 #include "sdl/crt.h"
 
+#include "choices.h"
 #include "frontend.h"
 #include "tasks/tasks.h" /* g_tasks.swap_mouse_buttons */
 
@@ -682,14 +683,27 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
       event->kind = wuss_INPUT_MOUSE_LEAVE;
       return true;
 
+    /* a change the user made is a choice; one requested at start-up
+     * (--fullscreen) arrives with fe->fullscreen already set, and one made
+     * by a reset finds the choice already matching */
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
       if (!fe->fullscreen)
         fe->windowed = SIZE2D(fe->scr_width, fe->scr_height);
+      if (!fe->fullscreen && !g_choices.fullscreen)
+      {
+        g_choices.fullscreen = true;
+        (void) choices_save();
+      }
       fe->fullscreen     = true;
       fe->resize_pending = true;
       continue;
 
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+      if (fe->fullscreen && g_choices.fullscreen)
+      {
+        g_choices.fullscreen = false;
+        (void) choices_save();
+      }
       fe->fullscreen     = false;
       fe->resize_pending = true;
       continue;
@@ -852,6 +866,12 @@ void wuss_frontend_zoom(wuss_frontend_t *fe, int delta)
 int wuss_frontend_get_zoom(const wuss_frontend_t *fe)
 {
   return fe->scale;
+}
+
+void wuss_frontend_set_fullscreen(wuss_frontend_t *fe, bool on)
+{
+  /* the ENTER/LEAVE_FULLSCREEN events do the rest */
+  SDL_SetWindowFullscreen(fe->window, on);
 }
 
 bool wuss_frontend_set_crt(wuss_frontend_t *fe, bool on)

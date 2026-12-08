@@ -651,6 +651,12 @@ int wuss_frontend_get_zoom(const wuss_frontend_t *fe)
   return 1;
 }
 
+void wuss_frontend_set_fullscreen(wuss_frontend_t *fe, bool on)
+{
+  NOT_USED(fe);
+  NOT_USED(on);
+}
+
 bool wuss_frontend_set_crt(wuss_frontend_t *fe, bool on)
 {
   NOT_USED(fe);

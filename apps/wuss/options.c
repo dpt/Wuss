@@ -46,6 +46,19 @@ static bool parse_res(const char *s, int *w, int *h)
   return true;
 }
 
+bool options_scripted(int argc, char *argv[])
+{
+  int i;
+
+  for (i = 1; i < argc; i++)
+    if (strcmp(argv[i], "--script") == 0 ||
+        strncmp(argv[i], "--script=", 9) == 0 ||
+        strcmp(argv[i], "-script") == 0)
+      return true;
+
+  return false;
+}
+
 #ifndef __riscos
 
 /* --res, --crt, --pointer, --fullscreen etc. have no short form, so they

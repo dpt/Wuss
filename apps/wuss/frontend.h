@@ -136,6 +136,10 @@ void wuss_frontend_zoom(wuss_frontend_t *frontend, int delta);
  * without a resizable window. */
 int wuss_frontend_get_zoom(const wuss_frontend_t *frontend);
 
+/* Put the window full screen or back in a window. No-op on a backend without
+ * a resizable window (RISC OS). */
+void wuss_frontend_set_fullscreen(wuss_frontend_t *frontend, bool on);
+
 /* Switch the CRT post-effect on or off (Debug > CRT). Returns whether it is
  * now on: false on a backend or platform without it (RISC OS, non-Metal
  * SDL), leaving the plain surface in place. */

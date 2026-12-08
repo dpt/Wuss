@@ -22,6 +22,7 @@
 
 #include "palette.h"
 #include "../tasks.h"
+#include "../../choices.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
@@ -743,6 +744,14 @@ static result_t palette_menu_select(palette_task_t     *pc,
     }
 
   wuss_set_palette(pc->base.wuss, loaded, PALETTE_NCOLOURS);
+
+  /* the pick persists; Invert and Greyscale do not */
+  if (event->data.menu_select.menu == &pc->load_menu)
+  {
+    snprintf(g_choices.palette, sizeof(g_choices.palette), "%s",
+             pc->names[pc->selected]);
+    return choices_save();
+  }
 
   return result_OK;
 }

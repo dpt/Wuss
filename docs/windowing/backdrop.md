@@ -260,10 +260,12 @@ through messages.
 
 Only note files persist. A note's text survives once the user pins the note,
 because pinning writes it to the permanent notes directory. Pinned icons and
-their positions, unpinned note text, note window positions and a changed
-backdrop all last only for the session. To keep those needs a pin file and a
-choices system. That is out of scope here. The user can pin a note file from
-an earlier session again from the Filing task.
+their positions, unpinned note text and note window positions last only for
+the session. To keep those needs a pin file. That is out of scope here. The
+user can pin a note file from an earlier session again from the Filing task.
+
+A backdrop pattern set from Configuring persists in the choices file. See
+[choices.md](choices.md).
 
 ## Open questions
 
