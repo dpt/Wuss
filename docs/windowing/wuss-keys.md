@@ -203,8 +203,9 @@ Direct keys:
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
 | painting                            | Tab                 | Hide all toolbars, or restore those it last hid         |
 | saturn                              | Left / Right        | Previous / next seed                                    |
-| sofa                                | Left / Right        | Previous / next model                                   |
-| sofa                                | Up / Down           | Step rotation (paused only)                             |
+| sofa                                | Left / Right        | Step rotation (paused only)                             |
+| sofa                                | S                   | Solid on / off                                          |
+| sofa                                | Up / Down           | Previous / next model                                   |
 | sudoku                              | Arrows              | Move cursor                                             |
 | sudoku                              | 1-9                 | Enter digit                                             |
 | sudoku                              | 0 Space Backspace Delete | Clear cell                                         |
