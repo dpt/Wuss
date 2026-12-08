@@ -117,7 +117,7 @@ static result_t painting_nozzle_changed(wuss_stringset_t *stringset,
 /* the symmetry setting's buttons' images, by PAINTING_SYM_* */
 static const char *const painting_sym_names[PAINTING_SYM_TILED] =
 {
-  "mirror-h", "mirror-v"
+  "mirror-h", "mirror-v", "mirror-d", "mirror-a"
 };
 
 /* whether the setting is a slider, rather than a string set, buttons or

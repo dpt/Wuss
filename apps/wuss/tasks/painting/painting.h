@@ -73,10 +73,10 @@ painting_setting_t;
 /* the pot gauge's levels, empty to full: one image each */
 #define PAINTING_POT_LEVELS 11
 
-/* the most icons the size bar holds: a label, slider and readout each, and
- * the pot gauge's images */
+/* the most icons the size bar holds: a label, slider and readout each, the
+ * mirror buttons and the pot gauge's images */
 #define PAINTING_SIZEBAR_ICONS (3 * painting_SETTING__COUNT + \
-                                PAINTING_POT_LEVELS)
+                                PAINTING_SYM_TILED + PAINTING_POT_LEVELS)
 
 /* the most icons the layers bar holds: show, edit and name per layer, the
  * opacity label and slider and the four buttons */
@@ -155,6 +155,10 @@ enum
 {
   PAINTING_SYM_HORIZONTAL, /* mirror left and right */
   PAINTING_SYM_VERTICAL,   /* mirror top and bottom */
+  PAINTING_SYM_DIAGONAL,   /* mirror across the top left to bottom right
+                            * diagonal */
+  PAINTING_SYM_ANTIDIAGONAL, /* mirror across the bottom left to top right
+                              * diagonal */
   PAINTING_SYM_TILED,      /* show the canvas tiled and paint across its
                             * edges onto the far side */
   PAINTING_SYM__COUNT
@@ -163,8 +167,8 @@ enum
 /* the Grid submenu's rows: off, then grids of this many canvas pixels */
 #define PAINTING_GRID__COUNT 4
 
-/* the copies an op paints: four mirrorings by nine tilings */
-#define PAINTING_COPIES (4 * 9)
+/* the copies an op paints: eight mirrorings by nine tilings */
+#define PAINTING_COPIES (8 * 9)
 
 /* the Transform submenu's rows: one per orient_t, then these */
 enum
