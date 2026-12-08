@@ -109,6 +109,7 @@ enum
   LT_FACE_ADD_ROW,
   LT_FACE_CELL,
   LT_FACE_TRIM,
+  LT_FACE_COMPACT,
   LT_FACE_RAISE,
   LT_FACE_LOWER,
   LT_FACE__COUNT
@@ -817,6 +818,20 @@ static void lettering_redo(lettering_t *lt)
 
   lettering_apply_step(lt, &lt->steps[lt->pos++], 1);
   lettering_refresh(lt);
+}
+
+/* drop the undo history, after an edit that it cannot undo: one that moves
+ * glyphs or changes the cell size */
+static void lettering_forget(lettering_t *lt)
+{
+  int i;
+
+  for (i = 0; i < lt->nsteps; i++)
+    lettering_step_free(&lt->steps[i]);
+  lt->pos       = 0;
+  lt->nsteps    = 0;
+  lt->saved_pos = -1;
+  lt->untracked = 1;
 }
 
 /* ----- operations ----- */
@@ -2334,6 +2349,168 @@ static int lettering_trim_edges(lettering_t *lt, int edges[4])
   return edges[0] || edges[1] || edges[2] || edges[3];
 }
 
+/* ----- compact ----- */
+
+#define LT_SPACES_MAX 8 /* codepoints of a glyph checked for a space */
+
+/* whether a codepoint is a space character, which needs no ink */
+static int lettering_is_space(unsigned long cp)
+{
+  return cp == 0x20 || cp == 0xA0 || cp == 0x1680 ||
+         (cp >= 0x2000 && cp <= 0x200B) || cp == 0x202F || cp == 0x205F ||
+         cp == 0x3000 || cp == 0xFEFF;
+}
+
+/* whether Compact keeps the glyph: it has ink or maps a space character */
+static int lettering_compact_keeps(const lettering_t *lt, int gid)
+{
+  unsigned long cps[LT_SPACES_MAX];
+  int           n;
+  int           i;
+
+  if (lettering_inked(lt, gid))
+    return 1;
+
+  /* ponytail: only the first few codepoints are checked; a blank glyph
+   * with many codepoints and a space past them is discarded */
+  n = MIN(bmfont_get_codepoints(lt->font, gid, cps, LT_SPACES_MAX),
+          LT_SPACES_MAX);
+  for (i = 0; i < n; i++)
+    if (lettering_is_space(cps[i]))
+      return 1;
+
+  return 0;
+}
+
+/* where Compact puts each glyph: map[gid] is its new glyph ID, or -1 if it
+ * is discarded. map may be NULL. Return non-zero if Compact would change the
+ * face: a glyph moves, a discarded glyph has codepoints, or a row empties */
+static int lettering_compacts(const lettering_t *lt, int *map)
+{
+  int changes;
+  int n;
+  int gid;
+  int to;
+
+  changes = 0;
+  n       = 0;
+  for (gid = 0; gid < lt->count; gid++)
+  {
+    to = lettering_compact_keeps(lt, gid) ? n++ : -1;
+    if (map != NULL)
+      map[gid] = to;
+    if ((to >= 0 && to != gid) ||
+        (to < 0 && bmfont_get_codepoints(lt->font, gid, NULL, 0) > 0))
+      changes = 1;
+  }
+
+  return changes || lt->count > MAX(1, DIVIDE_ROUNDING_UP(n, 32)) * 32;
+}
+
+/* discard the empty glyphs, move the rest up to fill their cells, then
+ * remove the rows left unused. Empty glyphs have no ink and no space
+ * character. Their codepoints become unmapped. Not undoable */
+static result_t lettering_compact(lettering_t *lt)
+{
+  result_t            rc;
+  int                *map;
+  int                 n;
+  int                 gid;
+  int                 x, y;
+  int                 rows;
+  int                 i;
+  lettering_editor_t *ed;
+
+  lettering_end_stroke(lt);
+
+  map = malloc((size_t) lt->count * sizeof(*map));
+  if (map == NULL)
+    return result_OOM;
+
+  if (!lettering_compacts(lt, map))
+  {
+    free(map);
+    return result_OK;
+  }
+
+  /* make the cmap explicit, so that it stays put as advances change */
+  if (lettering_move_codepoints(lt, 0, 0) != result_OK)
+  {
+    free(map);
+    return result_OOM; /* nothing has moved yet */
+  }
+
+  /* glyphs only move down, into cells already emptied or discarded */
+  n = 0;
+  for (gid = 0; gid < lt->count; gid++)
+  {
+    if (map[gid] < 0)
+      continue;
+
+    n++;
+    if (map[gid] == gid)
+      continue;
+
+    bmfont_set_advance(lt->font, map[gid], bmfont_get_advance(lt->font, gid));
+    for (y = 0; y < lt->h; y++)
+      for (x = 0; x < lt->w; x++)
+        bmfont_set_ink(lt->font, map[gid], x, y,
+                       bmfont_get_ink(lt->font, gid, x, y));
+    if (lettering_move_codepoints(lt, gid, map[gid]) != result_OK)
+      wuss_oom(lt->base.wuss); /* the glyph moved; its codepoints stay */
+  }
+
+  /* the cells after the last glyph are blank, as a new row's are */
+  for (gid = n; gid < lt->count; gid++)
+  {
+    bmfont_set_advance(lt->font, gid, lt->w - 1);
+    for (y = 0; y < lt->h; y++)
+      for (x = 0; x < lt->w; x++)
+        bmfont_set_ink(lt->font, gid, x, y, 0);
+    (void) bmfont_set_codepoints(lt->font, gid, NULL, 0); /* only unmaps */
+  }
+
+  rows = lt->count / 32 - MAX(1, DIVIDE_ROUNDING_UP(n, 32));
+  if (rows > 0)
+    (void) bmfont_remove_rows(lt->font, rows); /* in range, so cannot fail */
+  lt->count     = bmfont_get_count(lt->font);
+  lt->map_dirty = 1;
+  lettering_forget(lt);
+
+  /* editors follow their glyphs, or close with them */
+  for (i = 0; i < LT_EDITORS; i++)
+  {
+    ed = &lt->editors[i];
+    if (ed->window == NULL)
+      continue;
+    if (map[ed->gid] >= 0)
+    {
+      ed->gid = map[ed->gid];
+      continue;
+    }
+    wuss_window_destroy(ed->window);
+    ed->window = NULL;
+    if (lt->target == i)
+      lt->target = -1;
+  }
+  lt->chars_gid = (lt->chars_gid >= 0) ? map[lt->chars_gid] : -1;
+  lt->drag_gid  = -1;
+  free(map);
+
+  rc = lettering_alloc_pending(lt);
+  if (rc != result_OK)
+    return rc;
+
+  wuss_gridview_clear_selection(lt->gv);
+  rc = wuss_gridview_set_count(lt->gv, lt->count);
+  if (rc != result_OK)
+    return rc;
+
+  lettering_refresh(lt);
+
+  return result_OK;
+}
+
 /* ----- menus ----- */
 
 /* the cell bottom, as bmfont keeps it: the last row when the baseline is
@@ -2457,6 +2634,8 @@ static void lettering_menu_update(lettering_t *lt)
                    ascent + 1 < lettering_cell_bottom(lt));
   lettering_enable(lt, &lt->face_menu, LT_FACE_TRIM,
                    lettering_trim_edges(lt, edges));
+  lettering_enable(lt, &lt->face_menu, LT_FACE_COMPACT,
+                   lettering_compacts(lt, NULL));
   for (i = 0; i < LT_CELL_EDITS; i++)
     lettering_enable(lt, &lt->cell_menu, i, lettering_cell_edit_fits(lt, i));
 }
@@ -2524,6 +2703,7 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_ITEM_MENU(items, LT_FACE_CELL, "Cell", wuss_MENU_ITEM_NONE,
                       &lt->cell_menu);
   WUSS_MENU_ITEM(items, LT_FACE_TRIM, "Trim", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(items, LT_FACE_COMPACT, "Compact", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(items, LT_FACE_RAISE, "Raise baseline",
                  wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM(items, LT_FACE_LOWER, "Lower baseline", wuss_MENU_ITEM_NONE);
@@ -2660,12 +2840,7 @@ static result_t lettering_resize(lettering_t *lt,
     return rc;
 
   bmfont_get_info(lt->font, &lt->w, &lt->h, NULL, NULL);
-  for (i = 0; i < lt->nsteps; i++)
-    lettering_step_free(&lt->steps[i]);
-  lt->pos       = 0;
-  lt->nsteps    = 0;
-  lt->saved_pos = -1;
-  lt->untracked = 1;
+  lettering_forget(lt);
 
   rc = lettering_alloc_pending(lt);
   if (rc != result_OK)
@@ -2699,6 +2874,8 @@ static result_t lettering_face_select(lettering_t *lt, int index)
     if (!lettering_trim_edges(lt, edges))
       break;
     return lettering_resize(lt, -edges[0], -edges[1], -edges[2], -edges[3]);
+  case LT_FACE_COMPACT:
+    return lettering_compact(lt);
   case LT_FACE_RAISE:
     lettering_move_baseline(lt, -1);
     break;

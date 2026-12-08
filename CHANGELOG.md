@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   overrides the file and is never written back. `--script` runs neither
   read nor write it. Configuring gains a Defaults item that deletes the
   file and applies every default.
+- Lettering: Face > Compact discards the empty glyphs, moves the rest up to
+  fill their cells and removes the rows left unused. A glyph is empty if it
+  has no ink and maps no space character. Its codepoints become unmapped.
+  This needs DPTLib's `bmfont_remove_rows`.
 - `wuss_frontend_get_crt_params` and `wuss_frontend_set_crt_params`.
   Display's Settings... button opens a CRT effect dialogue with a slider
   for each shader knob.
