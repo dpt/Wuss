@@ -360,6 +360,9 @@ int wuss_gridview_selected_count(const wuss_gridview_t *gridview);
 /**
  * Find the item under a point.
  *
+ * The whole cell counts, padding included, as suits a drop target. The
+ * gadget's own presses and bands count only an item's glyph and label.
+ *
  * \param[in] gridview Handle.
  * \param[in] point    Point in document coordinates.
  * \return Item index, or -1 over a gap, the inset or past the last item.

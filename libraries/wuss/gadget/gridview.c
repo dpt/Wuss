@@ -35,6 +35,12 @@
 
 #define GRIDVIEW_ELLIPSIS "..."
 
+/* longest label drawn, in bytes, ellipsis included */
+#define GRIDVIEW_LABEL_BUF 64
+
+/* a selected label's capsule is drawn this far outside its text's capsule */
+#define GRIDVIEW_CAPSULE_OUTSET 2
+
 /* the window never shrinks narrower than a cell with a label this long */
 #define GRIDVIEW_MIN_LABEL_CHARS 10
 
@@ -548,6 +554,121 @@ static int gridview_hit_test(const wuss_gridview_t *gv, point_t p)
   return (index >= 0 && index < gv->count) ? index : -1;
 }
 
+/* Fit "label" to a cell's room for it, eliding it if too long, into "buf"
+ * ("len" bytes), and place it in the cell whose top-left is "cell": "capsule"
+ * is the box its capsule fills, without a selected capsule's outset. */
+static void gridview_label_layout(const wuss_gridview_t *gv,
+                                  bmfont_t              *font,
+                                  const char            *label,
+                                  point_t                cell,
+                                  char                  *buf,
+                                  int                   *len,
+                                  box_t                 *capsule)
+{
+  int            height, end_w, avail, split, capsule_w;
+  bmfont_width_t w, ellipsis_w, target;
+  point_t        at;
+
+  bmfont_get_info(font, NULL, &height, NULL, NULL);
+
+  /* the capsule's round ends are each half the font height wide */
+  end_w = height / 2;
+  if (gv->mode == wuss_GRIDVIEW_LARGE)
+    avail = gv->cell.w - 2 * gv->pad_x - 2 * end_w;
+  else
+    avail = gv->cell.w - 2 * gv->pad_x - gridview_small_glyph_space(gv) -
+            gridview_info_space(gv) - 2 * end_w;
+
+  *len = (int) strlen(label);
+  if (*len > GRIDVIEW_LABEL_BUF)
+    *len = GRIDVIEW_LABEL_BUF;
+  wuss__text_measure(font, label, *len, INT_MAX, NULL, &w);
+  if ((int) w > avail)
+  {
+    wuss__text_measure(font, GRIDVIEW_ELLIPSIS,
+                      (int) strlen(GRIDVIEW_ELLIPSIS), INT_MAX, NULL,
+                      &ellipsis_w);
+    target = (bmfont_width_t) MAX(avail - (int) ellipsis_w, 0);
+    wuss__text_measure(font, label, *len, target, &split, &w);
+    if (split > GRIDVIEW_LABEL_BUF + 1 - (int) sizeof(GRIDVIEW_ELLIPSIS))
+      split = GRIDVIEW_LABEL_BUF + 1 - (int) sizeof(GRIDVIEW_ELLIPSIS);
+    memcpy(buf, label, (size_t) split);
+    memcpy(buf + split, GRIDVIEW_ELLIPSIS, sizeof(GRIDVIEW_ELLIPSIS) - 1);
+    *len = split + (int) sizeof(GRIDVIEW_ELLIPSIS) - 1;
+    wuss__text_measure(font, buf, *len, INT_MAX, NULL, &w);
+  }
+  else
+  {
+    memcpy(buf, label, (size_t) *len);
+  }
+
+  capsule_w = (int) w + 2 * end_w;
+  if (gv->mode == wuss_GRIDVIEW_LARGE)
+    at = POINT(cell.x + (gv->cell.w - capsule_w) / 2,
+               cell.y + gv->cell.h - gv->pad_y - height);
+  else
+    at = POINT(cell.x + gv->pad_x + gridview_small_glyph_space(gv),
+               cell.y + (gv->cell.h - height) / 2);
+  *capsule = (box_t) BOX_POS_SIZE(at.x, at.y, capsule_w, height);
+}
+
+/* Non-zero if document box "box" meets item "index"'s hit area: its glyph
+ * and label as drawn, the label reaching the cell's right in
+ * wuss_GRIDVIEW_FULL to take in the info columns. A custom draw callback's
+ * cell is all hit area, as the gadget cannot see what it draws. Presses and
+ * bands elsewhere in a cell fall through to the background. */
+static int gridview_item_touches(wuss_gridview_t *gv,
+                                 int              index,
+                                 const box_t     *box)
+{
+  box_t                cell, part;
+  wuss_gridview_item_t item;
+  point_t              at;
+  size2d_t             drawn;
+  bmfont_t            *font;
+  char                 buf[GRIDVIEW_LABEL_BUF];
+  int                  len;
+
+  cell = gridview_cell_box(gv, index);
+  if (!box_intersects(box, &cell))
+    return 0;
+  if (gv->draw != NULL)
+    return 1;
+
+  gridview_get_item(gv, index, &item);
+  if (item.glyph != NULL)
+  {
+    at   = gridview_glyph_at(gv, item.glyph, POINT(cell.x0, cell.y0), &drawn);
+    part = (box_t) BOX_POS_SIZE(at.x, at.y, drawn.w, drawn.h);
+    if (box_intersects(box, &part))
+      return 1;
+  }
+
+  font = gv->window->task->wuss->fonts.fonts[0];
+  if (item.label == NULL || font == NULL)
+    return 0;
+
+  gridview_label_layout(gv, font, item.label, POINT(cell.x0, cell.y0), buf,
+                        &len, &part);
+  if (gv->mode == wuss_GRIDVIEW_FULL)
+    part.x1 = cell.x1 - gv->pad_x;
+  box_grow(&part, GRIDVIEW_CAPSULE_OUTSET);
+  return box_intersects(box, &part);
+}
+
+/* Item whose hit area is under document point "p", or -1 if none. */
+static int gridview_hit_item(wuss_gridview_t *gv, point_t p)
+{
+  box_t at;
+  int   index;
+
+  index = gridview_hit_test(gv, p);
+  at    = (box_t) BOX_POS_SIZE(p.x, p.y, 1, 1);
+  if (index >= 0 && !gridview_item_touches(gv, index, &at))
+    return -1;
+  return index;
+}
+
 /* Mark one cell dirty, leaving the rest of the window alone. */
 static void gridview_invalidate_cell(wuss_gridview_t *gv, int index)
 {
@@ -623,19 +744,17 @@ static void gridview_clear_selected(wuss_gridview_t *gv)
 /* No pause zones: the band scrolls the grid only once past its edges. */
 static const inset_t gridview_band_zones = INSET(0, 0, 0, 0);
 
-/* The band is released: select every cell it touches. */
+/* The band is released: select every item whose hit area it touches. */
 static void gridview_band_end(wuss_gridview_t *gv)
 {
-  int   i;
-  box_t cell, clipped;
+  int i;
 
   wuss_rubberband_end(&gv->band, gv->window);
 
   for (i = 0; i < gv->count; i++)
   {
-    cell = gridview_cell_box(gv, i);
-    if (!box_intersection(&gv->band.box, &cell, &clipped) &&
-        !bitvec_get(gv->selected, (bitvec_index_t) i))
+    if (!bitvec_get(gv->selected, (bitvec_index_t) i) &&
+        gridview_item_touches(gv, i, &gv->band.box))
     {
       (void) bitvec_set(gv->selected, (bitvec_index_t) i);
       gridview_invalidate_cell(gv, i);
@@ -758,10 +877,9 @@ static result_t gridview_draw_cell(wuss_gridview_t    *gv,
   colour_t             fg, bg, cell_fg, cell_bg;
   point_t              at, pos;
   size2d_t             drawn;
-  bmfont_width_t       w;
-  int                  len, split, ascent, height, end_w, avail, info_x, j;
-  int                  capsule_w, label_x, label_y;
-  char                 buf[64];
+  int                  ascent, height, end_w, info_x, j, len;
+  char                 buf[GRIDVIEW_LABEL_BUF];
+  box_t                capsule;
 
   wuss = gv->window->task->wuss;
   scr  = event->data.redraw.scr;
@@ -870,55 +988,20 @@ static result_t gridview_draw_cell(wuss_gridview_t    *gv,
 
   if (item.label != NULL)
   {
-    if (gv->mode == wuss_GRIDVIEW_LARGE)
-      avail = gv->cell.w - 2 * gv->pad_x - 2 * end_w;
-    else
-      avail = gv->cell.w - 2 * gv->pad_x - gridview_small_glyph_space(gv) -
-              gridview_info_space(gv) - 2 * end_w;
-
-    len = (int) strlen(item.label);
-    if (len > (int) sizeof(buf))
-      len = (int) sizeof(buf);
-    wuss__text_measure(font, item.label, len, INT_MAX, NULL, &w);
-    if ((int) w > avail)
-    {
-      bmfont_width_t ellipsis_w, target;
-
-      wuss__text_measure(font, GRIDVIEW_ELLIPSIS,
-                        (int) strlen(GRIDVIEW_ELLIPSIS), INT_MAX, NULL,
-                        &ellipsis_w);
-      target = (bmfont_width_t) MAX(avail - (int) ellipsis_w, 0);
-      wuss__text_measure(font, item.label, len, target, &split, &w);
-      if (split > (int) sizeof(buf) + 1 - (int) sizeof(GRIDVIEW_ELLIPSIS))
-        split = (int) sizeof(buf) + 1 - (int) sizeof(GRIDVIEW_ELLIPSIS);
-      memcpy(buf, item.label, (size_t) split);
-      memcpy(buf + split, GRIDVIEW_ELLIPSIS, sizeof(GRIDVIEW_ELLIPSIS) - 1);
-      len = split + (int) sizeof(GRIDVIEW_ELLIPSIS) - 1;
-      wuss__text_measure(font, buf, len, INT_MAX, NULL, &w);
-    }
-    else
-    {
-      memcpy(buf, item.label, (size_t) len);
-    }
-
-    capsule_w = (int) w + 2 * end_w;
-    if (gv->mode == wuss_GRIDVIEW_LARGE)
-    {
-      label_x = screen_box.x0 + (gv->cell.w - capsule_w) / 2;
-      label_y = screen_box.y1 - gv->pad_y - height;
-    }
-    else
-    {
-      label_x = screen_box.x0 + gv->pad_x + gridview_small_glyph_space(gv);
-      label_y = screen_box.y0 + (gv->cell.h - height) / 2;
-    }
+    gridview_label_layout(gv, font, item.label,
+                          POINT(screen_box.x0, screen_box.y0), buf, &len,
+                          &capsule);
     if (wuss_gridview_is_selected(gv, index))
-      screen_fill_rounded_rect(&clipped, label_x - 2, label_y - 2,
-                               SIZE2D(capsule_w + 4, height + 4), end_w -1,
-                               bg);
+      screen_fill_rounded_rect(&clipped,
+                               capsule.x0 - GRIDVIEW_CAPSULE_OUTSET,
+                               capsule.y0 - GRIDVIEW_CAPSULE_OUTSET,
+                               SIZE2D(capsule.x1 - capsule.x0 +
+                                      2 * GRIDVIEW_CAPSULE_OUTSET,
+                                      height + 2 * GRIDVIEW_CAPSULE_OUTSET),
+                               end_w -1, bg);
 
-    pos.x = label_x + end_w;
-    pos.y = label_y + ascent;
+    pos.x = capsule.x0 + end_w;
+    pos.y = capsule.y0 + ascent;
     wuss__text_draw(wuss, font, &clipped, buf, len, fg, bg, &pos, NULL);
   }
 
@@ -1031,7 +1114,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
     {
       /* a MENU click over an unselected item, with nothing selected, selects
        * it until the menu closes; otherwise it leaves the selection alone */
-      index = gridview_hit_test(gv, event->data.mouse.point);
+      index = gridview_hit_item(gv, event->data.mouse.point);
       if (gv->selectable && index >= 0 && bitvec_count(gv->selected) == 0)
       {
         (void) bitvec_set(gv->selected, (bitvec_index_t) index);
@@ -1044,12 +1127,12 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
     if (!(event->data.mouse.button & WUSS_BUTTON_CLICK))
       return 0;
 
-    index = gridview_hit_test(gv, event->data.mouse.point);
+    index = gridview_hit_item(gv, event->data.mouse.point);
 
     if (index < 0)
     {
-      /* a press on the background starts a rubber band; SELECT clears the
-       * selection first, ADJUST adds to it */
+      /* a press on the background, a cell's padding included, starts a
+       * rubber band; SELECT clears the selection first, ADJUST adds to it */
       if (!gv->selectable)
         return 0;
       if (event->data.mouse.button & wuss_BUTTON_SELECT)
