@@ -995,7 +995,7 @@ box_t paintingdoc_brush(paintingdoc_t       *doc,
 {
   box_t          dirty;
   pixelfmt_any_t pxl;
-  int            r, n;
+  int            r, adx, ady, n, stx, sty, qx, qy, ex, ey;
   uint32_t       per_left;
   int            i;
   uint32_t       cover;
@@ -1003,7 +1003,19 @@ box_t paintingdoc_brush(paintingdoc_t       *doc,
 
   pxl = screen_colour_to_pixel(&doc->scr, colour);
   r   = MAX(size, 1) / 2;
-  n   = MAX(abs(b.x - a.x), abs(b.y - a.y));
+  adx = abs(b.x - a.x);
+  ady = abs(b.y - a.y);
+  n   = MAX(adx, ady);
+
+  /* stamp i sits at a + (b - a) * i / n, truncated toward zero. step the
+   * quotients (qx, qy) and remainders (ex, ey) of |b - a| * i / n instead of
+   * dividing per stamp: |b - a| <= n, so each step carries at most once */
+  stx = (b.x < a.x) ? -1 : 1;
+  sty = (b.y < a.y) ? -1 : 1;
+  qx  = 0;
+  qy  = 0;
+  ex  = 0;
+  ey  = 0;
 
   /* 2^24 / load, so a stamp's cover, left * 2^17 / load, needs no divide;
    * 0 if the paint never runs out */
@@ -1026,8 +1038,21 @@ box_t paintingdoc_brush(paintingdoc_t       *doc,
         pot->left--;
     }
 
-    cx = n ? a.x + (b.x - a.x) * i / n : a.x;
-    cy = n ? a.y + (b.y - a.y) * i / n : a.y;
+    cx = a.x + stx * qx;
+    cy = a.y + sty * qy;
+
+    ex += adx;
+    if (ex >= n && n > 0)
+    {
+      ex -= n;
+      qx++;
+    }
+    ey += ady;
+    if (ey >= n && n > 0)
+    {
+      ey -= n;
+      qy++;
+    }
 
     for (dy = -r; dy <= r; dy++)
     {
