@@ -39,6 +39,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the glyph menu, and as options in the Transform dialogue, where they
   apply before the thicken or outline. Face > Trim shrinks the cell to fit
   the ink.
+- Lettering: the Preview menu gains Spacing, Alignment and Colours, as in
+  Reading. Colours replaces Invert. Reset restores every preview option.
+  Save (F3) writes the preview to a PNG,
+  wrapped and scaled as shown and as tall as its lines, optionally on a
+  transparent background.
+- `wuss_saveas_set_option` and `wuss_saveas_get_option`: an option button
+  below a Save As dialogue's writable, e.g. "Transparent".
 - Painting: the New dialogue offers a colour depth (2, 4, 16, 256 or
   millions of colours). A limited canvas snaps every edit to that palette,
   and the palette bar lists it.

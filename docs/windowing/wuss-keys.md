@@ -182,6 +182,7 @@ Direct keys:
 | lettering                           | Arrows              | Nudge glyph (editor), move cursor (grid)                |
 | lettering                           | `+` `=` / `-`       | Zoom in / out (editor)                                  |
 | lettering                           | `1`                 | Actual size (editor)                                    |
+| lettering                           | F3                  | Save the preview as a PNG (preview)                     |
 | minesweeping                        | Arrows              | Move cursor                                             |
 | minesweeping                        | Return              | Uncover (SELECT)                                        |
 | minesweeping                        | Space               | Flag (ADJUST)                                           |

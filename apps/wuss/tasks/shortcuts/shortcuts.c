@@ -242,7 +242,7 @@ shortcuts[] =
   { "Keys",           NULL                  },
   { "Any but F keys", "Add to history"      },
   { "Lettering",      NULL                  },
-  { "F3",             "Save"                },
+  { "F3",             "Save face, preview"  },
   { "F8",             "Undo"                },
   { "F9",             "Redo"                },
   { "Ctrl-C",         "Copy glyph"          },
