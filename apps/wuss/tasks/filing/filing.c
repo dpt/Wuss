@@ -493,9 +493,8 @@ static result_t filing_activate(wuss_gridview_t *gridview,
 
 /* ----------------------------------------------------------------------- */
 
-/* wuss_gridview_drag_fn_t: a file pressed and moved past the drag threshold
- * starts a core drag, and its path is remembered for filing_drop. Directories
- * are not draggable. */
+/* wuss_gridview_drag_fn_t: an item pressed and moved past the drag threshold
+ * starts a core drag, and its path is remembered for filing_drop. */
 static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
 {
   filing_window_t       *fw;
@@ -505,7 +504,7 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
 
   fw    = opaque;
   entry = dirlist_get(fw->listing, index);
-  if (entry == NULL || entry->is_dir)
+  if (entry == NULL)
     return 0;
 
   if (filing_join(fw->owner->drag_path, sizeof(fw->owner->drag_path),
@@ -518,15 +517,144 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
   return 1;
 }
 
-/* The drag from window ended: offer the file to the window or icon bar icon
- * it was dropped on. Drops on nothing, on a Filer window or after Escape do
- * nothing. As RISC OS, an ADJUST drag closes window once the transfer
- * completes. */
+static void filing_close_under(filing_task_t *task, const char *path);
+static void filing_rescan_parent(filing_task_t *task, const char *path);
+
+/* the fileops_copy flags the Force and Newer options give */
+static unsigned int filing_copy_flags(const filing_task_t *task)
+{
+  unsigned int flags;
+
+  flags = 0;
+  if (task->options & (1u << FILING_OPTIONS_FORCE))
+    flags |= fileops_FORCE;
+  if (task->options & (1u << FILING_OPTIONS_NEWER))
+    flags |= fileops_NEWER;
+
+  return flags;
+}
+
+/* Copy src into the directory to->path, or with move set move it there. A
+ * move renames, or where that fails (as across devices) copies then deletes
+ * the original. */
+static result_t filing_transfer_one(filing_task_t   *task,
+                                    const char      *src,
+                                    filing_window_t *to,
+                                    int              move)
+{
+  result_t rc;
+  char     dst[DPTLIB_MAXPATH];
+
+  if (filing_join(dst, sizeof(dst), to->path, path_leaf(src)) >=
+      (int) sizeof(dst))
+    return result_BAD_ARG;
+
+  if (strcmp(src, dst) == 0) /* dropped back into its own directory */
+    return result_OK;
+
+  errno = 0;
+  if (move && !path_exists(dst) && rename(src, dst) == 0)
+  {
+    rc = result_OK;
+  }
+  else
+  {
+    rc = fileops_copy(src, dst, filing_copy_flags(task));
+    if (rc == result_OK && move)
+      rc = fileops_delete(src);
+  }
+
+  if (move && rc == result_OK)
+    filing_close_under(task, src);
+
+  return rc;
+}
+
+/* As RISC OS, an item dragged from one directory display to another is
+ * copied there, or with Shift held moved. A dragged item that is selected
+ * in from takes the rest of from's selection with it. path is the dragged
+ * item; from is the window it came from, or NULL. Reports the first
+ * failure, and returns the number of items that failed. */
+static int filing_transfer(filing_task_t   *task,
+                           const char      *path,
+                           filing_window_t *from,
+                           filing_window_t *to)
+{
+  result_t               rc;
+  int                    move;
+  const dirlist_entry_t *entry;
+  int                    all;
+  int                    i;
+  char                   src[DPTLIB_MAXPATH];
+  int                    failed;
+  char                   message[256];
+
+  move = (wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) != 0;
+
+  /* whether the dragged item is selected */
+  all = 0;
+  for (i = 0; from != NULL && i < dirlist_count(from->listing); i++)
+  {
+    entry = dirlist_get(from->listing, i);
+    if (entry != NULL && strcmp(entry->leaf, path_leaf(path)) == 0)
+    {
+      all = wuss_gridview_is_selected(from->gridview, i);
+      break;
+    }
+  }
+
+  failed = 0;
+  if (!all)
+  {
+    rc     = filing_transfer_one(task, path, to, move);
+    failed = rc != result_OK;
+    if (failed)
+      snprintf(message, sizeof(message), "Cannot %s '%s': %s",
+               move ? "move" : "copy", path_leaf(path), filing_why(rc));
+  }
+  else
+  {
+    /* from's listing stays as it was until the rescan below */
+    for (i = 0; i < dirlist_count(from->listing); i++)
+    {
+      entry = dirlist_get(from->listing, i);
+      if (entry == NULL || !wuss_gridview_is_selected(from->gridview, i) ||
+          filing_join(src, sizeof(src), from->path, entry->leaf) >=
+          (int) sizeof(src))
+        continue;
+
+      rc = filing_transfer_one(task, src, to, move);
+      if (rc != result_OK && failed++ == 0)
+        snprintf(message, sizeof(message), "Cannot %s '%s': %s",
+                 move ? "move" : "copy", entry->leaf, filing_why(rc));
+    }
+  }
+
+  if (move)
+    filing_rescan_parent(task, path);
+
+  wuss_gridview_clear_selection(to->gridview);
+  filing_rescan(to);
+
+  if (failed)
+    filing_report(task, NULL, "%s", message);
+
+  return failed;
+}
+
+/* The drag from window ended. On another Filer window, copy or move the
+ * item there (see filing_transfer). Else offer a file to the window or icon
+ * bar icon it was dropped on: a directory is not offered. Drops on nothing,
+ * on window itself or after Escape do nothing. As RISC OS, an ADJUST drag
+ * closes window once the transfer completes; window stays open if any item
+ * fails. */
 static void filing_drop(filing_task_t      *task,
                         wuss_window_t      *window,
                         const wuss_event_t *event)
 {
   char              path[DPTLIB_MAXPATH];
+  filing_window_t  *to;
+  filing_window_t  *from;
   wuss_msg_target_t target = { NULL, NULL };
   unsigned int      ref;
 
@@ -536,8 +664,23 @@ static void filing_drop(filing_task_t      *task,
   memcpy(path, task->drag_path, sizeof(path));
   task->drag_path[0] = '\0';
 
-  if (event->data.drag_end.cancelled || event->data.drag_end.drop == NULL ||
-      filing_find_by_window(task, event->data.drag_end.drop) != NULL)
+  if (event->data.drag_end.cancelled || event->data.drag_end.drop == NULL)
+    return;
+
+  to = filing_find_by_window(task, event->data.drag_end.drop);
+  if (to != NULL)
+  {
+    from = filing_find_by_window(task, window);
+    if (from == to)
+      return;
+
+    if (filing_transfer(task, path, from, to) == 0 &&
+        (event->data.drag_end.button & wuss_BUTTON_ADJUST))
+      (void) wuss_window_try_close(window);
+    return;
+  }
+
+  if (path_is_dir(path))
     return;
 
   target.window = event->data.drag_end.drop;
@@ -1690,17 +1833,10 @@ static result_t filing_copy_save(const char *path, void *opaque)
 {
   result_t       rc;
   filing_task_t *task;
-  unsigned int   flags;
 
   task = opaque;
 
-  flags = 0;
-  if (task->options & (1u << FILING_OPTIONS_FORCE))
-    flags |= fileops_FORCE;
-  if (task->options & (1u << FILING_OPTIONS_NEWER))
-    flags |= fileops_NEWER;
-
-  rc = fileops_copy(task->copy_src, path, flags);
+  rc = fileops_copy(task->copy_src, path, filing_copy_flags(task));
   if (rc == result_OK)
     filing_rescan_parent(task, path);
 

@@ -148,10 +148,14 @@ void filing_set_run_fn(filing_run_fn_t fn);
  * if it bounces, the Filer starts the app for the file's type through the
  * run function (see filing_set_run_fn) and broadcasts it once more, then
  * reports an error if that bounces too. A double ADJUST click on a file also
- * closes its window, as for a directory. Dragging a
- * file out of a window starts a core drag; when it ends over a window of
- * another task, the Filer sends that window a wuss_MESSAGE_DATA_LOAD whose
- * payload is the file's full path as a NUL-terminated string.
+ * closes its window, as for a directory. Dragging an
+ * item out of a window starts a core drag. When it ends over another Filer
+ * window the item is copied into that directory, or with Shift held moved;
+ * a selected item takes the rest of the selection with it, and an ADJUST
+ * drag closes the window it came from.
+ * When a file's drag ends over a window of another task, the Filer sends
+ * that window a wuss_MESSAGE_DATA_LOAD whose payload is the file's full path
+ * as a NUL-terminated string.
  *
  * Every window is a wuss_gridview_t over an io/dirlist listing of its
  * directory, titled with the directory's full path. As a DataSave drop
