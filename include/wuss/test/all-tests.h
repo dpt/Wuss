@@ -7,7 +7,8 @@
 
 typedef result_t (testfn_t)(const char *resources);
 
-extern testfn_t filing_test,
+extern testfn_t choices_test,
+                filing_test,
                 gridview_bench_test,
                 hexingdoc_test,
                 paintingdoc_test,

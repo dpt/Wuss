@@ -479,7 +479,15 @@ if(BUILD_TESTS)
         apps/wuss/tasks/texturing/texturing-gen.c
         apps/wuss/tasks/texturing/texturing-gen.h
         apps/wuss/tasks/filing/filing-test.c
+        apps/wuss/choices-test.c
         libraries/wuss/test/wuss-test.c)
+
+    # choices-test.c includes choices.c, to test its static parser
+    if(WUSS_COMPONENTS)
+        set_source_files_properties(apps/wuss/choices-test.c PROPERTIES
+            COMPILE_DEFINITIONS WUSS_APP
+            INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/apps/wuss")
+    endif()
 
     # the Filing task itself, built as in the app, for its own test
     if(WUSS_FURNITURE AND WUSS_ICONBAR AND WUSS_COMPONENTS)

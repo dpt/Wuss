@@ -31,6 +31,7 @@ test_t;
 
 static const test_t tests[] =
 {
+  { "choices",       choices_test       },
   { "filing",        filing_test        },
   { "gridview-bench", gridview_bench_test },
   { "hexingdoc",     hexingdoc_test     },
