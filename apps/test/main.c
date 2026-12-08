@@ -35,6 +35,7 @@ static const test_t tests[] =
   { "filing",        filing_test        },
   { "gridview-bench", gridview_bench_test },
   { "hexingdoc",     hexingdoc_test     },
+  { "letteringface", letteringface_test },
   { "paintingdoc",   paintingdoc_test   },
   { "texturinggen",  texturinggen_test  },
   { "wuss",       wuss_test       },

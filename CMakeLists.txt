@@ -474,6 +474,9 @@ if(BUILD_TESTS)
         libraries/wuss/furniture/test/toolsprites-test.c
         apps/wuss/tasks/hexing/hexing-doc.c
         apps/wuss/tasks/hexing/hexing-doc.h
+        apps/wuss/tasks/lettering/lettering-face.c
+        apps/wuss/tasks/lettering/lettering-face.h
+        apps/wuss/tasks/lettering/lettering-face-test.c
         apps/wuss/tasks/painting/painting-doc.c
         apps/wuss/tasks/painting/painting-doc.h
         apps/wuss/tasks/texturing/texturing-gen.c
@@ -574,6 +577,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/lettering/lettering-prompt.h
         apps/wuss/tasks/lettering/lettering-transform.c
         apps/wuss/tasks/lettering/lettering-transform.h
+        apps/wuss/tasks/lettering/lettering-face.c
+        apps/wuss/tasks/lettering/lettering-face.h
         apps/wuss/tasks/lettering/lettering.c
         apps/wuss/tasks/lettering/lettering.h
         apps/wuss/tasks/oscillating/oscillating.c
