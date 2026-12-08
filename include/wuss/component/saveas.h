@@ -174,6 +174,26 @@ void wuss_saveas_set_bitmap_fn(wuss_saveas_t           *saveas,
                                wuss_saveas_bitmap_fn_t *bitmap_fn);
 
 /**
+ * Add an option button below the writable, e.g. "Transparent", and refit the
+ * dialogue to hold it. It starts off. Read its state with
+ * wuss_saveas_get_option in \c save_fn. A dialogue has at most one option: a
+ * second call relabels it.
+ *
+ * \param[in] saveas Handle.
+ * \param[in] label  The option's label; copied.
+ * \return \ref result_OK, or an icon or layout code.
+ */
+result_t wuss_saveas_set_option(wuss_saveas_t *saveas, const char *label);
+
+/**
+ * Whether the option button is on.
+ *
+ * \param[in] saveas Handle.
+ * \return Non-zero if on; zero if off or if there is no option.
+ */
+int wuss_saveas_get_option(const wuss_saveas_t *saveas);
+
+/**
  * The writable's current text, for the caller to seed a fresh dialogue or
  * check the last-saved path.
  *

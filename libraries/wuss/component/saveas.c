@@ -27,6 +27,7 @@
 #include "wuss/component/saveas.h"
 
 #include "../core/types.h"
+#include "../font/font.h"
 #include "../icon.h"
 
 /* ----------------------------------------------------------------------- */
@@ -39,13 +40,17 @@
 #define SAVEAS_LEAF_SIZE DPTLIB_MAXPATH
 
 /* stack items for the dialogue: a VBOX of the file icon, centred, above the
- * writable above the row of buttons, Cancel centred against the taller Save.
- * Heights and button widths come from the system font: see saveas_solve. */
+ * writable, above any option, centred, above the row of buttons, Cancel
+ * centred against the taller Save. The writable and option share a VBOX
+ * whose gap is zero without the option, so that it takes no room. Heights
+ * and widths come from the system font: see saveas_solve. */
 enum
 {
   SA_ROOT,
   SA_FILE,
+  SA_FIELDS,
   SA_LEAF,
+  SA_OPTION,
   SA_BUTTONS,
   SA_CANCEL,
   SA_SAVE,
@@ -58,7 +63,9 @@ static const stack_item_t saveas_layout[SA__LIMIT] =
                    .gap = SAVEAS_GAP, .pad = wuss_STD_INSETS },
   [SA_FILE]    = STACK_LEAF(SA_ROOT, SAVEAS_ICON_H, SAVEAS_ICON_W,
                             stack_ALIGN_CENTRE),
-  [SA_LEAF]    = STACK_LEAF(SA_ROOT, 0, 0, stack_ALIGN_FILL),
+  [SA_FIELDS]  = STACK_VBOX(SA_ROOT, STACK_HUG, 0),
+  [SA_LEAF]    = STACK_LEAF(SA_FIELDS, 0, 0, stack_ALIGN_FILL),
+  [SA_OPTION]  = STACK_LEAF(SA_FIELDS, 0, 0, stack_ALIGN_CENTRE),
   [SA_BUTTONS] = STACK_HBOX(SA_ROOT, 0, SAVEAS_GAP, stack_ALIGN_FILL),
   [SA_CANCEL]  = STACK_LEAF(SA_BUTTONS, 0, 0, stack_ALIGN_CENTRE),
   [SA_SAVE]    = STACK_LEAF(SA_BUTTONS, 0, 0, stack_ALIGN_FILL)
@@ -76,6 +83,7 @@ struct wuss_saveas
   wuss_icon_t             *leaf_icon;
   wuss_icon_t             *cancel_icon;
   wuss_icon_t             *save_icon;
+  wuss_icon_t             *option_icon; /* NULL until set_option */
   filetype_t               filetype;
   wuss_saveas_save_fn_t   *save_fn;
   wuss_saveas_bitmap_fn_t *bitmap_fn; /* NULL: files only */
@@ -209,9 +217,10 @@ static int saveas_file_icon(const wuss_t *wuss, filetype_t filetype)
   return idx >= 0 ? wuss_ICONPOOL_SET(idx) : 0;
 }
 
-/* solve the layout for the current system font: the window size and a box
- * for every item */
+/* solve the layout for the current system font, with the option labelled
+ * option, or none for NULL: the window size and a box for every item */
 static result_t saveas_solve(const wuss_t *wuss,
+                             const char   *option,
                              size2d_t     *size,
                              box_t         boxes[SA__LIMIT])
 {
@@ -225,6 +234,14 @@ static result_t saveas_solve(const wuss_t *wuss,
   primary = wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
 
   items[SA_LEAF].axis_size    = wuss_std_height(wuss, wuss_STD_FIELD);
+  if (option != NULL)
+  {
+    items[SA_FIELDS].gap        = SAVEAS_GAP;
+    items[SA_OPTION].axis_size  = wuss_STD_GLYPH_SIZE;
+    items[SA_OPTION].cross_size =
+      wuss_STD_GLYPH_SIZE + wuss_STD_GAP +
+      (int) wuss__text_width(wuss_get_font(wuss), option);
+  }
   items[SA_BUTTONS].axis_size = primary;
   items[SA_CANCEL].axis_size  =
     MAX(SAVEAS_BUTTON_W, wuss__button_width(wuss, "Cancel",
@@ -252,7 +269,10 @@ static result_t saveas_relayout(wuss_saveas_t *sa)
   box_t          boxes[SA__LIMIT];
   wuss_window_t *window;
 
-  rc = saveas_solve(sa->wuss, &size, boxes);
+  rc = saveas_solve(sa->wuss,
+                    sa->option_icon != NULL ?
+                    wuss_icon_get_text(sa->option_icon) : NULL,
+                    &size, boxes);
   if (rc != result_OK)
     return rc;
 
@@ -270,6 +290,8 @@ static result_t saveas_relayout(wuss_saveas_t *sa)
   wuss_icon_set_bbox(window, sa->leaf_icon, &boxes[SA_LEAF]);
   wuss_icon_set_bbox(window, sa->cancel_icon, &boxes[SA_CANCEL]);
   wuss_icon_set_bbox(window, sa->save_icon, &boxes[SA_SAVE]);
+  if (sa->option_icon != NULL)
+    wuss_icon_set_bbox(window, sa->option_icon, &boxes[SA_OPTION]);
 
   return result_OK;
 }
@@ -363,13 +385,14 @@ result_t wuss_saveas_create(wuss_t                *wuss,
   sa->filetype        = filetype != NULL ? *filetype : filetype_DATA;
   sa->save_fn         = save_fn;
   sa->bitmap_fn       = NULL;
+  sa->option_icon     = NULL;
   sa->opaque          = opaque;
   sa->dir[0]          = '\0';
   sa->transfer_active = 0;
   sa->save_target.window = NULL;
   sa->save_target.icon   = NULL;
 
-  rc = saveas_solve(wuss, &size, boxes);
+  rc = saveas_solve(wuss, NULL, &size, boxes);
   if (rc != result_OK)
     goto failure;
 
@@ -458,6 +481,36 @@ void wuss_saveas_set_bitmap_fn(wuss_saveas_t           *saveas,
                                wuss_saveas_bitmap_fn_t *bitmap_fn)
 {
   saveas->bitmap_fn = bitmap_fn;
+}
+
+result_t wuss_saveas_set_option(wuss_saveas_t *saveas, const char *label)
+{
+  result_t         rc;
+  wuss_window_t   *window;
+  wuss_icon_spec_t spec;
+
+  window = wuss_dialogue_window(saveas->dialogue);
+
+  if (saveas->option_icon != NULL)
+  {
+    rc = wuss_icon_set_text(window, saveas->option_icon, label);
+  }
+  else
+  {
+    /* placed by the relayout below */
+    wuss_icon_spec_option(&spec, (box_t) BOX_POS_SIZE(0, 0, 0, 0), label);
+    rc = wuss_icon_create(window, &spec, &saveas->option_icon);
+  }
+  if (rc != result_OK)
+    return rc;
+
+  return saveas_relayout(saveas);
+}
+
+int wuss_saveas_get_option(const wuss_saveas_t *saveas)
+{
+  return saveas->option_icon != NULL &&
+         wuss_icon_get_selected(saveas->option_icon);
 }
 
 const char *wuss_saveas_get_path(const wuss_saveas_t *saveas)

@@ -1174,6 +1174,7 @@ ColourSetOK: ;
     wuss_saveas_t   *sa;
     filetype_t       sa_ft;
     box_t            sarecvbox;
+    box_t            sa_before, sa_after;
     wuss_event_t     ev;
     wuss_icon_t     *sa_leaf, *sa_cancel, *sa_save;
     char             sa_path[DPTLIB_MAXPATH];
@@ -1224,6 +1225,22 @@ ColourSetOK: ;
     sa_leaf   = sawin->icons[1];
     sa_cancel = sawin->icons[2];
     sa_save   = sawin->icons[3];
+
+    /* an option grows the dialogue to fit, between the writable and the
+     * buttons, and starts off */
+    wuss_window_get_content_bounds(sawin, &sa_before);
+    if (wuss_saveas_get_option(sa)) goto SaveAsFail;
+    rc = wuss_saveas_set_option(sa, "Transparent");
+    if (rc != result_OK) goto SaveAsFail;
+    wuss_window_get_content_bounds(sawin, &sa_after);
+    if (sa_after.y1 - sa_after.y0 <= sa_before.y1 - sa_before.y0)
+      goto SaveAsFail;
+    if (sawin->icons[4]->spec.bbox.y0 < sa_leaf->spec.bbox.y1 ||
+        sawin->icons[4]->spec.bbox.y1 > sa_save->spec.bbox.y0)
+      goto SaveAsFail;
+    if (wuss_saveas_get_option(sa)) goto SaveAsFail;
+    wuss_icon_set_selected(sawin, sawin->icons[4], 1);
+    if (!wuss_saveas_get_option(sa)) goto SaveAsFail;
 
     /* Save with no full path yet reports where to drag, does not call
      * save_fn and keeps the dialogue open */
