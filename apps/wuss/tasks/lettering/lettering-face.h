@@ -22,6 +22,11 @@ int letteringface_cell_edit_fits(bmfont_t *font,
                                  int       right,
                                  int       bottom);
 
+/* mirror glyph gid in place. Horizontally it mirrors within its advance
+ * width, or the whole cell if it has none; ink past the advance stays.
+ * Vertically (vertical non-zero) it mirrors the whole cell */
+void letteringface_flip(bmfont_t *font, int gid, int vertical);
+
 /* the columns and rows Trim removes at each edge (left, top, right, bottom):
  * the blank margin outside every glyph's ink and advance width, less what
  * keeps the baseline and cell bottom inside and the cell a size bmfont

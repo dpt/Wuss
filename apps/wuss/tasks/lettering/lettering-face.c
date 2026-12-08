@@ -72,6 +72,48 @@ int letteringface_cell_edit_fits(bmfont_t *font,
   return ascent + top >= 1 && ascent + top < newbottom;
 }
 
+/* ----- flip ----- */
+
+/* swap two ink pixels of a glyph */
+static void letteringface_swap_ink(bmfont_t *font,
+                                   int       gid,
+                                   int       x0,
+                                   int       y0,
+                                   int       x1,
+                                   int       y1)
+{
+  int ink;
+
+  ink = bmfont_get_ink(font, gid, x0, y0);
+  bmfont_set_ink(font, gid, x0, y0, bmfont_get_ink(font, gid, x1, y1));
+  bmfont_set_ink(font, gid, x1, y1, ink);
+}
+
+void letteringface_flip(bmfont_t *font, int gid, int vertical)
+{
+  int w, h;
+  int span;
+  int x, y;
+
+  bmfont_get_info(font, &w, &h, NULL, NULL);
+
+  if (!vertical)
+  {
+    span = MIN((int) bmfont_get_advance(font, gid), w);
+    if (span <= 0)
+      span = w;
+    for (y = 0; y < h; y++)
+      for (x = 0; x < span / 2; x++)
+        letteringface_swap_ink(font, gid, x, y, span - 1 - x, y);
+  }
+  else
+  {
+    for (y = 0; y < h / 2; y++)
+      for (x = 0; x < w; x++)
+        letteringface_swap_ink(font, gid, x, y, x, h - 1 - y);
+  }
+}
+
 /* ----- trim ----- */
 
 int letteringface_trim_edges(bmfont_t *font, int edges[4])

@@ -902,48 +902,8 @@ static int lettering_op_ink(const lettering_t   *lt,
   }
 }
 
-/* swap two ink pixels of a glyph */
-static void lettering_swap_ink(lettering_t *lt,
-                               int          gid,
-                               int          x0,
-                               int          y0,
-                               int          x1,
-                               int          y1)
-{
-  int ink;
-
-  ink = bmfont_get_ink(lt->font, gid, x0, y0);
-  bmfont_set_ink(lt->font, gid, x0, y0, bmfont_get_ink(lt->font, gid, x1, y1));
-  bmfont_set_ink(lt->font, gid, x1, y1, ink);
-}
-
-/* mirror a glyph in place. LT_OP_FLIP_H mirrors it within its advance, or
- * the whole cell if it has none; ink past the advance stays. LT_OP_FLIP_V
- * mirrors the whole cell */
-static void lettering_flip(lettering_t *lt, int gid, int op)
-{
-  int span;
-  int x, y;
-
-  if (op == LT_OP_FLIP_H)
-  {
-    span = MIN(bmfont_get_advance(lt->font, gid), lt->w);
-    if (span <= 0)
-      span = lt->w;
-    for (y = 0; y < lt->h; y++)
-      for (x = 0; x < span / 2; x++)
-        lettering_swap_ink(lt, gid, x, y, span - 1 - x, y);
-  }
-  else
-  {
-    for (y = 0; y < lt->h / 2; y++)
-      for (x = 0; x < lt->w; x++)
-        lettering_swap_ink(lt, gid, x, y, x, lt->h - 1 - y);
-  }
-}
-
 /* op on every target glyph, as one undo step. A nudge moves by (dx, dy). See
- * lettering_flip for the flips */
+ * letteringface_flip for the flips */
 static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 {
   size_t               cell;
@@ -970,7 +930,7 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
       bmfont_set_advance(lt->font, gid, MIN(g.clip.adv, lt->w));
     if (op == LT_OP_FLIP_H || op == LT_OP_FLIP_V)
     {
-      lettering_flip(lt, gid, op);
+      letteringface_flip(lt->font, gid, op == LT_OP_FLIP_V);
       continue;
     }
     for (y = 0; y < lt->h; y++)
@@ -1008,9 +968,9 @@ static void lettering_transform(lettering_t                       *lt,
   {
     (void) lettering_touch(lt, gid); /* keeps the glyph for undo */
     if (params->flip_h)
-      lettering_flip(lt, gid, LT_OP_FLIP_H);
+      letteringface_flip(lt->font, gid, 0);
     if (params->flip_v)
-      lettering_flip(lt, gid, LT_OP_FLIP_V);
+      letteringface_flip(lt->font, gid, 1);
     if (bmfont_spread_clips(lt->font, gid, params->matrix))
     {
       for (i = 0; i < lt->npend; i++)

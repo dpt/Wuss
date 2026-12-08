@@ -93,6 +93,34 @@ result_t letteringface_test(const char *resources)
     font = NULL;
   }
 
+  printf("test: flips mirror within the advance, or the whole cell\n");
+
+  rc = bmfont_create_blank(NULL, 8, 8, 6, 1, &font);
+  CHECK(rc == result_OK);
+
+  /* advance 5: (0,1) goes to (4,1); (6,1) is past the advance and stays */
+  bmfont_set_advance(font, 1, 5);
+  bmfont_set_ink(font, 1, 0, 1, 1);
+  bmfont_set_ink(font, 1, 6, 1, 1);
+  letteringface_flip(font, 1, 0);
+  CHECK(!bmfont_get_ink(font, 1, 0, 1) && bmfont_get_ink(font, 1, 4, 1));
+  CHECK(bmfont_get_ink(font, 1, 6, 1));
+
+  /* no advance: the whole cell, so (1,2) goes to (6,2) */
+  bmfont_set_advance(font, 2, 0);
+  bmfont_set_ink(font, 2, 1, 2, 1);
+  letteringface_flip(font, 2, 0);
+  CHECK(!bmfont_get_ink(font, 2, 1, 2) && bmfont_get_ink(font, 2, 6, 2));
+
+  /* vertical: the whole cell, so (6,2) goes to (6,5); twice undoes it */
+  letteringface_flip(font, 2, 1);
+  CHECK(!bmfont_get_ink(font, 2, 6, 2) && bmfont_get_ink(font, 2, 6, 5));
+  letteringface_flip(font, 2, 1);
+  CHECK(bmfont_get_ink(font, 2, 6, 2) && !bmfont_get_ink(font, 2, 6, 5));
+
+  bmfont_destroy(font);
+  font = NULL;
+
   printf("test: Trim finds the margins, keeps the advances and gives columns "
          "back to keep the cell a valid size\n");
 
