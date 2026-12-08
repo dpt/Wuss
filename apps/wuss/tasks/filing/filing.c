@@ -1989,19 +1989,19 @@ static result_t filing_menu_open(filing_task_t *task, wuss_window_t *window)
 }
 
 /* validates the dropped leafname and, on success, fills 'path' (capacity
- * DPTLIB_MAXPATH) with fw's directory plus that leaf. returns result_OK, or
- * a code describing why the save cannot proceed (bad leafname, or the
- * resulting path too long) -- either way the caller must not acknowledge
- * the DataSave, so the transfer bounces. */
-static result_t filing_build_save_path(const filing_window_t *fw,
-                                       const char            *leaf,
-                                       char                  *path,
-                                       size_t                 cap)
+ * DPTLIB_MAXPATH) with dir plus that leaf. returns result_OK, or a code
+ * describing why the save cannot proceed (bad leafname, or the resulting
+ * path too long) -- either way the caller must not acknowledge the
+ * DataSave, so the transfer bounces. */
+static result_t filing_build_save_path(const char *dir,
+                                       const char *leaf,
+                                       char       *path,
+                                       size_t      cap)
 {
   if (!path_leaf_valid(leaf))
     return result_BAD_ARG;
 
-  if (filing_join(path, cap, fw->path, leaf) >= (int) cap)
+  if (filing_join(path, cap, dir, leaf) >= (int) cap)
     return result_BAD_ARG;
 
   return result_OK;
@@ -2022,15 +2022,25 @@ static result_t filing_message(filing_task_t      *task,
   if (msg->action == wuss_MESSAGE_DATA_SAVE)
   {
     const wuss_data_save_t *payload;
+    const char             *dir;
     wuss_data_save_ack_t    ack;
 
-    fw = filing_find_by_window(task, window);
-    if (fw == NULL)
-      return result_OK; /* not one of ours; leave it to bounce */
+    /* a save to the icon bar icon goes to the root, as RISC OS */
+    if (msg->icon != NULL && msg->icon == task->iconbar_icon)
+    {
+      dir = filing_root();
+    }
+    else
+    {
+      fw = filing_find_by_window(task, window);
+      if (fw == NULL)
+        return result_OK; /* not one of ours; leave it to bounce */
+      dir = fw->path;
+    }
 
     payload = (const wuss_data_save_t *) msg->data;
-    if (filing_build_save_path(fw, payload->leafname, ack.path,
-                              sizeof(ack.path)) != result_OK)
+    if (filing_build_save_path(dir, payload->leafname, ack.path,
+                               sizeof(ack.path)) != result_OK)
       return result_OK; /* invalid leaf or path too long: never
                          * acknowledged, so the send bounces naturally */
 
@@ -2043,6 +2053,16 @@ static result_t filing_message(filing_task_t      *task,
 
   if (msg->action == wuss_MESSAGE_DATA_LOAD)
   {
+    if (msg->icon != NULL && msg->icon == task->iconbar_icon)
+    {
+      /* saved into the root: refresh its display, if open */
+      fw = filing_find_root(task);
+      if (fw != NULL)
+        filing_rescan(fw);
+      (void) wuss_acknowledge(task->delegate, msg);
+      return result_OK;
+    }
+
     fw = filing_find_by_window(task, window);
     if (fw == NULL)
       return result_OK;
