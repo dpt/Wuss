@@ -483,6 +483,7 @@ if(BUILD_TESTS)
         apps/wuss/tasks/texturing/texturing-gen.h
         apps/wuss/tasks/filing/filing-test.c
         apps/wuss/choices-test.c
+        apps/wuss/tasks/common/textstyle-test.c
         libraries/wuss/test/wuss-test.c)
 
     # choices-test.c includes choices.c, to test its static parser
@@ -490,6 +491,15 @@ if(BUILD_TESTS)
         set_source_files_properties(apps/wuss/choices-test.c PROPERTIES
             COMPILE_DEFINITIONS WUSS_APP
             INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/apps/wuss")
+
+        # the shared text style menus, built as in the app, for their test
+        list(APPEND TEST_SOURCES
+            apps/wuss/tasks/common/textstyle.c
+            apps/wuss/tasks/common/textstyle.h)
+        set_source_files_properties(
+            apps/wuss/tasks/common/textstyle.c
+            apps/wuss/tasks/common/textstyle-test.c
+            PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
     endif()
 
     # the Filing task itself, built as in the app, for its own test
