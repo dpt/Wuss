@@ -936,34 +936,36 @@ StringSetOK: ;
       wuss_window_destroy(glyph_win);
     }
 
-    /* the gridview's band autoscrolls on IDLE, vertically only: an ADJUST
-     * press below the rows, dragged below and right of the content, scrolls
-     * down but never right; once released, IDLE scrolls no more */
+    /* the gridview's band autoscrolls, vertically only: an ADJUST press
+     * below the rows, held below and right of the content, scrolls down at
+     * once but never right; once released, it scrolls no more. The window's
+     * task is not the gridview, so the press is handed to both */
     {
       point_t scroll;
 
       wuss_gridview_clear_selection(gv);
       if (wuss_window_set_doc(gvwin, SIZE2D(100, 300)) != result_OK) goto GridViewFail;
       wuss_window_set_scroll(gvwin, POINT(0, 0));
+      wuss_mouse_click(gvwuss, POINT(gvcontent.x0 + 2, gvcontent.y0 + 50),
+                       wuss_BUTTON_ADJUST, wuss_MOUSE_DOWN, NULL);
+      if (!wuss_is_capturing(gvwuss)) goto GridViewFail;
       ev.kind              = wuss_EVENT_MOUSE;
       ev.data.mouse.action = wuss_MOUSE_DOWN;
       ev.data.mouse.point  = POINT(2, 50);
       ev.data.mouse.button = wuss_BUTTON_ADJUST;
       if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
-      ev.data.mouse.action = wuss_MOUSE_MOVE;
-      ev.data.mouse.point  = POINT(60, 150);
-      if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
-      ev.kind = wuss_EVENT_IDLE;
-      if (wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
+      wuss_mouse_move(gvwuss, POINT(gvcontent.x1 + 20, gvcontent.y1 + 20),
+                      NULL);
+      (void) wuss_idle(gvwuss);
       wuss_window_get_scroll(gvwin, &scroll);
       if (scroll.x != 0 || scroll.y <= 0) goto GridViewFail;
-      ev.kind              = wuss_EVENT_MOUSE;
+      wuss_mouse_click(gvwuss, POINT(gvcontent.x1 + 20, gvcontent.y1 + 20),
+                       wuss_BUTTON_ADJUST, wuss_MOUSE_UP, NULL);
       ev.data.mouse.action = wuss_MOUSE_UP;
       if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
       if (wuss_gridview_selected_count(gv) != 0) goto GridViewFail;
       wuss_window_set_scroll(gvwin, POINT(0, 0));
-      ev.kind = wuss_EVENT_IDLE;
-      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+      (void) wuss_idle(gvwuss);
       wuss_window_get_scroll(gvwin, &scroll);
       if (scroll.x != 0 || scroll.y != 0) goto GridViewFail;
     }
@@ -1031,39 +1033,6 @@ StringSetOK: ;
       memset(gvpixels, 0, (size_t) rowbytes * 200);
       wuss_rubberband_draw(&band, &ev, green);
       if (px[15 * 200 + 15] != 0) goto GridViewFail;
-    }
-
-    /* a band held below and right of the 40x100 content scrolls a larger
-     * document down only, capped per frame, stretching with it, and stops
-     * at the document's end; held inside, it does not scroll; asked to,
-     * it scrolls right too */
-    {
-      wuss_rubberband_t band;
-      point_t           scroll;
-
-      if (wuss_window_set_doc(gvwin, SIZE2D(100, 300)) != result_OK) goto GridViewFail;
-      wuss_window_set_scroll(gvwin, POINT(0, 0));
-      band.active = 0;
-      if (wuss_rubberband_autoscroll(&band, gvwin, 1)) goto GridViewFail;
-      wuss_rubberband_start(&band, gvwin, POINT(5, 5));
-      if (wuss_rubberband_autoscroll(&band, gvwin, 1)) goto GridViewFail;
-      wuss_rubberband_to(&band, gvwin, POINT(60, 109));
-      if (!wuss_rubberband_autoscroll(&band, gvwin, 0)) goto GridViewFail;
-      wuss_window_get_scroll(gvwin, &scroll);
-      if (scroll.x != 0 || scroll.y != 10 || band.box.y1 != 120) goto GridViewFail;
-      wuss_rubberband_to(&band, gvwin, POINT(60, 10 + 500));
-      if (!wuss_rubberband_autoscroll(&band, gvwin, 0)) goto GridViewFail;
-      wuss_window_get_scroll(gvwin, &scroll);
-      if (scroll.y != 42) goto GridViewFail;
-      while (wuss_rubberband_autoscroll(&band, gvwin, 0))
-        ;
-      wuss_window_get_scroll(gvwin, &scroll);
-      if (scroll.x != 0 || scroll.y != 200) goto GridViewFail;
-      if (!wuss_rubberband_autoscroll(&band, gvwin, 1)) goto GridViewFail;
-      wuss_window_get_scroll(gvwin, &scroll);
-      if (scroll.x != 21 || scroll.y != 200) goto GridViewFail;
-      wuss_rubberband_end(&band, gvwin);
-      if (wuss_rubberband_autoscroll(&band, gvwin, 1)) goto GridViewFail;
     }
 
     reap_test_tasks();

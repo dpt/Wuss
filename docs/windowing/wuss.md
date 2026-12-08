@@ -255,6 +255,17 @@ When `wuss_config_t::mouse.outline_drags` is set (the Configuring task's "Solid 
 
 Resizing and Viewing use it for their document areas.
 
+### Autoscrolling
+
+`wuss_autoscroll_start(window, flags, zones, pause_ms)` scrolls `window` while a drag nears its edges. It is the equivalent of RISC OS's `Wimp_AutoScroll`. Call it while a core drag or a mouse capture is active.
+
+- `zones` gives the width of a pause zone inside each edge of the visible content. When the pointer stays in a zone for `pause_ms`, the window scrolls towards that edge. The pause lets a drag cross a window without scrolling it. `wuss_AUTOSCROLL_PAUSE_DEFAULT` gives 500 ms.
+- When the pointer is past the edge, the window scrolls at once.
+- The step grows with the pointer's distance past the inner edge of the zone, up to 32 pixels a frame.
+- `flags` selects the axes. An axis with no scrollbar does not move.
+- After each step, a window that holds the capture receives a `wuss_MOUSE_MOVE` at the pointer. So a rubber band or a selection follows the content.
+- The end of the drag or capture stops autoscrolling. `wuss_autoscroll_stop` stops it earlier.
+
 ## Scrolling
 
 Each window has a scroll offset, `(0, 0)` by default. It is the point in the task's virtual content space that appears at the content area's top-left. `wuss_window_set_scroll(window, x, y)` moves it, and invalidates the content area so the next redraw uses the new offset. `wuss_window_get_scroll` reads it back. `wuss_scroll` applies this offset itself as Wuss's default scroll action, clamped to `doc` (set at window creation). It then also delivers `wuss_EVENT_SCROLL` to the task, if the task has a handle:

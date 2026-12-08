@@ -46,6 +46,11 @@ result_t wuss__capture_deliver(wuss_t             *wuss,
                                wuss_mouse_action_t action);
 void wuss__capture_forget_window(wuss_t *wuss, wuss_window_t *window);
 
+/* Autoscroll (autoscroll.c): the tick is called from idle.c, the forget hook
+ * from window/destroy.c. */
+void wuss__autoscroll_tick(wuss_t *wuss);
+void wuss__autoscroll_forget_window(wuss_t *wuss, wuss_window_t *window);
+
 /* Pointer bounds (pointer-bounds.c): whether a press is held that pointer
  * bounds can belong to -- a core drag, a capture, a furniture drag or a held
  * icon. wuss_t::pointer_bounds count only while it is. */

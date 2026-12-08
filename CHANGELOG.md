@@ -10,7 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `wuss_autoscroll_start` and `wuss_autoscroll_stop`: scroll a window while a drag or capture nears its edges, with pause zones and a pause, as RISC OS's `Wimp_AutoScroll`.
 - Painting: the New dialogue offers a colour depth (2, 4, 16, 256 or millions of colours). A limited canvas snaps every edit to that palette, and the palette bar lists it.
+
+### Removed
+
+- **Breaking:** `wuss_rubberband_autoscroll` and `wuss_rubberband_t::pointer`. Start `wuss_autoscroll_start` with the band instead; its captured moves stretch the band. The gridview's band now does this.
 
 ### Fixed
 

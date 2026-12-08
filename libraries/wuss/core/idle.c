@@ -26,6 +26,7 @@ result_t wuss_idle(wuss_t *wuss)
 #endif
   wuss__toolbar_scroll_tick(wuss);
 
+  wuss__autoscroll_tick(wuss);
   if (wuss->drag.window != NULL)
     wuss__drag_tick(wuss);
   wuss__zoombox_tick(wuss);

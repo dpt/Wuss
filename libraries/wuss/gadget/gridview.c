@@ -620,6 +620,9 @@ static void gridview_clear_selected(wuss_gridview_t *gv)
   gv->menu_index = -1;
 }
 
+/* No pause zones: the band scrolls the grid only once past its edges. */
+static const inset_t gridview_band_zones = INSET(0, 0, 0, 0);
+
 /* The band is released: select every cell it touches. */
 static void gridview_band_end(wuss_gridview_t *gv)
 {
@@ -947,12 +950,6 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
   if (gv->menu_closed && event->kind != wuss_EVENT_MENU_CLOSED)
     gridview_menu_undo(gv);
 
-  if (event->kind == wuss_EVENT_IDLE)
-  {
-    (void) wuss_rubberband_autoscroll(&gv->band, gv->window, 0);
-    return 0;
-  }
-
   switch (event->kind)
   {
   case wuss_EVENT_OPEN:
@@ -1058,6 +1055,10 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
       if (event->data.mouse.button & wuss_BUTTON_SELECT)
         gridview_clear_selected(gv);
       wuss_rubberband_start(&gv->band, gv->window, event->data.mouse.point);
+      /* scroll at once when the band is dragged past the top or bottom; the
+       * cells reflow to the width, so never sideways */
+      (void) wuss_autoscroll_start(gv->window, wuss_AUTOSCROLL_VERTICAL,
+                                   &gridview_band_zones, 0);
       return 1;
     }
 

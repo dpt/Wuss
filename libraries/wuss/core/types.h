@@ -51,6 +51,11 @@
 #define WUSS_DRAG_ANTS_ON  4 /* marching-ants dash pattern for a core drag box */
 #define WUSS_DRAG_ANTS_OFF 4
 
+/* wuss_AUTOSCROLL_PAUSE_DEFAULT, and the most an autoscroll moves per frame
+ * on each axis */
+#define WUSS_AUTOSCROLL_PAUSE_MS 500
+#define WUSS_AUTOSCROLL_MAX      32
+
 #define WUSS_MAX_DIRTY 16 /* dirty regions tracked before the pair whose union adds least area is merged */
 
 /* ponytail: fixed cap; if hit, remaining pieces are carried through
@@ -558,6 +563,23 @@ struct wuss
     point_t              grab_scroll;
   }
   drag;
+
+  /* ----- autoscroll ----- */
+
+  struct
+  {
+    /* Window to scroll; NULL when off. See autoscroll.c. */
+    wuss_window_t          *window;
+    wuss_autoscroll_flags_t flags;
+    /* Pause zone widths, screen pixels. */
+    inset_t                 zones;
+    int                     pause_ms;
+    /* Idle, pausing or scrolling; see autoscroll.c. */
+    int                     state;
+    /* now_ms as the pause started. */
+    unsigned int            since_ms;
+  }
+  autoscroll;
 
   /* ----- zoombox ----- */
 

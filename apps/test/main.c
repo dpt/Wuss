@@ -43,6 +43,7 @@ static const test_t tests[] =
   { "wuss-hourglass", wuss_hourglass_test },
   { "wuss-message", wuss_message_test },
   { "wuss-drag", wuss_drag_test },
+  { "wuss-autoscroll", wuss_autoscroll_test },
   { "wuss-task", wuss_task_test },
   { "wuss-content", wuss_content_test },
   { "wuss-stack", wuss_stack_test },

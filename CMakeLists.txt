@@ -152,6 +152,7 @@ set_target_properties(WussLib PROPERTIES PUBLIC_HEADER "${PUBLIC_HEADERS}")
 #
 
 set(WUSS_CORE_SOURCES
+    libraries/wuss/core/autoscroll.c
     libraries/wuss/core/backdrop.c
     libraries/wuss/core/capture.c
     libraries/wuss/core/copy-text.c
@@ -454,6 +455,7 @@ if(BUILD_TESTS)
         libraries/wuss/core/test/hourglass-test.c
         libraries/wuss/core/test/message-test.c
         libraries/wuss/core/test/drag-test.c
+        libraries/wuss/core/test/autoscroll-test.c
         libraries/wuss/core/test/task-test.c
         libraries/wuss/core/test/content-test.c
         libraries/wuss/core/test/stack-test.c
