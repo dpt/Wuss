@@ -36,7 +36,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   place, as hex nibbles or characters. Undo and redo (F8/F9) are unbounded
   and survive a save. It has Goto offset (F5) and Revert to saved.
 - Lettering: Flip horizontally (Shift-H) and Flip vertically (Shift-V) in
-  the glyph menu. Face > Trim shrinks the cell to fit the ink.
+  the glyph menu, and as options in the Transform dialogue, where they
+  apply before the thicken or outline. Face > Trim shrinks the cell to fit
+  the ink.
 - Painting: the New dialogue offers a colour depth (2, 4, 16, 256 or
   millions of colours). A limited canvas snaps every edit to that palette,
   and the palette bar lists it.

@@ -27,15 +27,17 @@
 #define LX_CELLS   8 /* the matrix, less its centre */
 #define LX_G_MODE  1 /* the radios' exclusive group */
 
-/* icons, in creation order: the matrix, the modes, the presets, then the
- * buttons */
+/* icons, in creation order: the matrix, the modes, the presets, the flips,
+ * then the buttons */
 enum
 {
   LX_ICON_CELL,
   LX_ICON_THICKEN = LX_ICON_CELL + LX_CELLS,
   LX_ICON_OUTLINE,
   LX_ICON_PRESET,
-  LX_ICON_CANCEL  = LX_ICON_PRESET + 4,
+  LX_ICON_FLIP_H  = LX_ICON_PRESET + 4,
+  LX_ICON_FLIP_V,
+  LX_ICON_CANCEL,
   LX_ICON_OK,
   LX_ICON__COUNT
 };
@@ -65,6 +67,9 @@ enum
   LX_ST_SHADOW,
   LX_ST_CROSS,
   LX_ST_SQUARE,
+  LX_ST_FLIPS,
+  LX_ST_FLIP_H,
+  LX_ST_FLIP_V,
   LX_ST_BUTTONS,
   LX_ST_SPACER,
   LX_ST_CANCEL,
@@ -105,6 +110,10 @@ static const stack_item_t g_letteringtransform_stack[LX_ST__LIMIT] =
   [LX_ST_SHADOW]  = LX_LEAF(LX_ST_PRESETS),
   [LX_ST_CROSS]   = LX_LEAF(LX_ST_PRESETS),
   [LX_ST_SQUARE]  = LX_LEAF(LX_ST_PRESETS),
+
+  [LX_ST_FLIPS]   = LX_ROW,
+  [LX_ST_FLIP_H]  = LX_LEAF(LX_ST_FLIPS),
+  [LX_ST_FLIP_V]  = LX_LEAF(LX_ST_FLIPS),
 
   [LX_ST_BUTTONS] = STACK_HBOX(LX_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_END),
   [LX_ST_SPACER]  = STACK_SPACER(LX_ST_BUTTONS, 1), /* push the buttons right */
@@ -236,6 +245,8 @@ static result_t letteringtransform_ok(wuss_button_t button, void *opaque)
     if (wuss_icon_get_selected(lx->icons[LX_ICON_CELL + i]))
       params.matrix |= g_letteringtransform_cells[i].bit;
   params.outline = wuss_icon_get_selected(lx->icons[LX_ICON_OUTLINE]);
+  params.flip_h  = wuss_icon_get_selected(lx->icons[LX_ICON_FLIP_H]);
+  params.flip_v  = wuss_icon_get_selected(lx->icons[LX_ICON_FLIP_V]);
 
   if (!(button & wuss_BUTTON_ADJUST))
     letteringtransform_dismiss(lx);
@@ -245,7 +256,7 @@ static result_t letteringtransform_ok(wuss_button_t button, void *opaque)
 
 /* ----------------------------------------------------------------------- */
 
-/* the width of a radio: its glyph, then its label */
+/* the width of a radio or option: its glyph, then its label */
 static int letteringtransform_radio_width(const wuss_t *wuss,
                                           const char   *label)
 {
@@ -297,6 +308,14 @@ static result_t letteringtransform_layout(const wuss_t *wuss,
     items[g_letteringtransform_presets[i].item].cross_size = secondary_h;
   }
 
+  items[LX_ST_FLIPS].axis_size   = wuss_STD_GLYPH_SIZE;
+  items[LX_ST_FLIP_H].axis_size  =
+    letteringtransform_radio_width(wuss, "Flip horizontally");
+  items[LX_ST_FLIP_H].cross_size = wuss_STD_GLYPH_SIZE;
+  items[LX_ST_FLIP_V].axis_size  =
+    letteringtransform_radio_width(wuss, "Flip vertically");
+  items[LX_ST_FLIP_V].cross_size = wuss_STD_GLYPH_SIZE;
+
   items[LX_ST_BUTTONS].axis_size = primary_h;
   items[LX_ST_CANCEL].axis_size  =
     task_button_width(wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
@@ -323,8 +342,12 @@ static int letteringtransform_item(int icon)
     return LX_ST_THICKEN;
   if (icon == LX_ICON_OUTLINE)
     return LX_ST_OUTLINE;
-  if (icon < LX_ICON_CANCEL)
+  if (icon < LX_ICON_FLIP_H)
     return g_letteringtransform_presets[icon - LX_ICON_PRESET].item;
+  if (icon == LX_ICON_FLIP_H)
+    return LX_ST_FLIP_H;
+  if (icon == LX_ICON_FLIP_V)
+    return LX_ST_FLIP_V;
   if (icon == LX_ICON_CANCEL)
     return LX_ST_CANCEL;
   return LX_ST_OK;
@@ -462,6 +485,10 @@ result_t letteringtransform_create(wuss_t                         *wuss,
     wuss_icon_spec_action(&specs[LX_ICON_PRESET + i],
                           boxes[g_letteringtransform_presets[i].item],
                           g_letteringtransform_presets[i].label, 0);
+  wuss_icon_spec_option(&specs[LX_ICON_FLIP_H], boxes[LX_ST_FLIP_H],
+                        "Flip horizontally");
+  wuss_icon_spec_option(&specs[LX_ICON_FLIP_V], boxes[LX_ST_FLIP_V],
+                        "Flip vertically");
   wuss_icon_spec_action(&specs[LX_ICON_CANCEL], boxes[LX_ST_CANCEL],
                         "Cancel", 0);
   wuss_icon_spec_action(&specs[LX_ICON_OK], boxes[LX_ST_OK], "Transform", 1);

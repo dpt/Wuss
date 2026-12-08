@@ -20,6 +20,9 @@ typedef struct letteringtransform_params
   unsigned matrix;  /* the ticked cells, as for bmfont_spread(): each copies
                      * the ink one pixel towards it */
   int      outline; /* non-zero to keep only the new ink */
+  int      flip_h;  /* non-zero to mirror within the advance, before the
+                     * matrix applies */
+  int      flip_v;  /* non-zero to mirror top to bottom, likewise */
 }
 letteringtransform_params_t;
 

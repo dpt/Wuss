@@ -881,12 +881,6 @@ static int lettering_op_ink(const lettering_t   *lt,
       return 0;
     return g.clip.ink[y * g.clip.w + x];
 
-  case LT_OP_FLIP_H: /* dx is the span mirrored; ink past it stays */
-    return before[y * lt->w + (x < dx ? dx - 1 - x : x)];
-
-  case LT_OP_FLIP_V:
-    return before[(lt->h - 1 - y) * lt->w + x];
-
   default: /* LT_OP_NUDGE: what is pushed off an edge is lost */
     sx = x - dx;
     sy = y - dy;
@@ -896,9 +890,48 @@ static int lettering_op_ink(const lettering_t   *lt,
   }
 }
 
-/* op on every target glyph, as one undo step. A nudge moves by (dx, dy). A
- * horizontal flip mirrors each glyph within its advance, or the whole cell
- * if it has none */
+/* swap two ink pixels of a glyph */
+static void lettering_swap_ink(lettering_t *lt,
+                               int          gid,
+                               int          x0,
+                               int          y0,
+                               int          x1,
+                               int          y1)
+{
+  int ink;
+
+  ink = bmfont_get_ink(lt->font, gid, x0, y0);
+  bmfont_set_ink(lt->font, gid, x0, y0, bmfont_get_ink(lt->font, gid, x1, y1));
+  bmfont_set_ink(lt->font, gid, x1, y1, ink);
+}
+
+/* mirror a glyph in place. LT_OP_FLIP_H mirrors it within its advance, or
+ * the whole cell if it has none; ink past the advance stays. LT_OP_FLIP_V
+ * mirrors the whole cell */
+static void lettering_flip(lettering_t *lt, int gid, int op)
+{
+  int span;
+  int x, y;
+
+  if (op == LT_OP_FLIP_H)
+  {
+    span = MIN(bmfont_get_advance(lt->font, gid), lt->w);
+    if (span <= 0)
+      span = lt->w;
+    for (y = 0; y < lt->h; y++)
+      for (x = 0; x < span / 2; x++)
+        lettering_swap_ink(lt, gid, x, y, span - 1 - x, y);
+  }
+  else
+  {
+    for (y = 0; y < lt->h / 2; y++)
+      for (x = 0; x < lt->w; x++)
+        lettering_swap_ink(lt, gid, x, y, x, lt->h - 1 - y);
+  }
+}
+
+/* op on every target glyph, as one undo step. A nudge moves by (dx, dy). See
+ * lettering_flip for the flips */
 static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 {
   size_t               cell;
@@ -923,11 +956,10 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
     before = lt->pend_ink + (size_t) slot * cell;
     if (op == LT_OP_PASTE)
       bmfont_set_advance(lt->font, gid, MIN(g.clip.adv, lt->w));
-    if (op == LT_OP_FLIP_H)
+    if (op == LT_OP_FLIP_H || op == LT_OP_FLIP_V)
     {
-      dx = MIN(bmfont_get_advance(lt->font, gid), lt->w);
-      if (dx <= 0)
-        dx = lt->w;
+      lettering_flip(lt, gid, op);
+      continue;
     }
     for (y = 0; y < lt->h; y++)
       for (x = 0; x < lt->w; x++)
@@ -941,25 +973,38 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 
 /* ----- transform ----- */
 
-/* thicken or outline every target glyph, as one undo step. Changes nothing
- * if any glyph would lose ink off the cell */
+/* flip, then thicken or outline, every target glyph, as one undo step.
+ * Changes nothing if any glyph would lose ink off the cell */
 static void lettering_transform(lettering_t                       *lt,
                                 const letteringtransform_params_t *params)
 {
-  int i;
-  int gid;
+  size_t cell;
+  int    i;
+  int    gid;
 
-  if (params->matrix == 0)
+  if (params->matrix == 0 && !params->flip_h && !params->flip_v)
     return;
 
   lettering_end_stroke(lt);
 
+  /* flip first, so that a spread goes the way it was asked for */
+  cell = lettering_cell(lt);
+  lettering_begin(lt);
   i = 0;
   for (gid = lettering_next_target(lt, &i); gid >= 0;
        gid = lettering_next_target(lt, &i))
   {
+    (void) lettering_touch(lt, gid); /* keeps the glyph for undo */
+    if (params->flip_h)
+      lettering_flip(lt, gid, LT_OP_FLIP_H);
+    if (params->flip_v)
+      lettering_flip(lt, gid, LT_OP_FLIP_V);
     if (bmfont_spread_clips(lt->font, gid, params->matrix))
     {
+      for (i = 0; i < lt->npend; i++)
+        lettering_restore(lt, lt->pend_gid[i], lt->pend_adv[i],
+                          lt->pend_ink + (size_t) i * cell);
+      lettering_begin(lt);
       lettering_report(lt->base.wuss,
                        "Grow the cell first: the transform would push ink "
                        "off the cell. Use Face > Cell.");
@@ -967,14 +1012,10 @@ static void lettering_transform(lettering_t                       *lt,
     }
   }
 
-  lettering_begin(lt);
   i = 0;
   for (gid = lettering_next_target(lt, &i); gid >= 0;
        gid = lettering_next_target(lt, &i))
-  {
-    (void) lettering_touch(lt, gid); /* keeps the glyph for undo */
     (void) bmfont_spread(lt->font, gid, params->matrix, params->outline);
-  }
 
   lettering_commit(lt, 0);
   lettering_refresh(lt);
