@@ -468,6 +468,74 @@ result_t wuss_furniture_test(const char *resources)
     wuss_window_destroy(win_dv);
   }
 
+  printf("test: a rule tops the resize icon unless only a horizontal "
+         "scrollbar is present\n");
+
+  {
+    static const unsigned int scrolls[] =
+    {
+      0,
+      wuss_WINDOW_VSCROLL,
+      wuss_WINDOW_HSCROLL,
+      wuss_WINDOW_VSCROLL | wuss_WINDOW_HSCROLL
+    };
+
+    static test_task_t tc_rs;
+    wuss_task_t       *delegate_rs;
+    box_t              box_rs;
+    unsigned int       flags;
+    wuss_window_t     *win_rs;
+    box_t              resize;
+    int                i, j, found;
+
+    tc_rs.redraw_count = 0;
+    tc_rs.mouse_count  = 0;
+    delegate_rs = mk_task(wuss, test_handle, &tc_rs);
+    if (delegate_rs == NULL) goto Failure;
+
+    box_rs.x0 = 5; box_rs.y0 = 5;
+    box_rs.x1 = 125; box_rs.y1 = 85;
+
+    for (j = 0; j < (int) NELEMS(scrolls); j++)
+    {
+      flags = (wuss_WINDOW_DEFAULT &
+               ~(unsigned int) (wuss_WINDOW_VSCROLL | wuss_WINDOW_HSCROLL)) |
+              scrolls[j];
+      rc = wuss_window_create(delegate_rs, &box_rs, "RS", flags,
+                              wuss_NO_BACKDROP,
+                              SIZE2D(400, 400), SIZE2D(0, 0), &win_rs);
+      if (rc != result_OK)
+        goto Failure;
+
+      wuss__furniture_layout_build(win_rs);
+      wuss__resize_box(win_rs, &resize);
+
+      /* an OUTLINE piece one pixel tall on the icon's top edge, and no
+       * wider than it with its left seam (not a scrollbar's own rule) */
+      found = 0;
+      for (i = 0; i < win_rs->furniture_layout.npieces; i++)
+      {
+        const wuss__furniture_piece_t *p = &win_rs->furniture_layout.pieces[i];
+
+        if (p->paint == wuss__FURNITURE_PAINT_OUTLINE &&
+            p->rect.y1 == resize.y0 &&
+            p->rect.y1 - p->rect.y0 == WUSS_DIVIDER_PX &&
+            p->rect.x0 >= resize.x0 - WUSS_DIVIDER_PX &&
+            p->rect.x1 == resize.x1)
+          found = 1;
+      }
+
+      wuss_window_destroy(win_rs);
+
+      if (found != (scrolls[j] != wuss_WINDOW_HSCROLL))
+      {
+        printf("wuss_test: scrollbars 0x%X: resize rule %s\n", scrolls[j],
+               found ? "present" : "missing");
+        goto Failure;
+      }
+    }
+  }
+
   printf("test: every furniture element has a hit box and a press handler\n");
   {
     const wuss__furniture_element_t *element;
