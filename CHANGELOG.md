@@ -10,16 +10,80 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `wuss_autoscroll_start` and `wuss_autoscroll_stop`: scroll a window while a drag or capture nears its edges, with pause zones and a pause, as RISC OS's `Wimp_AutoScroll`.
-- Painting: the New dialogue offers a colour depth (2, 4, 16, 256 or millions of colours). A limited canvas snaps every edit to that palette, and the palette bar lists it.
+- `wuss_autoscroll_start` and `wuss_autoscroll_stop`: scroll a window
+  while a drag or capture nears its edges, with pause zones and a pause, as
+  RISC OS's `Wimp_AutoScroll`. The capturing window gets a `MOUSE_MOVE`
+  after each step, so drags follow the content.
+- Alt-MENU-drag pans any window that has a scroll bar. Painting loses its
+  own Space-drag pan.
+- Choices file: Configuring, Display and Palette settings are written at
+  once to a flat `key = value` file in the per-user config directory. Only
+  settings that differ from the defaults are written. The command line
+  overrides the file and is never written back. `--script` runs neither
+  read nor write it. Configuring gains a Defaults item that deletes the
+  file and applies every default.
+- `wuss_frontend_get_crt_params` and `wuss_frontend_set_crt_params`.
+  Display's Settings... button opens a CRT effect dialogue with a slider
+  for each shader knob.
+- Toolsprites: pressed toggle-big and toggle-small icons, and a blank
+  vertical scroll bar. A window with a resize icon and no scroll bars draws
+  the blank bar above the icon.
+- Hexing: a hex editor task. It edits dropped files of up to 16 MiB in
+  place, as hex nibbles or characters. Undo and redo (F8/F9) are unbounded
+  and survive a save. It has Goto offset (F5) and Revert to saved.
+- Lettering: Flip horizontally (Shift-H) and Flip vertically (Shift-V) in
+  the glyph menu. Face > Trim shrinks the cell to fit the ink.
+- Painting: the New dialogue offers a colour depth (2, 4, 16, 256 or
+  millions of colours). A limited canvas snaps every edit to that palette,
+  and the palette bar lists it.
+- Node view: node title bars use the bold font.
+- Shortcuts: Alt-Return toggles full screen.
+
+### Changed
+
+- Menus, pop-up arrows and buttons that open a dialogue now open on the
+  press, not the release. `wuss_menu_open` drops the pressed look of the
+  icon that opened it.
+- `wuss_error_confirm` labels the OK button with the confirmation's verb,
+  not Dismiss.
+- A press in a gridview cell's padding falls through to the background and
+  starts a rubber band. A band selects only items whose glyph or label it
+  touches. `wuss_gridview_hit_test` still counts the whole cell.
+- Configuring: the Font and Theme menu buttons use gright arrows. Theming
+  picks a theme from a string set.
+- Painting snaps to the Wimp 16 with DPTLib's `colour_to_pixel`, which
+  weights by luma, so a few colours snap differently.
+- The zoombox, Lettering's Transform and Texturing's noise use DPTLib's
+  `box_lerp`, `bmfont_spread`, `rng_fbm2d` and `rng_cells2d`.
+- Redrawn gadget arrows, option icons, pointers, tool sprites, the desktop
+  tile and the Configuring dog.
 
 ### Removed
 
-- **Breaking:** `wuss_rubberband_autoscroll` and `wuss_rubberband_t::pointer`. Start `wuss_autoscroll_start` with the band instead; its captured moves stretch the band. The gridview's band now does this.
+- **Breaking:** `wuss_rubberband_autoscroll` and
+  `wuss_rubberband_t::pointer`. Start `wuss_autoscroll_start` with the band
+  instead; its captured moves stretch the band. The gridview's band now
+  does this.
+- Filing no longer reports "Done to N items" when an action completes.
 
 ### Fixed
 
-- A slider drag released over another button no longer activates that button. The slider takes its own release wherever the unbounded pointer stops.
+- A slider drag released over another button no longer activates that
+  button. The slider takes its own release wherever the unbounded pointer
+  stops.
+- `wuss_window_resize` keeps a window above the furniture minimum, so a
+  relayout after a theme change cannot shrink it below its scroll bars.
+- Windows with a resize icon and no scroll bars draw a rule above the
+  icon.
+- Loading a desktop palette keeps the physical screen palette, and
+  `wuss_set_palette` rematches the fills to it.
+- Lettering: Face > Cell and Raise/Lower baseline shade when bmfont would
+  refuse them. Resizing or rescaling the grid keeps the user's column
+  count.
+- Jottings: ADJUST-close of an unsaved note opens the Notes directory.
+- Painting: the Canvas size dialogue hides its collapsed depth radios.
+- The macOS menu is installed only with the icon bar, so builds without
+  `WUSS_ICONBAR` link.
 
 ## [0.28.0] - 2026-12-04
 
