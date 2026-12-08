@@ -24,7 +24,6 @@
 #include "text/mdtext.h"
 #include "text/numfmt.h"
 #include "text/utf8.h"
-#include "wuss/component/colourmenu.h"
 #include "wuss/component/error.h"
 #include "wuss/component/fontmenu.h"
 #include "wuss/component/info.h"
@@ -39,6 +38,7 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 #include "../common/snapshot.h"
+#include "../common/textstyle.h"
 #include "lettering.h"
 #include "lettering-new.h"
 #include "lettering-prompt.h"
@@ -152,35 +152,6 @@ enum
   LT_PV__COUNT
 };
 
-/* the preview's Colours submenu: each row opens the shared colour menu */
-enum
-{
-  LT_COLOURS_FG,
-  LT_COLOURS_BG,
-  LT_COLOURS__COUNT
-};
-
-/* the preview's Spacing submenu */
-static const struct
-{
-  const char      *name;
-  bmfont_spacing_t spacing;
-}
-lettering_spacings[] =
-{
-  { "Normal",      { 0, 0 } },
-  { "Letter",      { 1, 0 } },
-  { "Word",        { 0, 1 } },
-  { "Letter+Word", { 1, 1 } }
-};
-
-#define LT_SPACINGS ((int) NELEMS(lettering_spacings))
-
-/* the preview's Alignment submenu, in mdtext_align_t order */
-static const char *lettering_align_names[] = { "Left", "Centre", "Right" };
-
-#define LT_ALIGNS ((int) NELEMS(lettering_align_names))
-
 enum
 {
   LT_SAMPLE_LOREM,
@@ -270,12 +241,7 @@ typedef struct lettering
   char                custom[LT_CUSTOM_MAX];
   int                 mono;
   int                 scale;     /* 1..LT_SCALES */
-  mdtext_t            md;        /* the sample, laid out; its align is the
-                                  * Alignment pick */
-  int                 spacing;   /* index into lettering_spacings */
-  wuss_colour_t       fg, bg;    /* palette indices */
-  wuss_colour_t      *colour_target; /* &fg or &bg: the row whose colour
-                                      * menu is open, or NULL */
+  mdtext_t            md;        /* the sample, laid out */
   char               *charset;   /* the character set sample, made when first
                                   * shown */
 
@@ -317,12 +283,8 @@ typedef struct lettering
   wuss_menu_item_t    sample_items[LT_SAMPLE__COUNT];
   wuss_menu_t         scale_menu;
   wuss_menu_item_t    scale_items[LT_SCALES];
-  wuss_menu_t         spacing_menu;
-  wuss_menu_item_t    spacing_items[LT_SPACINGS];
-  wuss_menu_t         align_menu;
-  wuss_menu_item_t    align_items[LT_ALIGNS];
-  wuss_menu_t         colours_menu;
-  wuss_menu_item_t    colours_items[LT_COLOURS__COUNT];
+  textstyle_t         style;     /* the preview's spacing, alignment and
+                                  * colours, with their submenus */
 }
 lettering_t;
 
@@ -1857,8 +1819,8 @@ static result_t lettering_preview_layout(lettering_t *lt, int width)
 {
   result_t rc;
 
-  lt->md.font    = lt->font;
-  lt->md.spacing = lettering_spacings[lt->spacing].spacing;
+  lt->md.font = lt->font;
+  textstyle_apply(&lt->style, &lt->md);
   rc = mdtext_set(&lt->md, lt->custom, (int) strlen(lt->custom), 0);
   if (rc != result_OK)
     return rc;
@@ -1873,14 +1835,14 @@ static result_t lettering_preview_render(lettering_t *lt,
                                          int          transparent,
                                          bitmap_t    *bm)
 {
-  result_t        rc;
-  const colour_t *palette;
-  colour_t        bg;
-  void           *pixels;
-  screen_t        scr;
+  result_t rc;
+  colour_t fg, bg;
+  void    *pixels;
+  screen_t scr;
 
-  palette = wuss_get_palette(lt->base.wuss, NULL);
-  bg      = transparent ? colour_rgba(0, 0, 0, 0) : palette[lt->bg];
+  textstyle_colours(&lt->style, &fg, &bg);
+  if (transparent)
+    bg = colour_rgba(0, 0, 0, 0);
 
   pixels = malloc((size_t) size.w * (size_t) size.h * 4);
   if (pixels == NULL)
@@ -1898,7 +1860,7 @@ static result_t lettering_preview_render(lettering_t *lt,
   screen_for_bitmap(&scr, bm);
   scr.clip = (box_t) BOX_POS_SIZE(0, 0, size.w, size.h); /* mdtext_draw picks
                                                           * lines by it */
-  mdtext_draw(&lt->md, &scr, POINT(0, 0), palette[lt->fg], bg);
+  mdtext_draw(&lt->md, &scr, POINT(0, 0), fg, bg);
 
   return result_OK;
 }
@@ -2921,39 +2883,17 @@ static void lettering_menus_build(lettering_t *lt)
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(lt->scale_menu, "Scale", lt->scale_items, LT_SCALES);
 
-  for (i = 0; i < LT_SPACINGS; i++)
-    WUSS_MENU_ITEM(lt->spacing_items, i, lettering_spacings[i].name,
-                   wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(lt->spacing_menu, "Spacing", lt->spacing_items,
-                  LT_SPACINGS);
-
-  for (i = 0; i < LT_ALIGNS; i++)
-    WUSS_MENU_ITEM(lt->align_items, i, lettering_align_names[i],
-                   wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(lt->align_menu, "Alignment", lt->align_items, LT_ALIGNS);
-
-  /* each row's submenu only has to be non-NULL to show its arrow: the
-   * shared colour menu is set up for the row as it opens */
-  WUSS_MENU_ITEM_MENU(lt->colours_items, LT_COLOURS_FG, "Foreground",
-                      wuss_MENU_ITEM_PRE_OPEN,
-                      wuss_colourmenu_menu(lt->base.wuss));
-  WUSS_MENU_ITEM_MENU(lt->colours_items, LT_COLOURS_BG, "Background",
-                      wuss_MENU_ITEM_PRE_OPEN,
-                      wuss_colourmenu_menu(lt->base.wuss));
-  WUSS_MENU_TITLE(lt->colours_menu, "Colours", lt->colours_items,
-                  LT_COLOURS__COUNT);
-
   WUSS_MENU_ITEM_SHORTCUT(lt->pv_items, LT_PV_SAVE, "Save", wuss_MENU_ITEM_NONE,
                           "F3");
   lt->pv_items[LT_PV_SAVE].window = wuss_saveas_window(lt->pv_saveas);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SCALE, "Scale", wuss_MENU_ITEM_NONE,
                       &lt->scale_menu);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SPACING, "Spacing",
-                      wuss_MENU_ITEM_NONE, &lt->spacing_menu);
+                      wuss_MENU_ITEM_NONE, &lt->style.spacing_menu);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_ALIGN, "Alignment",
-                      wuss_MENU_ITEM_NONE, &lt->align_menu);
+                      wuss_MENU_ITEM_NONE, &lt->style.align_menu);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_COLOURS, "Colours",
-                      wuss_MENU_ITEM_NONE, &lt->colours_menu);
+                      wuss_MENU_ITEM_NONE, &lt->style.colours_menu);
   WUSS_MENU_ITEM(lt->pv_items, LT_PV_MONO, "Monospace", wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM(lt->pv_items, LT_PV_RESET, "Reset", wuss_MENU_ITEM_DASHED);
   WUSS_MENU_TITLE(lt->pv_menu, "Preview", lt->pv_items, LT_PV__COUNT);
@@ -2962,12 +2902,9 @@ static void lettering_menus_build(lettering_t *lt)
 /* set the preview's options to how a face opens */
 static void lettering_pv_defaults(lettering_t *lt)
 {
-  lt->scale    = 1;
-  lt->spacing  = 0;
-  lt->md.align = mdtext_ALIGN_LEFT;
-  lt->fg       = wuss_nearest_colour(lt->base.wuss, 0x00, 0x00, 0x00);
-  lt->bg       = wuss_nearest_colour(lt->base.wuss, 0xFF, 0xFF, 0xFF);
-  lt->mono     = 0;
+  lt->scale = 1;
+  lt->mono  = 0;
+  textstyle_reset(&lt->style);
 }
 
 /* tick the preview's options, in the menus and, if open, on screen */
@@ -2975,10 +2912,7 @@ static void lettering_pv_ticks(lettering_t *lt)
 {
   wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->scale_menu,
                                 lt->scale - 1);
-  wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->spacing_menu,
-                                lt->spacing);
-  wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->align_menu,
-                                (int) lt->md.align);
+  textstyle_ticks(&lt->style, lt->base.menu_handle);
   wuss_menu_tick_item_live(lt->base.menu_handle, &lt->pv_menu, LT_PV_MONO,
                            lt->mono);
 }
@@ -2988,18 +2922,12 @@ static void lettering_pv_ticks(lettering_t *lt)
 static result_t lettering_pre_submenu_open(lettering_t        *lt,
                                            const wuss_event_t *event)
 {
-  if (wuss_menu_handle_menu(event->data.pre_submenu_open.handle) !=
-      &lt->colours_menu)
+  result_t rc;
+
+  if (!textstyle_pre_submenu_open(&lt->style, event, &rc))
     return result_OK;
 
-  if (event->data.pre_submenu_open.index == LT_COLOURS_FG)
-  {
-    lt->colour_target = &lt->fg;
-    return wuss_colourmenu_open(lt->base.wuss, event, "Foreground", 0, lt->fg);
-  }
-
-  lt->colour_target = &lt->bg;
-  return wuss_colourmenu_open(lt->base.wuss, event, "Background", 0, lt->bg);
+  return rc;
 }
 
 static result_t lettering_edit_select(lettering_t *lt, int index)
@@ -3118,7 +3046,6 @@ static result_t lettering_menu_select(lettering_t        *lt,
   result_t           rc;
   const wuss_menu_t *menu;
   int                index;
-  wuss_colour_t      picked;
 
   menu  = event->data.menu_select.menu;
   index = event->data.menu_select.index;
@@ -3184,18 +3111,9 @@ static result_t lettering_menu_select(lettering_t        *lt,
   {
     lettering_pv_defaults(lt);
   }
-  else if (menu == &lt->spacing_menu)
+  else if (textstyle_select(&lt->style, lt->base.menu_handle, event))
   {
-    lt->spacing = index;
-  }
-  else if (menu == &lt->align_menu)
-  {
-    lt->md.align = (mdtext_align_t) index;
-  }
-  else if (lt->colour_target != NULL &&
-           wuss_colourmenu_selected(lt->base.wuss, event, &picked))
-  {
-    *lt->colour_target = picked;
+    /* ticked; drawn below */
   }
   else if (menu != &lt->pv_menu)
   {
@@ -3525,10 +3443,14 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   lt->target        = -1;
   lt->stroke_editor = -1;
   lt->drag_gid      = -1;
-  lettering_pv_defaults(lt);
   lt->next          = g.open;
   snprintf(lt->custom, sizeof(lt->custom), "%s", lettering_lorem);
   g.open            = lt;
+
+  rc = textstyle_init(&lt->style, lt->base.wuss, 0);
+  if (rc != result_OK)
+    return rc;
+  lettering_pv_defaults(lt);
 
   rc = lettering_alloc_pending(lt);
   if (rc != result_OK)
@@ -3594,9 +3516,6 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
     rc = wuss_saveas_set_option(lt->pv_saveas, "Transparent");
   if (rc != result_OK)
     return rc;
-
-  if (wuss_colourmenu_menu(lt->base.wuss) == NULL)
-    return result_OOM;
 
   lettering_menus_build(lt);
   lettering_title(lt);

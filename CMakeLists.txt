@@ -600,6 +600,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/histview.h
         apps/wuss/tasks/common/taskapp.c
         apps/wuss/tasks/common/taskapp.h
+        apps/wuss/tasks/common/textstyle.c
+        apps/wuss/tasks/common/textstyle.h
         apps/wuss/tasks/common/toneedit.c
         apps/wuss/tasks/common/toneedit.h
         apps/wuss/tasks/common/zxtask.c)

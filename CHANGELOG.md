@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Save (F3) writes the preview to a PNG,
   wrapped and scaled as shown and as tall as its lines, optionally on a
   transparent background.
+- Reading: Reset restores the font, spacing, alignment and colours.
 - `wuss_saveas_set_option` and `wuss_saveas_get_option`: an option button
   below a Save As dialogue's writable, e.g. "Transparent".
 - Painting: the New dialogue offers a colour depth (2, 4, 16, 256 or
