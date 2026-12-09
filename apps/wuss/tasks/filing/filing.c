@@ -3,6 +3,7 @@
 #if defined(WUSS_APP) && defined(WUSS_ICONBAR)
 
 #include <errno.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -745,13 +746,59 @@ static void filing_offer(filing_task_t           *task,
     *ref = sent;
 }
 
+/* Describe fw's selection for a wuss_MESSAGE_FILER_SELECTION: its screen
+ * box and cell range, and in count the files it holds. */
+static void filing_describe_selection(const filing_window_t  *fw,
+                                      wuss_filer_selection_t *sel)
+{
+  box_t                  content;
+  point_t                scroll;
+  int                    columns;
+  int                    i;
+  const dirlist_entry_t *entry;
+  box_t                  cell;
+
+  wuss_window_get_content_bounds(fw->window, &content);
+  wuss_window_get_scroll(fw->window, &scroll);
+  columns = MAX(1, wuss_gridview_get_columns(fw->gridview));
+
+  memset(sel, 0, sizeof(*sel));
+  box_reset(&sel->box);
+  wuss_gridview_get_cell_size(fw->gridview, &sel->item);
+  sel->mode = (int) wuss_gridview_get_mode(fw->gridview);
+  sel->col0 = INT_MAX;
+  sel->row0 = INT_MAX;
+  sel->col1 = -1;
+  sel->row1 = -1;
+
+  for (i = 0; i < dirlist_count(fw->listing); i++)
+  {
+    entry = dirlist_get(fw->listing, i);
+    if (entry == NULL || !wuss_gridview_is_selected(fw->gridview, i))
+      continue;
+
+    wuss_gridview_cell_box(fw->gridview, i, &cell);
+    box_union(&sel->box, &cell, &sel->box);
+    sel->col0 = MIN(sel->col0, i % columns);
+    sel->row0 = MIN(sel->row0, i / columns);
+    sel->col1 = MAX(sel->col1, i % columns);
+    sel->row1 = MAX(sel->row1, i / columns);
+    if (!entry->is_dir)
+      sel->count++;
+  }
+
+  box_translated(&sel->box, content.x0 - scroll.x, content.y0 - scroll.y,
+                 &sel->box);
+}
+
 /* The drag from window ended. On another Filer window, copy or move the
  * item there (see filing_transfer). Else offer each file to the window or
  * icon bar icon it was dropped on: a dragged item that is selected takes
- * the rest of the selection with it, as filing_transfer. Directories are
- * not offered. Drops on nothing, on window itself or after Escape do
- * nothing. As RISC OS, an ADJUST drag closes window once the transfer
- * completes; window stays open if any item fails. */
+ * the rest of the selection with it, as filing_transfer, and a
+ * wuss_MESSAGE_FILER_SELECTION goes first. Directories are not offered.
+ * Drops on nothing, on window itself or after Escape do nothing. As RISC
+ * OS, an ADJUST drag closes window once the transfer completes; window
+ * stays open if any item fails. */
 static void filing_drop(filing_task_t      *task,
                         wuss_window_t      *window,
                         const wuss_event_t *event)
@@ -761,6 +808,7 @@ static void filing_drop(filing_task_t      *task,
   filing_window_t       *from;
   wuss_msg_target_t      target = { NULL, NULL };
   unsigned int           ref;
+  wuss_filer_selection_t sel;
   int                    i;
   const dirlist_entry_t *entry;
   char                   src[DPTLIB_MAXPATH];
@@ -799,6 +847,11 @@ static void filing_drop(filing_task_t      *task,
   }
   else
   {
+    filing_describe_selection(from, &sel);
+    if (sel.count > 0)
+      (void) wuss_send_to(task->delegate, &target,
+                          wuss_MESSAGE_FILER_SELECTION, &sel, sizeof(sel), 0);
+
     for (i = 0; i < dirlist_count(from->listing); i++)
     {
       entry = dirlist_get(from->listing, i);
