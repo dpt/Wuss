@@ -37,6 +37,7 @@
 #include "framebuf/screen.h"
 #include "geom/box.h"
 #include "io/path.h"
+#include "utils/alloc.h"
 #include "wuss/icon.h"
 #include "wuss/task.h"
 #include "wuss/toolsprites.h"
@@ -746,6 +747,9 @@ static result_t run_wuss(const char    *resources,
   (void) reading_open_file(wuss, pathf("%s/resources/text/About_Wuss.md",
                                        wuss_get_resources(wuss)));
 #endif
+
+  /* creating a task charges what follows to it: stop charging the last */
+  alloc_counting_set_owner(0);
 
   wuss_redraw(wuss);
   wuss_frontend_present(frontend, &g.bm, NULL);

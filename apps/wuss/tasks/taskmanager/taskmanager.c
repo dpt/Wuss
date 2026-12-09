@@ -26,6 +26,7 @@
 #define TASKMANAGER_ROWS    10 /* the headings, then the statistics */
 #define TASKMANAGER_INDENT  8 /* px, of a child task's name per level */
 #define TASKMANAGER_BOLD    1 /* font slot of the bold weight */
+#define TASKMANAGER_BAR_K   4 /* KB of a task's memory per pixel of its bar */
 
 /* The figures counted here, in row order. */
 enum
@@ -51,8 +52,10 @@ static struct
   wuss_task_t        *task;
   wuss_window_t      *apps;   /* the task names window, or NULL when closed */
   wuss_window_t      *stats;  /* the statistics window, or NULL when closed */
+  size2d_t            apps_size; /* the apps window's document */
   int                 label_width;
   int                 value_width;
+  int                 figure_width; /* of a task's memory in the apps window */
   int                 row_height;
   taskmanager_stats_t shown;  /* the statistics last drawn */
   int                 low[TASKMANAGER_NCOUNTS];
@@ -100,10 +103,39 @@ static int taskmanager_text_width(int slot, const char *text)
   return width;
 }
 
-/* The apps window's document: one row for each task's name. */
-static size2d_t taskmanager_apps_size(int ntasks)
+/* The length in pixels of the bar of a task's memory. */
+static int taskmanager_bar_width(const wuss_task_t *task)
 {
-  return SIZE2D(2 * TASKMANAGER_MARGIN + tm.label_width,
+  return (int) DIVIDE_ROUNDING_UP(wuss_task_get_memory(task),
+                                  TASKMANAGER_BAR_K * 1024);
+}
+
+/* The x of the bars in the apps window: after the names, then the figures. */
+static int taskmanager_bar_x(void)
+{
+  return TASKMANAGER_MARGIN + tm.label_width +
+         2 * TASKMANAGER_GAP + tm.figure_width;
+}
+
+/* The apps window's document: one row for each task's name, figure and
+ * bar. */
+static size2d_t taskmanager_apps_size(void)
+{
+  const wuss_task_t *task;
+  int                ntasks;
+  int                bar_width;
+
+  ntasks    = 0;
+  bar_width = 0;
+  for (task = wuss_task_next(tm.wuss, NULL);
+       task != NULL;
+       task = wuss_task_next(tm.wuss, task))
+  {
+    ntasks++;
+    bar_width = MAX(bar_width, taskmanager_bar_width(task));
+  }
+
+  return SIZE2D(taskmanager_bar_x() + bar_width + TASKMANAGER_MARGIN,
                 2 * TASKMANAGER_MARGIN + ntasks * tm.row_height);
 }
 
@@ -140,9 +172,11 @@ static result_t taskmanager_open(wuss_window_t     **window,
   tm.label_width = taskmanager_text_width(0, "Current allocations");
   tm.value_width = MAX(taskmanager_text_width(0, "9,999,999,999"),
                        taskmanager_text_width(taskmanager_bold(), "Highest"));
+  tm.figure_width = taskmanager_text_width(0, "99,999K");
 
-  size = apps ? taskmanager_apps_size(wuss_task_count(tm.wuss))
-              : taskmanager_stats_size();
+  size = apps ? taskmanager_apps_size() : taskmanager_stats_size();
+  if (apps)
+    tm.apps_size = size;
 
   rc = wuss_window_create_at(tm.task, &task_place, size, title,
                              wuss_WINDOW_CLOSE | wuss_WINDOW_BACK | flags,
@@ -211,6 +245,8 @@ static result_t taskmanager_names(const wuss_event_t *event,
   const wuss_task_t *task;
   const wuss_task_t *root;
   const char        *name;
+  char               text[numfmt_GROUPED_MAX + 1]; /* and the 'K' */
+  const box_t       *bounds;
 
   /* ponytail: rescans the tasks per level, fine for the few tasks there are */
   for (task = wuss_task_next(tm.wuss, NULL);
@@ -222,10 +258,34 @@ static result_t taskmanager_names(const wuss_event_t *event,
       continue;
 
     name = wuss_task_get_name(task);
-    rc   = taskmanager_cell(event, 0, (*row)++, 0, indent,
+    rc   = taskmanager_cell(event, 0, *row, 0, indent,
                             name ? name : "(unnamed)");
     if (rc != result_OK)
       return rc;
+
+    /* a child's memory is in its app's figure */
+    if (root == task)
+    {
+      numfmt_grouped(DIVIDE_ROUNDING_UP(wuss_task_get_memory(task), 1024),
+                     text);
+      strcat(text, "K");
+      /* right aligned after the names; a wider figure runs to the left */
+      rc = taskmanager_cell(event, 0, *row, 0,
+                            tm.label_width + TASKMANAGER_GAP +
+                            tm.figure_width -
+                            taskmanager_text_width(0, text), text);
+      if (rc != result_OK)
+        return rc;
+    }
+
+    bounds = event->data.redraw.bounds;
+    screen_fill_rect(event->data.redraw.scr,
+                     bounds->x0 + taskmanager_bar_x(),
+                     bounds->y0 - event->data.redraw.scroll.y +
+                     TASKMANAGER_MARGIN + *row * tm.row_height + 1,
+                     SIZE2D(taskmanager_bar_width(task), tm.row_height - 2),
+                     colour_rgb(0x00, 0x00, 0xC0));
+    (*row)++;
 
     rc = taskmanager_names(event, task, indent + TASKMANAGER_INDENT, row);
     if (rc != result_OK)
@@ -323,6 +383,7 @@ static result_t taskmanager_handle(wuss_window_t      *window,
 {
   result_t            rc;
   taskmanager_stats_t stats;
+  size2d_t            size;
 
   NOT_USED(task_data);
 
@@ -345,16 +406,21 @@ static result_t taskmanager_handle(wuss_window_t      *window,
 
   case wuss_EVENT_IDLE:
     taskmanager_get_stats(&stats); /* even when closed: it tracks the counts */
-    if (tm.apps != NULL &&
-        stats.counts[TASKMANAGER_TASKS] != tm.shown.counts[TASKMANAGER_TASKS])
+    if (tm.apps != NULL)
     {
-      rc = wuss_window_set_doc(tm.apps,
-                               taskmanager_apps_size(stats.counts[TASKMANAGER_TASKS]));
-      if (rc != result_OK)
-        return rc;
+      /* it grows and shrinks with the tasks and their longest bar */
+      size = taskmanager_apps_size();
+      if (size.w != tm.apps_size.w || size.h != tm.apps_size.h)
+      {
+        rc = wuss_window_set_doc(tm.apps, size);
+        if (rc != result_OK)
+          return rc;
+        tm.apps_size = size;
+      }
     }
     /* creating a task allocates, so this catches a change of names even when
-     * the number of tasks is unchanged */
+     * the number of tasks is unchanged. Any change of a task's memory changes
+     * the total too. */
     if (memcmp(&stats, &tm.shown, sizeof(stats)) != 0)
     {
       if (tm.apps != NULL)

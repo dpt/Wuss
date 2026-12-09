@@ -142,7 +142,8 @@ wuss_window_state_t;
 enum
 {
   wuss_TASK__AUTOCLOSE = 1u << 0, /* self-destruct once the last window closes */
-  wuss_TASK__REAPING   = 1u << 1  /* teardown in progress; suppress autoclose */
+  wuss_TASK__REAPING   = 1u << 1, /* teardown in progress; suppress autoclose */
+  wuss_TASK__OWNER     = 1u << 2  /* claimed its alloc_owner slot */
 };
 
 #ifdef WUSS_ICONS
@@ -189,6 +190,9 @@ struct wuss_task
   unsigned int       flags;     /* wuss_TASK__* */
   wuss_task_t       *parent;    /* NULL, or the task whose destruction takes
                                  * this one with it; see wuss_set_task_parent */
+  int                alloc_owner; /* alloc_counting owner slot charged while it
+                                   * handles events: its own, or a child's
+                                   * parent's at its creation */
 #ifdef WUSS_ICONS
   struct wuss_iconpool iconpool; /* private pool, empty until loaded; looked up
                                   * ahead of the shared pool for this task's

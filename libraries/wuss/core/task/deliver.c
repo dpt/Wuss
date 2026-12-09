@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stddef.h>
 
+#include "utils/alloc.h"
 #include "wuss/task.h"
 
 #include "../impl.h"
@@ -62,6 +63,7 @@ result_t wuss__deliver(wuss_task_t        *task,
 {
   result_t rc;
   wuss_t  *wuss;
+  int      owner;
 
   if (task == NULL || task->handle == NULL)
     return result_OK;
@@ -72,8 +74,10 @@ result_t wuss__deliver(wuss_task_t        *task,
 
   /* many callers drop a handler's result, so report running out here. The
    * handler may destroy its task, so take wuss first */
-  wuss = task->wuss;
-  rc   = task->handle(win_or_null, ev, task->task_data);
+  wuss  = task->wuss;
+  owner = alloc_counting_set_owner(task->alloc_owner);
+  rc    = task->handle(win_or_null, ev, task->task_data);
+  alloc_counting_set_owner(owner);
   if (rc == result_OOM)
     wuss_oom(wuss);
 
