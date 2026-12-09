@@ -154,11 +154,32 @@ result_t taskapp_window_data_load(wuss_t                *wuss,
 static taskapp_instance_t   *g_instances; /* every live instance */
 
 static wuss_saveas_save_fn_t instance_save;
+static wuss_task_fn_t        instance_handle;
 
 static bool instance_modified(taskapp_instance_t *instance)
 {
   return instance->desc->modified != NULL &&
          instance->desc->modified(instance);
+}
+
+/* close the main window once the prompt allows it. An ADJUST close goes
+ * through the task's ADJUST close again, so the directory opens */
+static void instance_close(taskapp_instance_t *instance)
+{
+  wuss_event_t event;
+
+  if (!instance->adjust_close)
+  {
+    (void) wuss_window_try_close(instance->window); /* frees instance */
+    return;
+  }
+
+  instance->adjust_close = false;
+
+  memset(&event, 0, sizeof(event));
+  event.kind = wuss_EVENT_CLOSE_ADJUST;
+  /* frees instance */
+  (void) instance_handle(instance->window, &event, instance);
 }
 
 /* wuss_dcs_choice_fn_t: opaque is the taskapp_instance_t */
@@ -172,7 +193,7 @@ static result_t instance_chosen(wuss_dcs_choice_t choice, void *opaque)
   if (choice == wuss_DCS_DISCARD)
   {
     instance->discard = true;
-    (void) wuss_window_try_close(instance->window); /* frees instance */
+    instance_close(instance); /* frees instance */
   }
   else if (choice == wuss_DCS_SAVE)
   {
@@ -182,6 +203,10 @@ static result_t instance_chosen(wuss_dcs_choice_t choice, void *opaque)
     if (instance->path[0] == '\0' ||
         instance_save(instance->path, instance) != result_OK)
       return wuss_saveas_open(instance->saveas);
+  }
+  else
+  {
+    instance->adjust_close = false;
   }
 
   return result_OK;
@@ -234,14 +259,27 @@ static result_t instance_handle(wuss_window_t      *window,
   if (event->kind == wuss_EVENT_IDLE && instance->close_now)
   {
     instance->close_now = false;
-    (void) wuss_window_try_close(instance->window); /* frees instance */
+    instance_close(instance); /* frees instance */
     return result_OK;
   }
 
   /* back to work on the document: a later save no longer closes it */
   if ((event->kind == wuss_EVENT_MOUSE || event->kind == wuss_EVENT_KEY) &&
       window == instance->window)
+  {
     instance->close_after_save = false;
+    /* a move over the window while the prompt is open is not work */
+    if (event->kind == wuss_EVENT_KEY ||
+        event->data.mouse.action == wuss_MOUSE_DOWN)
+      instance->adjust_close = false;
+  }
+
+  /* an ADJUST close that the prompt will stop: once the prompt lets the
+   * close go ahead, close by ADJUST again */
+  if (event->kind == wuss_EVENT_CLOSE_ADJUST && window == instance->window &&
+      (event->data.close_adjust.modifiers & wuss_KEY_MOD_SHIFT) == 0 &&
+      !instance->discard && instance_modified(instance))
+    instance->adjust_close = true;
 
   if (event->kind == wuss_EVENT_MENU_CLOSED)
     instance->menu_handle = NULL;

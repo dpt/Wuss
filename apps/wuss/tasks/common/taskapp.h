@@ -51,6 +51,9 @@ struct taskapp_instance
   bool                  discard;     /* close without asking */
   bool                  close_after_save; /* Save picked in the prompt */
   bool                  close_now;   /* saved: close at the next idle */
+  bool                  adjust_close; /* the prompt came from an ADJUST
+                                      * close: close by ADJUST again, so the
+                                      * document's directory opens */
 };
 
 /* Open an instance as desc->create does for a task that manages its own
