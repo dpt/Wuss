@@ -168,6 +168,9 @@ static result_t painting_load(painting_task_t *pt, const char *path)
 static wuss_scaleview_choice_fn_t painting_scaleview_choice;
 static paintingnew_accept_fn_t    painting_resize_accept;
 
+/* one "Scale view" dialogue for every instance */
+static displaymenu_scale_t        painting_scaleview;
+
 /* the Transform submenu's rows, in orient_t order */
 static const char *const painting_xform_names[orient__LIMIT] =
 {
@@ -392,13 +395,13 @@ static result_t painting_build(painting_task_t            *task,
     return rc;
   painting_layers_changed(task);
 
-  rc = wuss_scaleview_create(task->base.wuss, painting_scaleview_choice, task,
-                             &task->scaleview);
+  rc = displaymenu_scale_get(&painting_scaleview, task->base.wuss,
+                             painting_scaleview_choice, &task->scaleview);
   if (rc != result_OK)
     return rc;
 
-  dithermenu_init(&task->dither, task->dithering);
-  dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->dither, task->dithering);
+  displaymenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
 
   for (i = 0; i < PAINTING_VIEW_GRID; i++)
     WUSS_MENU_ITEM(task->view_items, i, painting_view_names[i],
@@ -1218,7 +1221,8 @@ static result_t painting_set_zoom(painting_task_t *pt, int zoom)
   pt->held = 0;
   pt->zoom = zoom;
   painting_title(pt);
-  (void) wuss_scaleview_set_percent(pt->scaleview, zoom * 100);
+  if (pt == painting_scaleview.owner)
+    (void) wuss_scaleview_set_percent(pt->scaleview, zoom * 100);
   wuss_window_invalidate_visible(pt->base.window);
   return painting_fit(pt);
 }
@@ -1317,8 +1321,8 @@ static result_t painting_scaleview_choice(wuss_scaleview_choice_t choice,
   box_t            content;
   int              zoom;
 
-  pt = opaque;
-  if (pt->base.window == NULL)
+  pt = ((displaymenu_scale_t *) opaque)->owner;
+  if (pt == NULL || pt->base.window == NULL)
     return result_OK;
 
   if (choice == wuss_SCALEVIEW_FIT_SCREEN)
@@ -1607,6 +1611,7 @@ static result_t painting_menu_open(painting_task_t *pt)
   rc = wuss_scaleview_set_percent(pt->scaleview, pt->zoom * 100);
   if (rc != result_OK)
     return rc;
+  painting_scaleview.owner = pt;
 
   return wuss_menu_open_at_pointer(pt->base.delegate, &pt->base.menu,
                                    &pt->base.menu_handle);
@@ -1764,8 +1769,8 @@ static result_t painting_handle(wuss_window_t      *window,
     }
     if (event->data.menu_select.menu == &pt->dither.menu)
     {
-      pt->dithering = dithermenu_select(&pt->dither, pt->base.menu_handle,
-                                        event->data.menu_select.index);
+      pt->dithering = displaymenu_select(&pt->dither, pt->base.menu_handle,
+                                         event->data.menu_select.index);
       wuss_window_invalidate_visible(pt->base.window);
       return result_OK;
     }
@@ -1844,7 +1849,7 @@ static result_t painting_handle(wuss_window_t      *window,
     wuss_stringset_destroy(pt->sizebar_set);
     toneedit_destroy(pt->tone_editor);
     tonemap_destroy(pt->tone);
-    wuss_scaleview_destroy(pt->scaleview);
+    displaymenu_scale_put(&painting_scaleview, pt, &pt->scaleview);
     paintingnew_destroy(pt->resize);
     wuss_saveas_destroy(pt->pal_saveas);
     free(pt->lasso);

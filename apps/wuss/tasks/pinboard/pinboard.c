@@ -26,7 +26,7 @@
 
 #include "../apps.h"
 #include "../common/common.h"
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../tasks.h"
 
 #define PINBOARD_CELL_W 96
@@ -157,7 +157,7 @@ typedef struct pinboard
 
   const bitmap_t    *glyph_dir;
 
-  dithermenu_t       dither; /* "Display" submenu */
+  displaymenu_t       dither; /* "Display" submenu */
   wuss_menu_item_t   pattern_items[NELEMS(pinboard_patterns)];
   wuss_menu_t        pattern_menu;
   wuss_menu_item_t   image_items[PINBOARD_IMAGE__LIMIT];
@@ -1004,7 +1004,7 @@ static result_t pinboard_menu_select(pinboard_t         *pb,
 
   if (menu == &pb->dither.menu)
   {
-    pb->dithering = dithermenu_select(&pb->dither, pb->menu_handle, index);
+    pb->dithering = displaymenu_select(&pb->dither, pb->menu_handle, index);
     wuss_window_invalidate_visible(pb->window);
     return result_OK;
   }
@@ -1404,7 +1404,7 @@ static void pinboard_menus(pinboard_t *pb)
   WUSS_MENU_TITLE(pb->sel_menu, "Selection", pb->sel_items,
                   NELEMS(pb->sel_items));
 
-  dithermenu_init(&pb->dither, pb->dithering);
+  displaymenu_init(&pb->dither, pb->dithering);
 
   WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &pb->dither.display);

@@ -31,7 +31,7 @@
 #include "wuss/window.h"
 
 #include "../apps.h"
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
@@ -58,7 +58,7 @@ typedef struct viewing_task
   wuss_menu_t   *menu;      /* owned: MENU-button demo tree, built from a
                               * descriptor string; rebuilt on each open,
                               * freed at QUIT */
-  dithermenu_t   dither;     /* "Display" submenu, borrowed by menu */
+  displaymenu_t   dither;     /* "Display" submenu, borrowed by menu */
   screen_dither_t dithering; /* method for paletted screens */
   colour_t       colour_pasteboard; /* stage: outside the page */
   colour_t       colour_paper;      /* page; the band behind the image when
@@ -159,11 +159,8 @@ static result_t viewing_fit(viewing_task_t *ic)
 
 static wuss_scaleview_choice_fn_t viewing_scaleview_choice;
 
-/* One "Scale view" dialogue serves every instance. It acts on the instance
- * whose menu last opened, and is freed when the last instance quits. */
-static wuss_scaleview_t *viewing_scaleview;
-static int               viewing_scaleview_refs;
-static viewing_task_t   *viewing_scaleview_owner;
+/* one "Scale view" dialogue for every instance */
+static displaymenu_scale_t        viewing_scaleview;
 
 static result_t viewing_init(viewing_task_t *task)
 {
@@ -195,18 +192,13 @@ static result_t viewing_init(viewing_task_t *task)
   wuss_colourlist_init(&task->colours, task->base.wuss, 4, colour_fields,
                        colour_names);
 
-  if (viewing_scaleview == NULL)
-  {
-    rc = wuss_scaleview_create(task->base.wuss, viewing_scaleview_choice,
-                               NULL, &viewing_scaleview);
-    if (rc != result_OK)
-      return rc;
-  }
-  task->scaleview = viewing_scaleview;
-  viewing_scaleview_refs++;
+  rc = displaymenu_scale_get(&viewing_scaleview, task->base.wuss,
+                             viewing_scaleview_choice, &task->scaleview);
+  if (rc != result_OK)
+    return rc;
 
-  dithermenu_init(&task->dither, task->dithering);
-  dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->dither, task->dithering);
+  displaymenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
 
   /* filled by viewing_info_update as each image loads */
   row.label = "Name";
@@ -583,7 +575,7 @@ static result_t viewing_zoom(viewing_task_t *ic, int percent)
 
   ic->scale = percent;
   viewing_title(ic);
-  if (ic == viewing_scaleview_owner)
+  if (ic == viewing_scaleview.owner)
     (void) wuss_scaleview_set_percent(ic->scaleview, percent);
   wuss_window_invalidate_visible(ic->base.window);
   return viewing_fit(ic);
@@ -636,9 +628,7 @@ static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
   box_t           visible;
   box_t           content;
 
-  NOT_USED(opaque);
-
-  ic = viewing_scaleview_owner;
+  ic = ((displaymenu_scale_t *) opaque)->owner;
   if (ic == NULL)
     return result_OK; /* its viewer has closed */
 
@@ -654,7 +644,7 @@ static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
     rc = viewing_zoom(ic, viewing_fit_percent(ic, avail));
     if (rc != result_OK)
       return rc;
-    (void) wuss_window_place(ic->base.window, &dithermenu_fit_place);
+    (void) wuss_window_place(ic->base.window, &displaymenu_fit_place);
     return result_OK;
   }
   else if (choice == wuss_SCALEVIEW_FIT_WINDOW)
@@ -771,7 +761,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
     wuss_menu_destroy(m);
     return rc;
   }
-  viewing_scaleview_owner = ic;
+  viewing_scaleview.owner = ic;
 
   /* '>' would deep-copy a submenu, so its picks would not match ours: point
    * "Display" and "Colours" at per-instance submenus built at create time,
@@ -865,7 +855,7 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
                               VIEWING_MENU_RESET_ORIGIN, !ic->tile);
 
   wuss_menu_disable_item_live(ic->base.menu_handle, &ic->dither.display,
-                              DITHERMENU_SCALE, ic->tile);
+                              DISPLAYMENU_SCALE, ic->tile);
 
   /* a resize stops at the screen's edge, so start from its top left */
   if (ic->tile)
@@ -934,7 +924,8 @@ static result_t viewing_handle(wuss_window_t      *window,
     }
     if (menu == &ic->dither.menu)
     {
-      ic->dithering = dithermenu_select(&ic->dither, ic->base.menu_handle, index);
+      ic->dithering = displaymenu_select(&ic->dither, ic->base.menu_handle,
+                                         index);
       wuss_window_invalidate_visible(ic->base.window);
     }
     return result_OK;
@@ -962,8 +953,8 @@ static result_t viewing_handle(wuss_window_t      *window,
       ic->base.menu_handle = NULL;
       wuss_info_destroy(ic->info);
       ic->info = NULL;
-      if (viewing_scaleview_owner == ic)
-        viewing_scaleview_owner = NULL;
+      if (viewing_scaleview.owner == ic)
+        viewing_scaleview.owner = NULL;
     }
     return result_OK;
 
@@ -975,13 +966,7 @@ static result_t viewing_handle(wuss_window_t      *window,
 
   case wuss_EVENT_QUIT:
     wuss_menu_destroy(ic->menu);
-    if (viewing_scaleview_owner == ic)
-      viewing_scaleview_owner = NULL;
-    if (ic->scaleview != NULL && --viewing_scaleview_refs == 0)
-    {
-      wuss_scaleview_destroy(viewing_scaleview);
-      viewing_scaleview = NULL;
-    }
+    displaymenu_scale_put(&viewing_scaleview, ic, &ic->scaleview);
     wuss_info_destroy(ic->info);
     viewing_release(ic);
     return result_OK;

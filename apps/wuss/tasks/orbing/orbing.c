@@ -31,7 +31,7 @@
 #include "wuss/window.h"
 
 #include "../apps.h"
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
@@ -94,7 +94,7 @@ typedef struct orbing_task
   /* "Light" submenu: one row per light */
   wuss_menu_item_t   light_items[ORBING_NLIGHTS];
   wuss_menu_t        light_menu;
-  dithermenu_t       dither;     /* "Display" submenu */
+  displaymenu_t       dither;     /* "Display" submenu */
   screen_dither_t    dithering;  /* how the preview is blitted */
   int                current;    /* index of the light a drag moves */
   int                dragging;   /* non-zero while a SELECT drag is live */
@@ -924,7 +924,7 @@ static result_t orbing_init(orbing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  dithermenu_init(&task->dither, task->dithering);
+  displaymenu_init(&task->dither, task->dithering);
 
   WUSS_MENU_ITEM_MENU(task->menu_items, ORBING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->dither.display);
@@ -1523,8 +1523,8 @@ static result_t orbing_menu_select(orbing_task_t      *task,
 
   if (event->data.menu_select.menu == &task->dither.menu)
   {
-    task->dithering = dithermenu_select(&task->dither, task->base.menu_handle,
-                                        index);
+    task->dithering = displaymenu_select(&task->dither,
+                                         task->base.menu_handle, index);
     orbing_invalidate_preview(task);
     return result_OK;
   }

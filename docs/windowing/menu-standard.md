@@ -29,7 +29,7 @@ this order. Leave out any entry the app has nothing for.
    `Clear selection`, Find.
 3. **`View ⇒`** — how the app shows the document, not what it holds: new view,
    view options, grids, scale and zoom, `Display ⇒` with its
-   `Dithering ⇒` (`dithermenu_t`'s `display`).
+   `Dithering ⇒` (`displaymenu_t`'s `display`).
 4. **`<Object> ⇒`** — operations on one type of document object, named for
    that type: `Text` in a text editor. An app with several object types has
    one entry for each, such as `Text`, `Style` and `Page`, or `Selection`,

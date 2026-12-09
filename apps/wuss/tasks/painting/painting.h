@@ -22,7 +22,7 @@
 #include "wuss/task.h"
 #include "wuss/window.h"
 
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/toneedit.h"
 #include "../palette/palette.h"
@@ -134,7 +134,7 @@ enum
   PAINTING_VIEW_LAYERBAR,  /* the layers, on the right */
   PAINTING_VIEW_GRID,      /* submenu: one row per painting_grid_sizes entry */
   PAINTING_VIEW_TILED,     /* ticked while PAINTING_SYM_TILED is on */
-  PAINTING_VIEW_DISPLAY,   /* submenu: dithermenu_t's Display */
+  PAINTING_VIEW_DISPLAY,   /* submenu: displaymenu_t's Display */
   PAINTING_VIEW__COUNT
 };
 
@@ -347,8 +347,9 @@ typedef struct painting_task
   wuss_menu_t        grid_menu;
   int                grid;      /* the user grid's cell in canvas pixels, or 0
                                  * for none */
-  dithermenu_t       dither;
-  wuss_scaleview_t  *scaleview; /* owned: "Display"'s "Scale view" leaf */
+  displaymenu_t       dither;
+  wuss_scaleview_t  *scaleview; /* borrowed: "Display"'s "Scale view" leaf,
+                                 * shared by every instance */
   screen_dither_t    dithering; /* how the canvas is blitted */
   char               row_text[painting_SETTING__COUNT][WUSS_SLIDER_ROW_BUF];
   wuss_swatches_t    swatches;  /* the palette, as a colour grid; selected is

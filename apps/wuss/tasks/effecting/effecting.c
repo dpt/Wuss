@@ -94,9 +94,12 @@ static result_t effecting_fit(effecting_task_t *ec)
   return task_window_fit(ec->base.delegate, &ec->base.window, "Effecting",
                          wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
                          wuss_NO_BACKDROP, /* the image covers it all */
-                         dithermenu_scaled_size(ec->source.size, ec->scale),
+                         displaymenu_scaled_size(ec->source.size, ec->scale),
                          SIZE2D(32, 32));
 }
+
+/* one "Scale view" dialogue for every instance */
+static displaymenu_scale_t effecting_scaleview;
 
 /* The "Scale view" dialogue's choice */
 static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
@@ -105,19 +108,19 @@ static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
 {
   effecting_task_t *ec;
 
-  ec = opaque;
+  ec = ((displaymenu_scale_t *) opaque)->owner;
 
-  if (ec->base.window == NULL)
+  if (ec == NULL || ec->base.window == NULL)
     return result_OK;
 
-  ec->scale = dithermenu_scale_percent(ec->base.window, choice, percent,
-                                       ec->source.size);
+  ec->scale = displaymenu_scale_percent(ec->base.window, choice, percent,
+                                        ec->source.size);
   task_set_doc_title(ec->base.window, path_leaf(ec->path), "Effecting", 0,
                      ec->scale);
   (void) wuss_scaleview_set_percent(ec->scaleview, ec->scale);
   wuss_window_invalidate_visible(ec->base.window);
   if (effecting_fit(ec) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
-    (void) wuss_window_place(ec->base.window, &dithermenu_fit_place);
+    (void) wuss_window_place(ec->base.window, &displaymenu_fit_place);
 
   return result_OK;
 }
@@ -207,8 +210,8 @@ static result_t effecting_saveas_bitmap(bitmap_t **out, void *opaque)
 /* Builds the static menus; the flags are set per open. */
 static void effecting_build_menus(effecting_task_t *task)
 {
-  dithermenu_init(&task->dither, task->dithering);
-  dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->dither, task->dithering);
+  displaymenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_BORROWED_SUBMENU, &task->dither.display);
@@ -247,8 +250,8 @@ static result_t effecting_init(effecting_task_t *task)
 
   histview_init(&task->histogram, &task->base);
 
-  rc = wuss_scaleview_create(wuss, effecting_scaleview_choice, task,
-                             &task->scaleview);
+  rc = displaymenu_scale_get(&effecting_scaleview, wuss,
+                             effecting_scaleview_choice, &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -260,7 +263,7 @@ static result_t effecting_init(effecting_task_t *task)
 static void effecting_quit(effecting_task_t *task)
 {
   effectstack_destroy(&task->stack);
-  wuss_scaleview_destroy(task->scaleview);
+  displaymenu_scale_put(&effecting_scaleview, task, &task->scaleview);
   free(task->source.base);
 }
 
@@ -282,10 +285,10 @@ static result_t effecting_redraw(const wuss_event_t *event, void *task_data)
 
   bm = ec->show_original ? &ec->source : &ec->stack.result;
 
-  return dithermenu_draw(scr,
-                         bounds->x0 - event->data.redraw.scroll.x,
-                         bounds->y0 - event->data.redraw.scroll.y,
-                         bm, ec->scale, ec->dithering);
+  return displaymenu_draw(scr,
+                          bounds->x0 - event->data.redraw.scroll.x,
+                          bounds->y0 - event->data.redraw.scroll.y,
+                          bm, ec->scale, ec->dithering);
 }
 
 static result_t effecting_open_menu(effecting_task_t *ec)
@@ -295,6 +298,7 @@ static result_t effecting_open_menu(effecting_task_t *ec)
   rc = wuss_scaleview_set_percent(ec->scaleview, ec->scale);
   if (rc != result_OK)
     return rc;
+  effecting_scaleview.owner = ec;
 
   return wuss_menu_open_at_pointer(ec->base.delegate, &ec->base.menu,
                                    &ec->base.menu_handle);
@@ -311,8 +315,8 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
 
   if (menu == &ec->dither.menu)
   {
-    ec->dithering = dithermenu_select(&ec->dither, ec->base.menu_handle,
-                                      index);
+    ec->dithering = displaymenu_select(&ec->dither, ec->base.menu_handle,
+                                       index);
     wuss_window_invalidate_visible(ec->base.window);
     return result_OK;
   }
