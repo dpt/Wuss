@@ -75,8 +75,9 @@ typedef struct viewing_task
   point_t        grab;      /* pointer position at the last drag event */
   int            dragging;  /* SELECT held: pointer moves drag the origin */
   int            scale;     /* percent; tiling ignores it */
-  wuss_scaleview_t *scaleview; /* owned: "Scale view" dialogue, a leaf of
-                                * the "Display" submenu; freed at QUIT */
+  wuss_scaleview_t *scaleview; /* borrowed: viewing_scaleview, a leaf of the
+                                * "Display" submenu; non-NULL while this
+                                * instance holds a reference to it */
   wuss_info_t   *info;      /* owned: "Info" box, refilled as each image
                              * loads; freed at QUIT */
 }
@@ -158,6 +159,12 @@ static result_t viewing_fit(viewing_task_t *ic)
 
 static wuss_scaleview_choice_fn_t viewing_scaleview_choice;
 
+/* One "Scale view" dialogue serves every instance. It acts on the instance
+ * whose menu last opened, and is freed when the last instance quits. */
+static wuss_scaleview_t *viewing_scaleview;
+static int               viewing_scaleview_refs;
+static viewing_task_t   *viewing_scaleview_owner;
+
 static result_t viewing_init(viewing_task_t *task)
 {
   static const char *const colour_names[4] =
@@ -188,10 +195,15 @@ static result_t viewing_init(viewing_task_t *task)
   wuss_colourlist_init(&task->colours, task->base.wuss, 4, colour_fields,
                        colour_names);
 
-  rc = wuss_scaleview_create(task->base.wuss, viewing_scaleview_choice, task,
-                             &task->scaleview);
-  if (rc != result_OK)
-    return rc;
+  if (viewing_scaleview == NULL)
+  {
+    rc = wuss_scaleview_create(task->base.wuss, viewing_scaleview_choice,
+                               NULL, &viewing_scaleview);
+    if (rc != result_OK)
+      return rc;
+  }
+  task->scaleview = viewing_scaleview;
+  viewing_scaleview_refs++;
 
   dithermenu_init(&task->dither, task->dithering);
   dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
@@ -571,7 +583,8 @@ static result_t viewing_zoom(viewing_task_t *ic, int percent)
 
   ic->scale = percent;
   viewing_title(ic);
-  (void) wuss_scaleview_set_percent(ic->scaleview, percent);
+  if (ic == viewing_scaleview_owner)
+    (void) wuss_scaleview_set_percent(ic->scaleview, percent);
   wuss_window_invalidate_visible(ic->base.window);
   return viewing_fit(ic);
 }
@@ -623,7 +636,11 @@ static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
   box_t           visible;
   box_t           content;
 
-  ic = opaque;
+  NOT_USED(opaque);
+
+  ic = viewing_scaleview_owner;
+  if (ic == NULL)
+    return result_OK; /* its viewer has closed */
 
   if (choice == wuss_SCALEVIEW_FIT_SCREEN)
   {
@@ -754,6 +771,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
     wuss_menu_destroy(m);
     return rc;
   }
+  viewing_scaleview_owner = ic;
 
   /* '>' would deep-copy a submenu, so its picks would not match ours: point
    * "Display" and "Colours" at per-instance submenus built at create time,
@@ -944,8 +962,8 @@ static result_t viewing_handle(wuss_window_t      *window,
       ic->base.menu_handle = NULL;
       wuss_info_destroy(ic->info);
       ic->info = NULL;
-      wuss_scaleview_destroy(ic->scaleview);
-      ic->scaleview = NULL;
+      if (viewing_scaleview_owner == ic)
+        viewing_scaleview_owner = NULL;
     }
     return result_OK;
 
@@ -957,7 +975,13 @@ static result_t viewing_handle(wuss_window_t      *window,
 
   case wuss_EVENT_QUIT:
     wuss_menu_destroy(ic->menu);
-    wuss_scaleview_destroy(ic->scaleview);
+    if (viewing_scaleview_owner == ic)
+      viewing_scaleview_owner = NULL;
+    if (ic->scaleview != NULL && --viewing_scaleview_refs == 0)
+    {
+      wuss_scaleview_destroy(viewing_scaleview);
+      viewing_scaleview = NULL;
+    }
     wuss_info_destroy(ic->info);
     viewing_release(ic);
     return result_OK;
