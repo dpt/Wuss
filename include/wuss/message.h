@@ -107,9 +107,9 @@ enum
    *  objected to a PreQuit sends this once its user has agreed to quit. No
    *  payload. */
   wuss_MESSAGE_SHUTDOWN,
-  /** Filer -> drop target: a selection was dragged here, as RISC OS's
-   *  Message_FilerSelection. Sent plain, just before the DataLoads for the
-   *  selected files; see wuss_filer_selection_t. */
+  /** Filer or Pinboard -> drop target: a selection was dragged here, as RISC
+   *  OS's Message_FilerSelection. Sent plain, just before the DataLoads for
+   *  the selected files; see wuss_filer_selection_t. */
   wuss_MESSAGE_FILER_SELECTION
 };
 
@@ -244,11 +244,12 @@ typedef struct
 wuss_data_open_t;
 
 /**
- * Wire payload for \ref wuss_MESSAGE_FILER_SELECTION. Describes the Filer
- * selection whose files follow as \c count DataLoads, so that a target can
- * expect several, or lay out what it loads as the Filer showed it. The box
- * and the cell range cover every selected item, directories included;
- * directories are not loaded. Columns and rows count from 0 at the top left.
+ * Wire payload for \ref wuss_MESSAGE_FILER_SELECTION. Describes the
+ * selection whose items follow as \c count DataLoads, so that a target can
+ * expect several, or lay out what it loads as the sender showed it. The box
+ * and the cell range cover every selected item. The Filer does not send
+ * directories, but they still count towards the box and range. Columns and
+ * rows count from 0 at the top left.
  */
 typedef struct
 {

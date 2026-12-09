@@ -2,6 +2,7 @@
 
 #ifdef WUSS_APP
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -709,14 +710,54 @@ static void pinboard_drag_maybe(pinboard_t *pb, point_t p)
   pb->press = -1;
 }
 
+/* Describe the selected pins for a wuss_MESSAGE_FILER_SELECTION, as Filing
+ * describes its selection: their screen box and grid range, and in count
+ * the pins, each of which is offered. */
+static void pinboard_describe_selection(const pinboard_t       *pb,
+                                        wuss_filer_selection_t *sel)
+{
+  int   rows;
+  int   i;
+  box_t box;
+  int   cell;
+
+  rows = pinboard_rows(pb);
+
+  memset(sel, 0, sizeof(*sel));
+  box_reset(&sel->box);
+  sel->item = SIZE2D(PINBOARD_CELL_W, PINBOARD_CELL_H(pb->wuss));
+  sel->col0 = INT_MAX;
+  sel->row0 = INT_MAX;
+  sel->col1 = -1;
+  sel->row1 = -1;
+
+  for (i = 0; i < pb->npins; i++)
+  {
+    if (!pb->pins[i].selected)
+      continue;
+
+    box  = pinboard_pin_box(pb, &pb->pins[i]);
+    cell = pinboard_cell_at(pb, pb->pins[i].pos);
+    box_union(&sel->box, &box, &sel->box);
+    sel->col0 = MIN(sel->col0, cell / rows);
+    sel->row0 = MIN(sel->row0, cell % rows);
+    sel->col1 = MAX(sel->col1, cell / rows);
+    sel->row1 = MAX(sel->row1, cell % rows);
+    sel->count++;
+  }
+}
+
 /* a pin dragged onto the backdrop moves to the cell it was dropped on; onto
  * any other window it is offered to that window as a DataLoad, as a file
- * dragged from Filing is */
+ * dragged from Filing is. A selected pin takes the rest of the selection
+ * with it, after a wuss_MESSAGE_FILER_SELECTION. */
 static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
 {
-  int               i;
-  point_t           p;
-  wuss_msg_target_t target;
+  int                    i;
+  point_t                p;
+  wuss_msg_target_t      target;
+  wuss_filer_selection_t sel;
+  int                    j;
 
   i        = pb->drag;
   pb->drag = -1;
@@ -740,8 +781,22 @@ static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
 
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
-  (void) wuss_send_to(pb->task, &target, wuss_MESSAGE_DATA_LOAD,
-                      pb->pins[i].path, strlen(pb->pins[i].path) + 1, 0);
+
+  if (!pb->pins[i].selected)
+  {
+    (void) wuss_send_to(pb->task, &target, wuss_MESSAGE_DATA_LOAD,
+                        pb->pins[i].path, strlen(pb->pins[i].path) + 1, 0);
+    return;
+  }
+
+  pinboard_describe_selection(pb, &sel);
+  (void) wuss_send_to(pb->task, &target, wuss_MESSAGE_FILER_SELECTION, &sel,
+                      sizeof(sel), 0);
+
+  for (j = 0; j < pb->npins; j++)
+    if (pb->pins[j].selected)
+      (void) wuss_send_to(pb->task, &target, wuss_MESSAGE_DATA_LOAD,
+                          pb->pins[j].path, strlen(pb->pins[j].path) + 1, 0);
 }
 
 /* ----------------------------------------------------------------------- */

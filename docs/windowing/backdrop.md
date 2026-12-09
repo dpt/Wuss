@@ -139,7 +139,10 @@ Pinboard
   running app claims the file, the Pinboard starts the app for its type and
   sends it once more, as Filing does.
 - **Drag out.** Dropping a pinned icon on another window sends that window
-  `wuss_MESSAGE_DATA_LOAD(path)`, as the Filing task's drag-out does.
+  `wuss_MESSAGE_DATA_LOAD(path)`, as the Filing task's drag-out does. A
+  selected icon takes the whole selection: the Pinboard first sends
+  `wuss_MESSAGE_FILER_SELECTION` (see `wuss_filer_selection_t`), then one
+  DataLoad for each selected icon, directories included.
 - **Remove.** `Selection > Remove` unpins the icon. It never deletes the
   file.
 - **Missing files.** A pinned path that no longer exists remains pinned.
