@@ -648,6 +648,24 @@ static result_t filing_transfer_one(filing_task_t   *task,
   return rc;
 }
 
+/* whether the dragged item path is selected in from (or NULL), so that the
+ * drag takes the rest of from's selection with it */
+static int filing_drag_is_selected(const filing_window_t *from,
+                                   const char            *path)
+{
+  const dirlist_entry_t *entry;
+  int                    i;
+
+  for (i = 0; from != NULL && i < dirlist_count(from->listing); i++)
+  {
+    entry = dirlist_get(from->listing, i);
+    if (entry != NULL && strcmp(entry->leaf, path_leaf(path)) == 0)
+      return wuss_gridview_is_selected(from->gridview, i);
+  }
+
+  return 0;
+}
+
 /* As RISC OS, an item dragged from one directory display to another is
  * copied there, or with Shift held moved. A dragged item that is selected
  * in from takes the rest of from's selection with it. path is the dragged
@@ -660,26 +678,15 @@ static int filing_transfer(filing_task_t   *task,
 {
   result_t               rc;
   int                    move;
-  const dirlist_entry_t *entry;
   int                    all;
   int                    i;
+  const dirlist_entry_t *entry;
   char                   src[DPTLIB_MAXPATH];
   int                    failed;
   char                   message[256];
 
   move = (wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) != 0;
-
-  /* whether the dragged item is selected */
-  all = 0;
-  for (i = 0; from != NULL && i < dirlist_count(from->listing); i++)
-  {
-    entry = dirlist_get(from->listing, i);
-    if (entry != NULL && strcmp(entry->leaf, path_leaf(path)) == 0)
-    {
-      all = wuss_gridview_is_selected(from->gridview, i);
-      break;
-    }
-  }
+  all  = filing_drag_is_selected(from, path);
 
   failed = 0;
   if (!all)
@@ -720,21 +727,43 @@ static int filing_transfer(filing_task_t   *task,
   return failed;
 }
 
+/* Offer the file path to target as a DataLoad: a directory is not offered.
+ * Sets *ref to the message's reference, or leaves it alone. */
+static void filing_offer(filing_task_t           *task,
+                         const wuss_msg_target_t *target,
+                         const char              *path,
+                         unsigned int            *ref)
+{
+  unsigned int sent;
+
+  if (path_is_dir(path))
+    return;
+
+  if (wuss_send_recorded_to(task->delegate, target,
+                            wuss_MESSAGE_DATA_LOAD, path,
+                            strlen(path) + 1, 0, &sent) == result_OK)
+    *ref = sent;
+}
+
 /* The drag from window ended. On another Filer window, copy or move the
- * item there (see filing_transfer). Else offer a file to the window or icon
- * bar icon it was dropped on: a directory is not offered. Drops on nothing,
- * on window itself or after Escape do nothing. As RISC OS, an ADJUST drag
- * closes window once the transfer completes; window stays open if any item
- * fails. */
+ * item there (see filing_transfer). Else offer each file to the window or
+ * icon bar icon it was dropped on: a dragged item that is selected takes
+ * the rest of the selection with it, as filing_transfer. Directories are
+ * not offered. Drops on nothing, on window itself or after Escape do
+ * nothing. As RISC OS, an ADJUST drag closes window once the transfer
+ * completes; window stays open if any item fails. */
 static void filing_drop(filing_task_t      *task,
                         wuss_window_t      *window,
                         const wuss_event_t *event)
 {
-  char              path[DPTLIB_MAXPATH];
-  filing_window_t  *to;
-  filing_window_t  *from;
-  wuss_msg_target_t target = { NULL, NULL };
-  unsigned int      ref;
+  char                   path[DPTLIB_MAXPATH];
+  filing_window_t       *to;
+  filing_window_t       *from;
+  wuss_msg_target_t      target = { NULL, NULL };
+  unsigned int           ref;
+  int                    i;
+  const dirlist_entry_t *entry;
+  char                   src[DPTLIB_MAXPATH];
 
   if (task->drag_path[0] == '\0')
     return;
@@ -745,10 +774,11 @@ static void filing_drop(filing_task_t      *task,
   if (event->data.drag_end.cancelled || event->data.drag_end.drop == NULL)
     return;
 
+  from = filing_find_by_window(task, window);
+
   to = filing_find_by_window(task, event->data.drag_end.drop);
   if (to != NULL)
   {
-    from = filing_find_by_window(task, window);
     if (from == to)
       return;
 
@@ -758,16 +788,30 @@ static void filing_drop(filing_task_t      *task,
     return;
   }
 
-  if (path_is_dir(path))
-    return;
-
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
 
-  if (wuss_send_recorded_to(task->delegate, &target,
-                            wuss_MESSAGE_DATA_LOAD, path,
-                            strlen(path) + 1, 0, &ref) != result_OK ||
-      (event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0)
+  /* the last DataLoad's reference: its acknowledgement closes window */
+  ref = 0;
+  if (!filing_drag_is_selected(from, path))
+  {
+    filing_offer(task, &target, path, &ref);
+  }
+  else
+  {
+    for (i = 0; i < dirlist_count(from->listing); i++)
+    {
+      entry = dirlist_get(from->listing, i);
+      if (entry == NULL || !wuss_gridview_is_selected(from->gridview, i) ||
+          filing_join(src, sizeof(src), from->path, entry->leaf) >=
+          (int) sizeof(src))
+        continue;
+
+      filing_offer(task, &target, src, &ref);
+    }
+  }
+
+  if (ref == 0 || (event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0)
     return;
 
   task->load_ref   = ref;
