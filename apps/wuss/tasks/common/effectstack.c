@@ -455,11 +455,11 @@ static result_t effectstack_pane_create(effectstack_t *stack, int *width)
 
 /* ----------------------------------------------------------------------- */
 
-/* Sizes the list window to its rows. The gridview's minimum width keeps it
- * wide enough for its title and the pane. */
-static void effectstack_fit_list(effectstack_t *stack)
+/* Sizes the list window to its rows, up to max_rows. The gridview's minimum
+ * width keeps it wide enough for its title and the pane. */
+static void effectstack_fit_list(effectstack_t *stack, int max_rows)
 {
-  wuss_gridview_fit_window(stack->list, 1, EFFECTSTACK_LIST_ROWS, NULL);
+  wuss_gridview_fit_window(stack->list, 1, max_rows, NULL);
   effectstack_pane_layout(stack);
 }
 
@@ -469,7 +469,7 @@ static void effectstack_list_changed(effectstack_t *stack)
   {
     (void) wuss_gridview_set_count(stack->list, stack->nelements);
     /* shrink as well as grow, so a delete leaves no blank rows */
-    effectstack_fit_list(stack);
+    effectstack_fit_list(stack, EFFECTSTACK_LIST_ROWS);
   }
 
   /* the pane must reflect the new stack and selection */
@@ -657,6 +657,8 @@ result_t effectstack_open(effectstack_t *stack, wuss_window_t *window)
   result_t     rc;
   wuss_place_t place;
   int          pane_w;
+  int          glyph_h;
+  int          i;
 
   if (stack->list_window != NULL)
   {
@@ -687,12 +689,18 @@ result_t effectstack_open(effectstack_t *stack, wuss_window_t *window)
   }
 
   wuss_gridview_set_layout(stack->list, 1, 0, 4);
+  /* empty, size the row as one with an element's glyph */
+  glyph_h = 0;
+  for (i = 0; i < EFFECTSTACK__LIMIT; i++)
+    if (stack->glyphs[i] != NULL)
+      glyph_h = MAX(glyph_h, stack->glyphs[i]->size.h);
+  wuss_gridview_set_empty_glyph_height(stack->list, glyph_h);
   wuss_gridview_set_min_width(stack->list,
                               MAX(wuss_window_get_title_width(
                                     stack->list_window), pane_w));
   wuss_gridview_set_drag(stack->list, effectstack_drag);
   (void) wuss_gridview_set_count(stack->list, stack->nelements);
-  effectstack_fit_list(stack);
+  effectstack_fit_list(stack, 1); /* opens one item tall; adds grow it */
 
   /* for its fitted size */
   return wuss_window_place(stack->list_window, &place);

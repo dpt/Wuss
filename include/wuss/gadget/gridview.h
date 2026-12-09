@@ -447,6 +447,17 @@ void wuss_gridview_set_padding(wuss_gridview_t *gridview,
 void wuss_gridview_set_min_width(wuss_gridview_t *gridview, int width);
 
 /**
+ * Set the glyph height an empty grid assumes, so that its one row is as tall
+ * as a row of items. The default suits file icons. Pass 0 for items with no
+ * glyphs. Re-measures, reflows and redraws.
+ *
+ * \param[in] gridview Handle.
+ * \param[in] height   Glyph height in pixels; at least 0.
+ */
+void wuss_gridview_set_empty_glyph_height(wuss_gridview_t *gridview,
+                                          int              height);
+
+/**
  * Fix the cell size, replacing the measured one. Later calls to \ref
  * wuss_gridview_remeasure keep it; call this again to change it.
  *

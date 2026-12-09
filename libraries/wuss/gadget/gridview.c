@@ -45,7 +45,8 @@
 #define GRIDVIEW_MIN_LABEL_CHARS 10
 
 /* with no items there is no glyph to measure, so an empty grid assumes one
- * this tall (a RISC OS file icon's height) to keep a cell's room for one */
+ * this tall (a RISC OS file icon's height) to keep a cell's room for one,
+ * unless wuss_gridview_set_empty_glyph_height says otherwise */
 #define GRIDVIEW_EMPTY_GLYPH_H 34
 
 static void gridview_reflow(wuss_gridview_t *gv);
@@ -106,6 +107,7 @@ struct wuss_gridview
   int                            pow2;   /* columns restricted to 1, 2, 4... */
   int                            selectable;
   int                            fixed_cell; /* cell set by the caller */
+  int                            empty_h; /* glyph height assumed when empty */
   int                            has_bg;  /* bg replaces window_bg */
   colour_t                       bg;
   wuss_gridview_draw_fn_t       *draw;    /* NULL: draw glyph and label */
@@ -202,7 +204,7 @@ static void gridview_measure_items(wuss_gridview_t *gv)
   }
 
   if (gv->count == 0)
-    glyph_h = GRIDVIEW_EMPTY_GLYPH_H;
+    glyph_h = gv->empty_h;
 
   gv->glyph           = SIZE2D(glyph_w, glyph_h);
   gv->label_w         = label_w;
@@ -376,6 +378,7 @@ result_t wuss_gridview_create(wuss_window_t               *window,
   gv->pow2        = 0;
   gv->selectable  = 1;
   gv->fixed_cell  = 0;
+  gv->empty_h     = GRIDVIEW_EMPTY_GLYPH_H;
   gv->pad_x       = wuss_STD_GAP * 2;
   gv->pad_y       = wuss_STD_GAP;
   gv->spacing     = wuss_STD_GAP;
@@ -1336,6 +1339,17 @@ void wuss_gridview_set_cell_size(wuss_gridview_t *gv, size2d_t cell)
   gv->cell       = SIZE2D(MAX(cell.w, 1), MAX(cell.h, 1));
   gv->fixed_cell = 1;
 
+  gridview_reflow(gv);
+  wuss_window_invalidate_visible(gv->window);
+}
+
+void wuss_gridview_set_empty_glyph_height(wuss_gridview_t *gv, int height)
+{
+  gv->empty_h = MAX(height, 0);
+
+  gridview_measure_items(gv);
+  if (!gv->fixed_cell)
+    gv->cell = gridview_cell_size(gv);
   gridview_reflow(gv);
   wuss_window_invalidate_visible(gv->window);
 }

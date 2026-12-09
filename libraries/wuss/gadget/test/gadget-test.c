@@ -540,6 +540,15 @@ StringSetOK: ;
         wuss_gridview_destroy(short_gv);
         goto GridViewFail;
       }
+
+      /* told its items have no glyphs, an empty grid is one row of items
+       * tall */
+      wuss_gridview_set_empty_glyph_height(short_gv, 0);
+      if (gvwin->min_doc.h != cell_h)
+      {
+        wuss_gridview_destroy(short_gv);
+        goto GridViewFail;
+      }
       wuss_gridview_destroy(short_gv);
 
       ev.kind = wuss_EVENT_OPEN;
