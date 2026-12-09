@@ -241,7 +241,8 @@ static result_t reading_show(reading_task_t *task, const char *path)
       snprintf(message, sizeof(message), "Cannot read %s", leaf);
     taskapp_glyph_name("Reading", glyph);
     (void) wuss_error_report(task->base.wuss, glyph, "Reading", message,
-                             wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                             wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                             NULL, NULL);
 
     return rc;
   }

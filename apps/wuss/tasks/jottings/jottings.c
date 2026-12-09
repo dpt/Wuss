@@ -104,7 +104,8 @@ static void jotting_report(jotting_t *note, const char *message)
 
   taskapp_glyph_name("Jottings", glyph);
   (void) wuss_error_report(note->wuss, glyph, "Jottings", message,
-                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                           NULL, NULL);
 }
 
 /* room for extra more bytes, plus the terminator */

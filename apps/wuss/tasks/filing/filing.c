@@ -227,7 +227,8 @@ const char *filing_root(void)
   return g.root[0] != '\0' ? g.root : filing_default_root();
 }
 
-/* report a failure, or with title set a result, printf-style */
+/* report a failure, or with title set a result for information,
+ * printf-style */
 static void filing_report(filing_task_t *task,
                           const char    *title,
                           const char    *fmt,
@@ -242,6 +243,8 @@ static void filing_report(filing_task_t *task,
 
   (void) wuss_error_report(task->wuss, "file_dir",
                            title != NULL ? title : "Filing", message,
+                           title != NULL ? wuss_ERROR_KIND_INFO
+                                         : wuss_ERROR_KIND_ERROR,
                            wuss_ERROR_BUTTONS_OK, NULL, NULL);
 }
 
@@ -524,7 +527,8 @@ static void filing_open_bounced(filing_task_t        *task,
            "No application to open files of type &%03X",
            open->filetype.riscos);
   (void) wuss_error_report(task->wuss, "file_dir", "Filing", message,
-                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                           NULL, NULL);
 }
 
 static result_t filing_activate(wuss_gridview_t *gridview,

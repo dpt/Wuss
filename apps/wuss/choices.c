@@ -326,7 +326,8 @@ failure:
     snprintf(message, sizeof(message), "Cannot save choices to %s",
              path ? path : "the configuration directory");
     (void) wuss_error_report(g_tasks.wuss, NULL, "Choices", message,
-                             wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                             wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                             NULL, NULL);
   }
 
   return rc;

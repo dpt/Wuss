@@ -60,7 +60,8 @@ static result_t error_test_choice(wuss_error_choice_t choice, void *opaque)
     state->again = 0;
     return wuss_error_report(state->wuss, NULL, "Again",
                              "Reported from a callback",
-                             wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                             wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                             NULL, NULL);
   }
 
   return result_OK;
@@ -214,17 +215,23 @@ result_t error_test(const char *resources)
   state.wuss = wuss;
 
   printf("test: wuss_error_report rejects NULL arguments\n");
-  if (wuss_error_report(NULL, NULL, "T", "m", wuss_ERROR_BUTTONS_OK, NULL,
+  if (wuss_error_report(NULL, NULL, "T", "m", wuss_ERROR_KIND_ERROR,
+                        wuss_ERROR_BUTTONS_OK, NULL,
                         NULL) != result_NULL_ARG ||
-      wuss_error_report(wuss, NULL, "T", NULL, wuss_ERROR_BUTTONS_OK, NULL,
+      wuss_error_report(wuss, NULL, "T", NULL, wuss_ERROR_KIND_ERROR,
+                        wuss_ERROR_BUTTONS_OK, NULL,
                         NULL) != result_NULL_ARG ||
+      wuss_error_report(wuss, NULL, "T", "m", wuss_ERROR_KIND__LIMIT,
+                        wuss_ERROR_BUTTONS_OK, NULL,
+                        NULL) != result_BAD_ARG ||
       wuss_error_pending(wuss) != 0 ||
       wuss_error_pending(NULL) != 0)
     goto Failure;
 
   printf("test: wuss_error OK-only report shows and reports OK\n");
   rc = wuss_error_report(wuss, NULL, "Disc", "Disc is write protected",
-                         wuss_ERROR_BUTTONS_OK, error_test_choice, &state);
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                         error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -242,8 +249,8 @@ result_t error_test(const char *resources)
 
   printf("test: wuss_error OK and Cancel report either\n");
   rc = wuss_error_report(wuss, NULL, NULL, "Continue?",
-                         wuss_ERROR_BUTTONS_OK_CANCEL, error_test_choice,
-                         &state);
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK_CANCEL,
+                         error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -267,7 +274,10 @@ result_t error_test(const char *resources)
   win = error_test_window(wuss);
   if (win == NULL || win->nicons != 4 ||
       error_test_icon(win, "Dismiss") != NULL ||
-      error_test_icon(win, "Cancel") == NULL)
+      error_test_icon(win, "Cancel") == NULL ||
+      strcmp(wuss_window_get_title(win), "Question") != 0 ||
+      win->icons[0]->spec.u.bitmap.image !=
+      wuss_iconpool_bitmap(wuss, wuss_iconpool_lookup(wuss, "question")))
     goto Failure;
   rc = error_test_click(wuss, win, "Reset");
   if (rc != result_OK)
@@ -290,7 +300,7 @@ result_t error_test(const char *resources)
   menuwin = error_test_window(wuss); /* the menu lies under the centre */
   if (menuwin == NULL || !wuss__menu_contains(wuss, menuwin))
     goto Failure;
-  rc = wuss_error_report(wuss, NULL, NULL, "In front",
+  rc = wuss_error_report(wuss, NULL, NULL, "In front", wuss_ERROR_KIND_ERROR,
                          wuss_ERROR_BUTTONS_OK, NULL, NULL);
   if (rc != result_OK)
     goto Failure;
@@ -309,8 +319,8 @@ result_t error_test(const char *resources)
 
   printf("test: wuss_error RETURN and ESCAPE\n");
   rc = wuss_error_report(wuss, NULL, NULL, "Continue?",
-                         wuss_ERROR_BUTTONS_OK_CANCEL, error_test_choice,
-                         &state);
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK_CANCEL,
+                         error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -325,7 +335,8 @@ result_t error_test(const char *resources)
   if (state.calls != 4 || state.last != wuss_ERROR_CANCEL)
     goto Failure;
 
-  rc = wuss_error_report(wuss, NULL, NULL, "No way out", wuss_ERROR_BUTTONS_OK,
+  rc = wuss_error_report(wuss, NULL, NULL, "No way out",
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
                          error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
@@ -342,13 +353,14 @@ result_t error_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_error queues a report made while one is showing\n");
-  rc = wuss_error_report(wuss, NULL, "First", "The first", wuss_ERROR_BUTTONS_OK,
+  rc = wuss_error_report(wuss, NULL, "First", "The first",
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
                          error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   rc = wuss_error_report(wuss, NULL, "Second", "The second",
-                         wuss_ERROR_BUTTONS_OK_CANCEL, error_test_choice,
-                         &state);
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK_CANCEL,
+                         error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -373,8 +385,8 @@ result_t error_test(const char *resources)
 
   printf("test: wuss_error callback may report again\n");
   state.again = 1;
-  rc = wuss_error_report(wuss, NULL, "One", "One", wuss_ERROR_BUTTONS_OK,
-                         error_test_choice, &state);
+  rc = wuss_error_report(wuss, NULL, "One", "One", wuss_ERROR_KIND_ERROR,
+                         wuss_ERROR_BUTTONS_OK, error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -398,8 +410,8 @@ result_t error_test(const char *resources)
 
   printf("test: wuss_error refuses a close and cancels instead\n");
   rc = wuss_error_report(wuss, NULL, NULL, "Continue?",
-                         wuss_ERROR_BUTTONS_OK_CANCEL, error_test_choice,
-                         &state);
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK_CANCEL,
+                         error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -411,9 +423,25 @@ result_t error_test(const char *resources)
       wuss_error_pending(wuss) != 0 || (win->flags & wuss_WINDOW_HIDDEN) == 0)
     goto Failure; /* the reports below reuse the live window */
 
+  printf("test: wuss_error info kind has its own image and title\n");
+  rc = wuss_error_report(wuss, NULL, NULL, "Saved", wuss_ERROR_KIND_INFO,
+                         wuss_ERROR_BUTTONS_OK, NULL, NULL);
+  if (rc != result_OK)
+    goto Failure;
+  win = error_test_window(wuss);
+  if (win == NULL ||
+      strcmp(wuss_window_get_title(win), "Information") != 0 ||
+      win->icons[0]->spec.u.bitmap.image == NULL ||
+      win->icons[0]->spec.u.bitmap.image !=
+      wuss_iconpool_bitmap(wuss, wuss_iconpool_lookup(wuss, "info")))
+    goto Failure;
+  rc = error_test_click(wuss, win, "Dismiss");
+  if (rc != result_OK)
+    goto Failure;
+
   printf("test: wuss_error app icon adds an icon\n");
-  rc = wuss_error_report(wuss, NULL, NULL, "Plain", wuss_ERROR_BUTTONS_OK,
-                         NULL, NULL);
+  rc = wuss_error_report(wuss, NULL, NULL, "Plain", wuss_ERROR_KIND_ERROR,
+                         wuss_ERROR_BUTTONS_OK, NULL, NULL);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -424,8 +452,8 @@ result_t error_test(const char *resources)
   rc = error_test_click(wuss, win, "Dismiss");
   if (rc != result_OK)
     goto Failure;
-  rc = wuss_error_report(wuss, "error", NULL, "Plain", wuss_ERROR_BUTTONS_OK,
-                         NULL, NULL);
+  rc = wuss_error_report(wuss, "error", NULL, "Plain", wuss_ERROR_KIND_ERROR,
+                         wuss_ERROR_BUTTONS_OK, NULL, NULL);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -439,7 +467,8 @@ result_t error_test(const char *resources)
   if (rc != result_OK)
     goto Failure;
   rc = wuss_error_report(wuss, "no_such_entry", NULL, "Plain",
-                         wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK, NULL,
+                         NULL);
   if (rc != result_OK)
     goto Failure;
   win = error_test_window(wuss);
@@ -463,7 +492,8 @@ result_t error_test(const char *resources)
   wuss->alloc.realloc    = error_test_nomem_realloc;
   error_test_nomem_calls = 0;
   if (wuss_error_report(wuss, NULL, NULL, "No memory for this",
-                        wuss_ERROR_BUTTONS_OK, NULL, NULL) != result_OOM)
+                        wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK, NULL,
+                        NULL) != result_OOM)
   {
     wuss->alloc = saved;
     goto Failure;
@@ -486,7 +516,8 @@ result_t error_test(const char *resources)
   printf("test: a report that cannot be made shows in the reserve\n");
   wuss->alloc.malloc  = error_test_nomem_malloc;
   wuss->alloc.realloc = error_test_nomem_realloc;
-  rc = wuss_error_report(wuss, NULL, "Lost", "Not made", wuss_ERROR_BUTTONS_OK,
+  rc = wuss_error_report(wuss, NULL, "Lost", "Not made",
+                         wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
                          error_test_choice, &state);
   wuss->alloc = saved;
   win         = error_test_window(wuss);
@@ -501,8 +532,8 @@ result_t error_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_destroy with a report waiting answers nothing\n");
-  rc = wuss_error_report(wuss, NULL, NULL, "Waiting", wuss_ERROR_BUTTONS_OK,
-                         error_test_choice, &state);
+  rc = wuss_error_report(wuss, NULL, NULL, "Waiting", wuss_ERROR_KIND_ERROR,
+                         wuss_ERROR_BUTTONS_OK, error_test_choice, &state);
   if (rc != result_OK)
     goto Failure;
   wuss_destroy(wuss);

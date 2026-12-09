@@ -368,7 +368,8 @@ static void lettering_report(wuss_t *wuss, const char *message)
 
   taskapp_glyph_name("Lettering", glyph);
   (void) wuss_error_report(wuss, glyph, "Lettering", message,
-                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                           NULL, NULL);
 }
 
 /* taskapp_desc_t::modified: instance is the lettering_t */

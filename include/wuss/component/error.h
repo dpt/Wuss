@@ -8,6 +8,9 @@
  * button, and reports which was chosen through a callback. A confirmation
  * (wuss_error_confirm) labels its OK button with the action's verb.
  *
+ * Each report has a kind: error, warning, information or question. The kind
+ * picks the image at the left of the message and the default title.
+ *
  * Unlike the Wimp's, the report is not modal. It is an ordinary window, and
  * there is only ever one of them: a singleton, created on the first
  * wuss_error_report and kept for the life of the wuss instance. The caller
@@ -38,6 +41,17 @@ extern "C"
 #include "wuss/wuss.h"
 
 /* ----------------------------------------------------------------------- */
+
+/** What a report is. Each kind has its own image and default title. */
+typedef enum
+{
+  wuss_ERROR_KIND_ERROR,    /**< Something failed. Title "Error". */
+  wuss_ERROR_KIND_WARNING,  /**< Something may go wrong. Title "Warning". */
+  wuss_ERROR_KIND_INFO,     /**< Information only. Title "Information". */
+  wuss_ERROR_KIND_QUESTION, /**< A choice for the user. Title "Question". */
+  wuss_ERROR_KIND__LIMIT
+}
+wuss_error_kind_t;
 
 /** Which buttons a report has. */
 typedef enum
@@ -71,22 +85,26 @@ typedef result_t (wuss_error_choice_fn_t)(wuss_error_choice_t choice,
 /* ----------------------------------------------------------------------- */
 
 /**
- * Report an error: show it now, or queue it behind those already showing.
+ * Report an error, or give a warning, information or a question: show it
+ * now, or queue it behind those already showing.
  *
  * \param[in] wuss    Window manager.
  * \param[in] app_icon Name of the icon pool entry for the application the
  *                     report is from, drawn at the right of the message, or
  *                     NULL for none. A name the pool lacks is the same as
  *                     NULL; copied.
- * \param[in] title   Titlebar caption, or NULL for "Error"; copied.
- * \param[in] message The error, on one line; copied.
+ * \param[in] title   Titlebar caption, or NULL for the kind's default title;
+ *                    copied.
+ * \param[in] message The report, on one line; copied.
+ * \param[in] kind    What the report is.
  * \param[in] buttons Which buttons to have.
  * \param[in] fn      Called with the user's choice, or NULL if the caller
  *                    does not care.
  * \param[in] opaque  Passed back to \p fn.
  * \return \ref result_OK, \ref result_OOM, \ref result_NULL_ARG if \p wuss
- *         or \p message is NULL, or a wuss_task_create / wuss_window_create
- *         / wuss_icon_create code. On failure nothing is queued and \p fn is
+ *         or \p message is NULL, \ref result_BAD_ARG if \p kind is out of
+ *         range, or a wuss_task_create / wuss_window_create /
+ *         wuss_icon_create code. On failure nothing is queued and \p fn is
  *         not called, but the message shows in the reserved window if there
  *         is one (see wuss_error_reserve).
  */
@@ -94,14 +112,15 @@ result_t wuss_error_report(wuss_t                 *wuss,
                            const char             *app_icon,
                            const char             *title,
                            const char             *message,
+                           wuss_error_kind_t       kind,
                            wuss_error_buttons_t    buttons,
                            wuss_error_choice_fn_t *fn,
                            void                   *opaque);
 
 /**
  * Ask the user to confirm an action: as wuss_error_report with
- * wuss_ERROR_BUTTONS_OK_CANCEL, but the OK button reads \p verb, not
- * Dismiss, so that it says what it does.
+ * wuss_ERROR_KIND_QUESTION and wuss_ERROR_BUTTONS_OK_CANCEL, but the OK
+ * button reads \p verb, not Dismiss, so that it says what it does.
  *
  * \param[in] wuss     Window manager.
  * \param[in] app_icon As for wuss_error_report.

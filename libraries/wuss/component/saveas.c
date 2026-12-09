@@ -163,7 +163,8 @@ static result_t saveas_action_save(wuss_button_t button, void *opaque)
       return wuss_error_report(sa->wuss, NULL, "Save As",
                                "To save, drag the icon to a directory "
                                "display.",
-                               wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                               wuss_ERROR_KIND_INFO, wuss_ERROR_BUTTONS_OK,
+                               NULL, NULL);
     /* the host separator, not pathf, which damages a leaf holding a '.' */
 #ifdef __riscos
     if (snprintf(joined, sizeof(joined), "%s.%s", sa->dir, path) >=
@@ -352,8 +353,8 @@ static result_t saveas_task_handle(wuss_window_t      *window,
   if (wuss_saveas_handle_event(saveas, window, event, &rc) &&
       rc != result_OK && rc != result_OOM)
     return wuss_error_report(saveas->wuss, NULL, "Save As",
-                             wuss_result_string(rc), wuss_ERROR_BUTTONS_OK,
-                             NULL, NULL);
+                             wuss_result_string(rc), wuss_ERROR_KIND_ERROR,
+                             wuss_ERROR_BUTTONS_OK, NULL, NULL);
 
   return rc;
 }

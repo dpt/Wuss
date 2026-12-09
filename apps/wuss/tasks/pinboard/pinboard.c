@@ -417,7 +417,8 @@ static void pinboard_open_bounced(pinboard_t *pb, const wuss_message_t *msg)
   pb->open_retry = 0;
   (void) wuss_error_report(pb->wuss, "file_unk", "Pinboard",
                            "No application to open this file",
-                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                           NULL, NULL);
 }
 
 static void pinboard_open_selection(pinboard_t *pb)

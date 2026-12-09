@@ -55,6 +55,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Breaking:** `wuss_error_report` takes a `wuss_error_kind_t` after the
+  message: error, warning, information or question. The kind picks the
+  image and the default title. `wuss_error_confirm` is a question. The icon
+  pool gains `warning`, `info` and `question` images. Save As's "drag the
+  icon" hint and Filing's Count and Find results are now information.
 - Menus, pop-up arrows and buttons that open a dialogue now open on the
   press, not the release. `wuss_menu_open` drops the pressed look of the
   icon that opened it.

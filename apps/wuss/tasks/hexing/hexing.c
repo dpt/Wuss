@@ -130,7 +130,8 @@ static void hexing_report(wuss_t *wuss, const char *message)
 
   taskapp_glyph_name("Hexing", glyph);
   (void) wuss_error_report(wuss, glyph, "Hexing", message,
-                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                           NULL, NULL);
 }
 
 

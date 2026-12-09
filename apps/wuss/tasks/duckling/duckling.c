@@ -1067,7 +1067,8 @@ static result_t duckling_handle(wuss_window_t      *window,
     {
       (void) wuss_error_report(desk->wuss, NULL, "Duckling",
                                "No pinboard is running",
-                               wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                               wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                               NULL, NULL);
       desk->quit = 1;
     }
     return result_OK;
