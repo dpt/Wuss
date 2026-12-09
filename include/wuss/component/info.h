@@ -37,6 +37,7 @@ extern "C"
 #endif
 
 #include "base/result.h"
+#include "framebuf/bitmap.h"
 
 #include "wuss/task.h"
 #include "wuss/window.h"
@@ -105,6 +106,26 @@ result_t wuss_info_create(wuss_task_t           *task,
 result_t wuss_info_set_rows(wuss_info_t           *info,
                             const wuss_info_row_t *rows,
                             int                    nrows);
+
+/**
+ * Set the image shown at the top right of an info dialogue, beside its first
+ * two rows, or NULL for none. It takes effect at the next
+ * wuss_info_set_rows.
+ *
+ * \param[in] info  Handle.
+ * \param[in] image Image to show, or NULL. Borrowed, not copied; must
+ *                  outlive its use by \p info.
+ */
+void wuss_info_set_image(wuss_info_t *info, const bitmap_t *image);
+
+/**
+ * Set which row's value is drawn in the bold weight (font slot 1), or -1 for
+ * none. It takes effect at the next wuss_info_set_rows.
+ *
+ * \param[in] info Handle.
+ * \param[in] row  0-based row index, or -1.
+ */
+void wuss_info_set_bold_row(wuss_info_t *info, int row);
 
 /**
  * Free an info dialogue: closes its window and frees every string in it.

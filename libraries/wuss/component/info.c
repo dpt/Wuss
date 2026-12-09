@@ -22,13 +22,14 @@
 #include "wuss/component/info.h"
 
 #include "../core/types.h"
+#include "../font/font.h"
 
 /* ----------------------------------------------------------------------- */
 
-/* ponytail: a flat grid of LABEL icons, two per row -- no action buttons, no
- * file-type sprite icon (the RISC OS Info dialogue's first field). Add either
- * through here if a component ever needs one. The spec array is on the stack,
- * so the row count is capped; INFO_MAX_ROWS is well past any real dialogue. */
+/* ponytail: a flat grid of LABEL icons, two per row, plus an optional image
+ * at the top right -- no action buttons. Add those through here if a
+ * component ever needs them. The spec array is on the stack, so the row
+ * count is capped; INFO_MAX_ROWS is well past any real dialogue. */
 
 #define INFO_INSET       wuss_STD_INSET
 #define INFO_GAP         wuss_STD_GAP   /* px between the label column and the value column */
@@ -36,6 +37,8 @@
 #define INFO_ROW_LEADING 4              /* px leading between rows */
 #define INFO_FIELD_PAD   12             /* px each side of the text inside a value field */
 #define INFO_MAX_ROWS    16
+#define INFO_IMAGE_ROWS  2              /* rows the image sits beside */
+#define INFO_MAX_ICONS   (INFO_MAX_ROWS * 2 + 1) /* +1 for the image */
 
 /* The dialogue is one window on a task the caller passes in. It omits
  * wuss_WINDOW_CLOSE so a menu chain that borrows it as a
@@ -49,10 +52,12 @@
  * icons on this window" call. */
 struct wuss_info
 {
-  alloc_t        alloc;              /* copied hooks; wuss_t itself not retained */
-  wuss_window_t *window;             /* owned; closed by wuss_info_destroy */
-  wuss_icon_t   *icons[INFO_MAX_ROWS * 2];
-  int            nicons;
+  alloc_t         alloc;             /* copied hooks; wuss_t itself not retained */
+  wuss_window_t  *window;            /* owned; closed by wuss_info_destroy */
+  const bitmap_t *image;             /* borrowed; laid out by set_rows */
+  int             bold_row;          /* row whose value is bold, or -1 */
+  wuss_icon_t    *icons[INFO_MAX_ICONS];
+  int             nicons;
 };
 
 /* ----------------------------------------------------------------------- */
@@ -72,22 +77,34 @@ static int info_widen(bmfont_t *font, const char *s, int cur)
 }
 
 /* Lays out the label:value grid for \p rows against \p font (may be NULL):
- * fills \p specs (>= nrows * 2 entries) with one right-justified label and
- * one centred value per row, and sets \p size to the content size needed.
- * Shared by wuss_info_create (to size the window it creates) and
- * wuss_info_set_rows (to resize the window it reuses). wuss_icon_spec_label
- * zeroes each spec first, so the icon-spec fields this component does not set
- * (pattern, bitmap, group, swatch) are their safe defaults. */
-static void info_layout(bmfont_t              *font,
-                        const wuss_info_row_t *rows,
-                        int                    nrows,
-                        wuss_icon_spec_t      *specs,
-                        size2d_t              *size)
+ * fills \p specs (>= INFO_MAX_ICONS entries) with one right-justified label
+ * and one centred value per row, the value of row \p bold_row (or -1) in
+ * \p bold, then \p image (may be NULL) in a grooved square box to the right
+ * of the first INFO_IMAGE_ROWS rows, with the value fields of later rows
+ * widened to run under it. Sets \p size to the content size needed. Returns
+ * the number of specs filled. Shared by wuss_info_create (to size the window
+ * it creates) and wuss_info_set_rows (to resize the window it reuses).
+ * wuss_icon_spec_label zeroes each spec first, so the icon-spec fields this
+ * component does not set (pattern, bitmap, group, swatch) are their safe
+ * defaults. */
+static int info_layout(bmfont_t              *font,
+                       bmfont_t              *bold,
+                       const wuss_info_row_t *rows,
+                       int                    nrows,
+                       int                    bold_row,
+                       const bitmap_t        *image,
+                       wuss_icon_spec_t      *specs,
+                       size2d_t              *size)
 {
-  int labelw, valuew;
-  int fonth;
-  int rowh, fieldh;
-  int i;
+  int               labelw, valuew;
+  int               fonth;
+  int               rowh, fieldh;
+  int               side;
+  int               x;
+  int               i;
+  int               y;
+  int               w;
+  wuss_icon_flags_t flags;
 
   /* Column widths: the widest label on the left, the widest value on the
    * right. A NULL font leaves both at 0; the icons still lay out, just with
@@ -97,7 +114,8 @@ static void info_layout(bmfont_t              *font,
   for (i = 0; i < nrows; i++)
   {
     labelw = info_widen(font, rows[i].label, labelw);
-    valuew = info_widen(font, rows[i].value, valuew);
+    valuew = info_widen((i == bold_row) ? bold : font, rows[i].value,
+                        valuew);
   }
 
   fonth = 0;
@@ -113,11 +131,22 @@ static void info_layout(bmfont_t              *font,
   labelw = MAX(labelw, 1) + 1;
   valuew = MAX(valuew, 1) + INFO_FIELD_PAD * 2; /* groove border + inset */
 
+  /* the image sits in a square grooved box as tall as the first rows'
+   * fields; the fields of the rows below run on underneath it */
+  side = 0;
+  if (image != NULL)
+    side = rowh * INFO_IMAGE_ROWS - INFO_ROW_LEADING;
+  x = INFO_INSET + labelw + INFO_GAP;
+
   for (i = 0; i < nrows; i++)
   {
-    int y;
-
     y = INFO_INSET + rowh * i;
+    w = valuew;
+    if (image != NULL && i >= INFO_IMAGE_ROWS)
+      w += INFO_GAP + side;
+    flags = wuss_ICON_FLAGS_JUSTIFY_CENTRE;
+    if (i == bold_row)
+      flags |= wuss_ICON_FONT(1); /* slot 1 is the bold weight */
 
     wuss_icon_spec_label(&specs[i * 2],
                          (box_t) BOX_POS_SIZE(INFO_INSET, y, labelw, fieldh),
@@ -125,15 +154,56 @@ static void info_layout(bmfont_t              *font,
                          wuss_ICON_FLAGS_JUSTIFY_RIGHT);
 
     wuss_icon_spec_display(&specs[i * 2 + 1],
-                           (box_t) BOX_POS_SIZE(INFO_INSET + labelw + INFO_GAP,
-                                                y, valuew, fieldh),
+                           (box_t) BOX_POS_SIZE(x, y, w, fieldh),
                            rows[i].value,
-                           wuss_ICON_FLAGS_JUSTIFY_CENTRE);
+                           flags);
   }
 
   size->w = INFO_INSET * 2 + labelw + INFO_GAP + valuew;
   /* rowh is the pitch (field + leading); the last row has no trailing leading */
   size->h = INFO_INSET * 2 + rowh * nrows - INFO_ROW_LEADING;
+
+  if (image == NULL)
+    return nrows * 2;
+
+  memset(&specs[nrows * 2], 0, sizeof(specs[nrows * 2]));
+  specs[nrows * 2].bbox            = (box_t) BOX_POS_SIZE(x + valuew + INFO_GAP,
+                                                          INFO_INSET,
+                                                          side, side);
+  specs[nrows * 2].type            = wuss_ICON_TYPE_BITMAP;
+  specs[nrows * 2].bg              = wuss_NO_BACKGROUND;
+  specs[nrows * 2].u.bitmap.image  = image;
+  specs[nrows * 2].u.bitmap.border = wuss_ICON_BORDER_GROOVE;
+
+  size->w += INFO_GAP + side;
+  size->h  = MAX(size->h, INFO_INSET * 2 + side);
+
+  return nrows * 2 + 1;
+}
+
+/* Move \p window left and up by as much as content \p size needs to fit on
+ * the screen, so that wuss_window_resize does not crop it. A menu places the
+ * window before its PRE_SHOW fillout sets the size, so a dialogue that grows
+ * there can hang off the screen edge. Never moves the top-left off-screen. */
+static void info_fit(wuss_window_t *window, size2d_t size)
+{
+  box_t    visible;
+  box_t    content;
+  size2d_t scr;
+  int      dx, dy;
+
+  wuss_window_get_visible_bounds(window, &visible);
+  wuss_window_get_content_bounds(window, &content);
+  scr = window->wuss->scr->size;
+
+  dx = visible.x1 + size.w - (content.x1 - content.x0) - scr.w;
+  dy = visible.y1 + size.h - (content.y1 - content.y0) - scr.h;
+  dx = CLAMP(dx, 0, visible.x0);
+  dy = CLAMP(dy, 0, visible.y0);
+  if (dx == 0 && dy == 0)
+    return;
+
+  wuss_window_move(window, (point_t) { content.x0 - dx, content.y0 - dy });
 }
 
 result_t wuss_info_create(wuss_task_t           *task,
@@ -145,7 +215,8 @@ result_t wuss_info_create(wuss_task_t           *task,
   result_t         rc;
   wuss_t          *wuss;
   bmfont_t        *font;
-  wuss_icon_spec_t specs[INFO_MAX_ROWS * 2];
+  wuss_icon_spec_t specs[INFO_MAX_ICONS];
+  int              nspecs;
   size2d_t         size;
   wuss_info_t     *info;
   box_t            content;
@@ -155,16 +226,19 @@ result_t wuss_info_create(wuss_task_t           *task,
   if (nrows < 1 || nrows > INFO_MAX_ROWS)
     return result_BAD_ARG;
 
-  wuss = task->wuss;
-  font = wuss_get_font(wuss);
-  info_layout(font, rows, nrows, specs, &size);
+  wuss   = task->wuss;
+  font   = wuss_get_font(wuss);
+  nspecs = info_layout(font, wuss__bold_font(wuss), rows, nrows, -1, NULL,
+                       specs, &size);
 
   info = wuss->alloc.malloc(sizeof(*info));
   if (info == NULL)
     return result_OOM;
-  info->alloc  = wuss->alloc; /* the copy outlives the wuss_t */
-  info->window = NULL;
-  info->nicons = 0;
+  info->alloc    = wuss->alloc; /* the copy outlives the wuss_t */
+  info->window   = NULL;
+  info->image    = NULL;
+  info->bold_row = -1;
+  info->nicons   = 0;
 
   content = (box_t) BOX_POS_SIZE(0, 0, size.w, size.h);
   rc = wuss_window_create(task,
@@ -183,14 +257,14 @@ result_t wuss_info_create(wuss_task_t           *task,
 
   /* wuss_icon_create deep-copies each spec and its text, so this stack array
    * can go out of scope once wuss_icon_create_array returns. */
-  rc = wuss_icon_create_array(info->window, specs, nrows * 2, info->icons);
+  rc = wuss_icon_create_array(info->window, specs, nspecs, info->icons);
   if (rc != result_OK)
   {
     wuss_window_destroy(info->window); /* frees the window and its icons */
     info->alloc.free(info);
     return rc;
   }
-  info->nicons = nrows * 2;
+  info->nicons = nspecs;
 
   *out = info;
   return result_OK;
@@ -202,9 +276,10 @@ result_t wuss_info_set_rows(wuss_info_t           *info,
 {
   result_t         rc;
   bmfont_t        *font;
-  wuss_icon_spec_t specs[INFO_MAX_ROWS * 2];
+  wuss_icon_spec_t specs[INFO_MAX_ICONS];
+  int              nspecs;
   size2d_t         size;
-  wuss_icon_t     *made[INFO_MAX_ROWS * 2];
+  wuss_icon_t     *made[INFO_MAX_ICONS];
   int              i;
 
   if (info == NULL || rows == NULL)
@@ -212,9 +287,11 @@ result_t wuss_info_set_rows(wuss_info_t           *info,
   if (nrows < 1 || nrows > INFO_MAX_ROWS)
     return result_BAD_ARG;
 
-  font = wuss_get_font(info->window->wuss);
-  info_layout(font, rows, nrows, specs, &size);
+  font   = wuss_get_font(info->window->wuss);
+  nspecs = info_layout(font, wuss__bold_font(info->window->wuss), rows, nrows,
+                       info->bold_row, info->image, specs, &size);
 
+  info_fit(info->window, size);
   rc = wuss_window_resize(info->window, size);
   if (rc != result_OK)
     return rc;
@@ -222,16 +299,28 @@ result_t wuss_info_set_rows(wuss_info_t           *info,
   if (rc != result_OK)
     return rc;
 
-  rc = wuss_icon_create_array(info->window, specs, nrows * 2, made);
+  rc = wuss_icon_create_array(info->window, specs, nspecs, made);
   if (rc != result_OK)
     return rc;
 
   for (i = 0; i < info->nicons; i++)
     wuss_icon_destroy(info->window, info->icons[i]);
-  memcpy(info->icons, made, sizeof(*made) * (size_t) nrows * 2);
-  info->nicons = nrows * 2;
+  memcpy(info->icons, made, sizeof(*made) * (size_t) nspecs);
+  info->nicons = nspecs;
 
   return result_OK;
+}
+
+void wuss_info_set_image(wuss_info_t *info, const bitmap_t *image)
+{
+  if (info != NULL)
+    info->image = image;
+}
+
+void wuss_info_set_bold_row(wuss_info_t *info, int row)
+{
+  if (info != NULL)
+    info->bold_row = row;
 }
 
 void wuss_info_destroy(wuss_info_t *doomed)

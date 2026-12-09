@@ -959,8 +959,10 @@ static void duckling_message(duckling_t *desk, const wuss_message_t *msg)
 
 static result_t duckling_menu_open(duckling_t *desk)
 {
-  static const wuss_proginfo_desc_t desc =
-    TASK_PROGINFO_DESC("Duckling", "Ducks that roam the backdrop");
+  const wuss_proginfo_desc_t desc =
+    TASK_PROGINFO_DESC("Duckling", "Ducks that roam the backdrop",
+                       wuss_task_iconpool_find(desk->delegate,
+                                               "app_duckling"));
 
   desk->menu_items[DUCK_MENU_INFO].window =
     wuss_proginfo_window(desk->delegate, &desc);

@@ -334,8 +334,9 @@ result_t task_handle_event(wuss_window_t      *window,
 #ifdef WUSS_ICONBAR
 result_t tasks_open_menu(void)
 {
-  static const wuss_proginfo_desc_t desc =
-    TASK_PROGINFO_DESC("Wuss", "Graphical User Interface");
+  const wuss_proginfo_desc_t desc =
+    TASK_PROGINFO_DESC("Wuss", "Graphical User Interface",
+                       taskapp_glyph(g_tasks.menu_task, "Wuss"));
 
   g_task_items[TASK_ITEM_INFO].window =
     wuss_proginfo_window(g_tasks.menu_task, &desc);
