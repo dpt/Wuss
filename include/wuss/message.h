@@ -247,9 +247,9 @@ wuss_data_open_t;
  * Wire payload for \ref wuss_MESSAGE_FILER_SELECTION. Describes the
  * selection whose items follow as \c count DataLoads, so that a target can
  * expect several, or lay out what it loads as the sender showed it. The box
- * and the cell range cover every selected item. The Filer does not send
- * directories, but they still count towards the box and range. Columns and
- * rows count from 0 at the top left.
+ * and the cell range cover every selected item. Directories are sent too, as
+ * on RISC OS: a target that cannot take one leaves its DataLoad to bounce.
+ * Columns and rows count from 0 at the top left.
  */
 typedef struct
 {

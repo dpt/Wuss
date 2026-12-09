@@ -139,6 +139,10 @@ result_t taskapp_window_data_load(wuss_t                *wuss,
   memcpy(path, msg->data, len);
   path[len] = '\0';
 
+  /* as RISC OS apps, decline a directory: the message bounces */
+  if (path_is_dir(path))
+    return result_OK;
+
   if (app_load(wuss, load, instance, path) == result_OK)
     (void) wuss_acknowledge(delegate, msg);
 
@@ -718,7 +722,8 @@ result_t taskapp_open(const char *name, const char *path)
 }
 
 /* A file dropped on the icon: open an instance and load it. An instance that
- * will not load the file stays open, empty, and the message bounces. */
+ * will not load the file stays open, empty, and the message bounces. A
+ * directory is declined before any instance opens, and bounces too. */
 static result_t app_data_load(app_t *app, const wuss_message_t *msg)
 {
   result_t rc;
@@ -740,6 +745,9 @@ static result_t app_data_load(app_t *app, const wuss_message_t *msg)
   len = MIN(msg->size, sizeof(path) - 1);
   memcpy(path, msg->data, len);
   path[len] = '\0';
+
+  if (path_is_dir(path))
+    return result_OK;
 
   rc = app_spawn_instance(app, &instance);
   if (rc != result_OK)

@@ -728,17 +728,15 @@ static int filing_transfer(filing_task_t   *task,
   return failed;
 }
 
-/* Offer the file path to target as a DataLoad: a directory is not offered.
- * Sets *ref to the message's reference, or leaves it alone. */
+/* Offer path to target as a DataLoad. As RISC OS, a directory is offered
+ * too: a target that cannot take one leaves it to bounce. Sets *ref to the
+ * message's reference, or leaves it alone. */
 static void filing_offer(filing_task_t           *task,
                          const wuss_msg_target_t *target,
                          const char              *path,
                          unsigned int            *ref)
 {
   unsigned int sent;
-
-  if (path_is_dir(path))
-    return;
 
   if (wuss_send_recorded_to(task->delegate, target,
                             wuss_MESSAGE_DATA_LOAD, path,
@@ -747,7 +745,7 @@ static void filing_offer(filing_task_t           *task,
 }
 
 /* Describe fw's selection for a wuss_MESSAGE_FILER_SELECTION: its screen
- * box and cell range, and in count the files it holds. */
+ * box and cell range, and in count the items it holds. */
 static void filing_describe_selection(const filing_window_t  *fw,
                                       wuss_filer_selection_t *sel)
 {
@@ -783,8 +781,7 @@ static void filing_describe_selection(const filing_window_t  *fw,
     sel->row0 = MIN(sel->row0, i / columns);
     sel->col1 = MAX(sel->col1, i % columns);
     sel->row1 = MAX(sel->row1, i / columns);
-    if (!entry->is_dir)
-      sel->count++;
+    sel->count++;
   }
 
   box_translated(&sel->box, content.x0 - scroll.x, content.y0 - scroll.y,
@@ -792,11 +789,11 @@ static void filing_describe_selection(const filing_window_t  *fw,
 }
 
 /* The drag from window ended. On another Filer window, copy or move the
- * item there (see filing_transfer). Else offer each file to the window or
- * icon bar icon it was dropped on: a dragged item that is selected takes
- * the rest of the selection with it, as filing_transfer, and a
- * wuss_MESSAGE_FILER_SELECTION goes first. Directories are not offered.
- * Drops on nothing, on window itself or after Escape do nothing. As RISC
+ * item there (see filing_transfer). Else offer each item to the window or
+ * icon bar icon it was dropped on, directories included: a dragged item
+ * that is selected takes the rest of the selection with it, as
+ * filing_transfer, and a wuss_MESSAGE_FILER_SELECTION goes first. Drops on
+ * nothing, on window itself or after Escape do nothing. As RISC
  * OS, an ADJUST drag closes window once the transfer completes; window
  * stays open if any item fails. */
 static void filing_drop(filing_task_t      *task,
