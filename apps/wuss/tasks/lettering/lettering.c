@@ -169,6 +169,15 @@ lettering_samples[] =
     "velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint "
     "occaecat cupidatat non proident, sunt in culpa qui officia deserunt "
     "mollit anim id est laborum." },
+  { "Terry Pratchett",
+    "The trouble with having an open mind, of course, is that people will "
+    "insist on coming along and trying to put things in it." },
+  { "Douglas Adams",
+    "In the beginning the Universe was created. This has made a lot of people "
+    "very angry and been widely regarded as a bad move." },
+  { "Dr. Gregory House",
+    "It's a basic truth of the human condition that everybody lies. The only "
+    "variable is about what." },
   { NULL, "The quick brown fox jumps over the lazy dog." },
   { NULL, "Pack my box with five dozen liquor jugs." },
   { NULL, "Sphinx of black quartz, judge my vow." },
