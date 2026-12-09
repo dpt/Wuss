@@ -655,7 +655,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
     return result_OOM;
 
   note->wuss       = wuss;
-  note->colour     = colour_rgb(0xFF, 0xFF, 0x80);
+  note->colour     = wuss_get_palette(wuss, NULL)[15]; /* desktop colour 15 */
   note->editing    = true; /* a new note is typed into at once */
   note->md.font    = wuss_get_font(wuss);
   note->md.leading = 2;
