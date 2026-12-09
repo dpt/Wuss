@@ -64,7 +64,7 @@ typedef struct resizing_task
   wuss_menu_t        method_menu;
   wuss_menu_item_t   scale_items[RESIZING_NSCALES];
   wuss_menu_t        scale_menu;
-  displaymenu_t       dither;  /* "Display" submenu: screen dithering */
+  displaymenu_t       display; /* "Display" submenu */
   wuss_menu_item_t   menu_items[RESIZING_MENU__LIMIT];
 }
 resizing_task_t;
@@ -253,9 +253,9 @@ static result_t resizing_init(resizing_task_t *task)
   WUSS_MENU_TITLE(task->scale_menu, "Scale", task->scale_items,
                   RESIZING_NSCALES);
 
-  displaymenu_init(&task->dither, task->dithering);
+  displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, RESIZING_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
   taskapp_save_row(&task->base, task->menu_items, RESIZING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, RESIZING_MENU_METHOD, "Method",
@@ -313,9 +313,9 @@ static result_t resizing_menu_select(resizing_task_t    *rt,
   index = event->data.menu_select.index;
 
   /* display only: the resize itself is unchanged */
-  if (menu == &rt->dither.menu)
+  if (menu == &rt->display.dithering)
   {
-    rt->dithering = displaymenu_select(&rt->dither, rt->base.menu_handle,
+    rt->dithering = displaymenu_select(&rt->display, rt->base.menu_handle,
                                        index);
     wuss_window_invalidate_visible(rt->base.window);
     return result_OK;

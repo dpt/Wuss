@@ -347,7 +347,7 @@ typedef struct painting_task
   wuss_menu_t        grid_menu;
   int                grid;      /* the user grid's cell in canvas pixels, or 0
                                  * for none */
-  displaymenu_t       dither;
+  displaymenu_t       display;
   wuss_scaleview_t  *scaleview; /* borrowed: "Display"'s "Scale view" leaf,
                                  * shared by every instance */
   screen_dither_t    dithering; /* how the canvas is blitted */

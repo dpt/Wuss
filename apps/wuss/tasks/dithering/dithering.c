@@ -175,7 +175,7 @@ typedef struct dithering_task
   wuss_menu_t        fixed_menu;
   wuss_menu_item_t   palette_items[DITHERING_PALETTE_ROW__LIMIT];
   wuss_menu_t        palette_menu;
-  displaymenu_t       dither;   /* Display submenu: screen dithering */
+  displaymenu_t       display;  /* "Display" submenu */
   wuss_menu_item_t   menu_items[DITHERING_MENU__LIMIT];
   wuss_dialogue_t   *strength_dialogue; /* NULL once the window closes */
   wuss_slider_row_t  strength_row;
@@ -816,12 +816,13 @@ static result_t dithering_init(dithering_task_t *task)
   WUSS_MENU_TITLE(task->palette_menu, "Palette", task->palette_items,
                   DITHERING_PALETTE_ROW__LIMIT);
 
-  displaymenu_init(&task->dither, task->dithering);
-  displaymenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->display, task->dithering);
+  displaymenu_add_scale(&task->display,
+                        wuss_scaleview_window(task->scaleview));
   taskapp_save_row(&task->base, task->menu_items, DITHERING_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
   WUSS_MENU_ITEM(task->menu_items, DITHERING_MENU_COMPARE, "Compare",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_PALETTE, "Palette",
@@ -1229,9 +1230,9 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
   }
 
   /* display only: the dither itself is unchanged */
-  if (menu == &dt->dither.menu)
+  if (menu == &dt->display.dithering)
   {
-    dt->dithering = displaymenu_select(&dt->dither, dt->base.menu_handle,
+    dt->dithering = displaymenu_select(&dt->display, dt->base.menu_handle,
                                        index);
     wuss_window_invalidate_visible(dt->base.window);
     return result_OK;

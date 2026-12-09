@@ -400,8 +400,9 @@ static result_t painting_build(painting_task_t            *task,
   if (rc != result_OK)
     return rc;
 
-  displaymenu_init(&task->dither, task->dithering);
-  displaymenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->display, task->dithering);
+  displaymenu_add_scale(&task->display,
+                        wuss_scaleview_window(task->scaleview));
 
   for (i = 0; i < PAINTING_VIEW_GRID; i++)
     WUSS_MENU_ITEM(task->view_items, i, painting_view_names[i],
@@ -417,7 +418,7 @@ static result_t painting_build(painting_task_t            *task,
   WUSS_MENU_ITEM(task->view_items, PAINTING_VIEW_TILED, "Tiled",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->view_items, PAINTING_VIEW_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
   WUSS_MENU_TITLE(task->view_menu, "View", task->view_items,
                   NELEMS(task->view_items));
   WUSS_MENU_ITEM_MENU(task->menu_items, PAINTING_MENU_VIEW, "View",
@@ -1767,9 +1768,9 @@ static result_t painting_handle(wuss_window_t      *window,
       wuss_window_invalidate_visible(pt->base.window);
       return result_OK;
     }
-    if (event->data.menu_select.menu == &pt->dither.menu)
+    if (event->data.menu_select.menu == &pt->display.dithering)
     {
-      pt->dithering = displaymenu_select(&pt->dither, pt->base.menu_handle,
+      pt->dithering = displaymenu_select(&pt->display, pt->base.menu_handle,
                                          event->data.menu_select.index);
       wuss_window_invalidate_visible(pt->base.window);
       return result_OK;

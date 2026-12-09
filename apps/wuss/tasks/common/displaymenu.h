@@ -16,10 +16,11 @@
  * dialogue */
 typedef struct displaymenu
 {
-  wuss_menu_item_t items[3]; /* indexed by screen_dither_t */
-  wuss_menu_t      menu;     /* "Dithering" */
-  wuss_menu_item_t display_items[2];
-  wuss_menu_t      display;  /* "Display": the main menu's submenu */
+  wuss_menu_item_t dithering_items[3]; /* indexed by screen_dither_t */
+  wuss_menu_t      dithering;          /* "Dithering" */
+  wuss_menu_item_t items[2];
+  wuss_menu_t      menu;               /* "Display": the main menu's
+                                        * submenu */
 }
 displaymenu_t;
 
@@ -30,18 +31,19 @@ displaymenu_t;
 static inline void displaymenu_init(displaymenu_t  *dm,
                                     screen_dither_t dithering)
 {
-  WUSS_MENU_ITEM(dm->items, screen_DITHER_NEAREST, "Nearest",
+  WUSS_MENU_ITEM(dm->dithering_items, screen_DITHER_NEAREST, "Nearest",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(dm->items, screen_DITHER_BAYER, "Bayer",
+  WUSS_MENU_ITEM(dm->dithering_items, screen_DITHER_BAYER, "Bayer",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(dm->items, screen_DITHER_BLUE_NOISE, "Blue noise",
+  WUSS_MENU_ITEM(dm->dithering_items, screen_DITHER_BLUE_NOISE, "Blue noise",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(dm->menu, "Dithering", dm->items, NELEMS(dm->items));
-  wuss_menu_tick_exclusive(&dm->menu, (int) dithering);
+  WUSS_MENU_TITLE(dm->dithering, "Dithering", dm->dithering_items,
+                  NELEMS(dm->dithering_items));
+  wuss_menu_tick_exclusive(&dm->dithering, (int) dithering);
 
-  WUSS_MENU_ITEM_MENU(dm->display_items, 0, "Dithering", wuss_MENU_ITEM_NONE,
-                      &dm->menu);
-  WUSS_MENU_TITLE(dm->display, "Display", dm->display_items, 1);
+  WUSS_MENU_ITEM_MENU(dm->items, 0, "Dithering", wuss_MENU_ITEM_NONE,
+                      &dm->dithering);
+  WUSS_MENU_TITLE(dm->menu, "Display", dm->items, 1);
 }
 
 /* after displaymenu_init: add a "Scale view" row to the "Display" submenu
@@ -49,10 +51,9 @@ static inline void displaymenu_init(displaymenu_t  *dm,
 static inline void displaymenu_add_scale(displaymenu_t *dm,
                                          wuss_window_t *scaleview)
 {
-  WUSS_MENU_ITEM_WINDOW(dm->display_items, DISPLAYMENU_SCALE, "Scale view",
+  WUSS_MENU_ITEM_WINDOW(dm->items, DISPLAYMENU_SCALE, "Scale view",
                         wuss_MENU_ITEM_PRE_OPEN, scaleview);
-  WUSS_MENU_TITLE(dm->display, "Display", dm->display_items,
-                  NELEMS(dm->display_items));
+  WUSS_MENU_TITLE(dm->menu, "Display", dm->items, NELEMS(dm->items));
 }
 
 /* ----- one "Scale view" dialogue shared by every instance of a task ----- */
@@ -113,7 +114,7 @@ static inline screen_dither_t displaymenu_select(displaymenu_t     *dm,
                                                  wuss_menu_handle_t handle,
                                                  int                index)
 {
-  wuss_menu_tick_exclusive_live(handle, &dm->menu, index);
+  wuss_menu_tick_exclusive_live(handle, &dm->dithering, index);
 
   return (screen_dither_t) index;
 }

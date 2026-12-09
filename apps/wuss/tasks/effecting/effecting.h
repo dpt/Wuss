@@ -48,7 +48,7 @@ typedef struct effecting_task
   char               name[EFFECTING_MAX_NAME_LEN]; /* leafname of the shown
                                 * image, less ".png" */
 
-  displaymenu_t       dither;
+  displaymenu_t       display;
   screen_dither_t    dithering; /* method for paletted screens */
   int                scale;     /* percent the image is shown at */
   wuss_scaleview_t  *scaleview; /* borrowed: "Display"'s "Scale view" leaf,

@@ -48,7 +48,7 @@ typedef struct compositing_task
                                        * into another's menu */
   wuss_menu_item_t    rule_items[composite_RULE__LIMIT];
   wuss_menu_t         rule_menu;
-  displaymenu_t        dither;    /* "Display" submenu */
+  displaymenu_t        display;   /* "Display" submenu */
   screen_dither_t     dithering; /* how the composite is blitted */
   wuss_dialogue_t    *alpha_dialogue; /* NULL once the window closes */
   wuss_slider_row_t   alpha_row;
@@ -251,9 +251,9 @@ static result_t compositing_init(compositing_task_t *task)
   taskapp_save_row(&task->base, task->menu_items, COMPOSITING_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
 
-  displaymenu_init(&task->dither, task->dithering);
+  displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, COMPOSITING_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
 
   for (i = 0; i < composite_RULE__LIMIT; i++)
     WUSS_MENU_ITEM(task->rule_items, i, rule_names[i], wuss_MENU_ITEM_NONE);
@@ -385,7 +385,8 @@ static void compositing_menu_update(compositing_task_t *pd)
   wuss_menu_tick_item_live(h, &pd->base.menu, COMPOSITING_MENU_SWAP,
                            pd->swapped);
   wuss_menu_tick_exclusive_live(h, &pd->rule_menu, pd->rule);
-  wuss_menu_tick_exclusive_live(h, &pd->dither.menu, (int) pd->dithering);
+  wuss_menu_tick_exclusive_live(h, &pd->display.dithering,
+                                (int) pd->dithering);
 }
 
 /* step the rule by dir (+1 or -1), wrapping round */
@@ -504,9 +505,9 @@ static result_t compositing_handle(wuss_window_t      *window,
       return compositing_swap(pd);
     if (event->data.menu_select.menu == &pd->rule_menu)
       return compositing_pick_rule(pd, event);
-    if (event->data.menu_select.menu == &pd->dither.menu)
+    if (event->data.menu_select.menu == &pd->display.dithering)
     {
-      pd->dithering = displaymenu_select(&pd->dither, pd->base.menu_handle,
+      pd->dithering = displaymenu_select(&pd->display, pd->base.menu_handle,
                                          event->data.menu_select.index);
       wuss_window_invalidate_visible(pd->base.window);
     }

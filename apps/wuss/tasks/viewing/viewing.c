@@ -58,7 +58,7 @@ typedef struct viewing_task
   wuss_menu_t   *menu;      /* owned: MENU-button demo tree, built from a
                               * descriptor string; rebuilt on each open,
                               * freed at QUIT */
-  displaymenu_t   dither;     /* "Display" submenu, borrowed by menu */
+  displaymenu_t   display;    /* "Display" submenu, borrowed by menu */
   screen_dither_t dithering; /* method for paletted screens */
   colour_t       colour_pasteboard; /* stage: outside the page */
   colour_t       colour_paper;      /* page; the band behind the image when
@@ -197,8 +197,9 @@ static result_t viewing_init(viewing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  displaymenu_init(&task->dither, task->dithering);
-  displaymenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->display, task->dithering);
+  displaymenu_add_scale(&task->display,
+                        wuss_scaleview_window(task->scaleview));
 
   /* filled by viewing_info_update as each image loads */
   row.label = "Name";
@@ -768,7 +769,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
    * by hand.
    * Marked BORROWED_SUBMENU so wuss_menu_destroy leaves them alone -- they
    * belong to the task, not to this per-open tree. */
-  wuss_menu_tick_exclusive(&ic->dither.menu, (int) ic->dithering);
+  wuss_menu_tick_exclusive(&ic->display.dithering, (int) ic->dithering);
   for (i = 0; i < m->nitems; i++)
   {
     wuss_menu_item_t *it = (wuss_menu_item_t *) &m->items[i];
@@ -781,7 +782,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
       continue;
     }
     if (strcmp(it->text, "Display") == 0)
-      it->submenu = &ic->dither.display;
+      it->submenu = &ic->display.menu;
     else if (strcmp(it->text, "Colours") == 0)
       it->submenu = &ic->colours.menu;
     else
@@ -854,7 +855,7 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   wuss_menu_disable_item_live(ic->base.menu_handle, menu,
                               VIEWING_MENU_RESET_ORIGIN, !ic->tile);
 
-  wuss_menu_disable_item_live(ic->base.menu_handle, &ic->dither.display,
+  wuss_menu_disable_item_live(ic->base.menu_handle, &ic->display.menu,
                               DISPLAYMENU_SCALE, ic->tile);
 
   /* a resize stops at the screen's edge, so start from its top left */
@@ -922,9 +923,9 @@ static result_t viewing_handle(wuss_window_t      *window,
       wuss_window_invalidate_visible(ic->base.window);
       return result_OK;
     }
-    if (menu == &ic->dither.menu)
+    if (menu == &ic->display.dithering)
     {
-      ic->dithering = displaymenu_select(&ic->dither, ic->base.menu_handle,
+      ic->dithering = displaymenu_select(&ic->display, ic->base.menu_handle,
                                          index);
       wuss_window_invalidate_visible(ic->base.window);
     }
