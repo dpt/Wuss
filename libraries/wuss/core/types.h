@@ -143,7 +143,8 @@ enum
 {
   wuss_TASK__AUTOCLOSE = 1u << 0, /* self-destruct once the last window closes */
   wuss_TASK__REAPING   = 1u << 1, /* teardown in progress; suppress autoclose */
-  wuss_TASK__OWNER     = 1u << 2  /* claimed its alloc_owner slot */
+  wuss_TASK__OWNER     = 1u << 2, /* claimed its alloc_owner slot */
+  wuss_TASK__QUIT      = 1u << 3  /* sent QUIT; gets no more events */
 };
 
 #ifdef WUSS_ICONS

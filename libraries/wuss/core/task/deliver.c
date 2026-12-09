@@ -65,8 +65,13 @@ result_t wuss__deliver(wuss_task_t        *task,
   wuss_t  *wuss;
   int      owner;
 
-  if (task == NULL || task->handle == NULL)
+  /* QUIT may free the task's data, so nothing follows it, not even events
+   * its own QUIT handler causes */
+  if (task == NULL || task->handle == NULL ||
+      (task->flags & wuss_TASK__QUIT))
     return result_OK;
+  if (ev->kind == wuss_EVENT_QUIT)
+    task->flags |= wuss_TASK__QUIT;
 
 #ifndef NDEBUG
   assert(wuss__kind_ok_for(ev->kind, win_or_null != NULL));
