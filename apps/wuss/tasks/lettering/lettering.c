@@ -153,13 +153,32 @@ enum
   LT_PV__COUNT
 };
 
-enum
+/* the sample menu's rows */
+static const struct
 {
-  LT_SAMPLE_LOREM,
-  LT_SAMPLE_PANGRAMS,
-  LT_SAMPLE_CHARSET,
-  LT_SAMPLE__COUNT
+  const char *name; /* NULL to show the text itself */
+  const char *text; /* NULL for the face's character set */
+}
+lettering_samples[] =
+{
+  { "Lorem ipsum",
+    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
+    "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim "
+    "veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea "
+    "commodo consequat. Duis aute irure dolor in reprehenderit in voluptate "
+    "velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint "
+    "occaecat cupidatat non proident, sunt in culpa qui officia deserunt "
+    "mollit anim id est laborum." },
+  { NULL, "The quick brown fox jumps over the lazy dog." },
+  { NULL, "Pack my box with five dozen liquor jugs." },
+  { NULL, "Sphinx of black quartz, judge my vow." },
+  { NULL, "How vexingly quick daft zebras jump!" },
+  { NULL, "THE FIVE BOXING WIZARDS JUMP QUICKLY." },
+  { "Digits and symbols", "0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~" },
+  { "Character set", NULL }
 };
+
+#define LT_SAMPLES ((int) NELEMS(lettering_samples))
 
 /* whole-glyph operations */
 enum
@@ -281,7 +300,7 @@ typedef struct lettering
   wuss_menu_t         pv_menu;
   wuss_menu_item_t    pv_items[LT_PV__COUNT];
   wuss_menu_t         sample_menu;
-  wuss_menu_item_t    sample_items[LT_SAMPLE__COUNT];
+  wuss_menu_item_t    sample_items[LT_SAMPLES];
   wuss_menu_t         scale_menu;
   wuss_menu_item_t    scale_items[LT_SCALES];
   textstyle_t         style;     /* the preview's spacing, alignment and
@@ -305,28 +324,6 @@ static struct
   clip;
 }
 g;
-
-static const char lettering_lorem[] =
-  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
-  "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim "
-  "veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea "
-  "commodo consequat. Duis aute irure dolor in reprehenderit in voluptate "
-  "velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint "
-  "occaecat cupidatat non proident, sunt in culpa qui officia deserunt "
-  "mollit anim id est laborum.";
-
-static const char lettering_pangrams[] =
-  "The quick brown fox jumps over the lazy dog. "
-  "Pack my box with five dozen liquor jugs. "
-  "Sphinx of black quartz, judge my vow. "
-  "How vexingly quick daft zebras jump! "
-  "THE FIVE BOXING WIZARDS JUMP QUICKLY. "
-  "0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
-
-static const char *const lettering_sample_names[LT_SAMPLE__COUNT] =
-{
-  "Lorem ipsum", "Pangrams", "Character set"
-};
 
 static const char *const lettering_scale_names[LT_SCALES] =
 {
@@ -1713,15 +1710,11 @@ static const char *lettering_charset(lettering_t *lt)
 
 static const char *lettering_sample_text(lettering_t *lt, int sample)
 {
-  switch (sample)
-  {
-  case LT_SAMPLE_PANGRAMS:
-    return lettering_pangrams;
-  case LT_SAMPLE_CHARSET:
-    return lettering_charset(lt);
-  default:
-    return lettering_lorem;
-  }
+  const char *text;
+
+  text = lettering_samples[sample].text;
+
+  return (text != NULL) ? text : lettering_charset(lt);
 }
 
 /* where the sample text starts, below the text field */
@@ -2671,11 +2664,12 @@ static void lettering_menus_build(lettering_t *lt)
                   LT_SCALES);
   wuss_menu_tick_exclusive(&lt->grid_scale_menu, lt->grid_scale - 1);
 
-  for (i = 0; i < LT_SAMPLE__COUNT; i++)
-    WUSS_MENU_ITEM(lt->sample_items, i, lettering_sample_names[i],
+  for (i = 0; i < LT_SAMPLES; i++)
+    WUSS_MENU_ITEM(lt->sample_items, i,
+                   (lettering_samples[i].name != NULL) ?
+                     lettering_samples[i].name : lettering_samples[i].text,
                    wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(lt->sample_menu, "Sample", lt->sample_items,
-                  LT_SAMPLE__COUNT);
+  WUSS_MENU_TITLE(lt->sample_menu, "Sample", lt->sample_items, LT_SAMPLES);
 
   for (i = 0; i < LT_SCALES; i++)
     WUSS_MENU_ITEM(lt->scale_items, i, lettering_scale_names[i],
@@ -3243,7 +3237,7 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   lt->stroke_editor = -1;
   lt->drag_gid      = -1;
   lt->next          = g.open;
-  snprintf(lt->custom, sizeof(lt->custom), "%s", lettering_lorem);
+  snprintf(lt->custom, sizeof(lt->custom), "%s", lettering_samples[0].text);
   g.open            = lt;
 
   rc = textstyle_init(&lt->style, lt->base.wuss, 0);
