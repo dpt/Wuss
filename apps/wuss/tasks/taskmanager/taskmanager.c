@@ -117,8 +117,8 @@ static int taskmanager_bar_x(void)
          2 * TASKMANAGER_GAP + tm.figure_width;
 }
 
-/* The apps window's document: one row for each task's name, figure and
- * bar. */
+/* The apps window's document: one row for each task's name, figure and bar,
+ * then the total. */
 static size2d_t taskmanager_apps_size(void)
 {
   const wuss_task_t *task;
@@ -136,7 +136,7 @@ static size2d_t taskmanager_apps_size(void)
   }
 
   return SIZE2D(taskmanager_bar_x() + bar_width + TASKMANAGER_MARGIN,
-                2 * TASKMANAGER_MARGIN + ntasks * tm.row_height);
+                2 * TASKMANAGER_MARGIN + (ntasks + 1) * tm.row_height);
 }
 
 /* The stats window's document: the headings, then the statistics. */
@@ -172,7 +172,7 @@ static result_t taskmanager_open(wuss_window_t     **window,
   tm.label_width = taskmanager_text_width(0, "Current allocations");
   tm.value_width = MAX(taskmanager_text_width(0, "9,999,999,999"),
                        taskmanager_text_width(taskmanager_bold(), "Highest"));
-  tm.figure_width = taskmanager_text_width(0, "99,999K");
+  tm.figure_width = taskmanager_text_width(taskmanager_bold(), "99,999K");
 
   size = apps ? taskmanager_apps_size() : taskmanager_stats_size();
   if (apps)
@@ -234,6 +234,23 @@ static result_t taskmanager_cell(const wuss_event_t *event,
                         colour_rgba(0, 0, 0, 0), &pos, NULL);
 }
 
+/* Draw 'bytes' in K in a row of the apps window, in font 'slot': right aligned
+ * after the names, so a wider figure runs to the left. */
+static result_t taskmanager_figure(const wuss_event_t *event,
+                                   int                 slot,
+                                   int                 row,
+                                   size_t              bytes)
+{
+  char text[numfmt_GROUPED_MAX + 1]; /* and the 'K' */
+
+  numfmt_grouped(DIVIDE_ROUNDING_UP(bytes, 1024), text);
+  strcat(text, "K");
+
+  return taskmanager_cell(event, slot, row, 0,
+                          tm.label_width + TASKMANAGER_GAP + tm.figure_width -
+                          taskmanager_text_width(slot, text), text);
+}
+
 /* Draw from row '*row' the names of the children of 'parent', or of the tasks
  * with no parent if NULL, each followed by its own children. */
 static result_t taskmanager_names(const wuss_event_t *event,
@@ -245,7 +262,6 @@ static result_t taskmanager_names(const wuss_event_t *event,
   const wuss_task_t *task;
   const wuss_task_t *root;
   const char        *name;
-  char               text[numfmt_GROUPED_MAX + 1]; /* and the 'K' */
   const box_t       *bounds;
 
   /* ponytail: rescans the tasks per level, fine for the few tasks there are */
@@ -266,14 +282,7 @@ static result_t taskmanager_names(const wuss_event_t *event,
     /* a child's memory is in its app's figure */
     if (root == task)
     {
-      numfmt_grouped(DIVIDE_ROUNDING_UP(wuss_task_get_memory(task), 1024),
-                     text);
-      strcat(text, "K");
-      /* right aligned after the names; a wider figure runs to the left */
-      rc = taskmanager_cell(event, 0, *row, 0,
-                            tm.label_width + TASKMANAGER_GAP +
-                            tm.figure_width -
-                            taskmanager_text_width(0, text), text);
+      rc = taskmanager_figure(event, 0, *row, wuss_task_get_memory(task));
       if (rc != result_OK)
         return rc;
     }
@@ -362,7 +371,10 @@ static result_t taskmanager_redraw_stats(const wuss_event_t *event)
 static result_t taskmanager_redraw(const wuss_window_t *window,
                                    const wuss_event_t  *event)
 {
-  int row;
+  result_t           rc;
+  int                row;
+  size_t             total;
+  const wuss_task_t *task;
 
   if (wuss_get_font(tm.wuss) == NULL)
     return result_OK;
@@ -374,7 +386,22 @@ static result_t taskmanager_redraw(const wuss_window_t *window,
 
   row = 0;
 
-  return taskmanager_names(event, NULL, 0, &row);
+  rc = taskmanager_names(event, NULL, 0, &row);
+  if (rc != result_OK)
+    return rc;
+
+  /* a child counts nothing itself, so this is the sum of the apps' figures */
+  total = 0;
+  for (task = wuss_task_next(tm.wuss, NULL);
+       task != NULL;
+       task = wuss_task_next(tm.wuss, task))
+    total += wuss_task_get_memory(task);
+
+  rc = taskmanager_cell(event, taskmanager_bold(), row, 0, 0, "Total");
+  if (rc != result_OK)
+    return rc;
+
+  return taskmanager_figure(event, taskmanager_bold(), row, total);
 }
 
 static result_t taskmanager_handle(wuss_window_t      *window,
