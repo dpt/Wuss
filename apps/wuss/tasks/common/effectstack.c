@@ -580,13 +580,10 @@ void effectstack_reset(effectstack_t *stack)
   effectstack_delete_all(stack);
 }
 
-/* Moves element from to position to, keeping it selected. */
+/* Moves element from to position to, shifting those between. */
 static void effectstack_move(effectstack_t *stack, int from, int to)
 {
   effectstack_element_t el;
-
-  if (from == to)
-    return;
 
   el = stack->elements[from];
   if (from < to)
@@ -596,14 +593,30 @@ static void effectstack_move(effectstack_t *stack, int from, int to)
     memmove(&stack->elements[to + 1], &stack->elements[to],
             (size_t) (from - to) * sizeof(el));
   stack->elements[to] = el;
+}
 
-  if (stack->list != NULL)
-  {
-    effectstack_list_changed(stack);
-    wuss_gridview_select(stack->list, to);
-    effectstack_pane_update(stack);
-  }
+/* Gathers the selected elements, in order, before element at, keeping them
+ * selected. */
+static void effectstack_move_selected(effectstack_t *stack, int at)
+{
+  int first;
+  int end;
+  int i;
 
+  /* work outwards from the gap, so a move shifts no element still to be
+   * tested */
+  first = at;
+  for (i = at - 1; i >= 0; i--)
+    if (wuss_gridview_is_selected(stack->list, i))
+      effectstack_move(stack, i, --first);
+  end = at;
+  for (i = at; i < stack->nelements; i++)
+    if (wuss_gridview_is_selected(stack->list, i))
+      effectstack_move(stack, i, end++);
+
+  effectstack_list_changed(stack);
+  wuss_gridview_select_range(stack->list, first, end - first);
+  effectstack_pane_update(stack);
   effectstack_changed(stack, 1);
 }
 
@@ -622,17 +635,17 @@ static int effectstack_drag(wuss_gridview_t *gridview,
   return 1;
 }
 
-/* The drag ended: a drop on another row of the stack moves the element
- * there. */
+/* The drag ended: a drop on an unselected row of the stack moves the selected
+ * elements there. */
 static void effectstack_drop(effectstack_t *stack, const wuss_event_t *event)
 {
   box_t   content;
   point_t scroll;
   point_t point;
-  int     target;
   int     from;
+  int     at;
 
-  from              = stack->drag_index;
+  from             = stack->drag_index;
   stack->drag_index = -1;
 
   if (from < 0 || stack->list == NULL || event->data.drag_end.cancelled ||
@@ -642,14 +655,14 @@ static void effectstack_drop(effectstack_t *stack, const wuss_event_t *event)
   wuss_window_get_content_bounds(stack->list_window, &content);
   wuss_window_get_scroll(stack->list_window, &scroll);
 
-  point  = event->data.drag_end.point;
-  point  = POINT(point.x - content.x0 + scroll.x,
-                 point.y - content.y0 + scroll.y);
-  target = wuss_gridview_hit_test(stack->list, point);
-  if (target < 0)
+  point = event->data.drag_end.point;
+  point = POINT(point.x - content.x0 + scroll.x,
+                point.y - content.y0 + scroll.y);
+  at    = wuss_gridview_insertion(stack->list, from, point);
+  if (at < 0)
     return;
 
-  effectstack_move(stack, from, target);
+  effectstack_move_selected(stack, at);
 }
 
 result_t effectstack_open(effectstack_t *stack, wuss_window_t *window)

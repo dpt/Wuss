@@ -65,8 +65,8 @@ typedef void (effectstack_apply_fn_t)(void *opaque);
 
 /* A task's stack of framebuf/effects functions, run top to bottom over a
  * 32bpp source, the outcome blended with the source by the level (-100% to
- * 200%). The stack is shown in a list window: pick an element, drag it to
- * reorder it. A pane under the list holds Add, Edit and Delete buttons, the
+ * 200%). The stack is shown in a list window: pick elements, drag them to
+ * reorder them. A pane under the list holds Add, Edit and Delete buttons, the
  * level, a Reset button (Escape) and, if the owner gave an apply function,
  * an Apply button (Return). Embed one in the task and route its events
  * through effectstack_event. */

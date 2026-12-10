@@ -924,7 +924,6 @@ StringSetOK: ;
         ev.data.mouse.point.x += 30;
         (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
         if (!wuss_is_dragging(gvwuss)) goto GridViewFail;
-        wuss_gridview_clear_selection(gv);
 
         for (i = 0; i < (int) NELEMS(steps); i++)
         {
@@ -940,6 +939,35 @@ StringSetOK: ;
               (px[39 * 200 + 10] != bottom) != steps[i].below)
             goto GridViewFail;
         }
+
+        /* a selection lands as one, whichever of its items is dragged, and
+         * nowhere over itself */
+        wuss_gridview_select_range(gv, 0, 2);
+        if (wuss_gridview_selected_count(gv) != 2 ||
+            wuss_gridview_insertion(gv, 0, POINT(5, 25)) != 3 ||
+            wuss_gridview_insertion(gv, 1, POINT(5, 25)) != 3 ||
+            wuss_gridview_insertion(gv, 0, POINT(5, 15)) != -1)
+          goto GridViewFail;
+        wuss_gridview_select_range(gv, 1, 9);
+        if (wuss_gridview_selected_count(gv) != 2 ||
+            wuss_gridview_insertion(gv, 2, POINT(5, 5)) != 0)
+          goto GridViewFail;
+
+        /* ADJUST deselects the item it presses, which is then dragged alone */
+        ev.kind              = wuss_EVENT_MOUSE;
+        ev.data.mouse.action = wuss_MOUSE_DOWN;
+        ev.data.mouse.point  = GV_ON_LABEL(gvcell, 1);
+        ev.data.mouse.button = wuss_BUTTON_ADJUST;
+        (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+        ev.data.mouse.action = wuss_MOUSE_MOVE;
+        ev.data.mouse.point.x += 30;
+        (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+        if (!wuss_is_dragging(gvwuss) ||
+            wuss_gridview_selected_count(gv) != 1 ||
+            !wuss_gridview_is_selected(gv, 1))
+          goto GridViewFail;
+        (void) wuss_key(gvwuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, &claimed);
+
         wuss_gridview_set_ordered(gv, 0);
         gvwuss->button.fg = fg;
       }

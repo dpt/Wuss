@@ -275,13 +275,12 @@ void wuss_gridview_set_drag(wuss_gridview_t         *gridview,
                             wuss_gridview_drag_fn_t *drag);
 
 /**
- * Say whether a drag within the grid reorders its items. While an item of an
- * ordered grid is dragged over another, an I-beam insertion marker shows
- * where it will land: before an earlier item, after a later one. This suits
- * a task whose drop gives the dragged item the index that \ref
- * wuss_gridview_hit_test returns. The task still does the move, and must
- * forward wuss_EVENT_IDLE to \ref wuss_gridview_handle_event. Grids are not
- * ordered at create.
+ * Say whether a drag within the grid reorders its items. A drag in an
+ * ordered grid moves the whole selection. If the dragged item is not
+ * selected, the drag first selects it alone. An I-beam insertion marker
+ * shows where the selection will land. The task does the move at the drop:
+ * see \ref wuss_gridview_insertion. It must also forward wuss_EVENT_IDLE to
+ * \ref wuss_gridview_handle_event. Grids are not ordered at create.
  *
  * \param[in] gridview Handle.
  * \param[in] ordered  Non-zero to show the marker.
@@ -367,6 +366,19 @@ void wuss_gridview_select_all(wuss_gridview_t *gridview);
 void wuss_gridview_select(wuss_gridview_t *gridview, int index);
 
 /**
+ * Select only the \p count items from \p first, as \ref wuss_gridview_select
+ * does for one, and scroll to the first. Items past the last are ignored. An
+ * empty range, or an out-of-range \p first, changes nothing.
+ *
+ * \param[in] gridview Handle.
+ * \param[in] first    First item's index, 0..count-1.
+ * \param[in] count    Number of items.
+ */
+void wuss_gridview_select_range(wuss_gridview_t *gridview,
+                                int              first,
+                                int              count);
+
+/**
  * \param[in] gridview Handle.
  * \return Number of items selected.
  */
@@ -383,6 +395,23 @@ int wuss_gridview_selected_count(const wuss_gridview_t *gridview);
  * \return Item index, or -1 over a gap, the inset or past the last item.
  */
 int wuss_gridview_hit_test(const wuss_gridview_t *gridview, point_t point);
+
+/**
+ * Find where a drop in an ordered grid puts the selection: before the item
+ * under the point if that is earlier than the dragged item, after it if
+ * later. The selected items gather there, in their existing order.
+ *
+ * \param[in] gridview Handle.
+ * \param[in] index    Index of the dragged item, as given to the drag
+ *                     callback.
+ * \param[in] point    Point in document coordinates.
+ * \return Index, before anything moves, of the item to insert before, or the
+ *         item count for the end. -1 if the drop moves nothing: the point is
+ *         over no item or a selected one, or nothing is selected.
+ */
+int wuss_gridview_insertion(const wuss_gridview_t *gridview,
+                            int                    index,
+                            point_t                point);
 
 /**
  * Recompute item count after the underlying item list changes, keeping the

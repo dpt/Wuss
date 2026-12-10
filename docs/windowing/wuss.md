@@ -244,7 +244,7 @@ The drag borrows the bitmap and `opaque` until it ends. A solid image repaints i
 
 When `wuss_config_t::mouse.outline_drags` is set (the Configuring task's "Solid drags" option, unticked), solid drags show ants of the same size. A DRAGGABLE icon drags its image and a gridview drags the item's glyph. Each falls back to ants when there is no image.
 
-In a gridview whose items the user can reorder, call `wuss_gridview_set_ordered`. A drag within the grid then shows an I-beam insertion marker where the item will land. The task must forward `wuss_EVENT_IDLE` to the gridview. The effect stack uses it.
+In a gridview whose items the user can reorder, call `wuss_gridview_set_ordered`. A drag within the grid then moves the whole selection, and an I-beam insertion marker shows where it will land. At the drop, the task asks `wuss_gridview_insertion` for that place and moves its own items. The task must forward `wuss_EVENT_IDLE` to the gridview. The effect stack uses it.
 
 ### Grabbing
 

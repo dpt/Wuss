@@ -57,6 +57,7 @@
 #define GRIDVIEW_MARKER_THICK (2 * GRIDVIEW_MARKER_REACH + 1)
 
 static void gridview_reflow(wuss_gridview_t *gv);
+static void gridview_clear_selected(wuss_gridview_t *gv);
 
 /* a glyph and its half-size copy, made for the small modes; small is NULL
  * if it could not be made (the glyph is then plotted scaled, if it can be) */
@@ -746,19 +747,28 @@ static void gridview_drag_maybe(wuss_gridview_t *gv, point_t point)
   {
     wuss->drag.button = gv->press_button; /* as an icon drag does */
     gv->drag_index    = index;
+
+    /* the selection is what moves: an ADJUST press may have deselected the
+     * item, which then moves alone */
+    if (gv->ordered && !bitvec_get(gv->selected, (bitvec_index_t) index))
+    {
+      gridview_clear_selected(gv);
+      (void) bitvec_set(gv->selected, (bitvec_index_t) index);
+      gridview_invalidate_cell(gv, index);
+    }
   }
 }
 
 /* The insertion marker's box for a drag of drag_index released at the
- * pointer, empty if the drop would move nothing. The dragged item takes the
- * index of the item under the pointer, so it lands before an earlier item and
- * after a later one. The marker runs along that edge of the item's cell:
- * across it in one column, else down its side. */
+ * pointer, empty if the drop would move nothing. The marker runs along the
+ * edge of the cell under the pointer that the selection would land at: across
+ * it in one column, else down its side. */
 static box_t gridview_marker_box(const wuss_gridview_t *gv)
 {
   wuss_t *wuss;
   box_t   box;
-  int     target;
+  int     at;
+  int     after;
   int     edge;
 
   box  = (box_t) BOX_POS_SIZE(0, 0, 0, 0);
@@ -766,23 +776,25 @@ static box_t gridview_marker_box(const wuss_gridview_t *gv)
   if (wuss__window_at(wuss, wuss->pointer) != gv->window)
     return box;
 
-  target = gridview_hit_test(gv, wuss__screen_to_doc(gv->window,
-                                                     wuss->pointer));
-  if (target < 0 || target == gv->drag_index)
+  at = wuss_gridview_insertion(gv, gv->drag_index,
+                               wuss__screen_to_doc(gv->window,
+                                                   wuss->pointer));
+  if (at < 0)
     return box;
 
   /* centred on the edge, but held inside the document */
-  box = gridview_cell_box(gv, target);
+  after = at > gv->drag_index;
+  box   = gridview_cell_box(gv, after ? at - 1 : at);
   if (gv->columns == 1)
   {
-    edge   = (target > gv->drag_index) ? box.y1 : box.y0;
+    edge   = after ? box.y1 : box.y0;
     box.y0 = CLAMP(edge - GRIDVIEW_MARKER_REACH, 0,
                    gv->doc.h - GRIDVIEW_MARKER_THICK);
     box.y1 = box.y0 + GRIDVIEW_MARKER_THICK;
   }
   else
   {
-    edge   = (target > gv->drag_index) ? box.x1 : box.x0;
+    edge   = after ? box.x1 : box.x0;
     box.x0 = CLAMP(edge - GRIDVIEW_MARKER_REACH, 0,
                    gv->doc.w - GRIDVIEW_MARKER_THICK);
     box.x1 = box.x0 + GRIDVIEW_MARKER_THICK;
@@ -1391,6 +1403,21 @@ void wuss_gridview_select(wuss_gridview_t *gv, int index)
   gridview_scroll_to(gv, index);
 }
 
+void wuss_gridview_select_range(wuss_gridview_t *gv, int first, int count)
+{
+  int i;
+
+  if (count <= 0 || first < 0 || first >= gv->count)
+    return;
+
+  wuss_gridview_select(gv, first);
+  for (i = first + 1; i < first + count && i < gv->count; i++)
+  {
+    (void) bitvec_set(gv->selected, (bitvec_index_t) i);
+    gridview_invalidate_cell(gv, i);
+  }
+}
+
 int wuss_gridview_selected_count(const wuss_gridview_t *gv)
 {
   return (int) bitvec_count(gv->selected);
@@ -1599,6 +1626,20 @@ size2d_t wuss_gridview_natural_size(const wuss_gridview_t *gv,
 int wuss_gridview_hit_test(const wuss_gridview_t *gv, point_t point)
 {
   return gridview_hit_test(gv, point);
+}
+
+int wuss_gridview_insertion(const wuss_gridview_t *gv,
+                            int                    index,
+                            point_t                point)
+{
+  int target;
+
+  target = gridview_hit_test(gv, point);
+  if (target < 0 || target == index || bitvec_count(gv->selected) == 0 ||
+      bitvec_get(gv->selected, (bitvec_index_t) target))
+    return -1;
+
+  return (target > index) ? target + 1 : target;
 }
 
 result_t wuss_gridview_window_create(wuss_task_t                 *task,
