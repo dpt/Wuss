@@ -217,8 +217,8 @@ static const char *const g_display_zoom_labels[] =
   "8x"
 };
 
-/* where the window opens: bottom right of the safe area, above the icon
- * bar */
+/* where the window opens: bottom right of the safe area, so slightly
+ * overlapping the icon bar, as icon bar menus and dialogues do */
 static const wuss_place_t g_display_place =
 {
   0, wuss_ALIGN_RIGHT | wuss_ALIGN_BOTTOM, NULL, { 0, 0 },

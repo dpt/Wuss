@@ -150,9 +150,9 @@ typedef enum wuss_place_flags
 
   /**
    * Place within the whole screen rather than the safe area. The safe area
-   * is the screen inset by 8 pixels at the left, top and right and by 47 at
-   * the bottom, so keeping windows off the screen edges and level with where
-   * icon bar menus open.
+   * is the screen inset by 8 pixels at the left, top and right. At the
+   * bottom it reaches 20 pixels down into the icon bar, so windows there
+   * overlap the bar slightly, level with where icon bar menus open.
    */
   wuss_PLACE_IGNORE_SAFE_AREA = 1 << 1,
 
