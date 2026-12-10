@@ -99,7 +99,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   picks a theme from a string set. The window opens with two rows of items,
   not one.
 - Web build: the page's notes are a collapsible list, closed by default.
-  They now cover panning and the next window and next app keys.
+  They now cover panning, the next window and next app keys, and getting
+  files in and out.
 - Painting snaps to the Wimp 16 with DPTLib's `colour_to_pixel`, which
   weights by luma, so a few colours snap differently.
 - The zoombox, Lettering's Transform and Texturing's noise use DPTLib's
