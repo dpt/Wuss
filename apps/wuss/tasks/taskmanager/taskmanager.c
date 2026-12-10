@@ -495,7 +495,7 @@ result_t taskmanager_create(wuss_t *wuss)
   spec.priority = 0x60000000; /* outermost */
   spec.image = wuss_task_iconpool_find(wtask, "app_taskmanager");
   if (spec.image == NULL)
-    logf_warning("%s", "taskmanager: icon 'file_app' unavailable");
+    logf_warning("%s", "taskmanager: icon 'app_taskmanager' unavailable");
   rc = wuss_iconbar_icon_create(wtask, &spec, &icon);
   if (rc != result_OK)
   {
