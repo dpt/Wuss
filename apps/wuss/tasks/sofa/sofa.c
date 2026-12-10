@@ -105,24 +105,26 @@ mesh_t;
 /* a wireframe sofa (seat, backrest, two arms), one of many other models or
  * a Platonic solid, spinning about its vertical axis; a SELECT click or Menu > Pause
  * pauses/resumes the spin, an ADJUST click or Menu > Model changes the
- * model, Menu > Solid swaps the wireframe for stippled faces lit from the
- * upper left, Menu > Move light holds a solid model still and sends the light
- * round it instead, Menu > Auto-cycle turns the automatic change of model after
- * a few turns on or off, Menu > Reversals turns the random backwards runs on or
- * off, Menu > Easing picks the curve for those runs (None by default),
+ * model, Menu > View > Solid swaps the wireframe for stippled faces lit from
+ * the upper left, Menu > View > Move light holds a solid model still and sends
+ * the light round it instead, Menu > Auto-cycle turns the automatic change of
+ * model after a few turns on or off, Menu > Reversals turns the random
+ * backwards runs on or off, Menu > Easing picks the curve for those runs (None by default),
  * Menu > Randomise (^R) picks a model, easing and colours afresh,
  * Menu > Reset (R) restores the starting view and Menu > Save opens a
  * Save As dialogue (drag its icon onto a Filer window, or Save with a full
  * path already typed) that writes the window's content out. Once a click has
  * given the window the input focus, Space pauses/resumes, S toggles Solid, L
- * toggles Move light, Up/Down step the model back/forward and, while paused, Left/Right step the
- * rotation of the model or light */
+ * toggles Move light, Up/Down step the model back/forward and, while paused,
+ * Left/Right step the rotation of the model or light */
 typedef struct sofa_task
 {
   taskapp_instance_t  base;
-  wuss_menu_item_t    menu_items[11]; /* per-instance: a shared static would
-                                        * leak one instance's .window pointer
-                                        * into another's menu */
+  wuss_menu_item_t    menu_items[9]; /* per-instance: a shared static would
+                                       * leak one instance's .window pointer
+                                       * into another's menu */
+  wuss_menu_item_t    view_items[3];
+  wuss_menu_t         view_menu;
   wuss_menu_item_t    model_items[sofa_SHAPE__LIMIT]; /* one row per shape */
   wuss_menu_t         model_menu;
   easingmenu_t        easings;
@@ -152,17 +154,23 @@ sofa_task_t;
  * just before wuss_menu_open */
 enum
 {
-  SOFA_MENU_PAUSE = 0,
-  SOFA_MENU_SAVE,
+  SOFA_MENU_SAVE = 0,
+  SOFA_MENU_VIEW,
+  SOFA_MENU_PAUSE,
   SOFA_MENU_MODEL,
-  SOFA_MENU_SOLID,
-  SOFA_MENU_MOVE_LIGHT,
   SOFA_MENU_CYCLE,
   SOFA_MENU_REVERSALS,
   SOFA_MENU_EASING,
-  SOFA_MENU_COLOURS,
   SOFA_MENU_RANDOMISE,
   SOFA_MENU_RESET
+};
+
+/* "View" submenu rows */
+enum
+{
+  SOFA_VIEW_SOLID = 0,
+  SOFA_VIEW_MOVE_LIGHT,
+  SOFA_VIEW_COLOURS
 };
 
 /* "Model" submenu rows, in sofa_shape_t order */
@@ -1414,11 +1422,27 @@ static result_t sofa_init(sofa_task_t *task)
 
   wuss_colourlist_init_pair(&task->colours, wuss, &task->line, &task->bg);
 
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
-
   taskapp_save_row(&task->base, task->menu_items, SOFA_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->view_items, SOFA_VIEW_SOLID, "Solid",
+                          wuss_MENU_ITEM_NONE, "S");
+
+  /* shaded from the start, so that L does nothing to the initial wireframe */
+  WUSS_MENU_ITEM_SHORTCUT(task->view_items, SOFA_VIEW_MOVE_LIGHT, "Move light",
+                          wuss_MENU_ITEM_DISABLED, "L");
+
+  WUSS_MENU_ITEM_MENU(task->view_items, SOFA_VIEW_COLOURS, "Colours",
+                      wuss_MENU_ITEM_NONE, &task->colours.menu);
+
+  WUSS_MENU_TITLE(task->view_menu, "View", task->view_items,
+                 NELEMS(task->view_items));
+
+  WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_VIEW, "View",
+                      wuss_MENU_ITEM_NONE, &task->view_menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_PAUSE, "Pause",
+                          wuss_MENU_ITEM_DASHED, "SPACE");
 
   task->mesh.shape = sofa_SHAPE__LIMIT; /* built at the first redraw */
 
@@ -1434,14 +1458,7 @@ static result_t sofa_init(sofa_task_t *task)
                  NELEMS(task->model_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_MODEL, "Model",
-                      wuss_MENU_ITEM_DASHED, &task->model_menu);
-
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_SOLID, "Solid",
-                          wuss_MENU_ITEM_NONE, "S");
-
-  /* shaded from the start, so that L does nothing to the initial wireframe */
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_MOVE_LIGHT, "Move light",
-                          wuss_MENU_ITEM_DISABLED, "L");
+                      wuss_MENU_ITEM_NONE, &task->model_menu);
 
   WUSS_MENU_ITEM(task->menu_items, SOFA_MENU_CYCLE, "Auto-cycle",
                  wuss_MENU_ITEM_NONE);
@@ -1454,11 +1471,8 @@ static result_t sofa_init(sofa_task_t *task)
   WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_EASING, "Easing",
                       wuss_MENU_ITEM_NONE, &task->easings.menu);
 
-  WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_COLOURS, "Colours",
-                      wuss_MENU_ITEM_NONE, &task->colours.menu);
-
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_RANDOMISE, "Randomise",
-                          wuss_MENU_ITEM_DASHED, "^R");
+                          wuss_MENU_ITEM_NONE, "^R");
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");
 
@@ -1519,10 +1533,10 @@ static void sofa_menu_update(sofa_task_t *sc)
   h = sc->base.menu_handle;
   wuss_menu_tick_exclusive_live(h, &sc->model_menu, sc->shape);
   wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_PAUSE, !sc->spinning);
-  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_SOLID, sc->solid);
-  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_MOVE_LIGHT,
+  wuss_menu_tick_item_live(h, &sc->view_menu, SOFA_VIEW_SOLID, sc->solid);
+  wuss_menu_tick_item_live(h, &sc->view_menu, SOFA_VIEW_MOVE_LIGHT,
                            sc->move_light);
-  wuss_menu_disable_item_live(h, &sc->base.menu, SOFA_MENU_MOVE_LIGHT,
+  wuss_menu_disable_item_live(h, &sc->view_menu, SOFA_VIEW_MOVE_LIGHT,
                               !sc->solid);
   wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_CYCLE, sc->cycling);
   wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_REVERSALS,
@@ -1673,7 +1687,7 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
     return result_OK;
   }
 
-  if (wuss_menu_select_is(event, &sc->base.menu, SOFA_MENU_SOLID))
+  if (wuss_menu_select_is(event, &sc->view_menu, SOFA_VIEW_SOLID))
   {
     sc->solid     = !sc->solid;
     sc->reversing = 0.0; /* the turning angle may have changed */
@@ -1682,7 +1696,7 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
     return result_OK;
   }
 
-  if (wuss_menu_select_is(event, &sc->base.menu, SOFA_MENU_MOVE_LIGHT))
+  if (wuss_menu_select_is(event, &sc->view_menu, SOFA_VIEW_MOVE_LIGHT))
   {
     /* the light stays where it was left when the model takes over again */
     sc->move_light = !sc->move_light;

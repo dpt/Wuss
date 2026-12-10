@@ -66,18 +66,21 @@ there to break up length.
   `Edit style, Remove` above its list of styles), however short the
   submenu.
 
-For example, Sofa. Logically it has `File ⇒` (Save), `View ⇒` (Colours) and
-one object, the simulation (Pause, Model, Auto-cycle, Randomise, Reset).
-Reduced, it becomes:
+For example, Sofa. Logically it has `File ⇒` (Save), `View ⇒` (Solid,
+Move light, Colours) and one object, the simulation (Pause, Model, Auto-cycle,
+Reversals, Easing, Randomise, Reset). `File ⇒` reduces to `Save ⇒`. `View ⇒`
+has three rows, so it stays:
 
 ```
 Sofa
   Save         ⇒ F3
-  Colours      ⇒
+  View         ⇒
   ----------------------
   Pause          Space
   Model        ⇒
   Auto-cycle
+  Reversals
+  Easing       ⇒
   Randomise      ^R
   Reset          R
 ```

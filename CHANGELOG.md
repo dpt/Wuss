@@ -14,6 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   quarter turn at random, shaped by the chosen easing curve.
 - Sofa: Move light holds a solid model still and sends the light round it.
 
+### Changed
+
+- Sofa: the menu follows the menu standard. Solid, Move light and Colours move
+  to a View submenu.
+
 ## [0.29.0] - 2026-12-10
 
 ### Added
