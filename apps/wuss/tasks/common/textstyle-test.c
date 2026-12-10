@@ -69,12 +69,16 @@ static int ticked(const wuss_menu_t *menu)
 
 result_t textstyle_test(const char *resources)
 {
-  result_t       rc;
-  wuss_fixture_t fixture;
-  textstyle_t    ts;
-  wuss_menu_t    other;
-  mdtext_t       md;
-  colour_t       fg, bg;
+  result_t        rc;
+  wuss_fixture_t  fixture;
+  textstyle_t     ts;
+  colour_t        fg, bg;
+  const colour_t *palette;
+  int             npalette;
+  colour_t        reversed[wuss_SYSTEM_PALETTE_LENGTH];
+  int             i;
+  mdtext_t        md;
+  wuss_menu_t     other;
 
   NOT_USED(resources);
 
@@ -89,6 +93,18 @@ result_t textstyle_test(const char *resources)
   CHECK(rc == result_OK);
   CHECK(ts.spacing == 0 && ts.align == mdtext_ALIGN_LEFT);
   CHECK(ticked(&ts.spacing_menu) == 0 && ticked(&ts.align_menu) == 0);
+  textstyle_colours(&ts, &fg, &bg);
+  CHECK(fg.primary == colour_rgb(0x00, 0x00, 0x00).primary);
+  CHECK(bg.primary == colour_rgb(0xFF, 0xFF, 0xFF).primary);
+
+  printf("test: the default colours follow a palette change\n");
+
+  palette = wuss_get_palette(fixture.wuss, &npalette);
+  CHECK(npalette <= (int) NELEMS(reversed));
+  for (i = 0; i < npalette; i++)
+    reversed[i] = palette[npalette - 1 - i];
+  rc = wuss_set_palette(fixture.wuss, reversed, npalette);
+  CHECK(rc == result_OK);
   textstyle_colours(&ts, &fg, &bg);
   CHECK(fg.primary == colour_rgb(0x00, 0x00, 0x00).primary);
   CHECK(bg.primary == colour_rgb(0xFF, 0xFF, 0xFF).primary);

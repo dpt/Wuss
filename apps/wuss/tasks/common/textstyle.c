@@ -79,9 +79,20 @@ void textstyle_reset(textstyle_t *ts)
 {
   ts->spacing = 0;
   ts->align   = mdtext_ALIGN_LEFT;
-  ts->fg      = wuss_nearest_colour(ts->wuss, 0x00, 0x00, 0x00);
-  ts->bg      = ts->with_none ? wuss_NO_BACKGROUND :
-                wuss_nearest_colour(ts->wuss, 0xFF, 0xFF, 0xFF);
+  ts->fg      = wuss_COLOUR_BLACK;
+  ts->bg      = ts->with_none ? wuss_NO_BACKGROUND : wuss_COLOUR_WHITE;
+}
+
+/* The palette index for c. The defaults are symbolic, so that they follow a
+ * palette change; a picked colour is already an index. */
+static wuss_colour_t textstyle_resolve(const textstyle_t *ts,
+                                       wuss_colour_t      c)
+{
+  if (c == wuss_COLOUR_BLACK)
+    return wuss_nearest_colour(ts->wuss, 0x00, 0x00, 0x00);
+  if (c == wuss_COLOUR_WHITE)
+    return wuss_nearest_colour(ts->wuss, 0xFF, 0xFF, 0xFF);
+  return c;
 }
 
 void textstyle_ticks(textstyle_t *ts, wuss_menu_handle_t handle)
@@ -102,9 +113,9 @@ void textstyle_colours(const textstyle_t *ts, colour_t *fg, colour_t *bg)
   const colour_t *palette;
 
   palette = wuss_get_palette(ts->wuss, NULL);
-  *fg     = palette[ts->fg];
+  *fg     = palette[textstyle_resolve(ts, ts->fg)];
   *bg     = ts->bg == wuss_NO_BACKGROUND ? colour_rgba(0, 0, 0, 0) :
-            palette[ts->bg];
+            palette[textstyle_resolve(ts, ts->bg)];
 }
 
 int textstyle_pre_submenu_open(textstyle_t        *ts,
@@ -118,13 +129,14 @@ int textstyle_pre_submenu_open(textstyle_t        *ts,
   if (event->data.pre_submenu_open.index == TEXTSTYLE_FG)
   {
     ts->target = &ts->fg;
-    *rc = wuss_colourmenu_open(ts->wuss, event, "Foreground", 0, ts->fg);
+    *rc = wuss_colourmenu_open(ts->wuss, event, "Foreground", 0,
+                               textstyle_resolve(ts, ts->fg));
   }
   else
   {
     ts->target = &ts->bg;
     *rc = wuss_colourmenu_open(ts->wuss, event, "Background", ts->with_none,
-                               ts->bg);
+                               textstyle_resolve(ts, ts->bg));
   }
 
   return 1;

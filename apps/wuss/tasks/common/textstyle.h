@@ -24,8 +24,9 @@ typedef struct textstyle
   int              with_none; /* Background offers "None" */
   int              spacing;   /* Spacing row */
   mdtext_align_t   align;
-  wuss_colour_t    fg;
-  wuss_colour_t    bg;        /* or wuss_NO_BACKGROUND, if with_none */
+  wuss_colour_t    fg;        /* an index, or wuss_COLOUR_BLACK by default */
+  wuss_colour_t    bg;        /* an index, wuss_COLOUR_WHITE by default or
+                               * wuss_NO_BACKGROUND, if with_none */
   wuss_colour_t   *target;    /* &fg or &bg: the Colours row last opened */
   wuss_menu_item_t spacing_items[TEXTSTYLE_SPACINGS];
   wuss_menu_t      spacing_menu;
