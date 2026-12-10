@@ -638,6 +638,8 @@ static const configuring_section_t g_configuring_sections[CONFIGURING_SECTION__L
 /* the root window's items: the sections, then "Defaults" */
 #define CONFIGURING_NITEMS (CONFIGURING_SECTION__LIMIT + 1)
 
+#define CONFIGURING_ROWS 2 /* rows of items the root window opens with */
+
 /* the pointer's sizes, by height of its design grid; borrowed by the
  * "Pointer" frame's string set */
 static const char *const g_configuring_pointer_sizes[POINTER_NSIZES] =
@@ -1383,7 +1385,10 @@ static result_t configuring_init(configuring_task_t *task)
 
   /* a click opens a section, so there is no selection to show */
   wuss_gridview_set_draw(task->gridview, NULL, 0);
-  wuss_gridview_fit_window(task->gridview, CONFIGURING_NITEMS, 1,
+  wuss_gridview_fit_window(task->gridview,
+                           DIVIDE_ROUNDING_UP(CONFIGURING_NITEMS,
+                                              CONFIGURING_ROWS),
+                           CONFIGURING_ROWS,
                            &task_place);
 
   return result_OK;
