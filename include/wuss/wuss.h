@@ -1462,8 +1462,9 @@ typedef void (wuss_drag_draw_fn_t)(screen_t    *scr,
  * Start a core drag that shows \p bitmap under the pointer instead of an
  * ants box (the equivalent of RISC OS's DragASprite). Otherwise as
  * wuss_drag_start, with the box sized to the bitmap. Alpha in the bitmap is
- * honoured. When wuss_config_t::mouse.outline_drags is set, an ants box of
- * the bitmap's size is drawn instead.
+ * honoured. A shadow of the bitmap's shape, in wuss_COLOUR_BUTTON_SHADOW, is
+ * drawn underneath. When wuss_config_t::mouse.outline_drags is set, an ants
+ * box of the bitmap's size is drawn instead, with no shadow.
  *
  * \param[in] window  As wuss_drag_start.
  * \param[in] bitmap  Image to drag. Borrowed, not copied: it must outlive
@@ -1479,7 +1480,8 @@ result_t wuss_drag_start_bitmap(wuss_window_t  *window,
 
 /**
  * Start a core drag whose image is painted by \p draw (the equivalent of
- * RISC OS's DragAnObject). Otherwise as wuss_drag_start. When
+ * RISC OS's DragAnObject). Otherwise as wuss_drag_start. No shadow is drawn:
+ * \p draw may paint its own within \p size. When
  * wuss_config_t::mouse.outline_drags is set, an ants box of \p size is drawn
  * instead and \p draw is never called.
  *

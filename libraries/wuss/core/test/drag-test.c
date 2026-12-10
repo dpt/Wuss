@@ -235,9 +235,9 @@ result_t wuss_drag_test(const char *resources)
       goto Failure;
   }
 
-  printf("test: solid drags -- a bitmap drag paints its image at the box, "
-         "repaints what it leaves, falls back to ants under outline_drags, "
-         "and an object drag's drawer is clipped to its box\n");
+  printf("test: solid drags -- a bitmap drag paints its image at the box "
+         "over a shadow, repaints what it leaves, falls back to ants under "
+         "outline_drags, and an object drag's drawer is clipped to its box\n");
 
   {
     wuss_task_t   *painter;
@@ -292,8 +292,15 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
     if (pixel_at(&fixture, 46, 146) != 0x0000FF00 ||
-        pixel_at(&fixture, 53, 153) != 0x0000FF00 ||
-        pixel_at(&fixture, 54, 154) != under)
+        pixel_at(&fixture, 53, 153) != 0x0000FF00)
+      goto Failure;
+
+    /* its shadow: the same shape, WUSS_DRAG_SHADOW_OFFSET right and down */
+    if (pixel_at(&fixture, 54, 154) == under ||
+        pixel_at(&fixture, 54, 154) == 0x0000FF00 ||
+        pixel_at(&fixture, 57, 157) != pixel_at(&fixture, 54, 154) ||
+        pixel_at(&fixture, 54, 149) != under || /* above the shadow */
+        pixel_at(&fixture, 58, 158) != under)
       goto Failure;
 
     rc = wuss_mouse_move(wuss, POINT(70, 170), NULL);
@@ -306,6 +313,7 @@ result_t wuss_drag_test(const char *resources)
     if (rc != result_OK)
       goto Failure;
     if (pixel_at(&fixture, 50, 150) != under ||
+        pixel_at(&fixture, 57, 157) != under || /* the old shadow's corner */
         pixel_at(&fixture, 70, 170) != 0x0000FF00)
       goto Failure;
 
@@ -315,7 +323,32 @@ result_t wuss_drag_test(const char *resources)
     rc = wuss_redraw_dirty(wuss);
     if (rc != result_OK)
       goto Failure;
-    if (pixel_at(&fixture, 70, 170) != under)
+    if (pixel_at(&fixture, 70, 170) != under ||
+        pixel_at(&fixture, 77, 177) != under)
+      goto Failure;
+
+    /* a bitmap with alpha: its shadow has the same hole at bottom right */
+    for (i = 0; i < 8 * 8; i++)
+      green_px[i] = 0xFF00FF00;
+    green_px[8 * 8 - 1] = 0;
+    green.format        = pixelfmt_bgra8888;
+    rc = wuss_drag_start_bitmap(win_a, &green, POINT(4, 4));
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_redraw_dirty(wuss);
+    if (rc != result_OK)
+      goto Failure;
+    if (pixel_at(&fixture, 72, 173) != 0x0000FF00 ||
+        pixel_at(&fixture, 73, 173) == 0x0000FF00 || /* shadow shows through */
+        pixel_at(&fixture, 73, 173) == under ||
+        pixel_at(&fixture, 76, 177) != pixel_at(&fixture, 73, 173) ||
+        pixel_at(&fixture, 77, 177) != under)
+      goto Failure;
+    rc = wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_redraw_dirty(wuss);
+    if (rc != result_OK)
       goto Failure;
 
     /* outline_drags: the ants of the bitmap's size, its interior untouched */

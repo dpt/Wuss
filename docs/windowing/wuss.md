@@ -237,8 +237,8 @@ Feed mouse events in with `wuss_mouse_click` (action `wuss_MOUSE_DOWN` or `wuss_
 A core drag (see `wuss_drag_start`) takes over the pointer until a release or Escape ends it with `wuss_EVENT_DRAG_END`. There are three ways to start one. They differ only in what follows the pointer:
 
 - `wuss_drag_start(wuss, window, size, hotspot)` draws a marching-ants box. Wuss repaints only its edges each frame.
-- `wuss_drag_start_bitmap(wuss, window, bitmap, hotspot)` draws a bitmap at its own size, honouring its alpha. This is the equivalent of RISC OS's DragASprite.
-- `wuss_drag_start_object(wuss, window, size, hotspot, draw, opaque)` calls `draw(scr, box, opaque)` to paint the image. This is the equivalent of DragAnObject. The callback runs last in `wuss_redraw_dirty`, with the clip already narrowed to the box. It must only paint.
+- `wuss_drag_start_bitmap(wuss, window, bitmap, hotspot)` draws a bitmap at its own size, honouring its alpha. A shadow of the same shape, in `wuss_COLOUR_BUTTON_SHADOW`, falls underneath. This is the equivalent of RISC OS's DragASprite.
+- `wuss_drag_start_object(wuss, window, size, hotspot, draw, opaque)` calls `draw(scr, box, opaque)` to paint the image. This is the equivalent of DragAnObject. The callback runs last in `wuss_redraw_dirty`, with the clip already narrowed to the box. It must only paint. Wuss draws no shadow for it.
 
 The drag borrows the bitmap and `opaque` until it ends. A solid image repaints its old and new boxes once a frame, and only when it has moved. Windows underneath repaint through the normal dirty path. There is no save-under.
 

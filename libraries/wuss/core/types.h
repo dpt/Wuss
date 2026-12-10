@@ -51,6 +51,9 @@
 #define WUSS_DRAG_ANTS_ON  4 /* marching-ants dash pattern for a core drag box */
 #define WUSS_DRAG_ANTS_OFF 4
 
+/* how far right of and below a dragged bitmap its shadow falls */
+#define WUSS_DRAG_SHADOW_OFFSET 4
+
 /* wuss_AUTOSCROLL_PAUSE_DEFAULT, and the most an autoscroll moves per frame
  * on each axis */
 #define WUSS_AUTOSCROLL_PAUSE_MS 500
