@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Sofa: Reversals and Easing, as in Oscillating. The spin runs backwards a
+  quarter turn at random, shaped by the chosen easing curve.
+
 ## [0.29.0] - 2026-12-10
 
 ### Added
