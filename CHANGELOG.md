@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Sofa: the menu follows the menu standard. Solid, Move light and Colours move
   to a View submenu.
+- Doughnut, Fern, Oscillating and Saturn: the menus follow the menu standard.
+  Save and Colours come first, then the other rows as one group.
 
 ## [0.29.0] - 2026-12-10
 

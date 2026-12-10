@@ -82,10 +82,10 @@ fern_task_t;
 
 enum
 {
-  FERN_MENU_PAUSE = 0,
-  FERN_MENU_SAVE,
-  FERN_MENU_SIZE,
+  FERN_MENU_SAVE = 0,
   FERN_MENU_COLOURS,
+  FERN_MENU_PAUSE,
+  FERN_MENU_SIZE,
   FERN_MENU_RANDOMISE,
   FERN_MENU_RESET
 };
@@ -131,21 +131,20 @@ static result_t fern_init(fern_task_t *task)
 
   wuss_colourlist_init_pair(&task->colours, wuss, &task->fg, &task->bg);
 
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FERN_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
-
   taskapp_save_row(&task->base, task->menu_items, FERN_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
-
-  WUSS_MENU_ITEM(task->menu_items, FERN_MENU_SIZE, "Configuration",
-                 wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_BORROWED_SUBMENU |
-                 wuss_MENU_ITEM_PRE_OPEN);
 
   WUSS_MENU_ITEM_MENU(task->menu_items, FERN_MENU_COLOURS, "Colours",
                       wuss_MENU_ITEM_NONE, &task->colours.menu);
 
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FERN_MENU_PAUSE, "Pause",
+                          wuss_MENU_ITEM_DASHED, "SPACE");
+
+  WUSS_MENU_ITEM(task->menu_items, FERN_MENU_SIZE, "Configuration",
+                 wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
+
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FERN_MENU_RANDOMISE, "Randomise",
-                          wuss_MENU_ITEM_DASHED, "^R");
+                          wuss_MENU_ITEM_NONE, "^R");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FERN_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");

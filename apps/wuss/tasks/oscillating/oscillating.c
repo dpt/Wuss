@@ -79,13 +79,13 @@ oscillating_task_t;
  * singleton, retargeted just before wuss_menu_open */
 enum
 {
-  OSCILLATING_MENU_PAUSE = 0,
-  OSCILLATING_MENU_SAVE,
+  OSCILLATING_MENU_SAVE = 0,
+  OSCILLATING_MENU_COLOURS,
+  OSCILLATING_MENU_PAUSE,
   OSCILLATING_MENU_RATIO,
   OSCILLATING_MENU_REVERSALS,
   OSCILLATING_MENU_EASING,
   OSCILLATING_MENU_DECAY,
-  OSCILLATING_MENU_COLOURS,
   OSCILLATING_MENU_RANDOMISE,
   OSCILLATING_MENU_RESET
 };
@@ -157,11 +157,16 @@ static result_t oscillating_init(oscillating_task_t *task)
   rng_seed(&task->rng, (uint32_t) rand());
   oscillating_defaults(task);
 
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
-
   taskapp_save_row(&task->base, task->menu_items, OSCILLATING_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
+
+  wuss_colourlist_init_pair(&task->colours, wuss, &task->fg, &task->bg);
+
+  WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_COLOURS, "Colours",
+                      wuss_MENU_ITEM_NONE, &task->colours.menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_PAUSE, "Pause",
+                          wuss_MENU_ITEM_DASHED, "SPACE");
 
   for (i = 0; i < OSCILLATING_NFREQS; i++)
     WUSS_MENU_ITEM(task->ratio_items, i, oscillating_freqs[i].name,
@@ -171,7 +176,7 @@ static result_t oscillating_init(oscillating_task_t *task)
                  NELEMS(task->ratio_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_RATIO, "Ratio",
-                      wuss_MENU_ITEM_DASHED, &task->ratio_menu);
+                      wuss_MENU_ITEM_NONE, &task->ratio_menu);
 
   WUSS_MENU_ITEM(task->menu_items, OSCILLATING_MENU_REVERSALS, "Reversals",
                  wuss_MENU_ITEM_NONE);
@@ -191,13 +196,8 @@ static result_t oscillating_init(oscillating_task_t *task)
   WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_EASING, "Easing",
                       wuss_MENU_ITEM_NONE, &task->easings.menu);
 
-  wuss_colourlist_init_pair(&task->colours, wuss, &task->fg, &task->bg);
-
-  WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_COLOURS, "Colours",
-                      wuss_MENU_ITEM_NONE, &task->colours.menu);
-
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_RANDOMISE,
-                          "Randomise", wuss_MENU_ITEM_DASHED, "^R");
+                          "Randomise", wuss_MENU_ITEM_NONE, "^R");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");
