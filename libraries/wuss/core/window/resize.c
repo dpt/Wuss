@@ -227,9 +227,33 @@ result_t wuss__window_resize(wuss_window_t *window, size2d_t size)
   return result_OK;
 }
 
+void wuss__window_make_room(wuss_window_t *window, size2d_t size)
+{
+  box_t    content;
+  size2d_t scr;
+  int      dx, dy;
+
+  wuss__content_box(window, &content);
+  scr = window->wuss->scr->size;
+
+  dx = window->visible.x1 + size.w - (content.x1 - content.x0) - scr.w;
+  dy = window->visible.y1 + size.h - (content.y1 - content.y0) - scr.h;
+  dx = CLAMP(dx, 0, MAX(window->visible.x0, 0));
+  dy = CLAMP(dy, 0, MAX(window->visible.y0, 0));
+  if (dx == 0 && dy == 0)
+    return;
+
+  wuss_window_move(window, POINT(content.x0 - dx, content.y0 - dy));
+}
+
 result_t wuss_window_resize(wuss_window_t *window, size2d_t size)
 {
   result_t rc;
+
+  /* a window laid out again for a bigger font or furniture moves rather than
+   * being cropped at the screen edge */
+  if (window->wuss->relayout_depth > 0)
+    wuss__window_make_room(window, size);
 
   rc = wuss__window_resize(window, size);
   if (rc != result_OK)

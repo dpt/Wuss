@@ -345,6 +345,9 @@ struct wuss
   wuss__task_walk_t          *task_walks;
   /* Parent given to each task at wuss_task_create; see wuss_set_task_parent. */
   wuss_task_t                *task_parent;
+  /* >0 while wuss__relayout_all delivers wuss_EVENT_RELAYOUT; a resize then
+   * moves the window to fit the screen, see wuss_window_resize. */
+  int                         relayout_depth;
 
   /* ----- message queue ----- */
 

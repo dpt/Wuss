@@ -22,6 +22,7 @@
 #include "wuss/component/info.h"
 
 #include "../core/types.h"
+#include "../core/windows.h"
 #include "../font/font.h"
 
 /* ----------------------------------------------------------------------- */
@@ -181,31 +182,6 @@ static int info_layout(bmfont_t              *font,
   return nrows * 2 + 1;
 }
 
-/* Move \p window left and up by as much as content \p size needs to fit on
- * the screen, so that wuss_window_resize does not crop it. A menu places the
- * window before its PRE_SHOW fillout sets the size, so a dialogue that grows
- * there can hang off the screen edge. Never moves the top-left off-screen. */
-static void info_fit(wuss_window_t *window, size2d_t size)
-{
-  box_t    visible;
-  box_t    content;
-  size2d_t scr;
-  int      dx, dy;
-
-  wuss_window_get_visible_bounds(window, &visible);
-  wuss_window_get_content_bounds(window, &content);
-  scr = window->wuss->scr->size;
-
-  dx = visible.x1 + size.w - (content.x1 - content.x0) - scr.w;
-  dy = visible.y1 + size.h - (content.y1 - content.y0) - scr.h;
-  dx = CLAMP(dx, 0, visible.x0);
-  dy = CLAMP(dy, 0, visible.y0);
-  if (dx == 0 && dy == 0)
-    return;
-
-  wuss_window_move(window, (point_t) { content.x0 - dx, content.y0 - dy });
-}
-
 result_t wuss_info_create(wuss_task_t           *task,
                           const char            *title,
                           const wuss_info_row_t *rows,
@@ -291,7 +267,9 @@ result_t wuss_info_set_rows(wuss_info_t           *info,
   nspecs = info_layout(font, wuss__bold_font(info->window->wuss), rows, nrows,
                        info->bold_row, info->image, specs, &size);
 
-  info_fit(info->window, size);
+  /* a menu places the window before its PRE_SHOW fillout sets the size, so a
+   * dialogue that grows there can hang off the screen edge */
+  wuss__window_make_room(info->window, size);
   rc = wuss_window_resize(info->window, size);
   if (rc != result_OK)
     return rc;

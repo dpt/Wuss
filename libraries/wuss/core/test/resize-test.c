@@ -62,6 +62,20 @@ static int dirty_union_area(wuss_t *wuss, const box_t *bounds)
   return area;
 }
 
+/* Lays itself out to 100x90 on wuss_EVENT_RELAYOUT, as a dialogue does when
+ * the font grows. */
+static result_t grow_handle(wuss_window_t      *window,
+                            const wuss_event_t *event,
+                            void               *task_data)
+{
+  NOT_USED(task_data);
+
+  if (event->kind == wuss_EVENT_RELAYOUT)
+    return wuss_window_resize(window, SIZE2D(100, 90));
+
+  return result_OK;
+}
+
 result_t wuss_resize_test(const char *resources)
 {
   result_t       rc;
@@ -985,6 +999,47 @@ result_t wuss_resize_test(const char *resources)
       goto Failure;
 
     wuss_window_destroy(win_fl);
+  }
+
+  printf("test: a window at the screen edge that grows on wuss_EVENT_RELAYOUT moves to fit rather than being cropped\n");
+
+  {
+    wuss_task_t   *delegate_gr;
+    box_t          box_gr, content, visible;
+    wuss_window_t *win_gr;
+
+    delegate_gr = mk_task(wuss, grow_handle, NULL);
+    if (delegate_gr == NULL) goto Failure;
+
+    box_gr.x0 = 140; box_gr.y0 = 140;
+    box_gr.x1 = 180; box_gr.y1 = 180;
+    rc = wuss_window_create(delegate_gr, &box_gr, "GR", wuss_WINDOW_DEFAULT,
+                            wuss_NO_BACKDROP,
+                            SIZE2D(100, 90), SIZE2D(0, 0), &win_gr);
+    if (rc != result_OK)
+      goto Failure;
+
+    /* outside a relayout the top-left stays put and the size is capped */
+    wuss_window_get_visible_bounds(win_gr, &box_gr);
+    rc = wuss_window_resize(win_gr, SIZE2D(100, 90));
+    if (rc != result_OK)
+      goto Failure;
+    wuss_window_get_visible_bounds(win_gr, &visible);
+    wuss_window_get_content_bounds(win_gr, &content);
+    if (visible.x0 != box_gr.x0 || visible.y0 != box_gr.y0 ||
+        content.x1 - content.x0 >= 100 || content.y1 - content.y0 >= 90)
+      goto Failure;
+
+    rc = wuss__relayout_all(wuss);
+    if (rc != result_OK)
+      goto Failure;
+    wuss_window_get_visible_bounds(win_gr, &visible);
+    wuss_window_get_content_bounds(win_gr, &content);
+    if (content.x1 - content.x0 != 100 || content.y1 - content.y0 != 90 ||
+        visible.x1 != 200 || visible.y1 != 200)
+      goto Failure;
+
+    wuss_window_destroy(win_gr);
   }
 
   wuss_fixture_close(&fixture);

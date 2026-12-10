@@ -335,6 +335,9 @@ result_t wuss_window_reveal_now(wuss_window_t *window);
  * from its top-left, except that it never drops below the minimum grabbable
  * size.
  *
+ * While wuss_EVENT_RELAYOUT is being delivered the window instead moves left
+ * and up as far as it needs to fit, and is capped only at the screen size.
+ *
  * \param[in] window Window to resize.
  * \param[in] size   Requested content size; capped to the screen.
  * \return \ref result_OK on success, \ref result_WUSS_TOO_SMALL if size's

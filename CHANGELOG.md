@@ -147,6 +147,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `wuss_set_palette` rematches the fills to it.
 - Changing theme rebuilds a paletted screen's palette, so the new theme's
   colours are no longer dithered from the old one's.
+- A window at the screen edge that grows on a theme or font change moves to
+  fit, where `wuss_window_resize` cropped it.
 - Reading and Lettering: the default text colours follow a palette change.
 - Reading: open windows follow the system font until the user picks a font.
 - Lettering: Face > Cell and Raise/Lower baseline shade when bmfont would
