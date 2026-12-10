@@ -31,7 +31,7 @@
 #include "wuss/window.h"
 
 #include "../apps.h"
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
@@ -58,7 +58,7 @@ typedef struct viewing_task
   wuss_menu_t   *menu;      /* owned: MENU-button demo tree, built from a
                               * descriptor string; rebuilt on each open,
                               * freed at QUIT */
-  dithermenu_t   dither;     /* "Display" submenu, borrowed by menu */
+  displaymenu_t   display;    /* "Display" submenu, borrowed by menu */
   screen_dither_t dithering; /* method for paletted screens */
   colour_t       colour_pasteboard; /* stage: outside the page */
   colour_t       colour_paper;      /* page; the band behind the image when
@@ -75,8 +75,9 @@ typedef struct viewing_task
   point_t        grab;      /* pointer position at the last drag event */
   int            dragging;  /* SELECT held: pointer moves drag the origin */
   int            scale;     /* percent; tiling ignores it */
-  wuss_scaleview_t *scaleview; /* owned: "Scale view" dialogue, a leaf of
-                                * the "Display" submenu; freed at QUIT */
+  wuss_scaleview_t *scaleview; /* borrowed: viewing_scaleview, a leaf of the
+                                * "Display" submenu; non-NULL while this
+                                * instance holds a reference to it */
   wuss_info_t   *info;      /* owned: "Info" box, refilled as each image
                              * loads; freed at QUIT */
 }
@@ -158,6 +159,9 @@ static result_t viewing_fit(viewing_task_t *ic)
 
 static wuss_scaleview_choice_fn_t viewing_scaleview_choice;
 
+/* one "Scale view" dialogue for every instance */
+static displaymenu_scale_t        viewing_scaleview;
+
 static result_t viewing_init(viewing_task_t *task)
 {
   static const char *const colour_names[4] =
@@ -188,13 +192,14 @@ static result_t viewing_init(viewing_task_t *task)
   wuss_colourlist_init(&task->colours, task->base.wuss, 4, colour_fields,
                        colour_names);
 
-  rc = wuss_scaleview_create(task->base.wuss, viewing_scaleview_choice, task,
-                             &task->scaleview);
+  rc = displaymenu_scale_get(&viewing_scaleview, task->base.wuss,
+                             viewing_scaleview_choice, &task->scaleview);
   if (rc != result_OK)
     return rc;
 
-  dithermenu_init(&task->dither, task->dithering);
-  dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->display, task->dithering);
+  displaymenu_add_scale(&task->display,
+                        wuss_scaleview_window(task->scaleview));
 
   /* filled by viewing_info_update as each image loads */
   row.label = "Name";
@@ -571,7 +576,8 @@ static result_t viewing_zoom(viewing_task_t *ic, int percent)
 
   ic->scale = percent;
   viewing_title(ic);
-  (void) wuss_scaleview_set_percent(ic->scaleview, percent);
+  if (ic == viewing_scaleview.owner)
+    (void) wuss_scaleview_set_percent(ic->scaleview, percent);
   wuss_window_invalidate_visible(ic->base.window);
   return viewing_fit(ic);
 }
@@ -623,7 +629,9 @@ static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
   box_t           visible;
   box_t           content;
 
-  ic = opaque;
+  ic = ((displaymenu_scale_t *) opaque)->owner;
+  if (ic == NULL)
+    return result_OK; /* its viewer has closed */
 
   if (choice == wuss_SCALEVIEW_FIT_SCREEN)
   {
@@ -637,7 +645,7 @@ static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
     rc = viewing_zoom(ic, viewing_fit_percent(ic, avail));
     if (rc != result_OK)
       return rc;
-    (void) wuss_window_place(ic->base.window, &dithermenu_fit_place);
+    (void) wuss_window_place(ic->base.window, &displaymenu_fit_place);
     return result_OK;
   }
   else if (choice == wuss_SCALEVIEW_FIT_WINDOW)
@@ -754,13 +762,14 @@ static result_t viewing_open_menu(viewing_task_t *ic)
     wuss_menu_destroy(m);
     return rc;
   }
+  viewing_scaleview.owner = ic;
 
   /* '>' would deep-copy a submenu, so its picks would not match ours: point
    * "Display" and "Colours" at per-instance submenus built at create time,
    * by hand.
    * Marked BORROWED_SUBMENU so wuss_menu_destroy leaves them alone -- they
    * belong to the task, not to this per-open tree. */
-  wuss_menu_tick_exclusive(&ic->dither.menu, (int) ic->dithering);
+  wuss_menu_tick_exclusive(&ic->display.dithering, (int) ic->dithering);
   for (i = 0; i < m->nitems; i++)
   {
     wuss_menu_item_t *it = (wuss_menu_item_t *) &m->items[i];
@@ -773,7 +782,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
       continue;
     }
     if (strcmp(it->text, "Display") == 0)
-      it->submenu = &ic->dither.display;
+      it->submenu = &ic->display.menu;
     else if (strcmp(it->text, "Colours") == 0)
       it->submenu = &ic->colours.menu;
     else
@@ -846,8 +855,8 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   wuss_menu_disable_item_live(ic->base.menu_handle, menu,
                               VIEWING_MENU_RESET_ORIGIN, !ic->tile);
 
-  wuss_menu_disable_item_live(ic->base.menu_handle, &ic->dither.display,
-                              DITHERMENU_SCALE, ic->tile);
+  wuss_menu_disable_item_live(ic->base.menu_handle, &ic->display.menu,
+                              DISPLAYMENU_SCALE, ic->tile);
 
   /* a resize stops at the screen's edge, so start from its top left */
   if (ic->tile)
@@ -914,9 +923,10 @@ static result_t viewing_handle(wuss_window_t      *window,
       wuss_window_invalidate_visible(ic->base.window);
       return result_OK;
     }
-    if (menu == &ic->dither.menu)
+    if (menu == &ic->display.dithering)
     {
-      ic->dithering = dithermenu_select(&ic->dither, ic->base.menu_handle, index);
+      ic->dithering = displaymenu_select(&ic->display, ic->base.menu_handle,
+                                         index);
       wuss_window_invalidate_visible(ic->base.window);
     }
     return result_OK;
@@ -944,8 +954,8 @@ static result_t viewing_handle(wuss_window_t      *window,
       ic->base.menu_handle = NULL;
       wuss_info_destroy(ic->info);
       ic->info = NULL;
-      wuss_scaleview_destroy(ic->scaleview);
-      ic->scaleview = NULL;
+      if (viewing_scaleview.owner == ic)
+        viewing_scaleview.owner = NULL;
     }
     return result_OK;
 
@@ -957,7 +967,7 @@ static result_t viewing_handle(wuss_window_t      *window,
 
   case wuss_EVENT_QUIT:
     wuss_menu_destroy(ic->menu);
-    wuss_scaleview_destroy(ic->scaleview);
+    displaymenu_scale_put(&viewing_scaleview, ic, &ic->scaleview);
     wuss_info_destroy(ic->info);
     viewing_release(ic);
     return result_OK;
@@ -974,26 +984,22 @@ static result_t viewing_handle(wuss_window_t      *window,
   }
 }
 
+const taskapp_desc_t viewing_desc =
+{
+  .name          = "Viewing",
+  .purpose       = "View PNG, JPEG and GIF images",
+  .data_load     = (taskapp_data_load_fn_t) viewing_show,
+  .data_load_bitmap = viewing_show_bitmap,
+  .drop_only     = true,
+  .opens         = taskapp_image_types,
+  .instance_size = sizeof(viewing_task_t),
+  .init          = (taskapp_init_fn_t) viewing_init,
+  .handle        = viewing_handle
+};
+
 result_t viewing_app_create(wuss_t *wuss)
 {
-  static const unsigned short opens[] =
-  {
-    filetype_RISCOS_PNG, filetype_RISCOS_JPEG, filetype_RISCOS_GIF, 0
-  };
-  static const taskapp_desc_t desc =
-  {
-    .name          = "Viewing",
-    .purpose       = "View PNG, JPEG and GIF images",
-    .data_load     = (taskapp_data_load_fn_t) viewing_show,
-    .data_load_bitmap = viewing_show_bitmap,
-    .drop_only     = true,
-    .opens         = opens,
-    .instance_size = sizeof(viewing_task_t),
-    .init          = (taskapp_init_fn_t) viewing_init,
-    .handle        = viewing_handle
-  };
-
-  return taskapp_install(wuss, &desc);
+  return taskapp_install(wuss, &viewing_desc);
 }
 
 #endif /* WUSS_APP */

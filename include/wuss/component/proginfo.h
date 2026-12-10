@@ -59,11 +59,15 @@ extern "C"
  */
 typedef struct wuss_proginfo_desc
 {
-  const char *name;    /**< Program name; row "Name". */
-  const char *purpose; /**< One-line description; row "Purpose". */
-  const char *author;  /**< Author / copyright line; row "Author". */
-  const char *version; /**< Version string, e.g. "1.23 (14 Feb 2026)"; row
-                            "Version". */
+  const char     *name;    /**< Program name; row "Name". */
+  const char     *purpose; /**< One-line description; row "Purpose". */
+  const char     *author;  /**< Author / copyright line; row "Author". */
+  const char     *version; /**< Version string, e.g. "1.23 (14 Feb 2026)";
+                                row "Version". */
+  const bitmap_t *icon;    /**< Program's icon, shown at the top right beside
+                                the first two rows, or NULL for none.
+                                Borrowed, not copied; must outlive the
+                                dialogue's next reveal. */
 }
 wuss_proginfo_desc_t;
 

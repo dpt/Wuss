@@ -1,6 +1,5 @@
 /* wuss/tasks/texturing/texturing-gen.c -- texture generation as a node graph */
 
-#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -121,28 +120,14 @@ static int texturing_noise(uint32_t seed, int x, int y, int log2n)
 }
 
 /* Fractal sum of up to octaves noise octaves, 0..255, starting from a
- * 2^log2base lattice: each octave doubles the lattice and halves the
- * weight, stopping at one-pixel cells. The last octave takes the weight
- * left over, so the weights always sum to 256. */
+ * 2^log2base lattice across the tile. */
 static int texturing_fbm(uint32_t seed,
                          int      x,
                          int      y,
                          int      log2base,
                          int      octaves)
 {
-  int sum, log2n, last, weight;
-
-  sum    = 0;
-  last   = MIN(log2base + octaves - 1, TEXTURING_LOG2_SIZE);
-  weight = 128;
-  for (log2n = log2base; log2n <= last; log2n++)
-  {
-    sum    += texturing_noise(seed + (uint32_t) log2n, x, y, log2n) *
-              (log2n == last ? weight * 2 : weight);
-    weight >>= 1;
-  }
-
-  return sum >> 8;
+  return rng_fbm2d(seed, x, y, TEXTURING_LOG2_SIZE, log2base, octaves);
 }
 
 /* The broad light and dark patches under Stone and Weave, -128..127. */
@@ -165,11 +150,7 @@ static int texturing_fold(int v)
   return v < 256 ? v : 511 - v;
 }
 
-/* Squared distance from (x,y) to the nearest feature point, one per cell
- * of a wrapping 2^log2n grid, scaled to 0..255. Each point strays from its
- * cell's centre by the 8.8 jitter multiplier. The 8.8 edges multiplier
- * blends toward the gap between the nearest and second nearest points,
- * which is dark along the borders between cells. */
+/* Cell noise, 0..255, on a wrapping 2^log2n grid across the tile. */
 static int texturing_cells(uint32_t seed,
                            int      x,
                            int      y,
@@ -177,51 +158,7 @@ static int texturing_cells(uint32_t seed,
                            int      jitter,
                            int      edges)
 {
-  int log2c, c, mask, shift, cx, cy, best, second, i, j;
-
-  log2c  = TEXTURING_LOG2_SIZE - log2n; /* log2 of the cell size in pixels */
-  c      = 1 << log2c;
-  mask   = (1 << log2n) - 1;
-  shift  = 2 * log2c - 8; /* takes a cell size squared to 256 */
-  cx     = x >> log2c;
-  cy     = y >> log2c;
-  best   = INT_MAX;
-  second = INT_MAX;
-
-  for (j = -1; j <= 1; j++)
-    for (i = -1; i <= 1; i++)
-    {
-      uint32_t h;
-      int      px, py, dx, dy, d;
-
-      /* point position in unwrapped pixels, hashed from the wrapped cell */
-      h  = rng_hash32(seed, (((cy + j) & mask) << log2n) | ((cx + i) & mask));
-      px = (int) (h & (unsigned) (c - 1)) - c / 2;
-      py = (int) ((h >> 16) & (unsigned) (c - 1)) - c / 2;
-      px = (cx + i) * c + c / 2 + (px * jitter >> 8);
-      py = (cy + j) * c + c / 2 + (py * jitter >> 8);
-      dx = px - x;
-      dy = py - y;
-      d  = dx * dx + dy * dy;
-      if (d < best)
-      {
-        second = best;
-        best   = d;
-      }
-      else if (d < second)
-      {
-        second = d;
-      }
-    }
-
-  /* ponytail: nearest points rarely sit more than a cell away, so the
-   * clamps seldom bite */
-  second -= best;
-  best    = shift >= 0 ? best >> shift : best << -shift;
-  second  = shift >= 0 ? second >> shift : second << -shift;
-  best    = MIN(best, 255);
-  second  = MIN(second, 255);
-  return best + ((second - best) * edges >> 8);
+  return rng_cells2d(seed, x, y, TEXTURING_LOG2_SIZE, log2n, jitter, edges);
 }
 
 /* Rough stone: an embossed noise height field on a 2^log2n lattice and the

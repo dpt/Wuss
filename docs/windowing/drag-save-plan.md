@@ -116,7 +116,7 @@ as encoded bytes:
    `DataLoadAck`, so the dialogue closes as before. If nothing acknowledges
    it, the message bounces and the saver frees the bitmap.
 
-The saver keeps its leafname, as for a scrap file. In the demo, `taskapp`
+The saver keeps its leafname, as for a scrap file. In the `wuss` app, `taskapp`
 sets the bitmap function for every snapshot-saved task and for tasks with
 `save_bitmap`. Viewing, Dithering, Effecting and Resizing take bitmaps through
 `data_load_bitmap`.

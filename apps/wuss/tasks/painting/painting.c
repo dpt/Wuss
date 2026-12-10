@@ -168,6 +168,9 @@ static result_t painting_load(painting_task_t *pt, const char *path)
 static wuss_scaleview_choice_fn_t painting_scaleview_choice;
 static paintingnew_accept_fn_t    painting_resize_accept;
 
+/* one "Scale view" dialogue for every instance */
+static displaymenu_scale_t        painting_scaleview;
+
 /* the Transform submenu's rows, in orient_t order */
 static const char *const painting_xform_names[orient__LIMIT] =
 {
@@ -247,6 +250,8 @@ static result_t painting_build(painting_task_t            *task,
   wuss_task_t    *delegate;
   const colour_t *desktop;
   int             ndesktop;
+  colour_t        depth_pal[PAINTING_PALETTE_MAX];
+  int             ndepth;
   wuss_place_t    place;
   size2d_t        stage;
   int             i;
@@ -275,11 +280,16 @@ static result_t painting_build(painting_task_t            *task,
   task->swatches.gap     = OB_SWATCH_GAP;
   task->swatches.outline = 1;
   desktop = wuss_get_palette(task->base.wuss, &ndesktop);
-  painting_palette_set(task, desktop, ndesktop);
+  ndepth  = paintingdoc_depth_palette(params->depth, depth_pal);
+  if (ndepth > 0)
+    painting_palette_set(task, depth_pal, ndepth);
+  else
+    painting_palette_set(task, desktop, ndesktop);
 
   rc = paintingdoc_create_filled(params->size, params->bg, &task->doc);
   if (rc != result_OK)
     return rc;
+  paintingdoc_set_depth(task->doc, params->depth);
   paintingdoc_set_oom(task->doc, painting_oom, task->base.wuss);
   painting_docs++;
 
@@ -385,13 +395,14 @@ static result_t painting_build(painting_task_t            *task,
     return rc;
   painting_layers_changed(task);
 
-  rc = wuss_scaleview_create(task->base.wuss, painting_scaleview_choice, task,
-                             &task->scaleview);
+  rc = displaymenu_scale_get(&painting_scaleview, task->base.wuss,
+                             painting_scaleview_choice, &task->scaleview);
   if (rc != result_OK)
     return rc;
 
-  dithermenu_init(&task->dither, task->dithering);
-  dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->display, task->dithering);
+  displaymenu_add_scale(&task->display,
+                        wuss_scaleview_window(task->scaleview));
 
   for (i = 0; i < PAINTING_VIEW_GRID; i++)
     WUSS_MENU_ITEM(task->view_items, i, painting_view_names[i],
@@ -407,7 +418,7 @@ static result_t painting_build(painting_task_t            *task,
   WUSS_MENU_ITEM(task->view_items, PAINTING_VIEW_TILED, "Tiled",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->view_items, PAINTING_VIEW_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
   WUSS_MENU_TITLE(task->view_menu, "View", task->view_items,
                   NELEMS(task->view_items));
   WUSS_MENU_ITEM_MENU(task->menu_items, PAINTING_MENU_VIEW, "View",
@@ -455,7 +466,7 @@ static result_t painting_build(painting_task_t            *task,
                       wuss_MENU_ITEM_NONE, &task->chan_menu);
 
   rc = paintingnew_create(&task->resize, task->base.wuss, "Canvas size",
-                          "Resize", painting_resize_accept, task);
+                          "Resize", 0, painting_resize_accept, task);
   if (rc != result_OK)
     return rc;
 
@@ -535,7 +546,7 @@ static result_t painting_create(wuss_t *wuss, void **out);
 static result_t painting_new_dialogue(wuss_t *wuss);
 static wuss_window_fn_t painting_handle;
 
-static const taskapp_desc_t painting_desc =
+const taskapp_desc_t painting_desc =
 {
   .name          = "Painting",
   .purpose       = "Basic painting",
@@ -548,7 +559,8 @@ static const taskapp_desc_t painting_desc =
   .save_name     = "painting.png",
   .save          = painting_saveas_save,
   .save_bitmap   = painting_saveas_bitmap,
-  .modified      = painting_modified
+  .modified      = painting_modified,
+  .edits         = taskapp_image_types
 };
 
 /* as painting_create, but with a canvas of the given size and colour */
@@ -586,6 +598,7 @@ static result_t painting_create(wuss_t *wuss, void **out)
   params.size = SIZE2D(PAINTING_CANVAS_W, PAINTING_CANVAS_H);
   params.bg   = colour_rgb(0xFF, 0xFF, 0xFF);
   params.fg   = colour_rgb(0x00, 0x00, 0x00);
+  params.depth = 32;
 
   return painting_create_with(wuss, &params, out);
 }
@@ -613,7 +626,7 @@ static result_t painting_new_dialogue(wuss_t *wuss)
   if (g.painting_new == NULL)
   {
     rc = paintingnew_create(&g.painting_new, wuss, "New Painting", "Create",
-                            painting_accept_new, wuss);
+                            1, painting_accept_new, wuss);
     if (rc != result_OK)
       return rc;
   }
@@ -1209,7 +1222,8 @@ static result_t painting_set_zoom(painting_task_t *pt, int zoom)
   pt->held = 0;
   pt->zoom = zoom;
   painting_title(pt);
-  (void) wuss_scaleview_set_percent(pt->scaleview, zoom * 100);
+  if (pt == painting_scaleview.owner)
+    (void) wuss_scaleview_set_percent(pt->scaleview, zoom * 100);
   wuss_window_invalidate_visible(pt->base.window);
   return painting_fit(pt);
 }
@@ -1308,8 +1322,8 @@ static result_t painting_scaleview_choice(wuss_scaleview_choice_t choice,
   box_t            content;
   int              zoom;
 
-  pt = opaque;
-  if (pt->base.window == NULL)
+  pt = ((displaymenu_scale_t *) opaque)->owner;
+  if (pt == NULL || pt->base.window == NULL)
     return result_OK;
 
   if (choice == wuss_SCALEVIEW_FIT_SCREEN)
@@ -1406,7 +1420,6 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case '=': case '+': return painting_zoom(pt, +1);
   case '-':           return painting_zoom(pt, -1);
   case '1':           return painting_zoom(pt, 0);
-  case ' ':           pt->space = 1;                     return result_OK;
   case wuss_KEY_RETURN:
     paintingdoc_commit(pt->doc);
     return result_OK;
@@ -1586,43 +1599,6 @@ static result_t painting_view_all(painting_task_t *pt)
   return rc;
 }
 
-/* with Space down a SELECT drag pans the canvas, scrolling so the content
- * point pressed stays under the pointer. returns non-zero if it took the
- * event */
-static int painting_pan(painting_task_t *pt, const wuss_event_t *event)
-{
-  point_t p;
-
-  p = event->data.mouse.point;
-
-  switch (event->data.mouse.action)
-  {
-  case wuss_MOUSE_DOWN:
-    if (!pt->space || pt->held ||
-        !(event->data.mouse.button & wuss_BUTTON_SELECT))
-      return 0;
-    pt->panning = 1;
-    pt->pan     = p;
-    return 1;
-
-  case wuss_MOUSE_MOVE:
-    if (!pt->panning)
-      return 0;
-    wuss_window_scroll_by(pt->base.window,
-                          POINT(pt->pan.x - p.x, pt->pan.y - p.y));
-    return 1;
-
-  case wuss_MOUSE_UP:
-    if (!pt->panning)
-      return 0;
-    pt->panning = 0;
-    return 1;
-
-  default:
-    return 0;
-  }
-}
-
 /* a MENU click on the canvas opens the menu, with Undo greyed out when
  * there is nothing to undo and Clear selection when there is nothing
  * selected */
@@ -1636,6 +1612,7 @@ static result_t painting_menu_open(painting_task_t *pt)
   rc = wuss_scaleview_set_percent(pt->scaleview, pt->zoom * 100);
   if (rc != result_OK)
     return rc;
+  painting_scaleview.owner = pt;
 
   return wuss_menu_open_at_pointer(pt->base.delegate, &pt->base.menu,
                                    &pt->base.menu_handle);
@@ -1677,8 +1654,6 @@ static result_t painting_handle(wuss_window_t      *window,
     }
     if (window != pt->base.window)
       return result_OK; /* between the bars' buttons, or on the tone editor */
-    if (painting_pan(pt, event))
-      return result_OK;
     return painting_mouse(pt, event);
 
   case wuss_EVENT_ICON:
@@ -1715,15 +1690,6 @@ static result_t painting_handle(wuss_window_t      *window,
     return painting_key(pt, event->data.key.code,
                         event->data.key.modifiers);
   }
-
-  case wuss_EVENT_KEY_UP:
-    if (event->data.key.code == ' ')
-      pt->space = 0;
-    return result_OK;
-
-  case wuss_EVENT_LOSE_FOCUS:
-    pt->space = 0; /* its release goes to the new focus */
-    return result_OK;
 
   case wuss_EVENT_MENU_CLOSED:
   {
@@ -1802,10 +1768,10 @@ static result_t painting_handle(wuss_window_t      *window,
       wuss_window_invalidate_visible(pt->base.window);
       return result_OK;
     }
-    if (event->data.menu_select.menu == &pt->dither.menu)
+    if (event->data.menu_select.menu == &pt->display.dithering)
     {
-      pt->dithering = dithermenu_select(&pt->dither, pt->base.menu_handle,
-                                        event->data.menu_select.index);
+      pt->dithering = displaymenu_select(&pt->display, pt->base.menu_handle,
+                                         event->data.menu_select.index);
       wuss_window_invalidate_visible(pt->base.window);
       return result_OK;
     }
@@ -1884,7 +1850,7 @@ static result_t painting_handle(wuss_window_t      *window,
     wuss_stringset_destroy(pt->sizebar_set);
     toneedit_destroy(pt->tone_editor);
     tonemap_destroy(pt->tone);
-    wuss_scaleview_destroy(pt->scaleview);
+    displaymenu_scale_put(&painting_scaleview, pt, &pt->scaleview);
     paintingnew_destroy(pt->resize);
     wuss_saveas_destroy(pt->pal_saveas);
     free(pt->lasso);

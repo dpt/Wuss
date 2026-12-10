@@ -16,16 +16,8 @@
 /* The outline at "step" of the running animation, 0..ZOOMBOX_STEPS-1. */
 static void zoombox_step_box(const wuss_t *wuss, int step, box_t *out)
 {
-  const box_t *a;
-  const box_t *b;
-
-  a = &wuss->zoombox.start;
-  b = &wuss->zoombox.end;
-
-  out->x0 = a->x0 + (b->x0 - a->x0) * step / (ZOOMBOX_STEPS - 1);
-  out->y0 = a->y0 + (b->y0 - a->y0) * step / (ZOOMBOX_STEPS - 1);
-  out->x1 = a->x1 + (b->x1 - a->x1) * step / (ZOOMBOX_STEPS - 1);
-  out->y1 = a->y1 + (b->y1 - a->y1) * step / (ZOOMBOX_STEPS - 1);
+  box_lerp(&wuss->zoombox.start, &wuss->zoombox.end, step,
+           ZOOMBOX_STEPS - 1, out);
 }
 
 /* Invalidate the edges of the outline at "step", if it is one. */

@@ -1,0 +1,42 @@
+/* wuss/tasks/lettering/lettering-face.h -- Lettering's whole-face checks */
+
+#ifndef TASKS_LETTERING_FACE_H
+#define TASKS_LETTERING_FACE_H
+
+#include "framebuf/bmfont.h"
+
+/* non-zero if glyph gid has any ink */
+int letteringface_inked(bmfont_t *font, int gid);
+
+/* the cell bottom, as bmfont keeps it: the last row when the baseline is
+ * past the cell (no grid rows), else ascent + descent */
+int letteringface_cell_bottom(bmfont_t *font);
+
+/* non-zero if bmfont_resize accepts the cell edit, which adds (or, if
+ * negative, removes) columns and rows at each edge: the cell 3 to 32 wide,
+ * 2+ tall and its height + 1 no more than 3x its width, and the baseline,
+ * which moves with the top edge, still above the cell bottom */
+int letteringface_cell_edit_fits(bmfont_t *font,
+                                 int       left,
+                                 int       top,
+                                 int       right,
+                                 int       bottom);
+
+/* mirror glyph gid in place. Horizontally it mirrors within its advance
+ * width, or the whole cell if it has none; ink past the advance stays.
+ * Vertically (vertical non-zero) it mirrors the whole cell */
+void letteringface_flip(bmfont_t *font, int gid, int vertical);
+
+/* the columns and rows Trim removes at each edge (left, top, right, bottom):
+ * the blank margin outside every glyph's ink and advance width, less what
+ * keeps the baseline and cell bottom inside and the cell a size bmfont
+ * accepts. Return non-zero if there is anything to trim */
+int letteringface_trim_edges(bmfont_t *font, int edges[4]);
+
+/* where Compact puts each glyph: map[gid] is its new glyph ID, or -1 if it
+ * is discarded, as it has no ink and maps no space character. map may be
+ * NULL. Return non-zero if Compact would change the face: a glyph moves, a
+ * discarded glyph has codepoints, or a row empties */
+int letteringface_compacts(bmfont_t *font, int *map);
+
+#endif /* TASKS_LETTERING_FACE_H */

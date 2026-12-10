@@ -39,6 +39,9 @@ wuss_options_t;
  * having printed why, on an unknown option or a bad argument. */
 bool options_parse(int argc, char *argv[], wuss_options_t *opts);
 
+/* Whether argv asks for --script, found before options_parse runs. */
+bool options_scripted(int argc, char *argv[]);
+
 #endif /* WUSS_APP */
 
 #endif /* WUSS_OPTIONS_H */

@@ -28,7 +28,7 @@
 #include "../apps.h"
 #include "../common/common.h"
 #include "../common/confdlg.h"
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../common/effectstack.h"
 #include "../common/taskapp.h"
 
@@ -306,7 +306,7 @@ struct texturing_task
   wuss_menu_t        smooth_menu;  /* the smooth run of scheme_items */
   wuss_menu_item_t   depth_items[2];
   wuss_menu_t        scheme_menu;  /* Stepped and Smooth submenus */
-  dithermenu_t       dither;    /* "Display" submenu: screen dithering */
+  displaymenu_t       display;   /* "Display" submenu */
   wuss_menu_item_t   graph_items[TEXTURING_GRAPH__LIMIT];
   wuss_menu_t        graph_menu;
   wuss_menu_item_t   add_items[TEXTURING_NGROUPS];
@@ -1286,11 +1286,12 @@ static result_t texturing_menu_select(texturing_task_t   *task,
       return texturing_add(task, texturing_add_groups[g].kinds
                                  [event->data.menu_select.index]);
 
-  if (event->data.menu_select.menu == &task->dither.menu)
+  if (event->data.menu_select.menu == &task->display.dithering)
   {
     /* display only: the texture itself is unchanged */
-    task->dithering = dithermenu_select(&task->dither, task->base.menu_handle,
-                                        event->data.menu_select.index);
+    task->dithering = displaymenu_select(&task->display,
+                                         task->base.menu_handle,
+                                         event->data.menu_select.index);
     wuss_window_invalidate_visible(task->base.window);
     rc = result_OK;
   }
@@ -1558,9 +1559,9 @@ static result_t texturing_init(texturing_task_t *task)
   taskapp_save_row(&task->base, task->menu_items, TEXTURING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
 
-  dithermenu_init(&task->dither, task->dithering);
+  displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, TEXTURING_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
 
   for (i = 0; i < TEXTURING_NSCHEMES; i++)
     WUSS_MENU_ITEM(task->scheme_items, i, texturing_schemes[i].name,

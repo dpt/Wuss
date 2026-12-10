@@ -1,6 +1,6 @@
 # [Wuss](https://github.com/dpt/Wuss) > key reference
 
-Survey of every key the wuss demo (`apps/wuss`) and its libraries react to. It splits them into two kinds:
+Survey of every key the `wuss` app (`apps/wuss`) and its libraries react to. It splits them into two kinds:
 
 - **system** keys, which wuss or the launcher handles, whatever has the focus
 - **application** keys, which one task handles when its window has the focus.
@@ -42,7 +42,9 @@ A task's menu shortcuts only fire while one of its windows has the focus (`wuss_
 | Ctrl-F9 / Ctrl-Q        | Quit app, with unsaved-data prompts | `tasks_system_key`     |
 | Ctrl-Shift-Esc          | Kill app, with no prompts           | `tasks_system_key`     |
 | Ctrl-Shift-Q            | Quit Wuss (not on Emscripten)       | `tasks_system_key`     |
+| Alt-Return              | Toggle full screen (SDL only)       | `frontend-sdl.c`       |
 | Ctrl-Shift-3            | Save screenshot (not on Emscripten) | `apps/wuss/main.c`     |
+| Alt-MENU-drag           | Pan a scrolling window              | `core/mouse-click.c`   |
 | Escape                  | Cancel a window drag or resize      | `core/key.c`           |
 | Escape                  | Dismiss the open menu chain         | `menu/menu.c`          |
 | Return                  | Press the dialogue's default button | `component/dialogue.c` |
@@ -108,7 +110,7 @@ Menu shortcuts (fire when the task has the focus):
 
 | Key           | Action          | Tasks                                                                                                                                                                 |
 | ------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks gradient greebling lettering oscillating orbing painting resizing saturn sofa texturing |
+| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks gradient greebling hexing lettering oscillating orbing painting resizing saturn sofa texturing |
 | Ctrl-R        | Randomise       | checker doughnut fern gradient greebling orbing oscillating saturn sofa texturing                                                                                     |
 | R             | Reset           | checker curving doughnut fern gradient orbing oscillating saturn sofa                                                                                                 |
 | Space         | Pause           | ball dithering doughnut fern fireworks oscillating saturn sofa                                                                                                        |
@@ -121,15 +123,16 @@ Menu shortcuts (fire when the task has the focus):
 | 1-4           | Choose light    | orbing                                                                                                                                                                |
 | C             | Light colour    | orbing                                                                                                                                                                |
 | M             | Mutate          | orbing texturing                                                                                                                                                      |
-| F8            | Undo            | lettering painting                                                                                                                                                    |
-| F9            | Redo            | lettering painting                                                                                                                                                    |
+| F8            | Undo            | hexing lettering painting                                                                                                                                             |
+| F9            | Redo            | hexing lettering painting                                                                                                                                             |
 | Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
 | Delete        | Clear (glyph)   | lettering                                                                                                                                                             |
 | F4            | Find (character) | lettering                                                                                                                                                            |
+| F5            | Goto offset     | hexing                                                                                                                                                                |
 | Ctrl-X C V    | Cut, Copy, Paste (pixels) | painting                                                                                                                                                    |
 | Ctrl-A Z I    | Select all, Clear selection, Invert | lettering painting                                                                                                                                |
 | F Delete      | Fill, Clear selection (foreground, background) | painting                                                                                                                               |
-| Shift-H V     | Flip horizontally, vertically | painting                                                                                                                                                |
+| Shift-H V     | Flip horizontally, vertically | lettering painting                                                                                                                                      |
 | Shift-R L     | Rotate right, left | painting                                                                                                                                                           |
 | R             | Restart         | sudoku                                                                                                                                                                |
 | F2 F3         | List, Cloud     | tagging                                                                                                                                                               |
@@ -169,9 +172,17 @@ Direct keys:
 | greebling                           | Space               | Reseed (SELECT)                                         |
 | gradient                            | S                   | Next shape                                              |
 | gradient                            | D                   | Next dither matrix                                      |
+| hexing                              | Arrows              | Move cursor                                             |
+| hexing                              | Page Up / Page Down | Move cursor a page                                      |
+| hexing                              | Home / End          | Start / end of row                                      |
+| hexing                              | Ctrl-Home / Ctrl-End | Start / end of file                                    |
+| hexing                              | Tab                 | Switch between hex and characters                       |
+| hexing                              | 0-9 A-F             | Type a nibble, high first (hex)                         |
+| hexing                              | Printable           | Type a byte (characters)                                |
 | lettering                           | Arrows              | Nudge glyph (editor), move cursor (grid)                |
 | lettering                           | `+` `=` / `-`       | Zoom in / out (editor)                                  |
 | lettering                           | `1`                 | Actual size (editor)                                    |
+| lettering                           | F3                  | Save the preview as a PNG (preview)                     |
 | minesweeping                        | Arrows              | Move cursor                                             |
 | minesweeping                        | Return              | Uncover (SELECT)                                        |
 | minesweeping                        | Space               | Flag (ADJUST)                                           |
@@ -190,11 +201,11 @@ Direct keys:
 | painting                            | Return              | Commit moved pixels where they lie                      |
 | painting                            | Escape              | Put moved pixels back, else drop selection              |
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
-| painting                            | Space + drag        | Pan the view                                            |
 | painting                            | Tab                 | Hide all toolbars, or restore those it last hid         |
 | saturn                              | Left / Right        | Previous / next seed                                    |
-| sofa                                | Left / Right        | Previous / next model                                   |
-| sofa                                | Up / Down           | Step rotation (paused only)                             |
+| sofa                                | Left / Right        | Step rotation (paused only)                             |
+| sofa                                | S                   | Solid on / off                                          |
+| sofa                                | Up / Down           | Previous / next model                                   |
 | sudoku                              | Arrows              | Move cursor                                             |
 | sudoku                              | 1-9                 | Enter digit                                             |
 | sudoku                              | 0 Space Backspace Delete | Clear cell                                         |
@@ -252,7 +263,7 @@ Adopt all of these as defined by the guide. Keys marked "new" have no code today
 | F9         | Redo                                     |
 | F7 F10 F11 | Free for apps and the system (see below) |
 
-Done: F3 is the Save shortcut on every task with a Save row (Ctrl-S is gone), painting Undo is F8, painting Redo is F9 and lettering Find is F4. The other keys need a function no task has yet: Help (F1), Load (F2), Insert (Shift-F2), Go to (F5) and Sort (F6). Wire each when a task gains the function: give its menu row the shortcut label and the shortcut dispatcher does the rest.
+Done: F3 is the Save shortcut on every task with a Save row (Ctrl-S is gone), painting Undo is F8, painting Redo is F9, lettering Find is F4 and hexing Go to is F5. The other keys need a function no task has yet: Help (F1), Load (F2), Insert (Shift-F2) and Sort (F6). Wire each when a task gains the function: give its menu row the shortcut label and the shortcut dispatcher does the rest.
 
 ### Ctrl keys
 

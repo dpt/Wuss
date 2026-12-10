@@ -1,32 +1,41 @@
-# Wuss 0.28.0
+# Wuss 0.29.0
 
-Released 2026-12-04. Changes since 0.27.0; see `CHANGELOG.md` for the full
+Released 2026-12-10. Changes since 0.28.0; see `CHANGELOG.md` for the full
 list.
 
 ## Breaking
 
-- Wuss needs DPTLib 0.12.0.
-- Many API signatures changed. Callbacks return `result_t`. The program
-  information dialogue, colour menu and font menu belong to each `wuss_t`.
-  Task and send calls find the window manager through the task. Several
-  functions are renamed: `wuss_iconbar_open_menu`, `wuss_task_cycle_apps`,
-  `wuss_stringset_remove`, `wuss_set_font_n` and `wuss_proginfo_destroy`.
+- Wuss needs DPTLib 0.13.0.
+- `wuss_error_report` takes a kind: error, warning, information or question.
+- `wuss_rubberband_autoscroll` is gone. Use `wuss_autoscroll_start`.
 
 ## Window manager
 
-- **Nested font menu:** font families list their faces in a submenu.
-- **Palette colour menu:** `wuss_colourmenu_open` opens it as a submenu.
-- **Windows stay on-screen:** a resize brings a window back into view.
-- **Error window:** reports wrap to 8:3 and appear in front of a menu.
+- **Autoscroll:** drags and captures near a window's edges scroll it, as
+  RISC OS's `Wimp_AutoScroll` does.
+- **Pan:** Alt-MENU-drag pans any window that has a scroll bar.
+- **Open on press:** menus and dialogue buttons open on the press.
+- **Choices file:** settings persist between runs. Configuring's Defaults
+  item resets them.
+- **Band select:** a band can start in an icon's padding and selects only
+  what it touches.
+- **Reports:** each kind of report has its own image and title.
+- **Program information:** the dialogue shows the app's icon.
+- **Theme changes:** windows at the screen edge move to fit their new size. A
+  paletted screen takes the new theme's colours. Reading's text follows the
+  system font and palette.
+- **Quit:** quitting with several Effecting windows open no longer crashes.
 
 ## Tasks
 
-- **Lettering:** Transform thickens or outlines glyphs. Find (F4) locates a
-  character. A glyph's editor sets its characters, and Save writes the map.
-- **Viewing:** opens GIF images and plays animated GIFs. It has an Info box.
-- **Filing:** copies through a Save As box. The Filer's stub rows work.
-- **Menus:** ticks and shading stay live across many tasks.
-
-## Platforms
-
-- **macOS:** `WUSS_MACOS_BUNDLE` builds a self-contained `Wuss.app`.
+- **Hexing:** a new hex editor with unbounded undo.
+- **Filing:** drag between directory displays to copy or move. Open with
+  lists the apps that can open a selection. A drop on another task sends the
+  whole selection.
+- **Lettering:** flip glyphs, trim the cell to fit and compact the face. The
+  preview gains spacing, alignment, colours, more samples and a save to PNG.
+- **Painting:** new images can have 2, 4, 16 or 256 colours. Drawing can
+  mirror across the diagonals.
+- **Sofa:** a Solid mode with lit faces, and 22 more models.
+- **Task manager:** the Apps window shows each app's memory.
+- **Display:** a dialogue sets the CRT shader's knobs.

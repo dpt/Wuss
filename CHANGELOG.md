@@ -8,6 +8,163 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-10
+
+### Added
+
+- `wuss_autoscroll_start` and `wuss_autoscroll_stop`: scroll a window
+  while a drag or capture nears its edges, with pause zones and a pause, as
+  RISC OS's `Wimp_AutoScroll`. The capturing window gets a `MOUSE_MOVE`
+  after each step, so drags follow the content.
+- Alt-MENU-drag pans any window that has a scroll bar. Painting loses its
+  own Space-drag pan.
+- Choices file: Configuring, Display and Palette settings are written at
+  once to a flat `key = value` file in the per-user config directory. Only
+  settings that differ from the defaults are written. The command line
+  overrides the file and is never written back. `--script` runs neither
+  read nor write it. Configuring gains a Defaults item that deletes the
+  file and applies every default.
+- Lettering: Face > Compact discards the empty glyphs, moves the rest up to
+  fill their cells and removes the rows left unused. A glyph is empty if it
+  has no ink and maps no space character. Its codepoints become unmapped.
+  This needs DPTLib's `bmfont_remove_rows`.
+- `wuss_frontend_get_crt_params` and `wuss_frontend_set_crt_params`.
+  Display's Settings... button opens a CRT effect dialogue with a slider
+  for each shader knob.
+- Toolsprites: pressed toggle-big and toggle-small icons, and a blank
+  vertical scroll bar. A window with a resize icon and no scroll bars draws
+  the blank bar above the icon.
+- Hexing: a hex editor task. It edits dropped files of up to 16 MiB in
+  place, as hex nibbles or characters. Undo and redo (F8/F9) are unbounded
+  and survive a save. It has Goto offset (F5) and Revert to saved.
+- Lettering: Flip horizontally (Shift-H) and Flip vertically (Shift-V) in
+  the glyph menu, and as options in the Transform dialogue, where they
+  apply before the thicken or outline. Face > Trim shrinks the cell to fit
+  the ink.
+- Lettering: the Preview menu gains Spacing, Alignment and Colours, as in
+  Reading. Colours replaces Invert. Reset restores every preview option.
+  Save (F3) writes the preview to a PNG, wrapped and scaled as shown and as
+  tall as its lines, optionally on a transparent background. The Sample
+  menu gives each pangram its own row, and adds Digits and symbols and
+  three quotes.
+- Filing: dragging an item from one directory display to another copies it
+  there, or moves it with Shift held. A selected item takes the rest of the
+  selection with it. Directories can be dragged. An ADJUST drag closes the
+  source window unless an item fails.
+- Filing: Selection > Open with lists each app that can open every selected
+  file, running or not. A pick opens each file in a new instance.
+- Filing: a save dropped on the icon bar icon goes into the root directory.
+- `wuss_MESSAGE_FILER_SELECTION` and `wuss_filer_selection_t`, as RISC OS's
+  `Message_FilerSelection`. Filing and Pinboard send it to the drop target
+  before a selection's DataLoads. It gives the selection's bounding box,
+  cell range and display mode, and the number of DataLoads that follow.
+- Pinboard: a selected pin dropped on another window takes the whole
+  selection with it.
+- Task manager: the Apps window shows each app's memory, in K and as a bar,
+  and a total. `wuss_task_get_memory` reads a task's bytes. This needs
+  DPTLib's `alloc_counting` owner slots and `DPTLIB_ALLOC_COUNT`.
+- The program information dialogue shows the app's icon and a bold name.
+  `wuss_proginfo_desc_t` gains `icon`. `wuss_info_set_image` and
+  `wuss_info_set_bold_row` do the same for any info dialogue.
+- `wuss_gridview_set_empty_glyph_height`: the glyph height an empty grid
+  assumes.
+- Sofa: Solid (S) draws lit, stippled faces in place of the wireframe. The
+  Model menu gains 22 models.
+- Painting: two more mirror buttons mirror drawing across the canvas's
+  diagonals.
+- Reading: Reset restores the font, spacing, alignment and colours.
+- `wuss_saveas_set_option` and `wuss_saveas_get_option`: an option button
+  below a Save As dialogue's writable, e.g. "Transparent".
+- Painting: the New dialogue offers a colour depth (2, 4, 16, 256 or
+  millions of colours). A limited canvas snaps every edit to that palette,
+  and the palette bar lists it.
+- Node view: node title bars use the bold font.
+- Shortcuts: Alt-Return toggles full screen.
+
+### Changed
+
+- **Breaking:** `wuss_error_report` takes a `wuss_error_kind_t` after the
+  message: error, warning, information or question. The kind picks the
+  image and the default title. `wuss_error_confirm` is a question. The icon
+  pool gains `warning`, `info` and `question` images. Save As's "drag the
+  icon" hint and Filing's Count and Find results are now information.
+- Wuss needs DPTLib 0.13.0.
+- Menus, pop-up arrows and buttons that open a dialogue now open on the
+  press, not the release. `wuss_menu_open` drops the pressed look of the
+  icon that opened it.
+- `wuss_error_confirm` labels the OK button with the confirmation's verb,
+  not Dismiss.
+- A press in a gridview cell's padding falls through to the background and
+  starts a rubber band. A band selects only items whose glyph or label it
+  touches. `wuss_gridview_hit_test` still counts the whole cell.
+- Configuring: the Font and Theme menu buttons use gright arrows. Theming
+  picks a theme from a string set. The window opens with two rows of items,
+  not one.
+- Web build: the page's notes are a collapsible list, closed by default.
+  They now cover panning, the next window and next app keys, and getting
+  files in and out.
+- Painting snaps to the Wimp 16 with DPTLib's `colour_to_pixel`, which
+  weights by luma, so a few colours snap differently.
+- The zoombox, Lettering's Transform and Texturing's noise use DPTLib's
+  `box_lerp`, `bmfont_spread`, `rng_fbm2d` and `rng_cells2d`.
+- Sofa: Up and Down step the model. Left and Right step the rotation while
+  paused. The wireframe's perspective follows the tilt.
+- Jottings: new notes take desktop colour 15, not a fixed yellow.
+- Painting's brush and spray and Checker's stripes convert each colour once,
+  not once per pixel. The brush no longer divides for each stamp.
+- Redrawn gadget arrows, option icons, pointers, tool sprites, the desktop
+  tile, the Configuring dog and reset icon, and the Hexing, Jottings and
+  Lettering icons.
+
+### Removed
+
+- **Breaking:** `wuss_rubberband_autoscroll` and
+  `wuss_rubberband_t::pointer`. Start `wuss_autoscroll_start` with the band
+  instead; its captured moves stretch the band. The gridview's band now
+  does this.
+- Filing no longer reports "Done to N items" when an action completes.
+
+### Fixed
+
+- `wuss_destroy` sends every task its QUIT before it frees any window.
+  Quitting with two Effecting windows open used freed memory, as a QUIT
+  handler destroyed a window that was already gone. A task gets no events
+  after its QUIT.
+- Filing: a selection dropped on another task's window or icon bar icon
+  sends every selected item, not only the dragged one. Directories are sent
+  too, so one dragged to the backdrop is pinned.
+- ADJUST on a modified document's close icon opens its directory only once
+  the close goes ahead, so the Filer window no longer covers the Discard,
+  Cancel or Save prompt.
+- Viewing, Painting, Effecting and Dithering each share one Scale view
+  dialogue between their windows, where every window created its own.
+- Effect stack: the window opens one item tall and no longer changes size
+  when the first effect is added.
+- An info dialogue that grows as it opens is no longer cropped at the
+  screen edge.
+- A slider drag released over another button no longer activates that
+  button. The slider takes its own release wherever the unbounded pointer
+  stops.
+- `wuss_window_resize` keeps a window above the furniture minimum, so a
+  relayout after a theme change cannot shrink it below its scroll bars.
+- Windows with a resize icon and no scroll bars draw a rule above the
+  icon.
+- Loading a desktop palette keeps the physical screen palette, and
+  `wuss_set_palette` rematches the fills to it.
+- Changing theme rebuilds a paletted screen's palette, so the new theme's
+  colours are no longer dithered from the old one's.
+- A window at the screen edge that grows on a theme or font change moves to
+  fit, where `wuss_window_resize` cropped it.
+- Reading and Lettering: the default text colours follow a palette change.
+- Reading: open windows follow the system font until the user picks a font.
+- Lettering: Face > Cell and Raise/Lower baseline shade when bmfont would
+  refuse them. Resizing or rescaling the grid keeps the user's column
+  count.
+- Jottings: ADJUST-close of an unsaved note opens the Notes directory.
+- Painting: the Canvas size dialogue hides its collapsed depth radios.
+- The macOS menu is installed only with the icon bar, so builds without
+  `WUSS_ICONBAR` link.
+
 ## [0.28.0] - 2026-12-04
 
 ### Changed

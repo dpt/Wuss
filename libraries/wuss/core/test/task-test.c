@@ -34,8 +34,32 @@ static struct
   wuss_window_t *close_on_idle_win;
   /* the task destroy_on_idle_handle destroys */
   wuss_task_t   *destroy_on_idle_task;
+  /* the window destroy_on_quit_handle destroys */
+  wuss_window_t *destroy_on_quit_win;
 }
 g;
+
+/* A QUIT handler that destroys a window another task owns, as an instance
+ * frees a dialogue it shares with others. */
+static result_t destroy_on_quit_handle(wuss_window_t      *window,
+                                       const wuss_event_t *event,
+                                       void               *task_data)
+{
+  test_task_t *tc;
+
+  NOT_USED(window);
+
+  tc = task_data;
+
+  if (event->kind == wuss_EVENT_QUIT)
+  {
+    tc->stop_count++;
+    wuss_window_destroy(g.destroy_on_quit_win);
+    g.destroy_on_quit_win = NULL;
+  }
+
+  return result_OK;
+}
 
 /* An IDLE handler that destroys another task, which frees the node a walk of
  * the tasks would otherwise visit next. */
@@ -578,7 +602,31 @@ result_t wuss_task_test(const char *resources)
     rc = result_OK;
   }
 
-  wuss_fixture_close(&fixture);
+  printf("test: wuss_destroy lets a QUIT handler destroy an earlier task's window\n");
+  {
+    static test_task_t tc_owner, tc_quitter;
+    box_t              box_w;
+    wuss_window_t     *win_w;
+
+    /* the owner is registered first, so a one-pass teardown would free its
+     * window before the quitter's QUIT destroys it (ASan-checked) */
+    memset(&tc_owner, 0, sizeof(tc_owner));
+    memset(&tc_quitter, 0, sizeof(tc_quitter));
+    box_w = (box_t) BOX_POS_SIZE(0, 0, 40, 40);
+    rc = wuss_window_create(mk_task(wuss, test_handle, &tc_owner), &box_w,
+                            "W", wuss_WINDOW_DEFAULT, wuss_NO_BACKDROP,
+                            box_size(&box_w), SIZE2D(0, 0), &win_w);
+    if (rc != result_OK)
+      goto Failure;
+    if (mk_task(wuss, destroy_on_quit_handle, &tc_quitter) == NULL)
+      goto Failure;
+    g.destroy_on_quit_win = win_w;
+
+    wuss_fixture_close(&fixture);
+    if (g.destroy_on_quit_win != NULL || tc_owner.stop_count != 1 ||
+        tc_quitter.stop_count != 1)
+      goto Failure;
+  }
 
   return result_TEST_PASSED;
 

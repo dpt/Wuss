@@ -29,7 +29,7 @@
 #include "wuss/window.h"
 
 #include "../common/common.h"
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../palette/palette.h"
 
 #include "../apps.h"
@@ -149,8 +149,9 @@ typedef struct dithering_task
   int                linear;   /* dither in linear light */
   screen_dither_t    dithering; /* how the image is blitted to the screen */
   int                scale;    /* percent the image is shown at */
-  wuss_scaleview_t  *scaleview; /* owned: "Display"'s "Scale view" leaf;
-                                 * freed at QUIT */
+  wuss_scaleview_t  *scaleview; /* borrowed: "Display"'s "Scale view" leaf,
+                                 * shared by every instance; dropped at
+                                 * QUIT */
 
   char               path[DPTLIB_MAXPATH]; /* file shown; "" until the
                                 * first DataLoad */
@@ -174,7 +175,7 @@ typedef struct dithering_task
   wuss_menu_t        fixed_menu;
   wuss_menu_item_t   palette_items[DITHERING_PALETTE_ROW__LIMIT];
   wuss_menu_t        palette_menu;
-  dithermenu_t       dither;   /* Display submenu: screen dithering */
+  displaymenu_t       display;  /* "Display" submenu */
   wuss_menu_item_t   menu_items[DITHERING_MENU__LIMIT];
   wuss_dialogue_t   *strength_dialogue; /* NULL once the window closes */
   wuss_slider_row_t  strength_row;
@@ -466,7 +467,7 @@ static result_t dithering_fit(dithering_task_t *dt)
   return task_window_fit(dt->base.delegate, &dt->base.window, "Dithering",
                          wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
                          wuss_NO_BACKDROP, /* the image covers it all */
-                         dithermenu_scaled_size(dt->source.size, dt->scale),
+                         displaymenu_scaled_size(dt->source.size, dt->scale),
                          SIZE2D(0, 0));
 }
 
@@ -707,6 +708,9 @@ static int dithering_fixed_row(const dithering_task_t *dt)
   return group < 0 ? -1 : DITHERING_FIXED_FIRST_GROUP + group;
 }
 
+/* one "Scale view" dialogue for every instance */
+static displaymenu_scale_t dithering_scaleview;
+
 /* The "Scale view" dialogue's choice */
 static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
                                            int                     percent,
@@ -714,19 +718,19 @@ static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
 {
   dithering_task_t *dt;
 
-  dt = opaque;
+  dt = ((displaymenu_scale_t *) opaque)->owner;
 
-  if (dt->base.window == NULL)
+  if (dt == NULL || dt->base.window == NULL)
     return result_OK;
 
-  dt->scale = dithermenu_scale_percent(dt->base.window, choice, percent,
-                                       dt->source.size);
+  dt->scale = displaymenu_scale_percent(dt->base.window, choice, percent,
+                                        dt->source.size);
   task_set_doc_title(dt->base.window, path_leaf(dt->path), "Dithering", 0,
                      dt->scale);
   (void) wuss_scaleview_set_percent(dt->scaleview, dt->scale);
   wuss_window_invalidate_visible(dt->base.window);
   if (dithering_fit(dt) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
-    (void) wuss_window_place(dt->base.window, &dithermenu_fit_place);
+    (void) wuss_window_place(dt->base.window, &displaymenu_fit_place);
 
   return result_OK;
 }
@@ -749,8 +753,8 @@ static result_t dithering_init(dithering_task_t *task)
   task->dithering  = screen_DITHER_NEAREST;
   task->scale      = 100;
 
-  rc = wuss_scaleview_create(task->base.wuss, dithering_scaleview_choice, task,
-                             &task->scaleview);
+  rc = displaymenu_scale_get(&dithering_scaleview, task->base.wuss,
+                             dithering_scaleview_choice, &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -812,12 +816,13 @@ static result_t dithering_init(dithering_task_t *task)
   WUSS_MENU_TITLE(task->palette_menu, "Palette", task->palette_items,
                   DITHERING_PALETTE_ROW__LIMIT);
 
-  dithermenu_init(&task->dither, task->dithering);
-  dithermenu_add_scale(&task->dither, wuss_scaleview_window(task->scaleview));
+  displaymenu_init(&task->display, task->dithering);
+  displaymenu_add_scale(&task->display,
+                        wuss_scaleview_window(task->scaleview));
   taskapp_save_row(&task->base, task->menu_items, DITHERING_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
   WUSS_MENU_ITEM(task->menu_items, DITHERING_MENU_COMPARE, "Compare",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_PALETTE, "Palette",
@@ -1012,7 +1017,7 @@ static result_t dithering_redraw_compare(dithering_task_t *dt,
   side.clip.x1 = MIN(scr->clip.x1, split);
   if (!box_is_empty(&side.clip))
   {
-    rc = dithermenu_draw(&side, x, y, &dt->source, dt->scale, dt->dithering);
+    rc = displaymenu_draw(&side, x, y, &dt->source, dt->scale, dt->dithering);
     if (rc != result_OK)
       return rc;
   }
@@ -1022,8 +1027,8 @@ static result_t dithering_redraw_compare(dithering_task_t *dt,
   if (box_is_empty(&side.clip))
     return result_OK;
 
-  return dithermenu_draw(&side, x, y, dt->dithered, dt->scale,
-                         dt->dithering);
+  return displaymenu_draw(&side, x, y, dt->dithered, dt->scale,
+                          dt->dithering);
 }
 
 /* Compare: move the split to document x, repainting what lies between. */
@@ -1073,8 +1078,8 @@ static result_t dithering_redraw(dithering_task_t   *dt,
   if (dt->compare && dt->dithered != NULL)
     return dithering_redraw_compare(dt, event->data.redraw.scr, x, y);
 
-  rc = dithermenu_draw(event->data.redraw.scr, x, y, bm, dt->scale,
-                       dt->dithering);
+  rc = displaymenu_draw(event->data.redraw.scr, x, y, bm, dt->scale,
+                        dt->dithering);
   if (rc != result_OK)
     return rc;
 
@@ -1176,6 +1181,7 @@ static result_t dithering_menu_open(dithering_task_t *dt)
   rc = wuss_scaleview_set_percent(dt->scaleview, dt->scale);
   if (rc != result_OK)
     return rc;
+  dithering_scaleview.owner = dt;
 
   ticks = 0;
   if (dt->compare)
@@ -1224,9 +1230,10 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
   }
 
   /* display only: the dither itself is unchanged */
-  if (menu == &dt->dither.menu)
+  if (menu == &dt->display.dithering)
   {
-    dt->dithering = dithermenu_select(&dt->dither, dt->base.menu_handle, index);
+    dt->dithering = displaymenu_select(&dt->display, dt->base.menu_handle,
+                                       index);
     wuss_window_invalidate_visible(dt->base.window);
     return result_OK;
   }
@@ -1449,7 +1456,7 @@ static result_t dithering_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_QUIT:
-    wuss_scaleview_destroy(dt->scaleview);
+    displaymenu_scale_put(&dithering_scaleview, dt, &dt->scaleview);
     wuss_colourpicker_destroy(dt->picker);
     wuss_dialogue_destroy(dt->colours_dialogue);
     wuss_dialogue_destroy(dt->strength_dialogue);
@@ -1467,24 +1474,25 @@ static result_t dithering_handle(wuss_window_t      *window,
   }
 }
 
+const taskapp_desc_t dithering_desc =
+{
+  .name          = "Dithering",
+  .purpose       = "Error-diffusion image dithering",
+  .data_load     = (taskapp_data_load_fn_t) dithering_show,
+  .drop_only     = true,
+  .instance_size = sizeof(dithering_task_t),
+  .init          = (taskapp_init_fn_t) dithering_init,
+  .handle        = dithering_handle,
+  .all_windows   = true, /* the palette window takes clicks too */
+  .save          = dithering_saveas_save,
+  .save_bitmap   = dithering_saveas_bitmap,
+  .data_load_bitmap = dithering_show_bitmap,
+  .edits         = taskapp_image_types
+};
+
 result_t dithering_app_create(wuss_t *wuss)
 {
-  static const taskapp_desc_t desc =
-  {
-    .name          = "Dithering",
-    .purpose       = "Error-diffusion image dithering",
-    .data_load     = (taskapp_data_load_fn_t) dithering_show,
-    .drop_only     = true,
-    .instance_size = sizeof(dithering_task_t),
-    .init          = (taskapp_init_fn_t) dithering_init,
-    .handle        = dithering_handle,
-    .all_windows   = true, /* the palette window takes clicks too */
-    .save          = dithering_saveas_save,
-    .save_bitmap   = dithering_saveas_bitmap,
-    .data_load_bitmap = dithering_show_bitmap
-  };
-
-  return taskapp_install(wuss, &desc);
+  return taskapp_install(wuss, &dithering_desc);
 }
 
 #endif /* WUSS_APP */

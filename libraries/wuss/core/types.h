@@ -51,6 +51,11 @@
 #define WUSS_DRAG_ANTS_ON  4 /* marching-ants dash pattern for a core drag box */
 #define WUSS_DRAG_ANTS_OFF 4
 
+/* wuss_AUTOSCROLL_PAUSE_DEFAULT, and the most an autoscroll moves per frame
+ * on each axis */
+#define WUSS_AUTOSCROLL_PAUSE_MS 500
+#define WUSS_AUTOSCROLL_MAX      32
+
 #define WUSS_MAX_DIRTY 16 /* dirty regions tracked before the pair whose union adds least area is merged */
 
 /* ponytail: fixed cap; if hit, remaining pieces are carried through
@@ -137,7 +142,9 @@ wuss_window_state_t;
 enum
 {
   wuss_TASK__AUTOCLOSE = 1u << 0, /* self-destruct once the last window closes */
-  wuss_TASK__REAPING   = 1u << 1  /* teardown in progress; suppress autoclose */
+  wuss_TASK__REAPING   = 1u << 1, /* teardown in progress; suppress autoclose */
+  wuss_TASK__OWNER     = 1u << 2, /* claimed its alloc_owner slot */
+  wuss_TASK__QUIT      = 1u << 3  /* sent QUIT; gets no more events */
 };
 
 #ifdef WUSS_ICONS
@@ -184,6 +191,9 @@ struct wuss_task
   unsigned int       flags;     /* wuss_TASK__* */
   wuss_task_t       *parent;    /* NULL, or the task whose destruction takes
                                  * this one with it; see wuss_set_task_parent */
+  int                alloc_owner; /* alloc_counting owner slot charged while it
+                                   * handles events: its own, or a child's
+                                   * parent's at its creation */
 #ifdef WUSS_ICONS
   struct wuss_iconpool iconpool; /* private pool, empty until loaded; looked up
                                   * ahead of the shared pool for this task's
@@ -335,6 +345,9 @@ struct wuss
   wuss__task_walk_t          *task_walks;
   /* Parent given to each task at wuss_task_create; see wuss_set_task_parent. */
   wuss_task_t                *task_parent;
+  /* >0 while wuss__relayout_all delivers wuss_EVENT_RELAYOUT; a resize then
+   * moves the window to fit the screen, see wuss_window_resize. */
+  int                         relayout_depth;
 
   /* ----- message queue ----- */
 
@@ -558,6 +571,23 @@ struct wuss
     point_t              grab_scroll;
   }
   drag;
+
+  /* ----- autoscroll ----- */
+
+  struct
+  {
+    /* Window to scroll; NULL when off. See autoscroll.c. */
+    wuss_window_t          *window;
+    wuss_autoscroll_flags_t flags;
+    /* Pause zone widths, screen pixels. */
+    inset_t                 zones;
+    int                     pause_ms;
+    /* Idle, pausing or scrolling; see autoscroll.c. */
+    int                     state;
+    /* now_ms as the pause started. */
+    unsigned int            since_ms;
+  }
+  autoscroll;
 
   /* ----- zoombox ----- */
 

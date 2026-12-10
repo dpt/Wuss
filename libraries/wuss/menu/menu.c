@@ -375,6 +375,10 @@ result_t wuss_menu_open(wuss_task_t        *task,
    * hit the menu. */
   wuss->menu->eat_up = 1;
 
+  /* An icon pressed by that same click (a pop-up arrow) will never see its
+   * release: drop its pressed look. */
+  wuss__icon_press_cancel(wuss);
+
   wuss__menu_install(wuss, root, out);
   return result_OK;
 }

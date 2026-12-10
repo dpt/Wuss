@@ -162,7 +162,9 @@ static result_t checker_redraw(const wuss_event_t *event, void *task_data)
   screen_t         *scr;
   const box_t      *content, *bounds;
   checker_pattern_t pattern;
-  int               x, y, lx, ly, sx, sy, band_px, v, dv, band, r;
+  int               sx, sy, band_px;
+  pixelfmt_any_t    pxl[2];
+  int               y, lx, ly, v, dv, band, r, x, n;
 
   cc = task_data;
 
@@ -182,8 +184,12 @@ static result_t checker_redraw(const wuss_event_t *event, void *task_data)
     return result_OK;
   }
 
+  /* convert once: screen_colour_to_pixel can search the palette */
+  pxl[0] = screen_colour_to_pixel(scr, cc->white);
+  pxl[1] = screen_colour_to_pixel(scr, cc->black);
+
   /* divide once per row to find the band at the row's first pixel, then
-   * count along the row: v rises by dv per pixel */
+   * fill the row a band-wide run at a time: v rises by dv per pixel */
   for (y = content->y0; y < content->y1; y++)
   {
     lx = content->x0 - bounds->x0 + sx;
@@ -199,16 +205,16 @@ static result_t checker_redraw(const wuss_event_t *event, void *task_data)
     band = v / band_px;
     r    = v % band_px;
 
-    for (x = content->x0; x < content->x1; x++)
+    for (x = content->x0; x < content->x1; x += n)
     {
-      screen_set_pixel(scr, x, y, (band & 1) ? cc->black : cc->white);
+      n = content->x1 - x;
+      if (dv != 0)
+        n = MIN(n, band_px - r);
 
-      r += dv;
-      if (r == band_px)
-      {
-        r = 0;
-        band++;
-      }
+      screen_fill_rect_value(scr, x, y, SIZE2D(n, 1), pxl[band & 1]);
+
+      r = 0;
+      band++;
     }
   }
 

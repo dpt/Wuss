@@ -31,8 +31,13 @@ test_t;
 
 static const test_t tests[] =
 {
+  { "choices",       choices_test       },
+  { "filing",        filing_test        },
   { "gridview-bench", gridview_bench_test },
+  { "hexingdoc",     hexingdoc_test     },
+  { "letteringface", letteringface_test },
   { "paintingdoc",   paintingdoc_test   },
+  { "textstyle",     textstyle_test     },
   { "texturinggen",  texturinggen_test  },
   { "wuss",       wuss_test       },
   { "wuss-api",   wuss_api_test   },
@@ -42,6 +47,7 @@ static const test_t tests[] =
   { "wuss-hourglass", wuss_hourglass_test },
   { "wuss-message", wuss_message_test },
   { "wuss-drag", wuss_drag_test },
+  { "wuss-autoscroll", wuss_autoscroll_test },
   { "wuss-task", wuss_task_test },
   { "wuss-content", wuss_content_test },
   { "wuss-stack", wuss_stack_test },

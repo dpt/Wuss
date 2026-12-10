@@ -347,22 +347,27 @@ static result_t histview_pane_icon(histview_t *hv, const wuss_event_t *event)
   wuss_icon_t *icon;
   point_t      at;
 
-  if (event->data.icon.action != wuss_MOUSE_UP)
-    return result_OK;
-
   icon = event->data.icon.icon;
-  if (icon == hv->pane_icons[PANE_CUMULATIVE])
-  {
-    /* the option has already toggled itself */
-    hv->cumulative = wuss_icon_get_selected(icon);
-    histview_changed(hv);
-  }
-  else if (icon == hv->pane_icons[PANE_COMPONENTS])
+
+  /* the menu opens on the press */
+  if (event->data.icon.action == wuss_MOUSE_DOWN &&
+      (event->data.icon.button & (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)) &&
+      icon == hv->pane_icons[PANE_COMPONENTS])
   {
     wuss_get_pointer(hv->base->wuss, &at);
     return wuss_menu_open_ticked(hv->base->delegate, &hv->menu,
                                  hv->components, at,
                                  &hv->base->menu_handle);
+  }
+
+  if (event->data.icon.action != wuss_MOUSE_UP)
+    return result_OK;
+
+  if (icon == hv->pane_icons[PANE_CUMULATIVE])
+  {
+    /* the option has already toggled itself */
+    hv->cumulative = wuss_icon_get_selected(icon);
+    histview_changed(hv);
   }
 
   return result_OK;

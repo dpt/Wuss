@@ -26,40 +26,18 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
-/* "Colours" leads to a submenu with one row per task->fg_index/bg_index;
- * both rows share the wuss's colour menu, retargeted per hover by
- * reading_pre_submenu_open (wuss_EVENT_PRE_SUBMENU_OPEN) so one instance
- * serves either row -- see saturn.c's SATURN_COLOURS_MENU_* for the same
- * pattern. */
-enum { READING_COLOURS_MENU_FOREGROUND = 0, READING_COLOURS_MENU_BACKGROUND };
-
-/* one entry per row of the "Spacing" submenu */
-typedef struct reading_spacing_preset
-{
-  const char *name;
-  int         letter_spacing;
-  int         word_spacing;
-}
-reading_spacing_preset_t;
-
-static const reading_spacing_preset_t reading_spacing_presets[] =
-{
-  { "Normal",      0, 0 },
-  { "Letter",      1, 0 },
-  { "Word",        0, 1 },
-  { "Letter+Word", 1, 1 }
-};
-
-#define READING_DEFAULT_SPACING 0 /* "Normal" */
-
 #define READING_INSET 4
 #define LEADING       2
 
-/* index into task->top_items[] of the "Font" leaf */
-#define READING_MENU_FONT 0
-
-/* "Alignment" submenu rows, in mdtext_align_t order */
-enum { READING_ALIGN_LEFT = 0, READING_ALIGN_CENTRE, READING_ALIGN_RIGHT };
+/* the rows of task->top_items[] */
+enum
+{
+  READING_MENU_FONT,
+  READING_MENU_SPACING,
+  READING_MENU_ALIGN,
+  READING_MENU_COLOURS,
+  READING_MENU_RESET
+};
 
 /* ----------------------------------------------------------------------- */
 
@@ -77,11 +55,24 @@ static const wuss_menu_t *reading_fontmenu(reading_task_t *task)
                             wuss_FONTMENU_FAMILIES);
 }
 
-/* release the fonts this task acquired; the system font (current == -1) is
+/* menu's row for the current family, or -1 if it lists no such family */
+static int reading_font_row(const reading_task_t *task,
+                            const wuss_menu_t    *menu)
+{
+  int i;
+
+  for (i = 0; i < menu->nitems; i++)
+    if (strcmp(menu->items[i].text, task->family) == 0)
+      return i;
+
+  return -1;
+}
+
+/* release the fonts this task acquired; the system font (family "") is
  * wuss's, not ours */
 static void reading_release_fonts(reading_task_t *task)
 {
-  if (task->current < 0)
+  if (task->family[0] == '\0')
     return;
 
   bmfontcache_release(wuss_get_font_cache(task->base.wuss), task->md.font);
@@ -89,12 +80,10 @@ static void reading_release_fonts(reading_task_t *task)
     bmfontcache_release(wuss_get_font_cache(task->base.wuss), task->md.bold);
 }
 
-/* make family name (font menu row idx) the paragraph's: its Regular face
- * (or its first face if it has none) and its Bold face, if any. On failure
- * the current fonts stay. */
-static result_t reading_load_family(reading_task_t *task,
-                                    int             idx,
-                                    const char     *name)
+/* make family name the paragraph's: its Regular face (or its first face if
+ * it has none) and its Bold face, if any. On failure the current fonts
+ * stay. */
+static result_t reading_load_family(reading_task_t *task, const char *name)
 {
   result_t            rc;
   const char         *resources;
@@ -103,6 +92,12 @@ static result_t reading_load_family(reading_task_t *task,
   bmfontcache_t      *cache;
   bmfont_t           *font;
   bmfont_t           *bold;
+
+  if (strcmp(name, task->family) == 0)
+    return result_OK;
+
+  if (strlen(name) >= sizeof(task->family))
+    return result_BUFFER_OVERFLOW;
 
   resources = wuss_get_resources(task->base.wuss);
   rc = bmfontfamily_scan(NULL,
@@ -139,23 +134,19 @@ static result_t reading_load_family(reading_task_t *task,
   reading_release_fonts(task);
   task->md.font = font;
   task->md.bold = bold;
-  task->current = idx;
+  strcpy(task->family, name);
   return result_OK;
 }
 
-/* switch the paragraph to the family at font menu row idx (label name) */
-static result_t reading_set_family(reading_task_t *task,
-                                   int             idx,
-                                   const char     *name)
+/* switch the paragraph to the family the user picked, which then stays when
+ * the system font changes */
+static void reading_pick_family(reading_task_t *task, const char *name)
 {
-  if (idx == task->current)
-    return result_OK;
+  if (reading_load_family(task, name) != result_OK)
+    return; /* leave the current font in place */
 
-  if (reading_load_family(task, idx, name) != result_OK)
-    return result_OK; /* leave the current font in place */
-
+  task->font_picked = true;
   wuss_window_invalidate_visible(task->base.window);
-  return result_OK;
 }
 
 /* read the whole of path into a freshly malloc'd NUL-terminated buffer,
@@ -263,7 +254,8 @@ static result_t reading_show(reading_task_t *task, const char *path)
       snprintf(message, sizeof(message), "Cannot read %s", leaf);
     taskapp_glyph_name("Reading", glyph);
     (void) wuss_error_report(task->base.wuss, glyph, "Reading", message,
-                             wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                             wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                             NULL, NULL);
 
     return rc;
   }
@@ -287,53 +279,38 @@ static result_t reading_drop(reading_task_t *task, const char *path)
   return rc;
 }
 
-/* switch the paragraph's foreground to system palette index "picked" */
-static result_t reading_set_fg(reading_task_t *task, wuss_colour_t picked)
+/* switch to the system font's family ("Family Style"), if it loads; else to
+ * the system font itself. This leaves the shared font menu alone: a relayout
+ * can come from a pick in that menu, still open. */
+static void reading_default_font(reading_task_t *task)
 {
-  task->fg_index = picked;
-  wuss_window_invalidate_visible(task->base.window);
-  return result_OK;
+  const char *sysname;
+  char        family[sizeof(task->family)];
+  const char *style;
+
+  task->font_picked = false;
+
+  sysname = wuss_get_font_name_n(task->base.wuss, 0);
+  if (sysname != NULL &&
+      bmfontfamily_split_label(sysname, family, sizeof(family), &style) ==
+      result_OK &&
+      reading_load_family(task, family) == result_OK)
+    return;
+
+  reading_release_fonts(task);
+  task->md.font   = wuss_get_font(task->base.wuss);
+  task->md.bold   = NULL;
+  task->family[0] = '\0';
 }
 
-/* switch the paragraph's background to system palette index "picked", or to
- * none (glyphs blend straight onto whatever is behind the window's content)
- * for wuss_NO_BACKGROUND, the colourmenu's "None" row */
-static result_t reading_set_bg(reading_task_t *task, wuss_colour_t picked)
+/* Reset: every setting back to how a window opens, the font included */
+static void reading_reset(reading_task_t *task)
 {
-  task->bg_transparent = (picked == wuss_NO_BACKGROUND);
-  if (!task->bg_transparent)
-    task->bg_index = picked;
+  reading_default_font(task);
+  textstyle_reset(&task->style);
+  textstyle_ticks(&task->style, task->base.menu_handle);
+  textstyle_apply(&task->style, &task->md);
   wuss_window_invalidate_visible(task->base.window);
-  return result_OK;
-}
-
-/* switch letter/word spacing to reading_spacing_presets[idx] */
-static result_t reading_set_spacing(reading_task_t *task, int idx)
-{
-  if (idx < 0 || idx >= NELEMS(reading_spacing_presets) || idx == task->spacing_idx)
-    return result_OK;
-
-  task->spacing_idx               = idx;
-  task->md.spacing.letter_spacing = reading_spacing_presets[idx].letter_spacing;
-  task->md.spacing.word_spacing   = reading_spacing_presets[idx].word_spacing;
-
-  wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->spacing_menu, idx);
-  wuss_window_invalidate_visible(task->base.window);
-  return result_OK;
-}
-
-/* align each line to the left, centre or right of the wrap width */
-static result_t reading_set_align(reading_task_t *task, int idx)
-{
-  if (idx < 0 || idx >= NELEMS(task->align_items) ||
-      idx == (int) task->md.align)
-    return result_OK;
-
-  task->md.align = (mdtext_align_t) idx;
-
-  wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->align_menu, idx);
-  wuss_window_invalidate_visible(task->base.window);
-  return result_OK;
 }
 
 static result_t reading_open_menu(reading_task_t *task)
@@ -342,50 +319,28 @@ static result_t reading_open_menu(reading_task_t *task)
                                    &task->base.menu_handle);
 }
 
-/* Every submenu leaf fires wuss_EVENT_PRE_SUBMENU_OPEN, not just the
- * Foreground/Background rows -- "Font"/"Spacing" are each one too
- * (their submenu never changes, so they just open unchanged). Only the
- * Foreground/Background level needs to retarget the wuss's shared colour
- * menu before opening it -- see saturn.c's saturn_pre_submenu_open for
- * the same pattern. */
+/* wuss_EVENT_PRE_SUBMENU_OPEN, from the Font row or a Colours row: the only
+ * rows flagged wuss_MENU_ITEM_PRE_OPEN */
 static result_t reading_pre_submenu_open(reading_task_t     *task,
                                          const wuss_event_t *event)
 {
-  wuss_menu_handle_t handle;
-  int                index;
+  result_t           rc;
+  const wuss_menu_t *fontmenu;
 
-  handle = event->data.pre_submenu_open.handle;
-  index  = event->data.pre_submenu_open.index;
+  if (textstyle_pre_submenu_open(&task->style, event, &rc))
+    return rc;
 
-  if (wuss_menu_handle_menu(handle) != &task->colours_menu)
-  {
-    if (index == READING_MENU_FONT)
-    {
-      const wuss_menu_t *fontmenu;
-
-      /* the shared font menu may have been rebuilt (at a new address) by
-       * another task since top_items[READING_MENU_FONT].submenu was cached in
-       * reading_init -- re-fetch instead of handing the spawner a stale
-       * pointer, and before ticking, as a rebuild would drop the tick */
-      fontmenu = reading_fontmenu(task);
-      wuss_fontmenu_set_ticked(task->base.wuss, task->current);
-      return wuss_menu_open_submenu_now(handle, index, fontmenu);
-    }
-
-    return wuss_menu_open_submenu_now(handle, index,
-                                      task->top_items[index].submenu);
-  }
-
-  if (index == READING_COLOURS_MENU_FOREGROUND)
-  {
-    task->colourmenu_target = &task->fg_index;
-    return wuss_colourmenu_open(task->base.wuss, event, "Foreground", 0,
-                                task->fg_index);
-  }
-
-  task->colourmenu_target = &task->bg_index;
-  return wuss_colourmenu_open(task->base.wuss, event, "Background", 1,
-                              task->bg_index);
+  /* the shared font menu may have been rebuilt (at a new address) by
+   * another task since top_items[READING_MENU_FONT].submenu was cached in
+   * reading_init -- re-fetch instead of handing the spawner a stale
+   * pointer, and before ticking, as a rebuild would drop the tick */
+  fontmenu = reading_fontmenu(task);
+  if (fontmenu == NULL)
+    return result_OOM;
+  wuss_fontmenu_set_ticked(task->base.wuss, reading_font_row(task, fontmenu));
+  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
+                                    event->data.pre_submenu_open.index,
+                                    fontmenu);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -395,26 +350,20 @@ static result_t reading_pre_submenu_open(reading_task_t     *task,
  * wuss_get_resources(wuss)/resources/bmfonts/<family>/<style>.png */
 static result_t reading_init(reading_task_t *task)
 {
+  result_t           rc;
   wuss_t            *wuss;
   const wuss_menu_t *menu;
-  const char        *sysname;
-  char               family[128];
-  const char        *style;
-  int                i;
   size2d_t           sz;
 
   wuss = task->base.wuss;
 
-  task->md.font     = wuss_get_font(wuss);
-  task->md.leading  = LEADING;
-  task->current     = -1; /* until the system font's row is found below */
-  task->spacing_idx = READING_DEFAULT_SPACING;
-  task->md.spacing.letter_spacing = reading_spacing_presets[READING_DEFAULT_SPACING].letter_spacing;
-  task->md.spacing.word_spacing   = reading_spacing_presets[READING_DEFAULT_SPACING].word_spacing;
-  task->fg_index    = wuss_nearest_colour(wuss, 0x00, 0x00, 0x00);
-  task->bg_index    = wuss_nearest_colour(wuss, 0xFF, 0xFF, 0xFF);
-  task->bg_transparent = true; /* "None": blend onto the window backdrop */
-  task->colourmenu_target = NULL;
+  task->md.leading = LEADING;
+
+  /* Background offers None: blend onto the window backdrop, the default */
+  rc = textstyle_init(&task->style, wuss, 1);
+  if (rc != result_OK)
+    return rc;
+  textstyle_apply(&task->style, &task->md);
 
   /* the shared picker: every font family under resources/bmfonts, sorted,
    * less any SYSTEM-class font (e.g. the one wuss draws menu ticks/arrows
@@ -423,84 +372,20 @@ static result_t reading_init(reading_task_t *task)
   if (menu == NULL)
     return result_OOM;
 
-  /* start in the system font's family ("Family Style"), if the picker lists
-   * it; else stay on the system font itself with no row ticked */
-  sysname = wuss_get_font_name_n(wuss, 0);
-  if (sysname != NULL &&
-      bmfontfamily_split_label(sysname, family, sizeof(family), &style) ==
-      result_OK)
-  {
-    for (i = 0; i < menu->nitems; i++)
-      if (strcmp(menu->items[i].text, family) == 0)
-        (void) reading_load_family(task, i, menu->items[i].text);
-  }
+  reading_default_font(task);
 
-  if (wuss_colourmenu_menu(wuss) == NULL)
-    return result_OOM;
-
-  task->spacing_items[0].text   = "Normal";
-  task->spacing_items[0].flags   = wuss_MENU_ITEM_TICKED;
-  task->spacing_items[0].submenu = NULL;
-  task->spacing_items[0].window  = NULL;
-  task->spacing_items[1].text    = "Letter";
-  task->spacing_items[1].flags   = wuss_MENU_ITEM_NONE;
-  task->spacing_items[1].submenu = NULL;
-  task->spacing_items[1].window  = NULL;
-  task->spacing_items[2].text    = "Word";
-  task->spacing_items[2].flags   = wuss_MENU_ITEM_NONE;
-  task->spacing_items[2].submenu = NULL;
-  task->spacing_items[2].window  = NULL;
-  task->spacing_items[3].text    = "Letter+Word";
-  task->spacing_items[3].flags   = wuss_MENU_ITEM_NONE;
-  task->spacing_items[3].submenu = NULL;
-  task->spacing_items[3].window  = NULL;
-
-  WUSS_MENU_TITLE(task->spacing_menu, "Spacing", task->spacing_items,
-                 NELEMS(task->spacing_items));
-
-  WUSS_MENU_ITEM(task->align_items, READING_ALIGN_LEFT, "Left",
-                 wuss_MENU_ITEM_TICKED);
-  WUSS_MENU_ITEM(task->align_items, READING_ALIGN_CENTRE, "Centre",
-                 wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->align_items, READING_ALIGN_RIGHT, "Right",
-                 wuss_MENU_ITEM_NONE);
-
-  WUSS_MENU_TITLE(task->align_menu, "Alignment", task->align_items,
-                 NELEMS(task->align_items));
-
-  /* Both rows' .submenu just need to be non-NULL to draw an arrow and
-   * become hoverable; which menu they name doesn't matter since
-   * reading_pre_submenu_open always supplies the menu to open (see saturn.c's
-   * SATURN_COLOURS_MENU_* for the same pattern). */
-  WUSS_MENU_ITEM_MENU(task->colours_items, READING_COLOURS_MENU_FOREGROUND,
-                      "Foreground", wuss_MENU_ITEM_PRE_OPEN,
-                      wuss_colourmenu_menu(wuss));
-  WUSS_MENU_ITEM_MENU(task->colours_items, READING_COLOURS_MENU_BACKGROUND,
-                      "Background", wuss_MENU_ITEM_PRE_OPEN,
-                      wuss_colourmenu_menu(wuss));
-
-  WUSS_MENU_TITLE(task->colours_menu, "Colours", task->colours_items,
-                 NELEMS(task->colours_items));
-
-  /* top-level menu: "Font" borrows the fontmenu's own live wuss_menu_t (so
-   * ticks and wuss_fontmenu_selected keep working), "Spacing"/"Alignment"/
-   * "Colours" are the per-instance menus built above */
-  task->top_items[0].text    = "Font";
-  task->top_items[0].flags   = wuss_MENU_ITEM_PRE_OPEN;
-  task->top_items[0].submenu = menu;
-  task->top_items[0].window  = NULL;
-  task->top_items[1].text    = "Spacing";
-  task->top_items[1].flags   = wuss_MENU_ITEM_NONE;
-  task->top_items[1].submenu = &task->spacing_menu;
-  task->top_items[1].window  = NULL;
-  task->top_items[2].text    = "Alignment";
-  task->top_items[2].flags   = wuss_MENU_ITEM_NONE;
-  task->top_items[2].submenu = &task->align_menu;
-  task->top_items[2].window  = NULL;
-  task->top_items[3].text    = "Colours";
-  task->top_items[3].flags   = wuss_MENU_ITEM_NONE;
-  task->top_items[3].submenu = &task->colours_menu;
-  task->top_items[3].window  = NULL;
+  /* "Font" borrows the fontmenu's own live wuss_menu_t, so ticks and
+   * wuss_fontmenu_selected keep working */
+  WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_FONT, "Font",
+                      wuss_MENU_ITEM_PRE_OPEN, menu);
+  WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_SPACING, "Spacing",
+                      wuss_MENU_ITEM_NONE, &task->style.spacing_menu);
+  WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_ALIGN, "Alignment",
+                      wuss_MENU_ITEM_NONE, &task->style.align_menu);
+  WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_COLOURS, "Colours",
+                      wuss_MENU_ITEM_NONE, &task->style.colours_menu);
+  WUSS_MENU_ITEM(task->top_items, READING_MENU_RESET, "Reset",
+                 wuss_MENU_ITEM_DASHED);
 
   WUSS_MENU_TITLE(task->top_menu, "Reading", task->top_items,
                  NELEMS(task->top_items));
@@ -524,7 +409,7 @@ static const unsigned short reading_opens[] =
 
 static wuss_window_fn_t reading_handle;
 
-static const taskapp_desc_t reading_desc =
+const taskapp_desc_t reading_desc =
 {
   .name          = "Reading",
   .purpose       = "Read Markdown and text files",
@@ -571,7 +456,6 @@ static result_t reading_redraw(const wuss_event_t *event, void *task_data)
   result_t        rc;
   reading_task_t *tcx;
   const box_t    *bounds;
-  const colour_t *palette;
   colour_t        fg, bg;
   point_t         origin;
 
@@ -580,10 +464,7 @@ static result_t reading_redraw(const wuss_event_t *event, void *task_data)
     return result_OK; /* nothing dropped yet; the backdrop shows */
 
   bounds = event->data.redraw.bounds;
-
-  palette = wuss_get_palette(tcx->base.wuss, NULL);
-  fg      = palette[tcx->fg_index];
-  bg      = tcx->bg_transparent ? colour_rgba(0, 0, 0, 0) : palette[tcx->bg_index];
+  textstyle_colours(&tcx->style, &fg, &bg);
 
   rc = mdtext_layout(&tcx->md, bounds->x1 - bounds->x0 - 2 * READING_INSET);
   if (rc != result_OK)
@@ -666,35 +547,34 @@ static result_t reading_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MENU_SELECT:
     {
-      result_t      rc;
-      const char   *name;
-      wuss_colour_t picked;
+      const wuss_menu_t *menu;
+      const char        *name;
 
+      menu = event->data.menu_select.menu;
       name = wuss_fontmenu_selected(tcx->base.wuss, event);
       if (name != NULL)
       {
-        rc = reading_set_family(tcx, event->data.menu_select.index, name);
+        reading_pick_family(tcx, name);
 
         /* ADJUST keeps the chain open, so retick the still-open font level
          * in place (a no-op once a SELECT pick has closed it). Use the
          * event's own menu, not a fresh reading_fontmenu(): that can rebuild
          * the shared menu under the open chain. */
-        wuss_menu_tick_exclusive_live(tcx->base.menu_handle,
-                                      event->data.menu_select.menu,
-                                      tcx->current);
-        return rc;
+        wuss_menu_tick_exclusive_live(tcx->base.menu_handle, menu,
+                                      reading_font_row(tcx, menu));
+        return result_OK;
       }
-      if (event->data.menu_select.menu == &tcx->spacing_menu)
-        return reading_set_spacing(tcx, event->data.menu_select.index);
-      if (event->data.menu_select.menu == &tcx->align_menu)
-        return reading_set_align(tcx, event->data.menu_select.index);
-      if (tcx->colourmenu_target == NULL)
+      if (menu == &tcx->top_menu &&
+          event->data.menu_select.index == READING_MENU_RESET)
+      {
+        reading_reset(tcx);
         return result_OK;
-      if (!wuss_colourmenu_selected(tcx->base.wuss, event, &picked))
-        return result_OK;
-      if (tcx->colourmenu_target == &tcx->fg_index)
-        return reading_set_fg(tcx, picked);
-      return reading_set_bg(tcx, picked);
+      }
+      if (textstyle_select(&tcx->style, tcx->base.menu_handle, event))
+      {
+        textstyle_apply(&tcx->style, &tcx->md);
+        wuss_window_invalidate_visible(tcx->base.window);
+      }
     }
     return result_OK;
 
@@ -719,10 +599,11 @@ static result_t reading_handle(wuss_window_t      *window,
     return reading_idle(task_data);
 
   case wuss_EVENT_RELAYOUT:
-    /* on the system font, follow it: the old one may have been released */
-    if (window == tcx->base.window && tcx->current < 0)
+    /* follow the system font until the user picks one: the old one may have
+     * been released */
+    if (window == tcx->base.window && !tcx->font_picked)
     {
-      tcx->md.font = wuss_get_font(tcx->base.wuss);
+      reading_default_font(tcx);
       wuss_window_invalidate_visible(window);
     }
     return result_OK;

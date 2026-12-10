@@ -137,6 +137,21 @@ void tasks_spawn(const char *names);
  * opens that type. */
 result_t tasks_run_type(filetype_t type);
 
+/* The apps a Filer's "Open with" offers for files of type, installed or not:
+ * Filing's editors function (see filing_editors_fn_t). Those whose
+ * taskapp_desc_t lists the type come first, in name order, then those with
+ * edits_any. The default is the app tasks_run_type starts for the type. */
+int tasks_editors(filetype_t   type,
+                  const char **names,
+                  int          max,
+                  int         *nspecific,
+                  const char **dflt);
+
+/* Install the app called name, as tasks_spawn does, then open the file at
+ * path in a new instance of it: Filing's open-with function (see
+ * filing_open_with_fn_t). */
+result_t tasks_open_with(const char *name, const char *path);
+
 /* The launchable tasks, grouped into categories (the folders AppsFiler
  * shows). Indices are valid below the matching count; names are static. The
  * System category is not counted, so it has no folder. */
@@ -153,7 +168,7 @@ result_t tasks_entry_spawn(int category, int index);
  * 216 (6x6x6 cube, steps of 0x33) as fits, then black for whatever is left.
  * Used to build a paletted screen's full-size palette (nout = whatever
  * bitmap_set_palette will read for the screen's format) from wuss's
- * fixed-size UI palette, both at startup and on a live wuss_EVENT_PALETTE.
+ * fixed-size UI palette, at startup and on a mode or theme change.
  * nout 2 (1bpp) or 4 (2bpp), or 256 when g_tasks.grey is set, instead gets
  * a black-to-white grey ramp. */
 void tasks_build_screen_palette(colour_t       *out,
@@ -164,8 +179,12 @@ void tasks_build_screen_palette(colour_t       *out,
 /* Replace a paletted screen's own palette with palette[0..npalette-1]
  * (npalette must be the count its format needs), push it to any physical
  * palette, rematch wuss's fills and icons to it (wuss_resize) and redraw the
- * whole screen. The next desktop palette change or mode change rebuilds it
- * from the desktop palette. */
+ * whole screen. The next mode or theme change rebuilds it from the desktop
+ * palette. */
 result_t tasks_set_screen_palette(const colour_t *palette, int npalette);
+
+/* As tasks_set_screen_palette, but rebuild the screen's palette from the
+ * desktop palette, as at startup. */
+result_t tasks_reset_screen_palette(void);
 
 #endif /* WUSS_APP_TASKS_H */

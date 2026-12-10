@@ -10,7 +10,9 @@
 
 #include "base/debug.h"
 #include "base/utils.h"
+#include "framebuf/colour.h"
 #include "framebuf/composite.h"
+#include "framebuf/palettes.h"
 #include "framebuf/pixelfmt.h"
 #include "framebuf/screen.h"
 #include "geom/region.h"
@@ -73,6 +75,8 @@ struct paintingdoc
   /* paintingdoc_set_channels: the pixel bits drawing may change. while not ~0
    * pre is kept, as for a selection, to put the others back */
   uint32_t  channels;
+  /* paintingdoc_set_depth: bits per pixel the colours are limited to */
+  int       depth;
   /* paintingdoc_set_oom: told when an operation runs out of memory */
   paintingdoc_oom_fn_t *oom;
   void                 *oom_opaque;
@@ -153,9 +157,115 @@ static uint32_t *row_of(const bitmap_t *bm, int y)
   return (uint32_t *) ((uint8_t *) bm->base + (size_t) y * bm->rowbytes);
 }
 
+/* ----- colour depth ----- */
+
+/* the colour of a limited depth nearest to px (bgra8888). Alpha under half
+ * is transparent, else opaque. 8 bit is 3-3-2 rgb, 4 bit the Wimp 16 */
+static uint32_t snap_pixel(int depth, uint32_t px)
+{
+  colour_t       wimp[palette_WIMP16__LENGTH];
+  unsigned int   r, g, b;
+  unsigned int   lum;
+  pixelfmt_any_t n;
+
+  if ((px >> 24) < 128)
+    return 0;
+
+  r   = (px >> 16) & 0xFF;
+  g   = (px >> 8) & 0xFF;
+  b   = px & 0xFF;
+  lum = (r * 30 + g * 59 + b * 11) / 100;
+
+  switch (depth)
+  {
+  case 1:
+    lum = lum >= 128 ? 255 : 0;
+    r = g = b = lum;
+    break;
+
+  case 2:
+    lum = (lum * 3 + 127) / 255 * 85;
+    r = g = b = lum;
+    break;
+
+  case 4:
+    define_wimp16_palette(wimp);
+    n = colour_to_pixel(wimp, palette_WIMP16__LENGTH, colour_rgb(r, g, b),
+                        pixelfmt_p4);
+    colour_get_rgb(&wimp[n], &r, &g, &b);
+    break;
+
+  case 8:
+    r = (r * 7 + 127) / 255 * 255 / 7;
+    g = (g * 7 + 127) / 255 * 255 / 7;
+    b = (b * 3 + 127) / 255 * 255 / 3;
+    break;
+
+  default:
+    return px;
+  }
+
+  return 0xFF000000u | (r << 16) | (g << 8) | b;
+}
+
+/* limit box of the current layer to the depth's colours */
+static void snap_box(paintingdoc_t *doc, box_t box)
+{
+  box_t     canvas;
+  uint32_t *row;
+  int       x, y;
+
+  canvas = canvas_box(doc);
+  if (box_intersection(&box, &canvas, &box))
+    return;
+
+  for (y = box.y0; y < box.y1; y++)
+  {
+    row = row_of(&doc->bm, y);
+    for (x = box.x0; x < box.x1; x++)
+      row[x] = snap_pixel(doc->depth, row[x]);
+  }
+}
+
+int paintingdoc_depth_palette(int bits, colour_t *out)
+{
+  int i;
+
+  switch (bits)
+  {
+  case 1:
+    out[0] = colour_rgb(0, 0, 0);
+    out[1] = colour_rgb(255, 255, 255);
+    return 2;
+
+  case 2:
+    for (i = 0; i < 4; i++)
+      out[i] = colour_rgb(i * 85, i * 85, i * 85);
+    return 4;
+
+  case 4:
+    define_wimp16_palette(out);
+    return palette_WIMP16__LENGTH;
+
+  default:
+    return 0;
+  }
+}
+
+void paintingdoc_set_depth(paintingdoc_t *doc, int bits)
+{
+  doc->depth = bits;
+  if (bits < 32)
+    snap_box(doc, canvas_box(doc));
+}
+
+/* ----------------------------------------------------------------------- */
+
 /* note that box of the canvas changed, to recomposite it */
 static void touch(paintingdoc_t *doc, box_t box)
 {
+  if (doc->depth != 0 && doc->depth < 32)
+    snap_box(doc, box);
   doc->edited = 1;
   box_union(&doc->stale, &box, &doc->stale);
 }
@@ -883,15 +993,29 @@ box_t paintingdoc_brush(paintingdoc_t       *doc,
                         colour_t             colour,
                         paintingdoc_pot_t   *pot)
 {
-  box_t    dirty;
-  int      r, n;
-  uint32_t per_left;
-  int      i;
-  uint32_t cover;
-  int      cx, cy, dx, dy, x, y;
+  box_t          dirty;
+  pixelfmt_any_t pxl;
+  int            r, adx, ady, n, stx, sty, qx, qy, ex, ey;
+  uint32_t       per_left;
+  int            i;
+  uint32_t       cover;
+  int            cx, cy, dx, dy, x, y;
 
-  r = MAX(size, 1) / 2;
-  n = MAX(abs(b.x - a.x), abs(b.y - a.y));
+  pxl = screen_colour_to_pixel(&doc->scr, colour);
+  r   = MAX(size, 1) / 2;
+  adx = abs(b.x - a.x);
+  ady = abs(b.y - a.y);
+  n   = MAX(adx, ady);
+
+  /* stamp i sits at a + (b - a) * i / n, truncated toward zero. step the
+   * quotients (qx, qy) and remainders (ex, ey) of |b - a| * i / n instead of
+   * dividing per stamp: |b - a| <= n, so each step carries at most once */
+  stx = (b.x < a.x) ? -1 : 1;
+  sty = (b.y < a.y) ? -1 : 1;
+  qx  = 0;
+  qy  = 0;
+  ex  = 0;
+  ey  = 0;
 
   /* 2^24 / load, so a stamp's cover, left * 2^17 / load, needs no divide;
    * 0 if the paint never runs out */
@@ -914,8 +1038,21 @@ box_t paintingdoc_brush(paintingdoc_t       *doc,
         pot->left--;
     }
 
-    cx = n ? a.x + (b.x - a.x) * i / n : a.x;
-    cy = n ? a.y + (b.y - a.y) * i / n : a.y;
+    cx = a.x + stx * qx;
+    cy = a.y + sty * qy;
+
+    ex += adx;
+    if (ex >= n && n > 0)
+    {
+      ex -= n;
+      qx++;
+    }
+    ey += ady;
+    if (ey >= n && n > 0)
+    {
+      ey -= n;
+      qy++;
+    }
 
     for (dy = -r; dy <= r; dy++)
     {
@@ -935,7 +1072,7 @@ box_t paintingdoc_brush(paintingdoc_t       *doc,
             (rng_hash32(pot->seed, y * doc->bm.size.w + x) & 0xFFFFu) >= cover)
           continue;
 
-        screen_set_pixel(&doc->scr, x, y, colour);
+        screen_set_pixel_value(&doc->scr, x, y, pxl);
       }
     }
   }
@@ -1011,9 +1148,11 @@ box_t paintingdoc_spray(paintingdoc_t *doc,
                         colour_t       colour,
                         rng_t         *rng)
 {
-  box_t dirty;
-  int   n, x, y, w;
+  box_t          dirty;
+  pixelfmt_any_t pxl;
+  int            n, x, y, w;
 
+  pxl    = screen_colour_to_pixel(&doc->scr, colour);
   radius = MAX(radius, 1);
   w      = 2 * radius + 1;
 
@@ -1038,7 +1177,7 @@ box_t paintingdoc_spray(paintingdoc_t *doc,
     if (x < 0 || y < 0 || x >= doc->bm.size.w || y >= doc->bm.size.h)
       continue;
 
-    screen_set_pixel(&doc->scr, x, y, colour);
+    screen_set_pixel_value(&doc->scr, x, y, pxl);
   }
 
   dirty = clipped_box(doc, p, p, radius);

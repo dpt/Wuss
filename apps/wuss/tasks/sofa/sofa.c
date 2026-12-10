@@ -15,7 +15,9 @@
 #include "base/utils.h"
 #include "framebuf/colour.h"
 #include "framebuf/palettes.h"
+#include "framebuf/pattern.h"
 #include "geom/box.h"
+#include "geom/region.h"
 #include "utils/fxp.h"
 #include "utils/rng.h"
 #include "wuss/component/colourmenu.h"
@@ -26,35 +28,94 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
-/* which model is currently on show */
+/* which model is currently on show, in Model menu order */
 typedef enum sofa_shape
 {
   sofa_SHAPE_SOFA,
-  sofa_SHAPE_SHIP,
+  sofa_SHAPE_CHAIR,
+  sofa_SHAPE_LAMP,
+  sofa_SHAPE_HOUSE,
+  sofa_SHAPE_TOWER,
+  sofa_SHAPE_LIGHTHOUSE,
+  sofa_SHAPE_WINDMILL,
+  sofa_SHAPE_PENCIL,      /* first of the things */
+  sofa_SHAPE_GOBLET,
+  sofa_SHAPE_HOURGLASS,
+  sofa_SHAPE_ANVIL,
+  sofa_SHAPE_TOP,
+  sofa_SHAPE_PAWN,
+  sofa_SHAPE_SNOWMAN,
+  sofa_SHAPE_MUSHROOM,
+  sofa_SHAPE_TREE,
+  sofa_SHAPE_ROBOT,
+  sofa_SHAPE_SHIP,        /* first of the craft */
   sofa_SHAPE_COBRA,
-  sofa_SHAPE_TETRAHEDRON,
+  sofa_SHAPE_ROCKET,
+  sofa_SHAPE_SATELLITE,
+  sofa_SHAPE_CAR,
+  sofa_SHAPE_TETRAHEDRON, /* first of the solids */
   sofa_SHAPE_CUBE,
   sofa_SHAPE_OCTAHEDRON,
   sofa_SHAPE_ICOSAHEDRON,
   sofa_SHAPE_DODECAHEDRON,
+  sofa_SHAPE_PYRAMID,
+  sofa_SHAPE_GEM,
+  sofa_SHAPE_CRYSTAL,
   sofa_SHAPE__LIMIT
 }
 sofa_shape_t;
 
-/* a wireframe sofa (seat, backrest, two arms), spaceship or Platonic solid,
- * spinning about its vertical axis; a SELECT click or Menu > Pause
+#define SOFA_FACE_MAX_VERTICES  16  /* the widest lathe cap */
+#define SOFA_MAX_FACES         200
+#define SOFA_MAX_VERTICES      200
+#define SOFA_MAX_EDGES         512
+#define SOFA_MAX_HULLS         300  /* hull index entries, separators included */
+
+/* one 3D point */
+typedef struct vec3 { double x, y, z; } vec3_t;
+
+/* one flat face of a solid: its vertices in order round the edge, and its
+ * outward unit normal, both in model space */
+typedef struct face
+{
+  int    nvertices;
+  int    vertices[SOFA_FACE_MAX_VERTICES];
+  vec3_t normal;
+}
+face_t;
+
+/* the model on show, built from its description when the shape changes:
+ * vertices, convex pieces as -1-ended index lists, edges and faces */
+typedef struct mesh
+{
+  int    shape; /* built for, or sofa_SHAPE__LIMIT for nothing yet */
+  int    nvertices;
+  vec3_t vertices[SOFA_MAX_VERTICES];
+  int    nhulls;
+  int    hulls[SOFA_MAX_HULLS];
+  int    nedges;
+  int    edges[SOFA_MAX_EDGES][2];
+  int    nfaces;
+  face_t faces[SOFA_MAX_FACES];
+}
+mesh_t;
+
+/* a wireframe sofa (seat, backrest, two arms), one of many other models or
+ * a Platonic solid, spinning about its vertical axis; a SELECT click or Menu > Pause
  * pauses/resumes the spin, an ADJUST click or Menu > Model changes the
- * model, Menu > Auto-cycle turns the automatic change of model after a few
+ * model, Menu > Solid swaps the wireframe for stippled faces lit from the
+ * upper left, Menu > Auto-cycle turns the automatic change of model after a few
  * turns on or off, Menu > Randomise (^R) picks a model and colours afresh,
  * Menu > Reset (R) restores the starting view and Menu > Save opens a
  * Save As dialogue (drag its icon onto a Filer window, or Save with a full
  * path already typed) that writes the window's content out. Once a click has
- * given the window the input focus, Space pauses/resumes, Left/Right step the model
- * back/forward and, while paused, Up/Down step the rotation */
+ * given the window the input focus, Space pauses/resumes, S toggles Solid,
+ * Up/Down step the model back/forward and, while paused, Left/Right step the
+ * rotation */
 typedef struct sofa_task
 {
   taskapp_instance_t  base;
-  wuss_menu_item_t    menu_items[7]; /* per-instance: a shared static would
+  wuss_menu_item_t    menu_items[8]; /* per-instance: a shared static would
                                        * leak one instance's .window pointer
                                        * into another's menu */
   wuss_menu_item_t    model_items[sofa_SHAPE__LIMIT]; /* one row per shape */
@@ -67,7 +128,9 @@ typedef struct sofa_task
   sofa_shape_t   shape;
   int            turns; /* completed rotations of the current model */
   bool           cycling; /* advance the model every few turns */
+  bool           solid;   /* stippled faces instead of the wireframe */
   rng_t          rng;     /* Randomise */
+  mesh_t         mesh;    /* the shape's geometry */
 }
 sofa_task_t;
 
@@ -80,6 +143,7 @@ enum
   SOFA_MENU_PAUSE = 0,
   SOFA_MENU_SAVE,
   SOFA_MENU_MODEL,
+  SOFA_MENU_SOLID,
   SOFA_MENU_CYCLE,
   SOFA_MENU_COLOURS,
   SOFA_MENU_RANDOMISE,
@@ -90,13 +154,35 @@ enum
 static const char *sofa_shape_names[sofa_SHAPE__LIMIT] =
 {
   "Sofa",
+  "Chair",
+  "Lamp",
+  "House",
+  "Tower",
+  "Lighthouse",
+  "Windmill",
+  "Pencil",
+  "Goblet",
+  "Hourglass",
+  "Anvil",
+  "Top",
+  "Pawn",
+  "Snowman",
+  "Mushroom",
+  "Tree",
+  "Robot",
   "Ship",
   "Cobra",
+  "Rocket",
+  "Satellite",
+  "Car",
   "Tetrahedron",
   "Cube",
   "Octahedron",
   "Icosahedron",
-  "Dodecahedron"
+  "Dodecahedron",
+  "Pyramid",
+  "Gem",
+  "Crystal"
 };
 
 #define SOFA_VERTEX_DOT 2 /* side, px, of the white marker square drawn at each vertex */
@@ -113,30 +199,293 @@ static const char *sofa_shape_names[sofa_SHAPE__LIMIT] =
 #define SOFA_ZOOM_MIN        0.2
 #define SOFA_ZOOM_MAX        4.0
 #define SOFA_ZOOM_PER_NOTCH  0.1
-#define SOFA_KEY_STEP        0.1 /* radians per Up/Down press while paused */
-
-/* one 3D point */
-typedef struct vec3 { double x, y, z; } vec3_t;
+#define SOFA_KEY_STEP        0.1 /* radians per Left/Right press while paused */
 
 /* an axis-aligned box in model space, given as opposite corners */
 typedef struct box3 { double x0, y0, z0, x1, y1, z1; } box3_t;
 
-/* the sofa: seat, backrest and two arms, in model units (roughly -1..1) */
-static const box3_t sofa_parts[] =
+/* a ring of a lathed piece: radius r (0 for a single point on the axis) at
+ * h along the axis, its vertices turned by twist sides */
+typedef struct ring { double r, h, twist; } ring_t;
+
+#define SOFA_MAX_RINGS 5
+
+/* how a piece of a model is made; each piece is convex */
+typedef enum piece_kind
 {
-  { -0.8, -0.3, -0.5,   0.8,  0.1,  0.5 }, /* seat */
-  { -1.0, -0.3,  0.5,   1.0,  0.9,  0.8 }, /* backrest */
-  { -1.0, -0.3, -0.5,  -0.8,  0.5,  0.5 }, /* left arm */
-  {  0.8, -0.3, -0.5,   1.0,  0.5,  0.5 }, /* right arm */
+  PIECE_BOX,    /* an axis-aligned box */
+  PIECE_LATHE,  /* rings of n vertices round an axis */
+  PIECE_BALL,   /* a lathed sphere of radius rings[0].r */
+  PIECE_POINTS  /* the hull of a point list; flat gives a two-sided plate */
+}
+piece_kind_t;
+
+typedef struct piece
+{
+  piece_kind_t  kind;
+  box3_t        box;    /* BOX */
+  int           n;      /* LATHE, BALL: vertices per ring */
+  char          axis;   /* LATHE: 'x', 'y' or 'z' */
+  vec3_t        at;     /* LATHE, BALL: where the axis starts */
+  int           nrings;
+  ring_t        rings[SOFA_MAX_RINGS];
+  const vec3_t *points; /* POINTS */
+  int           npoints;
+}
+piece_t;
+
+#define R(r, h)  { r, h, 0.0 }
+#define RT(r, h) { r, h, 0.5 } /* turned half a side */
+
+#define BOX(x0, y0, z0, x1, y1, z1) \
+  { .kind = PIECE_BOX, .box = { x0, y0, z0, x1, y1, z1 } }
+#define LATHE(n_, axis_, x, y, z, ...) \
+  { .kind = PIECE_LATHE, .n = n_, .axis = axis_, .at = { x, y, z }, \
+    .nrings = sizeof((ring_t[]) { __VA_ARGS__ }) / sizeof(ring_t), \
+    .rings = { __VA_ARGS__ } }
+#define BALL(n_, x, y, z, r_) \
+  { .kind = PIECE_BALL, .n = n_, .axis = 'y', .at = { x, y, z }, \
+    .nrings = 1, .rings = { R(r_, 0.0) } }
+#define POINTS(p) \
+  { .kind = PIECE_POINTS, .points = p, .npoints = NELEMS(p) }
+
+/* the sofa: seat, backrest and two arms, in model units (roughly -1..1) */
+static const piece_t sofa_pieces[] =
+{
+  BOX(-0.8, -0.3, -0.5,   0.8,  0.1,  0.5), /* seat */
+  BOX(-1.0, -0.3,  0.5,   1.0,  0.9,  0.8), /* backrest */
+  BOX(-1.0, -0.3, -0.5,  -0.8,  0.5,  0.5), /* left arm */
+  BOX( 0.8, -0.3, -0.5,   1.0,  0.5,  0.5), /* right arm */
 };
 
-/* cube corner edges, indexing box3_corners' bit-numbered corners (bit0=x,
- * bit1=y, bit2=z; each pair differs in exactly one bit) */
-static const int box_cube_edges[12][2] =
+static const piece_t chair_pieces[] =
 {
-  { 0, 1 }, { 2, 3 }, { 4, 5 }, { 6, 7 },
-  { 0, 2 }, { 1, 3 }, { 4, 6 }, { 5, 7 },
-  { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 },
+  BOX(-0.5, -0.05, -0.5,   0.5,  0.05,  0.5),  /* seat */
+  BOX(-0.5,  0.05,  0.4,   0.5,  1.0,   0.5),  /* back */
+  BOX(-0.5, -0.9,  -0.5,  -0.4, -0.05, -0.4),  /* legs */
+  BOX( 0.4, -0.9,  -0.5,   0.5, -0.05, -0.4),
+  BOX(-0.5, -0.9,   0.4,  -0.4, -0.05,  0.5),
+  BOX( 0.4, -0.9,   0.4,   0.5, -0.05,  0.5),
+};
+
+static const piece_t lamp_pieces[] =
+{
+  LATHE(10, 'y', 0.0, -0.9,  0.0, R(0.5, 0.0), R(0.4, 0.12)),  /* base */
+  LATHE( 6, 'y', 0.0, -0.78, 0.0, R(0.05, 0.0), R(0.05, 1.0)), /* stem */
+  LATHE(10, 'y', 0.0,  0.2,  0.0, R(0.6, 0.0), R(0.3, 0.6)),   /* shade */
+};
+
+static const vec3_t house_roof[] =
+{
+  { -0.9, 0.2, -0.7 }, {  0.9, 0.2, -0.7 },
+  { -0.9, 0.2,  0.7 }, {  0.9, 0.2,  0.7 },
+  { -0.9, 0.8,  0.0 }, {  0.9, 0.8,  0.0 },
+};
+
+static const piece_t house_pieces[] =
+{
+  BOX(-0.8, -0.8, -0.6,  0.8,  0.2,  0.6), /* walls */
+  POINTS(house_roof),
+  BOX( 0.35, 0.4, -0.4,  0.55, 0.95, -0.2), /* chimney */
+};
+
+#define MERLON(x, z) \
+  LATHE(4, 'y', x, 0.55, z, RT(0.1, 0.0), RT(0.1, 0.25))
+
+static const piece_t tower_pieces[] =
+{
+  LATHE(12, 'y', 0.0, -1.0, 0.0, R(0.6, 0.0), R(0.6, 1.4)),  /* wall */
+  LATHE(12, 'y', 0.0,  0.4, 0.0, R(0.7, 0.0), R(0.7, 0.15)), /* parapet */
+  MERLON( 0.58,  0.0),  MERLON( 0.41,  0.41),
+  MERLON( 0.0,   0.58), MERLON(-0.41,  0.41),
+  MERLON(-0.58,  0.0),  MERLON(-0.41, -0.41),
+  MERLON( 0.0,  -0.58), MERLON( 0.41, -0.41),
+};
+
+static const piece_t lighthouse_pieces[] =
+{
+  LATHE(10, 'y', 0.0, -1.0,  0.0, R(0.45, 0.0), R(0.28, 1.2)), /* tower */
+  LATHE(10, 'y', 0.0,  0.2,  0.0, R(0.4, 0.0), R(0.4, 0.06)),  /* gallery */
+  LATHE( 8, 'y', 0.0,  0.26, 0.0, R(0.2, 0.0), R(0.2, 0.3)),   /* lantern */
+  LATHE( 8, 'y', 0.0,  0.56, 0.0, R(0.26, 0.0), R(0.0, 0.25)), /* roof */
+};
+
+static const piece_t windmill_pieces[] =
+{
+  LATHE(8, 'y', 0.0, -1.0, 0.0, R(0.5, 0.0), R(0.3, 1.3)),  /* tower */
+  LATHE(8, 'y', 0.0,  0.3, 0.0, R(0.33, 0.0), R(0.0, 0.35)), /* cap */
+  BOX(-0.1,   0.25, -0.52,  0.1,  0.45, -0.47), /* hub */
+  BOX(-0.07,  0.42, -0.47,  0.07, 1.25, -0.43), /* sails */
+  BOX(-0.07, -0.55, -0.47,  0.07, 0.28, -0.43),
+  BOX(-0.9,   0.28, -0.47, -0.07, 0.42, -0.43),
+  BOX( 0.07,  0.28, -0.47,  0.9,  0.42, -0.43),
+};
+
+static const piece_t pencil_pieces[] =
+{
+  LATHE(6, 'x', 0.0, 0.0, 0.0, R(0.15, -1.0), R(0.15, 0.6), R(0.0, 1.0)),
+  LATHE(6, 'x', 0.0, 0.0, 0.0, R(0.16, -1.2), R(0.16, -1.0)), /* eraser */
+};
+
+static const piece_t goblet_pieces[] =
+{
+  LATHE(12, 'y', 0.0, -1.0, 0.0, R(0.45, 0.0), R(0.4, 0.05)),  /* foot */
+  LATHE( 6, 'y', 0.0, -1.0, 0.0, R(0.06, 0.05), R(0.06, 0.8)), /* stem */
+  LATHE(12, 'y', 0.0, -0.2, 0.0,                               /* bowl */
+        R(0.06, 0.0), R(0.35, 0.15), R(0.5, 0.5), R(0.5, 1.0)),
+};
+
+#define HOURGLASS_ROD(x, z) \
+  LATHE(4, 'y', x, -0.8, z, RT(0.05, 0.0), RT(0.05, 1.6))
+
+static const piece_t hourglass_pieces[] =
+{
+  LATHE(10, 'y', 0.0, -0.8, 0.0, R(0.5, 0.0), R(0.5, 0.2), R(0.06, 0.8)),
+  LATHE(10, 'y', 0.0,  0.0, 0.0, R(0.06, 0.0), R(0.5, 0.6), R(0.5, 0.8)),
+  LATHE( 4, 'y', 0.0, -0.9, 0.0, RT(0.85, 0.0), RT(0.85, 0.1)), /* plates */
+  LATHE( 4, 'y', 0.0,  0.8, 0.0, RT(0.85, 0.0), RT(0.85, 0.1)),
+  HOURGLASS_ROD( 0.5,  0.5), HOURGLASS_ROD(-0.5,  0.5),
+  HOURGLASS_ROD( 0.5, -0.5), HOURGLASS_ROD(-0.5, -0.5),
+};
+
+static const piece_t anvil_pieces[] =
+{
+  BOX(-0.5,  -0.8,  -0.35,  0.5,  -0.6,  0.35), /* foot */
+  BOX(-0.3,  -0.6,  -0.2,   0.3,  -0.1,  0.2),  /* waist */
+  BOX(-0.6,  -0.1,  -0.3,   0.6,   0.25, 0.3),  /* face */
+  BOX(-0.85,  0.05, -0.15, -0.6,   0.25, 0.15), /* heel */
+  LATHE(8, 'x', 0.6, 0.075, 0.0, R(0.17, 0.0), R(0.0, 0.6)), /* horn */
+};
+
+static const piece_t top_pieces[] =
+{
+  LATHE(12, 'y', 0.0, -0.9, 0.0,
+        R(0.0, 0.0), R(0.75, 0.7), R(0.75, 0.85), R(0.3, 1.05)),
+  LATHE( 6, 'y', 0.0,  0.15, 0.0, R(0.07, 0.0), R(0.07, 0.6)), /* handle */
+};
+
+static const piece_t pawn_pieces[] =
+{
+  LATHE(12, 'y', 0.0, -1.0, 0.0, R(0.5, 0.0), R(0.5, 0.12), R(0.38, 0.2)),
+  LATHE(12, 'y', 0.0, -0.8, 0.0, R(0.33, 0.0), R(0.15, 0.9)),  /* body */
+  LATHE(12, 'y', 0.0,  0.1, 0.0, R(0.28, 0.0), R(0.28, 0.07)), /* collar */
+  BALL(10, 0.0, 0.45, 0.0, 0.3),                               /* head */
+};
+
+static const piece_t snowman_pieces[] =
+{
+  BALL(10, 0.0, -0.6, 0.0, 0.5),
+  BALL(10, 0.0,  0.1, 0.0, 0.35),
+  BALL(10, 0.0,  0.6, 0.0, 0.25),
+  LATHE(10, 'y', 0.0, 0.8,  0.0, R(0.3, 0.0), R(0.3, 0.03)),   /* brim */
+  LATHE(10, 'y', 0.0, 0.83, 0.0, R(0.18, 0.0), R(0.18, 0.3)),  /* hat */
+  LATHE( 6, 'z', 0.0, 0.6, -0.24, R(0.05, 0.0), R(0.0, -0.25)), /* nose */
+};
+
+static const piece_t mushroom_pieces[] =
+{
+  LATHE(10, 'y', 0.0, -0.9, 0.0, R(0.25, 0.0), R(0.2, 0.7)), /* stem */
+  LATHE(12, 'y', 0.0, -0.2, 0.0,                             /* cap */
+        R(0.3, 0.0), R(0.85, 0.1), R(0.8, 0.35), R(0.55, 0.6), R(0.0, 0.75)),
+};
+
+static const piece_t tree_pieces[] =
+{
+  LATHE( 6, 'y', 0.0, -1.0,  0.0, R(0.12, 0.0), R(0.12, 0.4)), /* trunk */
+  LATHE(10, 'y', 0.0, -0.6,  0.0, R(0.7, 0.0), R(0.0, 0.7)),
+  LATHE(10, 'y', 0.0, -0.15, 0.0, R(0.55, 0.0), R(0.0, 0.6)),
+  LATHE(10, 'y', 0.0,  0.25, 0.0, R(0.4, 0.0), R(0.0, 0.55)),
+};
+
+static const piece_t robot_pieces[] =
+{
+  BOX(-0.4,  -0.3,  -0.25,  0.4,   0.5,   0.25), /* torso */
+  BOX(-0.08,  0.5,  -0.08,  0.08,  0.55,  0.08), /* neck */
+  BOX(-0.22,  0.55, -0.2,   0.22,  0.9,   0.2),  /* head */
+  BOX(-0.6,  -0.2,  -0.1,  -0.45,  0.45,  0.1),  /* arms */
+  BOX( 0.45, -0.2,  -0.1,   0.6,   0.45,  0.1),
+  BOX(-0.3,  -1.0,  -0.12, -0.08, -0.35,  0.12), /* legs */
+  BOX( 0.08, -1.0,  -0.12,  0.3,  -0.35,  0.12),
+  LATHE(4, 'y', 0.0, 0.9, 0.0, RT(0.02, 0.0), RT(0.02, 0.2)), /* aerial */
+  BALL(6, 0.0, 1.12, 0.0, 0.05),
+};
+
+/* the rocket's fins: flat quads, so two-sided */
+static const vec3_t rocket_fin_px[] =
+{
+  {  0.25, -0.7, 0.0 }, {  0.55, -0.85, 0.0 },
+  {  0.55, -0.6, 0.0 }, {  0.25, -0.3,  0.0 },
+};
+static const vec3_t rocket_fin_nx[] =
+{
+  { -0.25, -0.7, 0.0 }, { -0.55, -0.85, 0.0 },
+  { -0.55, -0.6, 0.0 }, { -0.25, -0.3,  0.0 },
+};
+static const vec3_t rocket_fin_pz[] =
+{
+  { 0.0, -0.7,  0.25 }, { 0.0, -0.85, 0.55 },
+  { 0.0, -0.6,  0.55 }, { 0.0, -0.3,  0.25 },
+};
+static const vec3_t rocket_fin_nz[] =
+{
+  { 0.0, -0.7, -0.25 }, { 0.0, -0.85, -0.55 },
+  { 0.0, -0.6, -0.55 }, { 0.0, -0.3,  -0.25 },
+};
+
+static const piece_t rocket_pieces[] =
+{
+  LATHE(8, 'y', 0.0, -0.7, 0.0,                    /* body and nose */
+        R(0.25, 0.0), R(0.25, 1.0), R(0.2, 1.3), R(0.1, 1.5), R(0.0, 1.6)),
+  LATHE(8, 'y', 0.0, -0.7, 0.0, R(0.15, 0.0), R(0.22, -0.2)), /* nozzle */
+  POINTS(rocket_fin_px), POINTS(rocket_fin_nx),
+  POINTS(rocket_fin_pz), POINTS(rocket_fin_nz),
+};
+
+static const piece_t satellite_pieces[] =
+{
+  BOX(-0.25, -0.3,  -0.25,  0.25,  0.3,  0.25), /* body */
+  BOX(-1.2,  -0.02, -0.25, -0.35,  0.02, 0.25), /* panels */
+  BOX( 0.35, -0.02, -0.25,  1.2,   0.02, 0.25),
+  BOX(-0.35, -0.02, -0.02, -0.25,  0.02, 0.02), /* booms */
+  BOX( 0.25, -0.02, -0.02,  0.35,  0.02, 0.02),
+  LATHE(10, 'y', 0.0, 0.3, 0.0, R(0.08, 0.0), R(0.45, 0.25)), /* dish */
+  LATHE( 4, 'y', 0.0, 0.55, 0.0, RT(0.02, 0.0), RT(0.02, 0.25)),
+};
+
+static const vec3_t car_cabin[] =
+{
+  { -0.55, 0.05, -0.4  }, { 0.45, 0.05, -0.4  },
+  { -0.55, 0.05,  0.4  }, { 0.45, 0.05,  0.4  },
+  { -0.35, 0.4,  -0.35 }, { 0.2,  0.4,  -0.35 },
+  { -0.35, 0.4,   0.35 }, { 0.2,  0.4,   0.35 },
+};
+
+#define CAR_WHEEL(x, z) \
+  LATHE(10, 'z', x, -0.3, z, R(0.22, -0.08), R(0.22, 0.08))
+
+static const piece_t car_pieces[] =
+{
+  BOX(-1.0, -0.3, -0.45,  1.0, 0.05, 0.45), /* body */
+  POINTS(car_cabin),
+  CAR_WHEEL( 0.6,  0.47), CAR_WHEEL(-0.6,  0.47),
+  CAR_WHEEL( 0.6, -0.47), CAR_WHEEL(-0.6, -0.47),
+};
+
+static const piece_t pyramid_pieces[] =
+{
+  LATHE(4, 'y', 0.0, -0.6, 0.0, RT(0.95, 0.0), R(0.0, 1.2)),
+};
+
+static const piece_t gem_pieces[] =
+{
+  LATHE(8, 'y', 0.0, -0.7, 0.0,
+        R(0.0, 0.0), R(0.9, 0.8), R(0.9, 0.88), RT(0.55, 1.2)),
+};
+
+static const piece_t crystal_pieces[] =
+{
+  LATHE(6, 'y', 0.0, -0.95, 0.0,
+        R(0.0, 0.0), R(0.4, 0.35), R(0.4, 1.5), R(0.0, 1.9)),
 };
 
 /* a simplified wireframe spaceship: diamond fuselage plus
@@ -162,6 +511,15 @@ static const int ship_edges[18][2] =
   { 2, 4 }, { 4, 3 }, { 3, 5 }, { 5, 2 }, /* ring */
   { 4, 6 }, { 6, 7 }, { 7, 4 },           /* left wing */
   { 5, 8 }, { 8, 9 }, { 9, 5 },           /* right wing */
+};
+
+/* the ship's convex pieces for Solid, each ended by -1: the fuselage, then
+ * each flat wing, which comes out double-sided */
+static const int ship_hulls[] =
+{
+  0, 1, 2, 3, 4, 5, -1,
+  4, 6, 7, -1,
+  5, 8, 9, -1,
 };
 
 /* a Cobra Mk. 3 from Elite */
@@ -237,6 +595,13 @@ static const int cobra_edges[38][2] =
   { 25, 26 },
   { 26, 27 },
   { 25, 27 },
+};
+
+/* the Cobra's hull for Solid: vertices 12 onwards are the rear decals and
+ * the laser, which sit on or stick out of it */
+static const int cobra_hulls[] =
+{
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, -1,
 };
 
 /* the five Platonic solids, vertices normalised to unit circumradius */
@@ -350,28 +715,63 @@ static const int dodeca_edges[30][2] =
   { 16, 17 }, { 18, 19 },
 };
 
-/* a wireframe model: a vertex array plus an edge index array */
-typedef struct wireframe
+/* a model: either a vertex array and an edge index array, with its convex
+ * pieces as -1-ended vertex index lists (NULL: all the vertices make one),
+ * or a list of pieces whose face edges make the wireframe */
+typedef struct model
 {
-  const vec3_t *vertices;
-  int           nvertices;
-  const int   (*edges)[2];
-  int           nedges;
+  const vec3_t  *vertices;
+  int            nvertices;
+  const int    (*edges)[2];
+  int            nedges;
+  const int     *hulls;
+  int            nhulls; /* entries in hulls, separators included */
+  const piece_t *pieces;
+  int            npieces;
 }
-wireframe_t;
+model_t;
 
-#define WIREFRAME(v, e) { v, NELEMS(v), e, NELEMS(e) }
+#define MODEL_WIRE(v, e) \
+  { v, NELEMS(v), e, NELEMS(e), NULL, 0, NULL, 0 }
+#define MODEL_WIRE_HULLS(v, e, h) \
+  { v, NELEMS(v), e, NELEMS(e), h, NELEMS(h), NULL, 0 }
+#define MODEL_PIECES(p) \
+  { NULL, 0, NULL, 0, NULL, 0, p, NELEMS(p) }
 
-/* every shape after sofa_SHAPE_SOFA, in sofa_shape_t order */
-static const wireframe_t models[] =
+static const model_t models[sofa_SHAPE__LIMIT] =
 {
-  WIREFRAME(ship_vertices,   ship_edges),
-  WIREFRAME(cobra_vertices,  cobra_edges),
-  WIREFRAME(tetra_vertices,  tetra_edges),
-  WIREFRAME(cube_vertices,   cube_edges),
-  WIREFRAME(octa_vertices,   octa_edges),
-  WIREFRAME(icosa_vertices,  icosa_edges),
-  WIREFRAME(dodeca_vertices, dodeca_edges),
+  [sofa_SHAPE_SOFA]         = MODEL_PIECES(sofa_pieces),
+  [sofa_SHAPE_CHAIR]        = MODEL_PIECES(chair_pieces),
+  [sofa_SHAPE_LAMP]         = MODEL_PIECES(lamp_pieces),
+  [sofa_SHAPE_HOUSE]        = MODEL_PIECES(house_pieces),
+  [sofa_SHAPE_TOWER]        = MODEL_PIECES(tower_pieces),
+  [sofa_SHAPE_LIGHTHOUSE]   = MODEL_PIECES(lighthouse_pieces),
+  [sofa_SHAPE_WINDMILL]     = MODEL_PIECES(windmill_pieces),
+  [sofa_SHAPE_PENCIL]       = MODEL_PIECES(pencil_pieces),
+  [sofa_SHAPE_GOBLET]       = MODEL_PIECES(goblet_pieces),
+  [sofa_SHAPE_HOURGLASS]    = MODEL_PIECES(hourglass_pieces),
+  [sofa_SHAPE_ANVIL]        = MODEL_PIECES(anvil_pieces),
+  [sofa_SHAPE_TOP]          = MODEL_PIECES(top_pieces),
+  [sofa_SHAPE_PAWN]         = MODEL_PIECES(pawn_pieces),
+  [sofa_SHAPE_SNOWMAN]      = MODEL_PIECES(snowman_pieces),
+  [sofa_SHAPE_MUSHROOM]     = MODEL_PIECES(mushroom_pieces),
+  [sofa_SHAPE_TREE]         = MODEL_PIECES(tree_pieces),
+  [sofa_SHAPE_ROBOT]        = MODEL_PIECES(robot_pieces),
+  [sofa_SHAPE_SHIP]         = MODEL_WIRE_HULLS(ship_vertices, ship_edges,
+                                               ship_hulls),
+  [sofa_SHAPE_COBRA]        = MODEL_WIRE_HULLS(cobra_vertices, cobra_edges,
+                                               cobra_hulls),
+  [sofa_SHAPE_ROCKET]       = MODEL_PIECES(rocket_pieces),
+  [sofa_SHAPE_SATELLITE]    = MODEL_PIECES(satellite_pieces),
+  [sofa_SHAPE_CAR]          = MODEL_PIECES(car_pieces),
+  [sofa_SHAPE_TETRAHEDRON]  = MODEL_WIRE(tetra_vertices, tetra_edges),
+  [sofa_SHAPE_CUBE]         = MODEL_WIRE(cube_vertices, cube_edges),
+  [sofa_SHAPE_OCTAHEDRON]   = MODEL_WIRE(octa_vertices, octa_edges),
+  [sofa_SHAPE_ICOSAHEDRON]  = MODEL_WIRE(icosa_vertices, icosa_edges),
+  [sofa_SHAPE_DODECAHEDRON] = MODEL_WIRE(dodeca_vertices, dodeca_edges),
+  [sofa_SHAPE_PYRAMID]      = MODEL_PIECES(pyramid_pieces),
+  [sofa_SHAPE_GEM]          = MODEL_PIECES(gem_pieces),
+  [sofa_SHAPE_CRYSTAL]      = MODEL_PIECES(crystal_pieces),
 };
 
 static void box3_corners(const box3_t *box, vec3_t out[8])
@@ -401,6 +801,7 @@ static vec3_t rotate_xy(vec3_t v, double tilt, double spin)
   v.y = r.y * ct - r.z * st;
   v.z = r.y * st + r.z * ct;
   r.y = v.y;
+  r.z = v.z;
 
   return r;
 }
@@ -440,33 +841,506 @@ static void draw_vertex_dots(screen_t           *scr,
                        colour);
 }
 
-/* draw wf turned to sc's angle about the screen point cx,cy: its edges, then
+/* draw m turned to sc's angle about the screen point cx,cy: its edges, then
  * a dot on each vertex */
 static void draw_wireframe(screen_t          *scr,
-                           const wireframe_t *wf,
+                           const mesh_t      *m,
                            const sofa_task_t *sc,
                            int                cx,
                            int                cy,
                            double             unit)
 {
-  fix8_point_t        screen[NELEMS(cobra_vertices)]; /* largest model */
+  fix8_point_t        screen[SOFA_MAX_VERTICES];
   int                 i;
   const fix8_point_t *a, *b;
 
-  assert(wf->nvertices <= (int) NELEMS(screen));
-
-  for (i = 0; i < wf->nvertices; i++)
-    screen[i] = project(rotate_xy(wf->vertices[i], SOFA_TILT, sc->angle),
+  for (i = 0; i < m->nvertices; i++)
+    screen[i] = project(rotate_xy(m->vertices[i], SOFA_TILT, sc->angle),
                         cx, cy, unit);
 
-  for (i = 0; i < wf->nedges; i++)
+  for (i = 0; i < m->nedges; i++)
   {
-    a = &screen[wf->edges[i][0]];
-    b = &screen[wf->edges[i][1]];
+    a = &screen[m->edges[i][0]];
+    b = &screen[m->edges[i][1]];
     screen_draw_line_wu_fix8(scr, a->x, a->y, b->x, b->y, sc->line);
   }
 
-  draw_vertex_dots(scr, screen, wf->nvertices, sc->dot);
+  draw_vertex_dots(scr, screen, m->nvertices, sc->dot);
+}
+
+/* ----------------------------------------------------------------------- */
+
+#define SOFA_HULL_EPSILON     1e-6
+#define SOFA_AMBIENT          0.2 /* light on a face turned from the lamp */
+#define SOFA_BALL_BANDS       4   /* latitude bands of a PIECE_BALL */
+
+static vec3_t vec3_sub(vec3_t a, vec3_t b)
+{
+  vec3_t r;
+
+  r.x = a.x - b.x;
+  r.y = a.y - b.y;
+  r.z = a.z - b.z;
+
+  return r;
+}
+
+static double vec3_dot(vec3_t a, vec3_t b)
+{
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+static vec3_t vec3_cross(vec3_t a, vec3_t b)
+{
+  vec3_t r;
+
+  r.x = a.y * b.z - a.z * b.y;
+  r.y = a.z * b.x - a.x * b.z;
+  r.z = a.x * b.y - a.y * b.x;
+
+  return r;
+}
+
+/* put a face's vertices in order round its centroid */
+static void face_order(face_t *f, const vec3_t *v)
+{
+  vec3_t c, u, w, d;
+  double angle[SOFA_FACE_MAX_VERTICES];
+  int    i, j, vi;
+  double a;
+
+  c.x = c.y = c.z = 0.0;
+  for (i = 0; i < f->nvertices; i++)
+  {
+    c.x += v[f->vertices[i]].x;
+    c.y += v[f->vertices[i]].y;
+    c.z += v[f->vertices[i]].z;
+  }
+  c.x /= f->nvertices;
+  c.y /= f->nvertices;
+  c.z /= f->nvertices;
+
+  u = vec3_sub(v[f->vertices[0]], c);
+  w = vec3_cross(f->normal, u);
+
+  /* insertion sort by angle about the normal */
+  for (i = 0; i < f->nvertices; i++)
+  {
+    vi = f->vertices[i];
+    d  = vec3_sub(v[vi], c);
+    a  = atan2(vec3_dot(d, w), vec3_dot(d, u));
+    for (j = i; j > 0 && angle[j - 1] > a; j--)
+    {
+      angle[j]       = angle[j - 1];
+      f->vertices[j] = f->vertices[j - 1];
+    }
+    angle[j]       = a;
+    f->vertices[j] = vi;
+  }
+}
+
+/* add the faces of the convex hull of the n vertices idx[] to s: every plane
+ * through three of them with none of the rest outside. A flat piece passes
+ * both ways round, so comes out double-sided.
+ * ponytail: O(n^4) in a piece's vertices, fine for the few dozen of a
+ * PIECE_BALL; generate lathe faces directly if bigger pieces come. */
+static void mesh_add_hull(mesh_t *s, const int *idx, int n)
+{
+  const vec3_t *v;
+  int           first;
+  int           i, j, k, m, sign, f;
+  vec3_t        nrm;
+  double        len, d, e;
+  face_t       *face;
+
+  v     = s->vertices;
+  first = s->nfaces;
+
+  for (i = 0; i < n; i++)
+    for (j = i + 1; j < n; j++)
+      for (k = j + 1; k < n; k++)
+      {
+        nrm = vec3_cross(vec3_sub(v[idx[j]], v[idx[i]]),
+                         vec3_sub(v[idx[k]], v[idx[i]]));
+        len = sqrt(vec3_dot(nrm, nrm));
+        if (len < SOFA_HULL_EPSILON)
+          continue; /* collinear */
+
+        nrm.x /= len;
+        nrm.y /= len;
+        nrm.z /= len;
+
+        /* try the plane facing each way */
+        for (sign = 0; sign < 2; sign++)
+        {
+          if (sign)
+          {
+            nrm.x = -nrm.x;
+            nrm.y = -nrm.y;
+            nrm.z = -nrm.z;
+          }
+          d = vec3_dot(nrm, v[idx[i]]);
+
+          for (m = 0; m < n; m++)
+            if (vec3_dot(nrm, v[idx[m]]) - d > SOFA_HULL_EPSILON)
+              break;
+          if (m < n)
+            continue; /* a vertex lies outside */
+
+          /* another triple of this piece may have found the plane already;
+           * a plane of a different piece is its own face */
+          for (f = first; f < s->nfaces; f++)
+            if (vec3_dot(s->faces[f].normal, nrm) > 1.0 - SOFA_HULL_EPSILON)
+              break;
+          if (f < s->nfaces)
+            continue;
+
+          assert(s->nfaces < SOFA_MAX_FACES);
+          if (s->nfaces >= SOFA_MAX_FACES)
+            return;
+
+          face            = &s->faces[s->nfaces++];
+          face->normal    = nrm;
+          face->nvertices = 0;
+          for (m = 0; m < n; m++)
+          {
+            e = vec3_dot(nrm, v[idx[m]]) - d;
+            if (e >= -SOFA_HULL_EPSILON &&
+                face->nvertices < SOFA_FACE_MAX_VERTICES)
+              face->vertices[face->nvertices++] = idx[m];
+          }
+          face_order(face, v);
+        }
+      }
+}
+
+/* append a vertex; false if the mesh is full */
+static bool mesh_add_vertex(mesh_t *m, vec3_t v)
+{
+  assert(m->nvertices < SOFA_MAX_VERTICES);
+  if (m->nvertices >= SOFA_MAX_VERTICES)
+    return false;
+
+  m->vertices[m->nvertices++] = v;
+
+  return true;
+}
+
+/* append a lathe's rings: each ring's points round p's axis at p->at */
+static void mesh_add_rings(mesh_t        *m,
+                           const piece_t *p,
+                           const ring_t  *rings,
+                           int            nrings)
+{
+  int    i, k;
+  double a, u, w;
+  vec3_t v;
+
+  for (i = 0; i < nrings; i++)
+    for (k = 0; k < (rings[i].r == 0.0 ? 1 : p->n); k++)
+    {
+      a = 2.0 * M_PI * (k + rings[i].twist) / p->n;
+      u = rings[i].r * cos(a);
+      w = rings[i].r * sin(a);
+
+      switch (p->axis)
+      {
+      case 'x':
+        v.x = rings[i].h; v.y = u; v.z = w;
+        break;
+      case 'z':
+        v.x = u; v.y = w; v.z = rings[i].h;
+        break;
+      default:
+        v.x = u; v.y = rings[i].h; v.z = w;
+        break;
+      }
+
+      v.x += p->at.x;
+      v.y += p->at.y;
+      v.z += p->at.z;
+      if (!mesh_add_vertex(m, v))
+        return;
+    }
+}
+
+/* append a piece's vertices, then its hull entry */
+static void mesh_add_piece(mesh_t *m, const piece_t *p)
+{
+  int    first;
+  vec3_t corners[8];
+  ring_t rings[SOFA_BALL_BANDS + 1];
+  double theta;
+  int    i;
+
+  first = m->nvertices;
+
+  switch (p->kind)
+  {
+  case PIECE_BOX:
+    box3_corners(&p->box, corners);
+    for (i = 0; i < 8; i++)
+      mesh_add_vertex(m, corners[i]);
+    break;
+
+  case PIECE_LATHE:
+    mesh_add_rings(m, p, p->rings, p->nrings);
+    break;
+
+  case PIECE_BALL:
+    /* pole to pole, a ring at each band edge */
+    for (i = 0; i <= SOFA_BALL_BANDS; i++)
+    {
+      theta          = M_PI * i / SOFA_BALL_BANDS;
+      rings[i].r     = p->rings[0].r * sin(theta);
+      rings[i].h     = p->rings[0].r * cos(theta);
+      rings[i].twist = 0.0;
+    }
+    rings[0].r = rings[SOFA_BALL_BANDS].r = 0.0;
+    mesh_add_rings(m, p, rings, SOFA_BALL_BANDS + 1);
+    break;
+
+  case PIECE_POINTS:
+    for (i = 0; i < p->npoints; i++)
+      mesh_add_vertex(m, p->points[i]);
+    break;
+  }
+
+  if (m->nhulls + (m->nvertices - first) + 1 > SOFA_MAX_HULLS)
+  {
+    assert(0);
+    return;
+  }
+
+  for (i = first; i < m->nvertices; i++)
+    m->hulls[m->nhulls++] = i;
+  m->hulls[m->nhulls++] = -1;
+}
+
+/* append edge a-b unless it is there already */
+static void mesh_add_edge(mesh_t *m, int a, int b)
+{
+  int i;
+
+  if (a > b)
+  {
+    i = a;
+    a = b;
+    b = i;
+  }
+
+  for (i = 0; i < m->nedges; i++)
+    if (m->edges[i][0] == a && m->edges[i][1] == b)
+      return;
+
+  assert(m->nedges < SOFA_MAX_EDGES);
+  if (m->nedges >= SOFA_MAX_EDGES)
+    return;
+
+  m->edges[m->nedges][0] = a;
+  m->edges[m->nedges][1] = b;
+  m->nedges++;
+}
+
+/* build shape's vertices, hulls, faces and edges into m */
+static void mesh_build(mesh_t *m, sofa_shape_t shape)
+{
+  const model_t *model;
+  int            i, j, start;
+  const face_t  *f;
+
+  model = &models[shape];
+
+  m->shape     = shape;
+  m->nvertices = 0;
+  m->nhulls    = 0;
+  m->nedges    = 0;
+  m->nfaces    = 0;
+
+  if (model->pieces)
+  {
+    for (i = 0; i < model->npieces; i++)
+      mesh_add_piece(m, &model->pieces[i]);
+  }
+  else
+  {
+    for (i = 0; i < model->nvertices; i++)
+      mesh_add_vertex(m, model->vertices[i]);
+
+    if (model->hulls)
+    {
+      assert(model->nhulls <= SOFA_MAX_HULLS);
+      for (i = 0; i < model->nhulls; i++)
+        m->hulls[i] = model->hulls[i];
+      m->nhulls = model->nhulls;
+    }
+    else
+    {
+      for (i = 0; i < m->nvertices; i++)
+        m->hulls[i] = i;
+      m->hulls[i] = -1;
+      m->nhulls   = m->nvertices + 1;
+    }
+  }
+
+  start = 0;
+  for (i = 0; i < m->nhulls; i++)
+  {
+    if (m->hulls[i] >= 0)
+      continue;
+    mesh_add_hull(m, &m->hulls[start], i - start);
+    start = i + 1;
+  }
+
+  if (model->edges)
+  {
+    for (i = 0; i < model->nedges; i++)
+      mesh_add_edge(m, model->edges[i][0], model->edges[i][1]);
+  }
+  else
+  {
+    /* the wireframe is the faces' outlines */
+    for (i = 0; i < m->nfaces; i++)
+    {
+      f = &m->faces[i];
+      for (j = 0; j < f->nvertices; j++)
+        mesh_add_edge(m, f->vertices[j], f->vertices[(j + 1) % f->nvertices]);
+    }
+  }
+}
+
+/* a face due to be painted: how far away and how brightly lit */
+typedef struct face_draw
+{
+  int    face;
+  double depth;
+  int    level; /* Bayer coverage of the lit colour, 0..64 */
+}
+face_draw_t;
+
+/* draw s turned to sc's angle about the screen point cx,cy as faces stippled
+ * between the line colour and its shade by how squarely each one meets the
+ * light. Faces turned away are culled and the rest painted far to near.
+ * ponytail: painter's sort by face centroid, which can misorder touching or
+ * crossing pieces at some angles; a depth buffer if that shows. */
+static result_t draw_solid(screen_t          *scr,
+                           const mesh_t      *s,
+                           const sofa_task_t *sc,
+                           int                cx,
+                           int                cy,
+                           double             unit,
+                           const box_t       *clip,
+                           point_t            origin)
+{
+  result_t      rc;
+  vec3_t        rotated[SOFA_MAX_VERTICES];
+  point_t       screen[SOFA_MAX_VERTICES];
+  vec3_t        light;
+  double        len;
+  face_draw_t   order[SOFA_MAX_FACES];
+  int           ndraw;
+  int           i, j, k;
+  fix8_point_t  p;
+  const face_t *f;
+  vec3_t        c, n;
+  face_draw_t   fd;
+  colour_t      shade;
+  point_t       pts[SOFA_FACE_MAX_VERTICES];
+  region_t     *region;
+  pattern_t     pat;
+  box_t         bounds, run;
+  int           y, nruns;
+  const int    *runs;
+
+  assert(s->nvertices <= SOFA_MAX_VERTICES);
+
+  for (i = 0; i < s->nvertices; i++)
+  {
+    rotated[i] = rotate_xy(s->vertices[i], SOFA_TILT, sc->angle);
+    p          = project(rotated[i], cx, cy, unit);
+    screen[i]  = POINT(FIX8_ROUND_TO_INT(p.x), FIX8_ROUND_TO_INT(p.y));
+  }
+
+  /* a lamp up and to the left, on the viewer's side, in view space */
+  light.x = -0.5;
+  light.y =  0.6;
+  light.z = -0.6;
+  len     = sqrt(vec3_dot(light, light));
+  light.x /= len;
+  light.y /= len;
+  light.z /= len;
+
+  ndraw = 0;
+  for (i = 0; i < s->nfaces; i++)
+  {
+    f = &s->faces[i];
+
+    c.x = c.y = c.z = 0.0;
+    for (j = 0; j < f->nvertices; j++)
+    {
+      c.x += rotated[f->vertices[j]].x;
+      c.y += rotated[f->vertices[j]].y;
+      c.z += rotated[f->vertices[j]].z;
+    }
+    c.x /= f->nvertices;
+    c.y /= f->nvertices;
+    c.z /= f->nvertices;
+
+    /* the eye sits at z = -SOFA_CAMERA_DIST */
+    n    = rotate_xy(f->normal, SOFA_TILT, sc->angle);
+    c.z += SOFA_CAMERA_DIST;
+    if (vec3_dot(n, c) >= 0.0)
+      continue; /* turned away */
+
+    len      = SOFA_AMBIENT + (1.0 - SOFA_AMBIENT) * MAX(0.0, vec3_dot(n, light));
+    fd.face  = i;
+    fd.depth = c.z;
+    fd.level = (int) (len * 64.0 + 0.5);
+
+    /* insertion sort, farthest first */
+    for (k = ndraw; k > 0 && order[k - 1].depth < fd.depth; k--)
+      order[k] = order[k - 1];
+    order[k] = fd;
+    ndraw++;
+  }
+
+  shade = colour_mix(sc->line, colour_rgb(0, 0, 0), 3, 4);
+
+  for (i = 0; i < ndraw; i++)
+  {
+    f = &s->faces[order[i].face];
+    for (j = 0; j < f->nvertices; j++)
+      pts[j] = screen[f->vertices[j]];
+
+    rc = region_from_polygon(NULL, pts, f->nvertices, clip, &region);
+    if (rc)
+      return rc;
+    if (region == NULL)
+      continue;
+
+    pat = pattern_from_preset((screen_pattern_t) (screen_PATTERN_BAYER0 +
+                                                  order[i].level),
+                              sc->line, shade);
+    pat.origin = origin;
+
+    bounds = region_bounds(region);
+    for (y = bounds.y0; y < bounds.y1; y++)
+    {
+      nruns = region_row(region, y, &runs);
+      for (j = 0; j < nruns; j++)
+      {
+        run.x0 = runs[j * 2];
+        run.y0 = y;
+        run.x1 = runs[j * 2 + 1];
+        run.y1 = y + 1;
+        screen_fill_pattern(scr, &run, &pat);
+      }
+    }
+
+    region_destroy(region);
+  }
+
+  return result_OK;
 }
 
 /* the starting view, as sofa_create and Reset restore it */
@@ -481,6 +1355,7 @@ static void sofa_defaults(sofa_task_t *task)
   task->shape    = sofa_SHAPE_SOFA;
   task->turns    = 0;
   task->cycling  = true;
+  task->solid    = false;
 }
 
 /* pick the model and every colour afresh */
@@ -511,15 +1386,24 @@ static result_t sofa_init(sofa_task_t *task)
   taskapp_save_row(&task->base, task->menu_items, SOFA_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
 
+  task->mesh.shape = sofa_SHAPE__LIMIT; /* built at the first redraw */
+
+  /* a divider above the first of the things, the craft and the solids */
   for (i = 0; i < sofa_SHAPE__LIMIT; i++)
     WUSS_MENU_ITEM(task->model_items, i, sofa_shape_names[i],
-                   wuss_MENU_ITEM_NONE);
+                   (i == sofa_SHAPE_PENCIL ||
+                    i == sofa_SHAPE_SHIP ||
+                    i == sofa_SHAPE_TETRAHEDRON) ? wuss_MENU_ITEM_DASHED
+                                                 : wuss_MENU_ITEM_NONE);
 
   WUSS_MENU_TITLE(task->model_menu, "Model", task->model_items,
                  NELEMS(task->model_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_MODEL, "Model",
                       wuss_MENU_ITEM_DASHED, &task->model_menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_SOLID, "Solid",
+                          wuss_MENU_ITEM_NONE, "S");
 
   WUSS_MENU_ITEM(task->menu_items, SOFA_MENU_CYCLE, "Auto-cycle",
                  wuss_MENU_ITEM_NONE);
@@ -545,9 +1429,7 @@ static result_t sofa_redraw(const wuss_event_t *event, void *task_data)
   const box_t *content, *bounds;
   int          cx, cy, sx, sy;
   double       unit;
-  wireframe_t  box;
-  vec3_t       corners[8];
-  size_t       part;
+  point_t      origin;
 
   sc = task_data;
 
@@ -566,24 +1448,18 @@ static result_t sofa_redraw(const wuss_event_t *event, void *task_data)
   cy   = bounds->y0 - sy + (bounds->y1 - bounds->y0) / 2;
   unit = MIN(bounds->x1 - bounds->x0, bounds->y1 - bounds->y0) * SOFA_UNIT_FRACTION * sc->zoom;
 
-  if (sc->shape == sofa_SHAPE_SOFA)
+  /* every route that changes the shape lands here before it shows */
+  if (sc->mesh.shape != (int) sc->shape)
+    mesh_build(&sc->mesh, sc->shape);
+
+  if (sc->solid)
   {
-    /* each part is a box: its corners joined by the cube's edges */
-    box.vertices  = corners;
-    box.nvertices = NELEMS(corners);
-    box.edges     = box_cube_edges;
-    box.nedges    = NELEMS(box_cube_edges);
-    for (part = 0; part < NELEMS(sofa_parts); part++)
-    {
-      box3_corners(&sofa_parts[part], corners);
-      draw_wireframe(scr, &box, sc, cx, cy, unit);
-    }
+    /* lock the stipple to the content, as partial redraws must agree */
+    origin = POINT(bounds->x0 - sx, bounds->y0 - sy);
+    return draw_solid(scr, &sc->mesh, sc, cx, cy, unit, content, origin);
   }
-  else
-  {
-    draw_wireframe(scr, &models[sc->shape - sofa_SHAPE_SHIP], sc, cx, cy,
-                   unit);
-  }
+
+  draw_wireframe(scr, &sc->mesh, sc, cx, cy, unit);
 
   return result_OK;
 }
@@ -597,6 +1473,7 @@ static void sofa_menu_update(sofa_task_t *sc)
   h = sc->base.menu_handle;
   wuss_menu_tick_exclusive_live(h, &sc->model_menu, sc->shape);
   wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_PAUSE, !sc->spinning);
+  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_SOLID, sc->solid);
   wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_CYCLE, sc->cycling);
 }
 
@@ -630,7 +1507,7 @@ static result_t sofa_mouse(wuss_window_t *window,
   return result_OK;
 }
 
-/* Left/Right step to the previous/next model; Up/Down step the rotation
+/* Up/Down step to the previous/next model; Left/Right step the rotation
  * back/forward while paused. Anything else is passed back unclaimed. */
 static result_t sofa_key(sofa_task_t *sc, int code)
 {
@@ -638,17 +1515,17 @@ static result_t sofa_key(sofa_task_t *sc, int code)
 
   switch (code)
   {
-  case wuss_KEY_UP:
-  case wuss_KEY_DOWN:
+  case wuss_KEY_LEFT:
+  case wuss_KEY_RIGHT:
     if (sc->spinning)
       return result_WUSS_KEY_UNCLAIMED;
-    sc->angle += (code == wuss_KEY_UP ? -1 : 1) * SOFA_KEY_STEP;
+    sc->angle += (code == wuss_KEY_LEFT ? -1 : 1) * SOFA_KEY_STEP;
     wuss_window_invalidate_visible(sc->base.window);
     return result_OK;
 
-  case wuss_KEY_LEFT:  dir = sofa_SHAPE__LIMIT - 1; break;
-  case wuss_KEY_RIGHT: dir = 1;                     break;
-  default:             return result_WUSS_KEY_UNCLAIMED;
+  case wuss_KEY_UP:   dir = sofa_SHAPE__LIMIT - 1; break;
+  case wuss_KEY_DOWN: dir = 1;                     break;
+  default:            return result_WUSS_KEY_UNCLAIMED;
   }
 
   sc->shape = (sc->shape + dir) % sofa_SHAPE__LIMIT;
@@ -714,6 +1591,14 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
   {
     sc->spinning = !sc->spinning;
     sofa_menu_update(sc);
+    return result_OK;
+  }
+
+  if (wuss_menu_select_is(event, &sc->base.menu, SOFA_MENU_SOLID))
+  {
+    sc->solid = !sc->solid;
+    sofa_menu_update(sc);
+    wuss_window_invalidate_visible(sc->base.window);
     return result_OK;
   }
 

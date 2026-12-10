@@ -136,10 +136,38 @@ void wuss_frontend_zoom(wuss_frontend_t *frontend, int delta);
  * without a resizable window. */
 int wuss_frontend_get_zoom(const wuss_frontend_t *frontend);
 
+/* Put the window full screen or back in a window. No-op on a backend without
+ * a resizable window (RISC OS). */
+void wuss_frontend_set_fullscreen(wuss_frontend_t *frontend, bool on);
+
 /* Switch the CRT post-effect on or off (Debug > CRT). Returns whether it is
  * now on: false on a backend or platform without it (RISC OS, non-Metal
  * SDL), leaving the plain surface in place. */
 bool wuss_frontend_set_crt(wuss_frontend_t *frontend, bool on);
+
+/* The CRT shader's knobs, in the order of DPTLib's crt_params_t. */
+enum
+{
+  wuss_CRT_CURVATURE,
+  wuss_CRT_BLOOM_THRESHOLD,
+  wuss_CRT_BLOOM_INTENSITY,
+  wuss_CRT_BRIGHTNESS,
+  wuss_CRT_CONTRAST,
+  wuss_CRT_SATURATION,
+  wuss_CRT_SCANLINES,
+  wuss_CRT_VIGNETTE,
+  wuss_CRT_CHROMA_BLEED,
+  wuss_CRT_GLITCH,
+  wuss_CRT__LIMIT
+};
+
+/* Read or replace the CRT shader's knobs (Display > CRT effect), indexed by
+ * wuss_CRT_*. They hold while the effect is off. A backend without the
+ * effect (RISC OS) reads zeros and ignores writes. */
+void wuss_frontend_get_crt_params(const wuss_frontend_t *frontend,
+                                  float                  params[wuss_CRT__LIMIT]);
+void wuss_frontend_set_crt_params(wuss_frontend_t *frontend,
+                                  const float      params[wuss_CRT__LIMIT]);
 
 /* Hide or show the OS mouse pointer over the window, for when main.c draws
  * its own (Display > Software pointer). Returns whether it is now hidden:

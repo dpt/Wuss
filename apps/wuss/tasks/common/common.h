@@ -27,9 +27,9 @@
 #include "wuss/wuss.h"
 
 /* braced initialiser for a wuss_proginfo_desc_t, filling in the author and
- * version lines every demo task shares */
-#define TASK_PROGINFO_DESC(name, purpose) \
-  { name, purpose, "© Wuss contributors", "1.0 (" __DATE__ ")" }
+ * version lines every task shares; icon may be NULL */
+#define TASK_PROGINFO_DESC(name, purpose, icon) \
+  { name, purpose, "© Wuss contributors", "1.0 (" __DATE__ ")", icon }
 
 /* where a demo task's window opens: in the free region of the safe area
  * nearest the pointer, else centred on the pointer */
@@ -130,25 +130,48 @@ static inline void task_set_doc_title(wuss_window_t *window,
   wuss_window_set_title(window, title);
 }
 
-/* wuss_EVENT_CLOSE_ADJUST on a document window, as RISC OS: ask the Filer to
- * open the directory holding path, then close window unless Shift is held.
- * path is the document's file, or "" if it has none (nothing is sent) */
+/* wuss_EVENT_CLOSE_ADJUST on a document window, as RISC OS: close window
+ * unless Shift is held, then ask the Filer to open the directory holding
+ * path. A vetoed close (e.g. a Discard, Cancel or Save prompt) opens no
+ * directory, so the Filer window does not cover the prompt. path is the
+ * document's file, or "" if it has none (nothing is sent).
+ *
+ * The close can free task (an autoclose instance) and path with it, so the
+ * directory is copied first and the app's root task sends it. A task that
+ * is its own root sends before the close, as it may not outlive it */
 static inline result_t task_close_adjust(wuss_t             *wuss,
                                          wuss_task_t        *task,
                                          wuss_window_t      *window,
                                          const char         *path,
                                          const wuss_event_t *event)
 {
-  char dir[DPTLIB_MAXPATH];
+  result_t     rc;
+  char         dir[DPTLIB_MAXPATH];
+  int          has_dir;
+  wuss_task_t *root;
 
-  if (path_parent(path, dir, sizeof(dir)))
+  has_dir = path_parent(path, dir, sizeof(dir));
+  root    = wuss_task_get_root(task);
+
+  if (has_dir && root == task)
+  {
     (void) wuss_send(task, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
                      dir, strlen(dir) + 1, 0);
+    has_dir = 0;
+  }
 
-  if (event->data.close_adjust.modifiers & wuss_KEY_MOD_SHIFT)
-    return result_OK;
+  if ((event->data.close_adjust.modifiers & wuss_KEY_MOD_SHIFT) == 0)
+  {
+    rc = wuss_window_try_close(window);
+    if (rc != result_OK)
+      return rc;
+  }
 
-  return wuss_window_try_close(window);
+  if (has_dir)
+    (void) wuss_send(root, NULL, wuss_MESSAGE_FILER_OPEN_DIR,
+                     dir, strlen(dir) + 1, 0);
+
+  return result_OK;
 }
 
 /* offer a key event to menu's shortcuts. returns non-zero if the task should

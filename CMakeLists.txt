@@ -12,7 +12,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build, options are: Debug Release RelWithDebInfo MinSizeRel." FORCE)
 endif()
 
-project(Wuss VERSION 0.28.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
+project(Wuss VERSION 0.29.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
 
 # The values set in the toolchain file aren't available until this point.
 if(TARGET_RISCOS)
@@ -58,7 +58,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(dptlib
                      GIT_REPOSITORY https://github.com/dpt/DPTLib.git
-                     GIT_TAG 0.12.0)
+                     GIT_TAG 0.13.0)
 FetchContent_MakeAvailable(dptlib)
 
 # The demo and the tests load bitmap fonts from resources/bmfonts, which are
@@ -90,7 +90,7 @@ endif()
 add_library(WussLib)
 
 set_target_properties(WussLib PROPERTIES
-    VERSION 0.28.0
+    VERSION 0.29.0
     DESCRIPTION "Wuss window manager library"
     C_STANDARD 99
     PREFIX ""  # remove 'lib' prefix
@@ -152,6 +152,7 @@ set_target_properties(WussLib PROPERTIES PUBLIC_HEADER "${PUBLIC_HEADERS}")
 #
 
 set(WUSS_CORE_SOURCES
+    libraries/wuss/core/autoscroll.c
     libraries/wuss/core/backdrop.c
     libraries/wuss/core/capture.c
     libraries/wuss/core/copy-text.c
@@ -426,6 +427,7 @@ if(BUILD_TESTS)
         apps/test/main.c
         libraries/wuss/test/api-test.c
         libraries/wuss/test/gridview-bench-test.c
+        libraries/wuss/test/hexing-doc-test.c
         libraries/wuss/test/painting-doc-test.c
         libraries/wuss/test/texturing-gen-test.c
         libraries/wuss/test/harness.c
@@ -453,6 +455,7 @@ if(BUILD_TESTS)
         libraries/wuss/core/test/hourglass-test.c
         libraries/wuss/core/test/message-test.c
         libraries/wuss/core/test/drag-test.c
+        libraries/wuss/core/test/autoscroll-test.c
         libraries/wuss/core/test/task-test.c
         libraries/wuss/core/test/content-test.c
         libraries/wuss/core/test/stack-test.c
@@ -469,11 +472,46 @@ if(BUILD_TESTS)
         libraries/wuss/core/test/pane-test.c
         libraries/wuss/furniture/test/furniture-test.c
         libraries/wuss/furniture/test/toolsprites-test.c
+        apps/wuss/tasks/hexing/hexing-doc.c
+        apps/wuss/tasks/hexing/hexing-doc.h
+        apps/wuss/tasks/lettering/lettering-face.c
+        apps/wuss/tasks/lettering/lettering-face.h
+        apps/wuss/tasks/lettering/lettering-face-test.c
         apps/wuss/tasks/painting/painting-doc.c
         apps/wuss/tasks/painting/painting-doc.h
         apps/wuss/tasks/texturing/texturing-gen.c
         apps/wuss/tasks/texturing/texturing-gen.h
+        apps/wuss/tasks/filing/filing-test.c
+        apps/wuss/choices-test.c
+        apps/wuss/tasks/common/textstyle-test.c
         libraries/wuss/test/wuss-test.c)
+
+    # choices-test.c includes choices.c, to test its static parser
+    if(WUSS_COMPONENTS)
+        set_source_files_properties(apps/wuss/choices-test.c PROPERTIES
+            COMPILE_DEFINITIONS WUSS_APP
+            INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/apps/wuss")
+
+        # the shared text style menus, built as in the app, for their test
+        list(APPEND TEST_SOURCES
+            apps/wuss/tasks/common/textstyle.c
+            apps/wuss/tasks/common/textstyle.h)
+        set_source_files_properties(
+            apps/wuss/tasks/common/textstyle.c
+            apps/wuss/tasks/common/textstyle-test.c
+            PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
+    endif()
+
+    # the Filing task itself, built as in the app, for its own test
+    if(WUSS_FURNITURE AND WUSS_ICONBAR AND WUSS_COMPONENTS)
+        list(APPEND TEST_SOURCES
+            apps/wuss/tasks/filing/filing.c
+            apps/wuss/tasks/filing/filing.h)
+        set_source_files_properties(
+            apps/wuss/tasks/filing/filing.c
+            apps/wuss/tasks/filing/filing-test.c
+            PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
+    endif()
 
     source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${TEST_SOURCES})
 
@@ -508,6 +546,8 @@ if(BUILD_APPS)
     set(WUSS_APP_SOURCES
         apps/wuss/tasks/appsfiler/appsfiler.c
         apps/wuss/tasks/appsfiler/appsfiler.h
+        apps/wuss/choices.c
+        apps/wuss/choices.h
         apps/wuss/main.c
         apps/wuss/options.c
         apps/wuss/options.h
@@ -547,6 +587,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/lettering/lettering-prompt.h
         apps/wuss/tasks/lettering/lettering-transform.c
         apps/wuss/tasks/lettering/lettering-transform.h
+        apps/wuss/tasks/lettering/lettering-face.c
+        apps/wuss/tasks/lettering/lettering-face.h
         apps/wuss/tasks/lettering/lettering.c
         apps/wuss/tasks/lettering/lettering.h
         apps/wuss/tasks/oscillating/oscillating.c
@@ -565,6 +607,9 @@ if(BUILD_APPS)
         apps/wuss/tasks/palette/palette.c
         apps/wuss/tasks/fireworks/fireworks.c
         apps/wuss/tasks/pinboard/pinboard.c
+        apps/wuss/tasks/hexing/hexing.c
+        apps/wuss/tasks/hexing/hexing-doc.c
+        apps/wuss/tasks/hexing/hexing-doc.h
         apps/wuss/tasks/jottings/jottings.c
         apps/wuss/tasks/pooling/pooling.c
         apps/wuss/tasks/shortcuts/shortcuts.c
@@ -590,6 +635,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/histview.h
         apps/wuss/tasks/common/taskapp.c
         apps/wuss/tasks/common/taskapp.h
+        apps/wuss/tasks/common/textstyle.c
+        apps/wuss/tasks/common/textstyle.h
         apps/wuss/tasks/common/toneedit.c
         apps/wuss/tasks/common/toneedit.h
         apps/wuss/tasks/common/zxtask.c)

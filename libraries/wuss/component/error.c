@@ -30,9 +30,24 @@
 
 /* ----------------------------------------------------------------------- */
 
-/* the icon pool entry drawn left of the message, and its size in pixels */
+/* the icon pool entry drawn left of the message, and its size in pixels. The
+ * reserved window always shows the error image */
 #define ERROR_IMAGE_NAME "error"
 #define ERROR_IMAGE_SIZE 34
+
+/* each kind's icon pool entry and default title */
+static const struct
+{
+  const char *image;
+  const char *title;
+}
+error_kinds[wuss_ERROR_KIND__LIMIT] =
+{
+  [wuss_ERROR_KIND_ERROR]    = { ERROR_IMAGE_NAME, "Error"       },
+  [wuss_ERROR_KIND_WARNING]  = { "warning",        "Warning"     },
+  [wuss_ERROR_KIND_INFO]     = { "info",           "Information" },
+  [wuss_ERROR_KIND_QUESTION] = { "question",       "Question"    }
+};
 
 /* the message wraps to at most this fraction of the screen width, in at most
  * this many lines; the last line takes whatever is left. The wrap width is
@@ -115,11 +130,17 @@ typedef struct
   char                   *title;
   char                   *app_icon; /* icon pool entry, or NULL */
   char                   *message;
+  wuss_error_kind_t       kind;
   wuss_error_buttons_t    buttons;
+  char                   *ok_label; /* OK button text, or NULL for Dismiss */
   wuss_error_choice_fn_t *fn;
   void                   *opaque;
 }
 error_report_t;
+
+/* the text of a report's OK button */
+#define ERROR_OK_LABEL(report) \
+  ((report)->ok_label != NULL ? (report)->ok_label : ERROR_DISMISS)
 
 /* The singleton. Built on the first report and dropped, with its window, by
  * the task's wuss_EVENT_QUIT when the wuss instance goes. queue[0] is the
@@ -148,6 +169,7 @@ static void error_report_free(error_report_t *report)
   g.alloc.free(report->title);
   g.alloc.free(report->app_icon);
   g.alloc.free(report->message);
+  g.alloc.free(report->ok_label);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -390,7 +412,8 @@ static result_t error_solve_at(const wuss_t         *wuss,
   items[map[ERROR_ST_MESSAGE]].cross_size = pitch * nlines;
   items[map[ERROR_ST_BUTTONS]].axis_size  = primary;
   items[map[ERROR_ST_OK]].axis_size       =
-    wuss__button_width(wuss, ERROR_DISMISS, wuss_STD_PRIMARY_BUTTON_BORDER);
+    wuss__button_width(wuss, ERROR_OK_LABEL(report),
+                       wuss_STD_PRIMARY_BUTTON_BORDER);
   items[map[ERROR_ST_OK]].cross_size      = primary;
   if (cancel)
   {
@@ -499,7 +522,7 @@ static result_t error_build_icons(const error_report_t *report,
   memset(&specs[n], 0, sizeof(specs[n]));
   specs[n].bbox          = boxes[ERROR_ST_IMAGE];
   specs[n].type          = wuss_ICON_TYPE_BITMAP;
-  specs[n].u.bitmap.name = ERROR_IMAGE_NAME;
+  specs[n].u.bitmap.name = error_kinds[report->kind].image;
   n++;
 
   field = (boxes[ERROR_ST_MESSAGE].y1 - boxes[ERROR_ST_MESSAGE].y0) / nlines;
@@ -518,7 +541,8 @@ static result_t error_build_icons(const error_report_t *report,
   }
 
   ok = n;
-  wuss_icon_spec_action(&specs[n++], boxes[ERROR_ST_OK], ERROR_DISMISS, 1);
+  wuss_icon_spec_action(&specs[n++], boxes[ERROR_ST_OK],
+                        ERROR_OK_LABEL(report), 1);
 
   cancel_icon = ok;
   if (cancel)
@@ -689,13 +713,17 @@ static result_t error_create(wuss_t *wuss)
   return result_OK;
 }
 
-result_t wuss_error_report(wuss_t                 *wuss,
-                           const char             *app_icon,
-                           const char             *title,
-                           const char             *message,
-                           wuss_error_buttons_t    buttons,
-                           wuss_error_choice_fn_t *fn,
-                           void                   *opaque)
+/* queue a report: wuss_error_report with ok_label, the OK button's text, or
+ * NULL for Dismiss. A NULL title takes the kind's */
+static result_t error_queue(wuss_t                 *wuss,
+                            const char             *app_icon,
+                            const char             *title,
+                            const char             *message,
+                            wuss_error_kind_t       kind,
+                            wuss_error_buttons_t    buttons,
+                            const char             *ok_label,
+                            wuss_error_choice_fn_t *fn,
+                            void                   *opaque)
 {
   result_t       rc;
   error_report_t report;
@@ -703,6 +731,11 @@ result_t wuss_error_report(wuss_t                 *wuss,
 
   if (wuss == NULL || message == NULL)
     return result_NULL_ARG;
+  if ((unsigned) kind >= wuss_ERROR_KIND__LIMIT)
+    return result_BAD_ARG;
+
+  if (title == NULL)
+    title = error_kinds[kind].title;
 
   created = 0;
   if (g.wuss == NULL)
@@ -721,15 +754,18 @@ result_t wuss_error_report(wuss_t                 *wuss,
     return result_BAD_ARG;
   }
 
-  report.title    = alloc_strdup(&g.alloc, title != NULL ? title : "Error");
+  report.title    = alloc_strdup(&g.alloc, title);
   report.message  = alloc_strdup(&g.alloc, message);
   report.app_icon = alloc_strdup(&g.alloc, app_icon);
+  report.kind     = kind;
   report.buttons  = buttons;
+  report.ok_label = alloc_strdup(&g.alloc, ok_label);
   report.fn       = fn;
   report.opaque   = opaque;
   rc = result_OOM;
   if (report.title == NULL || report.message == NULL ||
-      (app_icon != NULL && report.app_icon == NULL))
+      (app_icon != NULL && report.app_icon == NULL) ||
+      (ok_label != NULL && report.ok_label == NULL))
     goto failure;
 
   if (array_grow_alloc(&g.alloc, (void **) &g.queue, sizeof(*g.queue),
@@ -765,6 +801,35 @@ failure:
   error_fallback(wuss, title, message, rc);
 
   return rc;
+}
+
+result_t wuss_error_report(wuss_t                 *wuss,
+                           const char             *app_icon,
+                           const char             *title,
+                           const char             *message,
+                           wuss_error_kind_t       kind,
+                           wuss_error_buttons_t    buttons,
+                           wuss_error_choice_fn_t *fn,
+                           void                   *opaque)
+{
+  return error_queue(wuss, app_icon, title, message, kind, buttons, NULL, fn,
+                     opaque);
+}
+
+result_t wuss_error_confirm(wuss_t                 *wuss,
+                            const char             *app_icon,
+                            const char             *title,
+                            const char             *message,
+                            const char             *verb,
+                            wuss_error_choice_fn_t *fn,
+                            void                   *opaque)
+{
+  if (verb == NULL)
+    return result_NULL_ARG;
+
+  return error_queue(wuss, app_icon, title, message,
+                     wuss_ERROR_KIND_QUESTION, wuss_ERROR_BUTTONS_OK_CANCEL,
+                     verb, fn, opaque);
 }
 
 int wuss_error_pending(const wuss_t *wuss)
@@ -805,7 +870,9 @@ static const error_report_t oom_report =
   (char *) "Out of memory",
   NULL,
   (char *) "Memory has run out. Close something and try again.",
+  wuss_ERROR_KIND_ERROR,
   wuss_ERROR_BUTTONS_OK,
+  NULL,
   NULL,
   NULL
 };

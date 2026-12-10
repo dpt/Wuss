@@ -255,6 +255,17 @@ When `wuss_config_t::mouse.outline_drags` is set (the Configuring task's "Solid 
 
 Resizing and Viewing use it for their document areas.
 
+### Autoscrolling
+
+`wuss_autoscroll_start(window, flags, zones, pause_ms)` scrolls `window` while a drag nears its edges. It is the equivalent of RISC OS's `Wimp_AutoScroll`. Call it while a core drag or a mouse capture is active.
+
+- `zones` gives the width of a pause zone inside each edge of the visible content. When the pointer stays in a zone for `pause_ms`, the window scrolls towards that edge. The pause lets a drag cross a window without scrolling it. `wuss_AUTOSCROLL_PAUSE_DEFAULT` gives 500 ms.
+- When the pointer is past the edge, the window scrolls at once.
+- The step grows with the pointer's distance past the inner edge of the zone, up to 32 pixels a frame.
+- `flags` selects the axes. An axis with no scrollbar does not move.
+- After each step, a window that holds the capture receives a `wuss_MOUSE_MOVE` at the pointer. So a rubber band or a selection follows the content.
+- The end of the drag or capture stops autoscrolling. `wuss_autoscroll_stop` stops it earlier.
+
 ## Scrolling
 
 Each window has a scroll offset, `(0, 0)` by default. It is the point in the task's virtual content space that appears at the content area's top-left. `wuss_window_set_scroll(window, x, y)` moves it, and invalidates the content area so the next redraw uses the new offset. `wuss_window_get_scroll` reads it back. `wuss_scroll` applies this offset itself as Wuss's default scroll action, clamped to `doc` (set at window creation). It then also delivers `wuss_EVENT_SCROLL` to the task, if the task has a handle:
@@ -438,9 +449,13 @@ Double-clicking a file in a Filing window opens it the RISC OS way, through a `w
 
 A double ADJUST click opens the file and then closes the Filing window, as it does for a directory.
 
-The demo app's tasks claim types through `taskapp_desc_t::opens`, a 0-terminated list of RISC OS filetype numbers. taskapp acknowledges a message as soon as the type matches. It then opens a new instance and passes it the path through `data_load`. The app itself reports a load that fails, so Filing never reports a second error. The run function in `apps/wuss/tasks/tasks.c` maps PNG (&B60) and JPEG (&C85) to Viewing, and text (&FFF) and Markdown to Reading.
+The `wuss` app's tasks claim types through `taskapp_desc_t::opens`, a 0-terminated list of RISC OS filetype numbers. taskapp acknowledges a message as soon as the type matches. It then opens a new instance and passes it the path through `data_load`. The app itself reports a load that fails, so Filing never reports a second error. The run function in `apps/wuss/tasks/tasks.c` maps PNG (&B60) and JPEG (&C85) to Viewing, and text (&FFF) and Markdown to Reading.
 
-The reverse trip goes through `wuss_MESSAGE_FILER_OPEN_DIR`. ADJUST on a document window's close icon broadcasts it, with the directory that holds the document as a NUL-terminated path. Filing opens a window on that directory (or brings the existing one to the front). The document window then closes. With Shift held, it stays open. A document that has no file yet (an untitled Painting) only closes. The demo's document tasks do this through `task_close_adjust` in `apps/wuss/tasks/common/common.h`.
+To open a file in a different app, use Selection > Open with in a Filing window's menu. The submenu lists each app that can open every selected file, whether or not the app is running. Directories are ignored. If no app can open all the selected files, the row is shaded. If all the selected files have the same default app (the app that a double-click starts), that app comes first, above a divider. The other apps are in name order. Apps that take any type (Hexing) come last, below a divider. A pick starts the app if necessary and opens each selected file in a new instance, without a DataOpen broadcast. An app is listed for the types in its `opens`, the types in `taskapp_desc_t::edits` (a 0-terminated list of other types it can edit) and all types if `edits_any` is set. Each of these needs `data_load`. Filing gets the list and the opener through `filing_set_open_with_fns`. The `wuss` app gives it `tasks_editors` and `tasks_open_with` in `apps/wuss/tasks/tasks.c`.
+
+A drag from a Filing window onto another task's window or icon bar icon sends a `wuss_MESSAGE_DATA_LOAD` for each item. If the dragged item is selected, the drag takes the whole selection. As on RISC OS, directories are sent too. Pinboard pins them. A taskapp task declines them without acknowledging, so the DataLoad bounces and no load error appears. Before the DataLoads, Filing sends a plain `wuss_MESSAGE_FILER_SELECTION` to the same target, as RISC OS's Message_FilerSelection does. Its payload is a `wuss_filer_selection_t`: the selection's bounding box in screen coordinates, the cell size, the display mode, the range of columns and rows the selection covers, and `count`, the number of DataLoads that follow. A target can use it to expect several items, or to lay them out as Filing showed them. A target that does not want it ignores it.
+
+The reverse trip goes through `wuss_MESSAGE_FILER_OPEN_DIR`. ADJUST on a document window's close icon broadcasts it, with the directory that holds the document as a NUL-terminated path. Filing opens a window on that directory (or brings the existing one to the front). The document window then closes. With Shift held, it stays open. A document that has no file yet (an untitled Painting) only closes. An unsaved jotting is the exception: it will be saved in the Notes directory, so Filing opens that directory. The `wuss` app's document tasks do this through `task_close_adjust` in `apps/wuss/tasks/common/common.h`.
 
 Markdown has no allocated RISC OS filetype. `filetype_RISCOS_MARKDOWN` (&1D0) is a placeholder from the user range until an allocation exists.
 

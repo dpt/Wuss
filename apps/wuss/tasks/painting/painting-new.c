@@ -38,6 +38,16 @@
 #define PN_SWATCH      14  /* swatch size */
 #define PN_SWATCH_GAP  2
 
+/* the depth choices: bits per pixel, and their labels. The last has no
+ * limit */
+#define PN_DEPTHS   5
+#define PN_G_DEPTH  2    /* radio group */
+static const int   g_paintingnew_bits[PN_DEPTHS]   = { 1, 2, 4, 8, 32 };
+static const char *const g_paintingnew_names[PN_DEPTHS] =
+{
+  "2", "4", "16", "256", "Millions"
+};
+
 /* icons, in creation order */
 enum
 {
@@ -46,7 +56,9 @@ enum
   PN_ICON_X_LABEL,
   PN_ICON_HEIGHT,
   PN_ICON_BG_LABEL,
-  PN_ICON_CANCEL,
+  PN_ICON_DEPTH_LABEL,
+  PN_ICON_DEPTH,     /* PN_DEPTHS radios follow */
+  PN_ICON_CANCEL = PN_ICON_DEPTH + PN_DEPTHS,
   PN_ICON_CREATE,
   PN_ICON__COUNT
 };
@@ -63,7 +75,10 @@ enum
   PN_ST_BG_ROW,
   PN_ST_BG_LABEL,
   PN_ST_BG,          /* the swatches */
-  PN_ST_BUTTONS,
+  PN_ST_DEPTH_ROW,
+  PN_ST_DEPTH_LABEL,
+  PN_ST_DEPTH,       /* PN_DEPTHS radios follow */
+  PN_ST_BUTTONS = PN_ST_DEPTH + PN_DEPTHS,
   PN_ST_SPACER,
   PN_ST_CANCEL,
   PN_ST_CREATE,
@@ -86,6 +101,14 @@ static const stack_item_t g_paintingnew_stack[PN_ST__LIMIT] =
   [PN_ST_BG_LABEL]     = STACK_LEAF_GROUP(PN_ST_BG_ROW, 0, 0, stack_ALIGN_CENTRE, PN_G_LABEL),
   [PN_ST_BG]           = STACK_LEAF(PN_ST_BG_ROW, 0, 0, stack_ALIGN_CENTRE),
 
+  [PN_ST_DEPTH_ROW]    = STACK_HBOX(PN_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_START),
+  [PN_ST_DEPTH_LABEL]  = STACK_LEAF_GROUP(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE, PN_G_LABEL),
+  [PN_ST_DEPTH + 0]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
+  [PN_ST_DEPTH + 1]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
+  [PN_ST_DEPTH + 2]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
+  [PN_ST_DEPTH + 3]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
+  [PN_ST_DEPTH + 4]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
+
   [PN_ST_BUTTONS]      = STACK_HBOX(PN_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_END),
   [PN_ST_SPACER]       = STACK_SPACER(PN_ST_BUTTONS, 1), /* push the buttons right */
   [PN_ST_CANCEL]       = STACK_LEAF(PN_ST_BUTTONS, 0, 0, stack_ALIGN_CENTRE),
@@ -100,6 +123,12 @@ static const int g_paintingnew_item[PN_ICON__COUNT] =
   [PN_ICON_X_LABEL]        = PN_ST_X_LABEL,
   [PN_ICON_HEIGHT]         = PN_ST_HEIGHT,
   [PN_ICON_BG_LABEL]       = PN_ST_BG_LABEL,
+  [PN_ICON_DEPTH_LABEL]    = PN_ST_DEPTH_LABEL,
+  [PN_ICON_DEPTH + 0]      = PN_ST_DEPTH + 0,
+  [PN_ICON_DEPTH + 1]      = PN_ST_DEPTH + 1,
+  [PN_ICON_DEPTH + 2]      = PN_ST_DEPTH + 2,
+  [PN_ICON_DEPTH + 3]      = PN_ST_DEPTH + 3,
+  [PN_ICON_DEPTH + 4]      = PN_ST_DEPTH + 4,
   [PN_ICON_CANCEL]         = PN_ST_CANCEL,
   [PN_ICON_CREATE]         = PN_ST_CREATE
 };
@@ -114,6 +143,7 @@ struct paintingnew
   paintingnew_accept_fn_t  *accept;
   void                  *opaque;
   const char            *action;      /* the accepting button's text */
+  int                    with_depth;  /* offers a colour depth */
   wuss_menu_handle_t     menu_handle; /* live only while shown on its own */
   wuss_menu_handle_t     leaf_handle; /* level showing it as a menu leaf;
                                        * live only while so shown */
@@ -185,12 +215,18 @@ static result_t paintingnew_action_create(wuss_button_t button, void *opaque)
 {
   paintingnew_t       *pn;
   paintingnew_params_t params;
+  int                  i;
 
   pn = opaque;
 
   params.size.w = paintingnew_read_size(pn, PN_ICON_WIDTH);
   params.size.h = paintingnew_read_size(pn, PN_ICON_HEIGHT);
   paintingnew_colours(pn->bg[pn->swatches.selected], &params);
+
+  params.depth = 32;
+  for (i = 0; i < PN_DEPTHS; i++)
+    if (wuss_icon_get_selected(pn->icons[PN_ICON_DEPTH + i]))
+      params.depth = g_paintingnew_bits[i];
 
   if (!(button & wuss_BUTTON_ADJUST))
     paintingnew_dismiss(pn);
@@ -203,6 +239,7 @@ static result_t paintingnew_action_create(wuss_button_t button, void *opaque)
 /* solve the layout: the window size, and a box for every item */
 static result_t paintingnew_layout(const wuss_t *wuss,
                                    const char   *action,
+                                   int           with_depth,
                                    size2d_t     *size,
                                    box_t         boxes[PN_ST__LIMIT])
 {
@@ -224,6 +261,24 @@ static result_t paintingnew_layout(const wuss_t *wuss,
     else
       items[i].cross_size = row_h;
   }
+  /* the depth row: radios, so taller; collapsed if not offered */
+  items[PN_ST_DEPTH_LABEL].axis_size =
+    task_text_width(wuss, "Colours");
+  for (i = 0; i < PN_DEPTHS; i++)
+    items[PN_ST_DEPTH + i].axis_size =
+      wuss_STD_GLYPH_SIZE + task_text_width(wuss, g_paintingnew_names[i]);
+  items[PN_ST_DEPTH_ROW].axis_size = MAX(row_h, wuss_STD_GLYPH_SIZE);
+  for (i = PN_ST_DEPTH_LABEL; i < PN_ST_BUTTONS; i++)
+    items[i].cross_size = items[PN_ST_DEPTH_ROW].axis_size;
+  if (!with_depth)
+  {
+    for (i = PN_ST_DEPTH_ROW; i < PN_ST_BUTTONS; i++)
+    {
+      items[i].axis_size  = 0;
+      items[i].cross_size = 0;
+    }
+  }
+
   items[PN_ST_BUTTONS].axis_size = wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
   items[PN_ST_CANCEL].cross_size =
     wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
@@ -273,6 +328,7 @@ static result_t paintingnew_build_icons(paintingnew_t *pn,
   wuss_dialogue_action_t actions[2];
   char                   width_text[PN_DIGITS + 2];
   char                   height_text[PN_DIGITS + 2];
+  int                    i;
 
   paintingnew_place_swatches(pn, &boxes[PN_ST_BG]);
 
@@ -293,6 +349,12 @@ static result_t paintingnew_build_icons(paintingnew_t *pn,
   wuss_icon_spec_label(&specs[PN_ICON_BG_LABEL], boxes[PN_ST_BG_LABEL],
                        "Background", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
 
+  wuss_icon_spec_label(&specs[PN_ICON_DEPTH_LABEL], boxes[PN_ST_DEPTH_LABEL],
+                       "Colours", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
+  for (i = 0; i < PN_DEPTHS; i++)
+    wuss_icon_spec_radio(&specs[PN_ICON_DEPTH + i], boxes[PN_ST_DEPTH + i],
+                         g_paintingnew_names[i], PN_G_DEPTH);
+
   wuss_icon_spec_action(&specs[PN_ICON_CANCEL], boxes[PN_ST_CANCEL],
                         "Cancel", 0);
   wuss_icon_spec_action(&specs[PN_ICON_CREATE], boxes[PN_ST_CREATE],
@@ -302,6 +364,15 @@ static result_t paintingnew_build_icons(paintingnew_t *pn,
                               PN_ICON__COUNT, pn->icons);
   if (rc != result_OK)
     return rc;
+
+  /* millions to start; the choice is kept from then on */
+  wuss_icon_set_selected(wuss_dialogue_window(pn->dialogue),
+                         pn->icons[PN_ICON_DEPTH + PN_DEPTHS - 1], 1);
+
+  /* the collapsed depth row has empty boxes, but its icons still draw */
+  if (!pn->with_depth)
+    for (i = PN_ICON_DEPTH_LABEL; i < PN_ICON_CANCEL; i++)
+      wuss_icon_set_hidden(wuss_dialogue_window(pn->dialogue), pn->icons[i], 1);
 
   actions[0].icon = pn->icons[PN_ICON_CANCEL];
   actions[0].fn   = paintingnew_action_cancel;
@@ -321,7 +392,8 @@ static result_t paintingnew_relayout(paintingnew_t *pn)
   wuss_window_t *window;
   int            i;
 
-  rc = paintingnew_layout(pn->wuss, pn->action, &size, boxes);
+  rc = paintingnew_layout(pn->wuss, pn->action, pn->with_depth, &size,
+                          boxes);
   if (rc != result_OK)
     return rc;
 
@@ -420,6 +492,7 @@ result_t paintingnew_create(paintingnew_t          **slot,
                             wuss_t                  *wuss,
                             const char              *title,
                             const char              *action,
+                            int                      with_depth,
                             paintingnew_accept_fn_t *accept,
                             void                    *opaque)
 {
@@ -444,6 +517,7 @@ result_t paintingnew_create(paintingnew_t          **slot,
   pn->accept = accept;
   pn->opaque = opaque;
   pn->action = action;
+  pn->with_depth = with_depth;
 
   desc.handle    = paintingnew_handle;
   desc.task_data = pn;
@@ -478,7 +552,7 @@ result_t paintingnew_create(paintingnew_t          **slot,
   pn->swatches.columns  = n;
 
   /* our own window, not wuss_dialogue_create's, which takes no redraws */
-  rc = paintingnew_layout(wuss, action, &size, boxes);
+  rc = paintingnew_layout(wuss, action, with_depth, &size, boxes);
   if (rc == result_OK)
   {
     content = (box_t) BOX_POS_SIZE(0, 0, size.w, size.h);

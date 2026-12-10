@@ -35,6 +35,11 @@
 #define BENCH_SCREEN  (SIZE2D(800, 600))
 #define BENCH_GLYPH   32     /* glyph is this many pixels square */
 
+/* a point on the glyph of a large-mode cell: a press in the padding would
+ * miss the item and start a band */
+#define BENCH_ON_GLYPH(cell) \
+  (POINT(((cell).x0 + (cell).x1) / 2, (cell).y0 + BENCH_GLYPH / 2))
+
 typedef struct bench_source
 {
   char     (*labels)[BENCH_LABEL];
@@ -224,7 +229,7 @@ result_t gridview_bench_test(const char *resources)
     box_t cell;
 
     wuss_gridview_cell_box(gv, i * (BENCH_COUNT / reps), &cell);
-    ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
+    ev.data.mouse.point = BENCH_ON_GLYPH(cell);
     (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("SELECT click (one selected)", reps, t);
@@ -239,7 +244,7 @@ result_t gridview_bench_test(const char *resources)
     box_t cell;
 
     wuss_gridview_cell_box(gv, i, &cell);
-    ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
+    ev.data.mouse.point = BENCH_ON_GLYPH(cell);
     (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("ADJUST click, select all", BENCH_COUNT, t);
@@ -265,7 +270,7 @@ result_t gridview_bench_test(const char *resources)
     box_t cell;
 
     wuss_gridview_cell_box(gv, i % visible, &cell);
-    ev.data.mouse.point = POINT(cell.x0 + 1, cell.y0 + 1);
+    ev.data.mouse.point = BENCH_ON_GLYPH(cell);
     (void) wuss_gridview_handle_event(gv, &ev, &rc);
   }
   bench_report("ADJUST click, on-screen cells", reps, t);

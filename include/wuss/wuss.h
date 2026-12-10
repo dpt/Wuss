@@ -23,6 +23,7 @@ extern "C"
 #include "framebuf/bmfontcache.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
+#include "geom/inset.h"
 #include "geom/point.h"
 #include "geom/size.h"
 #include "utils/alloc.h"
@@ -1573,6 +1574,64 @@ result_t wuss_set_pointer_bounds(wuss_t *wuss, const box_t *bounds);
  * \return Non-zero while the pointer is locked.
  */
 int wuss_get_pointer_bounds(const wuss_t *wuss, box_t *bounds);
+
+/* ----------------------------------------------------------------------- */
+
+/** Axes that wuss_autoscroll_start scrolls. */
+typedef enum wuss_autoscroll_flags
+{
+  wuss_AUTOSCROLL_HORIZONTAL = 1 << 0, /**< Scroll left and right. */
+  wuss_AUTOSCROLL_VERTICAL   = 1 << 1  /**< Scroll up and down. */
+}
+wuss_autoscroll_flags_t;
+
+/** Pass as wuss_autoscroll_start's pause_ms for the default pause. */
+#define wuss_AUTOSCROLL_PAUSE_DEFAULT (-1)
+
+/**
+ * Scroll \p window automatically while a drag nears its edges (the
+ * equivalent of RISC OS's Wimp_AutoScroll). Call it while a press is held: a
+ * core drag (see wuss_drag_start) or a mouse capture (see
+ * wuss_is_capturing). Autoscrolling ends with the drag or capture, or at
+ * wuss_autoscroll_stop.
+ *
+ * \p zones gives the width of a pause zone inside each edge of the window's
+ * visible content. While the pointer stays in a pause zone for \p pause_ms,
+ * the window then scrolls towards that edge. While the pointer is past the
+ * edge, the window scrolls at once, so that a drag can scroll a window whose
+ * edge is not at the screen edge. The step grows with the pointer's distance
+ * past the inner edge of the zone. The pause starts again when the pointer
+ * goes back between the zones. Scrolling stops at the document's edges, and
+ * an axis the window has no scrollbar for stays put.
+ *
+ * After each step, a window that holds the mouse capture receives a
+ * wuss_MOUSE_MOVE at the pointer, so that, for example, a rubber band
+ * follows the content.
+ *
+ * Steps happen in wuss_idle, one at most a frame. A second call replaces the
+ * first.
+ *
+ * \param[in] window   Window to scroll.
+ * \param[in] flags    Axes to scroll.
+ * \param[in] zones    Pause zone widths, screen pixels, each zero or more.
+ * \param[in] pause_ms Time the pointer must stay in a pause zone before
+ *                     scrolling starts: zero for none, or
+ *                     wuss_AUTOSCROLL_PAUSE_DEFAULT.
+ * \return \ref result_OK on success, \ref result_BAD_ARG if window or zones
+ *         is NULL, a zone is negative or no press is held.
+ */
+result_t wuss_autoscroll_start(wuss_window_t          *window,
+                               wuss_autoscroll_flags_t flags,
+                               const inset_t          *zones,
+                               int                     pause_ms);
+
+/**
+ * Stop autoscrolling (see wuss_autoscroll_start). Does nothing if it is not
+ * active.
+ *
+ * \param[in] wuss Window manager.
+ */
+void wuss_autoscroll_stop(wuss_t *wuss);
 
 /* ----------------------------------------------------------------------- */
 

@@ -6,6 +6,7 @@
 #include "fortify/fortify.h"
 #endif
 
+#include "utils/alloc.h"
 #include "wuss/task.h"
 
 #include "../impl.h"
@@ -19,6 +20,8 @@ void wuss__task_free(wuss_t *wuss, wuss_task_t *task)
       walk->next = task->link.next;
 
   list_remove(&wuss->tasks, &task->link);
+  if (task->flags & wuss_TASK__OWNER)
+    alloc_counting_release_owner(task->alloc_owner);
   wuss__free(wuss, task);
 }
 

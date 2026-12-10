@@ -31,7 +31,7 @@
 #include "wuss/window.h"
 
 #include "../apps.h"
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
@@ -94,7 +94,7 @@ typedef struct orbing_task
   /* "Light" submenu: one row per light */
   wuss_menu_item_t   light_items[ORBING_NLIGHTS];
   wuss_menu_t        light_menu;
-  dithermenu_t       dither;     /* "Display" submenu */
+  displaymenu_t       display;    /* "Display" submenu */
   screen_dither_t    dithering;  /* how the preview is blitted */
   int                current;    /* index of the light a drag moves */
   int                dragging;   /* non-zero while a SELECT drag is live */
@@ -924,10 +924,10 @@ static result_t orbing_init(orbing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  dithermenu_init(&task->dither, task->dithering);
+  displaymenu_init(&task->display, task->dithering);
 
   WUSS_MENU_ITEM_MENU(task->menu_items, ORBING_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
 
   taskapp_save_row(&task->base, task->menu_items, ORBING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
@@ -1388,7 +1388,7 @@ static result_t orbing_mouse(orbing_task_t      *task,
   if (action == wuss_MOUSE_DOWN && (button & wuss_BUTTON_MENU))
   {
     wuss_menu_tick_exclusive(&task->light_menu, task->current);
-    wuss_menu_tick_exclusive(&task->dither.menu, (int) task->dithering);
+    wuss_menu_tick_exclusive(&task->display.dithering, (int) task->dithering);
 
     return wuss_menu_open_at_pointer(task->base.delegate, &task->base.menu,
                                      &task->base.menu_handle);
@@ -1521,10 +1521,10 @@ static result_t orbing_menu_select(orbing_task_t      *task,
 
   index = event->data.menu_select.index;
 
-  if (event->data.menu_select.menu == &task->dither.menu)
+  if (event->data.menu_select.menu == &task->display.dithering)
   {
-    task->dithering = dithermenu_select(&task->dither, task->base.menu_handle,
-                                        index);
+    task->dithering = displaymenu_select(&task->display,
+                                         task->base.menu_handle, index);
     orbing_invalidate_preview(task);
     return result_OK;
   }
@@ -1558,7 +1558,8 @@ static result_t orbing_icon(orbing_task_t      *task,
         wuss_colourset_button(task->colour_sets[which]))
       continue;
 
-    if (event->data.icon.action != wuss_MOUSE_UP ||
+    /* the picker opens on the press, like a menu */
+    if (event->data.icon.action != wuss_MOUSE_DOWN ||
         !(event->data.icon.button &
           (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
       return result_OK;

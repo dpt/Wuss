@@ -10,6 +10,8 @@ result_t wuss__relayout_all(wuss_t *wuss)
 
   rc = result_OK;
 
+  wuss->relayout_depth++;
+
   for (win = wuss__z_first(wuss); win != NULL; win = next)
   {
     result_t     crc;
@@ -25,6 +27,8 @@ result_t wuss__relayout_all(wuss_t *wuss)
     if (crc != result_OK && rc == result_OK)
       rc = crc;
   }
+
+  wuss->relayout_depth--;
 
   return rc;
 }

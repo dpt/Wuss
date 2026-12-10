@@ -1,0 +1,229 @@
+/* wuss/tasks/lettering/lettering-face.c -- Lettering's whole-face checks */
+
+#ifdef FORTIFY
+#include "fortify/fortify.h"
+#endif
+
+#include "base/utils.h"
+#include "framebuf/bmfont.h"
+
+#include "lettering-face.h"
+
+/* ----------------------------------------------------------------------- */
+
+#define LT_SPACES_MAX 8 /* codepoints of a glyph checked for a space */
+
+int letteringface_inked(bmfont_t *font, int gid)
+{
+  int w, h;
+  int x, y;
+
+  bmfont_get_info(font, &w, &h, NULL, NULL);
+
+  for (y = 0; y < h; y++)
+    for (x = 0; x < w; x++)
+      if (bmfont_get_ink(font, gid, x, y))
+        return 1;
+
+  return 0;
+}
+
+int letteringface_cell_bottom(bmfont_t *font)
+{
+  int h;
+  int ascent;
+  int descent;
+
+  bmfont_get_info(font, NULL, &h, &ascent, &descent);
+
+  return (ascent < h) ? ascent + descent : h - 1;
+}
+
+int letteringface_cell_edit_fits(bmfont_t *font,
+                                 int       left,
+                                 int       top,
+                                 int       right,
+                                 int       bottom)
+{
+  int fw, fh;
+  int ascent;
+  int w, h;
+  int cell_bottom;
+  int newbottom;
+
+  bmfont_get_info(font, &fw, &fh, &ascent, NULL);
+
+  w = fw + left + right;
+  h = fh + top + bottom;
+  if (w < 3 || w > 32 || h < 2 || h + 1 > w * 3)
+    return 0;
+
+  if (ascent >= fh)
+    return 1; /* no grid rows */
+
+  /* the cell bottom moves with the top edge, and with the bottom edge too
+   * when it is the last row */
+  cell_bottom = letteringface_cell_bottom(font);
+  newbottom   = cell_bottom + top;
+  if (cell_bottom == fh - 1)
+    newbottom += bottom;
+  newbottom = MIN(newbottom, h - 1);
+
+  return ascent + top >= 1 && ascent + top < newbottom;
+}
+
+/* ----- flip ----- */
+
+/* swap two ink pixels of a glyph */
+static void letteringface_swap_ink(bmfont_t *font,
+                                   int       gid,
+                                   int       x0,
+                                   int       y0,
+                                   int       x1,
+                                   int       y1)
+{
+  int ink;
+
+  ink = bmfont_get_ink(font, gid, x0, y0);
+  bmfont_set_ink(font, gid, x0, y0, bmfont_get_ink(font, gid, x1, y1));
+  bmfont_set_ink(font, gid, x1, y1, ink);
+}
+
+void letteringface_flip(bmfont_t *font, int gid, int vertical)
+{
+  int w, h;
+  int span;
+  int x, y;
+
+  bmfont_get_info(font, &w, &h, NULL, NULL);
+
+  if (!vertical)
+  {
+    span = MIN((int) bmfont_get_advance(font, gid), w);
+    if (span <= 0)
+      span = w;
+    for (y = 0; y < h; y++)
+      for (x = 0; x < span / 2; x++)
+        letteringface_swap_ink(font, gid, x, y, span - 1 - x, y);
+  }
+  else
+  {
+    for (y = 0; y < h / 2; y++)
+      for (x = 0; x < w; x++)
+        letteringface_swap_ink(font, gid, x, y, x, h - 1 - y);
+  }
+}
+
+/* ----- trim ----- */
+
+int letteringface_trim_edges(bmfont_t *font, int edges[4])
+{
+  int fw, fh;
+  int ascent;
+  int count;
+  int x0, y0, x1, y1;
+  int adv;
+  int gid;
+  int y;
+  int x;
+  int w, h;
+  int short_by;
+  int give;
+
+  bmfont_get_info(font, &fw, &fh, &ascent, NULL);
+  count = bmfont_get_count(font);
+
+  /* the ink's bounding box, inclusive, and the widest advance */
+  x0  = fw;
+  y0  = fh;
+  x1  = -1;
+  y1  = -1;
+  adv = 0;
+  for (gid = 0; gid < count; gid++)
+  {
+    adv = MAX(adv, (int) bmfont_get_advance(font, gid));
+    for (y = 0; y < fh; y++)
+      for (x = 0; x < fw; x++)
+        if (bmfont_get_ink(font, gid, x, y))
+        {
+          x0 = MIN(x0, x);
+          y0 = MIN(y0, y);
+          x1 = MAX(x1, x);
+          y1 = MAX(y1, y);
+        }
+  }
+
+  edges[0] = (x1 < 0) ? 0 : x0;               /* no ink: keep the left */
+  edges[1] = MIN(y0, ascent - 1);             /* baseline stays at 1+ */
+  edges[2] = fw - MAX(x1 + 1, adv);           /* advances stay whole */
+  edges[3] = fh - MAX(y1 + 1, ascent + 2);    /* a row below the baseline */
+
+  /* the cell must stay 3+ wide and its height + 1 no more than 3x its width:
+   * give columns back, at the right first */
+  h        = fh - edges[1] - edges[3];
+  w        = fw - edges[0] - edges[2];
+  short_by = MAX(3, DIVIDE_ROUNDING_UP(h + 1, 3)) - w;
+  if (short_by > 0)
+  {
+    give      = MIN(short_by, edges[2]);
+    edges[2] -= give;
+    edges[0] -= MIN(short_by - give, edges[0]);
+  }
+
+  return edges[0] || edges[1] || edges[2] || edges[3];
+}
+
+/* ----- compact ----- */
+
+/* whether a codepoint is a space character, which needs no ink */
+static int letteringface_is_space(unsigned long cp)
+{
+  return cp == 0x20 || cp == 0xA0 || cp == 0x1680 ||
+         (cp >= 0x2000 && cp <= 0x200B) || cp == 0x202F || cp == 0x205F ||
+         cp == 0x3000 || cp == 0xFEFF;
+}
+
+/* whether Compact keeps the glyph: it has ink or maps a space character */
+static int letteringface_compact_keeps(bmfont_t *font, int gid)
+{
+  unsigned long cps[LT_SPACES_MAX];
+  int           n;
+  int           i;
+
+  if (letteringface_inked(font, gid))
+    return 1;
+
+  /* ponytail: only the first few codepoints are checked; a blank glyph
+   * with many codepoints and a space past them is discarded */
+  n = MIN(bmfont_get_codepoints(font, gid, cps, LT_SPACES_MAX),
+          LT_SPACES_MAX);
+  for (i = 0; i < n; i++)
+    if (letteringface_is_space(cps[i]))
+      return 1;
+
+  return 0;
+}
+
+int letteringface_compacts(bmfont_t *font, int *map)
+{
+  int count;
+  int changes;
+  int n;
+  int gid;
+  int to;
+
+  count   = bmfont_get_count(font);
+  changes = 0;
+  n       = 0;
+  for (gid = 0; gid < count; gid++)
+  {
+    to = letteringface_compact_keeps(font, gid) ? n++ : -1;
+    if (map != NULL)
+      map[gid] = to;
+    if ((to >= 0 && to != gid) ||
+        (to < 0 && bmfont_get_codepoints(font, gid, NULL, 0) > 0))
+      changes = 1;
+  }
+
+  return changes || count > MAX(1, DIVIDE_ROUNDING_UP(n, 32)) * 32;
+}

@@ -51,6 +51,9 @@ struct taskapp_instance
   bool                  discard;     /* close without asking */
   bool                  close_after_save; /* Save picked in the prompt */
   bool                  close_now;   /* saved: close at the next idle */
+  bool                  adjust_close; /* the prompt came from an ADJUST
+                                      * close: close by ADJUST again, so the
+                                      * document's directory opens */
 };
 
 /* Open an instance as desc->create does for a task that manages its own
@@ -157,7 +160,22 @@ struct taskapp_desc
                                       * whether the document has unsaved
                                       * changes; see taskapp_instance_create
                                       * and taskapp_quit */
+  const unsigned short *edits;       /* optional: 0-terminated RISC OS
+                                      * filetypes that a Filer's "Open with"
+                                      * offers this app for, besides those
+                                      * in opens; needs data_load */
+  bool                 edits_any;    /* "Open with" offers this app for every
+                                      * filetype; needs data_load */
 };
+
+/* The image filetypes DPTLib's bitmap_load reads: PNG, JPEG and GIF,
+ * 0-terminated. For opens or edits. */
+extern const unsigned short taskapp_image_types[];
+
+/* Whether a Filer's "Open with" offers desc's app for files of RISC OS
+ * filetype type: desc->edits_any, or the type is in desc->opens or
+ * desc->edits. Never without desc->data_load. */
+bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type);
 
 /* Install the app for desc: a task with an icon bar icon (labelled name,
  * drawn with the application glyph) and a menu of Info, New (unless
@@ -196,6 +214,13 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc);
  * Returns result_NOT_FOUND if no app by that name is installed, or always
  * without the icon bar. */
 result_t taskapp_reopen(const char *name, bool fresh);
+
+/* Open the file at path in a new instance of the installed app called name,
+ * through its desc->data_load, as a file dropped on its icon. The app
+ * reports its own load errors, so a load that fails still returns
+ * result_OK. Returns result_NOT_FOUND if no app by that name is installed or
+ * it has no data_load, or always without the icon bar. */
+result_t taskapp_open(const char *name, const char *path);
 
 /* Allocate a zeroed block of desc->instance_size, register its task, open its
  * main window, which reaps the task when it closes, create its saveas if it

@@ -959,8 +959,10 @@ static void duckling_message(duckling_t *desk, const wuss_message_t *msg)
 
 static result_t duckling_menu_open(duckling_t *desk)
 {
-  static const wuss_proginfo_desc_t desc =
-    TASK_PROGINFO_DESC("Duckling", "Ducks that roam the backdrop");
+  const wuss_proginfo_desc_t desc =
+    TASK_PROGINFO_DESC("Duckling", "Ducks that roam the backdrop",
+                       wuss_task_iconpool_find(desk->delegate,
+                                               "app_duckling"));
 
   desk->menu_items[DUCK_MENU_INFO].window =
     wuss_proginfo_window(desk->delegate, &desc);
@@ -993,7 +995,7 @@ static result_t duckling_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_ICON:
-    if (window == NULL && event->data.iconbar_icon.action == wuss_MOUSE_UP &&
+    if (window == NULL && event->data.iconbar_icon.action == wuss_MOUSE_DOWN &&
         (event->data.iconbar_icon.button & wuss_BUTTON_MENU))
       return duckling_menu_open(desk);
     return result_OK;
@@ -1065,7 +1067,8 @@ static result_t duckling_handle(wuss_window_t      *window,
     {
       (void) wuss_error_report(desk->wuss, NULL, "Duckling",
                                "No pinboard is running",
-                               wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                               wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                               NULL, NULL);
       desk->quit = 1;
     }
     return result_OK;

@@ -52,7 +52,13 @@ static result_t mouse_click(wuss_t             *wuss,
   if (action == wuss_MOUSE_DOWN)
     button = wuss__double_click(wuss, wuss__window_at(wuss, p), p, button);
 
-  wuss__icon_release_held(wuss, p, action);
+  if (wuss__icon_release_held(wuss, p, action, &rc))
+  {
+    if (hit != NULL)
+      *hit = wuss__window_at(wuss, p);
+
+    return rc;
+  }
 
   held = wuss__furniture_release(wuss, action);
   if (held != NULL)
@@ -103,6 +109,14 @@ static result_t mouse_click(wuss_t             *wuss,
   if (win->task->handle != NULL)
   {
     point_t doc_point;
+
+    /* Alt-MENU grabs a scrolling window's content, whatever is under the
+     * pointer. A window that cannot scroll takes the press as usual. */
+    if (action == wuss_MOUSE_DOWN && (button & wuss_BUTTON_MENU) &&
+        (wuss->modifiers & wuss_KEY_MOD_ALT) &&
+        (win->flags & (wuss_WINDOW_HSCROLL | wuss_WINDOW_VSCROLL)) &&
+        wuss_drag_start_grab(win) == result_OK)
+      return result_OK;
 
     doc_point = wuss__screen_to_doc(win, p);
     if (wuss__icon_click(win, p, doc_point, button, action, &rc))

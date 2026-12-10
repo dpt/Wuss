@@ -15,7 +15,7 @@
 
 #include "taskapp.h"
 
-#define CONFDLG_MAX_ROWS 5
+#define CONFDLG_MAX_ROWS 10 /* Display's CRT knobs */
 
 /* One row: its label, range, snap step (0 for none) and the byte offset of
  * the int it edits in the task's config block. A row with strings, one per

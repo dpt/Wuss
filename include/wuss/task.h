@@ -556,6 +556,18 @@ wuss_task_t *wuss_task_next(const wuss_t *wuss, const wuss_task_t *task);
 const char *wuss_task_get_name(const wuss_task_t *task);
 
 /**
+ * Fetch the bytes a task has allocated, and not yet freed: those since its
+ * creation, and while it or its children handled events. A child created
+ * with a parent counts nothing itself: its root task is charged. Only
+ * counted when DPTLib's counting allocator is in use (DPTLIB_ALLOC_COUNT),
+ * otherwise zero.
+ *
+ * \param[in] task Task to query.
+ * \return Bytes, as requested.
+ */
+size_t wuss_task_get_memory(const wuss_task_t *task);
+
+/**
  * Test whether \p task, with its children, is hidden: it has windows hidden
  * by wuss_task_set_hidden (or the hide keys) and none visible.
  *

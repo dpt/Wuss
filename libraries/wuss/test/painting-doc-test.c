@@ -1015,6 +1015,17 @@ result_t paintingdoc_test(const char *resources)
   CHECK(px(doc, 0, 0) == WHITE);
   paintingdoc_destroy(doc);
 
+  printf("test: a limited depth snaps the canvas and every later edit\n");
+
+  CHECK(paintingdoc_create(SIZE2D(3, 1), &doc) == result_OK);
+  paintingdoc_set_depth(doc, 1);
+  CHECK(px(doc, 0, 0) == WHITE);
+  CHECK(paintingdoc_checkpoint(doc) == result_OK);
+  paintingdoc_stroke(doc, POINT(0, 0), POINT(0, 0), 1,
+                     colour_rgb(0x30, 0x30, 0x30));
+  CHECK(px(doc, 0, 0) == 0xFF000000u && px(doc, 1, 0) == WHITE);
+  paintingdoc_destroy(doc);
+
   printf("paintingdoc: all tests passed\n");
 
   return result_TEST_PASSED;

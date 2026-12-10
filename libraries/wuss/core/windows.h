@@ -68,6 +68,11 @@ void wuss__window_move(wuss_window_t *window, point_t p);
  * window/resize.c. */
 result_t wuss__window_resize(wuss_window_t *window, size2d_t size);
 
+/* Move "window" left and up by as much as content "size" needs to fit on the
+ * screen, so that wuss_window_resize does not crop it. Never moves the
+ * top-left off-screen. Defined in window/resize.c. */
+void wuss__window_make_room(wuss_window_t *window, size2d_t size);
+
 /* The window whose toolbar group "window" belongs to: its parent if it is a
  * toolbar, else itself. */
 static inline wuss_window_t *wuss__toolbar_root(const wuss_window_t *window)

@@ -360,6 +360,9 @@ int wuss_gridview_selected_count(const wuss_gridview_t *gridview);
 /**
  * Find the item under a point.
  *
+ * The whole cell counts, padding included, as suits a drop target. The
+ * gadget's own presses and bands count only an item's glyph and label.
+ *
  * \param[in] gridview Handle.
  * \param[in] point    Point in document coordinates.
  * \return Item index, or -1 over a gap, the inset or past the last item.
@@ -442,6 +445,17 @@ void wuss_gridview_set_padding(wuss_gridview_t *gridview,
  * \param[in] width    Least content width in pixels; 0 for none.
  */
 void wuss_gridview_set_min_width(wuss_gridview_t *gridview, int width);
+
+/**
+ * Set the glyph height an empty grid assumes, so that its one row is as tall
+ * as a row of items. The default suits file icons. Pass 0 for items with no
+ * glyphs. Re-measures, reflows and redraws.
+ *
+ * \param[in] gridview Handle.
+ * \param[in] height   Glyph height in pixels; at least 0.
+ */
+void wuss_gridview_set_empty_glyph_height(wuss_gridview_t *gridview,
+                                          int              height);
 
 /**
  * Fix the cell size, replacing the measured one. Later calls to \ref

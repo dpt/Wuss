@@ -1,6 +1,6 @@
 # [Wuss](https://github.com/dpt/Wuss) > painting
 
-Painting is a basic painting task in the `wuss` demo. It also shows how a task
+Painting is a basic painting task in the `wuss` app. It also shows how a task
 draws into its own bitmap, captures the mouse during a stroke and saves and
 loads PNG files.
 
@@ -13,7 +13,7 @@ The sources are in `apps/wuss/tasks/painting/`:
 
 ## Using it
 
-Run `wuss -t Painting` (or pick Painting from the demo's icon bar) and click the
+Run `wuss -t Painting` (or pick Painting from the app's icon bar) and click the
 icon. The New dialogue opens above the icon bar. Menu > New... on the icon
 bar opens the same dialogue.
 
@@ -49,7 +49,7 @@ makes an instance of its own.
   filled rect, flood fill, spray, select (rectangle), ellipse select, lasso,
   magic wand and colour picker. Press `B` `K` `E` `L` `R` `X` `F` `P` `S`
   `Q` `O` `W` or `I` to
-  pick one. Other keys pass on to the demo's
+  pick one. Other keys pass on to the app's
   hotkeys. The toolbox groups its buttons: selection tools at the top, then
   painting tools, then shapes, each outline beside its filled form. The
   slider sets the width, 1 to 32 pixels. For spray it sets the
@@ -128,9 +128,14 @@ makes an instance of its own.
   Crop to selection cuts the canvas down to the selection's bounds. Canvas
   size opens a dialogue that grows or shrinks the canvas about its centre,
   filling any new area with the chosen background.
-- The size bar's two Symmetry buttons mirror drawing about the canvas's
+- The size bar's four Symmetry buttons mirror drawing about the canvas's
   centre. The first copies it left to right and the second top to bottom.
-  Both together make four copies. Menu > View > Tiled shows the canvas with
+  The third mirrors it across the diagonal from top left to bottom right,
+  and the fourth across the diagonal from bottom left to top right. The
+  diagonals pass through the centre at 45 degrees, so on a canvas that is
+  not square some copies fall off the edge. Both axes make four copies, as
+  do both diagonals. An axis and a diagonal together make eight. Menu >
+  View > Tiled shows the canvas with
   a copy on every side. Drawing that runs over an edge continues from the
   far side, so the tiles join with no seam. Symmetry and Tiled apply to the
   freehand tools, spray, line, shapes, paths and fill, each drawing as one

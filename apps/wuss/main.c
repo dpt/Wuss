@@ -37,6 +37,7 @@
 #include "framebuf/screen.h"
 #include "geom/box.h"
 #include "io/path.h"
+#include "utils/alloc.h"
 #include "wuss/icon.h"
 #include "wuss/task.h"
 #include "wuss/toolsprites.h"
@@ -44,6 +45,7 @@
 
 #include "wuss/component/error.h"
 
+#include "choices.h"
 #include "frontend.h"
 #include "options.h"
 #include "pointer.h"
@@ -436,11 +438,13 @@ static void hourglass(int busy, void *opaque)
 /* click windows to bring to front, drag titlebars to move; the redraw-all
  * input redraws the whole screen, the pixel-stress input does it one pixel at
  * a time to catch tasks that misbehave under a 1x1 clip; the palette task's
- * picker menu swaps the system palette live (wuss_set_palette, picked up by
- * menu_handle's wuss_EVENT_PALETTE case); the quit input or closing the
- * window exits */
+ * picker menu swaps the system palette live (wuss_set_palette; the physical
+ * palette stays); the quit input or closing the
+ * window exits. font_style names the system font's face in theme's font
+ * family, or is NULL for its regular face. */
 static result_t run_wuss(const char    *resources,
                          const theme_t *theme,
+                         const char    *font_style,
                          int            depth,
                          int            scale,
                          bool           fullscreen,
@@ -516,8 +520,14 @@ static result_t run_wuss(const char    *resources,
                  resources, font_family, rc, wuss_result_string(rc));
       goto Failure;
     }
-    regular = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
-                                bmfontfamily_SLANT_UPRIGHT);
+    regular = NULL;
+    if (font_style != NULL)
+      for (i = 0; i < bmfontfamily_count(family); i++)
+        if (strcmp(bmfontfamily_face(family, i)->style, font_style) == 0)
+          regular = bmfontfamily_face(family, i);
+    if (regular == NULL)
+      regular = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
+                                  bmfontfamily_SLANT_UPRIGHT);
     if (regular == NULL)
     {
       logf_error("wuss: font family \"%s\" has no regular upright face",
@@ -562,14 +572,17 @@ static result_t run_wuss(const char    *resources,
     }
   }
 
+  /* grey is an 8bpp screen with a grey ramp, as app_set_mode makes it */
+  g_tasks.grey = (depth == app_DEPTH_GREY256);
   rc = wuss_frontend_open(scr_width, scr_height, palette, NELEMS(palette),
-                          depth, scale, fullscreen, &pixels, &rowbytes, &fmt,
-                          &frontend);
+                          g_tasks.grey ? 8 : depth, scale, fullscreen,
+                          &pixels, &rowbytes, &fmt, &frontend);
   logf_info("wuss: wuss_frontend_open -> rc=0x%X (%s)", rc, wuss_result_string(rc));
   if (rc != result_OK)
     goto Failure;
 
-#ifdef WUSS_MACMENU
+#if defined(WUSS_MACMENU) && defined(WUSS_ICONBAR)
+  /* "Open root" reveals the Filer root, and Filing needs the icon bar */
   macmenu_install(filing_root);
 #endif
 
@@ -605,6 +618,19 @@ static result_t run_wuss(const char    *resources,
     theme_fill_config(theme, &config);
     tile                    = theme_load_tile(resources, theme);
     config.body.window_tile = tile;
+
+    /* the user's choices, over the theme's */
+    config.mouse.double_click_ms   = g_choices.double_click_ms;
+    config.mouse.double_click_px   = g_choices.double_click_px;
+    config.mouse.drag_threshold_px = g_choices.drag_threshold_px;
+    config.mouse.outline_drags     = !g_choices.solid_drags;
+    config.mouse.no_window_snap    = !g_choices.snap_edges;
+    config.mouse.no_safe_area_snap = !g_choices.snap_safe_area;
+    if (g_choices.backdrop_fg >= 0)
+      config.backdrop.fill =
+        wuss_BACKDROP_PATTERN(g_choices.backdrop_fg,
+                              g_choices.backdrop_pattern,
+                              g_choices.backdrop_bg).fill;
 
     for (i = 0; i < nfonts; i++)
     {
@@ -722,6 +748,9 @@ static result_t run_wuss(const char    *resources,
                                        wuss_get_resources(wuss)));
 #endif
 
+  /* creating a task charges what follows to it: stop charging the last */
+  alloc_counting_set_owner(0);
+
   wuss_redraw(wuss);
   wuss_frontend_present(frontend, &g.bm, NULL);
 
@@ -782,16 +811,31 @@ Failure:
 
 /* ----------------------------------------------------------------------- */
 
-result_t app_set_mode(size2d_t size, int depth)
+/* Rebuild a paletted screen's own palette from the desktop palette and push
+ * it to any physical palette. The caller then calls wuss_resize. */
+static void rebuild_screen_palette(void)
 {
-  result_t        rc;
-  void           *pixels;
-  int             rowbytes;
-  pixelfmt_t      fmt;
   const colour_t *palette;
   int             npalette;
   colour_t        scr_palette[256];
   int             scr_nentries;
+
+  palette      = wuss_get_palette(g_tasks.wuss, &npalette);
+  scr_nentries = pixelfmt_paletted_nentries(g.bm.format);
+  if (scr_nentries <= 0)
+    return;
+
+  tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
+  bitmap_set_palette(NULL, &g.bm, scr_palette);
+  wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
+}
+
+result_t app_set_mode(size2d_t size, int depth)
+{
+  result_t   rc;
+  void      *pixels;
+  int        rowbytes;
+  pixelfmt_t fmt;
 
   rc = wuss_frontend_resize(g_tasks.frontend, size.w, size.h,
                             (depth == app_DEPTH_GREY256) ? 8 : depth,
@@ -809,14 +853,7 @@ result_t app_set_mode(size2d_t size, int depth)
   if (rc != result_OK)
     return rc;
 
-  palette      = wuss_get_palette(g_tasks.wuss, &npalette);
-  scr_nentries = pixelfmt_paletted_nentries(g.bm.format);
-  if (scr_nentries > 0)
-  {
-    tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-    bitmap_set_palette(NULL, &g.bm, scr_palette);
-    wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
-  }
+  rebuild_screen_palette();
 
   screen_for_bitmap(&g.scr, &g.bm);
 
@@ -839,6 +876,13 @@ result_t tasks_set_screen_palette(const colour_t *palette, int npalette)
 
   /* same screen, new physical palette: wuss_resize rematches the fills and
    * icons to it and invalidates the whole screen */
+  return wuss_resize(g_tasks.wuss, &g.scr);
+}
+
+result_t tasks_reset_screen_palette(void)
+{
+  rebuild_screen_palette();
+
   return wuss_resize(g_tasks.wuss, &g.scr);
 }
 
@@ -871,11 +915,14 @@ int main(int argc, char *argv[])
   size_t      len;
   static char bundle_resources[1024];
 #endif
+  const char    *choice_theme;
   wuss_options_t opts;
 #ifndef __riscos
   static char    full_resources[PATH_MAX];
 #endif
-  theme_t        theme;
+  theme_t     theme;
+  const char *font_style;
+  char        font_family[64];
 
 #ifdef WUSS_MACOS_BUNDLE
   /* In Wuss.app the root is Contents/Resources, not the current directory
@@ -895,15 +942,29 @@ int main(int argc, char *argv[])
   }
 #endif
 
+  /* a script must run the same for everyone, so it ignores the choices
+   * file and never writes it */
+  choices_load(!options_scripted(argc, argv));
+
+  /* the defaults, then the choices, then the command line */
   opts.resources    = default_resources;
-  opts.theme        = "Default";
+  choice_theme      = (g_choices.theme[0] != '\0') ? g_choices.theme
+                                                    : "Default";
+  opts.theme        = choice_theme;
   opts.palette_name = NULL; /* NULL: the theme's */
   opts.font_family  = NULL;
-  opts.depth        = 4;
-  opts.scale        = 0; /* 0 = let the frontend pick its default */
-  opts.fullscreen   = false;
-  opts.res_width    = 640;
-  opts.res_height   = 480;
+  opts.depth        = g_choices.depth;
+  opts.scale        = g_choices.scale; /* 0 = let the frontend pick its
+                                        * default */
+  opts.fullscreen   = g_choices.fullscreen;
+  opts.res_width    = g_choices.res_width;
+  opts.res_height   = g_choices.res_height;
+
+  g_tasks.swap_mouse_buttons = g_choices.swap_buttons;
+  g_tasks.reverse_scroll     = g_choices.reverse_scroll;
+  g_tasks.crt                = g_choices.crt;
+  g_tasks.pointer            = g_choices.pointer;
+  g_tasks.pointer_size       = g_choices.pointer_size;
 #ifdef __EMSCRIPTEN__
   opts.tasks        = "Filing,Configuring,Display,Reading"; /* browser has no command line */
 #else
@@ -929,6 +990,7 @@ int main(int argc, char *argv[])
 #ifdef WUSS_ICONBAR
   filing_set_root(opts.root);
   filing_set_run_fn(tasks_run_type);
+  filing_set_open_with_fns(tasks_editors, tasks_open_with);
 #endif
 
   if (opts.script != NULL)
@@ -938,20 +1000,49 @@ int main(int argc, char *argv[])
     g.scripted = true;
   }
 
-  /* -p and -f override the theme's palette and font */
+  /* a chosen theme that has gone falls back to the default */
   rc = theme_load(opts.resources, opts.theme, &theme);
+  if (rc != result_OK && opts.theme == choice_theme)
+  {
+    logf_warning("wuss: chosen theme \"%s\" missing", opts.theme);
+    rc = theme_load(opts.resources, "Default", &theme);
+  }
   if (rc != result_OK)
   {
     fprintf(stderr, "wuss: no theme \"%s\" (%s)\n", opts.theme,
             wuss_result_string(rc));
     return EXIT_FAILURE;
   }
+
+  /* the chosen palette and font belong with the chosen theme, so a
+   * --theme drops them; -p and -f override them */
+  font_style = NULL;
+  if (opts.theme == choice_theme)
+  {
+    if (g_choices.palette[0] != '\0' &&
+        path_exists(pathf("%s/resources/wuss-tasks/palettes/%s.hex",
+                          opts.resources, g_choices.palette)))
+      snprintf(theme.palette, sizeof(theme.palette), "%s",
+               g_choices.palette);
+    if (g_choices.font[0] != '\0' &&
+        bmfontfamily_split_label(g_choices.font, font_family,
+                                 sizeof(font_family), &font_style) ==
+        result_OK &&
+        path_is_dir(pathf("%s/resources/bmfonts/%s", opts.resources,
+                          font_family)))
+      snprintf(theme.font, sizeof(theme.font), "%s", font_family);
+    else
+      font_style = NULL;
+  }
   if (opts.palette_name != NULL)
     snprintf(theme.palette, sizeof(theme.palette), "%s", opts.palette_name);
   if (opts.font_family != NULL)
+  {
     snprintf(theme.font, sizeof(theme.font), "%s", opts.font_family);
+    font_style = NULL;
+  }
 
-  rc = run_wuss(opts.resources, &theme, opts.depth, opts.scale,
+  rc = run_wuss(opts.resources, &theme, font_style, opts.depth, opts.scale,
                 opts.fullscreen, opts.res_width, opts.res_height, opts.tasks);
 
   if (g.scripted && script_close() != result_OK)

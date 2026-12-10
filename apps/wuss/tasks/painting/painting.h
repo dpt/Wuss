@@ -22,7 +22,7 @@
 #include "wuss/task.h"
 #include "wuss/window.h"
 
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/toneedit.h"
 #include "../palette/palette.h"
@@ -73,10 +73,10 @@ painting_setting_t;
 /* the pot gauge's levels, empty to full: one image each */
 #define PAINTING_POT_LEVELS 11
 
-/* the most icons the size bar holds: a label, slider and readout each, and
- * the pot gauge's images */
+/* the most icons the size bar holds: a label, slider and readout each, the
+ * mirror buttons and the pot gauge's images */
 #define PAINTING_SIZEBAR_ICONS (3 * painting_SETTING__COUNT + \
-                                PAINTING_POT_LEVELS)
+                                PAINTING_SYM_TILED + PAINTING_POT_LEVELS)
 
 /* the most icons the layers bar holds: show, edit and name per layer, the
  * opacity label and slider and the four buttons */
@@ -134,7 +134,7 @@ enum
   PAINTING_VIEW_LAYERBAR,  /* the layers, on the right */
   PAINTING_VIEW_GRID,      /* submenu: one row per painting_grid_sizes entry */
   PAINTING_VIEW_TILED,     /* ticked while PAINTING_SYM_TILED is on */
-  PAINTING_VIEW_DISPLAY,   /* submenu: dithermenu_t's Display */
+  PAINTING_VIEW_DISPLAY,   /* submenu: displaymenu_t's Display */
   PAINTING_VIEW__COUNT
 };
 
@@ -155,6 +155,10 @@ enum
 {
   PAINTING_SYM_HORIZONTAL, /* mirror left and right */
   PAINTING_SYM_VERTICAL,   /* mirror top and bottom */
+  PAINTING_SYM_DIAGONAL,   /* mirror across the top left to bottom right
+                            * diagonal */
+  PAINTING_SYM_ANTIDIAGONAL, /* mirror across the bottom left to top right
+                              * diagonal */
   PAINTING_SYM_TILED,      /* show the canvas tiled and paint across its
                             * edges onto the far side */
   PAINTING_SYM__COUNT
@@ -163,8 +167,8 @@ enum
 /* the Grid submenu's rows: off, then grids of this many canvas pixels */
 #define PAINTING_GRID__COUNT 4
 
-/* the copies an op paints: four mirrorings by nine tilings */
-#define PAINTING_COPIES (4 * 9)
+/* the copies an op paints: eight mirrorings by nine tilings */
+#define PAINTING_COPIES (8 * 9)
 
 /* the Transform submenu's rows: one per orient_t, then these */
 enum
@@ -261,10 +265,6 @@ typedef struct painting_task
   point_t            anchor;    /* where the stroke began */
   point_t            last;      /* where the stroke last reached */
   wuss_key_modifiers_t mods;    /* keys held as the stroke last reached */
-  int                space;     /* non-zero: Space is down, so a drag pans */
-  int                panning;   /* non-zero: a Space drag is panning */
-  point_t            pan;       /* the content point the pan holds under the
-                                 * pointer */
   point_t           *lasso;     /* points dragged out so far by the lasso or
                                  * path */
   int                nlasso, caplasso;
@@ -347,8 +347,9 @@ typedef struct painting_task
   wuss_menu_t        grid_menu;
   int                grid;      /* the user grid's cell in canvas pixels, or 0
                                  * for none */
-  dithermenu_t       dither;
-  wuss_scaleview_t  *scaleview; /* owned: "Display"'s "Scale view" leaf */
+  displaymenu_t       display;
+  wuss_scaleview_t  *scaleview; /* borrowed: "Display"'s "Scale view" leaf,
+                                 * shared by every instance */
   screen_dither_t    dithering; /* how the canvas is blitted */
   char               row_text[painting_SETTING__COUNT][WUSS_SLIDER_ROW_BUF];
   wuss_swatches_t    swatches;  /* the palette, as a colour grid; selected is
@@ -374,6 +375,9 @@ painting_task_t;
 
 /* install the icon bar app that opens paint windows on demand */
 result_t painting_app_create(wuss_t *wuss);
+
+/* the app's description, for a Filer's "Open with" */
+extern const taskapp_desc_t painting_desc;
 
 #endif /* WUSS_APP */
 

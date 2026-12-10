@@ -12,7 +12,7 @@
 #include "wuss/menu.h"
 #include "wuss/window.h"
 
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 #include "../common/effectstack.h"
 #include "../common/histview.h"
 #include "../common/taskapp.h"
@@ -48,17 +48,21 @@ typedef struct effecting_task
   char               name[EFFECTING_MAX_NAME_LEN]; /* leafname of the shown
                                 * image, less ".png" */
 
-  dithermenu_t       dither;
+  displaymenu_t       display;
   screen_dither_t    dithering; /* method for paletted screens */
   int                scale;     /* percent the image is shown at */
-  wuss_scaleview_t  *scaleview; /* owned: "Display"'s "Scale view" leaf;
-                                 * freed at QUIT */
+  wuss_scaleview_t  *scaleview; /* borrowed: "Display"'s "Scale view" leaf,
+                                 * shared by every instance; dropped at
+                                 * QUIT */
   wuss_menu_item_t   menu_items[EFFECTING_MENU__LIMIT];
 }
 effecting_task_t;
 
 /* install the icon bar app that opens effects windows on demand */
 result_t effecting_app_create(wuss_t *wuss);
+
+/* the app's description, for a Filer's "Open with" */
+extern const taskapp_desc_t effecting_desc;
 
 #endif /* WUSS_APP */
 

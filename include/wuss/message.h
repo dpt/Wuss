@@ -30,6 +30,8 @@ extern "C"
 
 #include "base/result.h"
 #include "framebuf/bitmap.h"
+#include "geom/box.h"
+#include "geom/size.h"
 #include "io/filetype.h"
 #include "io/path.h"
 
@@ -104,7 +106,11 @@ enum
    *  Whoever owns shutdown broadcasts wuss_MESSAGE_PRE_QUIT. A task that
    *  objected to a PreQuit sends this once its user has agreed to quit. No
    *  payload. */
-  wuss_MESSAGE_SHUTDOWN
+  wuss_MESSAGE_SHUTDOWN,
+  /** Filer or Pinboard -> drop target: a selection was dragged here, as RISC
+   *  OS's Message_FilerSelection. Sent plain, just before the DataLoads for
+   *  the selected files; see wuss_filer_selection_t. */
+  wuss_MESSAGE_FILER_SELECTION
 };
 
 /** Operations for wuss_pinboard_actor_t::op. */
@@ -236,6 +242,28 @@ typedef struct
   char       path[DPTLIB_MAXPATH];
 }
 wuss_data_open_t;
+
+/**
+ * Wire payload for \ref wuss_MESSAGE_FILER_SELECTION. Describes the
+ * selection whose items follow as \c count DataLoads, so that a target can
+ * expect several, or lay out what it loads as the sender showed it. The box
+ * and the cell range cover every selected item. Directories are sent too, as
+ * on RISC OS: a target that cannot take one leaves its DataLoad to bounce.
+ * Columns and rows count from 0 at the top left.
+ */
+typedef struct
+{
+  box_t    box;   /**< Selection's bounding box, screen coordinates. */
+  size2d_t item;  /**< Size of one item's cell. */
+  int      mode;  /**< Display mode: 0 large icons, 1 small icons, 2 full
+                   *   info. */
+  int      col0;  /**< Leftmost selected column. */
+  int      row0;  /**< Topmost selected row. */
+  int      col1;  /**< Rightmost selected column. */
+  int      row1;  /**< Bottommost selected row. */
+  int      count; /**< Number of DataLoads that follow. */
+}
+wuss_filer_selection_t;
 
 /**
  * A message in flight: fixed size, copied by value into the queue -- no

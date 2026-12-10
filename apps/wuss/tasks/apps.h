@@ -8,6 +8,8 @@
 #include "base/result.h"
 #include "wuss/wuss.h"
 
+#include "common/taskapp.h"
+
 /* Each installs the icon bar app that opens that task's windows on demand.
  * Tasks with more of a public interface than this keep their own header. */
 result_t ball_app_create(wuss_t *wuss);
@@ -25,6 +27,7 @@ result_t fireworks_app_create(wuss_t *wuss);
 result_t gradient_app_create(wuss_t *wuss);
 result_t greatescape_app_create(wuss_t *wuss);
 result_t greebling_app_create(wuss_t *wuss);
+result_t hexing_app_create(wuss_t *wuss);
 result_t icons_app_create(wuss_t *wuss);
 result_t jottings_app_create(wuss_t *wuss);
 result_t keys_app_create(wuss_t *wuss);
@@ -41,6 +44,14 @@ result_t texturing_app_create(wuss_t *wuss);
 result_t sudoku_app_create(wuss_t *wuss);
 result_t tagging_app_create(wuss_t *wuss);
 result_t viewing_app_create(wuss_t *wuss);
+
+/* The app descriptions of the tasks that load files, for a Filer's "Open
+ * with" to list before the apps are installed */
+extern const taskapp_desc_t dithering_desc;
+extern const taskapp_desc_t hexing_desc;
+extern const taskapp_desc_t jottings_desc;
+extern const taskapp_desc_t resizing_desc;
+extern const taskapp_desc_t viewing_desc;
 
 #endif /* WUSS_APP */
 

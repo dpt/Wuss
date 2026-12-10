@@ -19,6 +19,8 @@ typedef struct paintingnew_params
   size2d_t size; /* canvas size, each side PAINTINGNEW_SIZE_MIN..MAX */
   colour_t bg;   /* canvas colour */
   colour_t fg;   /* the pen's starting colour, one that shows on bg */
+  int      depth; /* bits per pixel the canvas is limited to: 1, 2, 4, 8 or
+                   * 32 for no limit */
 }
 paintingnew_params_t;
 
@@ -35,12 +37,13 @@ typedef struct paintingnew paintingnew_t;
  * when it is destroyed, which happens with its parent task if the caller set
  * one (see wuss_set_task_parent). Width and height start at the usual 640 x
  * 480 on the desktop palette's lightest colour and then keep what was last
- * asked for. The strings must
- * outlive the dialogue */
+ * asked for. with_depth offers the colour depth, else the row is collapsed.
+ * The strings must outlive the dialogue */
 result_t paintingnew_create(paintingnew_t          **slot,
                             wuss_t                  *wuss,
                             const char              *title,
                             const char              *action,
+                            int                      with_depth,
                             paintingnew_accept_fn_t *accept,
                             void                    *opaque);
 

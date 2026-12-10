@@ -3,6 +3,7 @@
 #if defined(WUSS_APP) && defined(WUSS_ICONBAR)
 
 #include <errno.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -100,6 +101,8 @@ static struct
 {
   char             root[DPTLIB_MAXPATH];
   filing_run_fn_t  run;
+  filing_editors_fn_t   editors;
+  filing_open_with_fn_t open_with;
 
   /* the task installed by filing_app_create, so installing it again (e.g.
    * from both the startup list and AppsFiler) does not add a second icon */
@@ -110,6 +113,78 @@ g;
 void filing_set_run_fn(filing_run_fn_t fn)
 {
   g.run = fn;
+}
+
+void filing_set_open_with_fns(filing_editors_fn_t   editors,
+                              filing_open_with_fn_t open)
+{
+  g.editors   = editors;
+  g.open_with = open;
+}
+
+int filing_editors_common(const filetype_t *types,
+                          int               ntypes,
+                          const char      **names,
+                          int              *nspecific,
+                          int              *ndefault)
+{
+  const char *dflt;
+  int         n;
+  int         t;
+  const char *got[FILING_OPEN_WITH_MAX];
+  int         gotspecific;
+  const char *gotdflt;
+  int         ngot;
+  int         nspec;
+  int         keep;
+  int         i;
+  int         j;
+
+  *nspecific = 0;
+  *ndefault  = 0;
+  if (ntypes == 0 || g.editors == NULL)
+    return 0;
+
+  n = g.editors(types[0], names, FILING_OPEN_WITH_MAX, nspecific, &dflt);
+
+  /* keep only the names every other type lists too, in the same order */
+  for (t = 1; t < ntypes; t++)
+  {
+    ngot = g.editors(types[t], got, FILING_OPEN_WITH_MAX, &gotspecific,
+                     &gotdflt);
+    if (dflt != NULL && (gotdflt == NULL || strcmp(dflt, gotdflt) != 0))
+      dflt = NULL;
+    nspec      = *nspecific;
+    *nspecific = 0;
+    keep       = 0;
+    for (i = 0; i < n; i++)
+    {
+      for (j = 0; j < ngot; j++)
+        if (strcmp(names[i], got[j]) == 0)
+          break;
+      if (j == ngot)
+        continue;
+
+      if (i < nspec)
+        (*nspecific)++;
+      names[keep++] = names[i];
+    }
+    n = keep;
+  }
+
+  /* move the default to the front; the rows ahead of it shift down */
+  if (dflt != NULL)
+    for (i = 0; i < n; i++)
+      if (strcmp(names[i], dflt) == 0)
+      {
+        for (j = i; j > 0; j--)
+          names[j] = names[j - 1];
+        names[0]  = dflt;
+        *ndefault = 1;
+        break;
+      }
+
+  return n;
 }
 
 void filing_set_root(const char *root)
@@ -153,7 +228,8 @@ const char *filing_root(void)
   return g.root[0] != '\0' ? g.root : filing_default_root();
 }
 
-/* report a failure, or with title set a result, printf-style */
+/* report a failure, or with title set a result for information,
+ * printf-style */
 static void filing_report(filing_task_t *task,
                           const char    *title,
                           const char    *fmt,
@@ -168,6 +244,8 @@ static void filing_report(filing_task_t *task,
 
   (void) wuss_error_report(task->wuss, "file_dir",
                            title != NULL ? title : "Filing", message,
+                           title != NULL ? wuss_ERROR_KIND_INFO
+                                         : wuss_ERROR_KIND_ERROR,
                            wuss_ERROR_BUTTONS_OK, NULL, NULL);
 }
 
@@ -450,7 +528,8 @@ static void filing_open_bounced(filing_task_t        *task,
            "No application to open files of type &%03X",
            open->filetype.riscos);
   (void) wuss_error_report(task->wuss, "file_dir", "Filing", message,
-                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                           NULL, NULL);
 }
 
 static result_t filing_activate(wuss_gridview_t *gridview,
@@ -493,9 +572,8 @@ static result_t filing_activate(wuss_gridview_t *gridview,
 
 /* ----------------------------------------------------------------------- */
 
-/* wuss_gridview_drag_fn_t: a file pressed and moved past the drag threshold
- * starts a core drag, and its path is remembered for filing_drop. Directories
- * are not draggable. */
+/* wuss_gridview_drag_fn_t: an item pressed and moved past the drag threshold
+ * starts a core drag, and its path is remembered for filing_drop. */
 static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
 {
   filing_window_t       *fw;
@@ -505,7 +583,7 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
 
   fw    = opaque;
   entry = dirlist_get(fw->listing, index);
-  if (entry == NULL || entry->is_dir)
+  if (entry == NULL)
     return 0;
 
   if (filing_join(fw->owner->drag_path, sizeof(fw->owner->drag_path),
@@ -518,17 +596,219 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
   return 1;
 }
 
-/* The drag from window ended: offer the file to the window or icon bar icon
- * it was dropped on. Drops on nothing, on a Filer window or after Escape do
- * nothing. As RISC OS, an ADJUST drag closes window once the transfer
- * completes. */
+static void filing_close_under(filing_task_t *task, const char *path);
+static void filing_rescan_parent(filing_task_t *task, const char *path);
+
+/* the fileops_copy flags the Force and Newer options give */
+static unsigned int filing_copy_flags(const filing_task_t *task)
+{
+  unsigned int flags;
+
+  flags = 0;
+  if (task->options & (1u << FILING_OPTIONS_FORCE))
+    flags |= fileops_FORCE;
+  if (task->options & (1u << FILING_OPTIONS_NEWER))
+    flags |= fileops_NEWER;
+
+  return flags;
+}
+
+/* Copy src into the directory to->path, or with move set move it there. A
+ * move renames, or where that fails (as across devices) copies then deletes
+ * the original. */
+static result_t filing_transfer_one(filing_task_t   *task,
+                                    const char      *src,
+                                    filing_window_t *to,
+                                    int              move)
+{
+  result_t rc;
+  char     dst[DPTLIB_MAXPATH];
+
+  if (filing_join(dst, sizeof(dst), to->path, path_leaf(src)) >=
+      (int) sizeof(dst))
+    return result_BAD_ARG;
+
+  if (strcmp(src, dst) == 0) /* dropped back into its own directory */
+    return result_OK;
+
+  errno = 0;
+  if (move && !path_exists(dst) && rename(src, dst) == 0)
+  {
+    rc = result_OK;
+  }
+  else
+  {
+    rc = fileops_copy(src, dst, filing_copy_flags(task));
+    if (rc == result_OK && move)
+      rc = fileops_delete(src);
+  }
+
+  if (move && rc == result_OK)
+    filing_close_under(task, src);
+
+  return rc;
+}
+
+/* whether the dragged item path is selected in from (or NULL), so that the
+ * drag takes the rest of from's selection with it */
+static int filing_drag_is_selected(const filing_window_t *from,
+                                   const char            *path)
+{
+  const dirlist_entry_t *entry;
+  int                    i;
+
+  for (i = 0; from != NULL && i < dirlist_count(from->listing); i++)
+  {
+    entry = dirlist_get(from->listing, i);
+    if (entry != NULL && strcmp(entry->leaf, path_leaf(path)) == 0)
+      return wuss_gridview_is_selected(from->gridview, i);
+  }
+
+  return 0;
+}
+
+/* As RISC OS, an item dragged from one directory display to another is
+ * copied there, or with Shift held moved. A dragged item that is selected
+ * in from takes the rest of from's selection with it. path is the dragged
+ * item; from is the window it came from, or NULL. Reports the first
+ * failure, and returns the number of items that failed. */
+static int filing_transfer(filing_task_t   *task,
+                           const char      *path,
+                           filing_window_t *from,
+                           filing_window_t *to)
+{
+  result_t               rc;
+  int                    move;
+  int                    all;
+  int                    i;
+  const dirlist_entry_t *entry;
+  char                   src[DPTLIB_MAXPATH];
+  int                    failed;
+  char                   message[256];
+
+  move = (wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) != 0;
+  all  = filing_drag_is_selected(from, path);
+
+  failed = 0;
+  if (!all)
+  {
+    rc     = filing_transfer_one(task, path, to, move);
+    failed = rc != result_OK;
+    if (failed)
+      snprintf(message, sizeof(message), "Cannot %s '%s': %s",
+               move ? "move" : "copy", path_leaf(path), filing_why(rc));
+  }
+  else
+  {
+    /* from's listing stays as it was until the rescan below */
+    for (i = 0; i < dirlist_count(from->listing); i++)
+    {
+      entry = dirlist_get(from->listing, i);
+      if (entry == NULL || !wuss_gridview_is_selected(from->gridview, i) ||
+          filing_join(src, sizeof(src), from->path, entry->leaf) >=
+          (int) sizeof(src))
+        continue;
+
+      rc = filing_transfer_one(task, src, to, move);
+      if (rc != result_OK && failed++ == 0)
+        snprintf(message, sizeof(message), "Cannot %s '%s': %s",
+                 move ? "move" : "copy", entry->leaf, filing_why(rc));
+    }
+  }
+
+  if (move)
+    filing_rescan_parent(task, path);
+
+  wuss_gridview_clear_selection(to->gridview);
+  filing_rescan(to);
+
+  if (failed)
+    filing_report(task, NULL, "%s", message);
+
+  return failed;
+}
+
+/* Offer path to target as a DataLoad. As RISC OS, a directory is offered
+ * too: a target that cannot take one leaves it to bounce. Sets *ref to the
+ * message's reference, or leaves it alone. */
+static void filing_offer(filing_task_t           *task,
+                         const wuss_msg_target_t *target,
+                         const char              *path,
+                         unsigned int            *ref)
+{
+  unsigned int sent;
+
+  if (wuss_send_recorded_to(task->delegate, target,
+                            wuss_MESSAGE_DATA_LOAD, path,
+                            strlen(path) + 1, 0, &sent) == result_OK)
+    *ref = sent;
+}
+
+/* Describe fw's selection for a wuss_MESSAGE_FILER_SELECTION: its screen
+ * box and cell range, and in count the items it holds. */
+static void filing_describe_selection(const filing_window_t  *fw,
+                                      wuss_filer_selection_t *sel)
+{
+  box_t                  content;
+  point_t                scroll;
+  int                    columns;
+  int                    i;
+  const dirlist_entry_t *entry;
+  box_t                  cell;
+
+  wuss_window_get_content_bounds(fw->window, &content);
+  wuss_window_get_scroll(fw->window, &scroll);
+  columns = MAX(1, wuss_gridview_get_columns(fw->gridview));
+
+  memset(sel, 0, sizeof(*sel));
+  box_reset(&sel->box);
+  wuss_gridview_get_cell_size(fw->gridview, &sel->item);
+  sel->mode = (int) wuss_gridview_get_mode(fw->gridview);
+  sel->col0 = INT_MAX;
+  sel->row0 = INT_MAX;
+  sel->col1 = -1;
+  sel->row1 = -1;
+
+  for (i = 0; i < dirlist_count(fw->listing); i++)
+  {
+    entry = dirlist_get(fw->listing, i);
+    if (entry == NULL || !wuss_gridview_is_selected(fw->gridview, i))
+      continue;
+
+    wuss_gridview_cell_box(fw->gridview, i, &cell);
+    box_union(&sel->box, &cell, &sel->box);
+    sel->col0 = MIN(sel->col0, i % columns);
+    sel->row0 = MIN(sel->row0, i / columns);
+    sel->col1 = MAX(sel->col1, i % columns);
+    sel->row1 = MAX(sel->row1, i / columns);
+    sel->count++;
+  }
+
+  box_translated(&sel->box, content.x0 - scroll.x, content.y0 - scroll.y,
+                 &sel->box);
+}
+
+/* The drag from window ended. On another Filer window, copy or move the
+ * item there (see filing_transfer). Else offer each item to the window or
+ * icon bar icon it was dropped on, directories included: a dragged item
+ * that is selected takes the rest of the selection with it, as
+ * filing_transfer, and a wuss_MESSAGE_FILER_SELECTION goes first. Drops on
+ * nothing, on window itself or after Escape do nothing. As RISC
+ * OS, an ADJUST drag closes window once the transfer completes; window
+ * stays open if any item fails. */
 static void filing_drop(filing_task_t      *task,
                         wuss_window_t      *window,
                         const wuss_event_t *event)
 {
-  char              path[DPTLIB_MAXPATH];
-  wuss_msg_target_t target = { NULL, NULL };
-  unsigned int      ref;
+  char                   path[DPTLIB_MAXPATH];
+  filing_window_t       *to;
+  filing_window_t       *from;
+  wuss_msg_target_t      target = { NULL, NULL };
+  unsigned int           ref;
+  wuss_filer_selection_t sel;
+  int                    i;
+  const dirlist_entry_t *entry;
+  char                   src[DPTLIB_MAXPATH];
 
   if (task->drag_path[0] == '\0')
     return;
@@ -536,17 +816,52 @@ static void filing_drop(filing_task_t      *task,
   memcpy(path, task->drag_path, sizeof(path));
   task->drag_path[0] = '\0';
 
-  if (event->data.drag_end.cancelled || event->data.drag_end.drop == NULL ||
-      filing_find_by_window(task, event->data.drag_end.drop) != NULL)
+  if (event->data.drag_end.cancelled || event->data.drag_end.drop == NULL)
     return;
+
+  from = filing_find_by_window(task, window);
+
+  to = filing_find_by_window(task, event->data.drag_end.drop);
+  if (to != NULL)
+  {
+    if (from == to)
+      return;
+
+    if (filing_transfer(task, path, from, to) == 0 &&
+        (event->data.drag_end.button & wuss_BUTTON_ADJUST))
+      (void) wuss_window_try_close(window);
+    return;
+  }
 
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
 
-  if (wuss_send_recorded_to(task->delegate, &target,
-                            wuss_MESSAGE_DATA_LOAD, path,
-                            strlen(path) + 1, 0, &ref) != result_OK ||
-      (event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0)
+  /* the last DataLoad's reference: its acknowledgement closes window */
+  ref = 0;
+  if (!filing_drag_is_selected(from, path))
+  {
+    filing_offer(task, &target, path, &ref);
+  }
+  else
+  {
+    filing_describe_selection(from, &sel);
+    if (sel.count > 0)
+      (void) wuss_send_to(task->delegate, &target,
+                          wuss_MESSAGE_FILER_SELECTION, &sel, sizeof(sel), 0);
+
+    for (i = 0; i < dirlist_count(from->listing); i++)
+    {
+      entry = dirlist_get(from->listing, i);
+      if (entry == NULL || !wuss_gridview_is_selected(from->gridview, i) ||
+          filing_join(src, sizeof(src), from->path, entry->leaf) >=
+          (int) sizeof(src))
+        continue;
+
+      filing_offer(task, &target, src, &ref);
+    }
+  }
+
+  if (ref == 0 || (event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0)
     return;
 
   task->load_ref   = ref;
@@ -702,7 +1017,13 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
 
   /* the name box, Copy and Info rows get their windows from
    * filing_prompt_create. Copy's Save As box is filled by filing_menu_update,
-   * as its own task never sees PRE_SHOW. */
+   * as its own task never sees PRE_SHOW. Open with's rows are filled by
+   * filing_menu_update too. */
+  WUSS_MENU_TITLE(task->open_with_menu, "Open with", task->open_with_items,
+                  0);
+  WUSS_MENU_ITEM_MENU(task->sel_menu_items, FILING_SEL_MENU_OPEN_WITH,
+                      "Open with", wuss_MENU_ITEM_NONE,
+                      &task->open_with_menu);
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_COPY, "Copy",
                         wuss_MENU_ITEM_NONE, NULL);
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_RENAME,
@@ -1007,8 +1328,8 @@ static void filing_rescan_parent(filing_task_t *task, const char *path)
 
 /* Do op (a FILING_SEL_MENU_x row) to every selected item in fw: Delete,
  * Stamp, Count or, with bit, toggle one access bit as the first item has it.
- * Then rescan, and report the first failure, the count, or with Verbose what
- * was done to more than one item. */
+ * Then rescan, and report the first failure or the count. A success is
+ * silent. */
 static void filing_selection_op(filing_task_t   *task,
                                 filing_window_t *fw,
                                 int              op,
@@ -1022,7 +1343,6 @@ static void filing_selection_op(filing_task_t   *task,
   unsigned int           access;
   fileops_count_t        total;
   fileops_count_t        one;
-  int                    done;
   int                    failed;
   char                   message[256];
   int                    i;
@@ -1040,7 +1360,6 @@ static void filing_selection_op(filing_task_t   *task,
     set = (access & bit) == 0;
 
   memset(&total, 0, sizeof(total));
-  done   = 0;
   failed = 0;
   for (i = 0; i < dirlist_count(fw->listing); i++)
   {
@@ -1089,7 +1408,6 @@ static void filing_selection_op(filing_task_t   *task,
       continue;
     }
 
-    done++;
     if (op == FILING_SEL_MENU_DELETE)
       filing_close_under(task, path);
   }
@@ -1108,8 +1426,6 @@ static void filing_selection_op(filing_task_t   *task,
   else if (op == FILING_SEL_MENU_COUNT)
     filing_report(task, "Count", "%lld files, %lld directories, %lld bytes",
                   total.files, total.dirs, total.bytes);
-  else if ((task->options & (1u << FILING_OPTIONS_VERBOSE)) && done > 1)
-    filing_report(task, "Filing", "Done to %d items: %s", done, verb);
 }
 
 /* error box choice: run the Delete or Stamp that waited for it */
@@ -1166,9 +1482,9 @@ static void filing_confirm(filing_task_t *task, filing_window_t *fw, int op)
 
   task->confirm_window = fw->window;
   task->confirm_op     = op;
-  (void) wuss_error_report(task->wuss, "file_dir", "Filing", message,
-                           wuss_ERROR_BUTTONS_OK_CANCEL, filing_confirmed,
-                           task);
+  (void) wuss_error_confirm(task->wuss, "file_dir", "Filing", message,
+                            op == FILING_SEL_MENU_DELETE ? "Delete" : "Stamp",
+                            filing_confirmed, task);
 }
 
 /* Point Copy's Save As box at entry in fw. It shows the leaf. Save copies
@@ -1695,17 +2011,10 @@ static result_t filing_copy_save(const char *path, void *opaque)
 {
   result_t       rc;
   filing_task_t *task;
-  unsigned int   flags;
 
   task = opaque;
 
-  flags = 0;
-  if (task->options & (1u << FILING_OPTIONS_FORCE))
-    flags |= fileops_FORCE;
-  if (task->options & (1u << FILING_OPTIONS_NEWER))
-    flags |= fileops_NEWER;
-
-  rc = fileops_copy(task->copy_src, path, flags);
+  rc = fileops_copy(task->copy_src, path, filing_copy_flags(task));
   if (rc == result_OK)
     filing_rescan_parent(task, path);
 
@@ -1865,6 +2174,103 @@ static result_t filing_prompt_fill(filing_task_t   *task,
 
 /* ----------------------------------------------------------------------- */
 
+/* ponytail: a selection of more distinct filetypes than this shades Open
+ * with. Raise it if that ever bites */
+#define FILING_OPEN_WITH_TYPES 16
+
+/* Fill types (capacity max) with the distinct filetypes of the files
+ * selected in fw; directories are skipped. Returns their number, or 0 if
+ * there are more than max. */
+static int filing_selected_types(const filing_window_t *fw,
+                                 filetype_t            *types,
+                                 int                    max)
+{
+  int                    n;
+  int                    i;
+  const dirlist_entry_t *entry;
+  int                    j;
+
+  n = 0;
+  for (i = 0; i < dirlist_count(fw->listing); i++)
+  {
+    if (!wuss_gridview_is_selected(fw->gridview, i))
+      continue;
+
+    entry = dirlist_get(fw->listing, i);
+    if (entry == NULL || entry->is_dir)
+      continue;
+
+    for (j = 0; j < n; j++)
+      if (types[j].riscos == entry->type.riscos)
+        break;
+    if (j < n)
+      continue;
+
+    if (n == max)
+      return 0;
+    types[n++] = entry->type;
+  }
+
+  return n;
+}
+
+/* fill the Open with submenu with a row for each app that can open every
+ * file selected in fw, and shade its row when there is none. Dividers set
+ * the default app (first) and the apps that take any type (last) apart
+ * from the rest. */
+static void filing_open_with_update(filing_task_t         *task,
+                                    const filing_window_t *fw)
+{
+  filetype_t types[FILING_OPEN_WITH_TYPES];
+  int        ntypes;
+  int        nspecific;
+  int        ndefault;
+  int        n;
+  int        i;
+
+  ntypes = fw != NULL ? filing_selected_types(fw, types, NELEMS(types)) : 0;
+  n      = filing_editors_common(types, ntypes, task->open_with_names,
+                                 &nspecific, &ndefault);
+  for (i = 0; i < n; i++)
+    WUSS_MENU_ITEM(task->open_with_items, i, task->open_with_names[i],
+                   i > 0 && (i == ndefault || i == nspecific)
+                   ? wuss_MENU_ITEM_DASHED : wuss_MENU_ITEM_NONE);
+  task->open_with_menu.nitems = n;
+
+  wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
+                              FILING_SEL_MENU_OPEN_WITH, n == 0);
+}
+
+/* open every file selected in fw in the app on Open with's row */
+static void filing_open_with(filing_task_t         *task,
+                             const filing_window_t *fw,
+                             int                    row)
+{
+  const char            *name;
+  int                    i;
+  const dirlist_entry_t *entry;
+  char                   path[DPTLIB_MAXPATH];
+
+  if (g.open_with == NULL || row < 0 ||
+      row >= task->open_with_menu.nitems)
+    return;
+
+  name = task->open_with_names[row];
+  for (i = 0; i < dirlist_count(fw->listing); i++)
+  {
+    if (!wuss_gridview_is_selected(fw->gridview, i))
+      continue;
+
+    entry = dirlist_get(fw->listing, i);
+    if (entry == NULL || entry->is_dir ||
+        filing_join(path, sizeof(path), fw->path, entry->leaf) >=
+        (int) sizeof(path))
+      continue;
+
+    (void) g.open_with(name, path);
+  }
+}
+
 /* set which rows apply to the window the menu was opened over, from its
  * listing and selection. Called as the menu opens and again after a pick that
  * leaves it open (ADJUST) and changes the selection. */
@@ -1904,6 +2310,7 @@ static void filing_menu_update(filing_task_t *task)
     wuss_menu_tick_item_live(task->menu_handle, &task->display_menu, i,
                              i == mode || i == sort);
   filing_menu_enable(task, FILING_MENU_SELECTION, selected > 0);
+  filing_open_with_update(task, fw);
   /* rows that act on one item, or that name one */
   wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
                               FILING_SEL_MENU_COPY, selected != 1);
@@ -1964,8 +2371,9 @@ static void filing_ib_menu_update(filing_task_t *task)
 
 static result_t filing_iconbar_menu_open(filing_task_t *task)
 {
-  static const wuss_proginfo_desc_t desc =
-    TASK_PROGINFO_DESC("Filing", "Directory display and file save target");
+  const wuss_proginfo_desc_t desc =
+    TASK_PROGINFO_DESC("Filing", "Directory display and file save target",
+                       wuss_task_iconpool_find(task->delegate, "app_filing"));
 
   task->ib_menu_items[FILING_IB_MENU_INFO].window =
     wuss_proginfo_window(task->delegate, &desc);
@@ -1994,19 +2402,19 @@ static result_t filing_menu_open(filing_task_t *task, wuss_window_t *window)
 }
 
 /* validates the dropped leafname and, on success, fills 'path' (capacity
- * DPTLIB_MAXPATH) with fw's directory plus that leaf. returns result_OK, or
- * a code describing why the save cannot proceed (bad leafname, or the
- * resulting path too long) -- either way the caller must not acknowledge
- * the DataSave, so the transfer bounces. */
-static result_t filing_build_save_path(const filing_window_t *fw,
-                                       const char            *leaf,
-                                       char                  *path,
-                                       size_t                 cap)
+ * DPTLIB_MAXPATH) with dir plus that leaf. returns result_OK, or a code
+ * describing why the save cannot proceed (bad leafname, or the resulting
+ * path too long) -- either way the caller must not acknowledge the
+ * DataSave, so the transfer bounces. */
+static result_t filing_build_save_path(const char *dir,
+                                       const char *leaf,
+                                       char       *path,
+                                       size_t      cap)
 {
   if (!path_leaf_valid(leaf))
     return result_BAD_ARG;
 
-  if (filing_join(path, cap, fw->path, leaf) >= (int) cap)
+  if (filing_join(path, cap, dir, leaf) >= (int) cap)
     return result_BAD_ARG;
 
   return result_OK;
@@ -2027,15 +2435,25 @@ static result_t filing_message(filing_task_t      *task,
   if (msg->action == wuss_MESSAGE_DATA_SAVE)
   {
     const wuss_data_save_t *payload;
+    const char             *dir;
     wuss_data_save_ack_t    ack;
 
-    fw = filing_find_by_window(task, window);
-    if (fw == NULL)
-      return result_OK; /* not one of ours; leave it to bounce */
+    /* a save to the icon bar icon goes to the root, as RISC OS */
+    if (msg->icon != NULL && msg->icon == task->iconbar_icon)
+    {
+      dir = filing_root();
+    }
+    else
+    {
+      fw = filing_find_by_window(task, window);
+      if (fw == NULL)
+        return result_OK; /* not one of ours; leave it to bounce */
+      dir = fw->path;
+    }
 
     payload = (const wuss_data_save_t *) msg->data;
-    if (filing_build_save_path(fw, payload->leafname, ack.path,
-                              sizeof(ack.path)) != result_OK)
+    if (filing_build_save_path(dir, payload->leafname, ack.path,
+                               sizeof(ack.path)) != result_OK)
       return result_OK; /* invalid leaf or path too long: never
                          * acknowledged, so the send bounces naturally */
 
@@ -2048,6 +2466,16 @@ static result_t filing_message(filing_task_t      *task,
 
   if (msg->action == wuss_MESSAGE_DATA_LOAD)
   {
+    if (msg->icon != NULL && msg->icon == task->iconbar_icon)
+    {
+      /* saved into the root: refresh its display, if open */
+      fw = filing_find_root(task);
+      if (fw != NULL)
+        filing_rescan(fw);
+      (void) wuss_acknowledge(task->delegate, msg);
+      return result_OK;
+    }
+
     fw = filing_find_by_window(task, window);
     if (fw == NULL)
       return result_OK;
@@ -2111,10 +2539,11 @@ result_t filing_handle(wuss_window_t      *window,
 
     if (window != NULL)
       return result_OK; /* not the icon bar icon */
+    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU) /* opens on press */
+      return event->data.iconbar_icon.action == wuss_MOUSE_DOWN ?
+             filing_iconbar_menu_open(task) : result_OK;
     if (event->data.iconbar_icon.action != wuss_MOUSE_UP)
       return result_OK;
-    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU)
-      return filing_iconbar_menu_open(task);
     if (filing_hidden(task)) /* the click only reveals; it opens nothing new */
       return filing_set_hidden(task, 0);
     if ((event->data.iconbar_icon.button & wuss_BUTTON_SELECT) == 0)
@@ -2178,6 +2607,12 @@ result_t filing_handle(wuss_window_t      *window,
                             g_filing_access_bit[event->data.menu_select.index]);
         filing_menu_update(task);
       }
+      return result_OK;
+    }
+    if (event->data.menu_select.menu == &task->open_with_menu)
+    {
+      if (fw != NULL)
+        filing_open_with(task, fw, event->data.menu_select.index);
       return result_OK;
     }
     if (event->data.menu_select.menu == &task->sel_menu)

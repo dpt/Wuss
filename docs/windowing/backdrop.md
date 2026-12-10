@@ -8,7 +8,7 @@ This document specifies how the desktop backdrop behaves. It covers:
 - how the user changes its look
 - where notes live.
 
-The core `wuss_WINDOW_BACKDROP` flag and the Pinboard and Jottings demo tasks
+The core `wuss_WINDOW_BACKDROP` flag and the Pinboard and Jottings tasks
 implement it. Where the implementation falls
 short of the original specification, the text says so. See
 [ADR 0002](../adr/0002-backdrop-is-a-window.md) for why the backdrop is a
@@ -50,7 +50,7 @@ One public window flag, `wuss_WINDOW_BACKDROP`:
 
 ## Pinboard task
 
-The Pinboard is a demo task under `apps/wuss/tasks/pinboard/`. It owns the
+The Pinboard is a task under `apps/wuss/tasks/pinboard/`. It owns the
 backdrop window and is the only thing that gives the backdrop behaviour. With
 the Pinboard not running, the desktop is backdrop paint only.
 
@@ -139,7 +139,10 @@ Pinboard
   running app claims the file, the Pinboard starts the app for its type and
   sends it once more, as Filing does.
 - **Drag out.** Dropping a pinned icon on another window sends that window
-  `wuss_MESSAGE_DATA_LOAD(path)`, as the Filing task's drag-out does.
+  `wuss_MESSAGE_DATA_LOAD(path)`, as the Filing task's drag-out does. A
+  selected icon takes the whole selection: the Pinboard first sends
+  `wuss_MESSAGE_FILER_SELECTION` (see `wuss_filer_selection_t`), then one
+  DataLoad for each selected icon, directories included.
 - **Remove.** `Selection > Remove` unpins the icon. It never deletes the
   file.
 - **Missing files.** A pinned path that no longer exists remains pinned.
@@ -260,10 +263,12 @@ through messages.
 
 Only note files persist. A note's text survives once the user pins the note,
 because pinning writes it to the permanent notes directory. Pinned icons and
-their positions, unpinned note text, note window positions and a changed
-backdrop all last only for the session. To keep those needs a pin file and a
-choices system. That is out of scope here. The user can pin a note file from
-an earlier session again from the Filing task.
+their positions, unpinned note text and note window positions last only for
+the session. To keep those needs a pin file. That is out of scope here. The
+user can pin a note file from an earlier session again from the Filing task.
+
+A backdrop pattern set from Configuring persists in the choices file. See
+[choices.md](choices.md).
 
 ## Open questions
 

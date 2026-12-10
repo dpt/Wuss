@@ -69,6 +69,9 @@ static result_t proginfo_fillout(void *opaque)
   pi = opaque;
 
   nrows = proginfo_rows(&pi->pending, rows);
+  wuss_info_set_image(pi->info, pi->pending.icon);
+  /* the name, when present, is always the first row */
+  wuss_info_set_bold_row(pi->info, (pi->pending.name != NULL) ? 0 : -1);
 
   return wuss_info_set_rows(pi->info, rows, nrows);
 }

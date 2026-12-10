@@ -104,7 +104,8 @@ static void jotting_report(jotting_t *note, const char *message)
 
   taskapp_glyph_name("Jottings", glyph);
   (void) wuss_error_report(note->wuss, glyph, "Jottings", message,
-                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
+                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                           NULL, NULL);
 }
 
 /* room for extra more bytes, plus the terminator */
@@ -296,9 +297,8 @@ static void jotting_delete(jotting_t *note)
   g_doomed = note;
   snprintf(message, sizeof(message), "Delete the note %s?",
            path_leaf(note->path));
-  (void) wuss_error_report(note->wuss, NULL, "Jottings", message,
-                           wuss_ERROR_BUTTONS_OK_CANCEL, jotting_delete_chosen,
-                           NULL);
+  (void) wuss_error_confirm(note->wuss, NULL, "Jottings", message, "Delete",
+                            jotting_delete_chosen, NULL);
 }
 
 static result_t jotting_set_editing(jotting_t *note, bool editing)
@@ -656,7 +656,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
     return result_OOM;
 
   note->wuss       = wuss;
-  note->colour     = colour_rgb(0xFF, 0xFF, 0x80);
+  note->colour     = wuss_get_palette(wuss, NULL)[15]; /* desktop colour 15 */
   note->editing    = true; /* a new note is typed into at once */
   note->md.font    = wuss_get_font(wuss);
   note->md.leading = 2;
@@ -782,14 +782,20 @@ static const unsigned short jottings_opens[] =
   filetype_RISCOS_MARKDOWN, 0
 };
 
-static const taskapp_desc_t jottings_desc =
+static const unsigned short jottings_edits[] =
+{
+  filetype_RISCOS_TEXT, 0
+};
+
+const taskapp_desc_t jottings_desc =
 {
   .name      = "Jottings",
   .purpose   = "Sticky notes for the desktop",
   .create    = (taskapp_create_fn_t) jotting_create,
   .data_load = (taskapp_data_load_fn_t) jotting_load,
   .opens     = jottings_opens,
-  .claims    = jottings_claims
+  .claims    = jottings_claims,
+  .edits     = jottings_edits
 };
 
 /* make a note showing text, or a blank one being edited for NULL */
@@ -928,8 +934,18 @@ static result_t jotting_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_CLOSE_ADJUST:
-    return task_close_adjust(note->wuss, note->delegate, window, note->path,
-                             event);
+  {
+    char where[DPTLIB_MAXPATH];
+
+    /* a note with no file yet will be saved in the Notes directory, so open
+     * that: path_parent of a leaf in it */
+    if (note->path[0] != '\0')
+      snprintf(where, sizeof(where), "%s", note->path);
+    else
+      snprintf(where, sizeof(where), "%s" JOTTING_SEP "x", g_notes);
+
+    return task_close_adjust(note->wuss, note->delegate, window, where, event);
+  }
 
   case wuss_EVENT_MESSAGE_BOUNCED:
     if (event->data.message->action == wuss_MESSAGE_PINBOARD_PIN)

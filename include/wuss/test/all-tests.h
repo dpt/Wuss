@@ -7,8 +7,13 @@
 
 typedef result_t (testfn_t)(const char *resources);
 
-extern testfn_t gridview_bench_test,
+extern testfn_t choices_test,
+                filing_test,
+                gridview_bench_test,
+                hexingdoc_test,
+                letteringface_test,
                 paintingdoc_test,
+                textstyle_test,
                 texturinggen_test,
                 wuss_api_test,
                 wuss_menu_test,
@@ -17,6 +22,7 @@ extern testfn_t gridview_bench_test,
                 wuss_hourglass_test,
                 wuss_message_test,
                 wuss_drag_test,
+                wuss_autoscroll_test,
                 wuss_task_test,
                 wuss_content_test,
                 wuss_stack_test,

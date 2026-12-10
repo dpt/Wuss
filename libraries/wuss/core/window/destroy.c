@@ -68,6 +68,7 @@ void wuss_window_destroy(wuss_window_t *doomed)
   wuss__focus_forget_window(wuss, doomed);
   wuss__drag_forget_window(wuss, doomed);
   wuss__capture_forget_window(wuss, doomed);
+  wuss__autoscroll_forget_window(wuss, doomed);
 
   /* Stop double-click detection matching a freed window: a later
    * wuss_window_create could reuse this address, giving a false match.

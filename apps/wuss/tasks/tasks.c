@@ -6,9 +6,7 @@
 #include "base/debug.h"
 #include "base/result.h"
 #include "base/utils.h"
-#include "framebuf/bitmap.h"
 #include "framebuf/colour.h"
-#include "framebuf/pixelfmt.h"
 #include "wuss/iconbar.h"
 #include "wuss/task.h"
 #include "wuss/wuss.h"
@@ -17,6 +15,7 @@
 #include "wuss/message.h"
 #include "wuss/component/proginfo.h"
 
+#include "choices.h"
 #include "frontend.h"
 #include "tasks.h"
 
@@ -137,6 +136,7 @@ g_utilities_tasks[] =
 {
   { "Clock", clock_app_create },
   { "Configuring", configuring_app_create },
+  { "Hexing", hexing_app_create },
   { "Pooling", pooling_app_create },
   { "Shortcuts", shortcuts_app_create }
 },
@@ -246,30 +246,12 @@ result_t task_handle_event(wuss_window_t      *window,
 
   NOT_USED(task_data);
 
+  /* A desktop palette change leaves the physical palette alone:
+   * wuss_set_palette rematches the fills to the unchanged screen palette.
+   * Only a Screen palette pick, a mode change and a theme change replace
+   * it. */
   if (event->kind == wuss_EVENT_PALETTE)
-  {
-    /* wuss_set_palette already updated wuss's own copy and re-cached
-     * furniture; read the new array back and push it on to the framebuffer
-     * bitmap and any physical palette, so callers (e.g. the palette picker)
-     * never need to know the frontend exists. bitmap_set_palette reads
-     * every entry g.bm's own format needs (up to 256 for p8), not just
-     * wuss's fixed-size UI palette, so pad out to match -- same as the
-     * startup array run_wuss builds. */
-    const colour_t *palette;
-    int             npalette;
-    colour_t        scr_palette[256];
-    int             scr_nentries;
-
-    palette      = wuss_get_palette(g_tasks.wuss, &npalette);
-    scr_nentries = pixelfmt_paletted_nentries(g_tasks.bm->format);
-    if (scr_nentries > 0)
-    {
-      tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-      bitmap_set_palette(NULL, g_tasks.bm, scr_palette);
-      wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
-    }
     return result_OK;
-  }
 
   if (event->kind == wuss_EVENT_PRE_SHOW)
   {
@@ -353,8 +335,9 @@ result_t task_handle_event(wuss_window_t      *window,
 #ifdef WUSS_ICONBAR
 result_t tasks_open_menu(void)
 {
-  static const wuss_proginfo_desc_t desc =
-    TASK_PROGINFO_DESC("Wuss", "Graphical User Interface");
+  const wuss_proginfo_desc_t desc =
+    TASK_PROGINFO_DESC("Wuss", "Graphical User Interface",
+                       taskapp_glyph(g_tasks.menu_task, "Wuss"));
 
   g_task_items[TASK_ITEM_INFO].window =
     wuss_proginfo_window(g_tasks.menu_task, &desc);
@@ -499,7 +482,8 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers)
       (code == '=' || code == '+' || code == '-'))
   {
     wuss_frontend_zoom(g_tasks.frontend, code == '-' ? -1 : 1);
-    return result_OK;
+    g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+    return choices_save();
   }
 
   /* Ctrl-0: actual size */
@@ -507,7 +491,8 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers)
   {
     while (wuss_frontend_get_zoom(g_tasks.frontend) > 1)
       wuss_frontend_zoom(g_tasks.frontend, -1);
-    return result_OK;
+    g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+    return choices_save();
   }
 
   key.kind               = wuss_EVENT_KEY;
@@ -627,6 +612,70 @@ result_t tasks_run_type(filetype_t type)
                                                    : result_NOT_FOUND;
 
   return result_NOT_FOUND;
+}
+
+/* The apps a Filer's "Open with" can offer, in name order. Their names are
+ * as in the tables above. */
+static const taskapp_desc_t *const g_editors[] =
+{
+  &dithering_desc,
+  &effecting_desc,
+  &hexing_desc,
+  &jottings_desc,
+  &painting_desc,
+  &reading_desc,
+  &resizing_desc,
+  &viewing_desc
+};
+
+int tasks_editors(filetype_t   type,
+                  const char **names,
+                  int          max,
+                  int         *nspecific,
+                  const char **dflt)
+{
+  size_t                i;
+  int                   n;
+  int                   any;
+  const taskapp_desc_t *desc;
+
+  /* the default is the app a double-click starts */
+  *dflt = NULL;
+  for (i = 0; i < NELEMS(g_run_types); i++)
+    if (g_run_types[i].filetype == type.riscos)
+      *dflt = g_run_types[i].name;
+
+  /* the apps that list the type, then those that take any */
+  n = 0;
+  for (any = 0; any < 2; any++)
+  {
+    if (any)
+      *nspecific = n;
+    for (i = 0; i < NELEMS(g_editors) && n < max; i++)
+    {
+      desc = g_editors[i];
+      if (desc->edits_any == (any != 0) && taskapp_edits(desc, type.riscos))
+        names[n++] = desc->name;
+    }
+  }
+
+  return n;
+}
+
+result_t tasks_open_with(const char *name, const char *path)
+{
+  result_t rc;
+
+  /* install only if not running: some installs open a window of their own
+   * (Jottings' welcome note) */
+  rc = taskapp_open(name, path);
+  if (rc != result_NOT_FOUND)
+    return rc;
+
+  if (!tasks_spawn_one(name))
+    return result_NOT_FOUND;
+
+  return taskapp_open(name, path);
 }
 
 void tasks_spawn(const char *names)

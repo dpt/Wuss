@@ -30,30 +30,25 @@
     }
     #controls {
       color: #999;
-      font: 13px monospace;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 0.35em 1.5em;
-      max-width: 90vw;
+      font: 13px sans-serif;
+      max-width: 48em;
       margin: 0 1em 0.75em;
+      line-height: 1.6;
     }
-    #controls span {
-      white-space: nowrap;
+    #controls summary {
+      cursor: pointer;
+      text-align: center;
+    }
+    #controls ul {
+      margin: 0.5em 0 0;
+      padding-left: 1.5em;
     }
     #controls kbd {
       color: #ddd;
+      font: 12px monospace;
       border: 1px solid #555;
       border-radius: 3px;
       padding: 0 0.3em;
-    }
-    @media (max-width: 480px) {
-      #controls {
-        font: 12px monospace;
-      }
-      #controls kbd {
-        padding: 0 0.2em;
-      }
     }
     #about {
       color: #999;
@@ -81,21 +76,27 @@
       It exercises window creation, z-ordering, mouse routing and
       dirty-region redraw. It's compiled to
       <a href="https://webassembly.org/" target="_blank" rel="noopener">WebAssembly</a>
-      via Emscripten's SDL3 port. It has a bunch of mini demo apps built into it.
+      via Emscripten's SDL3 port. It has a bunch of small tasks built into it.
     </p>
   </div>
-  <div id="controls">
-    <span>Like in RISC OS you need a three-button mouse (buttons = <kbd>SELECT</kbd>/<kbd>MENU</kbd>/<kbd>ADJUST</kbd>).</span>
-    <span>On a trackpad, swap <kbd>MENU</kbd> and <kbd>ADJUST</kbd> in the Configuring app.</span>
-    <span>Click <kbd>MENU</kbd> over a window to open its menu.</span>
-    <span>Click <kbd>SELECT</kbd> on the Apps icon on the icon bar to find the demo apps.</span>
-    <span>Click a titlebar with <kbd>SELECT</kbd> to bring its window to the front.</span>
-    <span>Drag a titlebar with <kbd>SELECT</kbd> to move a window, or with <kbd>ADJUST</kbd> to move it without raising it.</span>
-    <span><kbd>Shift</kbd>+<kbd>F1</kbd> redraw all, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F1</kbd> fill screen with random pixels (for testing redraw)</span>
-    <span><kbd>Ctrl</kbd>+<kbd>=</kbd>/<kbd>Ctrl</kbd>+<kbd>-</kbd> zoom in/out, <kbd>Ctrl</kbd>+<kbd>0</kbd> actual size</span>
-    <span><kbd>Shift</kbd>+<kbd>F3</kbd> pixel stress test</span>
-    <span>The Shortcuts app lists every key.</span>
-  </div>
+  <details id="controls">
+    <!-- drop the focus after a mouse click, so that Space and Return typed into Wuss don't toggle this -->
+    <summary onclick="if (event.detail) this.blur()">How to use Wuss</summary>
+    <ul>
+      <li>As in RISC OS, you need a three-button mouse. They are named <kbd>SELECT</kbd>, <kbd>MENU</kbd> and <kbd>ADJUST</kbd> from left to right.</li>
+      <li>On a trackpad, turn on <tt>Swap right/middle mouse buttons</tt> in Configuring &gt; Mousing.</li>
+      <li>Click a title bar with <kbd>SELECT</kbd> to bring its window to the front.</li>
+      <li>Drag a title bar with <kbd>SELECT</kbd> to move a window, or with <kbd>ADJUST</kbd> to move it without raising it.</li>
+      <li>Click <kbd>SELECT</kbd> on the Apps icon on the icon bar to open tasks.</li>
+      <li>Click <kbd>MENU</kbd> over a window or an icon bar icon to open its menu.</li>
+      <li>Drag with <kbd>Alt</kbd>+<kbd>MENU</kbd> to pan a window that has a scroll bar.</li>
+      <li>To get files in, drop them onto Wuss from your computer. They are copied to <tt>/tmp/filedrop</tt>. To see them, choose <em>Open filedrop</em> from the Filing icon's menu on the icon bar.</li>
+      <li>To get files out, select them in a directory display and choose <em>Download</em> from its menu.</li>
+      <li><kbd>F7</kbd> next window of the app, <kbd>F10</kbd> next app</li>
+      <li><kbd>Ctrl</kbd>+<kbd>=</kbd> zoom in, <kbd>Ctrl</kbd>+<kbd>-</kbd> zoom out, <kbd>Ctrl</kbd>+<kbd>0</kbd> actual size</li>
+      <li>The <em>Shortcuts</em> app lists every key.</li>
+    </ul>
+  </details>
   <script>
     var Module = {
       canvas: document.getElementById('canvas'),

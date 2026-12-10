@@ -48,12 +48,11 @@ void wuss_destroy(wuss_t *doomed)
         wuss__task_from_link(e) != iconbar_task)
       wuss__task_from_link(e)->flags |= wuss_TASK__REAPING;
 
-  e = doomed->tasks.next;
-  while (e != NULL)
-  {
-    list_t      *next;
-
-    next = e->next;
+  /* QUIT every client task before any window goes, so a QUIT handler can
+   * still destroy a window that another task owns -- a component's dialogue
+   * shared by several instances, freed by whichever instance quits last,
+   * whatever the task order. Each task gets no events after its QUIT. */
+  for (e = doomed->tasks.next; e != NULL; e = e->next)
     if (!wuss__menu_is_task(doomed, wuss__task_from_link(e)) &&
         wuss__task_from_link(e) != iconbar_task)
     {
@@ -68,6 +67,18 @@ void wuss_destroy(wuss_t *doomed)
       wuss__menu_task_closing(doomed, task);
 
       (void) wuss__deliver_kind(task, NULL, wuss_EVENT_QUIT);
+    }
+
+  e = doomed->tasks.next;
+  while (e != NULL)
+  {
+    list_t      *next;
+
+    next = e->next;
+    if (!wuss__menu_is_task(doomed, wuss__task_from_link(e)) &&
+        wuss__task_from_link(e) != iconbar_task)
+    {
+      wuss_task_t *task = wuss__task_from_link(e);
 
       /* Close the task's windows before freeing it, as wuss_task_destroy
        * does: left for the z_order sweep, they would point at the freed

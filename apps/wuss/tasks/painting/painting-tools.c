@@ -274,26 +274,64 @@ typedef box_t (painting_copy_fn_t)(painting_task_t *pt,
                                    point_t          a,
                                    point_t          b);
 
+/* whether the mirrors on in symmetry make mirroring m: m's bit 4 swaps x and
+ * y, then bit 1 flips across and bit 2 down. Mirrors on both an axis and a
+ * diagonal make all eight */
+static int painting_mirrored(unsigned int symmetry, unsigned int m)
+{
+  unsigned int axes;
+  unsigned int diagonals;
+
+  axes      = symmetry & ((1u << PAINTING_SYM_HORIZONTAL) |
+                          (1u << PAINTING_SYM_VERTICAL));
+  diagonals = symmetry & ((1u << PAINTING_SYM_DIAGONAL) |
+                          (1u << PAINTING_SYM_ANTIDIAGONAL));
+
+  if (axes != 0 && diagonals != 0)
+    return 1;
+  if (diagonals == ((1u << PAINTING_SYM_DIAGONAL) |
+                    (1u << PAINTING_SYM_ANTIDIAGONAL)))
+    return (m & 1) == ((m >> 1) & 1); /* both flips or none */
+  if (diagonals == (1u << PAINTING_SYM_DIAGONAL))
+    return m == 0 || m == 4;
+  if (diagonals == (1u << PAINTING_SYM_ANTIDIAGONAL))
+    return m == 0 || m == 7; /* swap, then flip both ways */
+
+  return (m & ~axes) == 0;
+}
+
 /* map p to copy k of an op, or return false if the symmetry has that copy
- * off. k's low two bits mirror p across and down the canvas, and k / 4
+ * off. k's low three bits mirror p as painting_mirrored has it, and k / 8
  * shifts it a canvas over either way, 4 being no shift */
 static int painting_copy(const painting_task_t *pt, int k, point_t *p)
 {
   const bitmap_t *bm;
   unsigned int    m;
   int             t;
+  int             d;
+  int             x;
 
   bm = paintingdoc_bitmap(pt->doc);
-  m  = (unsigned int) k & 3;
-  t  = k >> 2;
+  m  = (unsigned int) k & 7;
+  t  = k >> 3;
 
-  if ((m & ~pt->symmetry) != 0 ||
+  if (!painting_mirrored(pt->symmetry, m) ||
       (t != 4 && !(pt->symmetry & (1u << PAINTING_SYM_TILED))))
     return 0;
 
-  if (m & (1u << PAINTING_SYM_HORIZONTAL))
+  /* swap x and y about the canvas's centre. ponytail: on a canvas whose
+   * sides differ by an odd number the centre falls between pixels, so the
+   * swap lands half a pixel off; points swapped off the canvas clip */
+  if (m & 4)
+  {
+    d    = (bm->size.w - bm->size.h) / 2;
+    x    = p->x;
+    p->x = p->y + d;
+    p->y = x - d;
+  }
+  if (m & 1)
     p->x = bm->size.w - 1 - p->x;
-  if (m & (1u << PAINTING_SYM_VERTICAL))
+  if (m & 2)
     p->y = bm->size.h - 1 - p->y;
   p->x += (t % 3 - 1) * bm->size.w;
   p->y += (t / 3 - 1) * bm->size.h;

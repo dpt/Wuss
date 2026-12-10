@@ -19,7 +19,7 @@
 #include "wuss/window.h"
 
 #include "../common/common.h"
-#include "../common/dithermenu.h"
+#include "../common/displaymenu.h"
 
 #include "../apps.h"
 #include "../common/taskapp.h"
@@ -64,7 +64,7 @@ typedef struct resizing_task
   wuss_menu_t        method_menu;
   wuss_menu_item_t   scale_items[RESIZING_NSCALES];
   wuss_menu_t        scale_menu;
-  dithermenu_t       dither;  /* "Display" submenu: screen dithering */
+  displaymenu_t       display; /* "Display" submenu */
   wuss_menu_item_t   menu_items[RESIZING_MENU__LIMIT];
 }
 resizing_task_t;
@@ -253,9 +253,9 @@ static result_t resizing_init(resizing_task_t *task)
   WUSS_MENU_TITLE(task->scale_menu, "Scale", task->scale_items,
                   RESIZING_NSCALES);
 
-  dithermenu_init(&task->dither, task->dithering);
+  displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, RESIZING_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->dither.display);
+                      wuss_MENU_ITEM_NONE, &task->display.menu);
   taskapp_save_row(&task->base, task->menu_items, RESIZING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, RESIZING_MENU_METHOD, "Method",
@@ -313,9 +313,10 @@ static result_t resizing_menu_select(resizing_task_t    *rt,
   index = event->data.menu_select.index;
 
   /* display only: the resize itself is unchanged */
-  if (menu == &rt->dither.menu)
+  if (menu == &rt->display.dithering)
   {
-    rt->dithering = dithermenu_select(&rt->dither, rt->base.menu_handle, index);
+    rt->dithering = displaymenu_select(&rt->display, rt->base.menu_handle,
+                                       index);
     wuss_window_invalidate_visible(rt->base.window);
     return result_OK;
   }
@@ -388,23 +389,24 @@ static result_t resizing_handle(wuss_window_t      *window,
   }
 }
 
+const taskapp_desc_t resizing_desc =
+{
+  .name          = "Resizing",
+  .purpose       = "Image resizing",
+  .data_load     = (taskapp_data_load_fn_t) resizing_show,
+  .drop_only     = true,
+  .instance_size = sizeof(resizing_task_t),
+  .init          = (taskapp_init_fn_t) resizing_init,
+  .handle        = resizing_handle,
+  .save          = resizing_saveas_save,
+  .save_bitmap   = resizing_saveas_bitmap,
+  .data_load_bitmap = resizing_show_bitmap,
+  .edits         = taskapp_image_types
+};
+
 result_t resizing_app_create(wuss_t *wuss)
 {
-  static const taskapp_desc_t desc =
-  {
-    .name          = "Resizing",
-    .purpose       = "Image resizing",
-    .data_load     = (taskapp_data_load_fn_t) resizing_show,
-    .drop_only     = true,
-    .instance_size = sizeof(resizing_task_t),
-    .init          = (taskapp_init_fn_t) resizing_init,
-    .handle        = resizing_handle,
-    .save          = resizing_saveas_save,
-    .save_bitmap   = resizing_saveas_bitmap,
-    .data_load_bitmap = resizing_show_bitmap
-  };
-
-  return taskapp_install(wuss, &desc);
+  return taskapp_install(wuss, &resizing_desc);
 }
 
 #endif /* WUSS_APP */

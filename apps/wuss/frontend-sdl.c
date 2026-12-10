@@ -23,6 +23,7 @@
 
 #include "sdl/crt.h"
 
+#include "choices.h"
 #include "frontend.h"
 #include "tasks/tasks.h" /* g_tasks.swap_mouse_buttons */
 
@@ -48,9 +49,9 @@
  * zoom. */
 #define WUSS_SDL_BORDER        16
 
-/* ponytail: Chase H.Q.'s by-eye tuning, fixed; plumb through if wuss ever
- * wants a knob */
-static const crt_params_t sdl_crt_params =
+/* Chase H.Q.'s by-eye tuning: the knobs' starting values, which Display then
+ * changes */
+static const crt_params_t sdl_crt_defaults =
 {
   0.025f, /* curvature */
   0.5f,   /* bloom_threshold */
@@ -73,6 +74,7 @@ struct wuss_frontend
   SDL_Texture         *texture;
   crt_t               *crt; /* non-NULL: presenting via the CRT shader
                              * instead of renderer/texture (Debug > CRT) */
+  crt_params_t         crt_params; /* the CRT shader's knobs */
   int                  scr_width;
   int                  scr_height;
   int                  scale; /* device pixels per screen pixel; see WUSS_SDL_*_SCALE */
@@ -334,6 +336,7 @@ result_t wuss_frontend_open(int               width,
   fe->scr_height = height;
   fe->scale      = scale;
   fe->depth      = depth;
+  fe->crt_params = sdl_crt_defaults;
 
   /* SDL may not send ENTER_FULLSCREEN for a window created full screen */
   fe->fullscreen     = fullscreen;
@@ -680,14 +683,27 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
       event->kind = wuss_INPUT_MOUSE_LEAVE;
       return true;
 
+    /* a change the user made is a choice; one requested at start-up
+     * (--fullscreen) arrives with fe->fullscreen already set, and one made
+     * by a reset finds the choice already matching */
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
       if (!fe->fullscreen)
         fe->windowed = SIZE2D(fe->scr_width, fe->scr_height);
+      if (!fe->fullscreen && !g_choices.fullscreen)
+      {
+        g_choices.fullscreen = true;
+        (void) choices_save();
+      }
       fe->fullscreen     = true;
       fe->resize_pending = true;
       continue;
 
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+      if (fe->fullscreen && g_choices.fullscreen)
+      {
+        g_choices.fullscreen = false;
+        (void) choices_save();
+      }
       fe->fullscreen     = false;
       fe->resize_pending = true;
       continue;
@@ -808,7 +824,7 @@ present:
 
     crt_render(fe->crt, fe->window,
                (fe->depth == 32) ? bm->base : fe->conv.base,
-               fe->scr_width, fe->scr_height, &viewport, &sdl_crt_params);
+               fe->scr_width, fe->scr_height, &viewport, &fe->crt_params);
   }
   else
   {
@@ -852,6 +868,12 @@ int wuss_frontend_get_zoom(const wuss_frontend_t *fe)
   return fe->scale;
 }
 
+void wuss_frontend_set_fullscreen(wuss_frontend_t *fe, bool on)
+{
+  /* the ENTER/LEAVE_FULLSCREEN events do the rest */
+  SDL_SetWindowFullscreen(fe->window, on);
+}
+
 bool wuss_frontend_set_crt(wuss_frontend_t *fe, bool on)
 {
   if (on == (fe->crt != NULL))
@@ -876,6 +898,22 @@ bool wuss_frontend_set_crt(wuss_frontend_t *fe, bool on)
 
   (void) sdl_renderer_open(fe);
   return false;
+}
+
+/* crt_params_t is all floats in wuss_CRT_* order, so it copies as an array */
+typedef char sdl_crt_params_match[(sizeof(crt_params_t) ==
+                                   wuss_CRT__LIMIT * sizeof(float)) ? 1 : -1];
+
+void wuss_frontend_get_crt_params(const wuss_frontend_t *fe,
+                                  float                  params[wuss_CRT__LIMIT])
+{
+  memcpy(params, &fe->crt_params, sizeof(fe->crt_params));
+}
+
+void wuss_frontend_set_crt_params(wuss_frontend_t *fe,
+                                  const float      params[wuss_CRT__LIMIT])
+{
+  memcpy(&fe->crt_params, params, sizeof(fe->crt_params));
 }
 
 bool wuss_frontend_hide_pointer(wuss_frontend_t *fe, bool hide)

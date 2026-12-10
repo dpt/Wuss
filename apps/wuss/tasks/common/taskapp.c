@@ -15,6 +15,7 @@
 #include "base/debug.h"
 #include "base/utils.h"
 #include "framebuf/bitmap.h"
+#include "io/filetype.h"
 #include "io/path.h"
 #include "wuss/component/proginfo.h"
 #include "wuss/iconbar.h"
@@ -138,6 +139,10 @@ result_t taskapp_window_data_load(wuss_t                *wuss,
   memcpy(path, msg->data, len);
   path[len] = '\0';
 
+  /* as RISC OS apps, decline a directory: the message bounces */
+  if (path_is_dir(path))
+    return result_OK;
+
   if (app_load(wuss, load, instance, path) == result_OK)
     (void) wuss_acknowledge(delegate, msg);
 
@@ -153,11 +158,32 @@ result_t taskapp_window_data_load(wuss_t                *wuss,
 static taskapp_instance_t   *g_instances; /* every live instance */
 
 static wuss_saveas_save_fn_t instance_save;
+static wuss_task_fn_t        instance_handle;
 
 static bool instance_modified(taskapp_instance_t *instance)
 {
   return instance->desc->modified != NULL &&
          instance->desc->modified(instance);
+}
+
+/* close the main window once the prompt allows it. An ADJUST close goes
+ * through the task's ADJUST close again, so the directory opens */
+static void instance_close(taskapp_instance_t *instance)
+{
+  wuss_event_t event;
+
+  if (!instance->adjust_close)
+  {
+    (void) wuss_window_try_close(instance->window); /* frees instance */
+    return;
+  }
+
+  instance->adjust_close = false;
+
+  memset(&event, 0, sizeof(event));
+  event.kind = wuss_EVENT_CLOSE_ADJUST;
+  /* frees instance */
+  (void) instance_handle(instance->window, &event, instance);
 }
 
 /* wuss_dcs_choice_fn_t: opaque is the taskapp_instance_t */
@@ -171,7 +197,7 @@ static result_t instance_chosen(wuss_dcs_choice_t choice, void *opaque)
   if (choice == wuss_DCS_DISCARD)
   {
     instance->discard = true;
-    (void) wuss_window_try_close(instance->window); /* frees instance */
+    instance_close(instance); /* frees instance */
   }
   else if (choice == wuss_DCS_SAVE)
   {
@@ -181,6 +207,10 @@ static result_t instance_chosen(wuss_dcs_choice_t choice, void *opaque)
     if (instance->path[0] == '\0' ||
         instance_save(instance->path, instance) != result_OK)
       return wuss_saveas_open(instance->saveas);
+  }
+  else
+  {
+    instance->adjust_close = false;
   }
 
   return result_OK;
@@ -233,14 +263,27 @@ static result_t instance_handle(wuss_window_t      *window,
   if (event->kind == wuss_EVENT_IDLE && instance->close_now)
   {
     instance->close_now = false;
-    (void) wuss_window_try_close(instance->window); /* frees instance */
+    instance_close(instance); /* frees instance */
     return result_OK;
   }
 
   /* back to work on the document: a later save no longer closes it */
   if ((event->kind == wuss_EVENT_MOUSE || event->kind == wuss_EVENT_KEY) &&
       window == instance->window)
+  {
     instance->close_after_save = false;
+    /* a move over the window while the prompt is open is not work */
+    if (event->kind == wuss_EVENT_KEY ||
+        event->data.mouse.action == wuss_MOUSE_DOWN)
+      instance->adjust_close = false;
+  }
+
+  /* an ADJUST close that the prompt will stop: once the prompt lets the
+   * close go ahead, close by ADJUST again */
+  if (event->kind == wuss_EVENT_CLOSE_ADJUST && window == instance->window &&
+      (event->data.close_adjust.modifiers & wuss_KEY_MOD_SHIFT) == 0 &&
+      !instance->discard && instance_modified(instance))
+    instance->adjust_close = true;
 
   if (event->kind == wuss_EVENT_MENU_CLOSED)
     instance->menu_handle = NULL;
@@ -426,6 +469,35 @@ void taskapp_glyph_name(const char *name, char leaf[TASKAPP_GLYPH_NAME_MAX])
     if (isalnum((unsigned char) *name))
       leaf[n++] = (char) tolower((unsigned char) *name);
   leaf[n] = '\0';
+}
+
+/* ----- Open with ------------------------------------------------------- */
+
+const unsigned short taskapp_image_types[] =
+{
+  filetype_RISCOS_PNG, filetype_RISCOS_JPEG, filetype_RISCOS_GIF, 0
+};
+
+/* whether type is in the 0-terminated list types, which may be NULL */
+static bool app_type_listed(const unsigned short *types, unsigned short type)
+{
+  if (types == NULL)
+    return false;
+
+  for (; *types != 0; types++)
+    if (*types == type)
+      return true;
+
+  return false;
+}
+
+bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type)
+{
+  if (desc->data_load == NULL)
+    return false;
+
+  return desc->edits_any || app_type_listed(desc->opens, type) ||
+         app_type_listed(desc->edits, type);
 }
 
 #ifdef WUSS_ICONBAR
@@ -627,8 +699,31 @@ result_t taskapp_reopen(const char *name, bool fresh)
   return result_NOT_FOUND;
 }
 
+result_t taskapp_open(const char *name, const char *path)
+{
+  result_t rc;
+  app_t   *app;
+  void    *instance;
+
+  for (app = g.apps; app != NULL; app = app->next)
+    if (strcmp(app->desc->name, name) == 0)
+      break;
+  if (app == NULL || app->desc->data_load == NULL)
+    return result_NOT_FOUND;
+
+  rc = app_spawn_instance(app, &instance);
+  if (rc != result_OK)
+    return rc;
+
+  /* the app reports a load that fails itself */
+  (void) app_load(app->wuss, app->desc->data_load, instance, path);
+
+  return result_OK;
+}
+
 /* A file dropped on the icon: open an instance and load it. An instance that
- * will not load the file stays open, empty, and the message bounces. */
+ * will not load the file stays open, empty, and the message bounces. A
+ * directory is declined before any instance opens, and bounces too. */
 static result_t app_data_load(app_t *app, const wuss_message_t *msg)
 {
   result_t rc;
@@ -650,6 +745,9 @@ static result_t app_data_load(app_t *app, const wuss_message_t *msg)
   len = MIN(msg->size, sizeof(path) - 1);
   memcpy(path, msg->data, len);
   path[len] = '\0';
+
+  if (path_is_dir(path))
+    return result_OK;
 
   rc = app_spawn_instance(app, &instance);
   if (rc != result_OK)
@@ -785,7 +883,8 @@ static void app_menu_update(app_t *app)
 static result_t app_menu_open(app_t *app)
 {
   const wuss_proginfo_desc_t desc =
-    TASK_PROGINFO_DESC(app->desc->name, app->desc->purpose);
+    TASK_PROGINFO_DESC(app->desc->name, app->desc->purpose,
+                       taskapp_glyph(app->task, app->desc->name));
 
   app->menu_items[APP_MENU_INFO].window = wuss_proginfo_window(app->task,
                                                                &desc);
@@ -834,10 +933,13 @@ static result_t app_handle(wuss_window_t      *window,
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
-    if (window != NULL || event->data.iconbar_icon.action != wuss_MOUSE_UP)
+    if (window != NULL)
       return result_OK;
-    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU)
-      return app_menu_open(app);
+    if (event->data.iconbar_icon.button & wuss_BUTTON_MENU) /* opens on press */
+      return event->data.iconbar_icon.action == wuss_MOUSE_DOWN ?
+             app_menu_open(app) : result_OK;
+    if (event->data.iconbar_icon.action != wuss_MOUSE_UP)
+      return result_OK;
     if (app_hidden(app)) /* the click only reveals; it opens nothing new */
       return app_set_hidden(app, false);
     if ((event->data.iconbar_icon.button & wuss_BUTTON_SELECT) == 0)
@@ -1060,6 +1162,14 @@ result_t taskapp_reopen(const char *name, bool fresh)
 {
   NOT_USED(name);
   NOT_USED(fresh);
+
+  return result_NOT_FOUND;
+}
+
+result_t taskapp_open(const char *name, const char *path)
+{
+  NOT_USED(name);
+  NOT_USED(path);
 
   return result_NOT_FOUND;
 }

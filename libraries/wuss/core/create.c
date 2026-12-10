@@ -47,6 +47,7 @@ result_t wuss_create(screen_t               *scr,
   w = al.malloc(sizeof(*w));
   if (w == NULL)
     return result_OOM;
+  memset(w, 0, sizeof(*w)); /* a field not set below starts as zero */
   w->alloc = al;
 #ifdef WUSS_FURNITURE
   w->toolsprites            = NULL; /* read by wuss__apply_config */
@@ -55,7 +56,6 @@ result_t wuss_create(screen_t               *scr,
 #ifdef WUSS_COMPONENTS
   w->colourmenu = NULL; /* built lazily; see component.h */
   w->fontmenu   = NULL;
-  memset(&w->proginfo, 0, sizeof(w->proginfo));
 #endif
 
   wuss__fontset_init(&w->fonts, fonts, nfonts);

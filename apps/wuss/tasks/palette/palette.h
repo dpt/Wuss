@@ -54,15 +54,14 @@ palette_groups_t;
  * grid opens a picker for every *.hex file under resources/palettes, plus
  * Invert and Greyscale toggles. A pick installs the loaded/inverted array via
  * wuss_set_palette; there is no callback here, since every other interested
- * party (framebuffer bitmap, physical palette) reacts to the resulting
- * wuss_EVENT_PALETTE and reads the array back with wuss_get_palette.
+ * party reacts to the resulting wuss_EVENT_PALETTE and reads the array back
+ * with wuss_get_palette. The physical screen palette does not change.
  *
  * In either window SELECT on a swatch selects it; Menu > Edit colour... (or a
  * double-click) opens that window's own colour picker on it, each change
  * installing the edited palette live: the desktop palette via
  * wuss_set_palette, the Screen's via tasks_set_screen_palette. A later Load,
- * Invert or Greyscale starts again from the file, dropping the edits, and a
- * desktop palette change rebuilds the Screen's.
+ * Invert or Greyscale starts again from the file, dropping the edits.
  *
  * A second window ("Screen") draws the same kind of grid but for the
  * physical screen bitmap's own palette (event->data.redraw.scr->palette),
@@ -71,8 +70,8 @@ palette_groups_t;
  * system palette above; a NULL screen palette (32bpp, no palette) just
  * shows a label. Its MENU click opens a "Screen" menu of the *.hex files
  * whose entry count matches the screen's depth, plus Edit colour...; a pick
- * replaces the screen palette (tasks_set_screen_palette) until the next
- * desktop palette or mode change. */
+ * replaces the screen palette (tasks_set_screen_palette) until the next mode
+ * or theme change. */
 typedef struct palette_task
 {
   taskapp_instance_t   base;    /* window: desktop palette; NULL in a Screen

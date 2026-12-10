@@ -2,7 +2,7 @@
 
 A *reflowable* window lays its content out as a grid of equal cells and
 re-wraps that grid to fit whatever width the user gives it. It never shows a
-horizontal scrollbar. Two tasks in the `wuss` demo are of this kind:
+horizontal scrollbar. Two tasks in the `wuss` app are of this kind:
 
 - **Filer** (`apps/wuss/tasks/filing/filing.c`): one icon-and-name cell per
   directory entry, laid out by `wuss_gridview` (`libraries/wuss/gadget/gridview.c`).

@@ -22,6 +22,7 @@
 
 #include "palette.h"
 #include "../tasks.h"
+#include "../../choices.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
@@ -671,10 +672,9 @@ static result_t palette_screen_menu_select(palette_task_t     *pc,
 
 /* A pick loads that *.hex file (or re-applies the current one, for a bare
  * Invert or Greyscale toggle) and, on success, installs it as the live
- * system palette via wuss_set_palette -- every task, including whichever one
- * owns the framebuffer bitmap and any physical palette, sees the change via
- * the resulting wuss_EVENT_PALETTE and reads the new array back with
- * wuss_get_palette. A load failure is silently ignored: the picker just
+ * system palette via wuss_set_palette -- every task sees the change via the
+ * resulting wuss_EVENT_PALETTE and reads the new array back with
+ * wuss_get_palette; the physical screen palette stays. A load failure is silently ignored: the picker just
  * stays on the previous selection. Ticks are also updated in place via
  * wuss_menu_tick_item_live, so an ADJUST pick (which keeps the chain open)
  * shows the new tick without the menu being rebuilt or moved. */
@@ -744,6 +744,14 @@ static result_t palette_menu_select(palette_task_t     *pc,
     }
 
   wuss_set_palette(pc->base.wuss, loaded, PALETTE_NCOLOURS);
+
+  /* the pick persists; Invert and Greyscale do not */
+  if (event->data.menu_select.menu == &pc->load_menu)
+  {
+    snprintf(g_choices.palette, sizeof(g_choices.palette), "%s",
+             pc->names[pc->selected]);
+    return choices_save();
+  }
 
   return result_OK;
 }
