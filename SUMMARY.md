@@ -20,6 +20,9 @@ Unreleased. Changes since 0.28.0; see `CHANGELOG.md` for the full list.
   what it touches.
 - **Reports:** each kind of report has its own image and title.
 - **Program information:** the dialogue shows the app's icon.
+- **Theme changes:** windows at the screen edge move to fit their new size. A
+  paletted screen takes the new theme's colours. Reading's text follows the
+  system font and palette.
 - **Quit:** quitting with several Effecting windows open no longer crashes.
 
 ## Tasks

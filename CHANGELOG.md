@@ -96,7 +96,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   starts a rubber band. A band selects only items whose glyph or label it
   touches. `wuss_gridview_hit_test` still counts the whole cell.
 - Configuring: the Font and Theme menu buttons use gright arrows. Theming
-  picks a theme from a string set.
+  picks a theme from a string set. The window opens with two rows of items,
+  not one.
+- Web build: the page's notes are a collapsible list, closed by default.
+  They now cover panning and the next window and next app keys.
 - Painting snaps to the Wimp 16 with DPTLib's `colour_to_pixel`, which
   weights by luma, so a few colours snap differently.
 - The zoombox, Lettering's Transform and Texturing's noise use DPTLib's
