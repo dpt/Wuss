@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Filing: opening a directory, or saving to the icon bar icon, no longer
+  aborts on Linux builds that use glibc's buffer checks. `realpath` was given
+  a buffer smaller than `PATH_MAX`.
+- Filing compiles with MSVC, which the Windows test build needs.
+
 ## [0.29.0] - 2026-12-10
 
 ### Added
