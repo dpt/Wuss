@@ -244,6 +244,8 @@ The drag borrows the bitmap and `opaque` until it ends. A solid image repaints i
 
 When `wuss_config_t::mouse.outline_drags` is set (the Configuring task's "Solid drags" option, unticked), solid drags show ants of the same size. A DRAGGABLE icon drags its image and a gridview drags the item's glyph. Each falls back to ants when there is no image.
 
+In a gridview whose items the user can reorder, call `wuss_gridview_set_ordered`. A drag within the grid then shows an I-beam insertion marker where the item will land. The task must forward `wuss_EVENT_IDLE` to the gridview. The effect stack uses it.
+
 ### Grabbing
 
 `wuss_drag_start_grab(wuss, window)` starts a core drag that draws nothing. It scrolls `window` instead, and keeps the content under the pointer as the pointer moves. Call it from the handler of a content `wuss_MOUSE_DOWN`.

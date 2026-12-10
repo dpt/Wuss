@@ -275,6 +275,20 @@ void wuss_gridview_set_drag(wuss_gridview_t         *gridview,
                             wuss_gridview_drag_fn_t *drag);
 
 /**
+ * Say whether a drag within the grid reorders its items. While an item of an
+ * ordered grid is dragged over another, an I-beam insertion marker shows
+ * where it will land: before an earlier item, after a later one. This suits
+ * a task whose drop gives the dragged item the index that \ref
+ * wuss_gridview_hit_test returns. The task still does the move, and must
+ * forward wuss_EVENT_IDLE to \ref wuss_gridview_handle_event. Grids are not
+ * ordered at create.
+ *
+ * \param[in] gridview Handle.
+ * \param[in] ordered  Non-zero to show the marker.
+ */
+void wuss_gridview_set_ordered(wuss_gridview_t *gridview, int ordered);
+
+/**
  * Free a grid view. Safe to pass NULL.
  *
  * \param[in] doomed Handle to free, or NULL.
@@ -291,7 +305,8 @@ void wuss_gridview_destroy(wuss_gridview_t *doomed);
  * before opening the menu, so the menu sees the selection. wuss_EVENT_OPEN
  * reflows the grid's columns to the window's current visible width and
  * updates its document extent -- offer it whenever the window's width may
- * have changed, not only on the first open.
+ * have changed, not only on the first open. wuss_EVENT_IDLE moves an ordered
+ * grid's insertion marker (see \ref wuss_gridview_set_ordered).
  *
  * \param[in]  gridview   Handle.
  * \param[in]  event      The event, of any kind.

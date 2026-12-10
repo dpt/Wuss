@@ -878,6 +878,71 @@ StringSetOK: ;
       if (!wuss_is_dragging(gvwuss)) goto GridViewFail;
       rc = wuss_key(gvwuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, &claimed);
       if (rc != result_OK || wuss_is_dragging(gvwuss)) goto GridViewFail;
+
+      /* an ordered grid marks where dragged item 1 would land: above item 0,
+       * below item 2, nowhere over itself or once the drag ends. The cells
+       * are 10 tall from y=10, so those edges are rows 10 and 39 */
+      {
+        static const struct
+        {
+          int y;     /* pointer */
+          int above; /* marker expected on row 10 */
+          int below; /* marker expected on row 39 */
+        }
+        steps[] =
+        {
+          { 15, 1, 0 }, { 25, 0, 0 }, { 35, 0, 1 }, { 35, 0, 0 }
+        };
+
+        wuss_event_t  redraw;
+        wuss_colour_t fg;
+        unsigned int  top, bottom;
+        int           i;
+
+        /* the default theme's marker would be white on white */
+        fg                = gvwuss->button.fg;
+        gvwuss->button.fg = gvwuss->button.bg;
+
+        redraw.kind               = wuss_EVENT_REDRAW;
+        redraw.data.redraw.scr     = &gvscr;
+        redraw.data.redraw.content = &gvcontent;
+        redraw.data.redraw.bounds  = &gvcontent;
+        redraw.data.redraw.scroll  = POINT(0, 0);
+        wuss_gridview_clear_selection(gv);
+        gvscr.clip = gvcontent;
+        (void) wuss_gridview_handle_event(gv, &redraw, &gvrc);
+        top    = px[10 * 200 + 10];
+        bottom = px[39 * 200 + 10];
+
+        wuss_gridview_set_ordered(gv, 1);
+        ev.kind              = wuss_EVENT_MOUSE;
+        ev.data.mouse.action = wuss_MOUSE_DOWN;
+        ev.data.mouse.point  = GV_ON_LABEL(gvcell, 1);
+        ev.data.mouse.button = wuss_BUTTON_SELECT;
+        (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+        ev.data.mouse.action = wuss_MOUSE_MOVE;
+        ev.data.mouse.point.x += 30;
+        (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+        if (!wuss_is_dragging(gvwuss)) goto GridViewFail;
+        wuss_gridview_clear_selection(gv);
+
+        for (i = 0; i < (int) NELEMS(steps); i++)
+        {
+          if (i == (int) NELEMS(steps) - 1)
+            (void) wuss_key(gvwuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE,
+                            &claimed);
+          (void) wuss_mouse_move(gvwuss, POINT(20, steps[i].y), NULL);
+          ev.kind = wuss_EVENT_IDLE;
+          (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+          gvscr.clip = gvcontent;
+          (void) wuss_gridview_handle_event(gv, &redraw, &gvrc);
+          if ((px[10 * 200 + 10] != top) != steps[i].above ||
+              (px[39 * 200 + 10] != bottom) != steps[i].below)
+            goto GridViewFail;
+        }
+        wuss_gridview_set_ordered(gv, 0);
+        gvwuss->button.fg = fg;
+      }
       wuss_gridview_set_drag(gv, NULL);
       wuss_gridview_clear_selection(gv);
 

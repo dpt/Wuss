@@ -699,6 +699,7 @@ result_t effectstack_open(effectstack_t *stack, wuss_window_t *window)
                               MAX(wuss_window_get_title_width(
                                     stack->list_window), pane_w));
   wuss_gridview_set_drag(stack->list, effectstack_drag);
+  wuss_gridview_set_ordered(stack->list, 1);
   (void) wuss_gridview_set_count(stack->list, stack->nelements);
   effectstack_fit_list(stack, 1); /* opens one item tall; adds grow it */
 

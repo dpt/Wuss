@@ -27,6 +27,8 @@
 #include "wuss/gadget/rubberband.h"
 
 #include "../core/types.h"
+#include "../core/geometry.h"
+#include "../core/input.h"
 #include "../core/palette.h"
 #include "../font/font.h"
 #include "../icon.h"
@@ -48,6 +50,11 @@
  * this tall (a RISC OS file icon's height) to keep a cell's room for one,
  * unless wuss_gridview_set_empty_glyph_height says otherwise */
 #define GRIDVIEW_EMPTY_GLYPH_H 34
+
+/* how far the insertion marker's end bars reach either side of its line, and
+ * so its overall thickness, in pixels */
+#define GRIDVIEW_MARKER_REACH 2
+#define GRIDVIEW_MARKER_THICK (2 * GRIDVIEW_MARKER_REACH + 1)
 
 static void gridview_reflow(wuss_gridview_t *gv);
 
@@ -77,8 +84,13 @@ struct wuss_gridview
                                               * event */
   point_t                        press_point; /* its document point */
   wuss_button_t                  press_button; /* button that pressed it */
+  int                            ordered; /* a drag marks where it will land */
+  int                            drag_index; /* item being dragged, -1 for
+                                              * none */
+  box_t                          marker;  /* insertion marker's document box,
+                                           * empty for none */
   wuss_rubberband_t              band;    /* a press on empty space */
-  void                         *opaque;
+  void                          *opaque;
   bitvec_t                      *selected;
   int                            label_chars;
   wuss_gridview_mode_t           mode;
@@ -360,6 +372,9 @@ result_t wuss_gridview_create(wuss_window_t               *window,
   gv->activate    = activate;
   gv->drag        = NULL;
   gv->press_index = -1;
+  gv->ordered     = 0;
+  gv->drag_index  = -1;
+  gv->marker      = (box_t) BOX_POS_SIZE(0, 0, 0, 0);
   gv->band.active = 0;
   gv->cursor      = -1;
   gv->menu_index  = -1;
@@ -728,7 +743,113 @@ static void gridview_drag_maybe(wuss_gridview_t *gv, point_t point)
     rc = wuss_drag_start(gv->window, gv->cell, hotspot);
   }
   if (rc == result_OK)
+  {
     wuss->drag.button = gv->press_button; /* as an icon drag does */
+    gv->drag_index    = index;
+  }
+}
+
+/* The insertion marker's box for a drag of drag_index released at the
+ * pointer, empty if the drop would move nothing. The dragged item takes the
+ * index of the item under the pointer, so it lands before an earlier item and
+ * after a later one. The marker runs along that edge of the item's cell:
+ * across it in one column, else down its side. */
+static box_t gridview_marker_box(const wuss_gridview_t *gv)
+{
+  wuss_t *wuss;
+  box_t   box;
+  int     target;
+  int     edge;
+
+  box  = (box_t) BOX_POS_SIZE(0, 0, 0, 0);
+  wuss = gv->window->task->wuss;
+  if (wuss__window_at(wuss, wuss->pointer) != gv->window)
+    return box;
+
+  target = gridview_hit_test(gv, wuss__screen_to_doc(gv->window,
+                                                     wuss->pointer));
+  if (target < 0 || target == gv->drag_index)
+    return box;
+
+  /* centred on the edge, but held inside the document */
+  box = gridview_cell_box(gv, target);
+  if (gv->columns == 1)
+  {
+    edge   = (target > gv->drag_index) ? box.y1 : box.y0;
+    box.y0 = CLAMP(edge - GRIDVIEW_MARKER_REACH, 0,
+                   gv->doc.h - GRIDVIEW_MARKER_THICK);
+    box.y1 = box.y0 + GRIDVIEW_MARKER_THICK;
+  }
+  else
+  {
+    edge   = (target > gv->drag_index) ? box.x1 : box.x0;
+    box.x0 = CLAMP(edge - GRIDVIEW_MARKER_REACH, 0,
+                   gv->doc.w - GRIDVIEW_MARKER_THICK);
+    box.x1 = box.x0 + GRIDVIEW_MARKER_THICK;
+  }
+
+  return box;
+}
+
+/* Once a frame: move the insertion marker to suit the pointer, or remove it
+ * once the drag is over. A core drag sends its window no moves, so the
+ * pointer is polled. */
+static void gridview_marker_tick(wuss_gridview_t *gv)
+{
+  box_t marker;
+
+  if (gv->drag_index < 0)
+    return;
+
+  if (gv->window->task->wuss->drag.window != gv->window)
+    gv->drag_index = -1;
+
+  marker = (box_t) BOX_POS_SIZE(0, 0, 0, 0);
+  if (gv->ordered && gv->drag_index >= 0)
+    marker = gridview_marker_box(gv);
+  if (box_equal(&marker, &gv->marker))
+    return;
+
+  if (!box_is_empty(&gv->marker))
+    wuss_window_invalidate(gv->window, &gv->marker);
+  gv->marker = marker;
+  if (!box_is_empty(&gv->marker))
+    wuss_window_invalidate(gv->window, &gv->marker);
+}
+
+/* Draw the insertion marker over the cells: an I-beam, a line with a bar
+ * across each end. A drop redraws the grid before the next tick, so a marker
+ * whose drag has ended is left out. */
+static void gridview_marker_draw(const wuss_gridview_t *gv,
+                                 const wuss_event_t    *event)
+{
+  wuss_t *wuss;
+  box_t   box;
+  box_t   parts[3]; /* line, then end bars */
+
+  wuss = gv->window->task->wuss;
+  if (box_is_empty(&gv->marker) || wuss->drag.window != gv->window)
+    return;
+
+  wuss__icon_box_to_screen(event->data.redraw.bounds,
+                           event->data.redraw.scroll, &gv->marker, &box);
+  parts[0] = parts[1] = parts[2] = box;
+  if (gv->columns == 1)
+  {
+    parts[0].y0 += GRIDVIEW_MARKER_REACH;
+    parts[0].y1  = parts[0].y0 + 1;
+    parts[1].x1  = box.x0 + 1;
+    parts[2].x0  = box.x1 - 1;
+  }
+  else
+  {
+    parts[0].x0 += GRIDVIEW_MARKER_REACH;
+    parts[0].x1  = parts[0].x0 + 1;
+    parts[1].y1  = box.y0 + 1;
+    parts[2].y0  = box.y1 - 1;
+  }
+  screen_fill_rects(event->data.redraw.scr, parts, NELEMS(parts),
+                    wuss->palette[wuss->button.fg]);
 }
 
 /* Deselect everything, dirtying only the cells that were selected. */
@@ -1082,9 +1203,14 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
       if (*out_result == result_OK)
         *out_result = rc;
     }
+    gridview_marker_draw(gv, event);
     wuss_rubberband_draw(&gv->band, event, wuss->palette[wuss->button.fg]);
     return 1;
   }
+
+  case wuss_EVENT_IDLE:
+    gridview_marker_tick(gv);
+    return 0;
 
   case wuss_EVENT_MOUSE:
     if (event->data.mouse.action == wuss_MOUSE_MOVE)
@@ -1424,6 +1550,11 @@ void wuss_gridview_set_drag(wuss_gridview_t         *gv,
 {
   gv->drag        = drag;
   gv->press_index = -1;
+}
+
+void wuss_gridview_set_ordered(wuss_gridview_t *gv, int ordered)
+{
+  gv->ordered = ordered != 0;
 }
 
 void wuss_gridview_set_draw(wuss_gridview_t         *gv,
