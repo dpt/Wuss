@@ -1018,10 +1018,12 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
   task->wuss     = wuss;
   task->nwindows = 0;
 
-  WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_LOCKED, "Locked",
+  /* MSVC rejects an #ifdef within a macro's arguments */
 #ifdef __riscos
+  WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_LOCKED, "Locked",
                  wuss_MENU_ITEM_NONE);
 #else
+  WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_LOCKED, "Locked",
                  wuss_MENU_ITEM_DISABLED); /* no such bit here */
 #endif
   WUSS_MENU_ITEM(task->access_menu_items, FILING_ACCESS_OWNER_READ,
