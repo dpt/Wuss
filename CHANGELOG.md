@@ -41,9 +41,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the ink.
 - Lettering: the Preview menu gains Spacing, Alignment and Colours, as in
   Reading. Colours replaces Invert. Reset restores every preview option.
-  Save (F3) writes the preview to a PNG,
-  wrapped and scaled as shown and as tall as its lines, optionally on a
-  transparent background.
+  Save (F3) writes the preview to a PNG, wrapped and scaled as shown and as
+  tall as its lines, optionally on a transparent background. The Sample
+  menu gives each pangram its own row, and adds Digits and symbols and
+  three quotes.
+- Filing: dragging an item from one directory display to another copies it
+  there, or moves it with Shift held. A selected item takes the rest of the
+  selection with it. Directories can be dragged. An ADJUST drag closes the
+  source window unless an item fails.
+- Filing: Selection > Open with lists each app that can open every selected
+  file, running or not. A pick opens each file in a new instance.
+- Filing: a save dropped on the icon bar icon goes into the root directory.
+- `wuss_MESSAGE_FILER_SELECTION` and `wuss_filer_selection_t`, as RISC OS's
+  `Message_FilerSelection`. Filing and Pinboard send it to the drop target
+  before a selection's DataLoads. It gives the selection's bounding box,
+  cell range and display mode, and the number of DataLoads that follow.
+- Pinboard: a selected pin dropped on another window takes the whole
+  selection with it.
+- Task manager: the Apps window shows each app's memory, in K and as a bar,
+  and a total. `wuss_task_get_memory` reads a task's bytes. This needs
+  DPTLib's `alloc_counting` owner slots and `DPTLIB_ALLOC_COUNT`.
+- The program information dialogue shows the app's icon and a bold name.
+  `wuss_proginfo_desc_t` gains `icon`. `wuss_info_set_image` and
+  `wuss_info_set_bold_row` do the same for any info dialogue.
+- `wuss_gridview_set_empty_glyph_height`: the glyph height an empty grid
+  assumes.
+- Sofa: Solid (S) draws lit, stippled faces in place of the wireframe. The
+  Model menu gains 22 models.
+- Painting: two more mirror buttons mirror drawing across the canvas's
+  diagonals.
 - Reading: Reset restores the font, spacing, alignment and colours.
 - `wuss_saveas_set_option` and `wuss_saveas_get_option`: an option button
   below a Save As dialogue's writable, e.g. "Transparent".
@@ -74,8 +100,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   weights by luma, so a few colours snap differently.
 - The zoombox, Lettering's Transform and Texturing's noise use DPTLib's
   `box_lerp`, `bmfont_spread`, `rng_fbm2d` and `rng_cells2d`.
+- Sofa: Up and Down step the model. Left and Right step the rotation while
+  paused. The wireframe's perspective follows the tilt.
+- Jottings: new notes take desktop colour 15, not a fixed yellow.
+- Painting's brush and spray and Checker's stripes convert each colour once,
+  not once per pixel. The brush no longer divides for each stamp.
 - Redrawn gadget arrows, option icons, pointers, tool sprites, the desktop
-  tile and the Configuring dog.
+  tile, the Configuring dog and reset icon, and the Hexing, Jottings and
+  Lettering icons.
 
 ### Removed
 
@@ -87,6 +119,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `wuss_destroy` sends every task its QUIT before it frees any window.
+  Quitting with two Effecting windows open used freed memory, as a QUIT
+  handler destroyed a window that was already gone. A task gets no events
+  after its QUIT.
+- Filing: a selection dropped on another task's window or icon bar icon
+  sends every selected item, not only the dragged one. Directories are sent
+  too, so one dragged to the backdrop is pinned.
+- ADJUST on a modified document's close icon opens its directory only once
+  the close goes ahead, so the Filer window no longer covers the Discard,
+  Cancel or Save prompt.
+- Viewing, Painting, Effecting and Dithering each share one Scale view
+  dialogue between their windows, where every window created its own.
+- Effect stack: the window opens one item tall and no longer changes size
+  when the first effect is added.
+- An info dialogue that grows as it opens is no longer cropped at the
+  screen edge.
 - A slider drag released over another button no longer activates that
   button. The slider takes its own release wherever the unbounded pointer
   stops.

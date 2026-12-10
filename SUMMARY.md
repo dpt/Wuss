@@ -5,6 +5,7 @@ Unreleased. Changes since 0.28.0; see `CHANGELOG.md` for the full list.
 ## Breaking
 
 - Wuss needs DPTLib 0.13.0 (the pin is not yet bumped).
+- `wuss_error_report` takes a kind: error, warning, information or question.
 - `wuss_rubberband_autoscroll` is gone. Use `wuss_autoscroll_start`.
 
 ## Window manager
@@ -17,11 +18,20 @@ Unreleased. Changes since 0.28.0; see `CHANGELOG.md` for the full list.
   item resets them.
 - **Band select:** a band can start in an icon's padding and selects only
   what it touches.
+- **Reports:** each kind of report has its own image and title.
+- **Program information:** the dialogue shows the app's icon.
+- **Quit:** quitting with several Effecting windows open no longer crashes.
 
 ## Tasks
 
 - **Hexing:** a new hex editor with unbounded undo.
-- **Lettering:** flip glyphs, trim the cell to fit and shade edits that
-  would fail.
-- **Painting:** new images can have 2, 4, 16 or 256 colours.
+- **Filing:** drag between directory displays to copy or move. Open with
+  lists the apps that can open a selection. A drop on another task sends the
+  whole selection.
+- **Lettering:** flip glyphs, trim the cell to fit and compact the face. The
+  preview gains spacing, alignment, colours, more samples and a save to PNG.
+- **Painting:** new images can have 2, 4, 16 or 256 colours. Drawing can
+  mirror across the diagonals.
+- **Sofa:** a Solid mode with lit faces, and 22 more models.
+- **Task manager:** the Apps window shows each app's memory.
 - **Display:** a dialogue sets the CRT shader's knobs.
