@@ -343,6 +343,7 @@ shortcuts[] =
   { "Up",             "Previous model"      },
   { "Down",           "Next model"          },
   { "S",              "Solid"               },
+  { "L",              "Move light (solid)"  },
   { "Left",           "Rotate when paused"  },
   { "Right",          "Rotate when paused"  },
   { "Spectrum games", NULL                  },

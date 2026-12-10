@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Sofa: Reversals and Easing, as in Oscillating. The spin runs backwards a
   quarter turn at random, shaped by the chosen easing curve.
+- Sofa: Move light holds a solid model still and sends the light round it.
 
 ## [0.29.0] - 2026-12-10
 

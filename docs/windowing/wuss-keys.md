@@ -203,7 +203,8 @@ Direct keys:
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
 | painting                            | Tab                 | Hide all toolbars, or restore those it last hid         |
 | saturn                              | Left / Right        | Previous / next seed                                    |
-| sofa                                | Left / Right        | Step rotation (paused only)                             |
+| sofa                                | Left / Right        | Step model or light rotation (paused only)              |
+| sofa                                | L                   | Move light on / off (solid only)                        |
 | sofa                                | S                   | Solid on / off                                          |
 | sofa                                | Up / Down           | Previous / next model                                   |
 | sudoku                              | Arrows              | Move cursor                                             |
