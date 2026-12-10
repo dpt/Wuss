@@ -43,8 +43,10 @@ typedef struct reading_task
   int                 doc_h;      /* document height last set */
   char               path[DPTLIB_MAXPATH]; /* file shown; "" until one
                                    * is loaded */
-  int                 current;    /* font menu row of the current family, or
-                                   * -1 for sysfont */
+  char                family[128]; /* current font family, or "" for
+                                   * sysfont */
+  bool                font_picked; /* the user picked family; else it follows
+                                   * the system font */
   textstyle_t         style;      /* spacing, alignment and colours, with
                                    * their submenus */
   wuss_menu_item_t    top_items[5]; /* "Font", "Spacing", "Alignment",
