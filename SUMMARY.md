@@ -4,7 +4,7 @@ Unreleased. Changes since 0.28.0; see `CHANGELOG.md` for the full list.
 
 ## Breaking
 
-- Wuss needs DPTLib 0.13.0 (the pin is not yet bumped).
+- Wuss needs DPTLib 0.13.0.
 - `wuss_error_report` takes a kind: error, warning, information or question.
 - `wuss_rubberband_autoscroll` is gone. Use `wuss_autoscroll_start`.
 
