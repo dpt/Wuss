@@ -10,6 +10,10 @@
 #include <string.h>
 #include <time.h>
 
+#if defined(_WIN32) && !defined(PATH_MAX)
+#define PATH_MAX _MAX_PATH /* MSVC's name for it */
+#endif
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -285,22 +289,41 @@ static filing_window_t *filing_find_by_window(filing_task_t       *task,
   return NULL;
 }
 
+/* "." or "a/../b" as a full path, in canon (capacity DPTLIB_MAXPATH). Returns
+ * path itself if it cannot be resolved or the full path does not fit. */
+static const char *filing_canonicalise(const char *path, char *canon)
+{
+#ifdef __riscos
+  NOT_USED(canon);
+
+  return path;
+#else
+  char full[PATH_MAX]; /* realpath needs this much, however short the path */
+
+#ifdef _WIN32
+  if (_fullpath(full, path, sizeof(full)) == NULL)
+    return path;
+#else
+  if (realpath(path, full) == NULL)
+    return path;
+#endif
+
+  if (strlen(full) >= DPTLIB_MAXPATH)
+    return path;
+
+  strcpy(canon, full);
+
+  return canon;
+#endif
+}
+
 /* the open window on the root, or NULL. Canonicalised as filing_open_path
  * does, so "." finds the window titled with its full path. */
 static filing_window_t *filing_find_root(filing_task_t *task)
 {
-  const char *path;
-#ifndef __riscos
-  char        canon[DPTLIB_MAXPATH];
-#endif
+  char canon[DPTLIB_MAXPATH];
 
-  path = filing_root();
-#ifndef __riscos
-  if (realpath(path, canon) != NULL)
-    path = canon;
-#endif
-
-  return filing_find_window(task, path);
+  return filing_find_window(task, filing_canonicalise(filing_root(), canon));
 }
 
 static void filing_rescan(filing_window_t *fw)
@@ -887,12 +910,9 @@ static result_t filing_open_path(filing_task_t       *task,
   wuss_place_t     place;
   wuss_window_t   *window;
 
-#ifndef __riscos
-  /* "." or "a/../b" becomes the full path, for the title and so that the
-   * same directory reached two ways finds its existing window */
-  if (realpath(path, canon) != NULL)
-    path = canon;
-#endif
+  /* the full path, for the title and so that the same directory reached two
+   * ways finds its existing window */
+  path = filing_canonicalise(path, canon);
 
   if (filing_hidden(task))
     (void) filing_set_hidden(task, 0);
