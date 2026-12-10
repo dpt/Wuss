@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-10
+
 ### Added
 
 - `wuss_autoscroll_start` and `wuss_autoscroll_stop`: scroll a window

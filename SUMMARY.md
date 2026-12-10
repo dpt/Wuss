@@ -1,6 +1,7 @@
 # Wuss 0.29.0
 
-Unreleased. Changes since 0.28.0; see `CHANGELOG.md` for the full list.
+Released 2026-12-10. Changes since 0.28.0; see `CHANGELOG.md` for the full
+list.
 
 ## Breaking
 
