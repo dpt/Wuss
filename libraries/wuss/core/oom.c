@@ -20,7 +20,7 @@ void wuss_oom(wuss_t *wuss)
   if (wuss == NULL || wuss->oom.busy)
     return;
 
-  logf_error("wuss: out of memory");
+  logf_error("%s", "wuss: out of memory");
 
   if (wuss->oom.fn == NULL)
     return;

@@ -673,7 +673,8 @@ static result_t run_wuss(const char    *resources,
     config.backdrop.image = wuss_iconpool_bitmap(wuss,
                               wuss_iconpool_lookup(wuss, "wuss"));
     if (config.backdrop.image == NULL)
-      logf_error("wuss: icon 'wuss' unavailable -- backdrop drawn without it");
+      logf_error("%s",
+                 "wuss: icon 'wuss' unavailable -- backdrop drawn without it");
     else
       (void) wuss_set_backdrop(wuss, &config.backdrop);
 

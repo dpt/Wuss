@@ -1099,7 +1099,8 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc)
   spec.image = taskapp_glyph(app->task, desc->name);
   spec.text  = desc->name;
   if (spec.image == NULL)
-    logf_warning("taskapp: icon 'file_app' unavailable; icons show label only");
+    logf_warning("%s",
+                 "taskapp: icon 'file_app' unavailable; icons show label only");
   else
     spec.text = "";
   spec.side     = wuss_ICONBAR_RIGHT;
