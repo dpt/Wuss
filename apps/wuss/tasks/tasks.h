@@ -168,7 +168,7 @@ result_t tasks_entry_spawn(int category, int index);
  * 216 (6x6x6 cube, steps of 0x33) as fits, then black for whatever is left.
  * Used to build a paletted screen's full-size palette (nout = whatever
  * bitmap_set_palette will read for the screen's format) from wuss's
- * fixed-size UI palette, both at startup and on a live wuss_EVENT_PALETTE.
+ * fixed-size UI palette, at startup and on a mode or theme change.
  * nout 2 (1bpp) or 4 (2bpp), or 256 when g_tasks.grey is set, instead gets
  * a black-to-white grey ramp. */
 void tasks_build_screen_palette(colour_t       *out,
@@ -179,8 +179,12 @@ void tasks_build_screen_palette(colour_t       *out,
 /* Replace a paletted screen's own palette with palette[0..npalette-1]
  * (npalette must be the count its format needs), push it to any physical
  * palette, rematch wuss's fills and icons to it (wuss_resize) and redraw the
- * whole screen. The next desktop palette change or mode change rebuilds it
- * from the desktop palette. */
+ * whole screen. The next mode or theme change rebuilds it from the desktop
+ * palette. */
 result_t tasks_set_screen_palette(const colour_t *palette, int npalette);
+
+/* As tasks_set_screen_palette, but rebuild the screen's palette from the
+ * desktop palette, as at startup. */
+result_t tasks_reset_screen_palette(void);
 
 #endif /* WUSS_APP_TASKS_H */

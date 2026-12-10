@@ -71,7 +71,7 @@ palette_groups_t;
  * shows a label. Its MENU click opens a "Screen" menu of the *.hex files
  * whose entry count matches the screen's depth, plus Edit colour...; a pick
  * replaces the screen palette (tasks_set_screen_palette) until the next mode
- * change. */
+ * or theme change. */
 typedef struct palette_task
 {
   taskapp_instance_t   base;    /* window: desktop palette; NULL in a Screen

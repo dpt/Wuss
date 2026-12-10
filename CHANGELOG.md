@@ -145,6 +145,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   icon.
 - Loading a desktop palette keeps the physical screen palette, and
   `wuss_set_palette` rematches the fills to it.
+- Changing theme rebuilds a paletted screen's palette, so the new theme's
+  colours are no longer dithered from the old one's.
 - Lettering: Face > Cell and Raise/Lower baseline shade when bmfont would
   refuse them. Resizing or rescaling the grid keeps the user's column
   count.

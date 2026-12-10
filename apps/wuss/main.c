@@ -811,16 +811,31 @@ Failure:
 
 /* ----------------------------------------------------------------------- */
 
-result_t app_set_mode(size2d_t size, int depth)
+/* Rebuild a paletted screen's own palette from the desktop palette and push
+ * it to any physical palette. The caller then calls wuss_resize. */
+static void rebuild_screen_palette(void)
 {
-  result_t        rc;
-  void           *pixels;
-  int             rowbytes;
-  pixelfmt_t      fmt;
   const colour_t *palette;
   int             npalette;
   colour_t        scr_palette[256];
   int             scr_nentries;
+
+  palette      = wuss_get_palette(g_tasks.wuss, &npalette);
+  scr_nentries = pixelfmt_paletted_nentries(g.bm.format);
+  if (scr_nentries <= 0)
+    return;
+
+  tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
+  bitmap_set_palette(NULL, &g.bm, scr_palette);
+  wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
+}
+
+result_t app_set_mode(size2d_t size, int depth)
+{
+  result_t   rc;
+  void      *pixels;
+  int        rowbytes;
+  pixelfmt_t fmt;
 
   rc = wuss_frontend_resize(g_tasks.frontend, size.w, size.h,
                             (depth == app_DEPTH_GREY256) ? 8 : depth,
@@ -838,14 +853,7 @@ result_t app_set_mode(size2d_t size, int depth)
   if (rc != result_OK)
     return rc;
 
-  palette      = wuss_get_palette(g_tasks.wuss, &npalette);
-  scr_nentries = pixelfmt_paletted_nentries(g.bm.format);
-  if (scr_nentries > 0)
-  {
-    tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-    bitmap_set_palette(NULL, &g.bm, scr_palette);
-    wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
-  }
+  rebuild_screen_palette();
 
   screen_for_bitmap(&g.scr, &g.bm);
 
@@ -868,6 +876,13 @@ result_t tasks_set_screen_palette(const colour_t *palette, int npalette)
 
   /* same screen, new physical palette: wuss_resize rematches the fills and
    * icons to it and invalidates the whole screen */
+  return wuss_resize(g_tasks.wuss, &g.scr);
+}
+
+result_t tasks_reset_screen_palette(void)
+{
+  rebuild_screen_palette();
+
   return wuss_resize(g_tasks.wuss, &g.scr);
 }
 

@@ -1900,6 +1900,12 @@ static result_t configuring_set_theme(configuring_task_t *task,
   if (rc != result_OK)
     return rc;
 
+  /* a paletted screen still holds the old theme's colours, and would dither
+   * the new ones */
+  rc = tasks_reset_screen_palette();
+  if (rc != result_OK)
+    return rc;
+
   wuss_get_config(task->base.wuss, &old);
   theme_fill_config(&theme, &config);
   config.mouse            = old.mouse;

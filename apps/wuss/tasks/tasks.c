@@ -248,7 +248,8 @@ result_t task_handle_event(wuss_window_t      *window,
 
   /* A desktop palette change leaves the physical palette alone:
    * wuss_set_palette rematches the fills to the unchanged screen palette.
-   * Only tasks_set_screen_palette and a mode change replace it. */
+   * Only a Screen palette pick, a mode change and a theme change replace
+   * it. */
   if (event->kind == wuss_EVENT_PALETTE)
     return result_OK;
 
