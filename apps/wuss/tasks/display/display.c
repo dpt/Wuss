@@ -268,11 +268,17 @@ static int display_resolution_index(const wuss_t *wuss)
   return i;
 }
 
-/* Settings... is shaded while the CRT effect option is off */
+/* Settings... is shaded while the CRT effect option is off. RISC OS has no
+ * GPU to post-process with, so there both stay shaded. */
 static void display_shade_crt_settings(display_task_t *dc)
 {
+#ifdef __riscos
+  wuss_icon_set_disabled(dc->base.window, dc->crt, true);
+  wuss_icon_set_disabled(dc->base.window, dc->crt_settings, true);
+#else
   wuss_icon_set_disabled(dc->base.window, dc->crt_settings,
                          !wuss_icon_get_selected(dc->crt));
+#endif
 }
 
 /* show the settings actually in force, e.g. after app_set_mode refused a
