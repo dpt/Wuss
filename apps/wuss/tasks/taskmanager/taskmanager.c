@@ -306,6 +306,7 @@ static result_t taskmanager_cell(const wuss_event_t *event,
   int          height, ascent;
   int          x;
   point_t      pos;
+  colour_t     fg;
 
   bounds = event->data.redraw.bounds;
   font   = wuss_get_font(tm.wuss);
@@ -320,9 +321,12 @@ static result_t taskmanager_cell(const wuss_event_t *event,
   pos = POINT(x, bounds->y0 - event->data.redraw.scroll.y +
                  TASKMANAGER_MARGIN + row * height + ascent);
 
+  /* the palette's black, as wuss_COLOUR_BLACK labels an icon */
+  fg = wuss_get_palette(tm.wuss, NULL)[wuss_nearest_colour(tm.wuss, 0, 0, 0)];
+
   return wuss_text_draw(tm.wuss, slot, event->data.redraw.scr, text,
-                        (int) strlen(text), colour_rgb(0x00, 0x00, 0x00),
-                        colour_rgba(0, 0, 0, 0), &pos, NULL);
+                        (int) strlen(text), fg, colour_rgba(0, 0, 0, 0), &pos,
+                        NULL);
 }
 
 /* Draw 'bytes' in K in a row of the apps window, in font 'slot': right aligned
