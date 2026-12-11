@@ -365,10 +365,12 @@ static effectstack_element_t *effectstack_editable(effectstack_t *stack)
 }
 
 /* Set the pane to match the stack: Edit shaded unless one element with
- * settings is selected, Delete unless any is, the level, and Reset and Apply
- * shaded while the stack is empty. */
+ * settings is selected, Delete unless any is, the level, and the level row,
+ * Reset and Apply shaded while the stack is empty. */
 static void effectstack_pane_update(effectstack_t *stack)
 {
+  int i;
+
   if (stack->pane == NULL)
     return;
 
@@ -377,6 +379,9 @@ static void effectstack_pane_update(effectstack_t *stack)
   wuss_icon_set_disabled(stack->pane, stack->pane_icons[PANE_DELETE],
                          effectstack_selected(stack, NULL) == NULL);
   (void) wuss_slider_row_set(stack->pane, &stack->level_row, stack->level);
+  for (i = PANE_LABEL; i <= PANE_VALUE; i++)
+    wuss_icon_set_disabled(stack->pane, stack->pane_icons[i],
+                           stack->nelements == 0);
   wuss_icon_set_disabled(stack->pane, stack->pane_icons[PANE_RESET],
                          stack->nelements == 0);
   if (stack->apply == NULL)
