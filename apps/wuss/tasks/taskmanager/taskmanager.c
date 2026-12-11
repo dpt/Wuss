@@ -530,8 +530,8 @@ static result_t taskmanager_redraw(const wuss_window_t *window,
   if (wuss_get_font(tm.wuss) == NULL)
     return result_OK;
 
-  taskmanager_get_stats(&tm.shown);
-
+  /* tm.shown is not taken again here: a partial redraw would take a change
+   * that it does not draw, and the next idle would then miss it */
   if (window == tm.stats)
     return taskmanager_redraw_stats(event);
 
@@ -615,6 +615,7 @@ static result_t taskmanager_handle(wuss_window_t      *window,
         wuss_window_invalidate_visible(tm.apps);
       if (tm.stats != NULL)
         wuss_window_invalidate_visible(tm.stats);
+      tm.shown = stats;
     }
     return result_OK;
 
