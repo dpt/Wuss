@@ -831,7 +831,7 @@ static void rebuild_screen_palette(void)
   wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
 }
 
-result_t app_set_mode(size2d_t size, int depth)
+static result_t app_set_mode_unowned(size2d_t size, int depth)
 {
   result_t   rc;
   void      *pixels;
@@ -868,6 +868,21 @@ result_t app_set_mode(size2d_t size, int depth)
   g.frame_ctx.scr_height = size.h;
 
   return result_OK;
+}
+
+result_t app_set_mode(size2d_t size, int depth)
+{
+  result_t rc;
+  int      owner;
+
+  /* the screen belongs to no task: the task whose handler changes the mode
+   * would otherwise keep the new buffers on its figure. A task's RELAYOUT
+   * is still charged to that task, as delivery sets its owner. */
+  owner = alloc_counting_set_owner(0);
+  rc    = app_set_mode_unowned(size, depth);
+  alloc_counting_set_owner(owner);
+
+  return rc;
 }
 
 result_t tasks_set_screen_palette(const colour_t *palette, int npalette)
