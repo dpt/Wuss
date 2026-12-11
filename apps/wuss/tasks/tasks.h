@@ -30,6 +30,9 @@ extern struct wuss_app_tasks
   wuss_frontend_t *frontend; /* pushed to on wuss_EVENT_PALETTE; see
                               * task_handle_event */
   bitmap_t        *bm;       /* framebuffer bitmap, likewise */
+  int              screen_owner; /* alloc_counting slot charged with the
+                                  * frontend's and framebuffer's memory;
+                                  * shown by the Task Manager */
   bool             swap_mouse_buttons; /* set by the Configuring task's
                                         * option icon; read by each
                                         * frontend's raw button translator

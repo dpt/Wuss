@@ -150,14 +150,23 @@ static int taskmanager_is_system(const wuss_task_t *task)
   return 0;
 }
 
-/* The sum of the memory of the system tasks, or of the apps. A child counts
- * nothing itself, so this is the sum of the root tasks' figures. */
+/* The memory of the frontend and the framebuffer. */
+static size_t taskmanager_screen_memory(void)
+{
+  /* slot 0 holds what no one owns, so it is not the screen's */
+  return (g_tasks.screen_owner != 0) ?
+         alloc_counting_owner_bytes(g_tasks.screen_owner) : 0;
+}
+
+/* The sum of the memory of the system tasks and the screen, or of the
+ * apps. A child counts nothing itself, so this is the sum of the root
+ * tasks' figures. */
 static size_t taskmanager_memory(int system)
 {
   const wuss_task_t *task;
   size_t             total;
 
-  total = 0;
+  total = system ? taskmanager_screen_memory() : 0;
   for (task = wuss_task_next(tm.wuss, NULL);
        task != NULL;
        task = wuss_task_next(tm.wuss, task))
@@ -169,7 +178,8 @@ static size_t taskmanager_memory(int system)
 
 /* The apps window's document: as wide as the safe area; for the system tasks
  * then the apps, a heading, one row for each task's name, figure and bar,
- * then the subtotal; then the total. */
+ * then the subtotal, with the screen's row before the system subtotal; then
+ * the total. */
 static size2d_t taskmanager_apps_size(void)
 {
   const wuss_task_t *task;
@@ -182,7 +192,7 @@ static size2d_t taskmanager_apps_size(void)
     ntasks++;
 
   return SIZE2D(tm.apps_width,
-                2 * TASKMANAGER_MARGIN + (ntasks + 5) * tm.row_height);
+                2 * TASKMANAGER_MARGIN + (ntasks + 6) * tm.row_height);
 }
 
 /* The stats window's document: the headings, then the statistics. */
@@ -443,6 +453,18 @@ static result_t taskmanager_section(const wuss_event_t *event,
   rc = taskmanager_names(event, NULL, system, TASKMANAGER_INDENT, row);
   if (rc != result_OK)
     return rc;
+
+  if (system)
+  {
+    rc = taskmanager_cell(event, 0, *row, 0, TASKMANAGER_INDENT, "Screen");
+    if (rc != result_OK)
+      return rc;
+
+    rc = taskmanager_figure(event, 0, *row, taskmanager_screen_memory());
+    if (rc != result_OK)
+      return rc;
+    (*row)++;
+  }
 
   rc = taskmanager_cell(event, taskmanager_bold(), *row, 0, 0, "Subtotal");
   if (rc != result_OK)

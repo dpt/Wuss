@@ -574,9 +574,13 @@ static result_t run_wuss(const char    *resources,
 
   /* grey is an 8bpp screen with a grey ramp, as app_set_mode makes it */
   g_tasks.grey = (depth == app_DEPTH_GREY256);
+  /* the screen's own slot, for the Task Manager; 0 if none is free */
+  g_tasks.screen_owner = alloc_counting_claim_owner();
+  alloc_counting_set_owner(g_tasks.screen_owner);
   rc = wuss_frontend_open(scr_width, scr_height, palette, NELEMS(palette),
                           g_tasks.grey ? 8 : depth, scale, fullscreen,
                           &pixels, &rowbytes, &fmt, &frontend);
+  alloc_counting_set_owner(0);
   logf_info("wuss: wuss_frontend_open -> rc=0x%X (%s)", rc, wuss_result_string(rc));
   if (rc != result_OK)
     goto Failure;
@@ -599,8 +603,10 @@ static result_t run_wuss(const char    *resources,
                              palette, NELEMS(palette));
   wuss_frontend_set_palette(frontend, scr_palette, scr_nentries);
 
+  alloc_counting_set_owner(g_tasks.screen_owner);
   rc = bitmap_init(NULL, &g.bm, SIZE2D(scr_width, scr_height), fmt, rowbytes,
                    scr_palette, pixels);
+  alloc_counting_set_owner(0);
   logf_info("wuss: bitmap_init -> rc=0x%X (%s)", rc, wuss_result_string(rc));
   if (rc != result_OK)
     goto Failure;
@@ -812,6 +818,16 @@ Failure:
 
 /* ----------------------------------------------------------------------- */
 
+/* Give the framebuffer bitmap 'palette', charging the copy to the screen. */
+static void set_screen_palette(const colour_t *palette)
+{
+  int owner;
+
+  owner = alloc_counting_set_owner(g_tasks.screen_owner);
+  bitmap_set_palette(NULL, &g.bm, palette);
+  alloc_counting_set_owner(owner);
+}
+
 /* Rebuild a paletted screen's own palette from the desktop palette and push
  * it to any physical palette. The caller then calls wuss_resize. */
 static void rebuild_screen_palette(void)
@@ -827,7 +843,7 @@ static void rebuild_screen_palette(void)
     return;
 
   tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-  bitmap_set_palette(NULL, &g.bm, scr_palette);
+  set_screen_palette(scr_palette);
   wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
 }
 
@@ -838,9 +854,11 @@ static result_t app_set_mode_unowned(size2d_t size, int depth)
   int        rowbytes;
   pixelfmt_t fmt;
 
+  alloc_counting_set_owner(g_tasks.screen_owner);
   rc = wuss_frontend_resize(g_tasks.frontend, size.w, size.h,
                             (depth == app_DEPTH_GREY256) ? 8 : depth,
                             &pixels, &rowbytes, &fmt);
+  alloc_counting_set_owner(0);
   if (rc != result_OK)
     return rc;
 
@@ -849,8 +867,10 @@ static result_t app_set_mode_unowned(size2d_t size, int depth)
   /* drop the old palette buffer: it's sized for the old format, and
    * bitmap_init would otherwise copy out of it (overrunning if the new
    * format has more entries) and leak it. Rebuilt below. */
-  bitmap_set_palette(NULL, &g.bm, NULL);
+  set_screen_palette(NULL);
+  alloc_counting_set_owner(g_tasks.screen_owner);
   rc = bitmap_init(NULL, &g.bm, size, fmt, rowbytes, NULL, pixels);
+  alloc_counting_set_owner(0);
   if (rc != result_OK)
     return rc;
 
@@ -876,8 +896,9 @@ result_t app_set_mode(size2d_t size, int depth)
   int      owner;
 
   /* the screen belongs to no task: the task whose handler changes the mode
-   * would otherwise keep the new buffers on its figure. A task's RELAYOUT
-   * is still charged to that task, as delivery sets its owner. */
+   * would otherwise keep the new buffers on its figure. The buffers are
+   * charged to the screen's slot, wuss's own to slot 0, and a task's
+   * RELAYOUT to that task, as delivery sets its owner. */
   owner = alloc_counting_set_owner(0);
   rc    = app_set_mode_unowned(size, depth);
   alloc_counting_set_owner(owner);
@@ -887,7 +908,7 @@ result_t app_set_mode(size2d_t size, int depth)
 
 result_t tasks_set_screen_palette(const colour_t *palette, int npalette)
 {
-  bitmap_set_palette(NULL, &g.bm, palette);
+  set_screen_palette(palette);
   wuss_frontend_set_palette(g_tasks.frontend, palette, npalette);
 
   /* same screen, new physical palette: wuss_resize rematches the fills and
