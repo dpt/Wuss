@@ -232,10 +232,6 @@ static result_t effecting_init(effecting_task_t *task)
   wuss     = task->base.wuss;
   delegate = task->base.delegate;
 
-  /* No autoclose: QUIT is delivered at wuss_destroy instead. The windows
-   * open with the first image */
-  wuss_task_set_autoclose(delegate, 0);
-
   task->dithering = screen_DITHER_BLUE_NOISE;
   task->scale     = 100;
 
@@ -344,10 +340,13 @@ static result_t effecting_handle(wuss_window_t      *window,
     return result_OK;
   }
 
-  /* the stack and histogram are meaningless without their image */
+  /* the stack and histogram are meaningless without their image. The
+   * stack's hidden edit dialogues are more windows on this autoclose task:
+   * destroy them too, so that autoclose frees the instance and its image. */
   if (event->kind == wuss_EVENT_CLOSE && window == ec->base.window)
   {
     effectstack_close(&ec->stack);
+    effectstack_destroy(&ec->stack);
     histview_close(&ec->histogram);
   }
 
