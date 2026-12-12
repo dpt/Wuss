@@ -1,5 +1,5 @@
 ---
-# Build the Wuss WebAssembly demo; publish it to GitHub Pages from main only.
+# Build the Wuss app for WebAssembly; publish it to GitHub Pages from main only.
 #
 
 name: Pages

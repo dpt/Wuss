@@ -1,4 +1,4 @@
-/* wuss/pointer.c -- software pointer for the Wuss demo */
+/* wuss/pointer.c -- software pointer for the Wuss app */
 
 #include <stdbool.h>
 #include <stdio.h>

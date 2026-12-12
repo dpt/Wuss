@@ -1,4 +1,4 @@
-/* wuss/tasks/dithering/dithering.c -- error-diffusion dithering demo task */
+/* wuss/tasks/dithering/dithering.c -- error-diffusion dithering task */
 
 #ifdef WUSS_APP
 

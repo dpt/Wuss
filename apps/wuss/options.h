@@ -1,4 +1,4 @@
-/* wuss/options.h -- command-line options for the Wuss demo */
+/* wuss/options.h -- command-line options for the Wuss app */
 
 #ifndef WUSS_OPTIONS_H
 #define WUSS_OPTIONS_H

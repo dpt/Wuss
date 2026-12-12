@@ -1,4 +1,4 @@
-/* wuss/script.h -- scripted input and state dumps for the Wuss demo */
+/* wuss/script.h -- scripted input and state dumps for the Wuss app */
 
 #ifndef WUSS_SCRIPT_H
 #define WUSS_SCRIPT_H
@@ -13,7 +13,7 @@
 
 #include "frontend.h"
 
-/* A script (--script FILE) drives the demo without a human: one command per
+/* A script (--script FILE) drives the app without a human: one command per
  * line, '#' starts a comment. Points are screen pixels, or content-relative
  * to the front-most window with the given title when prefixed with one:
  *

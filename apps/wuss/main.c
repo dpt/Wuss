@@ -1,4 +1,4 @@
-/* wuss/main.c -- Wuss - interactive minimal window manager demo */
+/* wuss/main.c -- Wuss - interactive minimal window manager app */
 
 #include <limits.h>
 #include <stdio.h>

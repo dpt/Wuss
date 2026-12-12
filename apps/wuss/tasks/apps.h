@@ -1,4 +1,4 @@
-/* wuss/tasks/apps.h -- entry points of the self-contained demo tasks */
+/* wuss/tasks/apps.h -- entry points of the self-contained tasks */
 
 #ifndef WUSS_APP_TASKS_APPS_H
 #define WUSS_APP_TASKS_APPS_H

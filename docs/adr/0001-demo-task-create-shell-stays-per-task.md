@@ -1,10 +1,10 @@
-# 1. Demo task create sequences stay per task
+# 1. Task create sequences stay per task
 
 Status: accepted
 
 ## Context
 
-The 33 demo tasks under `apps/wuss/tasks/` each open with a similar
+The 33 tasks under `apps/wuss/tasks/` each open with a similar
 sequence in `X_create`. Each task allocates a block, fills a
 `wuss_task_desc_t`, calls `wuss_task_create`, sets autoclose, creates a window
 and unwinds on failure.

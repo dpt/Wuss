@@ -1,4 +1,4 @@
-/* wuss/tasks/resizing/resizing.c -- image resizing demo task */
+/* wuss/tasks/resizing/resizing.c -- image resizing task */
 
 #ifdef WUSS_APP
 

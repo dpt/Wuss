@@ -737,8 +737,8 @@ wuss_font_desc_t;
  *                       (plain stdlib). Must outlive nothing -- only the
  *                       three function pointers are kept.
  * \param[in]  resources Borrowed root path a caller-defined convention (e.g.
- *                       a demo app's task modules) can use to locate its own
- *                       bundled files; wuss itself never reads it. Must
+ *                       the Wuss app's task modules) can use to locate its
+ *                       own bundled files; wuss itself never reads it. Must
  *                       outlive the wuss_t. NULL if not needed -- see
  *                       wuss_get_resources.
  * \param[out] out       Newly created window manager.

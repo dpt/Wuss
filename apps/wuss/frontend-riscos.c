@@ -1,4 +1,4 @@
-/* wuss/frontend-riscos.c -- native RISC OS backend for the Wuss demo */
+/* wuss/frontend-riscos.c -- native RISC OS backend for the Wuss app */
 
 #ifdef WUSS_APP
 #ifdef __riscos

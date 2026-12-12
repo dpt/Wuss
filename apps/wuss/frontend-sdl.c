@@ -1,4 +1,4 @@
-/* wuss/frontend-sdl.c -- SDL backend for the Wuss interactive demo */
+/* wuss/frontend-sdl.c -- SDL backend for the Wuss interactive app */
 
 #ifdef WUSS_APP
 #ifdef USE_SDL
@@ -27,7 +27,7 @@
 #include "frontend.h"
 #include "tasks/tasks.h" /* g_tasks.swap_mouse_buttons */
 
-/* Screen pixel format for the demo, chosen at run time via --depth: 32 =
+/* Screen pixel format for the app, chosen at run time via --depth: 32 =
  * pixelfmt_bgrx8888 (feeds SDL directly, no per-frame conversion); 8 =
  * pixelfmt_p8; 16 = pixelfmt_rgb565 (64K colours); 15 = pixelfmt_rgbx5551
  * (32K colours); 4 (the default) = pixelfmt_p4 paletted (exercises
@@ -638,7 +638,7 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
         continue;
 
       /* ponytail: text past sizeof(fe->text) is dropped; IME bursts that
-       * long are not expected in the demo */
+       * long are not expected in the app */
       SDL_strlcpy(fe->text, ev.text.text, sizeof(fe->text));
       fe->text_pos  = fe->text;
       fe->text_mods = sdl_mods_to_wuss(SDL_GetModState());

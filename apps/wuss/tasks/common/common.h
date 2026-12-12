@@ -1,4 +1,4 @@
-/* wuss/tasks/common/common.h -- helpers shared by the wuss demo tasks */
+/* wuss/tasks/common/common.h -- helpers shared by the wuss tasks */
 
 #ifndef TASKS_COMMON_H
 #define TASKS_COMMON_H
@@ -31,7 +31,7 @@
 #define TASK_PROGINFO_DESC(name, purpose, icon) \
   { name, purpose, "© Wuss contributors", "1.0 (" __DATE__ ")", icon }
 
-/* where a demo task's window opens: in the free region of the safe area
+/* where a task's window opens: in the free region of the safe area
  * nearest the pointer, else centred on the pointer */
 static const wuss_place_t task_place =
 {
@@ -67,7 +67,7 @@ static inline wuss_place_t task_place_from(const wuss_window_t *parent)
 }
 
 /* create a focusable window with no backdrop whose document is exactly size,
- * as most demo tasks want */
+ * as most tasks want */
 static inline result_t task_window_create(wuss_task_t    *task,
                                           size2d_t        size,
                                           const char     *title,

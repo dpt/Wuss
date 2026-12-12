@@ -1,4 +1,4 @@
-/* wuss/tasks/tagging/tagging.c -- tag cloud demo task */
+/* wuss/tasks/tagging/tagging.c -- tag cloud task */
 
 #ifdef WUSS_APP
 

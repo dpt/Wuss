@@ -281,7 +281,7 @@ static void apps_menu_update(apps_task_t *task)
 static result_t apps_menu_open(apps_task_t *task)
 {
   const wuss_proginfo_desc_t desc =
-    TASK_PROGINFO_DESC("AppsFiler", "Launcher for demo apps",
+    TASK_PROGINFO_DESC("AppsFiler", "Launcher for Wuss apps",
                        task->glyph_apps);
 
   task->menu_items[APPS_MENU_INFO].window =

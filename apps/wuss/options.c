@@ -1,4 +1,4 @@
-/* wuss/options.c -- command-line options for the Wuss demo */
+/* wuss/options.c -- command-line options for the Wuss app */
 
 #include <stdbool.h>
 #include <stdio.h>

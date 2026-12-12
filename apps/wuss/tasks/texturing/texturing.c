@@ -1098,7 +1098,7 @@ static result_t texturing_open_graph(texturing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  /* PICO-8 colours, so they stay exact on the demo's 16-colour screen */
+  /* PICO-8 colours, so they stay exact on the app's 16-colour screen */
   task->type_colours[TEXTURING_TYPE_VALUES] = colour_rgb(0x29, 0xAD, 0xFF);
   task->type_colours[TEXTURING_TYPE_SCHEME] = colour_rgb(0x7E, 0x25, 0x53);
   task->type_colours[TEXTURING_TYPE_SEED]   = colour_rgb(0xFF, 0xA3, 0x00);

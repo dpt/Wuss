@@ -216,10 +216,10 @@ int wuss_colourmenu_selected_rgb(const wuss_t       *wuss,
 /**
  * A "Colours" submenu of N rows, each naming one of the task's colour
  * fields, all answered by the wuss_t's shared colour menu retitled and
- * retargeted per hover -- the pattern the demo tasks all want. Embed one in
- * the task block, call wuss_colourlist_init (or wuss_colourlist_init_pair
- * for Foreground/Background), add a row to the task's own menu naming \c
- * menu as its submenu, and route two events through the functions below.
+ * retargeted per hover -- the pattern the tasks all want. Embed one in the
+ * task block, call wuss_colourlist_init (or wuss_colourlist_init_pair for
+ * Foreground/Background), add a row to the task's own menu naming \c menu as
+ * its submenu, and route two events through the functions below.
  */
 typedef struct wuss_colourlist
 {

@@ -846,9 +846,8 @@ result_t wuss_iconpool_load(wuss_t *wuss, const char *dir);
 /**
  * Convenience wrapper for \ref wuss_iconpool_load: loads the wuss-wide icon
  * pool from "<resources>/resources/wuss/iconpool", the fixed location every
- * demo task uses. \p resources is joined via \c pathf and copied before the
- * load, so the caller need not worry about \c pathf's single shared return
- * buffer.
+ * task uses. \p resources is joined via \c pathf and copied before the load,
+ * so the caller need not worry about \c pathf's single shared return buffer.
  *
  * \param[in] wuss      Window manager.
  * \param[in] resources Resource root, as returned by \ref

@@ -35,7 +35,7 @@ option(WUSS_MENUS "Build the Wuss pop-up menu helper (implies WUSS_ICONS)" ON)
 option(WUSS_GADGETS "Build the Wuss compound in-window gadgets (implies WUSS_MENUS)" ON)
 option(WUSS_COMPONENTS "Build the Wuss shared task components (implies WUSS_GADGETS)" ON)
 option(BUILD_TESTS "Build test program" OFF)
-option(BUILD_APPS "Build the Wuss interactive demo" OFF)
+option(BUILD_APPS "Build the Wuss interactive app" OFF)
 option(WUSS_MACOS_BUNDLE "Build wuss as a self-contained macOS .app (assembled by cmake --install)" OFF)
 
 # DPTLib
@@ -43,12 +43,12 @@ option(WUSS_MACOS_BUNDLE "Build wuss as a self-contained macOS .app (assembled b
 # For local work on both repos, configure with
 # -DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib
 
-# The demo's Task Manager reports allocation statistics
+# The app's Task Manager reports allocation statistics
 if(BUILD_APPS AND NOT USE_FORTIFY)
     set(DPTLIB_ALLOC_COUNT ON)
 endif()
 
-# The demo's CRT option. No Vulkan: nothing here recreates the window, which
+# The app's CRT option. No Vulkan: nothing here recreates the window, which
 # Linux compositors need when a swapchain is reclaimed.
 if(BUILD_APPS AND NOT TARGET_RISCOS)
     set(DPTLIB_CRT ON)
@@ -61,7 +61,7 @@ FetchContent_Declare(dptlib
                      GIT_TAG 6657e69fc3bcb4e907fd8feedbc4963a406d6762)
 FetchContent_MakeAvailable(dptlib)
 
-# The demo and the tests load bitmap fonts from resources/bmfonts, which are
+# The app and the tests load bitmap fonts from resources/bmfonts, which are
 # DPTLib's: link them into this tree so -resources . and the emscripten
 # preload both find them. ponytail: a symlink in the source tree; give wuss a
 # second resource root if this ever bites (e.g. RISC OS packaging)
@@ -536,7 +536,7 @@ endif()
 #
 
 if(BUILD_APPS)
-    # The Wuss interactive demo: main.c drives wuss, tasks.c wires the task
+    # The Wuss interactive app: main.c drives wuss, tasks.c wires the task
     # launcher and its menus; a per-platform backend (frontend-*.c) opens the
     # surface and reports input.
     # RISC OS uses native VDU/OS_Mouse calls; everything else uses SDL.
@@ -656,7 +656,7 @@ if(BUILD_APPS)
     set_target_properties(wuss PROPERTIES
         XCODE_GENERATE_SCHEME ON
         XCODE_SCHEME_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        DESCRIPTION "Wuss interactive demo"
+        DESCRIPTION "Wuss interactive app"
         C_STANDARD 99
         OUTPUT_NAME_DEBUG wuss-debug
         OUTPUT_NAME_RELEASE wuss

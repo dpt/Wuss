@@ -1,4 +1,4 @@
-/* wuss/script.c -- scripted input and state dumps for the Wuss demo */
+/* wuss/script.c -- scripted input and state dumps for the Wuss app */
 
 #ifdef WUSS_APP
 

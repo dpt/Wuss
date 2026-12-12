@@ -1,4 +1,4 @@
-/* wuss/tasks/keys/keys.c -- key input demo task */
+/* wuss/tasks/keys/keys.c -- key input task */
 
 #ifdef WUSS_APP
 
