@@ -983,14 +983,51 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 
 /* ----- transform ----- */
 
+/* tell the user which edges of the cell to grow, as the transform would
+ * push ink across them */
+static void lettering_report_edges(lettering_t *lt, unsigned edges)
+{
+  static const char *const names[] = { "left", "top", "right", "bottom" };
+  int  n;
+  int  e;
+  char message[160];
+  int  left;
+
+  n = 0;
+  for (e = 0; e < 4; e++)
+    if (edges & (1u << e))
+      n++;
+
+  /* "the left, top and bottom": commas, with "and" before the last */
+  strcpy(message, "Grow the cell at the ");
+  left = n;
+  for (e = 0; e < 4; e++)
+  {
+    if ((edges & (1u << e)) == 0)
+      continue;
+    strcat(message, names[e]);
+    left--;
+    if (left > 1)
+      strcat(message, ", ");
+    else if (left == 1)
+      strcat(message, " and ");
+  }
+  strcat(message, " first: the transform would push ink off the cell. "
+         "Use Face > Cell.");
+
+  lettering_report(lt->base.wuss, message);
+}
+
 /* flip, slant, then thicken or outline, every target glyph, as one undo step.
  * Changes nothing if any glyph would lose ink off the cell */
 static void lettering_transform(lettering_t                       *lt,
                                 const letteringtransform_params_t *params)
 {
-  size_t cell;
-  int    i;
-  int    gid;
+  size_t   cell;
+  unsigned edges;
+  int      i;
+  int      gid;
+  unsigned slanted;
 
   if (params->matrix == 0 && !params->flip_h && !params->flip_v &&
       !params->italic)
@@ -998,9 +1035,11 @@ static void lettering_transform(lettering_t                       *lt,
 
   lettering_end_stroke(lt);
 
-  /* flip first, so that a spread goes the way it was asked for */
+  /* flip first, so that a spread goes the way it was asked for. Check every
+   * glyph, to name every edge that needs to grow */
   cell = lettering_cell(lt);
   lettering_begin(lt);
+  edges = 0;
   i = 0;
   for (gid = lettering_next_target(lt, &i); gid >= 0;
        gid = lettering_next_target(lt, &i))
@@ -1010,18 +1049,20 @@ static void lettering_transform(lettering_t                       *lt,
       letteringface_flip(lt->font, gid, 0);
     if (params->flip_v)
       letteringface_flip(lt->font, gid, 1);
-    if ((params->italic && letteringface_slant(lt->font, gid)) ||
-        bmfont_spread_clips(lt->font, gid, params->matrix))
-    {
-      for (i = 0; i < lt->npend; i++)
-        lettering_restore(lt, lt->pend_gid[i], lt->pend_adv[i],
-                          lt->pend_ink + (size_t) i * cell);
-      lettering_begin(lt);
-      lettering_report(lt->base.wuss,
-                       "Grow the cell first: the transform would push ink "
-                       "off the cell. Use Face > Cell.");
-      return;
-    }
+    slanted = params->italic ? letteringface_slant(lt->font, gid) : 0;
+    edges  |= slanted;
+    if (slanted == 0)
+      edges |= letteringface_spread_edges(lt->font, gid, params->matrix);
+  }
+
+  if (edges)
+  {
+    for (i = 0; i < lt->npend; i++)
+      lettering_restore(lt, lt->pend_gid[i], lt->pend_adv[i],
+                        lt->pend_ink + (size_t) i * cell);
+    lettering_begin(lt);
+    lettering_report_edges(lt, edges);
+    return;
   }
 
   i = 0;

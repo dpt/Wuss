@@ -136,8 +136,19 @@ result_t letteringface_test(const char *resources)
 
   /* ink at the right edge of the top row would leave the cell */
   bmfont_set_ink(font, 2, 7, 0, 1);
-  CHECK(letteringface_slant(font, 2) != 0);
+  CHECK(letteringface_slant(font, 2) == LETTERINGFACE_EDGE_RIGHT);
   CHECK(bmfont_get_ink(font, 2, 7, 0));
+
+  printf("test: spread names the edges it would cross\n");
+
+  /* (7,0) is on the top and right edges */
+  CHECK(letteringface_spread_edges(font, 2, bmfont_SPREAD(2, 1)) ==
+        LETTERINGFACE_EDGE_RIGHT);
+  CHECK(letteringface_spread_edges(font, 2, bmfont_SPREAD(2, 0)) ==
+        (LETTERINGFACE_EDGE_TOP | LETTERINGFACE_EDGE_RIGHT));
+  CHECK(letteringface_spread_edges(font, 1, bmfont_SPREAD(0, 1)) == 0);
+  CHECK(letteringface_spread_edges(font, 1, bmfont_SPREAD(1, 2)) ==
+        LETTERINGFACE_EDGE_BOTTOM); /* the slanted column reaches row 7 */
 
   bmfont_destroy(font);
   font = NULL;

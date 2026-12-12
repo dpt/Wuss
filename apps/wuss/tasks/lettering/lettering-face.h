@@ -27,11 +27,23 @@ int letteringface_cell_edit_fits(bmfont_t *font,
  * Vertically (vertical non-zero) it mirrors the whole cell */
 void letteringface_flip(bmfont_t *font, int gid, int vertical);
 
+/* cell edges, as bits, for the transforms to say where ink would leave */
+#define LETTERINGFACE_EDGE_LEFT   1u
+#define LETTERINGFACE_EDGE_TOP    2u
+#define LETTERINGFACE_EDGE_RIGHT  4u
+#define LETTERINGFACE_EDGE_BOTTOM 8u
+
 /* slant glyph gid in place, to make an italic: shear it right by a pixel
  * every four rows above the baseline, and left below it, so the baseline
- * stays put. The advance does not change. Return non-zero, and change
- * nothing, if any ink would leave the cell */
-int letteringface_slant(bmfont_t *font, int gid);
+ * stays put. The advance does not change. If any ink would leave the cell,
+ * change nothing and return the edges it would cross, else zero */
+unsigned letteringface_slant(bmfont_t *font, int gid);
+
+/* the edges that bmfont_spread() would copy glyph gid's ink across, with
+ * matrix a set of bmfont_SPREAD() bits. Zero if no ink would be lost */
+unsigned letteringface_spread_edges(bmfont_t *font,
+                                    int       gid,
+                                    unsigned  matrix);
 
 /* the columns and rows Trim removes at each edge (left, top, right, bottom):
  * the blank margin outside every glyph's ink and advance width, less what

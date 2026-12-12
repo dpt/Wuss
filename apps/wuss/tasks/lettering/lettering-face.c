@@ -129,11 +129,12 @@ static int letteringface_slant_shift(int ascent, int y)
                   : -((-d + LT_SLANT_ROWS - 1) / LT_SLANT_ROWS);
 }
 
-int letteringface_slant(bmfont_t *font, int gid)
+unsigned letteringface_slant(bmfont_t *font, int gid)
 {
   unsigned char row[32]; /* bmfont cells are at most 32 wide */
   int           w, h;
   int           ascent;
+  unsigned      edges;
   int           y;
   int           shift;
   int           x;
@@ -141,14 +142,22 @@ int letteringface_slant(bmfont_t *font, int gid)
   bmfont_get_info(font, &w, &h, &ascent, NULL);
 
   /* refuse first if any ink would leave the cell */
+  edges = 0;
   for (y = 0; y < h; y++)
   {
     shift = letteringface_slant_shift(ascent, y);
     for (x = 0; x < w; x++)
-      if (bmfont_get_ink(font, gid, x, y) &&
-          (x + shift < 0 || x + shift >= w))
-        return 1;
+    {
+      if (!bmfont_get_ink(font, gid, x, y))
+        continue;
+      if (x + shift < 0)
+        edges |= LETTERINGFACE_EDGE_LEFT;
+      else if (x + shift >= w)
+        edges |= LETTERINGFACE_EDGE_RIGHT;
+    }
   }
+  if (edges)
+    return edges;
 
   for (y = 0; y < h; y++)
   {
@@ -163,6 +172,48 @@ int letteringface_slant(bmfont_t *font, int gid)
   }
 
   return 0;
+}
+
+/* ----- spread ----- */
+
+/* the matrix bits that copy ink across each edge: a column or row of the
+ * 3 x 3 grid */
+#define LT_SPREAD_LEFT   (bmfont_SPREAD(0, 0) | bmfont_SPREAD(0, 1) | \
+                          bmfont_SPREAD(0, 2))
+#define LT_SPREAD_TOP    (bmfont_SPREAD(0, 0) | bmfont_SPREAD(1, 0) | \
+                          bmfont_SPREAD(2, 0))
+#define LT_SPREAD_RIGHT  (bmfont_SPREAD(2, 0) | bmfont_SPREAD(2, 1) | \
+                          bmfont_SPREAD(2, 2))
+#define LT_SPREAD_BOTTOM (bmfont_SPREAD(0, 2) | bmfont_SPREAD(1, 2) | \
+                          bmfont_SPREAD(2, 2))
+
+unsigned letteringface_spread_edges(bmfont_t *font, int gid, unsigned matrix)
+{
+  int      w, h;
+  unsigned edges;
+  int      y;
+  int      x;
+
+  bmfont_get_info(font, &w, &h, NULL, NULL);
+
+  /* ink on an edge crosses it if the matrix copies any way across it */
+  edges = 0;
+  for (y = 0; y < h; y++)
+    for (x = 0; x < w; x++)
+    {
+      if (!bmfont_get_ink(font, gid, x, y))
+        continue;
+      if (x == 0 && (matrix & LT_SPREAD_LEFT))
+        edges |= LETTERINGFACE_EDGE_LEFT;
+      if (y == 0 && (matrix & LT_SPREAD_TOP))
+        edges |= LETTERINGFACE_EDGE_TOP;
+      if (x == w - 1 && (matrix & LT_SPREAD_RIGHT))
+        edges |= LETTERINGFACE_EDGE_RIGHT;
+      if (y == h - 1 && (matrix & LT_SPREAD_BOTTOM))
+        edges |= LETTERINGFACE_EDGE_BOTTOM;
+    }
+
+  return edges;
 }
 
 /* ----- trim ----- */
