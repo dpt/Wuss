@@ -985,6 +985,7 @@ static void configuring_section_specs(configuring_task_t *task,
                           boxes[CONFIGURING_ST_DBL_MS_FIELD],
                           task->double_click_ms_text,
                           sizeof(task->double_click_ms_text), 0);
+  specs[CONFIGURING_ICON_DBL_MS_FIELD].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[CONFIGURING_ICON_DBL_MS_UNIT],
                        boxes[CONFIGURING_ST_DBL_MS_UNIT], "ms", 0);
@@ -997,6 +998,7 @@ static void configuring_section_specs(configuring_task_t *task,
                           boxes[CONFIGURING_ST_DBL_PX_FIELD],
                           task->double_click_px_text,
                           sizeof(task->double_click_px_text), 0);
+  specs[CONFIGURING_ICON_DBL_PX_FIELD].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[CONFIGURING_ICON_DBL_PX_UNIT],
                        boxes[CONFIGURING_ST_DBL_PX_UNIT], "px", 0);
@@ -1009,6 +1011,7 @@ static void configuring_section_specs(configuring_task_t *task,
                           boxes[CONFIGURING_ST_DRAG_PX_FIELD],
                           task->drag_threshold_px_text,
                           sizeof(task->drag_threshold_px_text), 0);
+  specs[CONFIGURING_ICON_DRAG_PX_FIELD].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[CONFIGURING_ICON_DRAG_PX_UNIT],
                        boxes[CONFIGURING_ST_DRAG_PX_UNIT], "px", 0);

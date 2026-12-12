@@ -360,6 +360,7 @@ static result_t sv_build_icons(wuss_scaleview_t *sv,
   wuss_icon_spec_label(&specs[SV_ICON_LABEL], boxes[SV_ST_LABEL], "Scale", 0);
   wuss_icon_spec_writable(&specs[SV_ICON_FIELD], boxes[SV_ST_FIELD], text,
                           SV_FIELD_SIZE, 0);
+  specs[SV_ICON_FIELD].validation = wuss_VALIDATION_UNSIGNED;
   sv_arrow_spec(sv->wuss, boxes[SV_ST_DOWN], 0, &specs[SV_ICON_DOWN]);
   sv_arrow_spec(sv->wuss, boxes[SV_ST_UP], 1, &specs[SV_ICON_UP]);
   wuss_icon_spec_label(&specs[SV_ICON_PERCENT], boxes[SV_ST_PERCENT], "%", 0);

@@ -338,6 +338,7 @@ static result_t paintingnew_build_icons(paintingnew_t *pn,
   wuss_icon_spec_writable(&specs[PN_ICON_WIDTH], boxes[PN_ST_WIDTH],
                           width_text, sizeof(width_text),
                           wuss_ICON_FLAGS_JUSTIFY_CENTRE);
+  specs[PN_ICON_WIDTH].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[PN_ICON_X_LABEL], boxes[PN_ST_X_LABEL],
                        "x", wuss_ICON_FLAGS_JUSTIFY_CENTRE);
@@ -345,6 +346,7 @@ static result_t paintingnew_build_icons(paintingnew_t *pn,
   wuss_icon_spec_writable(&specs[PN_ICON_HEIGHT], boxes[PN_ST_HEIGHT],
                           height_text, sizeof(height_text),
                           wuss_ICON_FLAGS_JUSTIFY_CENTRE);
+  specs[PN_ICON_HEIGHT].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[PN_ICON_BG_LABEL], boxes[PN_ST_BG_LABEL],
                        "Background", wuss_ICON_FLAGS_JUSTIFY_RIGHT);

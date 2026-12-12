@@ -345,6 +345,7 @@ static result_t letteringnew_build_icons(letteringnew_t *ln,
                g_letteringnew_icons[i].value);
       wuss_icon_spec_writable(&specs[i], box, texts[i], sizeof(texts[i]),
                               g_letteringnew_icons[i].flags);
+      specs[i].validation = wuss_VALIDATION_UNSIGNED;
     }
   }
 
