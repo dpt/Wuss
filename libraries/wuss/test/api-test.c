@@ -166,36 +166,42 @@ result_t wuss_api_test(const char *resources)
     goto Failure;
 
   printf("test: wuss_get_font_n returns the slot's font, NULL outside\n");
-  if (wuss_get_font_n(wuss, 0) != font || wuss_get_font_n(wuss, 1) != NULL ||
+  if (wuss_get_font_n(wuss, wuss_FONT_SLOT_REGULAR) != font ||
+      wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD) != NULL ||
       wuss_get_font_n(wuss, -1) != NULL ||
       wuss_get_font_n(wuss, wuss_MAX_FONTS) != NULL)
     goto Failure;
 
   printf("test: wuss_get_font_name_n returns the slot's name, NULL outside\n");
-  text = wuss_get_font_name_n(wuss, 0);
+  text = wuss_get_font_name_n(wuss, wuss_FONT_SLOT_REGULAR);
   if (text == NULL || strcmp(text, "Tiny") != 0 ||
-      wuss_get_font_name_n(wuss, 1) != NULL ||
+      wuss_get_font_name_n(wuss, wuss_FONT_SLOT_BOLD) != NULL ||
       wuss_get_font_name_n(wuss, -1) != NULL)
     goto Failure;
 
   printf("test: wuss_get_font_class_n returns the slot's class, NONE "
          "outside\n");
-  if (wuss_get_font_class_n(wuss, 0) != wuss_FONT_CLASS_SYSTEM ||
-      wuss_get_font_class_n(wuss, 1) != wuss_FONT_CLASS_NONE ||
+  if (wuss_get_font_class_n(wuss, wuss_FONT_SLOT_REGULAR) !=
+      wuss_FONT_CLASS_SYSTEM ||
+      wuss_get_font_class_n(wuss, wuss_FONT_SLOT_BOLD) !=
+      wuss_FONT_CLASS_NONE ||
       wuss_get_font_class_n(wuss, wuss_MAX_FONTS) != wuss_FONT_CLASS_NONE)
     goto Failure;
 
   printf("test: wuss_text_measure widens with the text and splits to fit\n");
-  rc = wuss_text_measure(wuss, 0, "ab", 1, INT_MAX, NULL, &w1);
+  rc = wuss_text_measure(wuss, wuss_FONT_SLOT_REGULAR, "ab", 1, INT_MAX, NULL,
+                         &w1);
   if (rc == result_OK)
-    rc = wuss_text_measure(wuss, 0, "ab", 2, INT_MAX, &split, &w2);
+    rc = wuss_text_measure(wuss, wuss_FONT_SLOT_REGULAR, "ab", 2, INT_MAX,
+                           &split, &w2);
   if (rc != result_OK || w1 <= 0 || w2 <= w1 || split != 2)
     goto Failure;
-  rc = wuss_text_measure(wuss, 0, "ab", 2, w2 - 1, &split, NULL);
+  rc = wuss_text_measure(wuss, wuss_FONT_SLOT_REGULAR, "ab", 2, w2 - 1,
+                         &split, NULL);
   if (rc != result_OK || split != 1)
     goto Failure;
-  if (wuss_text_measure(wuss, 1, "ab", 2, INT_MAX, NULL, NULL) !=
-      result_WUSS_BAD_INDEX)
+  if (wuss_text_measure(wuss, wuss_FONT_SLOT_BOLD, "ab", 2, INT_MAX, NULL,
+                        NULL) != result_WUSS_BAD_INDEX)
     goto Failure;
 
   printf("test: wuss_clipboard_set copies, bumps the generation and clears "

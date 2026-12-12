@@ -691,7 +691,7 @@ BackdropOK: ;
     wuss_window_get_content_bounds(sfwin, &before);
 
     sfdesc.font = tall;
-    rc = wuss_set_font_n(sfw, 0, &sfdesc);
+    rc = wuss_set_font_n(sfw, wuss_FONT_SLOT_REGULAR, &sfdesc);
     wuss_window_get_content_bounds(sfwin, &after);
 
     if (rc != result_OK || wuss_get_font(sfw) != tall ||
