@@ -93,8 +93,8 @@ int wuss__titlebar_height_auto(const wuss_t *w)
 
   /* titles draw in the bold weight when one was supplied; size the titlebar
    * to whichever weight is taller */
-  font_height = MAX(wuss__fontset_height(&w->fonts, 0),
-                    wuss__fontset_height(&w->fonts, 1));
+  font_height = MAX(wuss__fontset_height(&w->fonts, wuss_FONT_SLOT_REGULAR),
+                    wuss__fontset_height(&w->fonts, wuss_FONT_SLOT_BOLD));
 
   return (font_height > 0) ? font_height + 4 : WUSS_DEFAULT_TITLEBAR_HEIGHT;
 }

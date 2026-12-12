@@ -78,7 +78,7 @@ result_t wuss__menu_spawn(wuss_t             *wuss,
 
   assert(wuss != NULL);
   assert(menu != NULL);
-  assert(wuss->fonts.fonts[0] != NULL);
+  assert(wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR] != NULL);
 
   if (menu->nitems <= 0)
     return result_WUSS_BAD_ICON;
@@ -92,7 +92,8 @@ result_t wuss__menu_spawn(wuss_t             *wuss,
   outline_px      = wuss__outline_px_for(menu_flags);
   titlebar_height = wuss__titlebar_height_for(wuss, menu_flags);
 
-  bmfont_get_info(wuss->fonts.fonts[0], NULL, &fh, NULL, NULL);
+  bmfont_get_info(wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR], NULL, &fh, NULL,
+                  NULL);
   pitch = fh + 2 * WUSS_MENU_ROW_PAD;
   sep_h = 2 * WUSS_MENU_ROW_PAD;
 
@@ -107,7 +108,8 @@ result_t wuss__menu_spawn(wuss_t             *wuss,
   {
     bmfont_width_t w;
 
-    w = wuss__text_width(wuss->fonts.fonts[0], menu->items[i].text);
+    w = wuss__text_width(wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR],
+                         menu->items[i].text);
 
     /* a swatch row's chip leads its label in the text column */
     if (menu->items[i].flags & wuss_MENU_ITEM_SWATCH)
@@ -138,7 +140,8 @@ result_t wuss__menu_spawn(wuss_t             *wuss,
   {
     bmfont_width_t space_w;
 
-    space_w = wuss__fontset_space_width(&wuss->fonts, wuss->fonts.fonts[0]);
+    space_w = wuss__fontset_space_width(
+                &wuss->fonts, wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR]);
     widest += 2 * (int) space_w;
     if (widest_shortcut > 0)
       widest += 2 * (int) space_w + widest_shortcut;

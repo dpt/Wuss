@@ -69,7 +69,7 @@ int wuss__system_font_height(const wuss_t *wuss)
 {
   int height;
 
-  height = wuss__fontset_height(&wuss->fonts, 0);
+  height = wuss__fontset_height(&wuss->fonts, wuss_FONT_SLOT_REGULAR);
   return (height > 0) ? height : WUSS_FALLBACK_FONT_HEIGHT;
 }
 

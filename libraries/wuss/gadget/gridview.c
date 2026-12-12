@@ -159,7 +159,7 @@ static void gridview_measure_items(wuss_gridview_t *gv)
   int                  glyph_w, glyph_h, label_w, cap_w, i, j;
 
   wuss    = gv->window->task->wuss;
-  font    = wuss->fonts.fonts[0];
+  font    = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
   glyph_w = 0;
   glyph_h = 0;
   label_w = 0;
@@ -222,7 +222,8 @@ static void gridview_measure_items(wuss_gridview_t *gv)
   gv->glyph           = SIZE2D(glyph_w, glyph_h);
   gv->label_w         = label_w;
   gv->measured_font   = font;
-  gv->measured_height = wuss__fontset_height(&wuss->fonts, 0);
+  gv->measured_height = wuss__fontset_height(&wuss->fonts,
+                                             wuss_FONT_SLOT_REGULAR);
 }
 
 /* Width the small modes give the glyph and the gap after it, 0 with no
@@ -260,7 +261,7 @@ static size2d_t gridview_cell_for(const wuss_gridview_t *gv, int label_w)
   int           font_h;
 
   wuss   = gv->window->task->wuss;
-  font_h = wuss__fontset_height(&wuss->fonts, 0);
+  font_h = wuss__fontset_height(&wuss->fonts, wuss_FONT_SLOT_REGULAR);
 
   if (gv->mode == wuss_GRIDVIEW_LARGE)
     return SIZE2D(MAX(gv->glyph.w, label_w) + 2 * gv->pad_x,
@@ -663,7 +664,7 @@ static int gridview_item_touches(wuss_gridview_t *gv,
       return 1;
   }
 
-  font = gv->window->task->wuss->fonts.fonts[0];
+  font = gv->window->task->wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
   if (item.label == NULL || font == NULL)
     return 0;
 
@@ -1019,7 +1020,7 @@ static result_t gridview_draw_cell(wuss_gridview_t    *gv,
 
   wuss = gv->window->task->wuss;
   scr  = event->data.redraw.scr;
-  font = wuss->fonts.fonts[0];
+  font = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
 
   doc_box = gridview_cell_box(gv, index);
   wuss__icon_box_to_screen(event->data.redraw.bounds,
@@ -1478,8 +1479,9 @@ void wuss_gridview_remeasure(wuss_gridview_t *gv)
 
   /* label widths only change with the font, so skip the item walk when the
    * font and its height are as they were when last measured */
-  if (wuss->fonts.fonts[0] != gv->measured_font ||
-      wuss__fontset_height(&wuss->fonts, 0) != gv->measured_height)
+  if (wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR] != gv->measured_font ||
+      wuss__fontset_height(&wuss->fonts, wuss_FONT_SLOT_REGULAR) !=
+      gv->measured_height)
     gridview_measure_items(gv);
   if (!gv->fixed_cell)
     gv->cell = gridview_cell_size(gv);

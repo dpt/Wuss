@@ -72,7 +72,8 @@ static int wuss__pointer_over_row_arrow(wuss_window_t     *window,
 
   wuss_icon_get_bbox(icon, &bbox);
   gutter = wuss__menu_entry_gutter_right(
-             wuss__fontset_height(&window->wuss->fonts, 0));
+             wuss__fontset_height(&window->wuss->fonts,
+                                  wuss_FONT_SLOT_REGULAR));
 
   return doc.y >= bbox.y0 && doc.y < bbox.y1
       && doc.x >= bbox.x1 - gutter && doc.x < bbox.x1;

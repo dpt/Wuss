@@ -362,7 +362,7 @@ result_t wuss_menu_open(wuss_task_t        *task,
    * first item, not on the top-left corner. Shift the content top-left up and
    * left so `at` (the pointer) lands over row 0. */
   at.x -= wuss__menu_entry_gutter_left(
-            wuss__fontset_height(&wuss->fonts, 0));
+            wuss__fontset_height(&wuss->fonts, wuss_FONT_SLOT_REGULAR));
   at.y -= WUSS_MENU_ROW_PAD;
 
   rc = wuss__menu_spawn(wuss, task, menu, at, NULL, &root);

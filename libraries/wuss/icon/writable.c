@@ -18,7 +18,7 @@ bmfont_t *wuss__icon_font(const wuss_t *wuss, const wuss_icon_t *icon)
 
   font = wuss->fonts.fonts[wuss_ICON_FONT_OF(icon->spec.flags)];
   if (font == NULL)
-    font = wuss->fonts.fonts[0];
+    font = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
 
   return font;
 }

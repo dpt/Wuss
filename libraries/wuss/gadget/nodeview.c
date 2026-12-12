@@ -68,7 +68,8 @@ struct wuss_nodeview
 
 static int nodeview_line_h(const wuss_nodeview_t *nv)
 {
-  return wuss__fontset_height(&nv->window->task->wuss->fonts, 0);
+  return wuss__fontset_height(&nv->window->task->wuss->fonts,
+                              wuss_FONT_SLOT_REGULAR);
 }
 
 static int nodeview_title_h(const wuss_nodeview_t *nv)
@@ -302,7 +303,7 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   wuss    = nv->window->task->wuss;
   scr     = event->data.redraw.scr;
   cls     = nodegraph_class(nv->graph, n);
-  font    = wuss->fonts.fonts[0];
+  font    = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
   fg      = wuss->palette[wuss->button.fg];
   body_bg = wuss->palette[wuss->button.bg];
   ascent  = 0;
