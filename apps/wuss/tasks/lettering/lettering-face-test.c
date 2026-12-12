@@ -121,6 +121,27 @@ result_t letteringface_test(const char *resources)
   bmfont_destroy(font);
   font = NULL;
 
+  printf("test: slant shears about the baseline, or refuses to clip\n");
+
+  /* 8x8, baseline 6: a column at x=3 from the top to the bottom */
+  rc = bmfont_create_blank(NULL, 8, 8, 6, 1, &font);
+  CHECK(rc == result_OK);
+  ink_box(font, 1, 3, 0, 3, 7);
+  CHECK(letteringface_slant(font, 1) == 0);
+  CHECK(bmfont_get_ink(font, 1, 4, 0)); /* top row: one right */
+  CHECK(bmfont_get_ink(font, 1, 4, 3));
+  CHECK(bmfont_get_ink(font, 1, 3, 4)); /* rows by the baseline stay */
+  CHECK(bmfont_get_ink(font, 1, 3, 7));
+  CHECK(!bmfont_get_ink(font, 1, 3, 0));
+
+  /* ink at the right edge of the top row would leave the cell */
+  bmfont_set_ink(font, 2, 7, 0, 1);
+  CHECK(letteringface_slant(font, 2) != 0);
+  CHECK(bmfont_get_ink(font, 2, 7, 0));
+
+  bmfont_destroy(font);
+  font = NULL;
+
   printf("test: Trim finds the margins, keeps the advances and gives columns "
          "back to keep the cell a valid size\n");
 

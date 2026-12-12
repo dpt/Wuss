@@ -12,6 +12,7 @@
 /* ----------------------------------------------------------------------- */
 
 #define LT_SPACES_MAX 8 /* codepoints of a glyph checked for a space */
+#define LT_SLANT_ROWS 4 /* rows per pixel of slant: about 14 degrees */
 
 int letteringface_inked(bmfont_t *font, int gid)
 {
@@ -112,6 +113,56 @@ void letteringface_flip(bmfont_t *font, int gid, int vertical)
       for (x = 0; x < w; x++)
         letteringface_swap_ink(font, gid, x, y, x, h - 1 - y);
   }
+}
+
+/* ----- slant ----- */
+
+/* how far slant moves row y right: a pixel per LT_SLANT_ROWS rows, with the
+ * unmoved band centred on the baseline. Negative below it */
+static int letteringface_slant_shift(int ascent, int y)
+{
+  int d;
+
+  d = ascent - 1 - y + LT_SLANT_ROWS / 2;
+
+  return (d >= 0) ? d / LT_SLANT_ROWS
+                  : -((-d + LT_SLANT_ROWS - 1) / LT_SLANT_ROWS);
+}
+
+int letteringface_slant(bmfont_t *font, int gid)
+{
+  unsigned char row[32]; /* bmfont cells are at most 32 wide */
+  int           w, h;
+  int           ascent;
+  int           y;
+  int           shift;
+  int           x;
+
+  bmfont_get_info(font, &w, &h, &ascent, NULL);
+
+  /* refuse first if any ink would leave the cell */
+  for (y = 0; y < h; y++)
+  {
+    shift = letteringface_slant_shift(ascent, y);
+    for (x = 0; x < w; x++)
+      if (bmfont_get_ink(font, gid, x, y) &&
+          (x + shift < 0 || x + shift >= w))
+        return 1;
+  }
+
+  for (y = 0; y < h; y++)
+  {
+    shift = letteringface_slant_shift(ascent, y);
+    if (shift == 0)
+      continue;
+    for (x = 0; x < w; x++)
+      row[x] = (unsigned char) bmfont_get_ink(font, gid, x, y);
+    for (x = 0; x < w; x++)
+      bmfont_set_ink(font, gid, x, y,
+                     (x - shift >= 0 && x - shift < w) ? row[x - shift] : 0);
+  }
+
+  return 0;
 }
 
 /* ----- trim ----- */

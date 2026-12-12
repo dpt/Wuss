@@ -983,7 +983,7 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 
 /* ----- transform ----- */
 
-/* flip, then thicken or outline, every target glyph, as one undo step.
+/* flip, slant, then thicken or outline, every target glyph, as one undo step.
  * Changes nothing if any glyph would lose ink off the cell */
 static void lettering_transform(lettering_t                       *lt,
                                 const letteringtransform_params_t *params)
@@ -992,7 +992,8 @@ static void lettering_transform(lettering_t                       *lt,
   int    i;
   int    gid;
 
-  if (params->matrix == 0 && !params->flip_h && !params->flip_v)
+  if (params->matrix == 0 && !params->flip_h && !params->flip_v &&
+      !params->italic)
     return;
 
   lettering_end_stroke(lt);
@@ -1009,7 +1010,8 @@ static void lettering_transform(lettering_t                       *lt,
       letteringface_flip(lt->font, gid, 0);
     if (params->flip_v)
       letteringface_flip(lt->font, gid, 1);
-    if (bmfont_spread_clips(lt->font, gid, params->matrix))
+    if ((params->italic && letteringface_slant(lt->font, gid)) ||
+        bmfont_spread_clips(lt->font, gid, params->matrix))
     {
       for (i = 0; i < lt->npend; i++)
         lettering_restore(lt, lt->pend_gid[i], lt->pend_adv[i],

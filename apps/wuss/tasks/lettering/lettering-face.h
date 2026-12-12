@@ -27,6 +27,12 @@ int letteringface_cell_edit_fits(bmfont_t *font,
  * Vertically (vertical non-zero) it mirrors the whole cell */
 void letteringface_flip(bmfont_t *font, int gid, int vertical);
 
+/* slant glyph gid in place, to make an italic: shear it right by a pixel
+ * every four rows above the baseline, and left below it, so the baseline
+ * stays put. The advance does not change. Return non-zero, and change
+ * nothing, if any ink would leave the cell */
+int letteringface_slant(bmfont_t *font, int gid);
+
 /* the columns and rows Trim removes at each edge (left, top, right, bottom):
  * the blank margin outside every glyph's ink and advance width, less what
  * keeps the baseline and cell bottom inside and the cell a size bmfont
