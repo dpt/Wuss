@@ -861,12 +861,11 @@ static void hexing_font(hexing_t *hx)
 /* open the window on hx->doc */
 static result_t hexing_build(hexing_t *hx)
 {
-  result_t    rc;
-  int         w;
-  int         h;
-  int         status_h;
-  filetype_t  type;
-  const char *dot;
+  result_t   rc;
+  int        w;
+  int        h;
+  int        status_h;
+  filetype_t type;
 
   hexing_font(hx);
 
@@ -915,8 +914,7 @@ static result_t hexing_build(hexing_t *hx)
 
   /* ponytail: the type comes from the extension, so on RISC OS a save to a
    * new name is typed Data; read the source's type if that matters */
-  dot  = strrchr(path_leaf(hx->base.path), '.');
-  type = filetype_from_ext(dot != NULL ? dot + 1 : NULL);
+  type = filetype_from_path(hx->base.path);
   wuss_saveas_set_filetype(hx->base.saveas, &type);
 
   hexing_menu_build(hx);
