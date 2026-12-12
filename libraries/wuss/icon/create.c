@@ -14,11 +14,12 @@ result_t wuss_icon_create(wuss_window_t          *window,
                           const wuss_icon_spec_t *spec,
                           wuss_icon_t           **out)
 {
-  result_t     rc;
-  wuss_t      *w;
-  wuss_icon_t *it;
-  wuss_icon_t  scratch;
-  char        *buf;
+  result_t                 rc;
+  wuss_t                  *w;
+  const wuss_validation_t *rule;
+  wuss_icon_t             *it;
+  wuss_icon_t              scratch;
+  char                    *buf;
 
   assert(window != NULL);
   assert(spec   != NULL);
@@ -28,6 +29,14 @@ result_t wuss_icon_create(wuss_window_t          *window,
   rc = wuss__icon_from_spec(w, window->task, spec, &scratch);
   if (rc != result_OK)
     return rc;
+
+  rule = NULL;
+  if (spec->type == wuss_ICON_TYPE_WRITABLE && spec->validation != 0)
+  {
+    rule = wuss__validation_rule(window, spec->validation);
+    if (rule == NULL)
+      return result_WUSS_BAD_INDEX;
+  }
 
   if (array_grow_alloc(&w->alloc, (void **) &window->icons,
                        sizeof(*window->icons), window->nicons,
@@ -55,6 +64,19 @@ result_t wuss_icon_create(wuss_window_t          *window,
   {
     wuss__free(w, it);
     return result_OOM;
+  }
+
+  /* each character shows as one display character of up to 4 bytes */
+  if (rule != NULL && rule->display != 0)
+  {
+    it->display = rule->display;
+    it->shown   = wuss__malloc(w, (size_t) spec->u.writable.size * 4);
+    if (it->shown == NULL)
+    {
+      wuss__free(w, (char *) it->spec.text);
+      wuss__free(w, it);
+      return result_OOM;
+    }
   }
 
   window->icons[window->nicons++] = it;

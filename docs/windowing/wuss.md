@@ -371,6 +371,25 @@ Wuss draws icons in creation order, so later icons paint on top. Hit-testing sca
 
 The bevel's light (top/left) and dark (bottom/right) edge shades come from `config->bevel.light` / `config->bevel.dark` at `wuss_create` time. Wuss checks them like the other furniture colours. When `config` is `NULL`, both default to the titlebar fill colour. A held button also fills its face with `config->bevel.pressed`, in place of the icon's own background. Pass `wuss_NO_BACKGROUND` (or `NULL` config) to make it follow `bevel.dark`.
 
+### Validation
+
+A writable can have a **validation rule**. The rule limits the characters that the user can type or paste into the field. It can also show every character as one display character, for example `*` in a password field.
+
+- A rule is a `wuss_validation_t`. It holds an array of inclusive codepoint ranges (`allow`, `nallow`), flags and a `display` codepoint.
+  - With no ranges, every printable character is allowed.
+  - `wuss_VALIDATION_INVERT` allows every printable character except those in the ranges.
+  - A non-zero `display` draws each character as that codepoint. The caret, the selection and clicks follow the drawn characters. Copy and cut are refused, so the hidden text never reaches the clipboard. Paste still works.
+- `wuss_window_set_validation(window, rules, nrules)` sets a window's own rules. Call it after you create the window and before you create the icons that use the rules. The table is borrowed, so use a static array. A second call replaces the table.
+- `spec.validation` picks the rule for a writable:
+  - 0 means no rule.
+  - `wuss_VALIDATION(i)` means the window's rule `i`.
+  - `wuss_VALIDATION_UNSIGNED` (`0-9`), `_SIGNED` (`0-9 -`), `_DECIMAL` (`0-9 - .`) and `_HEX` (`0-9 A-F a-f`) are built-in rules that every window has.
+
+  An index that names no rule gives `result_WUSS_BAD_INDEX` from `wuss_icon_create`. If a later table lacks the index, the field has no rule.
+- A typed key that the rule refuses goes to the task as `wuss_EVENT_KEY`. A paste drops the refused characters and keeps the rest.
+- The rules check single characters only. `_SIGNED` accepts `1-2`, so the task must still parse the value.
+- The seed text and `wuss_icon_set_text` do not go through the rule.
+
 ### Icon pool
 
 `wuss_iconpool_load(wuss, dir)` scans a directory for `*.png`. It loads each one, RLE-compresses it in place (`bitmap_compress`) and records its leafname without `.png`. It sorts the entries by name (`strcmp`) and indexes them in that order, so an index is the same on all platforms. But address entries by name all the same. `wuss_create` loads `resources/wuss/iconpool` at startup:

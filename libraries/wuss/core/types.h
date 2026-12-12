@@ -657,6 +657,9 @@ struct wuss_window
   wuss_icon_t       **icons;        /* owned; array of owned icon pointers */
   int                 nicons;
   int                 cap_icons;
+  /* borrowed; see wuss_window_set_validation */
+  const wuss_validation_t *rules;
+  int                 nrules;
 #endif
 };
 

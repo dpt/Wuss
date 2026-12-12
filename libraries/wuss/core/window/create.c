@@ -140,6 +140,8 @@ result_t wuss_window_create(wuss_task_t        *task,
   win->icons      = NULL;
   win->nicons     = 0;
   win->cap_icons  = 0;
+  win->rules      = NULL;
+  win->nrules     = 0;
 #endif
 
   win->task = task;

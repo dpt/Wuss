@@ -358,6 +358,142 @@ result_t wuss_writable_test(const char *resources)
       wuss->caret.index != 31)
     FAIL("paste past the end of the buffer");
 
+  printf("test: validation rules filter typing and pasting\n");
+
+  {
+    static const wuss_char_range_t bad_range[] = { { 'z', 'a' } };
+    static const wuss_char_range_t space[]     = { { ' ', ' ' } };
+    static const wuss_validation_t bad_ranges[] =
+    {
+      { bad_range, 1, wuss_VALIDATION_NONE, 0 }
+    };
+    static const wuss_validation_t bad_display[] =
+    {
+      { NULL, 0, wuss_VALIDATION_NONE, 0x07 }
+    };
+    static const wuss_validation_t rules[] =
+    {
+      { space, 1, wuss_VALIDATION_INVERT, 0 },
+      { NULL,  0, wuss_VALIDATION_NONE,   '*' },
+      { NULL,  0, wuss_VALIDATION_NONE,   0x2022 } /* a 3-byte bullet */
+    };
+
+    wuss_icon_t *digits;
+    wuss_icon_t *nospace;
+    wuss_icon_t *hidden;
+    wuss_icon_t *bullets;
+    int          x0;
+    int          at1;
+
+    if (wuss_window_set_validation(window, bad_ranges, 1) != result_BAD_ARG ||
+        wuss_window_set_validation(window, bad_display, 1) != result_BAD_ARG)
+      FAIL("bad rules accepted");
+
+    /* no table yet: a window index names nothing; nor does an unknown
+     * built-in */
+    wuss_icon_spec_writable(&spec, (box_t) { 0, 40, 80, 56 }, NULL, 16, 0);
+    spec.validation = wuss_VALIDATION(0);
+    if (wuss_icon_create(window, &spec, NULL) != result_WUSS_BAD_INDEX)
+      FAIL("index with no table");
+    spec.validation = -99;
+    if (wuss_icon_create(window, &spec, NULL) != result_WUSS_BAD_INDEX)
+      FAIL("unknown built-in");
+
+    rc = wuss_window_set_validation(window, rules, NELEMS(rules));
+    if (rc != result_OK) goto Failure;
+    spec.validation = wuss_VALIDATION(NELEMS(rules));
+    if (wuss_icon_create(window, &spec, NULL) != result_WUSS_BAD_INDEX)
+      FAIL("index past the table");
+
+    spec.validation = wuss_VALIDATION_SIGNED;
+    rc = wuss_icon_create(window, &spec, &digits);
+    if (rc != result_OK) goto Failure;
+    spec.validation = wuss_VALIDATION(0);
+    rc = wuss_icon_create(window, &spec, &nospace);
+    if (rc != result_OK) goto Failure;
+    spec.validation = wuss_VALIDATION(1);
+    rc = wuss_icon_create(window, &spec, &hidden);
+    if (rc != result_OK) goto Failure;
+    spec.validation = wuss_VALIDATION(2);
+    rc = wuss_icon_create(window, &spec, &bullets);
+    if (rc != result_OK) goto Failure;
+
+    /* a refused key reaches the task; an allowed one edits */
+    wuss_icon_set_caret(window, digits, 0);
+    tc.key_count = 0;
+    key(wuss, 'a', wuss_KEY_MOD_NONE);
+    if (tc.key_count != 1 || !text_is(digits, ""))
+      FAIL("refused key");
+    key(wuss, '-', wuss_KEY_MOD_NONE);
+    key(wuss, '7', wuss_KEY_MOD_NONE);
+    if (tc.key_count != 1 || !text_is(digits, "-7"))
+      FAIL("allowed keys");
+
+    /* paste keeps only what the rule allows */
+    rc = wuss_clipboard_set(wuss, "1x-2.3");
+    if (rc != result_OK) goto Failure;
+    key(wuss, 'v', wuss_KEY_MOD_CTRL);
+    if (!text_is(digits, "-71-23"))
+      FAIL("filtered paste");
+
+    /* the seed text and wuss_icon_set_text bypass the rule */
+    rc = wuss_icon_set_text(window, digits, "abc");
+    if (rc != result_OK) goto Failure;
+    if (!text_is(digits, "abc"))
+      FAIL("set_text filtered");
+
+    /* an inverted rule refuses only its ranges */
+    wuss_icon_set_caret(window, nospace, 0);
+    tc.key_count = 0;
+    key(wuss, ' ', wuss_KEY_MOD_NONE);
+    key(wuss, 'q', wuss_KEY_MOD_NONE);
+    if (tc.key_count != 1 || !text_is(nospace, "q"))
+      FAIL("inverted rule");
+
+    /* a display character hides the text and keeps it off the clipboard */
+    rc = wuss_icon_set_text(window, hidden, "pw");
+    if (rc != result_OK) goto Failure;
+    if (strcmp(wuss__writable_shown(hidden), "**") != 0)
+      FAIL("shown text");
+    rc = wuss_clipboard_set(wuss, "keep");
+    if (rc != result_OK) goto Failure;
+    select_range(window, hidden, 0, 2);
+    tc.key_count = 0;
+    key(wuss, 'c', wuss_KEY_MOD_CTRL);
+    key(wuss, 'x', wuss_KEY_MOD_CTRL);
+    if (tc.key_count != 2 || strcmp(wuss_clipboard_get(wuss), "keep") != 0 ||
+        !text_is(hidden, "pw"))
+      FAIL("copy from a hidden field");
+    key(wuss, 'v', wuss_KEY_MOD_CTRL);
+    if (!text_is(hidden, "keep"))
+      FAIL("paste into a hidden field");
+
+    /* a multi-byte display character: caret and clicks follow the bullets */
+    rc = wuss_icon_set_text(window, bullets, "a\xC3\xA9" "c");
+    if (rc != result_OK) goto Failure;
+    if (wuss__writable_shown_index(bullets, 3) != 6)
+      FAIL("shown index");
+    x0  = bullets->spec.bbox.x0 + wuss__writable_text_x(wuss, bullets);
+    at1 = x0 + (int) bmfont_caret_x(font, wuss__writable_shown(bullets), 3,
+                                    NULL);
+    if (wuss__writable_index_for_x(wuss, bullets, at1) != 1)
+      FAIL("index for x through a display character");
+
+    /* a replaced table that lacks the index leaves the field unchecked */
+    rc = wuss_window_set_validation(window, NULL, 0);
+    if (rc != result_OK) goto Failure;
+    wuss_icon_set_caret(window, nospace, -1);
+    key(wuss, ' ', wuss_KEY_MOD_NONE);
+    if (!text_is(nospace, "q "))
+      FAIL("stale index");
+
+    wuss_icon_destroy(window, bullets);
+    wuss_icon_destroy(window, hidden);
+    wuss_icon_destroy(window, nospace);
+    wuss_icon_destroy(window, digits);
+    wuss_icon_set_caret(window, field, -1);
+  }
+
   printf("test: wuss_icon_set_caret: NULL clears, unfocusable windows refuse\n");
 
   {

@@ -211,6 +211,8 @@ result_t wuss__icon_from_spec(const wuss_t           *w,
 
   out->state       = wuss_ICON_STATE_NONE;
   out->text_scroll = 0;
+  out->display     = 0;
+  out->shown       = NULL;
 
   if (spec->type == wuss_ICON_TYPE_SLIDER)
   {

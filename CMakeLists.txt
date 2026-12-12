@@ -310,6 +310,7 @@ set(WUSS_ICON_SOURCES
     libraries/wuss/icon/set-value.c
     libraries/wuss/icon/slider-box.c
     libraries/wuss/icon/std-height.c
+    libraries/wuss/icon/validation.c
     libraries/wuss/icon/writable.c
     libraries/wuss/icon.h)
 
