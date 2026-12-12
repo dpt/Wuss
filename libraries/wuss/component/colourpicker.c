@@ -36,6 +36,22 @@
 #define CP_SWATCH_W  48
 #define CP_HEX_SIZE  8   /* "#RRGGBB" and terminator */
 
+/* the hex field takes what colourspace_parse_hex reads: hex digits and '#' */
+static const wuss_char_range_t cp_hex_chars[] =
+{
+  { '#', '#' },
+  { '0', '9' },
+  { 'A', 'F' },
+  { 'a', 'f' }
+};
+
+static const wuss_validation_t cp_rules[] =
+{
+  { cp_hex_chars, (int) NELEMS(cp_hex_chars), wuss_VALIDATION_NONE, 0 }
+};
+
+#define CP_RULE_HEX wuss_VALIDATION(0)
+
 enum
 {
   CP_RGB,
@@ -652,6 +668,11 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
   if (rc != result_OK)
     return rc;
 
+  rc = wuss_window_set_validation(cp_window(picker), cp_rules,
+                                  (int) NELEMS(cp_rules));
+  if (rc != result_OK)
+    return rc;
+
   n = 0;
   for (m = 0; m < CP_NMODELS; m++)
     wuss_icon_spec_radio(&specs[n++], b.radios[m], cp_models[m].name, 1);
@@ -680,7 +701,8 @@ static result_t cp_build(wuss_colourpicker_t *picker, const char *title)
   picker->swatches.ncolours = 2;
   picker->swatches.selected = -1;
 
-  wuss_icon_spec_writable(&specs[n++], b.hex, "", CP_HEX_SIZE, 0);
+  wuss_icon_spec_writable(&specs[n], b.hex, "", CP_HEX_SIZE, 0);
+  specs[n++].validation = CP_RULE_HEX;
   wuss_icon_spec_action(&specs[n++], b.cancel, "Cancel", 0);
   wuss_icon_spec_action(&specs[n++], b.ok, "Set", 1);
 
