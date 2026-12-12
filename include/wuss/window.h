@@ -436,6 +436,16 @@ void wuss_window_count(const wuss_t *wuss, int *total, int *visible);
 void wuss_window_set_stack(wuss_window_t *window, wuss_stack_t stack);
 
 /**
+ * Set or clear a window's wuss_WINDOW_TEXT flag, e.g. as a task enters or
+ * leaves an edit mode. The pointer shape follows from the next
+ * wuss_get_pointer_shape.
+ *
+ * \param[in] window Window to change.
+ * \param[in] text   Non-zero to set the flag, zero to clear it.
+ */
+void wuss_window_set_text(wuss_window_t *window, int text);
+
+/**
  * Fetch a window's current visible (on-screen) bounds: its full footprint,
  * including any titlebar/outline furniture, not just its content area.
  *

@@ -396,7 +396,14 @@ typedef enum wuss_window_flags
    * one exists; a second fails with \ref result_WUSS_BACKDROP_EXISTS. See
    * docs/windowing/backdrop.md.
    */
-  wuss_WINDOW_BACKDROP       = 1 << 15
+  wuss_WINDOW_BACKDROP       = 1 << 15,
+
+  /**
+   * The content is a text area that the task draws itself, e.g. a note.
+   * wuss_get_pointer_shape gives wuss_POINTER_SHAPE_CARET while the pointer
+   * is over the content and not over an icon.
+   */
+  wuss_WINDOW_TEXT           = 1 << 16
 }
 wuss_window_flags_t;
 
@@ -1114,7 +1121,8 @@ void wuss_get_pointer(const wuss_t *wuss, point_t *p);
 typedef enum wuss_pointer_shape
 {
   wuss_POINTER_SHAPE_ARROW, /**< The default. */
-  wuss_POINTER_SHAPE_CARET, /**< Over a wuss_ICON_TYPE_WRITABLE. */
+  wuss_POINTER_SHAPE_CARET, /**< Over a wuss_ICON_TYPE_WRITABLE or the
+                             *   content of a wuss_WINDOW_TEXT window. */
   wuss_POINTER_SHAPE_MENU,  /**< Over a pop-up's "gright" or "grightc"
                              *   arrow. */
   wuss_POINTER_SHAPE_GRAB   /**< During wuss_drag_start_grab. */

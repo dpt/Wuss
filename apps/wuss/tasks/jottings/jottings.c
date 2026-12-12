@@ -166,6 +166,7 @@ static result_t jotting_refresh(jotting_t *note)
 
   jotting_title(note, title, sizeof(title));
   wuss_window_set_title(note->window, title);
+  wuss_window_set_text(note->window, note->editing);
   wuss_window_invalidate_visible(note->window);
 
   return result_OK;
