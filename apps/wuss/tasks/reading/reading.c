@@ -299,7 +299,7 @@ static void reading_default_font(reading_task_t *task)
 
   reading_release_fonts(task);
   task->md.font   = wuss_get_font(task->base.wuss);
-  task->md.bold   = NULL;
+  task->md.bold   = wuss_get_font_n(task->base.wuss, 1); /* system bold */
   task->family[0] = '\0';
 }
 
