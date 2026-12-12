@@ -881,7 +881,7 @@ static result_t hexing_build(hexing_t *hx)
                                        status_h + HX_DIVIDER),
                              "Hexing",
                              (wuss_WINDOW_DEFAULT & ~wuss_WINDOW_HSCROLL) |
-                             wuss_WINDOW_FOCUSABLE,
+                             wuss_WINDOW_FOCUSABLE | wuss_WINDOW_TEXT,
                              wuss_BACKDROP_COLOUR(wuss_COLOUR_WHITE),
                              SIZE2D(w, h), SIZE2D(w, MIN(h, hx->ch * 4)),
                              &hx->base.window);
