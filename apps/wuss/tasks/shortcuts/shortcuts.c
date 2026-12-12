@@ -425,8 +425,8 @@ static colour_t shortcuts_colour(const shortcuts_task_t *task,
 }
 
 /* wuss_gridview_draw_fn_t: the cell's text left-aligned, a group heading in
- * the bold weight (font slot 1) when one was supplied. The gridview has
- * already filled the background. */
+ * the bold weight (wuss_FONT_SLOT_BOLD) when one was supplied. The gridview
+ * has already filled the background. */
 static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
                                     const wuss_event_t *event,
                                     int                 index,

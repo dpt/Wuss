@@ -125,7 +125,8 @@ static void icons_add_intro(icons_layout_t *lay,
 
   wuss_icon_spec_label(&lay->specs[lay->n++],
                        (box_t) BOX_POS_SIZE(ICONS_MARGIN, lay->y, 220, 14),
-                       "Work-area icons:", wuss_ICON_FONT(1));
+                       "Work-area icons:",
+                       wuss_ICON_FONT(wuss_FONT_SLOT_BOLD));
   lay->y += 30;
 
   *button = lay->n;

@@ -427,10 +427,11 @@ static void hourglass(int busy, void *opaque)
   pointer_set_busy(busy != 0);
 }
 
-/* fonts[]/descs[] below hold [0] regular (system font), [1] bold, [2] symbol
- * (menu tick / submenu arrow); kept <= wuss_MAX_FONTS so wuss_create's own
- * nfonts check is never reached with arrays it can no longer fit in */
-#define WUSS_MAIN_NFONTS 3
+/* fonts[]/descs[] below are indexed by font slot: wuss_FONT_SLOT_REGULAR
+ * (system font), wuss_FONT_SLOT_BOLD and wuss_FONT_SLOT_SYMBOL (menu tick /
+ * submenu arrow); kept <= wuss_MAX_FONTS so wuss_create's own nfonts check is
+ * never reached with arrays it can no longer fit in */
+#define WUSS_MAIN_NFONTS (wuss_FONT_SLOT_SYMBOL + 1)
 #if WUSS_MAIN_NFONTS > wuss_MAX_FONTS
 #error WUSS_MAIN_NFONTS exceeds wuss_MAX_FONTS
 #endif
@@ -462,7 +463,7 @@ static result_t run_wuss(const char    *resources,
   const bmfontface_t *bold;
   const char         *filename;
   char                font_path[512];
-  char                names_buf[2][128];
+  char                names_buf[wuss_FONT_SLOT_BOLD + 1][128];
   const char         *names[WUSS_MAIN_NFONTS];
   bmfont_t           *fonts[WUSS_MAIN_NFONTS];
   int                 nfonts;
@@ -506,8 +507,8 @@ static result_t run_wuss(const char    *resources,
   logf_info("wuss: resources root = \"%s\"", resources);
 
   {
-    /* [0] regular and [1] bold come from the font_family family (-f); bold
-     * is the next heavier face than regular (regular itself if there is
+    /* the regular and bold slots come from the font_family family (-f);
+     * bold is the next heavier face than regular (regular itself if there is
      * none) */
     rc = bmfontfamily_scan(NULL,
                            pathf("%s/resources/bmfonts/%s", resources,
@@ -537,12 +538,14 @@ static result_t run_wuss(const char    *resources,
     }
     bold = bmfontfamily_heavier(family, regular);
 
-    snprintf(names_buf[0], sizeof(names_buf[0]), "%s %s", font_family,
+    snprintf(names_buf[wuss_FONT_SLOT_REGULAR],
+             sizeof(names_buf[wuss_FONT_SLOT_REGULAR]), "%s %s", font_family,
              regular->style);
-    snprintf(names_buf[1], sizeof(names_buf[1]), "%s %s", font_family,
+    snprintf(names_buf[wuss_FONT_SLOT_BOLD],
+             sizeof(names_buf[wuss_FONT_SLOT_BOLD]), "%s %s", font_family,
              bold->style);
-    names[wuss_FONT_SLOT_REGULAR] = names_buf[0];
-    names[wuss_FONT_SLOT_BOLD]    = names_buf[1];
+    names[wuss_FONT_SLOT_REGULAR] = names_buf[wuss_FONT_SLOT_REGULAR];
+    names[wuss_FONT_SLOT_BOLD]    = names_buf[wuss_FONT_SLOT_BOLD];
     names[wuss_FONT_SLOT_SYMBOL]  = symbols_name;
 
     nfonts = 0;

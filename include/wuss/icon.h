@@ -225,9 +225,10 @@ typedef enum wuss_icon_flags
    *  Ignored by other types. */
   wuss_ICON_FLAGS_SWATCH      = 1 << 8,
   /** Two-bit field (bits 9-10) selecting which of wuss_create's fonts draws
-   *  this icon's text: 0 is the system font, 1-3 the further slots. Build it
-   *  with wuss_ICON_FONT(n); read it with wuss_ICON_FONT_OF(flags). A slot
-   *  that was not filled falls back to the system font. */
+   *  this icon's text: 0 is the system font, 1-3 the further slots (see
+   *  wuss_FONT_SLOT_REGULAR). Build it with wuss_ICON_FONT(n); read it with
+   *  wuss_ICON_FONT_OF(flags). A slot that was not filled falls back to the
+   *  system font. */
   wuss_ICON_FLAGS_FONT_MASK   = 3 << 9
 }
 wuss_icon_flags_t;
@@ -552,8 +553,8 @@ wuss_std_height_t;
 
 /**
  * Standard main-axis size (px) of a text-bearing layout item, derived from
- * the height of the system font (slot 0) so that layouts follow a font
- * change. Without a system font a 10px font is assumed.
+ * the height of the system font (\ref wuss_FONT_SLOT_REGULAR) so that
+ * layouts follow a font change. Without a system font a 10px font is assumed.
  *
  * \param[in] wuss  Window manager.
  * \param[in] which Which extent.

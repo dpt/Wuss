@@ -152,7 +152,7 @@ result_t wuss__menu_spawn(wuss_t             *wuss,
 
   /* widen for the titlebar caption too, so a title longer than every item
    * label (e.g. a one-item menu) isn't clipped; titles draw in the bold
-   * weight (font slot 1), falling back to the system font, same as
+   * weight (wuss_FONT_SLOT_BOLD), falling back to the system font, same as
    * wuss__titlebar_draw; buffered by a space either side so the caption
    * doesn't butt up against the window edges */
   if (menu->title != NULL && menu->title[0] != '\0')

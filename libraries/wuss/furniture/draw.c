@@ -134,8 +134,8 @@ static void draw_title(wuss_t        *wuss,
   if (window->title[0] == '\0')
     return;
 
-  /* window titles are drawn in the bold weight (font slot 1) when one was
-   * supplied, falling back to the system font */
+  /* window titles are drawn in the bold weight (wuss_FONT_SLOT_BOLD) when
+   * one was supplied, falling back to the system font */
   titlefont = wuss__bold_font(wuss);
   if (titlefont == NULL)
     return;

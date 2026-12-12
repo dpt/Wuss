@@ -119,8 +119,9 @@ result_t wuss_info_set_rows(wuss_info_t           *info,
 void wuss_info_set_image(wuss_info_t *info, const bitmap_t *image);
 
 /**
- * Set which row's value is drawn in the bold weight (font slot 1), or -1 for
- * none. It takes effect at the next wuss_info_set_rows.
+ * Set which row's value is drawn in the bold weight (\ref
+ * wuss_FONT_SLOT_BOLD), or -1 for none. It takes effect at the next
+ * wuss_info_set_rows.
  *
  * \param[in] info Handle.
  * \param[in] row  0-based row index, or -1.

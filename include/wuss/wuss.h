@@ -1041,7 +1041,7 @@ bmfontcache_t *wuss_get_font_cache(const wuss_t *wuss);
 
 /**
  * Replace one font slot partway through a session, e.g. to change the system
- * font (slot 0).
+ * font (\ref wuss_FONT_SLOT_REGULAR).
  *
  * If the titlebar height was derived from the fonts (config->titlebar_height
  * 0 at wuss_create) it is re-derived, and every window's visible box grows

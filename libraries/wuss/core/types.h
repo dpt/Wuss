@@ -215,7 +215,8 @@ struct wuss
   /* Borrowed root path from wuss_create, for wuss_get_resources; caller
    * convention only, unused internally. */
   const char                 *resources;
-  /* Font slots from wuss_create; slot 0 is the system font. See font/font.h */
+  /* Font slots from wuss_create, indexed by wuss_FONT_SLOT_*. See
+   * font/font.h */
   struct wuss_fontset         fonts;
   /* Owned; shared loader for fonts tasks pick beyond the fixed fonts[] slots
    * above, e.g. via a font-picker menu. See wuss_get_font_cache. */

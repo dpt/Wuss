@@ -11,9 +11,10 @@
 
 #include "wuss/wuss.h"
 
-/* The set of fonts a wuss_t was created with: slot 0 is the system font used
- * for window titlebars and offered to tasks via wuss_get_font; further slots
- * hold optional bold/symbol faces. Populated by wuss__fontset_init from
+/* The set of fonts a wuss_t was created with: wuss_FONT_SLOT_REGULAR is the
+ * system font used for window titlebars and offered to tasks via
+ * wuss_get_font; wuss_FONT_SLOT_BOLD and wuss_FONT_SLOT_SYMBOL hold optional
+ * bold and symbol faces. Populated by wuss__fontset_init from
  * wuss_create's argument; a slot may later be replaced by wuss_set_font_n.
  * Fonts are borrowed, not owned. */
 struct wuss_fontset
@@ -48,8 +49,9 @@ void wuss__fontset_set(struct wuss_fontset    *set,
  * regular and bold faces. */
 int wuss__fontset_height(const struct wuss_fontset *set, int slot);
 
-/* Pixel height of the system font (slot 0), or WUSS_FALLBACK_FONT_HEIGHT if
- * none is loaded. Standard sizes are derived from it. */
+/* Pixel height of the system font (wuss_FONT_SLOT_REGULAR), or
+ * WUSS_FALLBACK_FONT_HEIGHT if none is loaded. Standard sizes are derived
+ * from it. */
 int wuss__system_font_height(const wuss_t *wuss);
 
 /* Cached advance of a space in "font", which must be one of "set"'s slots;
@@ -57,8 +59,9 @@ int wuss__system_font_height(const wuss_t *wuss);
 bmfont_width_t wuss__fontset_space_width(const struct wuss_fontset *set,
                                          const bmfont_t            *font);
 
-/* The bold weight (font slot 1) when one was supplied, else the system font
- * (slot 0). Used for window titles and menu shortcuts. */
+/* The bold weight (wuss_FONT_SLOT_BOLD) when one was supplied, else the
+ * system font (wuss_FONT_SLOT_REGULAR). Used for window titles and menu
+ * shortcuts. */
 bmfont_t *wuss__bold_font(const wuss_t *wuss);
 
 /* Horizontal pixels between a menu shortcut's keycap box edge and its label. */

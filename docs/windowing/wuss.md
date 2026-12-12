@@ -56,12 +56,12 @@ wuss_font_desc_t;
 Wuss copies the descriptors in. It does not own the fonts. Slot use:
 
 - **slot `wuss_FONT_SLOT_REGULAR` (0)** — the system font: titlebar labels, menu rows, and any icon that does not select another weight. `wuss_get_font` also reads it back, for a task that wants to draw its own content in the same face.
-- **slot `wuss_FONT_SLOT_BOLD` (1)** — the bold weight, if supplied. Window and menu titles draw from it, and fall back to slot 0.
+- **slot `wuss_FONT_SLOT_BOLD` (1)** — the bold weight, if supplied. Window and menu titles draw from it, and fall back to `wuss_FONT_SLOT_REGULAR`.
 - **slot `wuss_FONT_SLOT_SYMBOL` (2)** — an optional symbol font. Wuss draws the menu tick and submenu arrow from it as glyphs. Without it, Wuss draws them as vector strokes.
 
-An empty slot is NULL, and callers fall back to slot 0 or to strokes. If `config->titlebar_height` is not set, the titlebar takes the height of the taller of the slot-0 and slot-1 faces. If both slots are empty, it takes `WUSS_DEFAULT_TITLEBAR_HEIGHT`.
+An empty slot is NULL, and callers fall back to `wuss_FONT_SLOT_REGULAR` or to strokes. If `config->titlebar_height` is not set, the titlebar takes the height of the taller of the `wuss_FONT_SLOT_REGULAR` and `wuss_FONT_SLOT_BOLD` faces. If both slots are empty, it takes `WUSS_DEFAULT_TITLEBAR_HEIGHT`.
 
-Read the slots back with `wuss_get_font` (slot 0), `wuss_get_font_n(wuss, i)`, `wuss_get_font_class_n(wuss, i)` and `wuss_get_font_name_n(wuss, i)`. With the last two, a picker such as `wuss_fontmenu` can tell a chrome font apart from a selectable text face. All text that wuss draws goes through one internal primitive, so the same optical baseline nudge applies everywhere.
+Read the slots back with `wuss_get_font` (`wuss_FONT_SLOT_REGULAR`), `wuss_get_font_n(wuss, i)`, `wuss_get_font_class_n(wuss, i)` and `wuss_get_font_name_n(wuss, i)`. With the last two, a picker such as `wuss_fontmenu` can tell a chrome font apart from a selectable text face. All text that wuss draws goes through one internal primitive, so the same optical baseline nudge applies everywhere.
 
 A `wuss_backdrop_t` is `{ colour, pattern, pattern_bg }`. The `wuss_BACKDROP_COLOUR(c)` and `wuss_BACKDROP_PATTERN(c, p, b)` macros build one as a compound literal.
 
