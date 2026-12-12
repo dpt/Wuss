@@ -88,11 +88,36 @@ enum
 enum
 {
   LT_GLYPH_EDIT,
+  LT_GLYPH_NIB,
+  LT_GLYPH_NIB_SIZE,
   LT_GLYPH_INVERT,
   LT_GLYPH_FLIP_H,
   LT_GLYPH_FLIP_V,
   LT_GLYPH_CHARACTERS,
   LT_GLYPH__COUNT
+};
+
+/* the pencil's nib: the shape it stamps at each step of a stroke */
+enum lettering_nib
+{
+  LT_NIB_PENCIL, /* one pixel */
+  LT_NIB_ROUND,  /* a disc, the nib size across */
+  LT_NIB_ITALIC, /* a '/' bar at 45 degrees, the nib size long */
+  LT_NIB__COUNT
+};
+
+#define LT_NIB_SIZE_MIN     2
+#define LT_NIB_SIZES        5 /* 2 to 6 pixels */
+#define LT_NIB_SIZE_DEFAULT 3
+
+static const char *const lettering_nib_names[LT_NIB__COUNT] =
+{
+  "Pencil", "Round", "Italic"
+};
+
+static const char *const lettering_nib_size_names[LT_NIB_SIZES] =
+{
+  "2", "3", "4", "5", "6"
 };
 
 enum
@@ -298,6 +323,10 @@ typedef struct lettering
   wuss_menu_item_t    menu_items[LT_MENU__COUNT];
   wuss_menu_t         glyph_menu;
   wuss_menu_item_t    glyph_items[LT_GLYPH__COUNT];
+  wuss_menu_t         nib_menu;
+  wuss_menu_item_t    nib_items[LT_NIB__COUNT];
+  wuss_menu_t         nib_size_menu;
+  wuss_menu_item_t    nib_size_items[LT_NIB_SIZES];
   wuss_menu_t         edit_menu;
   wuss_menu_item_t    edit_items[LT_EDIT__COUNT];
   wuss_menu_t         face_menu;
@@ -322,6 +351,8 @@ lettering_t;
 static struct
 {
   int             installed; /* on the icon bar */
+  int             nib;       /* the pencil's lettering_nib, in every face */
+  int             nib_size;  /* Round and Italic's size in pixels */
   letteringnew_t *new_face;
   lettering_t    *open;
   struct
@@ -1535,6 +1566,34 @@ static bmfont_width_t lettering_strip_advance(const lettering_t *lt,
   return MIN(x / z, lt->w);
 }
 
+/* paint the stroke's ink with the nib at cell pixel (x, y), clipped to the
+ * cell. An even nib has no centre pixel: its extra column and row fall right
+ * of and below (x, y) */
+static void lettering_stamp(lettering_t *lt, int gid, int x, int y)
+{
+  int n;
+  int i, j;
+  int cx, cy;
+  int px, py;
+
+  n = (g.nib == LT_NIB_PENCIL) ? 1 : g.nib_size;
+  for (j = 0; j < n; j++)
+    for (i = 0; i < n; i++)
+    {
+      /* twice the offset from the nib's centre, so even sizes stay whole */
+      cx = 2 * i - (n - 1);
+      cy = 2 * j - (n - 1);
+      if (g.nib == LT_NIB_ROUND && cx * cx + cy * cy > n * n - n)
+        continue;
+      if (g.nib == LT_NIB_ITALIC && i + j != n - 1)
+        continue;
+      px = x - (n - 1) / 2 + i;
+      py = y - (n - 1) / 2 + j;
+      if (px >= 0 && px < lt->w && py >= 0 && py < lt->h)
+        bmfont_set_ink(lt->font, gid, px, py, lt->stroke_ink);
+    }
+}
+
 /* paint the stroke's ink along the line from a to b, in cell pixels */
 static void lettering_line(lettering_t *lt, int gid, point_t a, point_t b)
 {
@@ -1542,16 +1601,21 @@ static void lettering_line(lettering_t *lt, int gid, point_t a, point_t b)
   int n;
   int i;
   int x, y;
+  int last_y;
 
-  dx = b.x - a.x;
-  dy = b.y - a.y;
-  n  = MAX(abs(dx), abs(dy));
+  dx     = b.x - a.x;
+  dy     = b.y - a.y;
+  n      = MAX(abs(dx), abs(dy));
+  last_y = a.y;
   for (i = 0; i <= n; i++)
   {
     x = a.x + (n ? dx * i / n : 0);
     y = a.y + (n ? dy * i / n : 0);
-    if (x >= 0 && x < lt->w && y >= 0 && y < lt->h)
-      bmfont_set_ink(lt->font, gid, x, y, lt->stroke_ink);
+    /* a diagonal step leaves holes between two '/' bars: fill the corner */
+    if (g.nib == LT_NIB_ITALIC && y != last_y)
+      lettering_stamp(lt, gid, x, last_y);
+    lettering_stamp(lt, gid, x, y);
+    last_y = y;
   }
 }
 
@@ -1604,7 +1668,7 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
       else
         lt->stroke_ink = !bmfont_get_ink(lt->font, ed->gid, px, py);
       lt->stroke_last = POINT(px, py);
-      bmfont_set_ink(lt->font, ed->gid, px, py, lt->stroke_ink);
+      lettering_stamp(lt, ed->gid, px, py);
     }
     else
     {
@@ -2548,6 +2612,11 @@ static void lettering_menu_update(lettering_t *lt)
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_NONE,
                    lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_FIND, lt->target < 0);
+  wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->nib_menu, g.nib);
+  wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->nib_size_menu,
+                                g.nib_size - LT_NIB_SIZE_MIN);
+  lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_NIB_SIZE,
+                   g.nib != LT_NIB_PENCIL);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_INVERT, targets);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_H, targets);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_V, targets);
@@ -2655,6 +2724,10 @@ static void lettering_menus_build(lettering_t *lt)
   items = lt->glyph_items;
   WUSS_MENU_ITEM_MENU(items, LT_GLYPH_EDIT, lt->edit_label,
                       wuss_MENU_ITEM_NONE, &lt->edit_menu);
+  WUSS_MENU_ITEM_MENU(items, LT_GLYPH_NIB, "Nib", wuss_MENU_ITEM_NONE,
+                      &lt->nib_menu);
+  WUSS_MENU_ITEM_MENU(items, LT_GLYPH_NIB_SIZE, "Nib size", wuss_MENU_ITEM_NONE,
+                      &lt->nib_size_menu);
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_INVERT, "Invert",
                           wuss_MENU_ITEM_DASHED, "^I");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_FLIP_H, "Flip horizontally",
@@ -2665,6 +2738,17 @@ static void lettering_menus_build(lettering_t *lt)
                         wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
                         letteringprompt_window(lt->chars));
   WUSS_MENU_TITLE(lt->glyph_menu, "Glyph", items, LT_GLYPH__COUNT);
+
+  for (i = 0; i < LT_NIB__COUNT; i++)
+    WUSS_MENU_ITEM(lt->nib_items, i, lettering_nib_names[i],
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->nib_menu, "Nib", lt->nib_items, LT_NIB__COUNT);
+
+  for (i = 0; i < LT_NIB_SIZES; i++)
+    WUSS_MENU_ITEM(lt->nib_size_items, i, lettering_nib_size_names[i],
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->nib_size_menu, "Nib size", lt->nib_size_items,
+                  LT_NIB_SIZES);
 
   for (i = 0; i < LT_SCALES; i++)
     WUSS_MENU_ITEM(lt->grid_scale_items, i, lettering_scale_names[i],
@@ -2876,6 +2960,16 @@ static result_t lettering_menu_select(lettering_t        *lt,
   if (menu == &lt->glyph_menu && index == LT_GLYPH_FLIP_V)
   {
     lettering_apply(lt, LT_OP_FLIP_V, 0, 0);
+    return result_OK;
+  }
+  if (menu == &lt->nib_menu)
+  {
+    g.nib = index;
+    return result_OK;
+  }
+  if (menu == &lt->nib_size_menu)
+  {
+    g.nib_size = LT_NIB_SIZE_MIN + index;
     return result_OK;
   }
   if (menu == &lt->grid_scale_menu)
@@ -3624,7 +3718,10 @@ result_t lettering_app_create(wuss_t *wuss)
 
   rc = taskapp_install(wuss, &lettering_desc);
   if (rc == result_OK)
+  {
     g.installed = 1;
+    g.nib_size  = LT_NIB_SIZE_DEFAULT;
+  }
 
   return rc;
 }
