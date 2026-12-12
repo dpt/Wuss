@@ -55,7 +55,7 @@ static result_t keys_init(keys_task_t *task)
   int      fh;
   size2d_t size;
 
-  task->font = wuss_get_font_n(task->base.wuss, 0);
+  task->font = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   task->bg   = colour_rgb(0xFF, 0xFF, 0xFF);
   task->fg   = colour_rgb(0x00, 0x00, 0x00);
 

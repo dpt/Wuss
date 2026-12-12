@@ -681,6 +681,23 @@ wuss_config_t;
  *  flags can name (see wuss_ICON_FONT). */
 #define wuss_MAX_FONTS 4
 
+/** Font slot of the system font, in its regular face: titlebar labels and
+ *  any icon that does not select another font. */
+#define wuss_FONT_SLOT_REGULAR 0
+
+/** Font slot of the system font's bold face. Empty if no bold face was
+ *  given; wuss then draws its own bold text in \ref wuss_FONT_SLOT_REGULAR. */
+#define wuss_FONT_SLOT_BOLD 1
+
+/**
+ * Font slot consulted for menu decoration glyphs: the selection tick and the
+ * submenu arrow. When the slot is empty those are drawn as vector strokes
+ * instead. A font in this slot is expected to carry a checkmark glyph at
+ * codepoint WUSS_GLYPH_TICK and an arrowhead at WUSS_GLYPH_SUBMENU; a font
+ * lacking either gets the vector strokes.
+ */
+#define wuss_FONT_SLOT_SYMBOL 2
+
 /**
  * What a font passed to wuss_create is for. Lets a shared component such as
  * a font-picker menu tell a decorative/chrome font apart from one meant to
@@ -692,7 +709,7 @@ typedef enum wuss_font_class
 
   /**
    * Chrome/decoration only, e.g. the symbol font menu ticks and submenu
-   * arrows are drawn from (see \ref WUSS_SYMBOL_FONT). Not meant to be
+   * arrows are drawn from (see \ref wuss_FONT_SLOT_SYMBOL). Not meant to be
    * offered as a text face.
    */
   wuss_FONT_CLASS_SYSTEM
@@ -726,10 +743,10 @@ wuss_font_desc_t;
  *                      the wuss_t.
  * \param[in]  fonts    Up to \ref wuss_MAX_FONTS font slots, copied into the
  *                      wuss_t (the descriptors, not the fonts -- the fonts
- *                      are not owned and must outlive it). Slot 0 is the
- *                      system font, used for titlebar labels and any icon
- *                      that does not select another. NULL, or nfonts 0,
- *                      leaves titlebars unlabelled.
+ *                      are not owned and must outlive it). See \ref
+ *                      wuss_FONT_SLOT_REGULAR and its siblings for what each
+ *                      slot is for. NULL, or nfonts 0, leaves titlebars
+ *                      unlabelled.
  * \param[in]  nfonts   Number of entries in \p fonts, 0..\ref
  *                      wuss_MAX_FONTS; more than that is an error.
  * \param[in]  palette  System palette, copied in, or NULL to use a built-in
@@ -969,7 +986,7 @@ void wuss_destroy(wuss_t *doomed);
 /**
  * Fetch the system font (see wuss_create), for tasks to draw their own
  * content in the same face as window titlebars. Equivalent to
- * wuss_get_font_n(wuss, 0).
+ * wuss_get_font_n(wuss, wuss_FONT_SLOT_REGULAR).
  *
  * \param[in] wuss Window manager.
  * \return System font, or NULL if none was given to wuss_create.

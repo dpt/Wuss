@@ -313,7 +313,7 @@ static result_t chars_edit(chars_task_t *task)
   (void) chars_fontmenu(task);
   name = wuss_fontmenu_name(task->base.wuss, task->current);
   if (name == NULL)
-    name = wuss_get_font_name_n(task->base.wuss, 0);
+    name = wuss_get_font_name_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   if (name == NULL)
     return result_OK;
 
@@ -662,7 +662,7 @@ static result_t chars_init(chars_task_t *task)
 
   /* tick the system font's row, if the picker lists it. fonts[current]
    * stays NULL: the system font is wuss's, not ours to release. */
-  sysname = wuss_get_font_name_n(wuss, 0);
+  sysname = wuss_get_font_name_n(wuss, wuss_FONT_SLOT_REGULAR);
   if (sysname != NULL)
     task->current = chars_font_index(task, sysname);
 

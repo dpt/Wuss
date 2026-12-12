@@ -25,7 +25,6 @@
 #define TASKMANAGER_COLUMNS    3 /* of figures, after the labels */
 #define TASKMANAGER_ROWS       10 /* the headings, then the statistics */
 #define TASKMANAGER_INDENT     8 /* px, of a child task's name per level */
-#define TASKMANAGER_BOLD       1 /* font slot of the bold weight */
 #define TASKMANAGER_SAFE_INSET 8 /* px, of the safe area's left and right */
 #define TASKMANAGER_MAX_WIDTH  1024 /* px, of the apps window's content */
 
@@ -90,8 +89,8 @@ static void taskmanager_get_stats(taskmanager_stats_t *stats)
 /* The bold font slot, or the regular one when no bold weight was supplied. */
 static int taskmanager_bold(void)
 {
-  return (wuss_get_font_n(tm.wuss, TASKMANAGER_BOLD) != NULL) ?
-         TASKMANAGER_BOLD : 0;
+  return (wuss_get_font_n(tm.wuss, wuss_FONT_SLOT_BOLD) != NULL) ?
+         wuss_FONT_SLOT_BOLD : wuss_FONT_SLOT_REGULAR;
 }
 
 static int taskmanager_text_width(int slot, const char *text)

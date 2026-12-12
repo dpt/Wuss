@@ -447,8 +447,10 @@ static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
   if (text == NULL)
     return result_OK;
 
-  slot =(shortcuts[index / 2].action == NULL &&
-          wuss_get_font_n(task->base.wuss, 1) != NULL) ? 1 : 0;
+  slot = (shortcuts[index / 2].action == NULL &&
+          wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_BOLD) != NULL)
+       ? wuss_FONT_SLOT_BOLD
+       : wuss_FONT_SLOT_REGULAR;
   bmfont_get_info(wuss_get_font_n(task->base.wuss, slot), NULL, &height, &ascent,
                   NULL);
   pos.x = screen_box->x0 + wuss_STD_GAP;

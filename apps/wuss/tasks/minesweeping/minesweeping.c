@@ -457,7 +457,7 @@ static result_t minesweeping_init(minesweeping_task_t *task)
   delegate = task->base.delegate;
 
   rng_seed(&task->rng, (uint32_t) rand());
-  task->font = wuss_get_font_n(wuss, 1);
+  task->font = wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD);
   task->difficulty = minesweeping_DIFFICULTY_NORMAL;
   fireball_init(&task->boom);
   minesweeping_set_size(task, minesweeping_SIZE_12X12);

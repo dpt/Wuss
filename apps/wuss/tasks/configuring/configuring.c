@@ -788,7 +788,7 @@ static void configuring_label_widths(const wuss_t *wuss, stack_item_t *items)
   field_w  = task_field_width(wuss, "99999");
   choose_w = configuring_arrow_width(wuss);
   name_w   = CONFIGURING_GRID_COLS * CONFIGURING_CELL - choose_w - 4;
-  font_name = wuss_get_font_name_n(wuss, 0);
+  font_name = wuss_get_font_name_n(wuss, wuss_FONT_SLOT_REGULAR);
   items[CONFIGURING_ST_DBL_MS_FIELD].axis_size  = field_w;
   items[CONFIGURING_ST_DBL_PX_FIELD].axis_size  = field_w;
   items[CONFIGURING_ST_DRAG_PX_FIELD].axis_size = field_w;
@@ -921,7 +921,7 @@ static void configuring_section_specs(configuring_task_t *task,
                          boxes[CONFIGURING_ST_FONT_LABEL],
                          "System font", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
 
-    font_name = wuss_get_font_name_n(task->base.wuss, 0);
+    font_name = wuss_get_font_name_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
     wuss_icon_spec_display(&specs[CONFIGURING_ICON_FONT_NAME],
                            boxes[CONFIGURING_ST_FONT_NAME],
                            (font_name != NULL) ? font_name : "", 0);
@@ -1713,7 +1713,7 @@ static void configuring_tick_font(configuring_task_t *task)
   int         ticked;
   int         i;
 
-  current = wuss_get_font_name_n(task->base.wuss, 0);
+  current = wuss_get_font_name_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   n       = current != NULL ? wuss_fontmenu_count(task->base.wuss) : 0;
   ticked  = -1;
   for (i = 0; i < n; i++)

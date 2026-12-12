@@ -702,7 +702,7 @@ static result_t icons_init(icons_task_t *task)
 
   wuss = task->base.wuss;
 
-  task->font  = wuss_get_font_n(wuss, 0);
+  task->font  = wuss_get_font_n(wuss, wuss_FONT_SLOT_REGULAR);
   task->label = colour_rgb(0x00, 0x00, 0x00);
   /* only the ruler-text glyph blend; approximates the wuss_COLOUR_WINDOW /
    * wuss_COLOUR_BACKDROP crosshatch the rulers sit on -- no public call

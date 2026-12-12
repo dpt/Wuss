@@ -660,7 +660,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
   note->colour     = wuss_get_palette(wuss, NULL)[15]; /* desktop colour 15 */
   note->editing    = true; /* a new note is typed into at once */
   note->md.font    = wuss_get_font(wuss);
-  note->md.bold    = wuss_get_font_n(wuss, 1); /* the system bold, or NULL */
+  note->md.bold    = wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD); /* or NULL */
   note->md.leading = 2;
 
   rc = jotting_set_source(note, "", 0);
@@ -932,7 +932,7 @@ static result_t jotting_handle(wuss_window_t      *window,
   case wuss_EVENT_RELAYOUT:
     /* follow the system font: the old one may have been released */
     note->md.font = wuss_get_font(note->wuss);
-    note->md.bold = wuss_get_font_n(note->wuss, 1);
+    note->md.bold = wuss_get_font_n(note->wuss, wuss_FONT_SLOT_BOLD);
     wuss_window_invalidate_visible(note->window);
     return result_OK;
 

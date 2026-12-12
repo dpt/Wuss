@@ -290,7 +290,7 @@ static void reading_default_font(reading_task_t *task)
 
   task->font_picked = false;
 
-  sysname = wuss_get_font_name_n(task->base.wuss, 0);
+  sysname = wuss_get_font_name_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   if (sysname != NULL &&
       bmfontfamily_split_label(sysname, family, sizeof(family), &style) ==
       result_OK &&
@@ -299,7 +299,7 @@ static void reading_default_font(reading_task_t *task)
 
   reading_release_fonts(task);
   task->md.font   = wuss_get_font(task->base.wuss);
-  task->md.bold   = wuss_get_font_n(task->base.wuss, 1); /* system bold */
+  task->md.bold   = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_BOLD);
   task->family[0] = '\0';
 }
 

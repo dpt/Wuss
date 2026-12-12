@@ -90,7 +90,7 @@ static bmfont_width_t shortcut_runs(const wuss_t  *wuss,
   const char    *run;
 
   bold   = wuss__bold_font(wuss);
-  symbol = wuss->fonts.fonts[WUSS_SYMBOL_FONT];
+  symbol = wuss->fonts.fonts[wuss_FONT_SLOT_SYMBOL];
   prev   = NULL;
   total  = 0;
   at.x   = (pos != NULL) ? pos->x : 0;

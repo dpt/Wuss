@@ -541,16 +541,20 @@ static result_t run_wuss(const char    *resources,
              regular->style);
     snprintf(names_buf[1], sizeof(names_buf[1]), "%s %s", font_family,
              bold->style);
-    names[0] = names_buf[0];
-    names[1] = names_buf[1];
-    names[2] = symbols_name;
+    names[wuss_FONT_SLOT_REGULAR] = names_buf[0];
+    names[wuss_FONT_SLOT_BOLD]    = names_buf[1];
+    names[wuss_FONT_SLOT_SYMBOL]  = symbols_name;
 
     nfonts = 0;
     for (i = 0; i < WUSS_MAIN_NFONTS; i++)
     {
-      if (i < 2)
+      if (i == wuss_FONT_SLOT_REGULAR)
       {
-        filename = (i == 0) ? regular->path : bold->path;
+        filename = regular->path;
+      }
+      else if (i == wuss_FONT_SLOT_BOLD)
+      {
+        filename = bold->path;
       }
       else
       {
@@ -641,8 +645,9 @@ static result_t run_wuss(const char    *resources,
     for (i = 0; i < nfonts; i++)
     {
       descs[i].font       = fonts[i];
-      descs[i].font_class = (i == 2) ? wuss_FONT_CLASS_SYSTEM
-                                     : wuss_FONT_CLASS_NONE;
+      descs[i].font_class = (i == wuss_FONT_SLOT_SYMBOL)
+                          ? wuss_FONT_CLASS_SYSTEM
+                          : wuss_FONT_CLASS_NONE;
       descs[i].name       = names[i];
     }
 

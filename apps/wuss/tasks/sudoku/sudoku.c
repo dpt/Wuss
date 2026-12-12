@@ -195,7 +195,7 @@ static void sudoku_restart(sudoku_task_t *sd)
 
 static result_t sudoku_init(sudoku_task_t *task)
 {
-  task->font = wuss_get_font_n(task->base.wuss, 1);
+  task->font = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_BOLD);
   rng_seed(&task->rng, (uint32_t) rand());
   sudoku_new_game(task);
 

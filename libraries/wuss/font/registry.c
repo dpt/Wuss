@@ -93,16 +93,17 @@ bmfont_t *wuss_get_font(const wuss_t *wuss)
 {
   assert(wuss != NULL);
 
-  return wuss->fonts.fonts[0];
+  return wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
 }
 
 bmfont_t *wuss__bold_font(const wuss_t *wuss)
 {
   assert(wuss != NULL);
 
-  return (wuss->fonts.nfonts > 1 && wuss->fonts.fonts[1] != NULL)
-       ? wuss->fonts.fonts[1]
-       : wuss->fonts.fonts[0];
+  return (wuss->fonts.nfonts > wuss_FONT_SLOT_BOLD &&
+          wuss->fonts.fonts[wuss_FONT_SLOT_BOLD] != NULL)
+       ? wuss->fonts.fonts[wuss_FONT_SLOT_BOLD]
+       : wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
 }
 
 bmfont_t *wuss_get_font_n(const wuss_t *wuss, int index)

@@ -100,12 +100,7 @@
 
 #define WUSS_BUTTON_CLICK (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST) /* either click button; excludes MENU */
 
-/* Font slot (see wuss_create's fonts[]) consulted for menu decoration glyphs:
- * the selection tick and the submenu arrow. When the slot is empty those are
- * drawn as vector strokes instead. A font in this slot is expected to carry a
- * checkmark glyph at codepoint WUSS_GLYPH_TICK and an arrowhead at
- * WUSS_GLYPH_SUBMENU; a font lacking either gets the vector strokes. */
-#define WUSS_SYMBOL_FONT 2
+/* glyphs of the wuss_FONT_SLOT_SYMBOL font */
 #ifndef WUSS_GLYPH_TICK
 #define WUSS_GLYPH_TICK    0x2713ul /* CHECK MARK */
 #endif

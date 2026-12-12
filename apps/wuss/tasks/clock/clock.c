@@ -139,7 +139,7 @@ static result_t clock_init(clock_task_t *task)
   result_t  rc;
   colour_t *fields[1];
 
-  task->font        = wuss_get_font_n(task->base.wuss, 0);
+  task->font        = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   task->bg          = colour_rgb(0x1D, 0x2B, 0x53);
   task->bezel       = colour_rgb(0xFF, 0xF1, 0xE8);
   task->hand        = colour_rgb(0xFF, 0xF1, 0xE8);
