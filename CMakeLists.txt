@@ -14,6 +14,9 @@ endif()
 
 project(Wuss VERSION 0.30.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
 
+# version string for proginfo windows
+add_compile_definitions("WUSS_VERSION=\"${PROJECT_VERSION}\"")
+
 # The values set in the toolchain file aren't available until this point.
 if(TARGET_RISCOS)
     riscos_set_flags()

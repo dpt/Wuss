@@ -29,7 +29,7 @@
 /* braced initialiser for a wuss_proginfo_desc_t, filling in the author and
  * version lines every task shares; icon may be NULL */
 #define TASK_PROGINFO_DESC(name, purpose, icon) \
-  { name, purpose, "© Wuss contributors", "1.0 (" __DATE__ ")", icon }
+  { name, purpose, "© Wuss contributors", WUSS_VERSION " (" __DATE__ ")", icon }
 
 /* where a task's window opens: in the free region of the safe area
  * nearest the pointer, else centred on the pointer */
