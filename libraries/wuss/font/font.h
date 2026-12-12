@@ -13,8 +13,9 @@
 
 /* The set of fonts a wuss_t was created with: wuss_FONT_SLOT_REGULAR is the
  * system font used for window titlebars and offered to tasks via
- * wuss_get_font; wuss_FONT_SLOT_BOLD and wuss_FONT_SLOT_SYMBOL hold optional
- * bold and symbol faces. Populated by wuss__fontset_init from
+ * wuss_get_font; wuss_FONT_SLOT_BOLD, wuss_FONT_SLOT_SYMBOL and
+ * wuss_FONT_SLOT_ITALIC hold optional bold, symbol and italic faces.
+ * Populated by wuss__fontset_init from
  * wuss_create's argument; a slot may later be replaced by wuss_set_font_n.
  * Fonts are borrowed, not owned. */
 struct wuss_fontset

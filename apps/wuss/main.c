@@ -428,10 +428,11 @@ static void hourglass(int busy, void *opaque)
 }
 
 /* fonts[]/descs[] below are indexed by font slot: wuss_FONT_SLOT_REGULAR
- * (system font), wuss_FONT_SLOT_BOLD and wuss_FONT_SLOT_SYMBOL (menu tick /
- * submenu arrow); kept <= wuss_MAX_FONTS so wuss_create's own nfonts check is
- * never reached with arrays it can no longer fit in */
-#define WUSS_MAIN_NFONTS (wuss_FONT_SLOT_SYMBOL + 1)
+ * (system font), wuss_FONT_SLOT_BOLD, wuss_FONT_SLOT_SYMBOL (menu tick /
+ * submenu arrow) and wuss_FONT_SLOT_ITALIC; kept <= wuss_MAX_FONTS so
+ * wuss_create's own nfonts check is never reached with arrays it can no
+ * longer fit in */
+#define WUSS_MAIN_NFONTS (wuss_FONT_SLOT_ITALIC + 1)
 #if WUSS_MAIN_NFONTS > wuss_MAX_FONTS
 #error WUSS_MAIN_NFONTS exceeds wuss_MAX_FONTS
 #endif
@@ -461,9 +462,10 @@ static result_t run_wuss(const char    *resources,
   bmfontfamily_t     *family;
   const bmfontface_t *regular;
   const bmfontface_t *bold;
+  const bmfontface_t *italic;
   const char         *filename;
   char                font_path[512];
-  char                names_buf[wuss_FONT_SLOT_BOLD + 1][128];
+  char                names_buf[WUSS_MAIN_NFONTS][128];
   const char         *names[WUSS_MAIN_NFONTS];
   bmfont_t           *fonts[WUSS_MAIN_NFONTS];
   int                 nfonts;
@@ -507,9 +509,9 @@ static result_t run_wuss(const char    *resources,
   logf_info("wuss: resources root = \"%s\"", resources);
 
   {
-    /* the regular and bold slots come from the font_family family (-f);
-     * bold is the next heavier face than regular (regular itself if there is
-     * none) */
+    /* the regular, bold and italic slots come from the font_family family
+     * (-f); bold is the next heavier face than regular, italic the italic
+     * of regular's weight (regular itself if there is none) */
     rc = bmfontfamily_scan(NULL,
                            pathf("%s/resources/bmfonts/%s", resources,
                                  font_family),
@@ -536,7 +538,11 @@ static result_t run_wuss(const char    *resources,
       rc = result_NOT_FOUND;
       goto Failure;
     }
-    bold = bmfontfamily_heavier(family, regular);
+    bold   = bmfontfamily_heavier(family, regular);
+    italic = bmfontfamily_find(family, regular->weight,
+                               bmfontfamily_SLANT_ITALIC);
+    if (italic == NULL)
+      italic = regular;
 
     snprintf(names_buf[wuss_FONT_SLOT_REGULAR],
              sizeof(names_buf[wuss_FONT_SLOT_REGULAR]), "%s %s", font_family,
@@ -544,9 +550,13 @@ static result_t run_wuss(const char    *resources,
     snprintf(names_buf[wuss_FONT_SLOT_BOLD],
              sizeof(names_buf[wuss_FONT_SLOT_BOLD]), "%s %s", font_family,
              bold->style);
+    snprintf(names_buf[wuss_FONT_SLOT_ITALIC],
+             sizeof(names_buf[wuss_FONT_SLOT_ITALIC]), "%s %s", font_family,
+             italic->style);
     names[wuss_FONT_SLOT_REGULAR] = names_buf[wuss_FONT_SLOT_REGULAR];
     names[wuss_FONT_SLOT_BOLD]    = names_buf[wuss_FONT_SLOT_BOLD];
     names[wuss_FONT_SLOT_SYMBOL]  = symbols_name;
+    names[wuss_FONT_SLOT_ITALIC]  = names_buf[wuss_FONT_SLOT_ITALIC];
 
     nfonts = 0;
     for (i = 0; i < WUSS_MAIN_NFONTS; i++)
@@ -558,6 +568,10 @@ static result_t run_wuss(const char    *resources,
       else if (i == wuss_FONT_SLOT_BOLD)
       {
         filename = bold->path;
+      }
+      else if (i == wuss_FONT_SLOT_ITALIC)
+      {
+        filename = italic->path;
       }
       else
       {
@@ -625,7 +639,7 @@ static result_t run_wuss(const char    *resources,
   {
     wuss_config_t    config;
     wuss_font_desc_t descs[WUSS_MAIN_NFONTS]; /* slot classes/names for the
-                                * picker menus -- [2] Symbols is chrome-only,
+                                * picker menus -- Symbols is chrome-only,
                                 * never a text font choice */
 
     theme_fill_config(theme, &config);

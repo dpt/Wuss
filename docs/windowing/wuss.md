@@ -58,6 +58,7 @@ Wuss copies the descriptors in. It does not own the fonts. Slot use:
 - **slot `wuss_FONT_SLOT_REGULAR` (0)** — the system font: titlebar labels, menu rows, and any icon that does not select another weight. `wuss_get_font` also reads it back, for a task that wants to draw its own content in the same face.
 - **slot `wuss_FONT_SLOT_BOLD` (1)** — the bold weight, if supplied. Window and menu titles draw from it, and fall back to `wuss_FONT_SLOT_REGULAR`.
 - **slot `wuss_FONT_SLOT_SYMBOL` (2)** — an optional symbol font. Wuss draws the menu tick and submenu arrow from it as glyphs. Without it, Wuss draws them as vector strokes.
+- **slot `wuss_FONT_SLOT_ITALIC` (3)** — the italic face, if supplied. Wuss does not draw in it. Reading and Jottings draw Markdown `*italic*` spans in it.
 
 An empty slot is NULL, and callers fall back to `wuss_FONT_SLOT_REGULAR` or to strokes. If `config->titlebar_height` is not set, the titlebar takes the height of the taller of the `wuss_FONT_SLOT_REGULAR` and `wuss_FONT_SLOT_BOLD` faces. If both slots are empty, it takes `WUSS_DEFAULT_TITLEBAR_HEIGHT`.
 
@@ -492,7 +493,7 @@ Terms as this document and the API use them. Several are RISC OS conventions, wh
 - **Chord** — two or more mouse buttons held together, e.g. SELECT+ADJUST. Wuss's own furniture handling resolves an ambiguous chord in SELECT's favour.
 - **Content area** — the part of a window that belongs to its task. Its bounds are exactly what the caller passed to `wuss_window_create`, less any room its panes take. Wuss adds furniture outside it. Read it back with `wuss_window_get_content_bounds`.
 - **Dirty region** — the accumulated set of screen-space boxes that need repaint. Wuss coalesces them as they accumulate. `wuss_redraw_dirty` repaints and clears it.
-- **Font slot** — one of up to `wuss_MAX_FONTS` `wuss_font_desc_t` entries passed to `wuss_create`. The `libraries/wuss/font/` module owns them. Slot 0 (`wuss_FONT_SLOT_REGULAR`) is the system font, slot 1 (`wuss_FONT_SLOT_BOLD`) the bold weight, slot 2 (`wuss_FONT_SLOT_SYMBOL`) an optional glyph font for menu decoration. Read back with `wuss_get_font` / `wuss_get_font_n`. See "Fonts".
+- **Font slot** — one of up to `wuss_MAX_FONTS` `wuss_font_desc_t` entries passed to `wuss_create`. The `libraries/wuss/font/` module owns them. Slot 0 (`wuss_FONT_SLOT_REGULAR`) is the system font, slot 1 (`wuss_FONT_SLOT_BOLD`) the bold weight, slot 2 (`wuss_FONT_SLOT_SYMBOL`) an optional glyph font for menu decoration, slot 3 (`wuss_FONT_SLOT_ITALIC`) the italic face. Read back with `wuss_get_font` / `wuss_get_font_n`. See "Fonts".
 - **Document extent** — `doc`, the size of a task's virtual content space, fixed at window creation. It sets how far a window can scroll and the scrollbar sausages' proportions. It also sets the size to which a resize-drag or toggle-size can grow the content area.
 - **Minimum extent** — `min_doc`, the smallest content size that a resize-drag or toggle-size leaves a window at, fixed at window creation. `(0, 0)` means the built-in floor.
 - **Furniture** — everything that Wuss draws around a window's content: outline, titlebar and its buttons, scrollbars, resize button. Wuss draws it outside the content area, and never carves it out of the content area. Wuss handles furniture clicks itself. They never reach the task.

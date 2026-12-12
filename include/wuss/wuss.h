@@ -698,6 +698,11 @@ wuss_config_t;
  */
 #define wuss_FONT_SLOT_SYMBOL 2
 
+/** Font slot of the system font's italic face. Empty if no italic face was
+ *  given. Wuss itself never draws in it: it is for tasks, such as for
+ *  Markdown's italic spans. */
+#define wuss_FONT_SLOT_ITALIC 3
+
 /**
  * What a font passed to wuss_create is for. Lets a shared component such as
  * a font-picker menu tell a decorative/chrome font apart from one meant to

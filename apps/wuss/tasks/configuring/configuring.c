@@ -44,8 +44,9 @@
 #define CONFIGURING_DOUBLE_CLICK_PX_DEFAULT     4
 #define CONFIGURING_DRAG_THRESHOLD_PX_DEFAULT   4
 
-/* the system font slots a font pick replaces: regular and bold */
-#define CONFIGURING_FONT_SLOTS (wuss_FONT_SLOT_BOLD + 1)
+/* the system font slots a font pick replaces: regular, bold and italic. See
+ * configuring_font_slots */
+#define CONFIGURING_FONT_SLOTS 3
 
 /* Backdrop swatches: colour/pattern cells are 22px square, butted together
  * (no pitch) as in swatches.c; the result swatch is double that. */
@@ -660,10 +661,18 @@ static const char *const g_configuring_pointer_sizes[POINTER_NSIZES] =
  * main's to free). */
 static struct
 {
-  bmfont_t *fonts[CONFIGURING_FONT_SLOTS];      /* by font slot */
+  bmfont_t *fonts[CONFIGURING_FONT_SLOTS];      /* in slot table order */
   char      names[CONFIGURING_FONT_SLOTS][128]; /* "Family Style" */
 }
 g;
+
+/* the font slot of each entry of g's arrays: regular first */
+static const int configuring_font_slots[CONFIGURING_FONT_SLOTS] =
+{
+  wuss_FONT_SLOT_REGULAR,
+  wuss_FONT_SLOT_BOLD,
+  wuss_FONT_SLOT_ITALIC
+};
 
 /* The pattern shown in grid cell i, 0 <= i < CONFIGURING_NPATTERNS: the named
  * hatches first, then the full Bayer run (EMPTY, dither levels 1..63,
@@ -1753,8 +1762,9 @@ static result_t configuring_open_fontmenu(configuring_task_t *task)
                         &task->base.menu_handle);
 }
 
-/* Make the face labelled name ("Family Style") the system font, and the next
- * heavier face of its family the bold one, as main does at start-up. */
+/* Make the face labelled name ("Family Style") the system font, the next
+ * heavier face of its family the bold one and its italic the italic one, as
+ * main does at start-up. */
 static result_t configuring_set_font(configuring_task_t *task,
                                      const char         *name)
 {
@@ -1782,36 +1792,35 @@ static result_t configuring_set_font(configuring_task_t *task,
   if (rc != result_OK)
     return rc;
 
-  faces[wuss_FONT_SLOT_REGULAR] = NULL;
+  /* in configuring_font_slots order: regular, bold, italic */
+  faces[0] = NULL;
   for (i = 0; i < bmfontfamily_count(family); i++)
     if (strcmp(bmfontfamily_face(family, i)->style, style) == 0)
-      faces[wuss_FONT_SLOT_REGULAR] = bmfontfamily_face(family, i);
+      faces[0] = bmfontfamily_face(family, i);
 
-  if (faces[wuss_FONT_SLOT_REGULAR] == NULL)
+  if (faces[0] == NULL)
   {
     bmfontfamily_destroy(family);
     return result_NOT_FOUND;
   }
 
-  faces[wuss_FONT_SLOT_BOLD] =
-    bmfontfamily_heavier(family, faces[wuss_FONT_SLOT_REGULAR]);
+  faces[1] = bmfontfamily_heavier(family, faces[0]);
+  faces[2] = bmfontfamily_find(family, faces[0]->weight,
+                               bmfontfamily_SLANT_ITALIC);
+  if (faces[2] == NULL)
+    faces[2] = faces[0];
 
   cache = wuss_get_font_cache(task->base.wuss);
-  rc = bmfontcache_acquire(cache, faces[wuss_FONT_SLOT_REGULAR]->path,
-                           &fonts[wuss_FONT_SLOT_REGULAR]);
-  if (rc != result_OK)
+  for (i = 0; i < CONFIGURING_FONT_SLOTS; i++)
   {
-    bmfontfamily_destroy(family);
-    return rc;
-  }
-
-  rc = bmfontcache_acquire(cache, faces[wuss_FONT_SLOT_BOLD]->path,
-                           &fonts[wuss_FONT_SLOT_BOLD]);
-  if (rc != result_OK)
-  {
-    bmfontcache_release(cache, fonts[wuss_FONT_SLOT_REGULAR]);
-    bmfontfamily_destroy(family);
-    return rc;
+    rc = bmfontcache_acquire(cache, faces[i]->path, &fonts[i]);
+    if (rc != result_OK)
+    {
+      while (--i >= 0)
+        bmfontcache_release(cache, fonts[i]);
+      bmfontfamily_destroy(family);
+      return rc;
+    }
   }
 
   for (i = 0; i < CONFIGURING_FONT_SLOTS; i++)
@@ -1826,7 +1835,7 @@ static result_t configuring_set_font(configuring_task_t *task,
     desc.name       = g.names[i];
 
     /* the slot is replaced even when a task's relayout handler fails */
-    frc = wuss_set_font_n(task->base.wuss, i, &desc);
+    frc = wuss_set_font_n(task->base.wuss, configuring_font_slots[i], &desc);
     if (frc != result_OK && rc == result_OK)
       rc = frc;
 
@@ -1843,7 +1852,7 @@ static result_t configuring_set_font(configuring_task_t *task,
 
     trc = wuss_icon_set_text(task->windows[CONFIGURING_SECTION_FONTS],
                              task->font_name_icon,
-                             g.names[wuss_FONT_SLOT_REGULAR]);
+                             g.names[0]);
     if (trc != result_OK && rc == result_OK)
       rc = trc;
   }
