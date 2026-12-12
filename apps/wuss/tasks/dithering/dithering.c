@@ -1099,7 +1099,8 @@ static result_t dithering_redraw(dithering_task_t   *dt,
 
   bmfont_get_info(font, NULL, NULL, &ascent, NULL);
   pos = POINT(x + 2, y + 2 + ascent);
-  return wuss_text_draw(dt->base.wuss, 0, event->data.redraw.scr, label,
+  return wuss_text_draw(dt->base.wuss, wuss_FONT_SLOT_REGULAR,
+                        event->data.redraw.scr, label,
                         (int) strlen(label), colour_rgb(0x00, 0x00, 0x00),
                         colour_rgb(0xFF, 0xFF, 0xFF), &pos, NULL);
 }

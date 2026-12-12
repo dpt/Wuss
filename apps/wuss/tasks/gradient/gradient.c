@@ -431,8 +431,8 @@ static result_t gradient_redraw(const wuss_event_t *event, void *task_data)
 
       bmfont_get_info(font, NULL, NULL, &ascent, NULL);
       pos = POINT(bounds->x0 - sx + 2, bounds->y0 - sy + 2 + ascent);
-      wuss_text_draw(gc->base.wuss, 0, scr, label, (int) strlen(label), ink, bg,
-                     &pos, NULL);
+      wuss_text_draw(gc->base.wuss, wuss_FONT_SLOT_REGULAR, scr, label,
+                     (int) strlen(label), ink, bg, &pos, NULL);
     }
   }
 

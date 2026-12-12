@@ -545,14 +545,16 @@ static void pinboard_draw_pin(pinboard_t  *pb,
     end_w = height / 2;
     avail = PINBOARD_CELL_W - 2 * PINBOARD_PAD - 2 * end_w;
 
-    (void) wuss_text_measure(pb->wuss, 0, leaf, len, INT_MAX, NULL, &w);
+    (void) wuss_text_measure(pb->wuss, wuss_FONT_SLOT_REGULAR, leaf, len,
+                             INT_MAX, NULL, &w);
     truncated = (int) w > avail;
     if (truncated)
     {
-      (void) wuss_text_measure(pb->wuss, 0, PINBOARD_ELLIPSIS,
+      (void) wuss_text_measure(pb->wuss, wuss_FONT_SLOT_REGULAR,
+                               PINBOARD_ELLIPSIS,
                                (int) strlen(PINBOARD_ELLIPSIS), INT_MAX, NULL,
                                &ellipsis_w);
-      (void) wuss_text_measure(pb->wuss, 0, leaf, len,
+      (void) wuss_text_measure(pb->wuss, wuss_FONT_SLOT_REGULAR, leaf, len,
                                (bmfont_width_t) MAX(avail - (int) ellipsis_w,
                                                     0),
                                &len, &w);
@@ -567,9 +569,11 @@ static void pinboard_draw_pin(pinboard_t  *pb,
 
     pos.x = x + end_w;
     pos.y = y + ascent;
-    (void) wuss_text_draw(pb->wuss, 0, scr, leaf, len, fg, bg, &pos, &end);
+    (void) wuss_text_draw(pb->wuss, wuss_FONT_SLOT_REGULAR, scr, leaf, len, fg,
+                          bg, &pos, &end);
     if (truncated)
-      (void) wuss_text_draw(pb->wuss, 0, scr, PINBOARD_ELLIPSIS,
+      (void) wuss_text_draw(pb->wuss, wuss_FONT_SLOT_REGULAR, scr,
+                            PINBOARD_ELLIPSIS,
                             (int) strlen(PINBOARD_ELLIPSIS), fg, bg, &end,
                             NULL);
   }
