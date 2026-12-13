@@ -677,9 +677,9 @@ typedef struct wuss_config
 }
 wuss_config_t;
 
-/** Most fonts wuss_create will take, and the range an icon's font-select
- *  flags can name (see wuss_ICON_FONT). */
-#define wuss_MAX_FONTS 4
+/** Most fonts wuss_create will take. An icon's font-select flags name only
+ *  the first four (see wuss_ICON_FONT). */
+#define wuss_MAX_FONTS 5
 
 /** Font slot of the system font, in its regular face: titlebar labels and
  *  any icon that does not select another font. */
@@ -702,6 +702,11 @@ wuss_config_t;
  *  given. Wuss itself never draws in it: it is for tasks, such as for
  *  Markdown's italic spans. */
 #define wuss_FONT_SLOT_ITALIC 3
+
+/** Font slot of the system font's bold italic face. Empty if no bold italic
+ *  face was given. Wuss itself never draws in it: it is for tasks, such as
+ *  for Markdown's bold italic spans. An icon cannot select it. */
+#define wuss_FONT_SLOT_BOLD_ITALIC 4
 
 /**
  * What a font passed to wuss_create is for. Lets a shared component such as

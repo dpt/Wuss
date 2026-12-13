@@ -44,9 +44,9 @@
 #define CONFIGURING_DOUBLE_CLICK_PX_DEFAULT     4
 #define CONFIGURING_DRAG_THRESHOLD_PX_DEFAULT   4
 
-/* the system font slots a font pick replaces: regular, bold and italic. See
- * configuring_font_slots */
-#define CONFIGURING_FONT_SLOTS 3
+/* the system font slots a font pick replaces: regular, bold, italic and bold
+ * italic. See configuring_font_slots */
+#define CONFIGURING_FONT_SLOTS 4
 
 /* Backdrop swatches: colour/pattern cells are 22px square, butted together
  * (no pitch) as in swatches.c; the result swatch is double that. */
@@ -671,7 +671,8 @@ static const int configuring_font_slots[CONFIGURING_FONT_SLOTS] =
 {
   wuss_FONT_SLOT_REGULAR,
   wuss_FONT_SLOT_BOLD,
-  wuss_FONT_SLOT_ITALIC
+  wuss_FONT_SLOT_ITALIC,
+  wuss_FONT_SLOT_BOLD_ITALIC
 };
 
 /* The pattern shown in grid cell i, 0 <= i < CONFIGURING_NPATTERNS: the named
@@ -1763,8 +1764,8 @@ static result_t configuring_open_fontmenu(configuring_task_t *task)
 }
 
 /* Make the face labelled name ("Family Style") the system font, the next
- * heavier face of its family the bold one and its italic the italic one, as
- * main does at start-up. */
+ * heavier face of its family the bold one, its italic the italic one and the
+ * bold's italic the bold italic one, as main does at start-up. */
 static result_t configuring_set_font(configuring_task_t *task,
                                      const char         *name)
 {
@@ -1792,7 +1793,7 @@ static result_t configuring_set_font(configuring_task_t *task,
   if (rc != result_OK)
     return rc;
 
-  /* in configuring_font_slots order: regular, bold, italic */
+  /* in configuring_font_slots order: regular, bold, italic, bold italic */
   faces[0] = NULL;
   for (i = 0; i < bmfontfamily_count(family); i++)
     if (strcmp(bmfontfamily_face(family, i)->style, style) == 0)
@@ -1809,6 +1810,10 @@ static result_t configuring_set_font(configuring_task_t *task,
                                bmfontfamily_SLANT_ITALIC);
   if (faces[2] == NULL)
     faces[2] = faces[0];
+  faces[3] = bmfontfamily_find(family, faces[1]->weight,
+                               bmfontfamily_SLANT_ITALIC);
+  if (faces[3] == NULL)
+    faces[3] = faces[2];
 
   cache = wuss_get_font_cache(task->base.wuss);
   for (i = 0; i < CONFIGURING_FONT_SLOTS; i++)

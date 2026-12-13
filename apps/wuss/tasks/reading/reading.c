@@ -81,11 +81,14 @@ static void reading_release_fonts(reading_task_t *task)
   if (task->md.italic != NULL)
     bmfontcache_release(wuss_get_font_cache(task->base.wuss),
                         task->md.italic);
+  if (task->md.bold_italic != NULL)
+    bmfontcache_release(wuss_get_font_cache(task->base.wuss),
+                        task->md.bold_italic);
 }
 
 /* make family name the paragraph's: its Regular face (or its first face if
- * it has none), and its Bold and Italic faces, if any. On failure the
- * current fonts stay. */
+ * it has none), and its Bold, Italic and Bold Italic faces, if any. On
+ * failure the current fonts stay. */
 static result_t reading_load_family(reading_task_t *task, const char *name)
 {
   result_t            rc;
@@ -96,6 +99,7 @@ static result_t reading_load_family(reading_task_t *task, const char *name)
   bmfont_t           *font;
   bmfont_t           *bold;
   bmfont_t           *italic;
+  bmfont_t           *bold_italic;
 
   if (strcmp(name, task->family) == 0)
     return result_OK;
@@ -140,9 +144,25 @@ static result_t reading_load_family(reading_task_t *task, const char *name)
                              bmfontfamily_SLANT_ITALIC);
   if (face != NULL)
     rc = bmfontcache_acquire(cache, face->path, &italic);
+  if (rc != result_OK)
+  {
+    bmfontfamily_destroy(family);
+    if (bold != NULL)
+      bmfontcache_release(cache, bold);
+    bmfontcache_release(cache, font);
+    return rc;
+  }
+
+  bold_italic = NULL;
+  face        = bmfontfamily_find(family, bmfontfamily_WEIGHT_BOLD,
+                                  bmfontfamily_SLANT_ITALIC);
+  if (face != NULL)
+    rc = bmfontcache_acquire(cache, face->path, &bold_italic);
   bmfontfamily_destroy(family);
   if (rc != result_OK)
   {
+    if (italic != NULL)
+      bmfontcache_release(cache, italic);
     if (bold != NULL)
       bmfontcache_release(cache, bold);
     bmfontcache_release(cache, font);
@@ -150,9 +170,10 @@ static result_t reading_load_family(reading_task_t *task, const char *name)
   }
 
   reading_release_fonts(task);
-  task->md.font   = font;
-  task->md.bold   = bold;
-  task->md.italic = italic;
+  task->md.font        = font;
+  task->md.bold        = bold;
+  task->md.italic      = italic;
+  task->md.bold_italic = bold_italic;
   strcpy(task->family, name);
   return result_OK;
 }
@@ -317,10 +338,13 @@ static void reading_default_font(reading_task_t *task)
     return;
 
   reading_release_fonts(task);
-  task->md.font   = wuss_get_font(task->base.wuss);
-  task->md.bold   = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_BOLD);
-  task->md.italic = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_ITALIC);
-  task->family[0] = '\0';
+  task->md.font        = wuss_get_font(task->base.wuss);
+  task->md.bold        = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_BOLD);
+  task->md.italic      = wuss_get_font_n(task->base.wuss,
+                                         wuss_FONT_SLOT_ITALIC);
+  task->md.bold_italic = wuss_get_font_n(task->base.wuss,
+                                         wuss_FONT_SLOT_BOLD_ITALIC);
+  task->family[0]      = '\0';
 }
 
 /* Reset: every setting back to how a window opens, the font included */

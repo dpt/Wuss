@@ -656,13 +656,15 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
   if (note == NULL)
     return result_OOM;
 
-  note->wuss       = wuss;
-  note->colour     = wuss_get_palette(wuss, NULL)[15]; /* desktop colour 15 */
-  note->editing    = true; /* a new note is typed into at once */
-  note->md.font    = wuss_get_font(wuss);
-  note->md.bold    = wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD); /* or NULL */
-  note->md.italic  = wuss_get_font_n(wuss, wuss_FONT_SLOT_ITALIC);
-  note->md.leading = 2;
+  note->wuss           = wuss;
+  note->colour         = wuss_get_palette(wuss, NULL)[15]; /* desktop 15 */
+  note->editing        = true; /* a new note is typed into at once */
+  note->md.font        = wuss_get_font(wuss);
+  /* each styled face below may be NULL */
+  note->md.bold        = wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD);
+  note->md.italic      = wuss_get_font_n(wuss, wuss_FONT_SLOT_ITALIC);
+  note->md.bold_italic = wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD_ITALIC);
+  note->md.leading     = 2;
 
   rc = jotting_set_source(note, "", 0);
   if (rc != result_OK)
@@ -932,9 +934,11 @@ static result_t jotting_handle(wuss_window_t      *window,
 
   case wuss_EVENT_RELAYOUT:
     /* follow the system font: the old one may have been released */
-    note->md.font   = wuss_get_font(note->wuss);
-    note->md.bold   = wuss_get_font_n(note->wuss, wuss_FONT_SLOT_BOLD);
-    note->md.italic = wuss_get_font_n(note->wuss, wuss_FONT_SLOT_ITALIC);
+    note->md.font        = wuss_get_font(note->wuss);
+    note->md.bold        = wuss_get_font_n(note->wuss, wuss_FONT_SLOT_BOLD);
+    note->md.italic      = wuss_get_font_n(note->wuss, wuss_FONT_SLOT_ITALIC);
+    note->md.bold_italic = wuss_get_font_n(note->wuss,
+                                           wuss_FONT_SLOT_BOLD_ITALIC);
     wuss_window_invalidate_visible(note->window);
     return result_OK;
 

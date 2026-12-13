@@ -429,10 +429,10 @@ static void hourglass(int busy, void *opaque)
 
 /* fonts[]/descs[] below are indexed by font slot: wuss_FONT_SLOT_REGULAR
  * (system font), wuss_FONT_SLOT_BOLD, wuss_FONT_SLOT_SYMBOL (menu tick /
- * submenu arrow) and wuss_FONT_SLOT_ITALIC; kept <= wuss_MAX_FONTS so
- * wuss_create's own nfonts check is never reached with arrays it can no
- * longer fit in */
-#define WUSS_MAIN_NFONTS (wuss_FONT_SLOT_ITALIC + 1)
+ * submenu arrow), wuss_FONT_SLOT_ITALIC and wuss_FONT_SLOT_BOLD_ITALIC; kept
+ * <= wuss_MAX_FONTS so wuss_create's own nfonts check is never reached with
+ * arrays it can no longer fit in */
+#define WUSS_MAIN_NFONTS (wuss_FONT_SLOT_BOLD_ITALIC + 1)
 #if WUSS_MAIN_NFONTS > wuss_MAX_FONTS
 #error WUSS_MAIN_NFONTS exceeds wuss_MAX_FONTS
 #endif
@@ -463,6 +463,7 @@ static result_t run_wuss(const char    *resources,
   const bmfontface_t *regular;
   const bmfontface_t *bold;
   const bmfontface_t *italic;
+  const bmfontface_t *bold_italic;
   const char         *filename;
   char                font_path[512];
   char                names_buf[WUSS_MAIN_NFONTS][128];
@@ -509,9 +510,10 @@ static result_t run_wuss(const char    *resources,
   logf_info("wuss: resources root = \"%s\"", resources);
 
   {
-    /* the regular, bold and italic slots come from the font_family family
-     * (-f); bold is the next heavier face than regular, italic the italic
-     * of regular's weight (regular itself if there is none) */
+    /* the regular, bold, italic and bold italic slots come from the
+     * font_family family (-f); bold is the next heavier face than regular,
+     * italic the italic of regular's weight (regular itself if there is
+     * none), bold italic the italic of bold's weight (italic if none) */
     rc = bmfontfamily_scan(NULL,
                            pathf("%s/resources/bmfonts/%s", resources,
                                  font_family),
@@ -543,6 +545,10 @@ static result_t run_wuss(const char    *resources,
                                bmfontfamily_SLANT_ITALIC);
     if (italic == NULL)
       italic = regular;
+    bold_italic = bmfontfamily_find(family, bold->weight,
+                                    bmfontfamily_SLANT_ITALIC);
+    if (bold_italic == NULL)
+      bold_italic = italic;
 
     snprintf(names_buf[wuss_FONT_SLOT_REGULAR],
              sizeof(names_buf[wuss_FONT_SLOT_REGULAR]), "%s %s", font_family,
@@ -553,10 +559,15 @@ static result_t run_wuss(const char    *resources,
     snprintf(names_buf[wuss_FONT_SLOT_ITALIC],
              sizeof(names_buf[wuss_FONT_SLOT_ITALIC]), "%s %s", font_family,
              italic->style);
-    names[wuss_FONT_SLOT_REGULAR] = names_buf[wuss_FONT_SLOT_REGULAR];
-    names[wuss_FONT_SLOT_BOLD]    = names_buf[wuss_FONT_SLOT_BOLD];
-    names[wuss_FONT_SLOT_SYMBOL]  = symbols_name;
-    names[wuss_FONT_SLOT_ITALIC]  = names_buf[wuss_FONT_SLOT_ITALIC];
+    snprintf(names_buf[wuss_FONT_SLOT_BOLD_ITALIC],
+             sizeof(names_buf[wuss_FONT_SLOT_BOLD_ITALIC]), "%s %s",
+             font_family, bold_italic->style);
+    names[wuss_FONT_SLOT_REGULAR]     = names_buf[wuss_FONT_SLOT_REGULAR];
+    names[wuss_FONT_SLOT_BOLD]        = names_buf[wuss_FONT_SLOT_BOLD];
+    names[wuss_FONT_SLOT_SYMBOL]      = symbols_name;
+    names[wuss_FONT_SLOT_ITALIC]      = names_buf[wuss_FONT_SLOT_ITALIC];
+    names[wuss_FONT_SLOT_BOLD_ITALIC] =
+      names_buf[wuss_FONT_SLOT_BOLD_ITALIC];
 
     nfonts = 0;
     for (i = 0; i < WUSS_MAIN_NFONTS; i++)
@@ -572,6 +583,10 @@ static result_t run_wuss(const char    *resources,
       else if (i == wuss_FONT_SLOT_ITALIC)
       {
         filename = italic->path;
+      }
+      else if (i == wuss_FONT_SLOT_BOLD_ITALIC)
+      {
+        filename = bold_italic->path;
       }
       else
       {
