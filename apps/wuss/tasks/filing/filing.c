@@ -564,6 +564,8 @@ static result_t filing_activate(wuss_gridview_t *gridview,
   filing_window_t       *fw;
   const dirlist_entry_t *entry;
   char                   child[DPTLIB_MAXPATH];
+  char                   canon[DPTLIB_MAXPATH];
+  filing_window_t       *open;
 
   NOT_USED(gridview);
 
@@ -575,6 +577,19 @@ static result_t filing_activate(wuss_gridview_t *gridview,
   if (filing_join(child, sizeof(child), fw->path, entry->leaf) >=
       (int) sizeof(child))
     return result_OK;
+
+  /* a Shift double-click on a directory open in a viewer closes that viewer
+   * and leaves this one */
+  if (entry->is_dir &&
+      (wuss_get_modifiers(fw->owner->wuss) & wuss_KEY_MOD_SHIFT) != 0)
+  {
+    open = filing_find_window(fw->owner, filing_canonicalise(child, canon));
+    if (open != NULL)
+    {
+      (void) wuss_window_try_close(open->window);
+      return result_OK;
+    }
+  }
 
   /* as RISC OS: a double ADJUST opens the child in this viewer's place and
    * closes this one. That frees fw's slot and destroys gridview; neither is

@@ -469,7 +469,9 @@ Double-clicking a file in a Filing window opens it the RISC OS way, through a `w
 3. If no task acknowledges it, the message bounces back to Filing as `wuss_EVENT_MESSAGE_BOUNCED`. Filing calls its run function (`filing_set_run_fn`), the equivalent of `Alias$@RunType_XXX`, to start the app for the type. It then broadcasts the message once more.
 4. If there is no app for the type, or the second broadcast bounces too, Filing reports "No application to open files of type &XXX".
 
-A double ADJUST click opens the file and then closes the Filing window, as it does for a directory.
+A double ADJUST click opens the file and then closes the Filing window, as it does for a directory. A Shift double-click on a directory that is already open in a Filing window closes that window.
+
+A DataOpen can name a file that no longer exists, for example a stale pin. taskapp still acknowledges it, so that no other app starts for it. It then reports "File 'leaf' not found" and opens no instance.
 
 The `wuss` app's tasks claim types through `taskapp_desc_t::opens`, a 0-terminated list of RISC OS filetype numbers. taskapp acknowledges a message as soon as the type matches. It then opens a new instance and passes it the path through `data_load`. The app itself reports a load that fails, so Filing never reports a second error. The run function in `apps/wuss/tasks/tasks.c` maps PNG (&B60) and JPEG (&C85) to Viewing, and text (&FFF) and Markdown to Reading.
 
