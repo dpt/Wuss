@@ -83,8 +83,8 @@ jotting_t;
 static const char jottings_welcome[] =
   "# Welcome\n"
   "\n"
-  "This is a **Jottings** note. MENU on it to make a new note, change its "
-  "colour or edit it.\n"
+  "This is a **Jottings** note. Click MENU on it to make a new note, change "
+  "its background colour or edit it as Markdown.\n"
   "\n"
   "*Pin to backdrop* saves the note in your Notes directory and pins it to "
   "the backdrop. Double-click the pin to open the note again.";
