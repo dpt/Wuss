@@ -17,6 +17,7 @@
 #include "framebuf/bitmap.h"
 #include "io/filetype.h"
 #include "io/path.h"
+#include "wuss/component/error.h"
 #include "wuss/component/proginfo.h"
 #include "wuss/iconbar.h"
 #include "wuss/menu.h"
@@ -761,11 +762,14 @@ static result_t app_data_load(app_t *app, const wuss_message_t *msg)
 
 /* A file double-clicked in a Filer: claim it if its type is in desc->opens,
  * then open an instance and load it. Claimed even if the load fails: the app
- * reports its own load errors, so the Filer must not report another. */
+ * reports its own load errors, so the Filer must not report another. A file
+ * that no longer exists (a stale pin, say) is claimed too, but opens nothing:
+ * the app reports it, and no other app is started for it. */
 static result_t app_data_open(app_t *app, const wuss_message_t *msg)
 {
   const wuss_data_open_t *open;
   const unsigned short   *type;
+  char                    message[DPTLIB_MAXPATH + 32];
   void                   *instance;
 
   if (app->desc->opens == NULL || app->desc->data_load == NULL ||
@@ -781,6 +785,16 @@ static result_t app_data_open(app_t *app, const wuss_message_t *msg)
     return result_OK;
 
   (void) wuss_acknowledge(app->task, msg);
+
+  if (!path_exists(open->path))
+  {
+    snprintf(message, sizeof(message), "File '%s' not found",
+             path_leaf(open->path));
+    (void) wuss_error_report(app->wuss, NULL, app->desc->name, message,
+                             wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                             NULL, NULL);
+    return result_OK;
+  }
 
   if (app_spawn_instance(app, &instance) == result_OK)
     (void) app_load(app->wuss, app->desc->data_load, instance, open->path);

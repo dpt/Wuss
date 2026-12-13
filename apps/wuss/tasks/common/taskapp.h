@@ -196,7 +196,9 @@ bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type);
  * is acknowledged only if that returns result_OK. A wuss_MESSAGE_DATA_OPEN
  * broadcast (a file double-clicked in a Filer) whose filetype is in
  * desc->opens is acknowledged at once and then opened the same way; a load
- * that fails is left for desc->data_load to report. A Save As icon dropped
+ * that fails is left for desc->data_load to report. A file that does not
+ * exist (a stale pin) is acknowledged too, but opens no instance: the app
+ * reports it. A Save As icon dropped
  * on the icon, or on an instance's main window, gets a
  * wuss_MESSAGE_DATA_SAVE_ACK naming an unsafe scrap file (path_scrap) if
  * desc->data_load is set and, when desc->opens is, the type is in it; the
