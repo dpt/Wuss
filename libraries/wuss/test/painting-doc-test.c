@@ -48,6 +48,16 @@ static uint32_t px(paintingdoc_t *doc, int x, int y)
                               (size_t) y * bm->rowbytes))[x];
 }
 
+/* the mask's byte x of row 0, or -1 if no mask */
+static int mb(paintingdoc_t *doc, int x)
+{
+  const bitmap_t *m;
+
+  m = paintingdoc_mask(doc);
+
+  return m != NULL ? ((const uint8_t *) m->base)[x] : -1;
+}
+
 static colour_t black(void)
 {
   return colour_rgb(0, 0, 0);
@@ -1024,6 +1034,83 @@ result_t paintingdoc_test(const char *resources)
   paintingdoc_stroke(doc, POINT(0, 0), POINT(0, 0), 1,
                      colour_rgb(0x30, 0x30, 0x30));
   CHECK(px(doc, 0, 0) == 0xFF000000u && px(doc, 1, 0) == WHITE);
+  paintingdoc_destroy(doc);
+
+  printf("test: a mask edit paints grey into the mask, whose levels drawing "
+         "then blends through, each its own undo step\n");
+
+  CHECK(paintingdoc_create(SIZE2D(8, 1), &doc) == result_OK);
+  CHECK(paintingdoc_mask(doc) == NULL);
+  CHECK(paintingdoc_select_rect(doc, (box_t) { 0, 0, 4, 1 },
+                                paintingdoc_SELOP_REPLACE) == result_OK);
+  CHECK(paintingdoc_mask_edit(doc, 1) == result_OK);
+  CHECK(paintingdoc_mask_editing(doc));
+  CHECK(mb(doc, 3) == 255 && mb(doc, 4) == 0);
+  CHECK(paintingdoc_checkpoint(doc) == result_OK);
+  paintingdoc_stroke(doc, POINT(4, 0), POINT(5, 0), 1,
+                     colour_rgb(128, 128, 128));
+  CHECK(mb(doc, 4) == 128 && mb(doc, 5) == 128 && mb(doc, 6) == 0);
+  CHECK(px(doc, 4, 0) == WHITE); /* the layer is left be */
+  CHECK(paintingdoc_mask_edit(doc, 0) == result_OK);
+  CHECK(!paintingdoc_mask_editing(doc));
+  CHECK(paintingdoc_selection_bounds(doc).x1 == 6);
+
+  CHECK(paintingdoc_checkpoint(doc) == result_OK);
+  paintingdoc_stroke(doc, POINT(0, 0), POINT(7, 0), 1, black());
+  CHECK(px(doc, 0, 0) == BLACK);
+  CHECK(px(doc, 4, 0) == 0xFF7F7F7Fu);
+  CHECK(px(doc, 6, 0) == WHITE);
+
+  paintingdoc_undo(doc);
+  CHECK(px(doc, 0, 0) == WHITE && px(doc, 4, 0) == WHITE);
+  paintingdoc_undo(doc);
+  CHECK(mb(doc, 4) == 0 && mb(doc, 3) == 255);
+  CHECK(paintingdoc_selection_bounds(doc).x1 == 4);
+  paintingdoc_redo(doc);
+  CHECK(mb(doc, 4) == 128);
+
+  printf("test: soft selection ops set, add to, take from and invert the "
+         "mask\n");
+
+  CHECK(paintingdoc_select_invert(doc) == result_OK);
+  CHECK(mb(doc, 0) == 0 && mb(doc, 4) == 127 && mb(doc, 7) == 255);
+  CHECK(paintingdoc_select_rect(doc, (box_t) { 0, 0, 1, 1 },
+                                paintingdoc_SELOP_ADD) == result_OK);
+  CHECK(mb(doc, 0) == 255 && mb(doc, 4) == 127);
+  CHECK(paintingdoc_select_rect(doc, (box_t) { 7, 0, 8, 1 },
+                                paintingdoc_SELOP_SUBTRACT) == result_OK);
+  CHECK(mb(doc, 7) == 0 && mb(doc, 6) == 255);
+  CHECK(paintingdoc_select_rect(doc, (box_t) { 2, 0, 3, 1 },
+                                paintingdoc_SELOP_REPLACE) == result_OK);
+  CHECK(mb(doc, 0) == 0 && mb(doc, 2) == 255 && mb(doc, 4) == 0);
+
+  printf("test: lifting makes the selection hard\n");
+
+  CHECK(paintingdoc_lift(doc) == result_OK);
+  CHECK(paintingdoc_mask(doc) == NULL);
+  CHECK(paintingdoc_selection_bounds(doc).x0 == 2);
+  paintingdoc_commit(doc);
+
+  printf("test: feather blurs the selection's edge, and undoes to it\n");
+
+  CHECK(paintingdoc_select_rect(doc, (box_t) { 0, 0, 4, 1 },
+                                paintingdoc_SELOP_REPLACE) == result_OK);
+  CHECK(paintingdoc_feather(doc, 2) == result_OK);
+  CHECK(mb(doc, 0) > mb(doc, 3) && mb(doc, 3) > mb(doc, 4));
+  CHECK(mb(doc, 4) > mb(doc, 7));
+  paintingdoc_undo(doc);
+  CHECK(mb(doc, 3) == 255 && mb(doc, 4) == 0);
+  paintingdoc_select_none(doc);
+  CHECK(paintingdoc_feather(doc, 2) == result_BAD_ARG);
+
+  printf("test: a mask edit with no selection starts empty, and an empty "
+         "mask ends as no selection\n");
+
+  CHECK(paintingdoc_mask_edit(doc, 1) == result_OK);
+  CHECK(mb(doc, 0) == 0 && mb(doc, 7) == 0);
+  CHECK(paintingdoc_mask_edit(doc, 0) == result_OK);
+  CHECK(!paintingdoc_has_selection(doc));
+  CHECK(paintingdoc_mask(doc) == NULL);
   paintingdoc_destroy(doc);
 
   printf("paintingdoc: all tests passed\n");

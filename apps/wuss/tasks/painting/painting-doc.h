@@ -312,6 +312,35 @@ box_t paintingdoc_selection_bounds(const paintingdoc_t *doc);
  * twice. valid until the selection changes */
 const box_t *paintingdoc_selection_outline(const paintingdoc_t *doc, int *n);
 
+/* a soft selection: a y8 mask, 0 unselected to 255 selected, which drawing
+ * blends through, so the canvas becomes pre + (new - pre) * mask / 255, alpha
+ * included. with one, the selection above is its pixels at 128 and over.
+ * select_rect and the like set its pixels in the area to 255 (replace, after
+ * clearing the rest, and add) or 0 (subtract); invert takes each from 255.
+ * moving or transforming the selection drops the mask first, as does Escape,
+ * so those act on the hard selection. select_none drops it too */
+
+/* the mask, or NULL if the selection is hard */
+const bitmap_t *paintingdoc_mask(const paintingdoc_t *doc);
+
+/* make the selection hard again: drop the mask, keeping its pixels at 128 and
+ * over selected. ends any mask edit */
+void paintingdoc_mask_drop(paintingdoc_t *doc);
+
+/* soften the selection's edge: blur the mask, made first from the selection
+ * if there is none, by radius (effects_blur_MIN_AMOUNT..MAX_AMOUNT). one undo
+ * step. result_BAD_ARG with no selection */
+result_t paintingdoc_feather(paintingdoc_t *doc, int radius);
+
+/* start (on non-zero) or end a mask edit. while one lasts every drawing
+ * operation draws on the mask instead of the current layer, its colours as
+ * their grey levels, and each checkpoint saves the mask. starting makes a mask
+ * from the selection if there is none, so with no selection it starts empty.
+ * ending rebuilds the selection from the mask, or drops it if empty */
+result_t paintingdoc_mask_edit(paintingdoc_t *doc, int on);
+
+int paintingdoc_mask_editing(const paintingdoc_t *doc);
+
 /* moving the selection: lift its pixels, place them as often as the drag
  * needs, then drop them. a new selection or a loaded image also drops them */
 

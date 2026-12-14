@@ -12,6 +12,7 @@
 #include "base/utils.h"
 #include "framebuf/colour.h"
 #include "framebuf/composite.h"
+#include "framebuf/effects.h"
 #include "framebuf/palettes.h"
 #include "framebuf/pixelfmt.h"
 #include "framebuf/screen.h"
@@ -21,12 +22,17 @@
 
 /* ----------------------------------------------------------------------- */
 
-/* an undo step: RLE-compressed copies of one layer, or of them all */
+/* a step's layer for one holding the mask rather than a layer */
+#define STEP_MASK (-2)
+
+/* an undo step: RLE-compressed copies of one layer, of them all or of the
+ * mask */
 typedef struct step
 {
   paintingdoc_layer_t *layers;
-  int                  n;     /* layers held */
-  int                  layer; /* the one layer held, or -1 for every layer */
+  int                  n;     /* layers held: for STEP_MASK, 0 if no mask */
+  int                  layer; /* the one layer held, -1 for every layer or
+                               * STEP_MASK */
   int                  cur;   /* the current layer when taken */
 }
 step_t;
@@ -60,6 +66,11 @@ struct paintingdoc
   region_t *sel;
   box_t    *outline;
   uint8_t  *pre;
+  /* the soft selection: a y8 bitmap the canvas's size, 0 unselected to 255
+   * selected, or base NULL for none, when sel alone is the selection. while
+   * there is one, sel is its pixels at 128 and over, except during a mask
+   * edit, which rebuilds sel as it ends */
+  bitmap_t  mask;
   /* the selection as paintingdoc_lift found it, or NULL if not lifted. its
    * pixels are in pre */
   region_t *lifted;
@@ -78,6 +89,8 @@ struct paintingdoc
   uint32_t  channels;
   /* paintingdoc_set_depth: bits per pixel the colours are limited to */
   int       depth;
+  /* paintingdoc_mask_edit: non-zero while drawing goes to the mask */
+  int       maskedit;
   /* paintingdoc_set_oom: told when an operation runs out of memory */
   paintingdoc_oom_fn_t *oom;
   void                 *oom_opaque;
@@ -125,13 +138,14 @@ static result_t canvas_make(size2d_t size, colour_t colour, bitmap_t *bm)
   return result_OK;
 }
 
-/* point bm and scr at the current layer, after it or its pixels change. pre
- * follows, so drawing clipped to the selection puts back this layer's pixels
- * outside it. callers end any lift first: its pixels live in pre */
+/* point bm and scr at the current layer, after it or its pixels change, or
+ * scr at the mask during a mask edit. pre follows, so drawing clipped to the
+ * selection puts back this layer's pixels outside it. callers end any lift
+ * first: its pixels live in pre */
 static void layer_sync(paintingdoc_t *doc)
 {
   doc->bm = doc->layers[doc->cur].bm;
-  screen_for_bitmap(&doc->scr, &doc->bm);
+  screen_for_bitmap(&doc->scr, doc->maskedit ? &doc->mask : &doc->bm);
 
   if (doc->pre != NULL && doc->lifted == NULL)
     memcpy(doc->pre, doc->bm.base,
@@ -482,9 +496,19 @@ static void lift_end(paintingdoc_t *doc)
   doc->floating.base = NULL;
 }
 
+/* drop the mask, ending any mask edit */
+static void mask_free(paintingdoc_t *doc)
+{
+  free(doc->mask.base);
+  doc->mask.base = NULL;
+  doc->maskedit  = 0;
+  screen_for_bitmap(&doc->scr, &doc->bm);
+}
+
 void paintingdoc_select_none(paintingdoc_t *doc)
 {
   lift_end(doc);
+  mask_free(doc);
   region_destroy(doc->sel);
   free(doc->outline);
   free(doc->pre);
@@ -519,6 +543,153 @@ static result_t sel_replace(paintingdoc_t *doc, region_t *sel)
   return result_OK;
 }
 
+/* set the mask's pixels in region r (NULL for none) to v */
+static void mask_set_region(paintingdoc_t *doc, const region_t *r, int v)
+{
+  box_t      b;
+  int        y;
+  int        n, i;
+  const int *runs;
+  uint8_t   *row;
+
+  b = region_bounds(r);
+  for (y = b.y0; y < b.y1; y++)
+  {
+    n   = region_row(r, y, &runs);
+    row = (uint8_t *) doc->mask.base + (size_t) y * doc->mask.rowbytes;
+    for (i = 0; i < n; i++)
+      memset(row + runs[i * 2], v, (size_t) (runs[i * 2 + 1] - runs[i * 2]));
+  }
+}
+
+/* make a mask of the selection: 255 in it, 0 elsewhere */
+static result_t mask_make(paintingdoc_t *doc)
+{
+  result_t rc;
+  void    *pixels;
+
+  pixels = calloc((size_t) doc->bm.size.w, (size_t) doc->bm.size.h);
+  if (pixels == NULL)
+    return result_OOM;
+
+  rc = bitmap_init(NULL, &doc->mask, doc->bm.size, pixelfmt_y8, doc->bm.size.w,
+                   NULL, pixels);
+  if (rc != result_OK)
+  {
+    free(pixels);
+    doc->mask.base = NULL;
+    return rc;
+  }
+
+  mask_set_region(doc, doc->sel, 255);
+  return result_OK;
+}
+
+/* rebuild the selection from the mask: its pixels at 128 and over */
+static result_t mask_resel(paintingdoc_t *doc)
+{
+  result_t  rc;
+  region_t *sel;
+
+  rc = region_from_threshold(NULL, doc->mask.base, doc->mask.rowbytes,
+                             doc->mask.size, 128, &sel);
+  if (rc != result_OK)
+    return rc;
+
+  return sel_replace(doc, sel);
+}
+
+void paintingdoc_mask_drop(paintingdoc_t *doc)
+{
+  if (doc->mask.base == NULL)
+    return;
+
+  if (doc->maskedit && mask_resel(doc) != result_OK)
+    doc_oom(doc, "to make the selection");
+  mask_free(doc);
+}
+
+const bitmap_t *paintingdoc_mask(const paintingdoc_t *doc)
+{
+  return doc->mask.base != NULL ? &doc->mask : NULL;
+}
+
+int paintingdoc_mask_editing(const paintingdoc_t *doc)
+{
+  return doc->maskedit;
+}
+
+result_t paintingdoc_mask_edit(paintingdoc_t *doc, int on)
+{
+  result_t       rc;
+  const uint8_t *p;
+  size_t         i, n;
+
+  on = on != 0;
+  if (on == doc->maskedit)
+    return result_OK;
+
+  if (on)
+  {
+    /* nothing selected starts as a mask of nothing */
+    lift_end(doc);
+    if (doc->mask.base == NULL)
+    {
+      rc = mask_make(doc);
+      if (rc != result_OK)
+        return rc;
+    }
+    doc->maskedit = 1;
+    screen_for_bitmap(&doc->scr, &doc->mask);
+    return result_OK;
+  }
+
+  doc->maskedit = 0;
+  screen_for_bitmap(&doc->scr, &doc->bm);
+
+  /* a mask of nothing is no selection */
+  p = doc->mask.base;
+  n = (size_t) doc->mask.rowbytes * (size_t) doc->mask.size.h;
+  for (i = 0; i < n && p[i] == 0; i++)
+    ;
+  if (i == n)
+  {
+    paintingdoc_select_none(doc);
+    return result_OK;
+  }
+
+  return mask_resel(doc);
+}
+
+static result_t checkpoint(paintingdoc_t *doc, int layer);
+
+result_t paintingdoc_feather(paintingdoc_t *doc, int radius)
+{
+  result_t rc;
+
+  if (doc->sel == NULL && doc->mask.base == NULL)
+    return result_BAD_ARG;
+
+  /* the mask comes first, so undo puts back the selection it was made of */
+  if (doc->mask.base == NULL)
+  {
+    rc = mask_make(doc);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  rc = checkpoint(doc, STEP_MASK);
+  if (rc != result_OK)
+    return rc;
+
+  rc = effects_blur_apply(NULL, &doc->mask, &doc->mask, effects_blur_GAUSSIAN,
+                          radius);
+  if (rc != result_OK)
+    return rc;
+
+  return doc->maskedit ? result_OK : mask_resel(doc);
+}
+
 /* take a freshly built region (NULL for none) as, into or out of the
  * selection, as op says */
 static result_t sel_adopt(paintingdoc_t      *doc,
@@ -527,6 +698,18 @@ static result_t sel_adopt(paintingdoc_t      *doc,
 {
   result_t  rc;
   region_t *combined;
+
+  /* a soft selection keeps its levels outside the area */
+  if (doc->mask.base != NULL)
+  {
+    lift_end(doc);
+    if (op == paintingdoc_SELOP_REPLACE)
+      memset(doc->mask.base, 0,
+             (size_t) doc->mask.rowbytes * (size_t) doc->mask.size.h);
+    mask_set_region(doc, sel, op == paintingdoc_SELOP_SUBTRACT ? 0 : 255);
+    region_destroy(sel);
+    return doc->maskedit ? result_OK : mask_resel(doc);
+  }
 
   if (op != paintingdoc_SELOP_REPLACE)
   {
@@ -575,6 +758,18 @@ result_t paintingdoc_select_invert(paintingdoc_t *doc)
   result_t  rc;
   box_t     canvas;
   region_t *sel;
+  uint8_t  *p;
+  size_t    i, n;
+
+  if (doc->mask.base != NULL)
+  {
+    lift_end(doc);
+    p = doc->mask.base;
+    n = (size_t) doc->mask.rowbytes * (size_t) doc->mask.size.h;
+    for (i = 0; i < n; i++)
+      p[i] = (uint8_t) (255 - p[i]);
+    return doc->maskedit ? result_OK : mask_resel(doc);
+  }
 
   canvas = canvas_box(doc);
   rc     = region_invert(NULL, doc->sel, &canvas, &sel);
@@ -603,7 +798,7 @@ result_t paintingdoc_select_poly(paintingdoc_t      *doc,
 
 int paintingdoc_has_selection(const paintingdoc_t *doc)
 {
-  return doc->sel != NULL;
+  return doc->sel != NULL || doc->mask.base != NULL;
 }
 
 box_t paintingdoc_selection_bounds(const paintingdoc_t *doc)
@@ -617,9 +812,52 @@ const box_t *paintingdoc_selection_outline(const paintingdoc_t *doc, int *n)
   return doc->outline;
 }
 
+/* v / 255, rounded, without a divide */
+static unsigned int div255(unsigned int v)
+{
+  return (v + 128 + ((v + 128) >> 8)) >> 8;
+}
+
+/* blend the drawing in dirty (on the canvas) back towards pre by the mask:
+ * pre + (now - pre) * m / 255 for each channel, alpha included */
+static void mask_blend(paintingdoc_t *doc, const bitmap_t *pre, box_t dirty)
+{
+  int             x, y;
+  uint32_t       *now;
+  const uint32_t *was;
+  const uint8_t  *m;
+  unsigned int    k;
+  uint32_t        out;
+  int             shift;
+
+  for (y = dirty.y0; y < dirty.y1; y++)
+  {
+    now = row_of(&doc->bm, y);
+    was = row_of(pre, y);
+    m   = (const uint8_t *) doc->mask.base + (size_t) y * doc->mask.rowbytes;
+    for (x = dirty.x0; x < dirty.x1; x++)
+    {
+      k = m[x];
+      if (k == 255)
+        continue;
+      if (k == 0)
+      {
+        now[x] = was[x];
+        continue;
+      }
+      out = 0;
+      for (shift = 0; shift < 32; shift += 8)
+        out |= (uint32_t) div255(((was[x] >> shift) & 0xFF) * (255 - k) +
+                                 ((now[x] >> shift) & 0xFF) * k) << shift;
+      now[x] = out;
+    }
+  }
+}
+
 /* put back, from the last checkpoint, the pixels of dirty that lie outside the
  * selection and the channels not being edited. every drawing operation ends
- * here, so it also marks doc edited */
+ * here, so it also marks doc edited. a mask edit draws on the mask, which
+ * nothing clips */
 static void sel_clip(paintingdoc_t *doc, box_t dirty)
 {
   bitmap_t  pre;
@@ -629,22 +867,27 @@ static void sel_clip(paintingdoc_t *doc, box_t dirty)
   uint32_t *now;
   uint32_t *was;
 
+  if (doc->maskedit)
+    return;
+
   touch(doc, dirty);
 
   if (doc->pre == NULL)
     return;
 
+  canvas = canvas_box(doc);
+  if (box_intersection(&dirty, &canvas, &dirty))
+    return; /* nothing on the canvas */
+
   pre      = doc->bm;
   pre.base = doc->pre;
-  if (doc->sel != NULL)
+  if (doc->mask.base != NULL)
+    mask_blend(doc, &pre, dirty);
+  else if (doc->sel != NULL)
     (void) bitmap_restore_outside_region(&doc->bm, &pre, doc->sel, &dirty);
 
   if (doc->channels == 0xFFFFFFFFu)
     return;
-
-  canvas = canvas_box(doc);
-  if (box_intersection(&dirty, &canvas, &dirty))
-    return; /* nothing on the canvas */
 
   keep = ~doc->channels;
   for (y = dirty.y0; y < dirty.y1; y++)
@@ -679,7 +922,7 @@ static result_t layer_snap(const paintingdoc_layer_t *l,
   memcpy(pixels, l->bm.base, bytes);
 
   *snap = *l;
-  rc    = bitmap_init(NULL, &snap->bm, l->bm.size, pixelfmt_bgra8888,
+  rc    = bitmap_init(NULL, &snap->bm, l->bm.size, l->bm.format,
                       l->bm.rowbytes, NULL, pixels);
   if (rc == result_OK)
     rc = bitmap_compress(NULL, &snap->bm);
@@ -689,29 +932,43 @@ static result_t layer_snap(const paintingdoc_layer_t *l,
   return rc;
 }
 
-/* push a copy of layer `layer`, or of every layer if -1, onto a stack of
- * steps, dropping its oldest step if full */
+/* push a copy of layer `layer`, of every layer if -1 or of the mask if
+ * STEP_MASK onto a stack of steps, dropping its oldest step if full */
 static result_t steps_push(paintingdoc_t *doc,
                            step_t        *steps,
                            int           *n,
                            int            layer)
 {
-  result_t rc;
-  step_t   step;
-  int      first;
-  int      i;
+  result_t                   rc;
+  paintingdoc_layer_t        mask;
+  const paintingdoc_layer_t *from;
+  step_t                     step;
+  int                        i;
 
-  first      = MAX(layer, 0);
-  step.n     = layer < 0 ? doc->nlayers : 1;
-  step.layer = layer;
-  step.cur   = doc->cur;
-  step.layers = malloc((size_t) step.n * sizeof(*step.layers));
+  /* the mask goes as a layer of no id, which no layer's id matches */
+  memset(&mask, 0, sizeof(mask));
+  mask.bm = doc->mask;
+  mask.id = -1;
+
+  if (layer == STEP_MASK)
+  {
+    from   = &mask;
+    step.n = doc->mask.base != NULL ? 1 : 0;
+  }
+  else
+  {
+    from   = &doc->layers[MAX(layer, 0)];
+    step.n = layer < 0 ? doc->nlayers : 1;
+  }
+  step.layer  = layer;
+  step.cur    = doc->cur;
+  step.layers = malloc((size_t) MAX(step.n, 1) * sizeof(*step.layers));
   if (step.layers == NULL)
     return result_OOM;
 
   for (i = 0; i < step.n; i++)
   {
-    rc = layer_snap(&doc->layers[first + i], &step.layers[i]);
+    rc = layer_snap(&from[i], &step.layers[i]);
     if (rc != result_OK)
     {
       layers_free(step.layers, i);
@@ -733,6 +990,39 @@ static result_t steps_push(paintingdoc_t *doc,
   return result_OK;
 }
 
+/* steps_pop for a decompressed mask step: the mask goes back as it was, and
+ * the selection with it, unless the canvas has changed size since */
+static box_t mask_pop(paintingdoc_t *doc, step_t *step, int *n)
+{
+  bitmap_t was;
+
+  was.base = NULL;
+  if (step->n > 0)
+    was = step->layers[0].bm;
+  free(step->layers);
+  (*n)--;
+
+  if (was.base == NULL)
+  {
+    paintingdoc_mask_drop(doc);
+  }
+  else if (was.size.w != doc->bm.size.w || was.size.h != doc->bm.size.h)
+  {
+    free(was.base);
+    return (box_t) BOX_INIT;
+  }
+  else
+  {
+    free(doc->mask.base);
+    doc->mask = was;
+    if (!doc->maskedit && mask_resel(doc) != result_OK)
+      doc_oom(doc, "to make the selection");
+  }
+
+  layer_sync(doc);
+  return canvas_box(doc);
+}
+
 /* put the layers back to the top step of a stack, popping it, at the step's
  * size. returns the box that changed, or an empty box if it could not be
  * decompressed */
@@ -748,6 +1038,9 @@ static box_t steps_pop(paintingdoc_t *doc, step_t *steps, int *n)
   for (i = 0; i < step->n; i++)
     if (bitmap_decompress(NULL, &step->layers[i].bm) != result_OK)
       return (box_t) BOX_INIT;
+
+  if (step->layer == STEP_MASK)
+    return mask_pop(doc, step, n);
 
   /* the selection and pre fit only a canvas of the same size */
   if (step->layers[0].bm.size.w != doc->bm.size.w ||
@@ -791,7 +1084,8 @@ static box_t steps_pop(paintingdoc_t *doc, step_t *steps, int *n)
   return canvas_box(doc);
 }
 
-/* save layer `layer`, or every layer if -1, as an undo step */
+/* save layer `layer`, every layer if -1 or the mask if STEP_MASK, as an undo
+ * step */
 static result_t checkpoint(paintingdoc_t *doc, int layer)
 {
   result_t rc;
@@ -799,7 +1093,8 @@ static result_t checkpoint(paintingdoc_t *doc, int layer)
   /* pre is about to move on, so a lift or float must end on it */
   lift_end(doc);
 
-  if (doc->sel != NULL || doc->channels != 0xFFFFFFFFu)
+  if (doc->sel != NULL || doc->mask.base != NULL ||
+      doc->channels != 0xFFFFFFFFu)
   {
     if (doc->pre == NULL)
       doc->pre = malloc(canvas_bytes(doc));
@@ -818,7 +1113,7 @@ static result_t checkpoint(paintingdoc_t *doc, int layer)
 
 result_t paintingdoc_checkpoint(paintingdoc_t *doc)
 {
-  return checkpoint(doc, doc->cur);
+  return checkpoint(doc, doc->maskedit ? STEP_MASK : doc->cur);
 }
 
 /* as checkpoint_or_warn, for an operation on every layer */
@@ -1029,12 +1324,19 @@ box_t paintingdoc_pencil(paintingdoc_t *doc,
 
 box_t paintingdoc_fill(paintingdoc_t *doc, point_t p, colour_t colour)
 {
-  box_t dirty = BOX_INIT;
+  box_t          dirty = BOX_INIT;
+  pixelfmt_any_t px;
 
   if (p.x < 0 || p.x >= doc->bm.size.w || p.y < 0 || p.y >= doc->bm.size.h)
     return dirty;
 
-  if (pixel_row(doc, p.y)[p.x] == screen_colour_to_pixel(&doc->scr, colour))
+  /* a mask edit fills the mask's bytes */
+  if (doc->maskedit)
+    px = ((const uint8_t *) doc->mask.base)[(size_t) p.y * doc->mask.rowbytes +
+                                            (size_t) p.x];
+  else
+    px = pixel_row(doc, p.y)[p.x];
+  if (px == screen_colour_to_pixel(&doc->scr, colour))
     return dirty;
 
   checkpoint_or_warn(doc);
@@ -1110,7 +1412,11 @@ box_t paintingdoc_gradient(paintingdoc_t    *doc,
   if (a.x == b.x && a.y == b.y)
     return dirty;
 
-  dirty = doc->sel ? paintingdoc_selection_bounds(doc) : canvas_box(doc);
+  /* a soft selection reaches past sel, and a mask edit draws on the mask */
+  if (doc->sel != NULL && doc->mask.base == NULL && !doc->maskedit)
+    dirty = paintingdoc_selection_bounds(doc);
+  else
+    dirty = canvas_box(doc);
 
   checkpoint_or_warn(doc);
 
@@ -1150,6 +1456,11 @@ result_t paintingdoc_lift(paintingdoc_t *doc)
   if (doc->floating.base != NULL)
     return result_OK;
 
+  if (doc->maskedit)
+    return result_BAD_ARG;
+
+  /* moved pixels go as a hard selection */
+  paintingdoc_mask_drop(doc);
   if (doc->sel == NULL)
     return result_BAD_ARG;
 
@@ -1468,6 +1779,10 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
   uint32_t          *row;
   int                x;
 
+  if (doc->maskedit)
+    return (box_t) BOX_INIT;
+
+  paintingdoc_mask_drop(doc);
   if (doc->sel == NULL)
     return (box_t) BOX_INIT;
 

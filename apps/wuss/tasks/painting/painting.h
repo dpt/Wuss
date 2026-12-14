@@ -25,6 +25,7 @@
 #include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/toneedit.h"
+#include "../lettering/lettering-prompt.h"
 #include "../palette/palette.h"
 
 #include "painting-doc.h"
@@ -211,12 +212,16 @@ enum
   PAINTING_EDIT__COUNT
 };
 
-/* the Selection submenu's rows */
+/* the Selection submenu's rows: commands, then the hard or soft choice */
 enum
 {
   PAINTING_SEL_ALL,
   PAINTING_SEL_NONE,
   PAINTING_SEL_INVERT,
+  PAINTING_SEL_FEATHER,   /* leaf: the radius box */
+  PAINTING_SEL_EDIT_MASK, /* ticked during a mask edit */
+  PAINTING_SEL_HARD,      /* ticked: the selection takes no levels */
+  PAINTING_SEL_SOFT,      /* ticked: the selection is a mask of levels */
   PAINTING_SEL__COUNT
 };
 
@@ -325,6 +330,10 @@ typedef struct painting_task
   wuss_menu_t        edit_menu;
   wuss_menu_item_t   sel_items[PAINTING_SEL__COUNT];
   wuss_menu_t        sel_menu;
+  letteringprompt_t *feather;   /* owned: Selection's "Feather" leaf */
+  int                feather_radius; /* the box's last radius */
+  int                soft;      /* non-zero: Soft is ticked, so the selection
+                                 * may keep a mask */
   wuss_menu_item_t   chan_items[PAINTING_CHAN__COUNT];
   wuss_menu_t        chan_menu;
   unsigned int       channels;  /* bit 1 << PAINTING_CHAN_* set while drawing

@@ -10,6 +10,7 @@
 #endif
 
 #include "base/utils.h"
+#include "framebuf/effects.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
 #include "io/path.h"
@@ -165,11 +166,13 @@ static result_t painting_load(painting_task_t *pt, const char *path)
   return painting_fit(pt);
 }
 
-static wuss_scaleview_choice_fn_t painting_scaleview_choice;
-static paintingnew_accept_fn_t    painting_resize_accept;
+static wuss_scaleview_choice_fn_t  painting_scaleview_choice;
+static paintingnew_accept_fn_t     painting_resize_accept;
+static letteringprompt_fill_fn_t   painting_feather_fill;
+static letteringprompt_accept_fn_t painting_feather_accept;
 
 /* one "Scale view" dialogue for every instance */
-static displaymenu_scale_t        painting_scaleview;
+static displaymenu_scale_t         painting_scaleview;
 
 /* the Transform submenu's rows, in orient_t order */
 static const char *const painting_xform_names[orient__LIMIT] =
@@ -400,6 +403,13 @@ static result_t painting_build(painting_task_t            *task,
   if (rc != result_OK)
     return rc;
 
+  task->feather_radius = 4;
+  rc = letteringprompt_create(task->base.wuss, "Feather", "Feather",
+                              painting_feather_fill, painting_feather_accept,
+                              task, &task->feather);
+  if (rc != result_OK)
+    return rc;
+
   displaymenu_init(&task->display, task->dithering);
   displaymenu_add_scale(&task->display,
                         wuss_scaleview_window(task->scaleview));
@@ -452,6 +462,15 @@ static result_t painting_build(painting_task_t            *task,
                           "Clear selection", wuss_MENU_ITEM_NONE, "^Z");
   WUSS_MENU_ITEM_SHORTCUT(task->sel_items, PAINTING_SEL_INVERT, "Invert",
                           wuss_MENU_ITEM_NONE, "^I");
+  WUSS_MENU_ITEM_WINDOW(task->sel_items, PAINTING_SEL_FEATHER, "Feather",
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        letteringprompt_window(task->feather));
+  WUSS_MENU_ITEM_SHORTCUT(task->sel_items, PAINTING_SEL_EDIT_MASK,
+                          "Edit mask", wuss_MENU_ITEM_NONE, "T");
+  WUSS_MENU_ITEM(task->sel_items, PAINTING_SEL_HARD, "Hard",
+                 wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_TICKED);
+  WUSS_MENU_ITEM(task->sel_items, PAINTING_SEL_SOFT, "Soft",
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->sel_menu, "Selection", task->sel_items,
                   NELEMS(task->sel_items));
   WUSS_MENU_ITEM_MENU(task->menu_items, PAINTING_MENU_SELECTION, "Selection",
@@ -798,6 +817,10 @@ static result_t painting_redraw(painting_task_t    *pt,
                                               colour_rgb(0x00, 0x00, 0x00));
   }
 
+  /* a mask edit shows the mask as a tint in place of the ants */
+  if (paintingdoc_mask_editing(pt->doc))
+    return painting_draw_mask(pt, scr, ox, oy);
+
   painting_draw_ants(pt, scr, ox, oy);
 
   return result_OK;
@@ -885,6 +908,8 @@ static result_t painting_mouse(painting_task_t    *pt,
       old      = paintingdoc_selection_bounds(pt->doc);
       (void) paintingdoc_select_similar(pt->doc, p, pt->tolerance,
                                         painting_selop(pt));
+      if (paintingdoc_mask(pt->doc) != NULL)
+        wuss_window_invalidate_visible(pt->base.window);
       painting_invalidate_box(pt, &old);
       old = paintingdoc_selection_bounds(pt->doc);
       painting_invalidate_box(pt, &old);
@@ -1101,6 +1126,14 @@ static void painting_menu_shade(painting_task_t *pt)
 
   wuss_menu_disable_item_live(pt->base.menu_handle, &pt->sel_menu,
                               PAINTING_SEL_NONE, no_sel);
+  wuss_menu_disable_item_live(pt->base.menu_handle, &pt->sel_menu,
+                              PAINTING_SEL_FEATHER, no_sel);
+  wuss_menu_tick_item_live(pt->base.menu_handle, &pt->sel_menu,
+                           PAINTING_SEL_EDIT_MASK,
+                           paintingdoc_mask_editing(pt->doc));
+  wuss_menu_tick_exclusive_live(pt->base.menu_handle, &pt->sel_menu,
+                                pt->soft ? PAINTING_SEL_SOFT :
+                                           PAINTING_SEL_HARD);
   wuss_menu_disable_item_live(pt->base.menu_handle, &pt->xform_menu,
                               PAINTING_XFORM_CROP, no_sel);
 
@@ -1384,10 +1417,13 @@ static result_t painting_nudge(painting_task_t *pt, int code, int mods)
 }
 
 /* B, H, E, L, R, X, C, D, N, M, F, G, P, S, O, W and I pick the matching
- * tool, [ and ] step the size down and up, + and - zoom, 1 returns to
+ * tool, T starts or ends a mask edit, [ and ] step the size down and up, + and
+ * - zoom, 1 returns to
  * actual size, Space held lets a drag pan, Return commits moved pixels,
  * Escape puts them back or else drops the selection and the arrow keys
  * nudge it. Anything else is passed back unclaimed */
+static result_t painting_selection_op(painting_task_t *pt, int op);
+
 static result_t painting_key(painting_task_t *pt, int code, int mods)
 {
   painting_tool_t tool;
@@ -1416,6 +1452,8 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case 'w': case 'W': tool = painting_TOOL_WAND;         break;
   case 'i': case 'I': tool = painting_TOOL_PICK;         break;
   case 'v': case 'V': tool = painting_TOOL_MOVE;         break;
+  case 't': case 'T':
+    return painting_selection_op(pt, PAINTING_SEL_EDIT_MASK);
   case '[':           painting_step_size(pt, -1);        return result_OK;
   case ']':           painting_step_size(pt, +1);        return result_OK;
   case '=': case '+': return painting_zoom(pt, +1);
@@ -1427,6 +1465,9 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case wuss_KEY_ESCAPE:
     if (pt->held)
       return result_OK;
+    /* a mask edit ends, keeping the mask */
+    if (paintingdoc_mask_editing(pt->doc))
+      return painting_selection_op(pt, PAINTING_SEL_EDIT_MASK);
     /* lifted pixels go back where they were lifted from, still selected */
     if (paintingdoc_lifted(pt->doc, &d) == 1)
     {
@@ -1436,10 +1477,7 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
       painting_title(pt);
       return result_OK;
     }
-    box = paintingdoc_selection_bounds(pt->doc);
-    paintingdoc_select_none(pt->doc);
-    painting_invalidate_box(pt, &box);
-    return result_OK;
+    return painting_selection_op(pt, PAINTING_SEL_NONE);
   case wuss_KEY_LEFT:
   case wuss_KEY_RIGHT:
   case wuss_KEY_UP:
@@ -1510,27 +1548,81 @@ static void painting_edit(painting_task_t *pt, int op)
   painting_menu_shade(pt);
 }
 
-/* apply a Selection menu row, redrawing where the selection was and is */
+/* apply a Selection menu row, redrawing where the selection was and is: the
+ * whole canvas if a mask, which reaches past the selection, was or is shown */
 static result_t painting_selection_op(painting_task_t *pt, int op)
 {
   result_t rc;
+  int      masked;
   box_t    old, now;
 
-  old = paintingdoc_selection_bounds(pt->doc);
-  rc  = result_OK;
+  masked = paintingdoc_mask(pt->doc) != NULL;
+  old    = paintingdoc_selection_bounds(pt->doc);
+  rc     = result_OK;
 
   switch (op)
   {
   case PAINTING_SEL_ALL:    rc = paintingdoc_select_all(pt->doc);    break;
   case PAINTING_SEL_NONE:   paintingdoc_select_none(pt->doc);        break;
   case PAINTING_SEL_INVERT: rc = paintingdoc_select_invert(pt->doc); break;
-  default:               break;
+  case PAINTING_SEL_EDIT_MASK:
+    rc = paintingdoc_mask_edit(pt->doc,
+                               !paintingdoc_mask_editing(pt->doc));
+    pt->soft = 1; /* a mask edit makes levels */
+    break;
+  case PAINTING_SEL_HARD:
+    pt->soft = 0;
+    paintingdoc_mask_drop(pt->doc);
+    break;
+  case PAINTING_SEL_SOFT:
+    pt->soft = 1;
+    break;
+  default:
+    break;
   }
 
-  now = paintingdoc_selection_bounds(pt->doc);
-  painting_invalidate_box(pt, &old);
-  painting_invalidate_box(pt, &now);
+  if (masked || paintingdoc_mask(pt->doc) != NULL)
+  {
+    wuss_window_invalidate_visible(pt->base.window);
+  }
+  else
+  {
+    now = paintingdoc_selection_bounds(pt->doc);
+    painting_invalidate_box(pt, &old);
+    painting_invalidate_box(pt, &now);
+  }
   painting_menu_shade(pt);
+
+  return rc;
+}
+
+/* letteringprompt_fill_fn_t: the radius last used. opaque is the
+ * painting_task_t */
+static void painting_feather_fill(char *text, size_t size, void *opaque)
+{
+  const painting_task_t *pt = opaque;
+
+  (void) snprintf(text, size, "%d", pt->feather_radius);
+}
+
+/* letteringprompt_accept_fn_t: feather the selection by the radius in text,
+ * making it soft. opaque is the painting_task_t */
+static result_t painting_feather_accept(const char *text, void *opaque)
+{
+  result_t         rc;
+  painting_task_t *pt = opaque;
+
+  pt->feather_radius = CLAMP(atoi(text), effects_blur_MIN_AMOUNT,
+                             effects_blur_MAX_AMOUNT);
+  rc = paintingdoc_feather(pt->doc, pt->feather_radius);
+  if (rc == result_BAD_ARG)
+    return result_OK; /* nothing selected: nothing to feather */
+  if (rc == result_OK)
+    pt->soft = 1;
+
+  wuss_window_invalidate_visible(pt->base.window);
+  painting_menu_shade(pt);
+  painting_title(pt);
 
   return rc;
 }
@@ -1853,6 +1945,7 @@ static result_t painting_handle(wuss_window_t      *window,
     tonemap_destroy(pt->tone);
     displaymenu_scale_put(&painting_scaleview, pt, &pt->scaleview);
     paintingnew_destroy(pt->resize);
+    letteringprompt_destroy(pt->feather);
     wuss_saveas_destroy(pt->pal_saveas);
     free(pt->lasso);
     if (pt->doc != NULL && --painting_docs == 0)

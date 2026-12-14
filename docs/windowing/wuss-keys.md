@@ -207,11 +207,12 @@ Direct keys:
 | painting                            | F G P               | Fill, Gradient, Spray                                   |
 | painting                            | S Q O W             | Select, Ellipse select, Lasso, Magic wand               |
 | painting                            | I V                 | Pick colour, Move                                       |
+| painting                            | T                   | Start or end a mask edit                                |
 | painting                            | `[` `]`             | Size down / up                                          |
 | painting                            | `+` `=` / `-`       | Zoom in / out                                           |
 | painting                            | `1`                 | Actual size                                             |
 | painting                            | Return              | Commit moved pixels where they lie                      |
-| painting                            | Escape              | Put moved pixels back, else drop selection              |
+| painting                            | Escape              | End mask edit, else undo move, else drop selection     |
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
 | painting                            | Tab                 | Hide all toolbars, or restore those it last hid         |
 | saturn                              | Left / Right        | Previous / next seed                                    |
