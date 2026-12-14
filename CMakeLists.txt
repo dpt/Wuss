@@ -61,7 +61,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(dptlib
                      GIT_REPOSITORY https://github.com/dpt/DPTLib.git
-                     GIT_TAG 3b55d076486e89b21009d67fa7b045bbf769e242)
+                     GIT_TAG 3e95a09896068f7d9b1ccfeb8b5c141340388a4c)
 FetchContent_MakeAvailable(dptlib)
 
 # The app and the tests load bitmap fonts from resources/bmfonts, which are

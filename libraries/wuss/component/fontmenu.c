@@ -10,6 +10,7 @@
 
 #include "base/result.h"
 #include "framebuf/bmfont.h"
+#include "framebuf/bmfontfamily.h"
 
 #include "wuss/menu.h"
 #include "wuss/task.h"
@@ -199,7 +200,8 @@ static int same_family(const char *a, const char *b)
 }
 
 /* Family first, then style, so a family's faces stay together even when
- * another family's name extends it ("Foo Italic", "Foo Sans Bold"). */
+ * another family's name extends it ("Foo Italic", "Foo Sans Bold"). Styles
+ * go by weight then slant: Light, Light-Italic, Regular, Italic, Bold... */
 static int name_cmp(const void *a, const void *b)
 {
   const char *na;
@@ -218,7 +220,15 @@ static int name_cmp(const void *a, const void *b)
     return c;
   if (la != lb)
     return la < lb ? -1 : 1;
-  return strcmp(na + la, nb + lb);
+  /* a name with no space is all family: no style to weigh */
+  if (na[la] == '\0' || nb[lb] == '\0')
+    return strcmp(na + la, nb + lb);
+  return bmfontfamily_style_cmp(na + la + 1, nb + lb + 1);
+}
+
+static int family_cmp(const void *a, const void *b)
+{
+  return strcmp(*(const char *const *) a, *(const char *const *) b);
 }
 
 /* Drop adjacent duplicate names from a sorted list -- one per family once
@@ -382,8 +392,10 @@ static result_t fontmenu_build(struct wuss__fontmenu *fm,
     return nl.oom ? result_OOM : rc;
   }
 
+  /* bare family names have no style to weigh: plain order suits them */
   if (nl.n > 1)
-    qsort(nl.names, (size_t) nl.n, sizeof(nl.names[0]), name_cmp);
+    qsort(nl.names, (size_t) nl.n, sizeof(nl.names[0]),
+          nl.families ? family_cmp : name_cmp);
   if (nl.families)
     fontmenu_names_uniq(&nl);
 

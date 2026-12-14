@@ -19,6 +19,7 @@
 #include "wuss/window.h"
 #include "base/utils.h"
 #include "framebuf/bmfont.h"
+#include "framebuf/bmfontfamily.h"
 #include "framebuf/colour.h"
 #include "framebuf/palettes.h"
 #include "io/filetype.h"
@@ -432,13 +433,47 @@ DialogueOK: ;
       goto FontMenuFail;
     if (fmm->nitems < 2)                                 goto FontMenuFail;
 
-    /* items sorted ascending, every row a plain leaf */
+    /* items sorted by family, then by weight and slant, every row a plain
+     * leaf */
     for (i = 0; i < fmm->nitems; i++)
     {
+      char        fam[2][64];
+      const char *style[2];
+      int         c;
+
       if (fmm->items[i].text == NULL)                    goto FontMenuFail;
       if (fmm->items[i].submenu != NULL)                 goto FontMenuFail;
-      if (i > 0 && strcmp(fmm->items[i - 1].text, fmm->items[i].text) >= 0)
+      if (i == 0)
+        continue;
+      if (bmfontfamily_split_label(fmm->items[i - 1].text, fam[0],
+                                   sizeof(fam[0]), &style[0]) != result_OK ||
+          bmfontfamily_split_label(fmm->items[i].text, fam[1],
+                                   sizeof(fam[1]), &style[1]) != result_OK)
         goto FontMenuFail;
+      c = strcmp(fam[0], fam[1]);
+      if (c > 0 || (c == 0 && bmfontfamily_style_cmp(style[0], style[1]) >= 0))
+        goto FontMenuFail;
+    }
+
+    /* a family's faces go Regular, Italic, Bold, Bold-Italic */
+    {
+      static const char *const digits[] =
+      {
+        "DPT-Digits Regular", "DPT-Digits Italic",
+        "DPT-Digits Bold", "DPT-Digits Bold-Italic"
+      };
+
+      int first;
+
+      first = -1;
+      for (i = 0; first < 0 && i < fmm->nitems; i++)
+        if (strcmp(fmm->items[i].text, digits[0]) == 0)
+          first = i;
+      if (first < 0 || first + (int) NELEMS(digits) > fmm->nitems)
+        goto FontMenuFail;
+      for (i = 0; i < (int) NELEMS(digits); i++)
+        if (strcmp(fmm->items[first + i].text, digits[i]) != 0)
+          goto FontMenuFail;
     }
 
     /* a MENU_SELECT for this menu resolves to the row's label */
