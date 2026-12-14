@@ -67,15 +67,15 @@ static colour_t clear(void)
 
 result_t paintingdoc_test(const char *resources)
 {
-  paintingdoc_t       *doc = NULL;
-  box_t                dirty;
-  char                 path[256];
-  int                  i, n, x, y;
-  uint32_t             before, after;
-  paintingdoc_wobble_t wobble;
-  int                  lo, hi;
-  colour_t             leave;
-  colour_t             ramp[256];
+  paintingdoc_t *doc = NULL;
+  box_t          dirty;
+  char           path[256];
+  int            i, n, x, y;
+  uint32_t       before, after;
+  paint_wobble_t wobble;
+  int            lo, hi;
+  colour_t       leave;
+  colour_t       ramp[256];
 
   printf("test: create makes a white bgra8888 canvas; a bad size is "
          "rejected\n");
@@ -887,8 +887,8 @@ result_t paintingdoc_test(const char *resources)
 
   CHECK(paintingdoc_create(SIZE2D(100, 9), &doc) == result_OK);
   {
-    paintingdoc_pot_t pot;
-    int               painted;
+    paint_pot_t pot;
+    int         painted;
 
     pot.seed = 1;
     pot.load = 40;
@@ -896,9 +896,9 @@ result_t paintingdoc_test(const char *resources)
 
     /* two segments, so the shared stamp at x = 10 is paid for once */
     paintingdoc_brush(doc, POINT(0, 4), POINT(10, 4),
-                      paintingdoc_NOZZLE_SQUARE, 5, black(), &pot);
+                      paint_NOZZLE_SQUARE, 5, black(), &pot);
     paintingdoc_brush(doc, POINT(10, 4), POINT(99, 4),
-                      paintingdoc_NOZZLE_SQUARE, 5, black(), &pot);
+                      paint_NOZZLE_SQUARE, 5, black(), &pot);
     CHECK(pot.left == 0);
 
     for (x = 0; x <= 19; x++) /* stamps 0..19, the solid half */
@@ -915,7 +915,7 @@ result_t paintingdoc_test(const char *resources)
 
     /* no pot paints the whole way */
     paintingdoc_brush(doc, POINT(0, 4), POINT(99, 4),
-                      paintingdoc_NOZZLE_SQUARE, 5, black(), NULL);
+                      paint_NOZZLE_SQUARE, 5, black(), NULL);
     CHECK(px(doc, 99, 4) == BLACK);
   }
   paintingdoc_destroy(doc);

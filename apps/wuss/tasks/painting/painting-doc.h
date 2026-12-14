@@ -8,6 +8,7 @@
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "framebuf/colour.h"
+#include "framebuf/paint.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
 #include "geom/orient.h"
@@ -151,32 +152,12 @@ void paintingdoc_hold(paintingdoc_t *doc, int hold);
  * default. moves, pastes and transforms ignore it */
 void paintingdoc_set_channels(paintingdoc_t *doc, uint32_t mask);
 
-/* draw a stroke, rect or ellipse as paintingdoc_stroke, paintingdoc_rect and
- * paintingdoc_ellipse do, but onto any screen, for a rubber-band preview over
- * the canvas: the canvas, its undo history and the dirty box are not
- * touched. */
-void paintingdoc_draw_stroke(screen_t *scr,
-                             point_t   a,
-                             point_t   b,
-                             int       width,
-                             colour_t  colour);
+/* the drawing operations below draw as their paint_* namesakes in
+ * framebuf/paint.h do, onto the current layer, clipped to the selection and
+ * the editable channels. for a rubber-band preview over the canvas, call
+ * paint_* on the window's screen instead */
 
-void paintingdoc_draw_rect(screen_t *scr,
-                           point_t   a,
-                           point_t   b,
-                           int       width,
-                           int       fill,
-                           colour_t  colour);
-
-void paintingdoc_draw_ellipse(screen_t *scr,
-                              point_t   a,
-                              point_t   b,
-                              int       width,
-                              int       fill,
-                              colour_t  colour);
-
-/* draw a round-ended line of the given width in pixels (1 = a single pixel
- * wide) from a to b; a == b draws a dab. also the brush and eraser stroke
+/* draw a round-ended line (paint_stroke). also the brush and eraser stroke
  * segment */
 box_t paintingdoc_stroke(paintingdoc_t *doc,
                          point_t        a,
@@ -184,92 +165,37 @@ box_t paintingdoc_stroke(paintingdoc_t *doc,
                          int            width,
                          colour_t       colour);
 
-/* the paintbrush's nozzles: the shape stamped along a stroke */
-typedef enum paintingdoc_nozzle
-{
-  paintingdoc_NOZZLE_ROUND,
-  paintingdoc_NOZZLE_SQUARE,
-  paintingdoc_NOZZLE_HBAR,      /* flat chisel, wide */
-  paintingdoc_NOZZLE_VBAR,      /* flat chisel, tall */
-  paintingdoc_NOZZLE_SLASH,     /* calligraphy pen, rising to the right */
-  paintingdoc_NOZZLE_BACKSLASH, /* calligraphy pen, falling to the right */
-  paintingdoc_NOZZLE_BRISTLES,  /* every other pixel of a disc */
-  paintingdoc_NOZZLE__COUNT
-}
-paintingdoc_nozzle_t;
-
-/* the paint a brush stroke has to draw on, carried from one segment to the
- * next. it holds load stamps' worth. past half full the stroke runs dry: it
- * misses more pixels as the paint runs out, and an empty pot paints nothing.
- * which pixels it misses is fixed by seed, so overlapping stamps agree */
-typedef struct paintingdoc_pot
-{
-  uint32_t seed; /* picks the pixels a drying stroke misses */
-  int      load; /* stamps a full pot paints; 0 never runs dry */
-  int      left; /* stamps left in the pot */
-}
-paintingdoc_pot_t;
-
-/* stamp the nozzle, size pixels across, at every pixel step from a to b
- * (a == b stamps once), drawing on pot, or endless paint if pot is NULL.
- * the caller takes the checkpoint, as for paintingdoc_stroke */
-box_t paintingdoc_brush(paintingdoc_t       *doc,
-                        point_t              a,
-                        point_t              b,
-                        paintingdoc_nozzle_t nozzle,
-                        int                  size,
-                        colour_t             colour,
-                        paintingdoc_pot_t   *pot);
-
-/* a wobbly stroke's progress, carried from one segment to the next so the
- * wobble runs on unbroken. set seed to any value (a fresh one per stroke for
- * a fresh wobble) and step to 0 before the first segment */
-typedef struct paintingdoc_wobble
-{
-  uint32_t seed;
-  int      step; /* pixel steps drawn so far */
-}
-paintingdoc_wobble_t;
-
-/* draw a stroke segment a to b about width pixels wide whose two edges
- * wander in and out independently, like an inked line drawn with a shaky
- * hand. edge scales how far the width swells and jitters and wander how far
- * the stroke drifts across its path, each a percentage of the usual: 100 for
- * the usual, 0 for none. the caller takes the checkpoint, as for
- * paintingdoc_stroke */
-box_t paintingdoc_wobble(paintingdoc_t        *doc,
-                         point_t               a,
-                         point_t               b,
-                         int                   width,
-                         int                   edge,
-                         int                   wander,
-                         colour_t              colour,
-                         paintingdoc_wobble_t *wobble);
-
-/* a pencil stroke's last two pixels, carried from one segment to the next.
- * set n to 0 before the first segment */
-typedef struct paintingdoc_trail
-{
-  int      n;     /* pixels held in p, 0..2 */
-  point_t  p[2];  /* the pixel before last, then the last */
-  uint32_t under; /* what p[n - 1] covered before the stroke set it */
-}
-paintingdoc_trail_t;
-
-/* draw a pixel-perfect stroke segment a to b one pixel wide: where a step
- * turns a corner, leaving an L of three pixels, the corner pixel is put back
- * as it was, so diagonals stay one pixel thin. the caller takes the
+/* stamp a nozzle along a to b (paint_brush). the caller takes the
  * checkpoint, as for paintingdoc_stroke */
-box_t paintingdoc_pencil(paintingdoc_t       *doc,
-                         point_t              a,
-                         point_t              b,
-                         colour_t             colour,
-                         paintingdoc_trail_t *trail);
+box_t paintingdoc_brush(paintingdoc_t *doc,
+                        point_t        a,
+                        point_t        b,
+                        paint_nozzle_t nozzle,
+                        int            size,
+                        colour_t       colour,
+                        paint_pot_t   *pot);
 
-/* scatter dots of colour over the disc of the given radius in pixels centred
- * on p. each call aims a dot at density percent of the disc's pixels, so
- * repeat it to build up. the caller takes the checkpoint, as for
- * paintingdoc_stroke */
+/* draw a wobbly stroke segment (paint_wobble). the caller takes the
+ * checkpoint, as for paintingdoc_stroke */
+box_t paintingdoc_wobble(paintingdoc_t  *doc,
+                         point_t         a,
+                         point_t         b,
+                         int             width,
+                         int             edge,
+                         int             wander,
+                         colour_t        colour,
+                         paint_wobble_t *wobble);
+
+/* draw a pixel-perfect stroke segment (paint_pencil). the caller takes the
+ * checkpoint, as for paintingdoc_stroke */
+box_t paintingdoc_pencil(paintingdoc_t *doc,
+                         point_t        a,
+                         point_t        b,
+                         colour_t       colour,
+                         paint_trail_t *trail);
+
+/* scatter dots of colour over a disc (paint_spray). the caller takes the
+ * checkpoint, as for paintingdoc_stroke */
 box_t paintingdoc_spray(paintingdoc_t *doc,
                         point_t        p,
                         int            radius,

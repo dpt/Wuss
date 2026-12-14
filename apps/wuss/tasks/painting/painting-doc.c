@@ -473,30 +473,6 @@ const bitmap_t *paintingdoc_bitmap(paintingdoc_t *doc)
 
 /* ----------------------------------------------------------------------- */
 
-/* box covering a and b, grown by margin, clipped to the canvas */
-static box_t clipped_box(const paintingdoc_t *doc,
-                         point_t              a,
-                         point_t              b,
-                         int                  margin)
-{
-  box_t box;
-  box_t canvas;
-  box_t out;
-
-  box.x0 = MIN(a.x, b.x) - margin;
-  box.y0 = MIN(a.y, b.y) - margin;
-  box.x1 = MAX(a.x, b.x) + margin + 1;
-  box.y1 = MAX(a.y, b.y) + margin + 1;
-
-  canvas = canvas_box(doc);
-  if (box_intersection(&box, &canvas, &out))
-    out = (box_t) BOX_INIT;
-
-  return out;
-}
-
-/* ----------------------------------------------------------------------- */
-
 /* end a lift, floating pixels included, leaving them where last placed */
 static void lift_end(paintingdoc_t *doc)
 {
@@ -911,27 +887,6 @@ box_t paintingdoc_redo(paintingdoc_t *doc)
 
 /* ----------------------------------------------------------------------- */
 
-void paintingdoc_draw_stroke(screen_t *scr,
-                             point_t   a,
-                             point_t   b,
-                             int       width,
-                             colour_t  colour)
-{
-  width = MAX(width, 1);
-
-  if (width == 1)
-  {
-    screen_draw_line(scr, a.x, a.y, b.x, b.y, colour);
-    return;
-  }
-
-  /* a zero-length thick line is a square, not a dab */
-  if (a.x != b.x || a.y != b.y)
-    screen_draw_thick_line(scr, a.x, a.y, b.x, b.y, width, colour);
-  screen_fill_circle(scr, a.x, a.y, width / 2, colour);
-  screen_fill_circle(scr, b.x, b.y, width / 2, colour);
-}
-
 box_t paintingdoc_stroke(paintingdoc_t *doc,
                          point_t        a,
                          point_t        b,
@@ -940,207 +895,44 @@ box_t paintingdoc_stroke(paintingdoc_t *doc,
 {
   box_t dirty;
 
-  width = MAX(width, 1);
-
-  paintingdoc_draw_stroke(&doc->scr, a, b, width, colour);
-
-  dirty = clipped_box(doc, a, b, width / 2);
+  dirty = paint_stroke(&doc->scr, a, b, width, colour);
   sel_clip(doc, dirty);
 
   return dirty;
 }
 
-/* ----------------------------------------------------------------------- */
-
-/* whether the nozzle of radius r covers the pixel offset (dx, dy) from its
- * centre; the thin shapes are r / 4 thick (one pixel at size 1) */
-static int nozzle_hits(paintingdoc_nozzle_t nozzle, int r, int dx, int dy)
-{
-  int t;
-
-  t = r / 4;
-
-  switch (nozzle)
-  {
-  case paintingdoc_NOZZLE_SQUARE:
-    return 1;
-
-  case paintingdoc_NOZZLE_HBAR:
-    return abs(dy) <= t;
-
-  case paintingdoc_NOZZLE_VBAR:
-    return abs(dx) <= t;
-
-  case paintingdoc_NOZZLE_SLASH:
-    return abs(dx + dy) <= t;
-
-  case paintingdoc_NOZZLE_BACKSLASH:
-    return abs(dx - dy) <= t;
-
-  case paintingdoc_NOZZLE_BRISTLES:
-    return dx * dx + dy * dy <= r * r && ((dx + dy) & 1) == 0;
-
-  default:
-  case paintingdoc_NOZZLE_ROUND:
-    return dx * dx + dy * dy <= r * r;
-  }
-}
-
-box_t paintingdoc_brush(paintingdoc_t       *doc,
-                        point_t              a,
-                        point_t              b,
-                        paintingdoc_nozzle_t nozzle,
-                        int                  size,
-                        colour_t             colour,
-                        paintingdoc_pot_t   *pot)
-{
-  box_t          dirty;
-  pixelfmt_any_t pxl;
-  int            r, adx, ady, n, stx, sty, qx, qy, ex, ey;
-  uint32_t       per_left;
-  int            i;
-  uint32_t       cover;
-  int            cx, cy, dx, dy, x, y;
-
-  pxl = screen_colour_to_pixel(&doc->scr, colour);
-  r   = MAX(size, 1) / 2;
-  adx = abs(b.x - a.x);
-  ady = abs(b.y - a.y);
-  n   = MAX(adx, ady);
-
-  /* stamp i sits at a + (b - a) * i / n, truncated toward zero. step the
-   * quotients (qx, qy) and remainders (ex, ey) of |b - a| * i / n instead of
-   * dividing per stamp: |b - a| <= n, so each step carries at most once */
-  stx = (b.x < a.x) ? -1 : 1;
-  sty = (b.y < a.y) ? -1 : 1;
-  qx  = 0;
-  qy  = 0;
-  ex  = 0;
-  ey  = 0;
-
-  /* 2^24 / load, so a stamp's cover, left * 2^17 / load, needs no divide;
-   * 0 if the paint never runs out */
-  per_left = (pot != NULL && pot->load > 0) ? (1u << 24) / (uint32_t) pot->load
-                                            : 0;
-
-  for (i = 0; i <= n; i++)
-  {
-    /* the share of the nozzle's pixels this stamp paints, out of 65536.
-     * the first stamp of a later segment repeats the last one's end, so is
-     * free */
-    cover = 65536;
-    if (per_left != 0)
-    {
-      if (pot->left <= 0)
-        break;
-      if (pot->left * 2 < pot->load)
-        cover = ((uint32_t) pot->left * per_left) >> 7;
-      if (i > 0 || n == 0)
-        pot->left--;
-    }
-
-    cx = a.x + stx * qx;
-    cy = a.y + sty * qy;
-
-    ex += adx;
-    if (ex >= n && n > 0)
-    {
-      ex -= n;
-      qx++;
-    }
-    ey += ady;
-    if (ey >= n && n > 0)
-    {
-      ey -= n;
-      qy++;
-    }
-
-    for (dy = -r; dy <= r; dy++)
-    {
-      y = cy + dy;
-      if (y < 0 || y >= doc->bm.size.h)
-        continue;
-
-      for (dx = -r; dx <= r; dx++)
-      {
-        x = cx + dx;
-        if (x < 0 || x >= doc->bm.size.w)
-          continue;
-
-        if (!nozzle_hits(nozzle, r, dx, dy))
-          continue;
-        if (cover < 65536 &&
-            (rng_hash32(pot->seed, y * doc->bm.size.w + x) & 0xFFFFu) >= cover)
-          continue;
-
-        screen_set_pixel_value(&doc->scr, x, y, pxl);
-      }
-    }
-  }
-
-  dirty = clipped_box(doc, a, b, r);
-  sel_clip(doc, dirty);
-
-  return dirty;
-}
-
-/* ----------------------------------------------------------------------- */
-
-/* stamp a disc at every pixel step: its radius wanders, moving both edges
- * apart and together, and its centre wanders across the stroke, moving them
- * together, so each edge wobbles on its own. the radius swells slowly and
- * jitters quickly: the slow swell alone looks like a string of beads */
-box_t paintingdoc_wobble(paintingdoc_t        *doc,
-                         point_t               a,
-                         point_t               b,
-                         int                   width,
-                         int                   edge,
-                         int                   wander,
-                         colour_t              colour,
-                         paintingdoc_wobble_t *wobble)
+box_t paintingdoc_brush(paintingdoc_t *doc,
+                        point_t        a,
+                        point_t        b,
+                        paint_nozzle_t nozzle,
+                        int            size,
+                        colour_t       colour,
+                        paint_pot_t   *pot)
 {
   box_t dirty;
-  int   r, as, aj, ao, ps, pj, dx, dy, n, i, s, rr, o, cx, cy;
 
-  r  = MAX(width, 1) / 2;
-  as = r * edge / 400;       /* how far the slow swell moves the radius */
-  aj = (r + 4) * edge / 500; /* how far the fast jitter moves it */
-  ao = r * wander / 400;     /* how far the centre wanders */
-  ps = MAX(3 * r, 8);   /* steps between the swell's knots */
-  pj = MAX(r / 2, 2);   /* steps between the jitter's knots */
-  dx = b.x - a.x;
-  dy = b.y - a.y;
-  n  = MAX(abs(dx), abs(dy));
-
-  for (i = 0; i <= n; i++)
-  {
-    s  = wobble->step + i;
-    rr = rng_noise1d(wobble->seed, s, ps) * as +
-         rng_noise1d(wobble->seed ^ 0x27D4EB2Fu, s, pj) * aj;
-    rr = r + (rr >= 0 ? rr + 128 : rr - 128) / 256; /* rounded: a thin
-                                                      * line's one-pixel
-                                                      * jitter survives */
-    o  = rng_noise1d(wobble->seed ^ 0x5BD1E995u, s, ps) * ao;
-    o  = (o >= 0 ? o + 128 : o - 128) / 256;
-    cx = a.x;
-    cy = a.y;
-    if (n)
-    {
-      /* (-dy, dx) / n is across the stroke, near enough unit length */
-      cx += (dx * i - dy * o) / n;
-      cy += (dy * i + dx * o) / n;
-    }
-    screen_fill_circle(&doc->scr, cx, cy, MAX(rr, 0), colour);
-  }
-  wobble->step += n;
-
-  dirty = clipped_box(doc, a, b, r + as + aj + ao + 1);
+  dirty = paint_brush(&doc->scr, a, b, nozzle, size, colour, pot);
   sel_clip(doc, dirty);
 
   return dirty;
 }
 
-/* ----------------------------------------------------------------------- */
+box_t paintingdoc_wobble(paintingdoc_t  *doc,
+                         point_t         a,
+                         point_t         b,
+                         int             width,
+                         int             edge,
+                         int             wander,
+                         colour_t        colour,
+                         paint_wobble_t *wobble)
+{
+  box_t dirty;
+
+  dirty = paint_wobble(&doc->scr, a, b, width, edge, wander, colour, wobble);
+  sel_clip(doc, dirty);
+
+  return dirty;
+}
 
 box_t paintingdoc_spray(paintingdoc_t *doc,
                         point_t        p,
@@ -1149,72 +941,12 @@ box_t paintingdoc_spray(paintingdoc_t *doc,
                         colour_t       colour,
                         rng_t         *rng)
 {
-  box_t          dirty;
-  pixelfmt_any_t pxl;
-  int            n, x, y, w;
+  box_t dirty;
 
-  pxl    = screen_colour_to_pixel(&doc->scr, colour);
-  radius = MAX(radius, 1);
-  w      = 2 * radius + 1;
-
-  /* aim at density percent of the square round the disc, at least a few
-   * dots: those landing outside the disc are dropped, so about that share of
-   * the disc's own pixels are hit */
-  n = MAX(w * w * density / 100, 3);
-
-  /* scale each random word into [0, w) by the top of a multiply rather than
-   * by a remainder, which would divide twice per dot */
-  while (n-- > 0)
-  {
-    x = (int) (((uint64_t) rng_xorshift32(rng) * (uint32_t) w) >> 32) -
-        radius;
-    y = (int) (((uint64_t) rng_xorshift32(rng) * (uint32_t) w) >> 32) -
-        radius;
-    if (x * x + y * y > radius * radius)
-      continue;
-
-    x += p.x;
-    y += p.y;
-    if (x < 0 || y < 0 || x >= doc->bm.size.w || y >= doc->bm.size.h)
-      continue;
-
-    screen_set_pixel_value(&doc->scr, x, y, pxl);
-  }
-
-  dirty = clipped_box(doc, p, p, radius);
+  dirty = paint_spray(&doc->scr, p, radius, density, colour, rng);
   sel_clip(doc, dirty);
 
   return dirty;
-}
-
-/* ----------------------------------------------------------------------- */
-
-void paintingdoc_draw_rect(screen_t *scr,
-                           point_t   a,
-                           point_t   b,
-                           int       width,
-                           int       fill,
-                           colour_t  colour)
-{
-  int x0, y0, w, h, t;
-
-  x0 = MIN(a.x, b.x);
-  y0 = MIN(a.y, b.y);
-  w  = MAX(a.x, b.x) - x0 + 1;
-  h  = MAX(a.y, b.y) - y0 + 1;
-  t  = MAX(width, 1);
-
-  if (fill || 2 * t >= w || 2 * t >= h)
-  {
-    screen_fill_rect(scr, x0, y0, SIZE2D(w, h), colour);
-  }
-  else
-  {
-    screen_fill_rect(scr, x0, y0, SIZE2D(w, t), colour);
-    screen_fill_rect(scr, x0, y0 + h - t, SIZE2D(w, t), colour);
-    screen_fill_rect(scr, x0, y0 + t, SIZE2D(t, h - 2 * t), colour);
-    screen_fill_rect(scr, x0 + w - t, y0 + t, SIZE2D(t, h - 2 * t), colour);
-  }
 }
 
 box_t paintingdoc_rect(paintingdoc_t *doc,
@@ -1228,32 +960,10 @@ box_t paintingdoc_rect(paintingdoc_t *doc,
 
   checkpoint_or_warn(doc);
 
-  paintingdoc_draw_rect(&doc->scr, a, b, width, fill, colour);
-
-  dirty = clipped_box(doc, a, b, 0);
+  dirty = paint_rect(&doc->scr, a, b, width, fill, colour);
   sel_clip(doc, dirty);
 
   return dirty;
-}
-
-void paintingdoc_draw_ellipse(screen_t *scr,
-                              point_t   a,
-                              point_t   b,
-                              int       width,
-                              int       fill,
-                              colour_t  colour)
-{
-  int      x, y;
-  size2d_t size;
-
-  x    = MIN(a.x, b.x);
-  y    = MIN(a.y, b.y);
-  size = SIZE2D(MAX(a.x, b.x) - x + 1, MAX(a.y, b.y) - y + 1);
-
-  if (fill)
-    screen_fill_ellipse(scr, x, y, size, colour);
-  else
-    screen_draw_ellipse(scr, x, y, size, width, colour);
 }
 
 box_t paintingdoc_ellipse(paintingdoc_t *doc,
@@ -1267,9 +977,7 @@ box_t paintingdoc_ellipse(paintingdoc_t *doc,
 
   checkpoint_or_warn(doc);
 
-  paintingdoc_draw_ellipse(&doc->scr, a, b, width, fill, colour);
-
-  dirty = clipped_box(doc, a, b, 0);
+  dirty = paint_ellipse(&doc->scr, a, b, width, fill, colour);
   sel_clip(doc, dirty);
 
   return dirty;
@@ -1282,55 +990,17 @@ box_t paintingdoc_path(paintingdoc_t *doc,
                        int            fill,
                        colour_t       colour)
 {
-  point_t    lo, hi;
-  int        i, y, nruns;
-  box_t      canvas;
-  region_t  *area;
-  const int *runs;
-  box_t      dirty;
+  box_t dirty = BOX_INIT;
 
   if (n < (fill ? 3 : 1))
-    return (box_t) BOX_INIT;
-
-  lo = hi = pts[0];
-  for (i = 1; i < n; i++)
-  {
-    lo.x = MIN(lo.x, pts[i].x);
-    lo.y = MIN(lo.y, pts[i].y);
-    hi.x = MAX(hi.x, pts[i].x);
-    hi.y = MAX(hi.y, pts[i].y);
-  }
+    return dirty;
 
   checkpoint_or_warn(doc);
 
-  if (fill)
-  {
-    canvas = canvas_box(doc);
-    if (region_from_polygon(NULL, pts, n, &canvas, &area) != result_OK)
-    {
-      doc_oom(doc, "to fill path");
-      area = NULL;
-    }
+  if (paint_path(&doc->scr, pts, n, width, fill, colour, &dirty) !=
+      result_OK)
+    doc_oom(doc, "to fill path");
 
-    for (y = lo.y; y <= hi.y; y++)
-    {
-      nruns = region_row(area, y, &runs);
-      for (i = 0; i < nruns; i++)
-        screen_fill_hline(&doc->scr, runs[i * 2], y,
-                          runs[i * 2 + 1] - runs[i * 2], colour);
-    }
-
-    region_destroy(area);
-  }
-  else
-  {
-    /* the last point joins back to the first */
-    for (i = 0; i < n; i++)
-      paintingdoc_draw_stroke(&doc->scr, pts[i], pts[(i + 1) % n], width,
-                              colour);
-  }
-
-  dirty = clipped_box(doc, lo, hi, fill ? 0 : MAX(width, 1) / 2);
   sel_clip(doc, dirty);
 
   return dirty;
@@ -1343,86 +1013,15 @@ static uint32_t *pixel_row(const paintingdoc_t *doc, int y)
   return row_of(&doc->bm, y);
 }
 
-/* plot p as the pencil's next pixel, dropping the last one if it is the
- * corner of an L */
-static void pencil_plot(paintingdoc_t       *doc,
-                        point_t              p,
-                        colour_t             colour,
-                        paintingdoc_trail_t *trail)
+box_t paintingdoc_pencil(paintingdoc_t *doc,
+                         point_t        a,
+                         point_t        b,
+                         colour_t       colour,
+                         paint_trail_t *trail)
 {
-  point_t  *last;
-  uint32_t *px;
+  box_t dirty;
 
-  last = &trail->p[MAX(trail->n - 1, 0)];
-  if (trail->n > 0 && last->x == p.x && last->y == p.y)
-    return;
-
-  if (p.x < 0 || p.y < 0 || p.x >= doc->bm.size.w || p.y >= doc->bm.size.h)
-  {
-    trail->n = 0; /* off the canvas: start afresh on coming back */
-    return;
-  }
-
-  px = &pixel_row(doc, p.y)[p.x];
-
-  /* the pixel before last and p touch diagonally, so the last is a corner */
-  if (trail->n == 2 &&
-      abs(p.x - trail->p[0].x) == 1 && abs(p.y - trail->p[0].y) == 1)
-  {
-    pixel_row(doc, last->y)[last->x] = trail->under;
-    trail->n = 1;
-  }
-
-  if (trail->n == 2)
-    trail->p[0] = trail->p[1];
-  else
-    trail->n++;
-  trail->p[trail->n - 1] = p;
-  trail->under           = *px;
-
-  screen_set_pixel(&doc->scr, p.x, p.y, colour);
-}
-
-box_t paintingdoc_pencil(paintingdoc_t       *doc,
-                         point_t              a,
-                         point_t              b,
-                         colour_t             colour,
-                         paintingdoc_trail_t *trail)
-{
-  box_t   dirty;
-  point_t start;
-  int     dx, dy, sx, sy, err, e2;
-
-  start = a;
-
-  /* Bresenham, so each step lands on a neighbour of the last */
-  dx  = abs(b.x - a.x);
-  dy  = -abs(b.y - a.y);
-  sx  = a.x < b.x ? 1 : -1;
-  sy  = a.y < b.y ? 1 : -1;
-  err = dx + dy;
-
-  for (;;)
-  {
-    pencil_plot(doc, a, colour, trail);
-    if (a.x == b.x && a.y == b.y)
-      break;
-
-    e2 = 2 * err;
-    if (e2 >= dy)
-    {
-      err += dy;
-      a.x += sx;
-    }
-    if (e2 <= dx)
-    {
-      err += dx;
-      a.y += sy;
-    }
-  }
-
-  /* a dropped corner is a neighbour of the segment's start */
-  dirty = clipped_box(doc, start, b, 1);
+  dirty = paint_pencil(&doc->scr, a, b, colour, trail);
   sel_clip(doc, dirty);
 
   return dirty;
@@ -1440,7 +1039,7 @@ box_t paintingdoc_fill(paintingdoc_t *doc, point_t p, colour_t colour)
 
   checkpoint_or_warn(doc);
 
-  if (bitmap_flood_fill(NULL, &doc->bm, p, colour, &dirty) != result_OK)
+  if (paint_fill(&doc->scr, p, colour, &dirty) != result_OK)
     doc_oom(doc, "to finish fill");
 
   sel_clip(doc, dirty);

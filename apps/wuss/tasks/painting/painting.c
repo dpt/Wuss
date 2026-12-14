@@ -767,21 +767,21 @@ static result_t painting_redraw(painting_task_t    *pt,
     size = pt->size * z;
 
     if (pt->tool == painting_TOOL_LINE)
-      paintingdoc_draw_stroke(scr, a, b, size, painting_stroke_colour(pt));
+      (void) paint_stroke(scr, a, b, size, painting_stroke_colour(pt));
     else if (pt->tool == painting_TOOL_GRADIENT)
-      paintingdoc_draw_stroke(scr, a, b, 1, colour_rgb(0x00, 0x00, 0x00));
+      (void) paint_stroke(scr, a, b, 1, colour_rgb(0x00, 0x00, 0x00));
     else if (pt->tool == painting_TOOL_SELECT)
-      paintingdoc_draw_rect(scr, a, b, 1, 0, colour_rgb(0x00, 0x00, 0x00));
+      (void) paint_rect(scr, a, b, 1, 0, colour_rgb(0x00, 0x00, 0x00));
     else if (pt->tool == painting_TOOL_SELECT_ELLIPSE)
-      paintingdoc_draw_ellipse(scr, a, b, 1, 0, colour_rgb(0x00, 0x00, 0x00));
+      (void) paint_ellipse(scr, a, b, 1, 0, colour_rgb(0x00, 0x00, 0x00));
     else if (pt->tool == painting_TOOL_ELLIPSE ||
              pt->tool == painting_TOOL_ELLIPSE_FILL)
-      paintingdoc_draw_ellipse(scr, a, b, size,
-                               pt->tool == painting_TOOL_ELLIPSE_FILL,
-                               painting_stroke_colour(pt));
+      (void) paint_ellipse(scr, a, b, size,
+                           pt->tool == painting_TOOL_ELLIPSE_FILL,
+                           painting_stroke_colour(pt));
     else
-      paintingdoc_draw_rect(scr, a, b, size, pt->tool == painting_TOOL_RECT_FILL,
-                         painting_stroke_colour(pt));
+      (void) paint_rect(scr, a, b, size, pt->tool == painting_TOOL_RECT_FILL,
+                        painting_stroke_colour(pt));
   }
 
   /* ponytail: a path is previewed as thin, open lines, as the lasso is;

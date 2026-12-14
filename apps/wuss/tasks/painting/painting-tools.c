@@ -346,13 +346,13 @@ static box_t painting_copies(painting_task_t    *pt,
                              point_t             a,
                              point_t             b)
 {
-  paintingdoc_wobble_t wobble;
-  paintingdoc_pot_t    pot;
-  rng_t                rng;
-  box_t                dirty = BOX_INIT;
-  int                  k;
-  point_t              ka, kb;
-  box_t                box;
+  paint_wobble_t wobble;
+  paint_pot_t    pot;
+  rng_t          rng;
+  box_t          dirty = BOX_INIT;
+  int            k;
+  point_t        ka, kb;
+  box_t          box;
 
   wobble = pt->wobble;
   pot    = pt->pot;

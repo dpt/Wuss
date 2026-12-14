@@ -242,7 +242,7 @@ typedef struct painting_task
   int                zoom;      /* window pixels per canvas pixel */
   colour_t           fg, bg;
   painting_tool_t    tool;
-  paintingdoc_nozzle_t nozzle;  /* the paintbrush and pencil's nozzle */
+  paint_nozzle_t     nozzle;    /* the paintbrush and pencil's nozzle */
   int                size;      /* brush and outline width in pixels */
   int                other_size; /* the pencil's size while another tool is
                                   * current, or the others' while the pencil
@@ -271,14 +271,14 @@ typedef struct painting_task
   int                ants_tick;  /* idles since the ants last moved */
   int                ants_phase; /* where the ants have marched, 0..7 */
   rng_t              rng;        /* the spray's scatter */
-  paintingdoc_wobble_t wobble;   /* the wobbly stroke in progress */
-  paintingdoc_trail_t trail[PAINTING_COPIES]; /* the pencil stroke in
+  paint_wobble_t     wobble;     /* the wobbly stroke in progress */
+  paint_trail_t      trail[PAINTING_COPIES]; /* the pencil stroke in
                                   * progress, one per copy */
   unsigned int       symmetry;   /* bit 1 << PAINTING_SYM_* set when on */
   point_t            wrap;       /* tiled: the whole canvases the stroke's
                                   * press lay off the canvas, taken off its
                                   * every point */
-  paintingdoc_pot_t  pot;        /* the paintbrush stroke's paint, refilled
+  paint_pot_t        pot;        /* the paintbrush stroke's paint, refilled
                                   * as each stroke starts */
   wuss_icon_t       *tool_icons[painting_TOOL__COUNT];
   wuss_icon_t       *sizebar_icons[PAINTING_SIZEBAR_ICONS]; /* the current

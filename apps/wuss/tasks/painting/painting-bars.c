@@ -43,8 +43,8 @@ static const char *painting_tool_names[painting_TOOL__COUNT] =
   "move"
 };
 
-/* the paintbrush's nozzle rows, indexed by paintingdoc_nozzle_t */
-const char *const painting_nozzle_names[paintingdoc_NOZZLE__COUNT] =
+/* the paintbrush's nozzle rows, indexed by paint_nozzle_t */
+const char *const painting_nozzle_names[paint_NOZZLE__COUNT] =
 {
   "Round", "Square", "Flat", "Tall", "Slash", "Backslash", "Bristles"
 };
@@ -110,7 +110,7 @@ static result_t painting_nozzle_changed(wuss_stringset_t *stringset,
 {
   NOT_USED(stringset);
 
-  ((painting_task_t *) opaque)->nozzle = (paintingdoc_nozzle_t) index;
+  ((painting_task_t *) opaque)->nozzle = (paint_nozzle_t) index;
   return result_OK;
 }
 
@@ -431,7 +431,7 @@ static result_t painting_sizebar_build(painting_task_t *pt)
   {
     rc = wuss_stringset_create(pt->sizebar, set_box, "Nozzle", -1,
                                painting_nozzle_names,
-                               paintingdoc_NOZZLE__COUNT,
+                               paint_NOZZLE__COUNT,
                                painting_nozzle_changed, pt, &pt->sizebar_set);
     if (rc == result_OK)
       rc = wuss_stringset_set_index(pt->sizebar_set, (int) pt->nozzle);
