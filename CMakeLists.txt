@@ -638,6 +638,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/effectstack-edit.h
         apps/wuss/tasks/common/histview.c
         apps/wuss/tasks/common/histview.h
+        apps/wuss/tasks/common/maskedit.c
+        apps/wuss/tasks/common/maskedit.h
         apps/wuss/tasks/common/mdfamily.c
         apps/wuss/tasks/common/mdfamily.h
         apps/wuss/tasks/common/taskapp.c

@@ -113,10 +113,13 @@ result_t effectstack_init(effectstack_t            *stack,
 void effectstack_destroy(effectstack_t *stack);
 
 /* Run the stack over source into chain (if rechain), then blend source and
- * chain into result by the level. chain and result are reallocated to match
- * source's size and format when they differ. */
+ * chain into result by the level. mask, a y8 bitmap the size of source or
+ * NULL, limits the result further: source + (chain - source) * level * m /
+ * 255. chain and result are reallocated to match source's size and format
+ * when they differ. */
 result_t effectstack_run(effectstack_t  *stack,
                          const bitmap_t *source,
+                         const bitmap_t *mask,
                          int             rechain);
 
 /* Open the list window beside window, or bring it to the front. */

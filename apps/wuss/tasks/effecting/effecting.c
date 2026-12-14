@@ -28,13 +28,46 @@ static void effecting_update(effecting_task_t *ec, int rechain)
   if (ec->source.base == NULL)
     return;
 
-  rc = effectstack_run(&ec->stack, &ec->source, rechain);
+  rc = effectstack_run(&ec->stack, &ec->source, maskedit_mask(&ec->mask),
+                       rechain);
   if (rc != result_OK)
     logf_warning("effecting: cannot apply effects (rc=0x%X)", rc);
 
   ec->show_original = 0;
   wuss_window_invalidate_visible(ec->base.window);
   histview_update(&ec->histogram, &ec->stack.result);
+}
+
+static void effecting_menu_update(effecting_task_t *ec)
+{
+  wuss_menu_handle_t h;
+
+  h = ec->base.menu_handle;
+  wuss_menu_tick_item_live(h, &ec->mask_menu, EFFECTING_MASK_EDIT,
+                           maskedit_editing(&ec->mask));
+  wuss_menu_disable_item_live(h, &ec->mask_menu, EFFECTING_MASK_SAVE,
+                              maskedit_mask(&ec->mask) == NULL);
+  wuss_menu_disable_item_live(h, &ec->mask_menu, EFFECTING_MASK_CLEAR,
+                              maskedit_mask(&ec->mask) == NULL);
+}
+
+/* maskedit_changed_fn_t: mid-stroke only the tint is redrawn; a finished
+ * edit re-applies through the new mask. opaque is the effecting_task_t */
+static void effecting_mask_changed(void *opaque, int done)
+{
+  effecting_task_t *ec;
+
+  ec = opaque;
+
+  if (done)
+  {
+    effecting_update(ec, 0);
+    effecting_menu_update(ec);
+  }
+  else if (ec->base.window != NULL)
+  {
+    wuss_window_invalidate_visible(ec->base.window);
+  }
 }
 
 /* effectstack_changed_fn_t: opaque is the effecting_task_t */
@@ -140,8 +173,10 @@ static result_t effecting_take(effecting_task_t *ec,
   ec->source = *next;
   strcpy(ec->name, name);
   effecting_saveas_name(ec);
+  maskedit_reset(&ec->mask, ec->source.size); /* a mask is for one image */
+  effecting_menu_update(ec);
 
-  rc = effectstack_run(&ec->stack, &ec->source, 1);
+  rc = effectstack_run(&ec->stack, &ec->source, NULL, 1);
   if (rc != result_OK)
     return rc;
 
@@ -217,6 +252,16 @@ static void effecting_build_menus(effecting_task_t *task)
   WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_BORROWED_SUBMENU, &task->display.menu);
   WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram", 0);
+
+  WUSS_MENU_ITEM(task->mask_items, EFFECTING_MASK_EDIT, "Edit mask", 0);
+  WUSS_MENU_ITEM_WINDOW(task->mask_items, EFFECTING_MASK_SAVE, "Save mask",
+                        0, maskedit_saveas_window(&task->mask));
+  WUSS_MENU_ITEM(task->mask_items, EFFECTING_MASK_CLEAR, "Clear mask", 0);
+  WUSS_MENU_TITLE(task->mask_menu, "Mask", task->mask_items,
+                  NELEMS(task->mask_items));
+  WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_MASK, "Mask",
+                      wuss_MENU_ITEM_DASHED, &task->mask_menu);
+
   taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
   WUSS_MENU_TITLE(task->base.menu, "Effects", task->menu_items,
@@ -247,6 +292,10 @@ static result_t effecting_init(effecting_task_t *task)
 
   histview_init(&task->histogram, &task->base);
 
+  rc = maskedit_init(&task->mask, &task->base, effecting_mask_changed, task);
+  if (rc != result_OK)
+    return rc;
+
   rc = displaymenu_scale_get(&effecting_scaleview, wuss,
                              effecting_scaleview_choice, &task->scaleview);
   if (rc != result_OK)
@@ -260,6 +309,7 @@ static result_t effecting_init(effecting_task_t *task)
 static void effecting_quit(effecting_task_t *task)
 {
   effectstack_destroy(&task->stack);
+  maskedit_destroy(&task->mask);
   displaymenu_scale_put(&effecting_scaleview, task, &task->scaleview);
   free(task->source.base);
 }
@@ -268,10 +318,12 @@ static void effecting_quit(effecting_task_t *task)
 
 static result_t effecting_redraw(const wuss_event_t *event, void *task_data)
 {
+  result_t          rc;
   effecting_task_t *ec;
   screen_t         *scr;
   const box_t      *bounds;
   const bitmap_t   *bm;
+  int               x, y;
 
   ec = task_data;
 
@@ -281,11 +333,14 @@ static result_t effecting_redraw(const wuss_event_t *event, void *task_data)
     return result_OK; /* unreachable: the window opens with the first image */
 
   bm = ec->show_original ? &ec->source : &ec->stack.result;
+  x  = bounds->x0 - event->data.redraw.scroll.x;
+  y  = bounds->y0 - event->data.redraw.scroll.y;
 
-  return displaymenu_draw(scr,
-                          bounds->x0 - event->data.redraw.scroll.x,
-                          bounds->y0 - event->data.redraw.scroll.y,
-                          bm, ec->scale, ec->dithering);
+  rc = displaymenu_draw(scr, x, y, bm, ec->scale, ec->dithering);
+  if (rc != result_OK || !maskedit_editing(&ec->mask))
+    return rc;
+
+  return maskedit_draw(&ec->mask, scr, x, y, ec->scale);
 }
 
 static result_t effecting_open_menu(effecting_task_t *ec)
@@ -296,6 +351,7 @@ static result_t effecting_open_menu(effecting_task_t *ec)
   if (rc != result_OK)
     return rc;
   effecting_scaleview.owner = ec;
+  effecting_menu_update(ec);
 
   return wuss_menu_open_at_pointer(ec->base.delegate, &ec->base.menu,
                                    &ec->base.menu_handle);
@@ -321,6 +377,17 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
   if (menu == &ec->base.menu && index == EFFECTING_MENU_HISTOGRAM &&
       ec->base.window != NULL)
     return histview_open(&ec->histogram, ec->base.window, &ec->stack.result);
+
+  if (menu == &ec->mask_menu && index == EFFECTING_MASK_EDIT &&
+      ec->base.window != NULL)
+    return maskedit_toggle(&ec->mask, ec->base.window); /* updates the menu */
+
+  if (menu == &ec->mask_menu && index == EFFECTING_MASK_CLEAR)
+  {
+    maskedit_reset(&ec->mask, ec->source.size);
+    effecting_update(ec, 0);
+    effecting_menu_update(ec);
+  }
 
   return result_OK;
 }
@@ -348,9 +415,13 @@ static result_t effecting_handle(wuss_window_t      *window,
     effectstack_close(&ec->stack);
     effectstack_destroy(&ec->stack);
     histview_close(&ec->histogram);
+    maskedit_destroy(&ec->mask);
   }
 
   if (effectstack_event(&ec->stack, window, event, &rc))
+    return rc;
+
+  if (maskedit_event(&ec->mask, window, event, &rc))
     return rc;
 
   if (histview_event(&ec->histogram, window, event, &rc))
@@ -364,10 +435,13 @@ static result_t effecting_handle(wuss_window_t      *window,
     return effecting_redraw(event, task_data);
 
   case wuss_EVENT_MOUSE:
+    if (event->data.mouse.action == wuss_MOUSE_DOWN &&
+        (event->data.mouse.button & wuss_BUTTON_MENU))
+      return effecting_open_menu(ec);
+    if (window == ec->base.window && maskedit_editing(&ec->mask))
+      return maskedit_mouse(&ec->mask, event, ec->scale);
     if (event->data.mouse.action != wuss_MOUSE_DOWN)
       return result_OK;
-    if (event->data.mouse.button & wuss_BUTTON_MENU)
-      return effecting_open_menu(ec);
     if (window == ec->base.window &&
         (event->data.mouse.button & wuss_BUTTON_SELECT))
     {

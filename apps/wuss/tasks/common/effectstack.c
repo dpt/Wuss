@@ -137,6 +137,7 @@ static result_t effectstack_alloc(effectstack_t  *stack,
 
 result_t effectstack_run(effectstack_t  *stack,
                          const bitmap_t *source,
+                         const bitmap_t *mask,
                          int             rechain)
 {
   result_t rc;
@@ -167,8 +168,12 @@ result_t effectstack_run(effectstack_t  *stack,
       return rc;
   }
 
-  return effects_blend_extrapolate(source, &stack->chain, &stack->result,
-                                   stack->level * 256 / 100);
+  rc = effects_blend_extrapolate(source, &stack->chain, &stack->result,
+                                 stack->level * 256 / 100);
+  if (rc != result_OK || mask == NULL)
+    return rc;
+
+  return effects_blend_mask(source, &stack->result, mask, &stack->result);
 }
 
 void effectstack_changed(effectstack_t *stack, int rechain)

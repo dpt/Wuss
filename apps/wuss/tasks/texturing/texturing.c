@@ -489,7 +489,7 @@ static result_t texturing_effect(void                      *client,
   rc = bitmap_init(NULL, &src, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL, (void *) in);
   if (rc == result_OK)
-    rc = effectstack_run(&fx->stack, &src, fx->rechain);
+    rc = effectstack_run(&fx->stack, &src, NULL, fx->rechain);
   fx->rechain = 1; /* anything else that dirties the node changes in */
   if (rc != result_OK)
     return rc;
