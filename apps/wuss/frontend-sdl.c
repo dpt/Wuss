@@ -67,6 +67,16 @@ static const crt_params_t sdl_crt_defaults =
 
 /* ----------------------------------------------------------------------- */
 
+/* wuss_frontend::flags bits */
+enum
+{
+  sdl_FLAG_FULLSCREEN     = 1u << 0, /* window is full screen: the screen
+                                      * resolution follows the display */
+  sdl_FLAG_RESIZE_PENDING = 1u << 1, /* hand out a wuss_INPUT_RESIZE on the
+                                      * next poll */
+  sdl_FLAG_BUSY           = 1u << 2  /* see wuss_frontend_set_busy */
+};
+
 struct wuss_frontend
 {
   SDL_Window          *window;
@@ -78,10 +88,7 @@ struct wuss_frontend
   int                  scr_width;
   int                  scr_height;
   int                  scale; /* device pixels per screen pixel; see WUSS_SDL_*_SCALE */
-  bool                 fullscreen; /* window is full screen: the screen
-                                    * resolution follows the display */
-  bool                 resize_pending; /* hand out a wuss_INPUT_RESIZE on
-                                        * the next poll */
+  unsigned int         flags; /* sdl_FLAG_* */
   size2d_t             windowed; /* screen size to go back to on leaving
                                   * full screen */
   int                  depth; /* framebuffer bits per pixel: 32 (bgrx8888), 16 (rgb565), 15 (rgbx5551), 8 (p8), 4 (p4), 2 (p2) or 1 (p1) */
@@ -95,7 +102,6 @@ struct wuss_frontend
   Uint64               next_frame; /* SDL_GetTicksNS() deadline for the next present */
   SDL_Cursor          *cursors[5]; /* by wuss_pointer_shape_t, then the
                                     * busy one; each made on first use */
-  bool                 busy;       /* see wuss_frontend_set_busy */
   wuss_pointer_shape_t shape;      /* see wuss_frontend_set_cursor */
   SDL_Cursor          *art;        /* made from art_image, else NULL to use
                                     * cursors[] */
@@ -189,7 +195,7 @@ static SDL_FRect sdl_screen_rect(const wuss_frontend_t *fe)
   SDL_GetWindowSizeInPixels(fe->window, &win_w, &win_h);
   border = WUSS_SDL_BORDER * SDL_GetWindowPixelDensity(fe->window);
 
-  if (fe->fullscreen)
+  if (fe->flags & sdl_FLAG_FULLSCREEN)
   {
     r.w = (float) (fe->scr_width  * fe->scale);
     r.h = (float) (fe->scr_height * fe->scale);
@@ -339,9 +345,9 @@ result_t wuss_frontend_open(int               width,
   fe->crt_params = sdl_crt_defaults;
 
   /* SDL may not send ENTER_FULLSCREEN for a window created full screen */
-  fe->fullscreen     = fullscreen;
-  fe->resize_pending = fullscreen;
-  fe->windowed       = SIZE2D(width, height);
+  if (fullscreen)
+    fe->flags = sdl_FLAG_FULLSCREEN | sdl_FLAG_RESIZE_PENDING;
+  fe->windowed = SIZE2D(width, height);
 
   fe->pixels = malloc((size_t) stride * height);
   if (fe->pixels == NULL)
@@ -500,7 +506,7 @@ result_t wuss_frontend_resize(wuss_frontend_t *fe,
     bitmap_init(NULL, &fe->conv, SIZE2D(width, height), pixelfmt_bgrx8888,
                width * sizeof(pixelfmt_bgrx8888_t), NULL, new_conv);
 
-  if (!fe->fullscreen)
+  if ((fe->flags & sdl_FLAG_FULLSCREEN) == 0)
   {
     sdl_fit_window(fe);
   }
@@ -510,7 +516,7 @@ result_t wuss_frontend_resize(wuss_frontend_t *fe,
      * feed back through SDL_EVENT_WINDOW_RESIZED). A size picked here wins
      * over a resize the zoom queued, and the zoom becomes the largest that
      * fits it. */
-    fe->resize_pending = false;
+    fe->flags &= ~sdl_FLAG_RESIZE_PENDING;
     SDL_GetWindowSizeInPixels(fe->window, &win_w, &win_h);
     fe->scale = MIN(win_w / width, win_h / height);
     fe->scale = CLAMP(fe->scale, WUSS_SDL_MIN_SCALE, WUSS_SDL_MAX_SCALE);
@@ -537,14 +543,14 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
       return true;
     }
 
-    if (fe->resize_pending)
+    if (fe->flags & sdl_FLAG_RESIZE_PENDING)
     {
       size2d_t size;
       int      win_w, win_h;
 
-      fe->resize_pending = false;
+      fe->flags &= ~sdl_FLAG_RESIZE_PENDING;
       size = fe->windowed;
-      if (fe->fullscreen)
+      if (fe->flags & sdl_FLAG_FULLSCREEN)
       {
         SDL_GetWindowSizeInPixels(fe->window, &win_w, &win_h);
         size = SIZE2D(win_w / fe->scale, win_h / fe->scale);
@@ -684,36 +690,36 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
       return true;
 
     /* a change the user made is a choice; one requested at start-up
-     * (--fullscreen) arrives with fe->fullscreen already set, and one made
-     * by a reset finds the choice already matching */
+     * (--fullscreen) arrives with sdl_FLAG_FULLSCREEN already set, and one
+     * made by a reset finds the choice already matching */
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
-      if (!fe->fullscreen)
+      if ((fe->flags & sdl_FLAG_FULLSCREEN) == 0)
         fe->windowed = SIZE2D(fe->scr_width, fe->scr_height);
-      if (!fe->fullscreen &&
+      if ((fe->flags & sdl_FLAG_FULLSCREEN) == 0 &&
           (g_choices.flags & choices_FLAG_FULLSCREEN) == 0)
       {
         g_choices.flags |= choices_FLAG_FULLSCREEN;
         (void) choices_save();
       }
-      fe->fullscreen     = true;
-      fe->resize_pending = true;
+      fe->flags |= sdl_FLAG_FULLSCREEN | sdl_FLAG_RESIZE_PENDING;
       continue;
 
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-      if (fe->fullscreen && (g_choices.flags & choices_FLAG_FULLSCREEN))
+      if ((fe->flags & sdl_FLAG_FULLSCREEN) &&
+          (g_choices.flags & choices_FLAG_FULLSCREEN))
       {
         g_choices.flags &= ~choices_FLAG_FULLSCREEN;
         (void) choices_save();
       }
-      fe->fullscreen     = false;
-      fe->resize_pending = true;
+      fe->flags &= ~sdl_FLAG_FULLSCREEN;
+      fe->flags |= sdl_FLAG_RESIZE_PENDING;
       continue;
 
     case SDL_EVENT_WINDOW_RESIZED:
       /* the full-screen size can settle after ENTER_FULLSCREEN (macOS
        * animates into it), or the display mode can change under it */
-      if (fe->fullscreen)
-        fe->resize_pending = true;
+      if (fe->flags & sdl_FLAG_FULLSCREEN)
+        fe->flags |= sdl_FLAG_RESIZE_PENDING;
       continue;
 
     case SDL_EVENT_MOUSE_WHEEL:
@@ -856,10 +862,10 @@ void wuss_frontend_zoom(wuss_frontend_t *fe, int delta)
     return;
 
   fe->scale = scale;
-  if (fe->fullscreen)
+  if (fe->flags & sdl_FLAG_FULLSCREEN)
   {
     /* the window can't grow: the resolution follows the zoom instead */
-    fe->resize_pending = true;
+    fe->flags |= sdl_FLAG_RESIZE_PENDING;
     return;
   }
   sdl_fit_window(fe);
@@ -944,13 +950,13 @@ static void sdl_update_cursor(wuss_frontend_t *fe)
   };
   int i;
 
-  if (!fe->busy && fe->art != NULL)
+  if ((fe->flags & sdl_FLAG_BUSY) == 0 && fe->art != NULL)
   {
     (void) SDL_SetCursor(fe->art);
     return;
   }
 
-  i = fe->busy ? (int) NELEMS(fe->cursors) - 1 : (int) fe->shape;
+  i = (fe->flags & sdl_FLAG_BUSY) ? (int) NELEMS(fe->cursors) - 1 : (int) fe->shape;
   if (fe->cursors[i] == NULL)
     fe->cursors[i] = SDL_CreateSystemCursor(ids[i]);
 
@@ -960,7 +966,10 @@ static void sdl_update_cursor(wuss_frontend_t *fe)
 
 void wuss_frontend_set_busy(wuss_frontend_t *fe, bool busy)
 {
-  fe->busy = busy;
+  if (busy)
+    fe->flags |= sdl_FLAG_BUSY;
+  else
+    fe->flags &= ~sdl_FLAG_BUSY;
   sdl_update_cursor(fe);
 }
 
