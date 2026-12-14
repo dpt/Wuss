@@ -35,6 +35,14 @@ typedef struct ball
 }
 ball_t;
 
+/* ball_task::flags bits */
+enum
+{
+  ball_FLAG_PAUSED  = 1u << 0, /* Menu > Pause; idle does nothing while set */
+  ball_FLAG_GRAVITY = 1u << 1, /* Menu > Gravity; dy grows each tick */
+  ball_FLAG_DAMPING = 1u << 2  /* Menu > Damping; wall bounces lose speed */
+};
+
 /* window A's task: balls that bounce off the content box's edges, so the
  * redraw loop has something moving to repaint every frame. SELECT grabs the
  * ball under the pointer, which follows the pointer until release and is
@@ -50,9 +58,7 @@ typedef struct ball_task
 {
   taskapp_instance_t  base;
   wuss_menu_item_t    menu_items[7]; /* per-instance, not a shared static */
-  int               paused; /* Menu > Pause; idle does nothing while set */
-  int                 gravity; /* Menu > Gravity; dy grows each tick */
-  int                 damping; /* Menu > Damping; wall bounces lose speed */
+  unsigned int        flags; /* ball_FLAG_* */
   colour_t            bg;
   wuss_colourlist_t   colours; /* Menu > Colours, its one row Background */
   ball_t              balls[BALL_MAX];
@@ -152,7 +158,7 @@ static result_t ball_init(ball_task_t *task)
                                                                    0x00)];
   task->nballs  = 1;
   task->grabbed = -1;
-  task->damping = 1;
+  task->flags   = ball_FLAG_DAMPING;
 
   task->balls[0].x     = 50;
   task->balls[0].y      = 50;
@@ -299,9 +305,12 @@ static result_t ball_mouse(wuss_mouse_action_t action,
 
   if (button & wuss_BUTTON_MENU)
   {
-    wuss_menu_tick_item(&bc->base.menu, BALL_MENU_PAUSE, bc->paused);
-    wuss_menu_tick_item(&bc->base.menu, BALL_MENU_GRAVITY, bc->gravity);
-    wuss_menu_tick_item(&bc->base.menu, BALL_MENU_DAMPING, bc->damping);
+    wuss_menu_tick_item(&bc->base.menu, BALL_MENU_PAUSE,
+                        bc->flags & ball_FLAG_PAUSED);
+    wuss_menu_tick_item(&bc->base.menu, BALL_MENU_GRAVITY,
+                        bc->flags & ball_FLAG_GRAVITY);
+    wuss_menu_tick_item(&bc->base.menu, BALL_MENU_DAMPING,
+                        bc->flags & ball_FLAG_DAMPING);
 
     return wuss_menu_open_at_pointer(bc->base.delegate, &bc->base.menu,
                                      &bc->base.menu_handle);
@@ -351,6 +360,7 @@ static result_t ball_idle(void *task_data)
   box_t        content;
   point_t      scroll;
   int          width, height;
+  int          damping;
   int          i;
 
   bc = task_data;
@@ -362,13 +372,15 @@ static result_t ball_idle(void *task_data)
   if (bc->base.window == NULL)
     return result_OK;
 
-  if (bc->paused)
+  if (bc->flags & ball_FLAG_PAUSED)
     return result_OK;
 
   wuss_window_get_content_bounds(bc->base.window, &content);
   wuss_window_get_scroll(bc->base.window, &scroll);
   width  = content.x1 - content.x0;
   height = content.y1 - content.y0;
+
+  damping = (bc->flags & ball_FLAG_DAMPING) != 0;
 
   for (i = 0; i < bc->nballs; i++)
   {
@@ -384,16 +396,16 @@ static result_t ball_idle(void *task_data)
     old_x = b->x;
     old_y = b->y;
 
-    if (bc->gravity)
+    if (bc->flags & ball_FLAG_GRAVITY)
       b->dy = MIN(b->dy + 1, BALL_MAX_DY);
 
     b->x += b->dx;
     b->y += b->dy;
 
-    if (b->x - b->radius < scroll.x)               { b->x = scroll.x + b->radius;              BALL_BOUNCE(b->dx, bc->damping); }
-    else if (b->x + b->radius >= scroll.x + width) { b->x = scroll.x + width - 1 - b->radius;  BALL_BOUNCE(b->dx, bc->damping); }
-    if (b->y - b->radius < scroll.y)               { b->y = scroll.y + b->radius;              BALL_BOUNCE(b->dy, bc->damping); }
-    else if (b->y + b->radius >= scroll.y + height){ b->y = scroll.y + height - 1 - b->radius; BALL_BOUNCE(b->dy, bc->damping); }
+    if (b->x - b->radius < scroll.x)               { b->x = scroll.x + b->radius;              BALL_BOUNCE(b->dx, damping); }
+    else if (b->x + b->radius >= scroll.x + width) { b->x = scroll.x + width - 1 - b->radius;  BALL_BOUNCE(b->dx, damping); }
+    if (b->y - b->radius < scroll.y)               { b->y = scroll.y + b->radius;              BALL_BOUNCE(b->dy, damping); }
+    else if (b->y + b->radius >= scroll.y + height){ b->y = scroll.y + height - 1 - b->radius; BALL_BOUNCE(b->dy, damping); }
 
     local = ball_local_box(MIN(old_x, b->x), MIN(old_y, b->y),
                            MAX(old_x, b->x), MAX(old_y, b->y),
@@ -428,7 +440,7 @@ static result_t ball_idle(void *task_data)
         continue;
 
       /* f/4 is 1 + restitution */
-      f   = bc->damping ? 7 : 8;
+      f   = damping ? 7 : 8;
       ma  = a->radius * a->radius;
       mb  = b->radius * b->radius;
       den = ma + mb;
@@ -503,19 +515,20 @@ static result_t ball_menu_select(ball_task_t *bc, const wuss_event_t *event)
  * SELECT pick has already closed it. */
 static result_t ball_toggle(ball_task_t *bc, const wuss_event_t *event)
 {
-  int  index;
-  int *flag;
+  int          index;
+  unsigned int flag;
 
   index = event->data.menu_select.index;
   if (index == BALL_MENU_PAUSE)
-    flag = &bc->paused;
+    flag = ball_FLAG_PAUSED;
   else if (index == BALL_MENU_GRAVITY)
-    flag = &bc->gravity;
+    flag = ball_FLAG_GRAVITY;
   else
-    flag = &bc->damping;
-  *flag = !*flag;
+    flag = ball_FLAG_DAMPING;
+  bc->flags ^= flag;
 
-  wuss_menu_tick_item_live(bc->base.menu_handle, &bc->base.menu, index, *flag);
+  wuss_menu_tick_item_live(bc->base.menu_handle, &bc->base.menu, index,
+                           (bc->flags & flag) != 0);
 
   return result_OK;
 }
