@@ -69,7 +69,7 @@ A `wuss_backdrop_t` is `{ colour, pattern, pattern_bg }`. The `wuss_BACKDROP_COL
 
 ### Symbolic colours
 
-A `wuss_colour_t` is a system-palette index. Values `0..127` are raw indices. `wuss_COLOUR_SYMBOLIC` (128) and above are *symbolic*: roles that wuss resolves to a concrete index against the live palette (and, for the chrome roles, the live config):
+A `wuss_colour_t` is a system-palette index. Values `0..127` are raw indices. `wuss_COLOUR_SYMBOLIC` (128) and above are _symbolic_: roles that wuss resolves to a concrete index against the live palette (and, for the chrome roles, the live config):
 
 - `wuss_COLOUR_BLACK`, `_WHITE`, `_RED`, `_GREEN`, `_BLUE`, `_YELLOW`, `_CYAN`, `_MAGENTA`, `_GREY` — the nearest system-palette entry to the named RGB. This is the same lookup as `wuss_nearest_colour`.
 - `wuss_COLOUR_TITLE_BG`, `_TITLE_FG`, `_BUTTON_HILIGHT`, `_BUTTON_SHADOW`, `_BUTTON_PRESSED`, `_ACCENT_BG`, `_ACCENT_FG`, `_BACKDROP`, `_WINDOW`, `_MENU` — echo the matching `wuss_config_t` field (`furniture.title.bg`, `bevel.light`, `bevel.dark`, `bevel.pressed`, `backdrop.colour`, `body.window`, `body.menu`, …). When `config` is NULL, `body.window` (work-area fill) defaults to `wuss_COLOUR_GREY` and `body.menu` (menu fill) to `wuss_COLOUR_WHITE`.
@@ -135,6 +135,7 @@ wuss_task_t;
 - `wuss_WINDOW_NO_RESIZE` — no resize button in the bottom-right corner.
 - `wuss_WINDOW_NO_RESIZE_BLIT` — a resize (drag or toggle-size) always fully redraws the window's content. It does not blit the preserved region. Use it when a task's rendering depends on window size and a partial redraw cannot patch it (e.g. a layout that spans the whole window).
 - `wuss_WINDOW_NO_REDRAW` — Wuss delivers no `wuss_EVENT_REDRAW` for this window. Wuss fills its backdrop and draws its icons, and that is its whole appearance. Use it for a window that is nothing but backdrop and/or icons (a label-only dialogue, say). The task then needs no empty redraw handler. And if the window shares a task with a window that does paint, that handler needs no window-handle check.
+- `wuss_WINDOW_TEXT` — the content holds editable text. While the pointer is over the content and not over an icon, `wuss_get_pointer_shape` gives `wuss_POINTER_SHAPE_CARET`. `wuss_window_set_text` sets or clears the flag later, e.g. as a task enters or leaves an edit mode. Jottings and Hexing use it.
 
 Wuss ignores `wuss_WINDOW_NO_CLOSE`/`NO_BACK`/`NO_TOGGLE_SIZE` if `flags` includes `wuss_WINDOW_NO_TITLEBAR`. `NO_VSCROLL`/`NO_HSCROLL`/`NO_RESIZE`/`NO_RESIZE_BLIT`/`NO_REDRAW` always apply.
 
@@ -158,6 +159,7 @@ void     wuss_window_detach(wuss_window_t *toolbar);
   - `0` to centre.
 
   `offset` then shifts it that many pixels further along. It can overhang the parent. Several toolbars on one edge stack outwards in the order of attachment, and their outlines overlap in the same way. A hidden toolbar gives up its place.
+
 - **Size.** A toolbar keeps its own size whatever the parent's size. You can resize a toolbar, and its neighbours move to suit. The parent's maximum size and toggle-size take no account of its toolbars.
 - **Overrun.** The content of a toolbar or pane is its shown icons. If it has no icons or draws its own content, the content is its document. If the content is larger than the content area, it scrolls as the icon bar does. This applies to an overrun axis without a scrollbar. While the pointer rests within 16 pixels of either end, each idle moves the content 6 pixels that way. This does not happen while a press or drag is in progress.
 - **Screen edges.** A toolbar stays on screen, and overlaps the parent if necessary, until its edge of the parent goes off the screen. Then the toolbar goes too. Wuss clamps only the axis at right angles to the edge. It clamps the toolbars on one edge together.
@@ -334,6 +336,7 @@ In a redraw callback, start drawing at `bounds.x0 - scroll.x`, `bounds.y0 - scro
   3. the task's `wuss_EVENT_REDRAW` handler.
 
   So a task always draws over the background and any icons, never under them. A `wuss_WINDOW_NO_REDRAW` window skips the last step. It gets only the background and icons.
+
 - `wuss_invalidate` / `wuss_window_invalidate` mark a screen-space or window-local region dirty. Window management calls them automatically for its own changes. But when a task's content changes on its own (e.g. an animation), the task must call one of them itself. It passes the union of the old and new areas that need repainting.
 - `wuss_redraw_dirty` repaints only the accumulated dirty region, then clears it. If a backdrop is configured, it first paints the backdrop colour into each dirty region. Without a configured backdrop, Wuss repaints only windows, not the background between or behind them. So if a caller's invalidation can expose background (e.g. after a window move), the caller must first clear that region itself.
 - `wuss_get_dirty_count`/`wuss_get_dirty(wuss, index, out)` fetch the currently accumulated dirty regions without redrawing. Wuss coalesces the regions as they accumulate, up to a fixed cap. Past the cap, it merges the pair of regions whose union adds the least area, with `box_list_add`.
@@ -358,6 +361,7 @@ Icons are dynamic, and their window owns them:
   - flags.
 
   A `wuss_ICON_TYPE_ACTION` must pass a real `bg`. Passing `wuss_NO_BACKGROUND` gives `result_WUSS_BAD_ICON`. An unknown type also gives `result_WUSS_BAD_ICON`. An out-of-range `fg`/`bg` gives `result_WUSS_BAD_COLOUR`.
+
 - `wuss_icon_destroy(window, icon)` — NULL-safe.
 - `wuss_icon_set_text(window, icon, text)`, `wuss_icon_set_hidden(window, icon, hidden)`, `wuss_icon_set_selected(window, icon, selected)`.
 - Getters: `wuss_icon_get_bbox`, `wuss_icon_get_type`, `wuss_icon_get_text` (never `NULL`), `wuss_icon_get_selected`.
@@ -388,6 +392,7 @@ A writable can have a **validation rule**. The rule limits the characters that t
   - `wuss_VALIDATION_UNSIGNED` (`0-9`), `_SIGNED` (`0-9 -`), `_DECIMAL` (`0-9 - .`) and `_HEX` (`0-9 A-F a-f`) are built-in rules that every window has.
 
   An index that names no rule gives `result_WUSS_BAD_INDEX` from `wuss_icon_create`. If a later table lacks the index, the field has no rule.
+
 - A typed key that the rule refuses goes to the task as `wuss_EVENT_KEY`. A paste drops the refused characters and keeps the rest.
 - The rules check single characters only. `_SIGNED` accepts `1-2`, so the task must still parse the value.
 - The seed text and `wuss_icon_set_text` do not go through the rule.

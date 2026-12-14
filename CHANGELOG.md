@@ -14,6 +14,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   quarter turn at random, shaped by the chosen easing curve.
 - Sofa: Move light holds a solid model still and sends the light round it.
 - Solid drags of a bitmap (`wuss_drag_start_bitmap`) cast a shadow.
+- `wuss_gridview_set_ordered`, `wuss_gridview_insertion` and
+  `wuss_gridview_select_range`. A drag in an ordered grid shows an I-beam
+  insertion marker and moves the whole selection, in its existing order.
+  The effect stack in Effecting and Texturing uses it.
+- Writable validation rules. `spec.validation` names a window rule, set
+  with `wuss_window_set_validation`, or a built-in (unsigned, signed,
+  decimal, hex). A rule lists allowed codepoint ranges, can invert them and
+  can hide the text behind a display character. Numeric fields in Painting,
+  Lettering, Scale view and Configuring take digits only. The colour
+  picker's hex field takes hex digits and `#`. Icons shows a digits-only
+  and a secret field.
+- `wuss_WINDOW_TEXT` and `wuss_window_set_text`: the pointer becomes a caret
+  over the content of a text window. Jottings (in Edit mode) and Hexing set
+  it.
+- Font slots have names: `wuss_FONT_SLOT_REGULAR`, `_BOLD`, `_SYMBOL`,
+  `_ITALIC` and `_BOLD_ITALIC`. The italic (3) and bold italic (4) slots are
+  new, and `wuss_MAX_FONTS` rises to 5. Jottings and Reading draw Markdown
+  italic and bold italic spans in them. An icon cannot select slot 4.
+- Font menus list each family's faces lightest first, upright before
+  italic.
+- Jottings: a note's Font submenu chooses its font family.
+- Task manager: the Apps window groups system tasks and apps under
+  headings, each with a subtotal. A Screen row shows the frontend and
+  framebuffer memory. The window has a toggle-size icon and draws its text
+  in the palette's black.
+- Lettering: Round and Italic nibs, 2 to 6 pixels across, for the glyph
+  editor's pencil.
+- Lettering: Italic in the Transform box slants each glyph about the
+  baseline. If a transform would push ink off the cell, the error names the
+  edges to grow.
+- Lettering: a glyph dragged from one face's grid drops on another face's
+  grid or on any glyph editor, and copies its ink and advance there.
+- Filing: the RISC OS Filer's keyboard shortcuts. Open parent moves from
+  Ctrl-Shift-Up to Ctrl-B. Home, End, Page Up and Page Down scroll the
+  window. Menu shortcut labels can name INS, BKSP, TAB, RETURN, HOME, END,
+  PGUP and PGDN.
+- Filing: a Shift double-click on a directory that is already open closes
+  that directory's viewer.
+- Program information windows show the project version (`WUSS_VERSION`).
 
 ### Changed
 
@@ -21,6 +60,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   to a View submenu.
 - Doughnut, Fern, Oscillating and Saturn: the menus follow the menu standard.
   Save and Colours come first, then the other rows as one group.
+- Library and task structs keep their boolean state in one flags word each.
+  Task descriptors set `.flags` from the `taskapp_desc_FLAG_*` bits.
+- Display: the CRT effect options are shaded on RISC OS.
+- Effecting: the Level row is shaded while the effect stack is empty.
+
+### Fixed
+
+- A DataOpen for a missing file is claimed by its app, which reports the
+  missing file and opens no instance.
+- Closing a window opened from a menu key gives the focus back.
+- Jottings and Reading draw bold spans in the system bold face.
+- Effecting frees an image's instance when the image closes.
+- The icon pool of an autoclose task no longer leaks.
+- A mode change is charged to no task in the Task Manager.
+- The Task Manager takes its shown stats at idle only.
+- `saveas` initialises `keep_open`.
 
 ## [0.29.0] - 2026-12-10
 
@@ -1143,8 +1198,8 @@ separately.
   into the handle, not a borrowed `wuss_t *`, so they can safely outlive
   `wuss_destroy()`).
 - `wuss_menu_item_t` / icon rows gain an optional colour chip
-  (`wuss_MENU_ITEM_SWATCH` / `wuss_ICON_FLAGS_SWATCH` plus a `wuss_colour_t
-  swatch` field), drawn in the left gutter where the tick sits; a chip wins
+  (`wuss_MENU_ITEM_SWATCH` / `wuss_ICON_FLAGS_SWATCH` plus a
+  `wuss_colour_t swatch` field), drawn in the left gutter where the tick sits; a chip wins
   over a selected tick.
 - Font slot 2 (`WUSS_SYMBOL_FONT`) is now consulted to draw the menu
   selection tick and submenu arrow as glyphs (`WUSS_GLYPH_TICK` `'*'` /
@@ -1245,7 +1300,7 @@ separately.
   space. Clicks fall through as `wuss_EVENT_MOUSE`; disabled swatches fold fg
   into bg.
 - `WUSS_FURNITURE` and `WUSS_ICONS` CMake options (both default ON) drop the
-  furniture/*.c and icon/*.c files and `#ifdef`-guard every core call site,
+  `furniture/*.c` and `icon/*.c` files and `#ifdef`-guard every core call site,
   struct field and helper that references them. With `WUSS_FURNITURE` off every
   window is chromeless (content box == visible box); with `WUSS_ICONS` off the
   `wuss_icon_*` API is not compiled. Programmatic and wheel scrolling survive
@@ -1419,7 +1474,7 @@ separately.
 - Standard keys, proposed from the RISC OS 3 Style Guide with macOS chords
   filling the gaps (see the keys document). A system key layer ahead of
   `wuss_key` binds Ctrl-F2 close window, Ctrl-Q quit app, Ctrl-Shift-Q quit
-  Wuss, Ctrl-H / Ctrl-Shift-H hide app / others, Ctrl-F11, Ctrl-` and Ctrl-Tab
+  Wuss, Ctrl-H / Ctrl-Shift-H hide app / others, Ctrl-F11, Ctrl-`` ` `` and Ctrl-Tab
   cycle apps and windows, Ctrl-Shift-Esc kill app, Ctrl-Shift-F toggle size,
   Ctrl-Shift-3 save the screen, Ctrl-0 actual size and Ctrl-Shift-Up open
   parent. Save moves to F3; Debug keys move to Shift-F1, Ctrl-Shift-F1 and
@@ -1680,8 +1735,9 @@ separately.
   - `wuss_task_start()` / `wuss_task_stop()` and the by-value task-delegate
     struct are gone. Register a task with
     `wuss_task_create(wuss, const wuss_task_desc_t *, wuss_task_t **)` —
-    `wuss_task_desc_t` is `{ wuss_window_fn_t *handle; void *task_data;
-    const char *name; }` — and tear it down with
+    `wuss_task_desc_t` is
+    `{ wuss_window_fn_t *handle; void *task_data; const char *name; }` —
+    and tear it down with
     `wuss_task_destroy(wuss_task_t *)`, which closes the task's windows,
     fires one `wuss_EVENT_QUIT` and unregisters it.
   - `wuss_task_set_autoclose(wuss_task_t *, int)` opts a task into
@@ -1693,8 +1749,8 @@ separately.
     leading `wuss_t *` or a task-delegate pointer; their first argument is now
     the owning `wuss_task_t *`. The window inherits that task's handler.
   - `wuss_event_kind_t` is a single master enum
-    (`REDRAW, MOUSE, ICON, SCROLL, OPEN, PRE_SHOW, SHOW, PRE_CLOSE, CLOSE,
-    IDLE, QUIT, PALETTE, MENU_SELECT`). Handlers must handle unknown kinds
+    (`REDRAW, MOUSE, ICON, SCROLL, OPEN, PRE_SHOW, SHOW, PRE_CLOSE, CLOSE, IDLE, QUIT, PALETTE, MENU_SELECT`).
+    Handlers must handle unknown kinds
     (fall through / `default:`).
   - New veto-able pre-events. `wuss_window_set_hidden()` now returns
     `result_t`: revealing a hidden window fires `wuss_EVENT_PRE_SHOW` first
@@ -1703,13 +1759,14 @@ separately.
     then `wuss_EVENT_CLOSE`, then closes; the close icon routes through it.
     `wuss_window_close()` stays the forced, unvetoable teardown and fires no
     pre-events.
-  - `wuss_set_palette()` and `wuss_idle()` now broadcast once per *registered
-    task* (in registration order, `window == NULL`), not once per open
+  - `wuss_set_palette()` and `wuss_idle()` now broadcast once per _registered
+    task_ (in registration order, `window == NULL`), not once per open
     window's task.
   - `wuss_menu_open()` takes a `wuss_task_t *` as its first argument. A picked
     leaf now delivers `wuss_EVENT_MENU_SELECT` (with `window == NULL`) to that
-    task — `data.menu_select` carries `{ const struct wuss_menu *menu; int
-    index; wuss_button_t button; }`. `wuss_menu_select_fn_t` is removed.
+    task — `data.menu_select` carries
+    `{ const struct wuss_menu *menu; int index; wuss_button_t button; }`.
+    `wuss_menu_select_fn_t` is removed.
 - The greeble prefab tables (`greeble_prefab_cells` / `greeble_prefab`) are
   regenerated from the current sheet; `GREEBLE_NPREFAB` 103 -> 137.
 - The `wuss` image task resizes the window frame on load (via
@@ -1929,7 +1986,7 @@ separately.
   box first.
 - A scroll-well click's page-and-hold also armed a sausage drag, turning a
   held button into a live scroll; then, once guarded off by region, that
-  guard also blocked a *direct* sausage hit from arming a drag at all —
+  guard also blocked a _direct_ sausage hit from arming a drag at all —
   now gated on whether the click actually paged, not on which region it
   hit.
 - Interactive resize-drag could be dragged past the screen's own
