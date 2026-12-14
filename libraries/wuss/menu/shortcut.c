@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "base/result.h"
+#include "base/utils.h"
 
 #include "wuss/menu.h"
 #include "wuss/task.h"
@@ -24,13 +25,38 @@ static int fold(int c)
   return (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c;
 }
 
+/* Label names for keys with no single character */
+static const struct
+{
+  const char *name;
+  int         code;
+}
+shortcut_names[] =
+{
+  { "SPACE",  ' '                 },
+  { "DEL",    wuss_KEY_DELETE     },
+  { "INS",    wuss_KEY_INSERT     },
+  { "BKSP",   wuss_KEY_BACKSPACE  },
+  { "TAB",    wuss_KEY_TAB        },
+  { "RETURN", wuss_KEY_RETURN     },
+  { "HOME",   wuss_KEY_HOME       },
+  { "END",    wuss_KEY_END        },
+  { "PGUP",   wuss_KEY_PAGE_UP    },
+  { "PGDN",   wuss_KEY_PAGE_DOWN  },
+  { "UP",     wuss_KEY_UP         },
+  { "DOWN",   wuss_KEY_DOWN       },
+  { "LEFT",   wuss_KEY_LEFT       },
+  { "RIGHT",  wuss_KEY_RIGHT      }
+};
+
 /* The key code "name" (a label with any '^' and shift prefix removed) stands
- * for: a single character, "SPACE", "DEL", "UP", "DOWN", "LEFT", "RIGHT" or
- * "F1".."F12". -1 for anything else. "*named" is set for all but a single
- * character, as their Shift state matters. */
+ * for: a single character, a shortcut_names[] name or "F1".."F12". -1 for
+ * anything else. "*named" is set for all but a single character, as their
+ * Shift state matters. */
 static int shortcut_code(const char *name, int *named)
 {
-  int n;
+  size_t i;
+  int    n;
 
   *named = 0;
 
@@ -39,23 +65,9 @@ static int shortcut_code(const char *name, int *named)
 
   *named = 1;
 
-  if (strcmp(name, "SPACE") == 0)
-    return ' ';
-
-  if (strcmp(name, "DEL") == 0)
-    return wuss_KEY_DELETE;
-
-  if (strcmp(name, "UP") == 0)
-    return wuss_KEY_UP;
-
-  if (strcmp(name, "DOWN") == 0)
-    return wuss_KEY_DOWN;
-
-  if (strcmp(name, "LEFT") == 0)
-    return wuss_KEY_LEFT;
-
-  if (strcmp(name, "RIGHT") == 0)
-    return wuss_KEY_RIGHT;
+  for (i = 0; i < NELEMS(shortcut_names); i++)
+    if (strcmp(name, shortcut_names[i].name) == 0)
+      return shortcut_names[i].code;
 
   if (name[0] == 'F' && name[1] >= '1' && name[1] <= '9')
   {

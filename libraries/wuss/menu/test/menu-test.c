@@ -844,6 +844,12 @@ PwFail:
         { "LEFT",  wuss_KEY_RIGHT,  wuss_KEY_MOD_NONE,  wuss_MENU_ITEM_NONE,     0 },
         { "DEL",   wuss_KEY_DELETE, wuss_KEY_MOD_NONE,  wuss_MENU_ITEM_NONE,     1 },
         { "DEL",   wuss_KEY_DELETE, wuss_KEY_MOD_SHIFT, wuss_MENU_ITEM_NONE,     0 },
+        { "INS",   wuss_KEY_INSERT, wuss_KEY_MOD_NONE,  wuss_MENU_ITEM_NONE,     1 },
+        { "INS",   wuss_KEY_DELETE, wuss_KEY_MOD_NONE,  wuss_MENU_ITEM_NONE,     0 },
+        { "BKSP",  wuss_KEY_BACKSPACE,
+                                    wuss_KEY_MOD_NONE,  wuss_MENU_ITEM_NONE,     1 },
+        { "^PGDN", wuss_KEY_PAGE_DOWN,
+                                    wuss_KEY_MOD_CTRL,  wuss_MENU_ITEM_NONE,     1 },
       };
 
       result_t     drc;

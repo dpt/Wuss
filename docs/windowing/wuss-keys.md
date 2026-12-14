@@ -23,7 +23,7 @@ A task's menu shortcuts only fire while one of its windows has the focus (`wuss_
 - `^X` needs Ctrl.
 - A bare label forbids Ctrl.
 - Alt never matches.
-- A `WUSS_MENU_SHIFT` prefix requires Shift. SPACE, DEL and F1..F12 forbid Shift.
+- A `WUSS_MENU_SHIFT` prefix requires Shift. Without it, named keys (SPACE, DEL, INS, BKSP, TAB, RETURN, HOME, END, PGUP, PGDN, the arrows and F1..F12) forbid Shift.
 
 ## System keys
 
@@ -140,7 +140,15 @@ Menu shortcuts (fire when the task has the focus):
 | F6            | Sort by name    | tagging                                                                                                                                                               |
 | Ctrl-F3       | Selected first  | tagging                                                                                                                                                               |
 | Ctrl-R K N    | Rename, Delete, New tag | tagging                                                                                                                                                       |
-| Ctrl-Shift-Up | Open parent     | filing                                                                                                                                                                |
+| Ctrl-A Z      | Select all, Clear selection | filing                                                                                                                                                    |
+| Insert / Ctrl-D | New directory | filing                                                                                                                                                                |
+| Ctrl-B        | Open parent     | filing                                                                                                                                                                |
+| Ctrl-C R N I F T S | Copy, Rename, Count, Info, Find, Set type, Stamp | filing                                                                                                                   |
+| Delete / Ctrl-X | Delete        | filing                                                                                                                                                                |
+| F1 / Backspace | Help           | filing                                                                                                                                                                |
+| F2 F3 F4      | Large icons, Small icons, Full info | filing                                                                                                                                            |
+| Shift-F1..F4  | Sort by name, type, size, date | filing                                                                                                                                                 |
+| F5 F6 F8 F9   | Confirm all, Verbose, Newer, Confirm deletes | filing                                                                                                                                   |
 | Ctrl-P        | Pause           | zxtask                                                                                                                                                                |
 | Ctrl-] Ctrl-[ | Faster, Slower  | zxtask                                                                                                                                                                |
 | Ctrl-M        | Monochromatic   | zxtask                                                                                                                                                                |
@@ -153,6 +161,10 @@ Direct keys:
 | ----------------------------------- | ------------------- | ------------------------------------------------------- |
 | appsfiler filing                    | Arrows              | Move cursor                                             |
 | appsfiler filing                    | Return              | Open item                                               |
+| filing                              | Home / End          | Scroll to top / bottom                                  |
+| filing                              | Page Up / Page Down | Scroll a page                                           |
+| filing                              | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
+| filing                              | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
 | ball chars clock fireworks          | menu shortcuts only | as above                                                |
 | checker                             | Left / Right        | Previous / next pattern                                 |
 | checker                             | Up / Down           | Wider / narrower bands                                  |
