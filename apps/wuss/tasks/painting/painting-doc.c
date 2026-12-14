@@ -812,46 +812,29 @@ const box_t *paintingdoc_selection_outline(const paintingdoc_t *doc, int *n)
   return doc->outline;
 }
 
-/* v / 255, rounded, without a divide */
-static unsigned int div255(unsigned int v)
+/* the part of bm in box, sharing its pixels */
+static bitmap_t sub_view(const bitmap_t *bm, box_t box)
 {
-  return (v + 128 + ((v + 128) >> 8)) >> 8;
+  bitmap_t view;
+
+  view        = *bm;
+  view.base   = (char *) bm->base + (size_t) box.y0 * bm->rowbytes +
+                (size_t) box.x0 * (bm->format == pixelfmt_y8 ? 1 : 4);
+  view.size.w = box.x1 - box.x0;
+  view.size.h = box.y1 - box.y0;
+  return view;
 }
 
 /* blend the drawing in dirty (on the canvas) back towards pre by the mask:
  * pre + (now - pre) * m / 255 for each channel, alpha included */
 static void mask_blend(paintingdoc_t *doc, const bitmap_t *pre, box_t dirty)
 {
-  int             x, y;
-  uint32_t       *now;
-  const uint32_t *was;
-  const uint8_t  *m;
-  unsigned int    k;
-  uint32_t        out;
-  int             shift;
+  bitmap_t was, now, m;
 
-  for (y = dirty.y0; y < dirty.y1; y++)
-  {
-    now = row_of(&doc->bm, y);
-    was = row_of(pre, y);
-    m   = (const uint8_t *) doc->mask.base + (size_t) y * doc->mask.rowbytes;
-    for (x = dirty.x0; x < dirty.x1; x++)
-    {
-      k = m[x];
-      if (k == 255)
-        continue;
-      if (k == 0)
-      {
-        now[x] = was[x];
-        continue;
-      }
-      out = 0;
-      for (shift = 0; shift < 32; shift += 8)
-        out |= (uint32_t) div255(((was[x] >> shift) & 0xFF) * (255 - k) +
-                                 ((now[x] >> shift) & 0xFF) * k) << shift;
-      now[x] = out;
-    }
-  }
+  was = sub_view(pre, dirty);
+  now = sub_view(&doc->bm, dirty);
+  m   = sub_view(&doc->mask, dirty);
+  (void) effects_blend_mask(&was, &now, &m, &now);
 }
 
 /* put back, from the last checkpoint, the pixels of dirty that lie outside the
