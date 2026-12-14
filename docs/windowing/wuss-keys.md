@@ -172,6 +172,7 @@ Direct keys:
 | configuring                         | Return              | Apply the Timing settings (Mousing window)              |
 | curving                             | Left / Right        | Previous / next curve kind                              |
 | curving                             | Up / Down           | Scroll (wheel equivalent)                               |
+| dithering                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | doughnut                            | Arrows              | Rotate (a / b)                                          |
 | doughnut                            | `[` `]`             | Major density down / up                                 |
 | doughnut                            | `,` `.`             | Minor density down / up                                 |
@@ -179,6 +180,7 @@ Direct keys:
 | effecting                           | Delete              | Delete effect (list window)                             |
 | effecting                           | Return              | Apply the effects (stack window)                        |
 | effecting                           | Escape              | Reset the effects (stack window)                        |
+| effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
 | greebling                           | Left / Right        | Previous / next palette (Right = ADJUST)                |
 | greebling                           | Space               | Reseed (SELECT)                                         |
@@ -193,7 +195,7 @@ Direct keys:
 | hexing                              | Printable           | Type a byte (characters)                                |
 | lettering                           | Arrows              | Nudge glyph (editor), move cursor (grid)                |
 | lettering                           | `+` `=` / `-`       | Zoom in / out (editor)                                  |
-| lettering                           | `1`                 | Actual size (editor)                                    |
+| lettering                           | `1`-`9`             | Zoom 1x to 9x (editor)                                  |
 | lettering                           | F3                  | Save the preview as a PNG (preview)                     |
 | minesweeping                        | Arrows              | Move cursor                                             |
 | minesweeping                        | Return              | Uncover (SELECT)                                        |
@@ -210,7 +212,7 @@ Direct keys:
 | painting                            | T                   | Start or end a mask edit                                |
 | painting                            | `[` `]`             | Size down / up                                          |
 | painting                            | `+` `=` / `-`       | Zoom in / out                                           |
-| painting                            | `1`                 | Actual size                                             |
+| painting                            | `1`-`9`             | Zoom 100% to 900%                                       |
 | painting                            | Return              | Commit moved pixels where they lie                      |
 | painting                            | Escape              | End mask edit, else undo move, else drop selection     |
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
@@ -232,7 +234,7 @@ Direct keys:
 | texturing                           | Escape              | Reset the effects (stack window)                        |
 | viewing                             | Space / Shift-Space | Next / previous image                                   |
 | viewing                             | `+` `=` / `-`       | Zoom in / out (not while tiled)                         |
-| viewing                             | `1`                 | Actual size                                             |
+| viewing                             | `1`-`9`             | Zoom 100% to 900% (not while tiled)                     |
 | viewing                             | Arrows              | Scroll                                                  |
 | viewing                             | Page Up / Page Down | Scroll by page                                          |
 | viewing                             | Home / End          | Top left / bottom                                       |

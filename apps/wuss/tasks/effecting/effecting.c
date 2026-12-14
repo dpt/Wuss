@@ -134,17 +134,13 @@ static result_t effecting_fit(effecting_task_t *ec)
 /* one "Scale view" dialogue for every instance */
 static displaymenu_scale_t effecting_scaleview;
 
-/* The "Scale view" dialogue's choice */
-static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
-                                           int                     percent,
-                                           void                   *opaque)
+/* Scale the view as a "Scale view" choice asks. */
+static void effecting_scale(effecting_task_t       *ec,
+                            wuss_scaleview_choice_t choice,
+                            int                     percent)
 {
-  effecting_task_t *ec;
-
-  ec = ((displaymenu_scale_t *) opaque)->owner;
-
-  if (ec == NULL || ec->base.window == NULL)
-    return result_OK;
+  if (ec->base.window == NULL)
+    return;
 
   ec->scale = displaymenu_scale_percent(ec->base.window, choice, percent,
                                         ec->source.size);
@@ -154,6 +150,18 @@ static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
   wuss_window_invalidate_visible(ec->base.window);
   if (effecting_fit(ec) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
     (void) wuss_window_place(ec->base.window, &displaymenu_fit_place);
+}
+
+/* The "Scale view" dialogue's choice */
+static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
+                                           int                     percent,
+                                           void                   *opaque)
+{
+  effecting_task_t *ec;
+
+  ec = ((displaymenu_scale_t *) opaque)->owner;
+  if (ec != NULL)
+    effecting_scale(ec, choice, percent);
 
   return result_OK;
 }
@@ -467,6 +475,15 @@ static result_t effecting_handle(wuss_window_t      *window,
                              event);
 
   case wuss_EVENT_KEY:
+    /* 1 to 9 scale the view to 100% to 900% */
+    if (event->data.key.code >= '1' && event->data.key.code <= '9' &&
+        (event->data.key.modifiers &
+         (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
+    {
+      effecting_scale(ec, wuss_SCALEVIEW_SCALE,
+                      (event->data.key.code - '0') * 100);
+      return result_OK;
+    }
     return wuss_menu_dispatch_shortcut(ec->base.delegate, &ec->base.menu,
                                        event);
 

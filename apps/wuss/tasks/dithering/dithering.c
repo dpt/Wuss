@@ -711,17 +711,13 @@ static int dithering_fixed_row(const dithering_task_t *dt)
 /* one "Scale view" dialogue for every instance */
 static displaymenu_scale_t dithering_scaleview;
 
-/* The "Scale view" dialogue's choice */
-static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
-                                           int                     percent,
-                                           void                   *opaque)
+/* Scale the view as a "Scale view" choice asks. */
+static void dithering_scale(dithering_task_t       *dt,
+                            wuss_scaleview_choice_t choice,
+                            int                     percent)
 {
-  dithering_task_t *dt;
-
-  dt = ((displaymenu_scale_t *) opaque)->owner;
-
-  if (dt == NULL || dt->base.window == NULL)
-    return result_OK;
+  if (dt->base.window == NULL)
+    return;
 
   dt->scale = displaymenu_scale_percent(dt->base.window, choice, percent,
                                         dt->source.size);
@@ -731,6 +727,18 @@ static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
   wuss_window_invalidate_visible(dt->base.window);
   if (dithering_fit(dt) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
     (void) wuss_window_place(dt->base.window, &displaymenu_fit_place);
+}
+
+/* The "Scale view" dialogue's choice */
+static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
+                                           int                     percent,
+                                           void                   *opaque)
+{
+  dithering_task_t *dt;
+
+  dt = ((displaymenu_scale_t *) opaque)->owner;
+  if (dt != NULL)
+    dithering_scale(dt, choice, percent);
 
   return result_OK;
 }
@@ -1467,6 +1475,15 @@ static result_t dithering_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_KEY:
+    /* 1 to 9 scale the view to 100% to 900% */
+    if (event->data.key.code >= '1' && event->data.key.code <= '9' &&
+        (event->data.key.modifiers &
+         (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
+    {
+      dithering_scale(dt, wuss_SCALEVIEW_SCALE,
+                      (event->data.key.code - '0') * 100);
+      return result_OK;
+    }
     return wuss_menu_dispatch_shortcut(dt->base.delegate, &dt->base.menu,
                                        event);
 

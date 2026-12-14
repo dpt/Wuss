@@ -52,8 +52,8 @@
 
 /* ----------------------------------------------------------------------- */
 
-#define LT_ZOOM_DEFAULT 7   /* index into lettering_zooms: 16x */
-#define LT_GRID_ZOOM    4   /* least zoom that shows the pixel grid */
+#define LT_ZOOM_DEFAULT 10  /* index into lettering_zooms: 16x */
+#define LT_GRID_ZOOM    5   /* least zoom that shows the pixel grid: 6x */
 #define LT_EDITOR_MAX_H 384 /* an editor opens no taller than this */
 #define LT_EDITORS      16  /* glyph editors open at once, per face */
 #define LT_STEPS        100 /* undo history, per face */
@@ -67,9 +67,10 @@
 #define LT_SCALES       4   /* preview scales, 1x to 4x */
 #define LT_CHARS_MAX    256 /* codepoints the Characters box sets */
 
+/* index i is (i + 1)x up to 9x, for the 1 to 9 keys */
 static const int lettering_zooms[] =
 {
-  1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 16, 24, 32, 48, 64
 };
 
 /* the main menu, opened on the grid */
@@ -1823,7 +1824,8 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   return result_OK;
 }
 
-/* arrows nudge the glyph; + and - zoom, 1 shows it at actual size */
+/* arrows nudge the glyph; + and - zoom, 1 to 9 show it at that many times
+ * actual size */
 static result_t lettering_editor_key(lettering_t        *lt,
                                      int                 e,
                                      const wuss_event_t *event)
@@ -1853,8 +1855,9 @@ static result_t lettering_editor_key(lettering_t        *lt,
   case '-':
     lettering_editor_zoom(lt, ed, ed->zoom - 1);
     return result_OK;
-  case '1':
-    lettering_editor_zoom(lt, ed, 0);
+  case '1': case '2': case '3': case '4': case '5': case '6': case '7':
+  case '8': case '9':
+    lettering_editor_zoom(lt, ed, event->data.key.code - '1');
     return result_OK;
   default:
     return result_WUSS_KEY_UNCLAIMED;

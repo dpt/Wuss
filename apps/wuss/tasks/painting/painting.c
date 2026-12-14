@@ -1305,7 +1305,7 @@ static result_t painting_toggle_tiled(painting_task_t *pt)
   return result_OK;
 }
 
-/* Step the zoom by step levels, or to 1:1 if step is 0 */
+/* Step the zoom by step levels */
 static result_t painting_zoom(painting_task_t *pt, int step)
 {
   static const int zooms[] = { 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64 };
@@ -1316,7 +1316,7 @@ static result_t painting_zoom(painting_task_t *pt, int step)
     ;
   if (step > 0 && zooms[i] > pt->zoom)
     i--; /* between levels, as the Scale view leaves it */
-  i = step ? CLAMP(i + step, 0, (int) NELEMS(zooms) - 1) : 0;
+  i = CLAMP(i + step, 0, (int) NELEMS(zooms) - 1);
 
   return painting_set_zoom(pt, zooms[i]);
 }
@@ -1418,8 +1418,7 @@ static result_t painting_nudge(painting_task_t *pt, int code, int mods)
 
 /* B, H, E, L, R, X, C, D, N, M, F, G, P, S, O, W and I pick the matching
  * tool, T starts or ends a mask edit, [ and ] step the size down and up, + and
- * - zoom, 1 returns to
- * actual size, Space held lets a drag pan, Return commits moved pixels,
+ * - zoom, 1 to 9 set the zoom to that many times actual size, Space held lets a drag pan, Return commits moved pixels,
  * Escape puts them back or else drops the selection and the arrow keys
  * nudge it. Anything else is passed back unclaimed */
 static result_t painting_selection_op(painting_task_t *pt, int op);
@@ -1458,7 +1457,8 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   case ']':           painting_step_size(pt, +1);        return result_OK;
   case '=': case '+': return painting_zoom(pt, +1);
   case '-':           return painting_zoom(pt, -1);
-  case '1':           return painting_zoom(pt, 0);
+  case '1': case '2': case '3': case '4': case '5': case '6': case '7':
+  case '8': case '9': return painting_set_zoom(pt, code - '0');
   case wuss_KEY_RETURN:
     paintingdoc_commit(pt->doc);
     return result_OK;
