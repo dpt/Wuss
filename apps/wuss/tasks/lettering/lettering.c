@@ -1342,16 +1342,76 @@ static result_t lettering_move_codepoints(lettering_t *lt, int from, int to)
   return rc;
 }
 
+static int lettering_editor_of(const lettering_t   *lt,
+                               const wuss_window_t *window);
+
+/* the glyph that a drop at screen point on window lands on, and its face: a
+ * cell of any face's grid, or the glyph of any face's editor. -1 if none */
+static int lettering_drop_target(wuss_window_t *window,
+                                 point_t        point,
+                                 lettering_t  **out)
+{
+  lettering_t *lt;
+  box_t        content;
+  point_t      scroll;
+  int          e;
+
+  if (window == NULL)
+    return -1; /* bare backdrop, or cancelled */
+
+  for (lt = g.open; lt != NULL; lt = lt->next)
+  {
+    *out = lt;
+    if (window == lt->base.window)
+    {
+      wuss_window_get_content_bounds(window, &content);
+      wuss_window_get_scroll(window, &scroll);
+      point = POINT(point.x - content.x0 + scroll.x,
+                    point.y - content.y0 + scroll.y);
+      return wuss_gridview_hit_test(lt->gv, point);
+    }
+
+    e = lettering_editor_of(lt, window);
+    if (e >= 0)
+      return lt->editors[e].gid;
+  }
+
+  return -1;
+}
+
+/* copy glyph from of face src over glyph to of face dst, as one undo step in
+ * dst. As Paste does, the ink keeps its top left corner and the cell clips
+ * it */
+static void lettering_copy_glyph(lettering_t       *dst,
+                                 int                to,
+                                 const lettering_t *src,
+                                 int                from)
+{
+  int x, y;
+
+  lettering_end_stroke(dst);
+  lettering_begin(dst);
+  (void) lettering_touch(dst, to);
+  bmfont_set_advance(dst->font, to,
+                     MIN(bmfont_get_advance(src->font, from), dst->w));
+  for (y = 0; y < dst->h; y++)
+    for (x = 0; x < dst->w; x++)
+      bmfont_set_ink(dst->font, to, x, y,
+                     x < src->w && y < src->h &&
+                     bmfont_get_ink(src->font, from, x, y));
+  lettering_commit(dst, 0);
+  lettering_refresh(dst);
+}
+
 /* the drag ended: a drop on another cell of the grid moves the glyph there
  * (SELECT) or copies it (ADJUST), ink and advance, as one undo step. A move
  * leaves the source's advance, as Clear does, and takes its codepoints. A
- * copy takes none, as a codepoint maps to one glyph */
+ * copy takes none, as a codepoint maps to one glyph. A drop on another
+ * face's grid, or on any glyph editor, copies with either button */
 static void lettering_drop(lettering_t *lt, const wuss_event_t *event)
 {
   int           from;
-  box_t         content;
-  point_t       scroll;
-  point_t       point;
+  lettering_t  *dst;
   int           to;
   int           move;
   int           slot;
@@ -1360,18 +1420,24 @@ static void lettering_drop(lettering_t *lt, const wuss_event_t *event)
 
   from         = lt->drag_gid;
   lt->drag_gid = -1;
-  if (from < 0 || event->data.drag_end.cancelled ||
-      event->data.drag_end.drop != lt->base.window)
+  if (from < 0 || event->data.drag_end.cancelled)
     return;
 
-  wuss_window_get_content_bounds(lt->base.window, &content);
-  wuss_window_get_scroll(lt->base.window, &scroll);
-  point = event->data.drag_end.point;
-  point = POINT(point.x - content.x0 + scroll.x,
-                point.y - content.y0 + scroll.y);
-  to    = wuss_gridview_hit_test(lt->gv, point);
-  if (to < 0 || to == from)
+  to = lettering_drop_target(event->data.drag_end.drop,
+                             event->data.drag_end.point, &dst);
+  if (to < 0 || (dst == lt && to == from))
     return;
+
+  if (dst != lt || event->data.drag_end.drop != lt->base.window)
+  {
+    lettering_copy_glyph(dst, to, lt, from);
+    if (event->data.drag_end.drop == dst->base.window)
+    {
+      wuss_gridview_clear_selection(dst->gv);
+      wuss_gridview_select(dst->gv, to);
+    }
+    return;
+  }
 
   move = (event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0;
 
