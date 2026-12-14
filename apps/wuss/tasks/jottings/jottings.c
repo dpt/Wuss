@@ -20,12 +20,14 @@
 #include "utils/array.h"
 #include "wuss/component/colourmenu.h"
 #include "wuss/component/error.h"
+#include "wuss/component/fontmenu.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
 #include "wuss/window.h"
 
 #include "../apps.h"
 #include "../common/common.h"
+#include "../common/mdfamily.h"
 #include "../common/taskapp.h"
 
 /* Jottings: notes are Markdown, kept in the per-user "Notes" directory once
@@ -52,6 +54,7 @@ enum
 {
   JOTTING_MENU_NEW,
   JOTTING_MENU_COLOUR,
+  JOTTING_MENU_FONT,
   JOTTING_MENU_EDIT,
   JOTTING_MENU_PIN,
   JOTTING_MENU_DELETE,
@@ -64,6 +67,7 @@ typedef struct jotting
   wuss_task_t       *delegate;
   wuss_window_t     *window;
   mdtext_t           md;
+  mdfamily_t         fam;       /* md's font family */
   char              *src;       /* owned Markdown source, terminated */
   int                len;
   int                allocated;
@@ -648,27 +652,33 @@ static wuss_backdrop_t jotting_paper(const jotting_t *note)
 
 static result_t jotting_create(wuss_t *wuss, jotting_t **out)
 {
-  result_t         rc;
-  jotting_t       *note;
-  wuss_task_desc_t desc;
+  result_t           rc;
+  jotting_t         *note;
+  const wuss_menu_t *fontmenu;
+  wuss_task_desc_t   desc;
 
   note = calloc(1, sizeof(*note));
   if (note == NULL)
     return result_OOM;
 
-  note->wuss           = wuss;
-  note->colour         = wuss_get_palette(wuss, NULL)[15]; /* desktop 15 */
-  note->editing        = true; /* a new note is typed into at once */
-  note->md.font        = wuss_get_font(wuss);
-  /* each styled face below may be NULL */
-  note->md.bold        = wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD);
-  note->md.italic      = wuss_get_font_n(wuss, wuss_FONT_SLOT_ITALIC);
-  note->md.bold_italic = wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD_ITALIC);
-  note->md.leading     = 2;
+  note->wuss       = wuss;
+  note->colour     = wuss_get_palette(wuss, NULL)[15]; /* desktop 15 */
+  note->editing    = true; /* a new note is typed into at once */
+  note->md.leading = 2;
+
+  /* the shared picker of font families */
+  fontmenu = mdfamily_menu(wuss);
+  if (fontmenu == NULL)
+  {
+    free(note);
+    return result_OOM;
+  }
+  mdfamily_default(wuss, &note->md, &note->fam);
 
   rc = jotting_set_source(note, "", 0);
   if (rc != result_OK)
   {
+    mdfamily_release(wuss, &note->md, &note->fam);
     free(note);
     return rc;
   }
@@ -679,6 +689,11 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
                       wuss_MENU_ITEM_PRE_OPEN |
                       wuss_MENU_ITEM_BORROWED_SUBMENU,
                       wuss_colourmenu_menu(wuss));
+  /* borrows the font menu's own live wuss_menu_t, so ticks and
+   * wuss_fontmenu_selected keep working */
+  WUSS_MENU_ITEM_MENU(note->items, JOTTING_MENU_FONT, "Font",
+                      wuss_MENU_ITEM_PRE_OPEN |
+                      wuss_MENU_ITEM_BORROWED_SUBMENU, fontmenu);
   WUSS_MENU_ITEM(note->items, JOTTING_MENU_EDIT, "Edit", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(note->items, JOTTING_MENU_PIN, "Pin to backdrop",
                  wuss_MENU_ITEM_DASHED);
@@ -692,6 +707,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
   rc = wuss_task_create(wuss, &desc, &note->delegate);
   if (rc != result_OK)
   {
+    mdfamily_release(wuss, &note->md, &note->fam);
     free(note->src);
     free(note);
     return rc;
@@ -766,6 +782,7 @@ static void jotting_destroy(jotting_t *note)
   if (note->dirty && note->path[0] != '\0')
     (void) jotting_save(note);
 
+  mdfamily_release(note->wuss, &note->md, &note->fam);
   mdtext_free(&note->md);
   free(note->src);
   free(note);
@@ -830,9 +847,26 @@ static result_t jottings_spawn(wuss_t *wuss, void *param, void **out)
 static result_t jotting_menu_select(jotting_t          *note,
                                     const wuss_event_t *event)
 {
-  result_t      rc;
-  wuss_colour_t colour;
-  void         *instance;
+  result_t           rc;
+  const char        *name;
+  const wuss_menu_t *menu;
+  wuss_colour_t      colour;
+  void              *instance;
+
+  name = wuss_fontmenu_selected(note->wuss, event);
+  if (name != NULL)
+  {
+    /* on failure the current font stays */
+    if (mdfamily_pick(note->wuss, &note->md, &note->fam, name) == result_OK)
+      wuss_window_invalidate_visible(note->window);
+
+    /* ADJUST keeps the chain open: retick the open level in place, through
+     * the event's own menu, as mdfamily_menu() could rebuild it */
+    menu = event->data.menu_select.menu;
+    wuss_menu_tick_exclusive_live(note->menu_handle, menu,
+                                  mdfamily_row(&note->fam, menu));
+    return result_OK;
+  }
 
   if (wuss_colourmenu_selected(note->wuss, event, &colour))
   {
@@ -918,6 +952,20 @@ static result_t jotting_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
+    if (event->data.pre_submenu_open.index == JOTTING_MENU_FONT)
+    {
+      const wuss_menu_t *fontmenu;
+
+      /* another task may have rebuilt the shared menu (at a new address)
+       * since it was put in items[]: fetch it again, then tick it */
+      fontmenu = mdfamily_menu(note->wuss);
+      if (fontmenu == NULL)
+        return result_OOM;
+      wuss_fontmenu_set_ticked(note->wuss, mdfamily_row(&note->fam, fontmenu));
+      return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
+                                        event->data.pre_submenu_open.index,
+                                        fontmenu);
+    }
     return wuss_colourmenu_open_rgb(note->wuss, event, "Note colour",
                                     note->colour);
 
@@ -933,13 +981,13 @@ static result_t jotting_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_RELAYOUT:
-    /* follow the system font: the old one may have been released */
-    note->md.font        = wuss_get_font(note->wuss);
-    note->md.bold        = wuss_get_font_n(note->wuss, wuss_FONT_SLOT_BOLD);
-    note->md.italic      = wuss_get_font_n(note->wuss, wuss_FONT_SLOT_ITALIC);
-    note->md.bold_italic = wuss_get_font_n(note->wuss,
-                                           wuss_FONT_SLOT_BOLD_ITALIC);
-    wuss_window_invalidate_visible(note->window);
+    /* follow the system font until the user picks one: the old one may have
+     * been released */
+    if (!note->fam.picked)
+    {
+      mdfamily_default(note->wuss, &note->md, &note->fam);
+      wuss_window_invalidate_visible(note->window);
+    }
     return result_OK;
 
   case wuss_EVENT_CLOSE_ADJUST:

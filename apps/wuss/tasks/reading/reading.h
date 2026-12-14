@@ -16,6 +16,7 @@
 #include "wuss/task.h"
 #include "wuss/window.h"
 
+#include "../common/mdfamily.h"
 #include "../common/taskapp.h"
 #include "../common/textstyle.h"
 
@@ -44,10 +45,7 @@ typedef struct reading_task
   int                 doc_h;      /* document height last set */
   char               path[DPTLIB_MAXPATH]; /* file shown; "" until one
                                    * is loaded */
-  char                family[128]; /* current font family, or "" for
-                                   * sysfont */
-  bool                font_picked; /* the user picked family; else it follows
-                                   * the system font */
+  mdfamily_t          fam;        /* md's font family */
   textstyle_t         style;      /* spacing, alignment and colours, with
                                    * their submenus */
   wuss_menu_item_t    top_items[5]; /* "Font", "Spacing", "Alignment",
