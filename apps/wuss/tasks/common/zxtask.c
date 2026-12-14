@@ -73,6 +73,15 @@ enum
   ZXTASK_SPEED_MENU_SLOWER
 };
 
+/* zxtask::flags bits. Main thread only: the game thread's quit, paused and
+ * deadline_valid stay apart, since bits of one word can't be written from
+ * two threads under different (or no) locks. */
+enum
+{
+  zxtask_FLAG_MONO           = 1u << 0, /* simulate a black and white TV */
+  zxtask_FLAG_THREAD_STARTED = 1u << 1
+};
+
 struct zxtask
 {
   const zxtask_ops_t  *ops;
@@ -87,10 +96,9 @@ struct zxtask
   char                 speed_title[16]; /* "Speed 100%" */
   wuss_menu_handle_t   menu_handle; /* live only between open and close */
   colour_t             palette[16]; /* the screen's colours, mono aware */
-  int                  mono;     /* simulate a black and white TV */
+  unsigned int         flags;    /* zxtask_FLAG_* */
   int                  zoom;     /* pixel scale, 1 or 2 */
   pthread_t            thread;
-  int                  thread_started;
   pthread_mutex_t      lock;     /* guards keys, kempston, border, damage,
                                   * quit, paused and speed */
   pthread_cond_t       wake;     /* signalled on unpause and quit */
@@ -143,7 +151,7 @@ static colour_t zxtask_colour(const zxtask_t *task,
   r = (zx & 2) ? level : 0;
   g = (zx & 4) ? level : 0;
   b = (zx & 1) ? level : 0;
-  if (task->mono)
+  if (task->flags & zxtask_FLAG_MONO)
     r = g = b = zxtask_luma(r, g, b);
 
   return colour_rgb(r, g, b);
@@ -234,14 +242,14 @@ static result_t zxtask_start(zxtask_t *task, wuss_t *wuss)
     wuss_task_destroy(delegate);
     return result_OOM;
   }
-  task->thread_started = 1;
+  task->flags |= zxtask_FLAG_THREAD_STARTED;
 
   return result_OK;
 }
 
 static void zxtask_destroy(zxtask_t *task)
 {
-  if (task->thread_started)
+  if (task->flags & zxtask_FLAG_THREAD_STARTED)
   {
     pthread_mutex_lock(&task->lock);
     task->quit = 1;
@@ -512,7 +520,7 @@ static void zxtask_sync_menu(zxtask_t *task)
   wuss_menu_set_title_live(task->menu_handle, &task->speed_menu,
                            task->speed_title);
   wuss_menu_tick_item_live(task->menu_handle, &task->menu, ZXTASK_MENU_MONO,
-                           task->mono);
+                           task->flags & zxtask_FLAG_MONO);
   wuss_menu_tick_item_live(task->menu_handle, &task->menu, ZXTASK_MENU_ZOOM,
                            task->zoom > 1);
 }
@@ -556,7 +564,7 @@ static result_t zxtask_set_view(zxtask_t *task, int index)
   size2d_t size;
 
   if (index == ZXTASK_MENU_MONO)
-    task->mono = !task->mono;
+    task->flags ^= zxtask_FLAG_MONO;
   else
     task->zoom = 3 - task->zoom;
 
