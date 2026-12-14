@@ -45,3 +45,9 @@ The menu layer (`libraries/wuss/menu/`) owns the menu session. Core reaches it o
 **Edit**: one undoable change to a face. A stroke from press to release is one edit. So is a drag of the advance width, a whole-glyph operation, a move of the baseline or an added row. A run of nudges to one glyph is one edit. It ends when the user does anything else. The preview of a face refreshes when each edit ends, not during it.
 
 **cmap**: the mapping from Unicode codepoints to glyphs. Many codepoints can share one glyph. A glyph that no codepoint reaches is never drawn. Lettering shows the cmap but does not change it.
+
+**Mask**: an 8bpp (`pixelfmt_y8`) bitmap of an image's size that says how much of a change reaches each pixel: 255 all of it, 0 none, levels between a blend. A mask is for one image. See `docs/adr/0004-masks-are-y8-bitmaps.md`.
+
+**Soft selection**: Painting's selection with a mask. Drawing blends through the mask. The selection's region, which the ants show and moves use, is the mask's pixels at 128 and over. Distinct from a **hard selection**, which is a region only. Selection > Hard and Soft pick the mode; Feather blurs the edge and makes the selection soft.
+
+**Mask edit**: a mode in which the pointer paints the mask instead of the image, shown as a red tint where the mask is below 255. In Painting (`T`) the canvas tools paint the mask in grey. In Effecting (Mask > Edit mask) the Mask pane's tools paint it. Escape ends a mask edit in Painting.

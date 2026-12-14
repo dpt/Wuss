@@ -86,6 +86,15 @@ makes an instance of its own.
   Clear selection, Fill, Clear, Undo and Redo when they do not apply. It
   updates them while it stays open. With nothing selected, `F` picks the
   Fill tool instead.
+- Menu > Selection > Hard and Soft pick the selection mode. A soft
+  selection has a mask: drawing blends through it, so a pixel at half level
+  takes half of each change. Feather blurs the selection's edge by its
+  radius (default 4) and makes the selection soft. Moving or transforming
+  the selection makes it hard first.
+- Edit mask (`T`) starts a mask edit: every drawing tool paints the mask in
+  grey, white selecting and black not. A red tint shows the unselected
+  part. `T` or `Esc` ends it, and the selection becomes the mask's pixels
+  at half level and over.
 - Menu > Channels has Red, Green, Blue and Alpha, all ticked to begin with.
   Untick a channel to protect it: the drawing tools, Fill and Clear then
   leave that channel as it was. For example, tick only Alpha and paint with
@@ -174,6 +183,13 @@ fills its polygon with the even-odd rule, the wand uses `region_from_flood`
 and Invert uses `region_invert`. Adding and taking away use `region_union`
 and `region_subtract`.
 `paintingdoc_selection_outline` gives the boundary boxes that the ants draw.
+
+A soft selection adds a `pixelfmt_y8` mask (`paintingdoc_mask`). Each
+operation keeps the pixels it is about to change, draws, then blends old and
+new through the mask with DPTLib's `effects_blend_mask`. A mask edit points
+the document's screen at the mask instead of the current layer, so every
+tool draws on it through `framebuf/paint.h`. See
+[ADR 4](../adr/0004-masks-are-y8-bitmaps.md).
 
 Undo keeps RLE-compressed copies of the current layer, or of every layer for
 a step that adds, deletes, moves, transforms or resizes them. A stroke takes one
