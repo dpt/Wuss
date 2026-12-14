@@ -69,6 +69,15 @@ typedef enum minesweeping_cell_state
 }
 minesweeping_cell_state_t;
 
+/* minesweeping_task::game bits; flags counts flagged cells */
+enum
+{
+  minesweeping_GAME_PLACED   = 1u << 0, /* mines placed yet? */
+  minesweeping_GAME_DEAD     = 1u << 1, /* a mine was revealed */
+  minesweeping_GAME_WON      = 1u << 2,
+  minesweeping_GAME_NEW_BEST = 1u << 3  /* this win beat best[][] */
+};
+
 /* classic minesweeper: SELECT reveals a cell (flood-filling neighbouring
  * zeros), ADJUST toggles a flag. SELECT on a revealed number whose flags
  * match it reveals the rest of its neighbours ("chording"). Mines are
@@ -106,10 +115,7 @@ typedef struct minesweeping_task
   int                      rows, cols, mines;
   bool                     mine[MINESWEEPING_MAX_ROWS][MINESWEEPING_MAX_COLS];
   minesweeping_cell_state_t state[MINESWEEPING_MAX_ROWS][MINESWEEPING_MAX_COLS];
-  bool                     placed;  /* mines placed yet? */
-  bool                     dead;    /* a mine was revealed */
-  bool                     won;
-  bool                     new_best; /* this win beat best[][] */
+  unsigned int             game;    /* minesweeping_GAME_* */
   int                      best[minesweeping_NSIZES][minesweeping_NDIFFICULTIES];
                                      /* fastest win in seconds + 1, per
                                       * size and difficulty; 0 = none yet */
@@ -303,7 +309,7 @@ static void minesweeping_place_mines(minesweeping_task_t *ms,
     placed++;
   }
 
-  ms->placed = true;
+  ms->game |= minesweeping_GAME_PLACED;
 }
 
 /* inclusive-exclusive board-cell range [r0,r1) x [c0,c1) touched by a flood
@@ -332,7 +338,7 @@ static void minesweeping_reveal(minesweeping_task_t    *ms,
 
   if (ms->mine[r][c])
   {
-    ms->dead = true;
+    ms->game |= minesweeping_GAME_DEAD;
     return;
   }
 
@@ -371,15 +377,18 @@ static void minesweeping_chord(minesweeping_task_t    *ms,
 }
 
 /* on a win, keeps the fastest time for the current size and difficulty;
- * new_best says whether this game set it. Session only: not saved. */
+ * minesweeping_GAME_NEW_BEST says whether this game set it. Session only:
+ * not saved. */
 static void minesweeping_record_time(minesweeping_task_t *ms)
 {
   int *best;
 
-  best         = &ms->best[ms->size][ms->difficulty];
-  ms->new_best = (*best == 0 || ms->elapsed + 1 < *best);
-  if (ms->new_best)
-    *best = ms->elapsed + 1;
+  best = &ms->best[ms->size][ms->difficulty];
+  if (*best == 0 || ms->elapsed + 1 < *best)
+  {
+    ms->game |= minesweeping_GAME_NEW_BEST;
+    *best     = ms->elapsed + 1;
+  }
 }
 
 /* on death, reveal every mine so the player sees where they all were */
@@ -407,12 +416,9 @@ static bool minesweeping_check_won(minesweeping_task_t *ms)
 
 static void minesweeping_reset(minesweeping_task_t *ms)
 {
-  ms->placed   = false;
-  ms->dead     = false;
-  ms->won      = false;
-  ms->new_best = false;
-  ms->flags    = 0;
-  ms->elapsed  = 0;
+  ms->game    = 0;
+  ms->flags   = 0;
+  ms->elapsed = 0;
   memset(ms->mine,  0, sizeof(ms->mine));
   memset(ms->state, 0, sizeof(ms->state)); /* minesweeping_HIDDEN == 0 */
   fireball_reset(&ms->boom);
@@ -435,10 +441,17 @@ static void minesweeping_set_size(minesweeping_task_t *ms,
   minesweeping_reset(ms);
 }
 
+/* mines placed and the game not yet lost or won */
+static bool minesweeping_in_play(const minesweeping_task_t *ms)
+{
+  return (ms->game & (minesweeping_GAME_PLACED | minesweeping_GAME_DEAD |
+                      minesweeping_GAME_WON)) == minesweeping_GAME_PLACED;
+}
+
 /* seconds since the first reveal, frozen once the game has ended */
 static void minesweeping_tick_clock(minesweeping_task_t *ms)
 {
-  if (!ms->placed || ms->dead || ms->won)
+  if (!minesweeping_in_play(ms))
     return;
   ms->elapsed = (int) difftime(time(NULL), ms->start_time);
   ms->elapsed = MIN(ms->elapsed, 999); /* keep the HUD's 3 digits in range */
@@ -657,6 +670,7 @@ static result_t minesweeping_redraw(const wuss_event_t *event,
   int                  board_y0;
   int                  r0, c0, r1, c1;
   int                  r, c;
+  bool                 dead;
   const char          *banner;
 
   ms  = task_data;
@@ -736,12 +750,14 @@ static result_t minesweeping_redraw(const wuss_event_t *event,
   if (fireball_active(&ms->boom))
     fireball_render(&ms->boom, scr, bounds->x0, bounds->y0);
 
-  banner = ms->dead     ? "BOOM! Click to retry"    :
-           ms->new_best ? "New best! Click to retry" :
-           ms->won      ? "You win! Click to retry"  : NULL;
+  dead   = (ms->game & minesweeping_GAME_DEAD) != 0;
+  banner = dead                                    ? "BOOM! Click to retry" :
+           (ms->game & minesweeping_GAME_NEW_BEST) ? "New best! Click to retry" :
+           (ms->game & minesweeping_GAME_WON)      ? "You win! Click to retry" :
+           NULL;
   if (banner != NULL)
     minesweeping_draw_banner(ms, scr, bounds, banner,
-                            ms->dead ? ms->colours.dead_bg : ms->colours.won_bg,
+                            dead ? ms->colours.dead_bg : ms->colours.won_bg,
                             ms->colours.banner_fg);
 
   return result_OK;
@@ -754,7 +770,7 @@ static result_t minesweeping_act(minesweeping_task_t *ms,
                                  int                  c,
                                  wuss_button_t        button)
 {
-  if (ms->dead || ms->won)
+  if (ms->game & (minesweeping_GAME_DEAD | minesweeping_GAME_WON))
   {
     /* any click on a finished board starts a fresh game */
     if (button & (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST))
@@ -776,7 +792,7 @@ static result_t minesweeping_act(minesweeping_task_t *ms,
     if (ms->state[r][c] == minesweeping_FLAGGED)
       return result_OK;
 
-    if (!ms->placed)
+    if ((ms->game & minesweeping_GAME_PLACED) == 0)
     {
       minesweeping_place_mines(ms, r, c);
       ms->start_time = time(NULL);
@@ -789,7 +805,7 @@ static result_t minesweeping_act(minesweeping_task_t *ms,
     else
       minesweeping_reveal(ms, r, c, &touched);
 
-    if (ms->dead)
+    if (ms->game & minesweeping_GAME_DEAD)
     {
       minesweeping_reveal_all_mines(ms);
       fireball_burst(&ms->boom,
@@ -802,9 +818,9 @@ static result_t minesweeping_act(minesweeping_task_t *ms,
     else
     {
       minesweeping_tick_clock(ms); /* before won freezes it */
-      ms->won = minesweeping_check_won(ms);
-      if (ms->won)
+      if (minesweeping_check_won(ms))
       {
+        ms->game |= minesweeping_GAME_WON;
         minesweeping_record_time(ms);
         wuss_window_invalidate_visible(ms->base.window); /* banner covers the lot */
       }
@@ -865,7 +881,7 @@ static void minesweeping_menu_update(minesweeping_task_t *ms)
   bool               disabled;
 
   h        = ms->base.menu_handle;
-  disabled = !(ms->placed && !ms->dead && !ms->won);
+  disabled = !minesweeping_in_play(ms);
   wuss_menu_disable_item_live(h, &ms->base.menu, MINESWEEPING_MENU_GIVE_UP,
                               disabled);
   wuss_menu_tick_exclusive_live(h, &ms->size_menu, ms->size);
@@ -991,7 +1007,7 @@ static result_t minesweeping_handle(wuss_window_t      *window,
       fireball_step(&ms->boom);
       wuss_window_invalidate_visible(ms->base.window);
     }
-    if (ms->placed && !ms->dead && !ms->won)
+    if (minesweeping_in_play(ms))
     {
       int was;
 
@@ -1021,11 +1037,11 @@ static result_t minesweeping_handle(wuss_window_t      *window,
     else if (event->data.menu_select.index == MINESWEEPING_MENU_GIVE_UP)
     {
       /* lose on the spot: freeze the clock, then show every mine */
-      if (!ms->placed || ms->dead || ms->won)
+      if (!minesweeping_in_play(ms))
         return result_OK;
 
       minesweeping_tick_clock(ms);
-      ms->dead = true;
+      ms->game |= minesweeping_GAME_DEAD;
       minesweeping_reveal_all_mines(ms);
       minesweeping_menu_update(ms);
       wuss_window_invalidate_visible(ms->base.window);
