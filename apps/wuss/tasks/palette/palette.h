@@ -49,6 +49,13 @@ typedef struct palette_groups
 }
 palette_groups_t;
 
+/* palette_task::flags bits */
+enum
+{
+  palette_FLAG_INVERT = 1u << 0, /* Menu > Invert */
+  palette_FLAG_GREY   = 1u << 1  /* Menu > Greyscale */
+};
+
 /* window D's task: draws every entry of the desktop palette as a square
  * in a grid, so the palette is visible at a glance. A MENU click over the
  * grid opens a picker for every *.hex file under resources/palettes, plus
@@ -80,8 +87,7 @@ typedef struct palette_task
                                   * the physical screen's own palette
                                   * (1/2/4/8bpp) or a "none" label (32bpp
                                   * has no palette) */
-  bool                 invert;
-  bool                 grey; /* Menu > Greyscale */
+  unsigned int         flags; /* palette_FLAG_* */
 
   /* the selected swatch (-1 for none), and the entry the picker edits,
    * fixed when it opens. Each task has its own picker, made on first use,
