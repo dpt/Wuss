@@ -39,6 +39,8 @@ struct paintingdoc
   int                 cur;
   /* the id the next new layer gets */
   int                 nextid;
+  /* entries in outline, below; here to pack with the ints above */
+  int                 noutline;
   /* the current layer's bitmap, sharing its pixels, and a screen on it. every
    * drawing operation works on these */
   bitmap_t bm;
@@ -49,15 +51,14 @@ struct paintingdoc
   /* the steps to undo, oldest first, and those undone, which a new
    * checkpoint drops */
   step_t   undo[PAINTINGDOC_UNDO_MAX];
-  int      nundo;
   step_t   redo[PAINTINGDOC_UNDO_MAX];
+  int      nundo;
   int      nredo;
   /* the selection, or NULL for none, and its boundary pixels for the ants.
    * pre is a raw copy of the canvas as of the last checkpoint, kept while
    * there is a selection so drawing outside it can be put back */
   region_t *sel;
   box_t    *outline;
-  int       noutline;
   uint8_t  *pre;
   /* the selection as paintingdoc_lift found it, or NULL if not lifted. its
    * pixels are in pre */

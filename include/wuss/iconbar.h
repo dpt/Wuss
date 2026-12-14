@@ -91,6 +91,12 @@ typedef struct wuss_iconbar_icon_spec
    *  text. */
   const bitmap_t *image;
 
+  /** An icon already on the bar to place this one directly beside, or NULL
+   *  (the default) to place by side, priority and scan. The new icon joins
+   *  the anchor's side and takes its priority; the placement is fixed at
+   *  creation, so destroying the anchor leaves it where it is. */
+  const wuss_iconbar_icon_t *anchor;
+
   /** Which end of the bar to place the icon at. */
   wuss_iconbar_side_t side;
 
@@ -101,12 +107,6 @@ typedef struct wuss_iconbar_icon_spec
 
   /** Where the priority scan starts; decides where equal priorities go. */
   wuss_iconbar_scan_t scan;
-
-  /** An icon already on the bar to place this one directly beside, or NULL
-   *  (the default) to place by side, priority and scan. The new icon joins
-   *  the anchor's side and takes its priority; the placement is fixed at
-   *  creation, so destroying the anchor leaves it where it is. */
-  const wuss_iconbar_icon_t *anchor;
 
   /** Which side of the anchor, on screen. Ignored without an anchor. */
   wuss_iconbar_beside_t beside;

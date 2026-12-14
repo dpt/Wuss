@@ -385,15 +385,15 @@ typedef union wuss_icon_spec_data
      *  for a positive wuss_scroll delta. 0 (the zero-initialised default)
      *  means 1. */
     int                       step;
+    /** Number of entries in detents. 0 (the zero-initialised default) means
+     *  none. */
+    int                       ndetents;
     /** Values a pointer press or drag snaps to when within 1px of their
      *  position on the groove, in any order. The nearest wins, and values
      *  outside the slider's range are ignored. The wheel and
      *  wuss_icon_set_value do not snap. Borrowed; must outlive the icon (a
      *  static array in practice). May be NULL when ndetents is 0. */
     const int                *detents;
-    /** Number of entries in detents. 0 (the zero-initialised default) means
-     *  none. */
-    int                       ndetents;
   }
   slider;
 
@@ -480,6 +480,11 @@ typedef struct wuss_icon_spec
   box_t                 bbox;
   /** Icon type. */
   wuss_icon_type_t      type;
+  /** wuss_ICON_TYPE_WRITABLE: the validation rule. 0 (the default for a
+   *  zero-initialised spec) is none, wuss_VALIDATION(i) the window's rule i
+   *  and wuss_VALIDATION_UNSIGNED etc. a built-in rule. Ignored by other
+   *  types. */
+  int                   validation;
   /** NUL-terminated label; copied. NULL means "". */
   const char           *text;
   /** Text colour, as an index into the system palette. */
@@ -492,11 +497,6 @@ typedef struct wuss_icon_spec
   wuss_icon_flags_t     flags;
   /** Per-type payload, selected by \c type. */
   wuss_icon_spec_data_t u;
-  /** wuss_ICON_TYPE_WRITABLE: the validation rule. 0 (the default for a
-   *  zero-initialised spec) is none, wuss_VALIDATION(i) the window's rule i
-   *  and wuss_VALIDATION_UNSIGNED etc. a built-in rule. Ignored by other
-   *  types. */
-  int                   validation;
 }
 wuss_icon_spec_t;
 
@@ -554,7 +554,8 @@ wuss_std_height_t;
 /**
  * Standard main-axis size (px) of a text-bearing layout item, derived from
  * the height of the system font (\ref wuss_FONT_SLOT_REGULAR) so that
- * layouts follow a font change. Without a system font a 10px font is assumed.
+ * layouts follow a font change. Without a system font a 10px font is
+ * assumed.
  *
  * \param[in] wuss  Window manager.
  * \param[in] which Which extent.

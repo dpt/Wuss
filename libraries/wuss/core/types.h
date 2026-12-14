@@ -176,8 +176,8 @@ struct wuss_iconpool
 {
   struct atom_set            *names;
   struct wuss_iconpool_entry *entries;
-  int                         nentries;
   bitmap_t                   *bitmaps;
+  int                         nentries;
   int                         nbitmaps;
 };
 #endif
@@ -195,11 +195,11 @@ struct wuss_task
   const char        *name;      /* borrowed, may be NULL */
   list_t             windows;   /* anchor; nodes are window->task_link */
   unsigned int       flags;     /* wuss_TASK__* */
-  wuss_task_t       *parent;    /* NULL, or the task whose destruction takes
-                                 * this one with it; see wuss_set_task_parent */
   int                alloc_owner; /* alloc_counting owner slot charged while it
                                    * handles events: its own, or a child's
                                    * parent's at its creation */
+  wuss_task_t       *parent;    /* NULL, or the task whose destruction takes
+                                 * this one with it; see wuss_set_task_parent */
 #ifdef WUSS_ICONS
   struct wuss_iconpool iconpool; /* private pool, empty until loaded; looked up
                                   * ahead of the shared pool for this task's
@@ -238,14 +238,14 @@ struct wuss
   /* Owned. */
   colour_t                   *palette;
   int                         npalette;
+  /* Bumped by every wuss_clipboard_set, so a frontend can tell when to push
+   * the clipboard text to the host. (Placed here to pack with npalette.) */
+  unsigned int                clipboard_gen;
 
   /* ----- clipboard ----- */
 
   /* Owned UTF-8 text; NULL while empty. See wuss_clipboard_set. */
   char                       *clipboard;
-  /* Bumped by every wuss_clipboard_set, so a frontend can tell when to push
-   * the text to the host. */
-  unsigned int                clipboard_gen;
 
   /* Concrete 0..npalette-1 index for each symbolic wuss_colour_t, indexed by
    * (c - wuss_COLOUR_SYMBOLIC). Unused slots hold wuss_COLOUR_SYMBOLIC so a
@@ -353,6 +353,10 @@ struct wuss
   /* >0 while wuss__relayout_all delivers wuss_EVENT_RELAYOUT; a resize then
    * moves the window to fit the screen, see wuss_window_resize. */
   int                         relayout_depth;
+  /* Set by wuss_window_reveal_now / wuss_menu_open_window_now while a
+   * wuss_EVENT_PRE_SHOW is being delivered, to opt in to the reveal; read and
+   * cleared by wuss__window_set_hidden_ex once delivery returns. */
+  int                         pre_show_proceed;
 
   /* ----- message queue ----- */
 
@@ -535,10 +539,6 @@ struct wuss
   }
   iconbar;
 #endif
-  /* Set by wuss_window_reveal_now / wuss_menu_open_window_now while a
-   * wuss_EVENT_PRE_SHOW is being delivered, to opt in to the reveal; read and
-   * cleared by wuss__window_set_hidden_ex once delivery returns. */
-  int                         pre_show_proceed;
 
   /* ----- core drag ----- */
 
@@ -632,7 +632,6 @@ struct wuss_window
   size2d_t            doc;    /* virtual document extent, set at creation */
   size2d_t            min_doc; /* resize floor, set at creation; see
                                 * wuss__min_content */
-  wuss_window_state_t state;        /* see wuss_window_state_t */
   /* Toolbar links; see wuss_window_attach. A window is either a toolbar
    * (parent set) or may have toolbars (first set), never both. */
   struct
@@ -663,6 +662,8 @@ struct wuss_window
   const wuss_validation_t *rules;
   int                 nrules;
 #endif
+  wuss_window_state_t state;        /* see wuss_window_state_t; last, to pack
+                                     * with nrules */
 };
 
 static inline int wuss__window_keeps_menu(const wuss_window_t *window)

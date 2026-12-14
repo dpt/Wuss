@@ -152,11 +152,11 @@ static struct
   wuss_task_t     *task;
   wuss_dialogue_t *dialogue;
   wuss_icon_t     *icons[ERROR_ICON_LIMIT];
-  int              nicons;
   char            *lines; /* the message's lines, each NUL-terminated, as
                              the message icons show them */
-  int              shown;
   error_report_t  *queue;
+  int              nicons;
+  int              shown;
   int              used;
   int              allocated;
 }

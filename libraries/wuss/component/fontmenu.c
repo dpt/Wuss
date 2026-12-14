@@ -35,14 +35,14 @@ struct wuss__fontmenu
                                     * built from -- callers pass a pathf()
                                     * scratch pointer, so this cannot just
                                     * borrow it */
-  wuss_fontmenu_flags_t flags;     /* what the menu was built with */
   wuss_menu_t          *menu;
   char                **names;     /* owned; sorted labels */
-  int                   nnames;
   char                **families;  /* NESTED: owned family names, one per
                                     * top-level row */
   wuss_menu_t          *subs;      /* NESTED: one submenu per family row */
   wuss_menu_item_t     *subitems;  /* NESTED: nnames rows, sliced by subs */
+  wuss_fontmenu_flags_t flags;     /* what the menu was built with */
+  int                   nnames;
 };
 
 /* Free fm's owned blocks, leaving every pointer cleared so the next call
@@ -96,8 +96,8 @@ typedef struct fontmenu_names
   const alloc_t      *alloc;    /* borrowed; the resolved hooks */
   const wuss_t       *wuss;     /* borrowed; consulted to skip SYSTEM fonts,
                                  * or NULL to skip nothing */
-  int                 families; /* keep only the family part of each name */
   char              **names;
+  int                 families; /* keep only the family part of each name */
   int                 n;
   int                 cap;
   int                 oom; /* a strdup/grow failed; stop and unwind */

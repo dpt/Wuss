@@ -29,6 +29,10 @@ struct wuss__menu
 {
   unsigned int           flags;
 
+  /* stack a borrowed-window level's window was in before the chain moved it
+   * to wuss_STACK_TOP; restored when the level closes. Unused otherwise. */
+  wuss_stack_t           saved_stack;
+
   wuss_t                *wuss;
 
   /* task that opened the chain (from wuss_menu_open); MENU_SELECT is
@@ -39,10 +43,6 @@ struct wuss__menu
   /* the borderless menu window; for a borrowed-window level (see
    * wuss_MENU__BORROWED) the caller's own window instead */
   wuss_window_t         *window;
-
-  /* stack a borrowed-window level's window was in before the chain moved it
-   * to wuss_STACK_TOP; restored when the level closes. Unused otherwise. */
-  wuss_stack_t           saved_stack;
 
   /* window that held the input focus before a borrowed-window level took it
    * for its first writable; refocused when the level closes, unless it has

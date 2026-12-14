@@ -239,8 +239,6 @@ struct filing_task
   wuss_iconbar_icon_t   *iconbar_icon;
 
   filing_window_t         windows[FILING_MAX_WINDOWS];
-  int                    nwindows; /* slots used so far; a closed window's
-                                    * slot stays, window NULL, for reuse */
 
   const bitmap_t        *glyph_directory; /* borrowed from the icon pool */
   const bitmap_t        *glyph_directory_open; /* for a directory with a
@@ -248,12 +246,8 @@ struct filing_task
 
   char                   drag_path[DPTLIB_MAXPATH]; /* file being dragged,
                                        * or "" */
-  unsigned int           load_ref; /* my_ref of an ADJUST-drag's DataLoad,
-                                    * or 0 */
   wuss_window_t         *load_close; /* window to close once load_ref is
                                       * acknowledged */
-  unsigned int           open_retry; /* my_ref of the DataOpen re-sent after
-                                      * starting an app for it, or 0 */
 
   wuss_menu_handle_t     menu_handle;
   wuss_window_t         *menu_window; /* Filer window the menu was opened
@@ -269,7 +263,6 @@ struct filing_task
   wuss_menu_t            sel_menu;
   wuss_menu_item_t       ib_menu_items[FILING_IB_MENU__LIMIT];
   wuss_menu_t            ib_menu;
-  int                    hidden; /* windows hidden by Hide */
 
   wuss_menu_item_t       access_menu_items[FILING_ACCESS__LIMIT];
   wuss_menu_t            access_menu;
@@ -278,11 +271,8 @@ struct filing_task
   const char            *open_with_names[FILING_OPEN_WITH_MAX];
   wuss_menu_item_t       open_with_items[FILING_OPEN_WITH_MAX];
   wuss_menu_t            open_with_menu;
-  unsigned int           options; /* 1 << FILING_OPTIONS_x for each ticked */
   wuss_window_t         *confirm_window; /* window a Delete or Stamp awaits
                                           * confirmation for, or NULL */
-  int                    confirm_op;     /* FILING_SEL_MENU_DELETE or
-                                          * _STAMP */
 
   /* the name box, made as the menu first opens on a task of its own (a
    * dialogue cannot live on a task with other windows to hide), shown as the
@@ -294,10 +284,22 @@ struct filing_task
   wuss_icon_t           *prompt_icons[3]; /* field, Cancel, OK */
   wuss_info_t           *info;            /* Info's submenu */
   wuss_saveas_t         *copy;            /* Copy's submenu */
-  char                   copy_src[DPTLIB_MAXPATH]; /* item Copy copies */
-  int                    prompt_row;      /* the row that showed it */
   wuss_window_t         *prompt_window;   /* the Filer window it acts on */
+  char                   copy_src[DPTLIB_MAXPATH]; /* item Copy copies */
   char                   prompt_leaf[256]; /* selected leaf it acts on */
+
+  /* ints gathered here so they pack without padding */
+  int                    nwindows; /* slots used so far; a closed window's
+                                    * slot stays, window NULL, for reuse */
+  unsigned int           load_ref; /* my_ref of an ADJUST-drag's DataLoad,
+                                    * or 0 */
+  unsigned int           open_retry; /* my_ref of the DataOpen re-sent after
+                                      * starting an app for it, or 0 */
+  int                    hidden; /* windows hidden by Hide */
+  unsigned int           options; /* 1 << FILING_OPTIONS_x for each ticked */
+  int                    confirm_op;     /* FILING_SEL_MENU_DELETE or
+                                          * _STAMP */
+  int                    prompt_row;      /* the prompt's row that showed it */
 };
 
 wuss_window_fn_t filing_handle;

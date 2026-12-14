@@ -444,6 +444,10 @@ typedef struct wuss_fill
    */
   wuss_colour_t    colour;
 
+  /** Pattern background (clear-bit) colour; used only when pattern is not
+   *  screen_PATTERN_SOLID. */
+  wuss_colour_t    pattern_bg;
+
   /**
    * Fill pattern. screen_PATTERN_SOLID (the default) fills flat in colour
    * (or in colour's own fill, see wuss_set_colour_fill); any other value
@@ -452,10 +456,6 @@ typedef struct wuss_fill
    * is wuss_NO_BACKGROUND.
    */
   screen_pattern_t pattern;
-
-  /** Pattern background (clear-bit) colour; used only when pattern is not
-   *  screen_PATTERN_SOLID. */
-  wuss_colour_t    pattern_bg;
 
   /**
    * Optional bitmap tiled over the area instead, as a RISC OS Wimp tile, or
@@ -491,7 +491,7 @@ wuss_backdrop_t;
 /** A flat-colour wuss_backdrop_t (or wuss_NO_BACKGROUND for none), as a
  *  compound literal -- the common case where no fill pattern is wanted. */
 #define wuss_BACKDROP_COLOUR(c) \
-  ((wuss_backdrop_t) { { (c), screen_PATTERN_SOLID, wuss_NO_BACKGROUND, \
+  ((wuss_backdrop_t) { { (c), wuss_NO_BACKGROUND, screen_PATTERN_SOLID, \
                          NULL }, NULL })
 
 /** wuss_BACKDROP_COLOUR(wuss_NO_BACKGROUND): no fill at all, background
@@ -501,7 +501,7 @@ wuss_backdrop_t;
 /** A patterned wuss_backdrop_t: 8x8 pattern p tiled in colour c over
  *  background colour b. */
 #define wuss_BACKDROP_PATTERN(c, p, b) \
-  ((wuss_backdrop_t) { { (c), (p), (b), NULL }, NULL })
+  ((wuss_backdrop_t) { { (c), (b), (p), NULL }, NULL })
 
 /** wuss_config_t titlebar_height value that drops any explicit height and
  *  derives it again from the toolsprites or fonts. */

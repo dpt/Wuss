@@ -84,10 +84,10 @@ struct wuss_gridview
 {
   alloc_t                       alloc;   /* copied hooks; wuss_t not retained */
   wuss_window_t                 *window;
-  int                            count;
   wuss_gridview_item_fn_t       *item_fn;
   wuss_gridview_activate_fn_t   *activate;
   wuss_gridview_drag_fn_t       *drag;    /* NULL: items are not draggable */
+  int                            count;
   int                            press_index; /* item pressed, -1 for none */
   int                            cursor;  /* item arrow keys move from, -1
                                            * for none */

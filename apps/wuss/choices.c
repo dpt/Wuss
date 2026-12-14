@@ -35,9 +35,9 @@ choices_kind_t;
 typedef struct choices_key
 {
   const char    *key;
-  choices_kind_t kind;
   size_t         offset;
   size_t         size; /* CHOICES_STRING: the buffer's size */
+  choices_kind_t kind;
   int            min;  /* CHOICES_INT: the range */
   int            max;
   unsigned int   bit;  /* CHOICES_BOOL: the choices_FLAG_* bit */
@@ -45,19 +45,19 @@ typedef struct choices_key
 choices_key_t;
 
 #define CHOICES_B(k, b) \
-  { k, CHOICES_BOOL, offsetof(choices_t, flags), 0, 0, 0, b }
+  { k, offsetof(choices_t, flags), 0, CHOICES_BOOL, 0, 0, b }
 #define CHOICES_I(k, m, lo, hi) \
-  { k, CHOICES_INT, offsetof(choices_t, m), 0, lo, hi, 0 }
+  { k, offsetof(choices_t, m), 0, CHOICES_INT, lo, hi, 0 }
 #define CHOICES_S(k, m) \
-  { k, CHOICES_STRING, offsetof(choices_t, m), \
-    sizeof(((choices_t *) 0)->m), 0, 0, 0 }
+  { k, offsetof(choices_t, m), sizeof(((choices_t *) 0)->m), \
+    CHOICES_STRING, 0, 0, 0 }
 
 /* in the order they are written */
 static const choices_key_t choices_keys[] =
 {
   CHOICES_I("display.width",            res_width,         128, 8192),
   CHOICES_I("display.height",           res_height,        128, 8192),
-  { "display.depth", CHOICES_DEPTH, offsetof(choices_t, depth), 0, 0, 0, 0 },
+  { "display.depth", offsetof(choices_t, depth), 0, CHOICES_DEPTH, 0, 0, 0 },
   CHOICES_I("display.scale",            scale,             0, 16),
   CHOICES_B("display.fullscreen",       choices_FLAG_FULLSCREEN),
   CHOICES_B("display.crt",              choices_FLAG_CRT),
