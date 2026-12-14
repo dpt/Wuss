@@ -416,8 +416,9 @@ result_t wuss_menu_open_window(wuss_task_t        *task,
                                wuss_menu_handle_t *out)
 {
   result_t           rc;
-  struct wuss__menu *root;
   wuss_t            *wuss;
+  wuss_window_t     *focus;
+  struct wuss__menu *root;
 
   assert(task != NULL);
   assert(window != NULL);
@@ -429,6 +430,9 @@ result_t wuss_menu_open_window(wuss_task_t        *task,
   wuss_window_move(window, at);
   wuss__nudge_visible_onscreen(window);
 
+  /* before the reveal: the window's SHOW handler may take the focus */
+  focus = wuss->focus;
+
   rc = wuss_window_set_hidden(window, 0);
   if (rc != result_OK)
     return rc;
@@ -439,6 +443,9 @@ result_t wuss_menu_open_window(wuss_task_t        *task,
     wuss_window_set_hidden(window, 1);
     return rc;
   }
+
+  if (focus != window)
+    root->saved_focus = focus; /* closing hands the focus back to it */
 
   wuss__menu_install(wuss, root, out);
   return result_OK;
