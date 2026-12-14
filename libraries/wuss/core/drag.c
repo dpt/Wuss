@@ -8,7 +8,8 @@
  * wuss_set_config can flip it mid-drag (it invalidates the whole screen). */
 static int drag_is_solid(const wuss_t *wuss)
 {
-  return wuss->drag.draw != NULL && !wuss->input.outline_drags;
+  return wuss->drag.draw != NULL &&
+         (wuss->input.flags & wuss_INPUT__OUTLINE_DRAGS) == 0;
 }
 
 static void draw_bitmap(screen_t *scr, const box_t *box, void *opaque)

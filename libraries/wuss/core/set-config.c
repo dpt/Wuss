@@ -235,10 +235,13 @@ result_t wuss__apply_config(wuss_t *w, const wuss_config_t *config)
   else
     w->input.drag_threshold_px = WUSS_DEFAULT_DRAG_THRESHOLD_PX;
 
-  w->input.outline_drags     = (config != NULL && config->mouse.outline_drags);
-  w->input.no_window_snap    = (config != NULL && config->mouse.no_window_snap);
-  w->input.no_safe_area_snap = (config != NULL &&
-                                config->mouse.no_safe_area_snap);
+  w->input.flags = 0;
+  if (config != NULL && config->mouse.outline_drags)
+    w->input.flags |= wuss_INPUT__OUTLINE_DRAGS;
+  if (config != NULL && config->mouse.no_window_snap)
+    w->input.flags |= wuss_INPUT__NO_WINDOW_SNAP;
+  if (config != NULL && config->mouse.no_safe_area_snap)
+    w->input.flags |= wuss_INPUT__NO_SAFE_AREA_SNAP;
 
 #ifdef WUSS_ICONS
   {

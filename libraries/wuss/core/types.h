@@ -136,6 +136,14 @@ typedef enum wuss_window_state
 }
 wuss_window_state_t;
 
+/* Internal wuss::input.flags bits, copied from wuss_config_t::mouse. */
+enum
+{
+  wuss_INPUT__OUTLINE_DRAGS     = 1u << 0,
+  wuss_INPUT__NO_WINDOW_SNAP    = 1u << 1,
+  wuss_INPUT__NO_SAFE_AREA_SNAP = 1u << 2
+};
+
 /* Internal wuss_task::flags bits. */
 enum
 {
@@ -315,12 +323,10 @@ struct wuss
   /* Resolved by wuss__apply_config; all > 0. */
   struct
   {
-    int double_click_ms;
-    int double_click_px;
-    int drag_threshold_px;
-    int outline_drags;
-    int no_window_snap;
-    int no_safe_area_snap;
+    int          double_click_ms;
+    int          double_click_px;
+    int          drag_threshold_px;
+    unsigned int flags; /* wuss_INPUT__* */
   }
   input;
 #ifdef WUSS_FURNITURE

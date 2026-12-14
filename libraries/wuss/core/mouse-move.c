@@ -39,8 +39,8 @@ static point_t snap_to_screen(const wuss_window_t *win, point_t p)
   size2d_t size, scr;
   point_t  v;
 
-  edges = !win->wuss->input.no_window_snap;
-  safe  = !win->wuss->input.no_safe_area_snap;
+  edges = (win->wuss->input.flags & wuss_INPUT__NO_WINDOW_SNAP) == 0;
+  safe  = (win->wuss->input.flags & wuss_INPUT__NO_SAFE_AREA_SNAP) == 0;
   if (!edges && !safe)
     return p;
 

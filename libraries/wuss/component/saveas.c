@@ -71,6 +71,17 @@ static const stack_item_t saveas_layout[SA__LIMIT] =
   [SA_SAVE]    = STACK_LEAF(SA_BUTTONS, 0, 0, stack_ALIGN_FILL)
 };
 
+/* wuss_saveas::flags bits */
+enum
+{
+  saveas_FLAG_TRANSFER_ACTIVE = 1u << 0,
+  saveas_FLAG_KEEP_OPEN       = 1u << 1  /* set from the drag's button: an
+                                          * ADJUST drag-save leaves the
+                                          * dialogue open for a repeat save, a
+                                          * SELECT one closes it once the
+                                          * transfer completes */
+};
+
 /* The struct is opaque outside this file, unlike wuss_dialogue/wuss_info --
  * no other component composes with it, so nothing needs its layout. */
 struct wuss_saveas
@@ -91,17 +102,14 @@ struct wuss_saveas
   char                     dir[DPTLIB_MAXPATH]; /* Save puts a bare leaf here;
                                                  * "" for none */
 
-  /* Transfer state; transfer_active gates a fresh drag from starting a
-   * second one and gates a stray reply after a bounce. save_target is the
-   * window, and icon if any (an icon bar icon), the DataSave was addressed
-   * to -- the DataLoad that follows must go back to the same place, since a
-   * wuss_task_t has no single "the" window to derive it from. */
-  int                      transfer_active;
-  int                      keep_open; /* set from the drag's button: an
-                                       * ADJUST drag-save leaves the dialogue
-                                       * open for a repeat save, a SELECT one
-                                       * closes it once the transfer completes */
-  wuss_msg_target_t        save_target;
+  /* Transfer state; saveas_FLAG_TRANSFER_ACTIVE gates a fresh drag from
+   * starting a second one and gates a stray reply after a bounce.
+   * save_target is the window, and icon if any (an icon bar icon), the
+   * DataSave was addressed to -- the DataLoad that follows must go back to
+   * the same place, since a wuss_task_t has no single "the" window to derive
+   * it from. */
+  unsigned int             flags; /* saveas_FLAG_* */
+  wuss_msg_target_t       save_target;
   unsigned int             save_ref;
   unsigned int             load_ref;
 };
@@ -135,7 +143,7 @@ static result_t saveas_action_cancel(wuss_button_t button, void *opaque)
   wuss_saveas_t *sa;
 
   sa = opaque;
-  sa->transfer_active = 0;
+  sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
 
   /* ADJUST cancels any transfer but leaves the dialogue open, as on RISC OS */
   if (!(button & wuss_BUTTON_ADJUST))
@@ -389,7 +397,7 @@ result_t wuss_saveas_create(wuss_t                *wuss,
   sa->option_icon     = NULL;
   sa->opaque          = opaque;
   sa->dir[0]          = '\0';
-  sa->transfer_active = 0;
+  sa->flags           = 0;
   sa->save_target.window = NULL;
   sa->save_target.icon   = NULL;
 
@@ -440,7 +448,7 @@ void wuss_saveas_destroy(wuss_saveas_t *doomed)
 
 void wuss_saveas_set_leafname(wuss_saveas_t *saveas, const char *leafname)
 {
-  if (saveas->transfer_active)
+  if (saveas->flags & saveas_FLAG_TRANSFER_ACTIVE)
     return;
 
   (void) wuss_icon_set_text(wuss_dialogue_window(saveas->dialogue),
@@ -551,7 +559,7 @@ static int saveas_handle_drag_end(wuss_saveas_t      *sa,
   wuss_data_save_t  payload;
   wuss_msg_target_t target;
 
-  if (sa->transfer_active)
+  if (sa->flags & saveas_FLAG_TRANSFER_ACTIVE)
     return 1; /* a transfer is already running: ignore this drag */
   if (event->data.drag_end.cancelled || event->data.drag_end.drop == NULL)
     return 1;
@@ -573,10 +581,12 @@ static int saveas_handle_drag_end(wuss_saveas_t      *sa,
                                       sizeof(payload), 0, &sa->save_ref);
   if (*out_result == result_OK)
   {
-    sa->transfer_active = 1;
-    sa->save_target     = target;
-    sa->keep_open       = (event->data.drag_end.button &
-                           wuss_BUTTON_ADJUST) != 0;
+    sa->save_target = target;
+    sa->flags      |= saveas_FLAG_TRANSFER_ACTIVE;
+    if (event->data.drag_end.button & wuss_BUTTON_ADJUST)
+      sa->flags |= saveas_FLAG_KEEP_OPEN;
+    else
+      sa->flags &= ~saveas_FLAG_KEEP_OPEN;
   }
 
   return 1;
@@ -600,7 +610,7 @@ static result_t saveas_ram_transmit(wuss_saveas_t *sa)
   wuss_hourglass_off(sa->wuss);
   if (rc != result_OK)
   {
-    sa->transfer_active = 0;
+    sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
     return rc;
   }
 
@@ -610,7 +620,7 @@ static result_t saveas_ram_transmit(wuss_saveas_t *sa)
   if (rc != result_OK)
   {
     bitmap_destroy(NULL, payload.bitmap);
-    sa->transfer_active = 0;
+    sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
   }
 
   return rc;
@@ -627,7 +637,7 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
 
   msg = event->data.message;
 
-  if (!sa->transfer_active)
+  if ((sa->flags & saveas_FLAG_TRANSFER_ACTIVE) == 0)
     return 0;
 
   if (msg->action == wuss_MESSAGE_RAM_FETCH && msg->your_ref == sa->save_ref)
@@ -635,7 +645,7 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
     if (sa->bitmap_fn != NULL)
       *out_result = saveas_ram_transmit(sa);
     else
-      sa->transfer_active = 0;
+      sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
 
     return 1;
   }
@@ -647,7 +657,7 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
 
     if (msg->size < sizeof(ack))
     {
-      sa->transfer_active = 0;
+      sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
       return 1;
     }
     memcpy(&ack, msg->data, sizeof(ack));
@@ -656,7 +666,7 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
     *out_result = saveas_call_save(sa, ack.path);
     if (*out_result != result_OK)
     {
-      sa->transfer_active = 0;
+      sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
       return 1;
     }
 
@@ -669,7 +679,7 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
                                         strlen(ack.path) + 1, 0,
                                         &sa->load_ref);
     if (*out_result != result_OK)
-      sa->transfer_active = 0;
+      sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
 
     return 1;
   }
@@ -678,8 +688,8 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
   if (msg->action == wuss_MESSAGE_DATA_LOAD_ACK &&
      msg->your_ref == sa->load_ref)
   {
-    sa->transfer_active = 0;
-    if (!sa->keep_open)
+    sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+    if ((sa->flags & saveas_FLAG_KEEP_OPEN) == 0)
       saveas_dismiss(sa);
 
     return 1;
@@ -697,7 +707,7 @@ static int saveas_handle_bounced(wuss_saveas_t      *sa,
 
   msg = event->data.message;
 
-  if (!sa->transfer_active)
+  if ((sa->flags & saveas_FLAG_TRANSFER_ACTIVE) == 0)
     return 0;
   if (msg->my_ref != sa->save_ref && msg->my_ref != sa->load_ref)
     return 0;
@@ -708,7 +718,7 @@ static int saveas_handle_bounced(wuss_saveas_t      *sa,
       msg->size >= sizeof(wuss_ram_transmit_t))
     bitmap_destroy(NULL, ((const wuss_ram_transmit_t *) msg->data)->bitmap);
 
-  sa->transfer_active = 0;
+  sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
 
   return 1;
 }
