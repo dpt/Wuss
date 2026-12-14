@@ -41,9 +41,9 @@ enum
  * window per section opened by clicking its icon.
  *
  * "Mousing" has a "Buttons" frame with two option icons (right/middle mouse
- * button swap -- g_tasks.swap_mouse_buttons, read by each frontend's
+ * button swap -- tasks_FLAG_SWAP_MOUSE_BUTTONS, read by each frontend's
  * raw-button translator -- and reversed scroll direction --
- * g_tasks.reverse_scroll, read where each frontend fills
+ * tasks_FLAG_REVERSE_SCROLL, read where each frontend fills
  * wuss_input_event_t.wheel) and a "Timing" frame with three writable fields
  * (double-click interval/distance, drag threshold) applied via an "Apply"
  * action calling wuss_set_config, beside a test area holding an animated

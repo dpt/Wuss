@@ -285,9 +285,11 @@ static void display_shade_crt_settings(display_task_t *dc)
  * pick, or to revert the fields */
 static void display_sync(display_task_t *dc)
 {
-  wuss_icon_set_selected(dc->base.window, dc->crt, g_tasks.crt);
+  wuss_icon_set_selected(dc->base.window, dc->crt,
+                         g_tasks.flags & tasks_FLAG_CRT);
   display_shade_crt_settings(dc);
-  wuss_icon_set_selected(dc->base.window, dc->pointer, g_tasks.pointer);
+  wuss_icon_set_selected(dc->base.window, dc->pointer,
+                         g_tasks.flags & tasks_FLAG_POINTER);
   (void) wuss_stringset_set_index(dc->zoom,
                                   wuss_frontend_get_zoom(g_tasks.frontend) - 1);
   (void) wuss_stringset_set_index(dc->colours, display_depth_index());
@@ -322,24 +324,27 @@ static result_t display_change(display_task_t *dc)
     g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
   }
 
-  if (!!wuss_icon_get_selected(dc->crt) != g_tasks.crt)
+  if (!!wuss_icon_get_selected(dc->crt) !=
+      ((g_tasks.flags & tasks_FLAG_CRT) != 0))
   {
-    tasks_set_crt(!g_tasks.crt);
-    if (g_tasks.crt)
+    tasks_set_crt((g_tasks.flags & tasks_FLAG_CRT) == 0);
+    if (g_tasks.flags & tasks_FLAG_CRT)
       g_choices.flags |= choices_FLAG_CRT;
     else
       g_choices.flags &= ~choices_FLAG_CRT;
     /* untick and shade when the platform has no CRT effect */
-    wuss_icon_set_selected(dc->base.window, dc->crt, g_tasks.crt);
+    wuss_icon_set_selected(dc->base.window, dc->crt,
+                           g_tasks.flags & tasks_FLAG_CRT);
     display_shade_crt_settings(dc);
     /* the new surface starts empty: present the whole frame */
-    g_tasks.debug_redraw_all = true;
+    g_tasks.flags |= tasks_FLAG_DEBUG_REDRAW_ALL;
   }
 
-  if (!!wuss_icon_get_selected(dc->pointer) != g_tasks.pointer)
+  if (!!wuss_icon_get_selected(dc->pointer) !=
+      ((g_tasks.flags & tasks_FLAG_POINTER) != 0))
   {
-    tasks_set_pointer(!g_tasks.pointer);
-    if (g_tasks.pointer)
+    tasks_set_pointer((g_tasks.flags & tasks_FLAG_POINTER) == 0);
+    if (g_tasks.flags & tasks_FLAG_POINTER)
       g_choices.flags |= choices_FLAG_POINTER;
     else
       g_choices.flags &= ~choices_FLAG_POINTER;

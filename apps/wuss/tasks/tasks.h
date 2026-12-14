@@ -20,41 +20,54 @@
  * per process, so it is as good as a passed-around context. run_wuss fills
  * the fields before the event loop; tasks_* and the spawn_* callbacks read
  * them. */
+
+/* wuss_app_tasks::flags bits */
+enum
+{
+  tasks_FLAG_QUIT               = 1u << 0, /* set by the "Quit Wuss"
+                                            * task-menu entry */
+  tasks_FLAG_SWAP_MOUSE_BUTTONS = 1u << 1, /* set by the Configuring task's
+                                            * option icon; read by each
+                                            * frontend's raw button
+                                            * translator (sdl_button_to_wuss,
+                                            * mouse_buttons_to_wuss) */
+  tasks_FLAG_REVERSE_SCROLL     = 1u << 2, /* set by the Configuring task's
+                                            * option icon; read where each
+                                            * frontend fills
+                                            * wuss_input_event_t.wheel */
+  tasks_FLAG_CRT                = 1u << 3, /* CRT effect on: requested by
+                                            * --crt, then kept current by
+                                            * tasks_set_crt */
+  tasks_FLAG_POINTER            = 1u << 4, /* software pointer on: requested
+                                            * by --pointer, then kept current
+                                            * by tasks_set_pointer */
+  tasks_FLAG_GREY               = 1u << 5, /* 8bpp screen holds a 256-grey
+                                            * ramp, not colours; set by
+                                            * app_set_mode(..,
+                                            * app_DEPTH_GREY256) */
+  tasks_FLAG_DEBUG_REDRAW_ALL   = 1u << 6, /* set by the launcher's Debug */
+  tasks_FLAG_DEBUG_GARBAGE      = 1u << 7, /* picks (having already called */
+  tasks_FLAG_DEBUG_PIXEL_STRESS = 1u << 8  /* wuss_redraw for Redraw); read
+                                            * and cleared once per frame by
+                                            * wuss_frame */
+};
+
 extern struct wuss_app_tasks
 {
   wuss_t          *wuss;
   wuss_task_t     *menu_task; /* owns the task launcher menus; also the home
                                * task for the shared proginfo singleton, see
                                * tasks_open_menu's "Info" row */
-  bool             quit; /* set by the "Quit Wuss" task-menu entry */
+  unsigned int     flags;    /* tasks_FLAG_* */
   wuss_frontend_t *frontend; /* pushed to on wuss_EVENT_PALETTE; see
                               * task_handle_event */
   bitmap_t        *bm;       /* framebuffer bitmap, likewise */
   int              screen_owner; /* alloc_counting slot charged with the
                                   * frontend's and framebuffer's memory;
                                   * shown by the Task Manager */
-  bool             swap_mouse_buttons; /* set by the Configuring task's
-                                        * option icon; read by each
-                                        * frontend's raw button translator
-                                        * (sdl_button_to_wuss,
-                                        * mouse_buttons_to_wuss) */
-  bool             reverse_scroll; /* set by the Configuring task's option
-                                    * icon; read where each frontend fills
-                                    * wuss_input_event_t.wheel */
-  bool             crt; /* CRT effect on: requested by --crt, then kept
-                         * current by tasks_set_crt */
-  bool             pointer; /* software pointer on: requested by --pointer,
-                             * then kept current by tasks_set_pointer */
   int              pointer_size; /* which of the software pointer's
                                   * POINTER_NSIZES sizes; set by the
                                   * Configuring task */
-  bool             grey; /* 8bpp screen holds a 256-grey ramp, not colours;
-                          * set by app_set_mode(.., app_DEPTH_GREY256) */
-  bool             debug_redraw_all;   /* set by the launcher's Debug picks */
-  bool             debug_garbage;      /* (having already called */
-  bool             debug_pixel_stress; /* wuss_redraw for Redraw); read and
-                                        * cleared once per frame by
-                                        * wuss_frame */
 }
 g_tasks;
 
@@ -118,11 +131,11 @@ result_t tasks_shutdown(void);
 void tasks_reap_apps(void);
 
 /* Switch the frontend's CRT post-effect on or off, recording the outcome in
- * g_tasks.crt. Needs g_tasks.frontend set. */
+ * tasks_FLAG_CRT. Needs g_tasks.frontend set. */
 void tasks_set_crt(bool on);
 
 /* Switch the software pointer on or off (app_set_pointer), recording the
- * outcome in g_tasks.pointer. */
+ * outcome in tasks_FLAG_POINTER. */
 void tasks_set_pointer(bool on);
 
 /* Install the apps named in names, a comma-separated list of launcher-menu
@@ -172,7 +185,7 @@ result_t tasks_entry_spawn(int category, int index);
  * Used to build a paletted screen's full-size palette (nout = whatever
  * bitmap_set_palette will read for the screen's format) from wuss's
  * fixed-size UI palette, at startup and on a mode or theme change.
- * nout 2 (1bpp) or 4 (2bpp), or 256 when g_tasks.grey is set, instead gets
+ * nout 2 (1bpp) or 4 (2bpp), or 256 when tasks_FLAG_GREY is set, instead gets
  * a black-to-white grey ramp. */
 void tasks_build_screen_palette(colour_t       *out,
                                 int             nout,

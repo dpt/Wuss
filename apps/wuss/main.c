@@ -255,7 +255,7 @@ static void wuss_frame(void *arg)
     case wuss_INPUT_QUIT:
       /* a script has nobody to answer an objection, so it quits outright */
       if (scripting)
-        g_tasks.quit = true;
+        g_tasks.flags |= tasks_FLAG_QUIT;
       else
         (void) tasks_shutdown();
       break;
@@ -342,12 +342,12 @@ static void wuss_frame(void *arg)
                            cursor, hotspot);
 
   /* the launcher's Debug picks only set flags; act on them once per frame */
-  garbage    = g_tasks.debug_garbage;
-  stress     = g_tasks.debug_pixel_stress;
-  redraw_all = g_tasks.debug_redraw_all;
-  g_tasks.debug_garbage      = false;
-  g_tasks.debug_pixel_stress = false;
-  g_tasks.debug_redraw_all   = false;
+  garbage        = (g_tasks.flags & tasks_FLAG_DEBUG_GARBAGE) != 0;
+  stress         = (g_tasks.flags & tasks_FLAG_DEBUG_PIXEL_STRESS) != 0;
+  redraw_all     = (g_tasks.flags & tasks_FLAG_DEBUG_REDRAW_ALL) != 0;
+  g_tasks.flags &= ~(tasks_FLAG_DEBUG_GARBAGE |
+                     tasks_FLAG_DEBUG_PIXEL_STRESS |
+                     tasks_FLAG_DEBUG_REDRAW_ALL);
 
   if (garbage)
   {
@@ -415,7 +415,7 @@ static void wuss_frame(void *arg)
   }
 
 #ifdef __EMSCRIPTEN__
-  if (g_tasks.quit)
+  if (g_tasks.flags & tasks_FLAG_QUIT)
     emscripten_cancel_main_loop();
 #endif
 }
@@ -609,12 +609,16 @@ static result_t run_wuss(const char    *resources,
   }
 
   /* grey is an 8bpp screen with a grey ramp, as app_set_mode makes it */
-  g_tasks.grey = (depth == app_DEPTH_GREY256);
+  if (depth == app_DEPTH_GREY256)
+    g_tasks.flags |= tasks_FLAG_GREY;
+  else
+    g_tasks.flags &= ~tasks_FLAG_GREY;
   /* the screen's own slot, for the Task Manager; 0 if none is free */
   g_tasks.screen_owner = alloc_counting_claim_owner();
   alloc_counting_set_owner(g_tasks.screen_owner);
   rc = wuss_frontend_open(scr_width, scr_height, palette, NELEMS(palette),
-                          g_tasks.grey ? 8 : depth, scale, fullscreen,
+                          (g_tasks.flags & tasks_FLAG_GREY) ? 8 : depth,
+                          scale, fullscreen,
                           &pixels, &rowbytes, &fmt, &frontend);
   alloc_counting_set_owner(0);
   logf_info("wuss: wuss_frontend_open -> rc=0x%X (%s)", rc, wuss_result_string(rc));
@@ -739,11 +743,11 @@ static result_t run_wuss(const char    *resources,
 
   /* --crt: the frontend opens plain; switch over now so the Display
    * window's option agrees */
-  if (g_tasks.crt)
+  if (g_tasks.flags & tasks_FLAG_CRT)
     tasks_set_crt(true);
 
   /* --pointer likewise */
-  if (g_tasks.pointer)
+  if (g_tasks.flags & tasks_FLAG_POINTER)
     tasks_set_pointer(true);
 
   {
@@ -759,7 +763,7 @@ static result_t run_wuss(const char    *resources,
       goto Failure;
   }
 
-  g_tasks.quit = false;
+  g_tasks.flags &= ~tasks_FLAG_QUIT;
 
   /* the Pinboard owns the backdrop window, so it starts before anything
    * else can open; a second spawn from the -tasks list does nothing. Jottings
@@ -817,7 +821,7 @@ static result_t run_wuss(const char    *resources,
    * requestAnimationFrame pacing. */
   emscripten_set_main_loop_arg(wuss_frame, &g.frame_ctx, 0, 1);
 #else
-  while (!g_tasks.quit)
+  while ((g_tasks.flags & tasks_FLAG_QUIT) == 0)
     wuss_frame(&g.frame_ctx);
 #endif
 
@@ -902,7 +906,10 @@ static result_t app_set_mode_unowned(size2d_t size, int depth)
   if (rc != result_OK)
     return rc;
 
-  g_tasks.grey = (depth == app_DEPTH_GREY256);
+  if (depth == app_DEPTH_GREY256)
+    g_tasks.flags |= tasks_FLAG_GREY;
+  else
+    g_tasks.flags &= ~tasks_FLAG_GREY;
 
   /* drop the old palette buffer: it's sized for the old format, and
    * bitmap_init would otherwise copy out of it (overrunning if the new
@@ -969,7 +976,8 @@ int app_get_depth(void)
   {
   case pixelfmt_rgbx5551: return 15;
   case pixelfmt_rgb565:   return 16;
-  case pixelfmt_p8:       return g_tasks.grey ? app_DEPTH_GREY256 : 8;
+  case pixelfmt_p8:       return (g_tasks.flags & tasks_FLAG_GREY) ?
+                                 app_DEPTH_GREY256 : 8;
   default:                return 1 << pixelfmt_log2bpp(g.bm.format);
   }
 }
@@ -1037,13 +1045,19 @@ int main(int argc, char *argv[])
   opts.res_width    = g_choices.res_width;
   opts.res_height   = g_choices.res_height;
 
-  g_tasks.swap_mouse_buttons =
-    (g_choices.flags & choices_FLAG_SWAP_BUTTONS) != 0;
-  g_tasks.reverse_scroll     =
-    (g_choices.flags & choices_FLAG_REVERSE_SCROLL) != 0;
-  g_tasks.crt                = (g_choices.flags & choices_FLAG_CRT) != 0;
-  g_tasks.pointer            = (g_choices.flags & choices_FLAG_POINTER) != 0;
-  g_tasks.pointer_size       = g_choices.pointer_size;
+  g_tasks.flags &= ~(tasks_FLAG_SWAP_MOUSE_BUTTONS |
+                     tasks_FLAG_REVERSE_SCROLL |
+                     tasks_FLAG_CRT |
+                     tasks_FLAG_POINTER);
+  if (g_choices.flags & choices_FLAG_SWAP_BUTTONS)
+    g_tasks.flags |= tasks_FLAG_SWAP_MOUSE_BUTTONS;
+  if (g_choices.flags & choices_FLAG_REVERSE_SCROLL)
+    g_tasks.flags |= tasks_FLAG_REVERSE_SCROLL;
+  if (g_choices.flags & choices_FLAG_CRT)
+    g_tasks.flags |= tasks_FLAG_CRT;
+  if (g_choices.flags & choices_FLAG_POINTER)
+    g_tasks.flags |= tasks_FLAG_POINTER;
+  g_tasks.pointer_size = g_choices.pointer_size;
 #ifdef __EMSCRIPTEN__
   opts.tasks        = "Filing,Configuring,Display,Reading"; /* browser has no command line */
 #else

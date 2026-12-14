@@ -25,7 +25,7 @@
 #include "wuss/wuss.h"
 
 #include "frontend.h"
-#include "tasks/tasks.h" /* g_tasks.swap_mouse_buttons */
+#include "tasks/tasks.h" /* tasks_FLAG_SWAP_MOUSE_BUTTONS */
 
 /* This backend takes over the whole screen: it selects a linear mode of the
  * requested size and depth (by mode selector, so RISC OS 3.5 or later),
@@ -379,7 +379,7 @@ static wuss_button_t mouse_buttons_to_wuss(int buttons)
   wuss_button_t b = wuss_BUTTON_NONE;
 
   if (buttons & 4) b |= wuss_BUTTON_SELECT;
-  if (g_tasks.swap_mouse_buttons)
+  if (g_tasks.flags & tasks_FLAG_SWAP_MOUSE_BUTTONS)
   {
     if (buttons & 2) b |= wuss_BUTTON_ADJUST;
     if (buttons & 1) b |= wuss_BUTTON_MENU;

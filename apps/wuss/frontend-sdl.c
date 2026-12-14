@@ -25,7 +25,7 @@
 
 #include "choices.h"
 #include "frontend.h"
-#include "tasks/tasks.h" /* g_tasks.swap_mouse_buttons */
+#include "tasks/tasks.h" /* tasks_FLAG_SWAP_MOUSE_BUTTONS */
 
 /* Screen pixel format for the app, chosen at run time via --depth: 32 =
  * pixelfmt_bgrx8888 (feeds SDL directly, no per-frame conversion); 8 =
@@ -110,7 +110,7 @@ struct wuss_frontend
 
 static wuss_button_t sdl_button_to_wuss(Uint8 button)
 {
-  if (g_tasks.swap_mouse_buttons)
+  if (g_tasks.flags & tasks_FLAG_SWAP_MOUSE_BUTTONS)
   {
     switch (button)
     {
@@ -728,7 +728,8 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
 #endif
         event->kind  = wuss_INPUT_WHEEL;
         event->pos   = POINT(x, y);
-        event->wheel = g_tasks.reverse_scroll ? -(int) wheel : (int) wheel;
+        event->wheel = (g_tasks.flags & tasks_FLAG_REVERSE_SCROLL) ?
+                       -(int) wheel : (int) wheel;
       }
       return true;
 

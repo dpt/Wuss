@@ -26,7 +26,7 @@
 #include "wuss/icon-spec.h"
 #include "wuss/toolsprites.h"
 
-#include "../tasks.h" /* g_tasks.swap_mouse_buttons */
+#include "../tasks.h" /* tasks_FLAG_SWAP_MOUSE_BUTTONS */
 #include "../../choices.h"
 #include "../../pointer.h" /* POINTER_NSIZES */
 #include "../display/display.h" /* display_refresh */
@@ -1243,9 +1243,9 @@ static result_t configuring_section_open(configuring_task_t *task,
     wuss_config_t config;
 
     wuss_icon_set_selected(window, task->swap_icon,
-                           g_tasks.swap_mouse_buttons);
+                           g_tasks.flags & tasks_FLAG_SWAP_MOUSE_BUTTONS);
     wuss_icon_set_selected(window, task->reverse_scroll_icon,
-                           g_tasks.reverse_scroll);
+                           g_tasks.flags & tasks_FLAG_REVERSE_SCROLL);
     wuss_get_config(task->base.wuss, &config);
     wuss_icon_set_selected(window, task->solid_drags_icon,
                            !config.mouse.outline_drags);
@@ -2046,9 +2046,9 @@ static void configuring_sync(configuring_task_t *task)
   if (window != NULL)
   {
     wuss_icon_set_selected(window, task->swap_icon,
-                           g_tasks.swap_mouse_buttons);
+                           g_tasks.flags & tasks_FLAG_SWAP_MOUSE_BUTTONS);
     wuss_icon_set_selected(window, task->reverse_scroll_icon,
-                           g_tasks.reverse_scroll);
+                           g_tasks.flags & tasks_FLAG_REVERSE_SCROLL);
     wuss_icon_set_selected(window, task->solid_drags_icon,
                            g_choices.flags & choices_FLAG_SOLID_DRAGS);
     (void) wuss_stringset_set_index(task->pointer_size, g_tasks.pointer_size);
@@ -2105,17 +2105,21 @@ static result_t configuring_reset_chosen(wuss_error_choice_t choice,
 
   choices_reset();
 
-  g_tasks.swap_mouse_buttons =
-    (g_choices.flags & choices_FLAG_SWAP_BUTTONS) != 0;
-  g_tasks.reverse_scroll     =
-    (g_choices.flags & choices_FLAG_REVERSE_SCROLL) != 0;
-  g_tasks.pointer_size       = g_choices.pointer_size;
-  if (g_tasks.crt != ((g_choices.flags & choices_FLAG_CRT) != 0))
+  g_tasks.flags &= ~(tasks_FLAG_SWAP_MOUSE_BUTTONS |
+                     tasks_FLAG_REVERSE_SCROLL);
+  if (g_choices.flags & choices_FLAG_SWAP_BUTTONS)
+    g_tasks.flags |= tasks_FLAG_SWAP_MOUSE_BUTTONS;
+  if (g_choices.flags & choices_FLAG_REVERSE_SCROLL)
+    g_tasks.flags |= tasks_FLAG_REVERSE_SCROLL;
+  g_tasks.pointer_size = g_choices.pointer_size;
+  if (((g_tasks.flags & tasks_FLAG_CRT) != 0) !=
+      ((g_choices.flags & choices_FLAG_CRT) != 0))
   {
     tasks_set_crt((g_choices.flags & choices_FLAG_CRT) != 0);
-    g_tasks.debug_redraw_all = true;
+    g_tasks.flags |= tasks_FLAG_DEBUG_REDRAW_ALL;
   }
-  if (g_tasks.pointer != ((g_choices.flags & choices_FLAG_POINTER) != 0))
+  if (((g_tasks.flags & tasks_FLAG_POINTER) != 0) !=
+      ((g_choices.flags & choices_FLAG_POINTER) != 0))
     tasks_set_pointer((g_choices.flags & choices_FLAG_POINTER) != 0);
   wuss_frontend_set_fullscreen(g_tasks.frontend,
                                g_choices.flags & choices_FLAG_FULLSCREEN);
@@ -2183,20 +2187,30 @@ static result_t configuring_icon(const wuss_event_t *event, void *task_data)
 
   if (icon == cc->swap_icon)
   {
-    g_tasks.swap_mouse_buttons = !!wuss_icon_get_selected(icon);
-    if (g_tasks.swap_mouse_buttons)
+    if (wuss_icon_get_selected(icon))
+    {
+      g_tasks.flags   |= tasks_FLAG_SWAP_MOUSE_BUTTONS;
       g_choices.flags |= choices_FLAG_SWAP_BUTTONS;
+    }
     else
+    {
+      g_tasks.flags   &= ~tasks_FLAG_SWAP_MOUSE_BUTTONS;
       g_choices.flags &= ~choices_FLAG_SWAP_BUTTONS;
+    }
     return choices_save();
   }
   else if (icon == cc->reverse_scroll_icon)
   {
-    g_tasks.reverse_scroll = !!wuss_icon_get_selected(icon);
-    if (g_tasks.reverse_scroll)
+    if (wuss_icon_get_selected(icon))
+    {
+      g_tasks.flags   |= tasks_FLAG_REVERSE_SCROLL;
       g_choices.flags |= choices_FLAG_REVERSE_SCROLL;
+    }
     else
+    {
+      g_tasks.flags   &= ~tasks_FLAG_REVERSE_SCROLL;
       g_choices.flags &= ~choices_FLAG_REVERSE_SCROLL;
+    }
     return choices_save();
   }
   else if (icon == cc->solid_drags_icon)

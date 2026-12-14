@@ -201,7 +201,7 @@ bool pointer_draw(bitmap_t *bm, box_t *box)
   box_t           screen;
   screen_t        scr;
 
-  if (!g_tasks.pointer || !g_pointer.in_window)
+  if ((g_tasks.flags & tasks_FLAG_POINTER) == 0 || !g_pointer.in_window)
     return false;
 
   image = pointer_image(g_pointer.busy, &at);
@@ -245,7 +245,8 @@ void pointer_set_busy(bool busy)
   box_t box;
 
   g_pointer.busy = busy;
-  if (!g_tasks.pointer || !g_pointer.loaded || g_pointer.hourglass == NULL)
+  if ((g_tasks.flags & tasks_FLAG_POINTER) == 0 || !g_pointer.loaded ||
+      g_pointer.hourglass == NULL)
     return;
 
   /* where the screen last showed the pointer, drawn now or not */
@@ -284,7 +285,8 @@ point_t pointer_clamp(wuss_t *wuss, point_t p, bool scripted)
   box_t   bounds;
   point_t clamped;
 
-  if (!g_tasks.pointer || !wuss_get_pointer_bounds(wuss, &bounds))
+  if ((g_tasks.flags & tasks_FLAG_POINTER) == 0 ||
+      !wuss_get_pointer_bounds(wuss, &bounds))
     return p;
 
   clamped.x = CLAMP(p.x, bounds.x0, bounds.x1 - 1);

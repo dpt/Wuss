@@ -35,7 +35,7 @@ typedef struct wuss_options
 wuss_options_t;
 
 /* Parse argv into opts, which holds the defaults on entry. --crt and
- * --pointer set g_tasks.crt and g_tasks.pointer directly. Returns false,
+ * --pointer set tasks_FLAG_CRT and tasks_FLAG_POINTER directly. Returns false,
  * having printed why, on an unknown option or a bad argument. */
 bool options_parse(int argc, char *argv[], wuss_options_t *opts);
 
