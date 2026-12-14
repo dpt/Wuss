@@ -208,15 +208,17 @@ static const taskapp_desc_t palette_desc =
   .name             = "Palette",
   .purpose          = "Desktop palette swatches",
   .create           = palette_create,
-  .singleton        = true,
+  .flags            = taskapp_desc_FLAG_SINGLETON |
+                      taskapp_desc_FLAG_NO_QUIT |
+                      taskapp_desc_FLAG_ALL_WINDOWS, /* a Screen task's window
+                                                      * is not the base
+                                                      * window */
   .adjust           = palette_screen_create,
   .create_label     = "Desktop palette",
   .adjust_label     = "System palette",
   .iconbar_priority = 0x40000000, /* inside Display */
-  .no_quit          = true,
   .instance_size    = sizeof(palette_task_t),
-  .handle           = palette_handle,
-  .all_windows      = true /* a Screen task's window is not the base window */
+  .handle           = palette_handle
 };
 
 /* Make a task block and open one window on it: the desktop palette, or with

@@ -555,7 +555,8 @@ const taskapp_desc_t painting_desc =
   .new_dialogue  = painting_new_dialogue,
   .instance_size = sizeof(painting_task_t),
   .handle        = painting_handle,
-  .all_windows   = true, /* the toolbars take clicks too */
+  .flags         = taskapp_desc_FLAG_ALL_WINDOWS, /* the toolbars take
+                                                   * clicks too */
   .save_name     = "painting.png",
   .save          = painting_saveas_save,
   .save_bitmap   = painting_saveas_bitmap,

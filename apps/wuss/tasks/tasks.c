@@ -654,7 +654,8 @@ int tasks_editors(filetype_t   type,
     for (i = 0; i < NELEMS(g_editors) && n < max; i++)
     {
       desc = g_editors[i];
-      if (desc->edits_any == (any != 0) && taskapp_edits(desc, type.riscos))
+      if (((desc->flags & taskapp_desc_FLAG_EDITS_ANY) != 0) == (any != 0) &&
+          taskapp_edits(desc, type.riscos))
         names[n++] = desc->name;
     }
   }

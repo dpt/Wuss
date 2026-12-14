@@ -1480,11 +1480,12 @@ const taskapp_desc_t dithering_desc =
   .name          = "Dithering",
   .purpose       = "Error-diffusion image dithering",
   .data_load     = (taskapp_data_load_fn_t) dithering_show,
-  .drop_only     = true,
+  .flags         = taskapp_desc_FLAG_DROP_ONLY |
+                   taskapp_desc_FLAG_ALL_WINDOWS, /* the palette window takes
+                                                   * clicks too */
   .instance_size = sizeof(dithering_task_t),
   .init          = (taskapp_init_fn_t) dithering_init,
   .handle        = dithering_handle,
-  .all_windows   = true, /* the palette window takes clicks too */
   .save          = dithering_saveas_save,
   .save_bitmap   = dithering_saveas_bitmap,
   .data_load_bitmap = dithering_show_bitmap,

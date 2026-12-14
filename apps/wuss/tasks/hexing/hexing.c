@@ -113,13 +113,12 @@ const taskapp_desc_t hexing_desc =
   .name          = "Hexing",
   .purpose       = "Hex editor",
   .data_load     = hexing_load,
-  .drop_only     = true,
+  .flags         = taskapp_desc_FLAG_DROP_ONLY | taskapp_desc_FLAG_EDITS_ANY,
   .instance_size = sizeof(hexing_t),
   .handle        = hexing_handle,
   .save_name     = "Data",
   .save          = hexing_save,
-  .modified      = hexing_modified,
-  .edits_any     = true
+  .modified      = hexing_modified
 };
 
 /* ----------------------------------------------------------------------- */

@@ -143,7 +143,7 @@ result_t tasks_run_type(filetype_t type);
 /* The apps a Filer's "Open with" offers for files of type, installed or not:
  * Filing's editors function (see filing_editors_fn_t). Those whose
  * taskapp_desc_t lists the type come first, in name order, then those with
- * edits_any. The default is the app tasks_run_type starts for the type. */
+ * taskapp_desc_FLAG_EDITS_ANY. The default is the app tasks_run_type starts for the type. */
 int tasks_editors(filetype_t   type,
                   const char **names,
                   int          max,

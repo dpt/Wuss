@@ -406,11 +406,12 @@ const taskapp_desc_t effecting_desc =
   .name          = "Effecting",
   .purpose       = "Apply effects to images",
   .data_load     = (taskapp_data_load_fn_t) effecting_show,
-  .drop_only     = true,
+  .flags         = taskapp_desc_FLAG_DROP_ONLY |
+                   taskapp_desc_FLAG_ALL_WINDOWS, /* the list window takes
+                                                   * clicks and keys too */
   .instance_size = sizeof(effecting_task_t),
   .init          = (taskapp_init_fn_t) effecting_init,
   .handle        = effecting_handle,
-  .all_windows   = true, /* the list window takes clicks and keys too */
   .save          = effecting_saveas_save,
   .save_bitmap   = effecting_saveas_bitmap,
   .data_load_bitmap = effecting_show_bitmap,

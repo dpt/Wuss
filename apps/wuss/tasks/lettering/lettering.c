@@ -391,7 +391,9 @@ static const taskapp_desc_t lettering_desc =
   .open_select   = lettering_fontmenu_select,
   .instance_size = sizeof(lettering_t),
   .handle        = lettering_handle,
-  .all_windows   = true, /* the editors and the preview take clicks too */
+  .flags         = taskapp_desc_FLAG_ALL_WINDOWS, /* the editors and the
+                                                   * preview take clicks
+                                                   * too */
   .save_name     = "Face.png",
   .save          = lettering_save,
   .modified      = lettering_modified

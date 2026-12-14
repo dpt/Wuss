@@ -238,7 +238,7 @@ result_t keys_app_create(wuss_t *wuss)
   {
     .name          = "Keys",
     .purpose       = "Key input and focus",
-    .singleton     = true,
+    .flags         = taskapp_desc_FLAG_SINGLETON,
     .instance_size = sizeof(keys_task_t),
     .init          = (taskapp_init_fn_t) keys_init,
     .handle        = keys_handle

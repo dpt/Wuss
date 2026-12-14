@@ -1047,7 +1047,7 @@ result_t icons_app_create(wuss_t *wuss)
   {
     .name          = "Icons",
     .purpose       = "Every work-area icon type",
-    .singleton     = true,
+    .flags         = taskapp_desc_FLAG_SINGLETON,
     .instance_size = sizeof(icons_task_t),
     .init          = (taskapp_init_fn_t) icons_init,
     .handle        = icons_handle

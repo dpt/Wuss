@@ -1648,7 +1648,8 @@ result_t texturing_app_create(wuss_t *wuss)
     .instance_size = sizeof(texturing_task_t),
     .init          = (taskapp_init_fn_t) texturing_init,
     .handle        = texturing_handle,
-    .all_windows   = true, /* the graph window takes clicks and keys too */
+    .flags         = taskapp_desc_FLAG_ALL_WINDOWS, /* the graph window takes
+                                                     * clicks and keys too */
     .save_name     = "texture.png",
     .save          = texturing_saveas_save,
     .save_bitmap   = texturing_saveas_bitmap,

@@ -2422,11 +2422,12 @@ static const taskapp_desc_t configuring_desc =
 {
   .name          = "Configuring",
   .purpose       = "System settings",
-  .singleton     = true,
+  .flags         = taskapp_desc_FLAG_SINGLETON |
+                   taskapp_desc_FLAG_ALL_WINDOWS, /* the section windows take
+                                                   * clicks too */
   .instance_size = sizeof(configuring_task_t),
   .init          = (taskapp_init_fn_t) configuring_init,
-  .handle        = configuring_handle,
-  .all_windows   = true /* the section windows take clicks too */
+  .handle        = configuring_handle
 };
 
 result_t configuring_app_create(wuss_t *wuss)

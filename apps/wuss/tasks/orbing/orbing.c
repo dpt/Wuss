@@ -1651,7 +1651,8 @@ result_t orbing_app_create(wuss_t *wuss)
     .instance_size = sizeof(orbing_task_t),
     .init          = (taskapp_init_fn_t) orbing_init,
     .handle        = orbing_handle,
-    .all_windows   = true, /* the pane opens the menu too */
+    .flags         = taskapp_desc_FLAG_ALL_WINDOWS, /* the pane opens the
+                                                     * menu too */
     .save_name     = "orbing.png",
     .save          = orbing_saveas_save,
     .save_bitmap   = orbing_saveas_bitmap
