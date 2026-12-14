@@ -689,9 +689,10 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
       if (!fe->fullscreen)
         fe->windowed = SIZE2D(fe->scr_width, fe->scr_height);
-      if (!fe->fullscreen && !g_choices.fullscreen)
+      if (!fe->fullscreen &&
+          (g_choices.flags & choices_FLAG_FULLSCREEN) == 0)
       {
-        g_choices.fullscreen = true;
+        g_choices.flags |= choices_FLAG_FULLSCREEN;
         (void) choices_save();
       }
       fe->fullscreen     = true;
@@ -699,9 +700,9 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
       continue;
 
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-      if (fe->fullscreen && g_choices.fullscreen)
+      if (fe->fullscreen && (g_choices.flags & choices_FLAG_FULLSCREEN))
       {
-        g_choices.fullscreen = false;
+        g_choices.flags &= ~choices_FLAG_FULLSCREEN;
         (void) choices_save();
       }
       fe->fullscreen     = false;

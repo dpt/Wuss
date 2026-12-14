@@ -82,7 +82,7 @@ result_t choices_test(const char *resources)
     goto Failure;
   if (g_choices.res_width != 1024 ||
       g_choices.depth != app_DEPTH_GREY256 ||
-      !g_choices.fullscreen ||
+      (g_choices.flags & choices_FLAG_FULLSCREEN) == 0 ||
       g_choices.backdrop_fg != -1 ||
       strcmp(g_choices.theme, "RISC-OS") != 0)
     goto Failure;
@@ -100,7 +100,7 @@ result_t choices_test(const char *resources)
   printf("test: only changed members differ from the defaults\n");
 
   g_choices = choices_defaults;
-  g_choices.snap_edges = false;
+  g_choices.flags &= ~choices_FLAG_SNAP_EDGES;
   if (choices_test_differ_count() != 1 ||
       !choices_differs(choices_test_key("windows.snap_edges")))
     goto Failure;
@@ -109,7 +109,7 @@ result_t choices_test(const char *resources)
 
   g_choices = choices_defaults;
   g_choices.depth = app_DEPTH_GREY256;
-  g_choices.crt   = true;
+  g_choices.flags |= choices_FLAG_CRT;
   strcpy(g_choices.font, "Homerton Medium");
   parsed = choices_defaults;
   for (i = 0; i < (int) NELEMS(choices_keys); i++)

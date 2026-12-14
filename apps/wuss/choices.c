@@ -40,37 +40,38 @@ typedef struct choices_key
   size_t         size; /* CHOICES_STRING: the buffer's size */
   int            min;  /* CHOICES_INT: the range */
   int            max;
+  unsigned int   bit;  /* CHOICES_BOOL: the choices_FLAG_* bit */
 }
 choices_key_t;
 
-#define CHOICES_B(k, m) \
-  { k, CHOICES_BOOL, offsetof(choices_t, m), 0, 0, 0 }
+#define CHOICES_B(k, b) \
+  { k, CHOICES_BOOL, offsetof(choices_t, flags), 0, 0, 0, b }
 #define CHOICES_I(k, m, lo, hi) \
-  { k, CHOICES_INT, offsetof(choices_t, m), 0, lo, hi }
+  { k, CHOICES_INT, offsetof(choices_t, m), 0, lo, hi, 0 }
 #define CHOICES_S(k, m) \
   { k, CHOICES_STRING, offsetof(choices_t, m), \
-    sizeof(((choices_t *) 0)->m), 0, 0 }
+    sizeof(((choices_t *) 0)->m), 0, 0, 0 }
 
 /* in the order they are written */
 static const choices_key_t choices_keys[] =
 {
   CHOICES_I("display.width",            res_width,         128, 8192),
   CHOICES_I("display.height",           res_height,        128, 8192),
-  { "display.depth", CHOICES_DEPTH, offsetof(choices_t, depth), 0, 0, 0 },
+  { "display.depth", CHOICES_DEPTH, offsetof(choices_t, depth), 0, 0, 0, 0 },
   CHOICES_I("display.scale",            scale,             0, 16),
-  CHOICES_B("display.fullscreen",       fullscreen),
-  CHOICES_B("display.crt",              crt),
-  CHOICES_B("display.software_pointer", pointer),
-  CHOICES_B("mouse.swap_buttons",       swap_buttons),
-  CHOICES_B("mouse.reverse_scroll",     reverse_scroll),
+  CHOICES_B("display.fullscreen",       choices_FLAG_FULLSCREEN),
+  CHOICES_B("display.crt",              choices_FLAG_CRT),
+  CHOICES_B("display.software_pointer", choices_FLAG_POINTER),
+  CHOICES_B("mouse.swap_buttons",       choices_FLAG_SWAP_BUTTONS),
+  CHOICES_B("mouse.reverse_scroll",     choices_FLAG_REVERSE_SCROLL),
   CHOICES_I("mouse.double_click_ms",    double_click_ms,   0, 65535),
   CHOICES_I("mouse.double_click_px",    double_click_px,   0, 65535),
   CHOICES_I("mouse.drag_threshold_px",  drag_threshold_px, 0, 65535),
   CHOICES_I("mouse.pointer_size",       pointer_size,      0,
             POINTER_NSIZES - 1),
-  CHOICES_B("windows.solid_drags",      solid_drags),
-  CHOICES_B("windows.snap_edges",       snap_edges),
-  CHOICES_B("windows.snap_safe_area",   snap_safe_area),
+  CHOICES_B("windows.solid_drags",      choices_FLAG_SOLID_DRAGS),
+  CHOICES_B("windows.snap_edges",       choices_FLAG_SNAP_EDGES),
+  CHOICES_B("windows.snap_safe_area",   choices_FLAG_SNAP_SAFE_AREA),
   CHOICES_S("desktop.theme",            theme),
   CHOICES_S("desktop.palette",          palette),
   CHOICES_S("desktop.font",             font),
@@ -84,9 +85,10 @@ static const choices_key_t choices_keys[] =
 
 const choices_t choices_defaults =
 {
-  640, 480, 4, 0, false, false, false,
-  false, false, 0, 0, 0, 1,
-  true, true, true,
+  choices_FLAG_SOLID_DRAGS | choices_FLAG_SNAP_EDGES |
+  choices_FLAG_SNAP_SAFE_AREA,
+  640, 480, 4, 0,
+  0, 0, 0, 1,
   "", "", "", -1, 0, 0
 };
 
@@ -131,9 +133,9 @@ static bool choices_parse(const choices_key_t *k,
   {
   case CHOICES_BOOL:
     if (strcmp(value, "yes") == 0)
-      *(bool *) out = true;
+      *(unsigned int *) out |= k->bit;
     else if (strcmp(value, "no") == 0)
-      *(bool *) out = false;
+      *(unsigned int *) out &= ~k->bit;
     else
       return false;
     return true;
@@ -178,7 +180,8 @@ static void choices_format(const choices_key_t *k,
   switch (k->kind)
   {
   case CHOICES_BOOL:
-    snprintf(buf, cap, "%s", *(const bool *) p ? "yes" : "no");
+    snprintf(buf, cap, "%s",
+             (*(const unsigned int *) p & k->bit) ? "yes" : "no");
     break;
 
   case CHOICES_DEPTH:
@@ -209,7 +212,8 @@ static bool choices_differs(const choices_key_t *k)
 
   switch (k->kind)
   {
-  case CHOICES_BOOL:   return *(const bool *) live != *(const bool *) def;
+  case CHOICES_BOOL:   return ((*(const unsigned int *) live ^
+                                *(const unsigned int *) def) & k->bit) != 0;
   case CHOICES_STRING: return strcmp(live, def) != 0;
   default:             return *(const int *) live != *(const int *) def;
   }

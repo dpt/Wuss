@@ -325,7 +325,10 @@ static result_t display_change(display_task_t *dc)
   if (!!wuss_icon_get_selected(dc->crt) != g_tasks.crt)
   {
     tasks_set_crt(!g_tasks.crt);
-    g_choices.crt = g_tasks.crt;
+    if (g_tasks.crt)
+      g_choices.flags |= choices_FLAG_CRT;
+    else
+      g_choices.flags &= ~choices_FLAG_CRT;
     /* untick and shade when the platform has no CRT effect */
     wuss_icon_set_selected(dc->base.window, dc->crt, g_tasks.crt);
     display_shade_crt_settings(dc);
@@ -336,7 +339,10 @@ static result_t display_change(display_task_t *dc)
   if (!!wuss_icon_get_selected(dc->pointer) != g_tasks.pointer)
   {
     tasks_set_pointer(!g_tasks.pointer);
-    g_choices.pointer = g_tasks.pointer;
+    if (g_tasks.pointer)
+      g_choices.flags |= choices_FLAG_POINTER;
+    else
+      g_choices.flags &= ~choices_FLAG_POINTER;
   }
 
   res   = wuss_stringset_get_index(dc->resolution);

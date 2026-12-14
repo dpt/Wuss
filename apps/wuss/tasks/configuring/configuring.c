@@ -2018,9 +2018,12 @@ static result_t configuring_apply_mouse(configuring_task_t *cc)
   wuss_config_t config;
 
   wuss_get_config(cc->base.wuss, &config);
-  config.mouse.outline_drags     = !g_choices.solid_drags;
-  config.mouse.no_window_snap    = !g_choices.snap_edges;
-  config.mouse.no_safe_area_snap = !g_choices.snap_safe_area;
+  config.mouse.outline_drags     =
+    (g_choices.flags & choices_FLAG_SOLID_DRAGS) == 0;
+  config.mouse.no_window_snap    =
+    (g_choices.flags & choices_FLAG_SNAP_EDGES) == 0;
+  config.mouse.no_safe_area_snap =
+    (g_choices.flags & choices_FLAG_SNAP_SAFE_AREA) == 0;
   rc = wuss_set_config(cc->base.wuss, &config);
   if (rc != result_OK)
     return rc;
@@ -2047,7 +2050,7 @@ static void configuring_sync(configuring_task_t *task)
     wuss_icon_set_selected(window, task->reverse_scroll_icon,
                            g_tasks.reverse_scroll);
     wuss_icon_set_selected(window, task->solid_drags_icon,
-                           g_choices.solid_drags);
+                           g_choices.flags & choices_FLAG_SOLID_DRAGS);
     (void) wuss_stringset_set_index(task->pointer_size, g_tasks.pointer_size);
   }
   configuring_set_field(task, task->double_click_ms_icon,
@@ -2069,9 +2072,10 @@ static void configuring_sync(configuring_task_t *task)
   window = task->windows[CONFIGURING_SECTION_WINDOWING];
   if (window != NULL)
   {
-    wuss_icon_set_selected(window, task->snap_icon, g_choices.snap_edges);
+    wuss_icon_set_selected(window, task->snap_icon,
+                           g_choices.flags & choices_FLAG_SNAP_EDGES);
     wuss_icon_set_selected(window, task->snap_safe_icon,
-                           g_choices.snap_safe_area);
+                           g_choices.flags & choices_FLAG_SNAP_SAFE_AREA);
   }
 
   if (task->theme_set != NULL)
@@ -2101,17 +2105,20 @@ static result_t configuring_reset_chosen(wuss_error_choice_t choice,
 
   choices_reset();
 
-  g_tasks.swap_mouse_buttons = g_choices.swap_buttons;
-  g_tasks.reverse_scroll     = g_choices.reverse_scroll;
+  g_tasks.swap_mouse_buttons =
+    (g_choices.flags & choices_FLAG_SWAP_BUTTONS) != 0;
+  g_tasks.reverse_scroll     =
+    (g_choices.flags & choices_FLAG_REVERSE_SCROLL) != 0;
   g_tasks.pointer_size       = g_choices.pointer_size;
-  if (g_tasks.crt != g_choices.crt)
+  if (g_tasks.crt != ((g_choices.flags & choices_FLAG_CRT) != 0))
   {
-    tasks_set_crt(g_choices.crt);
+    tasks_set_crt((g_choices.flags & choices_FLAG_CRT) != 0);
     g_tasks.debug_redraw_all = true;
   }
-  if (g_tasks.pointer != g_choices.pointer)
-    tasks_set_pointer(g_choices.pointer);
-  wuss_frontend_set_fullscreen(g_tasks.frontend, g_choices.fullscreen);
+  if (g_tasks.pointer != ((g_choices.flags & choices_FLAG_POINTER) != 0))
+    tasks_set_pointer((g_choices.flags & choices_FLAG_POINTER) != 0);
+  wuss_frontend_set_fullscreen(g_tasks.frontend,
+                               g_choices.flags & choices_FLAG_FULLSCREEN);
 
   /* the theme brings its palette, font and backdrop */
   rc = configuring_set_theme(task, "Default");
@@ -2122,9 +2129,12 @@ static result_t configuring_reset_chosen(wuss_error_choice_t choice,
   config.mouse.double_click_ms   = g_choices.double_click_ms;
   config.mouse.double_click_px   = g_choices.double_click_px;
   config.mouse.drag_threshold_px = g_choices.drag_threshold_px;
-  config.mouse.outline_drags     = !g_choices.solid_drags;
-  config.mouse.no_window_snap    = !g_choices.snap_edges;
-  config.mouse.no_safe_area_snap = !g_choices.snap_safe_area;
+  config.mouse.outline_drags     =
+    (g_choices.flags & choices_FLAG_SOLID_DRAGS) == 0;
+  config.mouse.no_window_snap    =
+    (g_choices.flags & choices_FLAG_SNAP_EDGES) == 0;
+  config.mouse.no_safe_area_snap =
+    (g_choices.flags & choices_FLAG_SNAP_SAFE_AREA) == 0;
   rc = wuss_set_config(task->base.wuss, &config);
   if (rc != result_OK)
     goto failure;
@@ -2174,28 +2184,43 @@ static result_t configuring_icon(const wuss_event_t *event, void *task_data)
   if (icon == cc->swap_icon)
   {
     g_tasks.swap_mouse_buttons = !!wuss_icon_get_selected(icon);
-    g_choices.swap_buttons     = g_tasks.swap_mouse_buttons;
+    if (g_tasks.swap_mouse_buttons)
+      g_choices.flags |= choices_FLAG_SWAP_BUTTONS;
+    else
+      g_choices.flags &= ~choices_FLAG_SWAP_BUTTONS;
     return choices_save();
   }
   else if (icon == cc->reverse_scroll_icon)
   {
-    g_tasks.reverse_scroll   = !!wuss_icon_get_selected(icon);
-    g_choices.reverse_scroll = g_tasks.reverse_scroll;
+    g_tasks.reverse_scroll = !!wuss_icon_get_selected(icon);
+    if (g_tasks.reverse_scroll)
+      g_choices.flags |= choices_FLAG_REVERSE_SCROLL;
+    else
+      g_choices.flags &= ~choices_FLAG_REVERSE_SCROLL;
     return choices_save();
   }
   else if (icon == cc->solid_drags_icon)
   {
-    g_choices.solid_drags = !!wuss_icon_get_selected(icon);
+    if (wuss_icon_get_selected(icon))
+      g_choices.flags |= choices_FLAG_SOLID_DRAGS;
+    else
+      g_choices.flags &= ~choices_FLAG_SOLID_DRAGS;
     return configuring_apply_mouse(cc);
   }
   else if (icon == cc->snap_icon)
   {
-    g_choices.snap_edges = !!wuss_icon_get_selected(icon);
+    if (wuss_icon_get_selected(icon))
+      g_choices.flags |= choices_FLAG_SNAP_EDGES;
+    else
+      g_choices.flags &= ~choices_FLAG_SNAP_EDGES;
     return configuring_apply_mouse(cc);
   }
   else if (icon == cc->snap_safe_icon)
   {
-    g_choices.snap_safe_area = !!wuss_icon_get_selected(icon);
+    if (wuss_icon_get_selected(icon))
+      g_choices.flags |= choices_FLAG_SNAP_SAFE_AREA;
+    else
+      g_choices.flags &= ~choices_FLAG_SNAP_SAFE_AREA;
     return configuring_apply_mouse(cc);
   }
   else if (icon == cc->set_backdrop_icon)

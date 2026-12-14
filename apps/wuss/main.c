@@ -665,9 +665,12 @@ static result_t run_wuss(const char    *resources,
     config.mouse.double_click_ms   = g_choices.double_click_ms;
     config.mouse.double_click_px   = g_choices.double_click_px;
     config.mouse.drag_threshold_px = g_choices.drag_threshold_px;
-    config.mouse.outline_drags     = !g_choices.solid_drags;
-    config.mouse.no_window_snap    = !g_choices.snap_edges;
-    config.mouse.no_safe_area_snap = !g_choices.snap_safe_area;
+    config.mouse.outline_drags     =
+      (g_choices.flags & choices_FLAG_SOLID_DRAGS) == 0;
+    config.mouse.no_window_snap    =
+      (g_choices.flags & choices_FLAG_SNAP_EDGES) == 0;
+    config.mouse.no_safe_area_snap =
+      (g_choices.flags & choices_FLAG_SNAP_SAFE_AREA) == 0;
     if (g_choices.backdrop_fg >= 0)
       config.backdrop.fill =
         wuss_BACKDROP_PATTERN(g_choices.backdrop_fg,
@@ -1030,14 +1033,16 @@ int main(int argc, char *argv[])
   opts.depth        = g_choices.depth;
   opts.scale        = g_choices.scale; /* 0 = let the frontend pick its
                                         * default */
-  opts.fullscreen   = g_choices.fullscreen;
+  opts.fullscreen   = (g_choices.flags & choices_FLAG_FULLSCREEN) != 0;
   opts.res_width    = g_choices.res_width;
   opts.res_height   = g_choices.res_height;
 
-  g_tasks.swap_mouse_buttons = g_choices.swap_buttons;
-  g_tasks.reverse_scroll     = g_choices.reverse_scroll;
-  g_tasks.crt                = g_choices.crt;
-  g_tasks.pointer            = g_choices.pointer;
+  g_tasks.swap_mouse_buttons =
+    (g_choices.flags & choices_FLAG_SWAP_BUTTONS) != 0;
+  g_tasks.reverse_scroll     =
+    (g_choices.flags & choices_FLAG_REVERSE_SCROLL) != 0;
+  g_tasks.crt                = (g_choices.flags & choices_FLAG_CRT) != 0;
+  g_tasks.pointer            = (g_choices.flags & choices_FLAG_POINTER) != 0;
   g_tasks.pointer_size       = g_choices.pointer_size;
 #ifdef __EMSCRIPTEN__
   opts.tasks        = "Filing,Configuring,Display,Reading"; /* browser has no command line */
