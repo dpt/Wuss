@@ -19,8 +19,8 @@
 #define EFFECTSTACK_LABEL_LEN 32 /* longest list label, with NUL */
 #define EFFECTSTACK_LEVEL_MIN (-100)
 #define EFFECTSTACK_LEVEL_MAX 200
-#define EFFECTSTACK_PANE_NICONS 8 /* Add, Edit, Delete, level row, Reset,
-                                   * Apply */
+#define EFFECTSTACK_PANE_NICONS 9 /* Add label and arrow, Edit, Delete,
+                                   * level row, Reset, Apply */
 
 /* the kinds of element in the stack; also the rows of the Add submenu */
 typedef enum effectstack_type

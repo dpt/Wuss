@@ -30,7 +30,8 @@
 /* the pane's icons */
 enum
 {
-  PANE_ADD,
+  PANE_ADD,      /* label */
+  PANE_ADD_MENU, /* its pop-up arrow */
   PANE_EDIT,
   PANE_DELETE,
   PANE_LABEL,
@@ -249,23 +250,23 @@ static void effectstack_item(wuss_gridview_t      *gridview,
 
 /* ----- the pane ----- */
 
-/* The pane's icon boxes for a pane width wide: Add, Edit and Delete across
- * the top, the level row under them, its slider taking the spare width,
- * then Reset and, if apply, Apply at the right. */
+/* The pane's icon boxes for a pane width wide: the Add label and its pop-up
+ * arrow, then Edit and Delete across the top, the level row under them, its
+ * slider taking the spare width, then Reset and, if apply, Apply at the
+ * right. */
 static void effectstack_pane_boxes(const wuss_t *wuss,
                                    int           width,
                                    int           apply,
                                    box_t         boxes[PANE__LIMIT])
 {
-  static const char *const names[] = { "Add", "Edit", "Delete" };
-
   int button_h;
   int label_w;
   int value_w;
   int slider_h;
   int x;
   int y;
-  int i;
+  int add_w;
+  int arrow_w;
   int button_w;
   int apply_w;
   int apply_h;
@@ -278,26 +279,28 @@ static void effectstack_pane_boxes(const wuss_t *wuss,
                                          EFFECTSTACK_LEVEL_MAX);
   slider_h = wuss_std_height(wuss, wuss_STD_SLIDER);
 
-  /* equal shares of the width, each at least as wide as the widest text */
-  button_w = 0;
-  for (i = 0; i < (int) NELEMS(names); i++)
-    button_w = MAX(button_w,
-                   task_button_width(wuss, names[i],
-                                     wuss_STD_SECONDARY_BUTTON_BORDER));
-  button_w = MAX(button_w, (width - 2 * wuss_STD_INSET -
-                            ((int) NELEMS(names) - 1) * wuss_STD_GAP) /
-                           (int) NELEMS(names));
+  x       = wuss_STD_INSET;
+  y       = wuss_STD_INSET;
+  add_w   = task_text_width(wuss, "Add");
+  arrow_w = task_arrow_width(wuss);
+  boxes[PANE_ADD]      = (box_t) BOX_POS_SIZE(x, y, add_w, button_h);
+  x += add_w + wuss_STD_GAP;
+  boxes[PANE_ADD_MENU] = task_arrow_box(wuss,
+                                        (box_t) BOX_POS_SIZE(x, y, arrow_w,
+                                                             button_h));
+  x += arrow_w + wuss_STD_GAP;
 
-  x = wuss_STD_INSET;
-  y = wuss_STD_INSET;
-  for (i = 0; i < (int) NELEMS(names); i++)
-  {
-    /* the last takes the rounding, to end flush with the inset */
-    if (i == (int) NELEMS(names) - 1)
-      button_w = MAX(button_w, width - wuss_STD_INSET - x);
-    boxes[PANE_ADD + i] = (box_t) BOX_POS_SIZE(x, y, button_w, button_h);
-    x += button_w + wuss_STD_GAP;
-  }
+  /* Edit and Delete share the rest equally, each at least as wide as the
+   * wider text; Delete takes the rounding, to end flush with the inset */
+  button_w = MAX(task_button_width(wuss, "Edit",
+                                   wuss_STD_SECONDARY_BUTTON_BORDER),
+                 task_button_width(wuss, "Delete",
+                                   wuss_STD_SECONDARY_BUTTON_BORDER));
+  button_w = MAX(button_w, (width - wuss_STD_INSET - x - wuss_STD_GAP) / 2);
+  boxes[PANE_EDIT]   = (box_t) BOX_POS_SIZE(x, y, button_w, button_h);
+  x += button_w + wuss_STD_GAP;
+  button_w = MAX(button_w, width - wuss_STD_INSET - x);
+  boxes[PANE_DELETE] = (box_t) BOX_POS_SIZE(x, y, button_w, button_h);
 
   x  = wuss_STD_INSET;
   y += button_h + wuss_STD_GAP;
@@ -432,7 +435,8 @@ static result_t effectstack_pane_create(effectstack_t *stack, int *width)
   if (rc != result_OK)
     return rc;
 
-  wuss_icon_spec_action(&specs[PANE_ADD], boxes[PANE_ADD], "Add", 0);
+  wuss_icon_spec_label(&specs[PANE_ADD], boxes[PANE_ADD], "Add", 0);
+  task_arrow_spec(wuss, boxes[PANE_ADD_MENU], &specs[PANE_ADD_MENU]);
   wuss_icon_spec_action(&specs[PANE_EDIT], boxes[PANE_EDIT], "Edit", 0);
   wuss_icon_spec_action(&specs[PANE_DELETE], boxes[PANE_DELETE], "Delete", 0);
   wuss_icon_spec_label(&specs[PANE_LABEL], boxes[PANE_LABEL], "Level",
@@ -805,7 +809,7 @@ static result_t effectstack_pane_icon(effectstack_t      *stack,
   if (event->data.icon.action == wuss_MOUSE_DOWN &&
       (event->data.icon.button & (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
   {
-    if (icon == stack->pane_icons[PANE_ADD])
+    if (icon == stack->pane_icons[PANE_ADD_MENU])
       return wuss_menu_open_at_pointer(stack->base->delegate,
                                        &stack->add_menu,
                                        &stack->base->menu_handle);

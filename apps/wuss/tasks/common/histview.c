@@ -28,7 +28,8 @@
 enum
 {
   PANE_CUMULATIVE,
-  PANE_COMPONENTS
+  PANE_COMPONENTS,     /* label */
+  PANE_COMPONENTS_MENU /* its pop-up arrow */
 };
 
 /* each Components row's effects_histogram row */
@@ -50,26 +51,31 @@ static const char *const g_names[HISTVIEW__LIMIT] =
 
 /* ----------------------------------------------------------------------- */
 
-/* Lay out the pane: Cumulative at the left and Components at the right. Fill
- * boxes, set *pane_h and return the width of the window and its pane. */
+/* Lay out the pane: Cumulative at the left and the Components label and its
+ * pop-up arrow at the right. Fill boxes, set *pane_h and return the width of
+ * the window and its pane. */
 static int histview_boxes(const wuss_t *wuss,
                           box_t         boxes[HISTVIEW_PANE_NICONS],
                           int          *pane_h)
 {
-  int button_w;
+  int label_w;
+  int arrow_w;
   int button_h;
   int option_w;
   int row_h;
   int width;
+  int y;
 
-  button_w = task_button_width(wuss, "Components",
-                               wuss_STD_SECONDARY_BUTTON_BORDER);
+  label_w  = task_text_width(wuss, "Components");
+  arrow_w  = task_arrow_width(wuss);
   button_h = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
   option_w = wuss_STD_GLYPH_SIZE + wuss_STD_GAP +
              task_text_width(wuss, "Cumulative");
   row_h    = MAX(button_h, wuss_STD_GLYPH_SIZE);
   width    = MAX(HISTVIEW_PLOT_W + 2 * wuss_STD_INSET,
-                 option_w + button_w + wuss_STD_GAP + 2 * wuss_STD_INSET);
+                 option_w + label_w + arrow_w + 2 * wuss_STD_GAP +
+                 2 * wuss_STD_INSET);
+  y        = wuss_STD_INSET + (row_h - button_h) / 2;
 
   boxes[PANE_CUMULATIVE] = (box_t) BOX_POS_SIZE(wuss_STD_INSET,
                                                 wuss_STD_INSET +
@@ -77,11 +83,13 @@ static int histview_boxes(const wuss_t *wuss,
                                                  wuss_STD_GLYPH_SIZE) / 2,
                                                 option_w,
                                                 wuss_STD_GLYPH_SIZE);
-  boxes[PANE_COMPONENTS] = (box_t) BOX_POS_SIZE(width - wuss_STD_INSET -
-                                                button_w,
-                                                wuss_STD_INSET +
-                                                (row_h - button_h) / 2,
-                                                button_w, button_h);
+  boxes[PANE_COMPONENTS_MENU] = (box_t) BOX_POS_SIZE(width - wuss_STD_INSET -
+                                                     arrow_w, y,
+                                                     arrow_w, button_h);
+  boxes[PANE_COMPONENTS]      = (box_t) BOX_POS_SIZE(width - wuss_STD_INSET -
+                                                     arrow_w - wuss_STD_GAP -
+                                                     label_w, y,
+                                                     label_w, button_h);
 
   *pane_h = row_h + 2 * wuss_STD_INSET;
 
@@ -190,8 +198,10 @@ static result_t histview_pane_create(histview_t *hv)
 
   wuss_icon_spec_option(&specs[PANE_CUMULATIVE], boxes[PANE_CUMULATIVE],
                         "Cumulative");
-  wuss_icon_spec_action(&specs[PANE_COMPONENTS], boxes[PANE_COMPONENTS],
-                        "Components", 0);
+  wuss_icon_spec_label(&specs[PANE_COMPONENTS], boxes[PANE_COMPONENTS],
+                       "Components", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
+  task_arrow_spec(wuss, boxes[PANE_COMPONENTS_MENU],
+                  &specs[PANE_COMPONENTS_MENU]);
 
   rc = wuss_icon_create_array(hv->pane, specs, HISTVIEW_PANE_NICONS,
                               hv->pane_icons);
@@ -352,7 +362,7 @@ static result_t histview_pane_icon(histview_t *hv, const wuss_event_t *event)
   /* the menu opens on the press */
   if (event->data.icon.action == wuss_MOUSE_DOWN &&
       (event->data.icon.button & (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)) &&
-      icon == hv->pane_icons[PANE_COMPONENTS])
+      icon == hv->pane_icons[PANE_COMPONENTS_MENU])
   {
     wuss_get_pointer(hv->base->wuss, &at);
     return wuss_menu_open_ticked(hv->base->delegate, &hv->menu,

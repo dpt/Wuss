@@ -20,6 +20,7 @@
 #include "io/path.h"
 #include "wuss/component/colourmenu.h"
 #include "wuss/icon-spec.h"
+#include "wuss/icon.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
 #include "wuss/task.h"
@@ -318,6 +319,63 @@ static inline int task_button_width(const wuss_t *wuss,
 {
   return task_text_width(wuss, text) + 4 * task_text_width(wuss, " ") +
          2 * border;
+}
+
+/* the "gright" pop-up arrow bitmap, or NULL if the icon set lacks it */
+static inline const bitmap_t *task_arrow_bitmap(const wuss_t *wuss)
+{
+  int idx;
+
+  idx = wuss_iconpool_lookup(wuss, "gright");
+
+  return (idx >= 0) ? wuss_iconpool_bitmap(wuss, idx) : NULL;
+}
+
+/* width of a menu-opening button: the "gright" arrow, else a ">" button */
+static inline int task_arrow_width(const wuss_t *wuss)
+{
+  const bitmap_t *bm;
+
+  bm = task_arrow_bitmap(wuss);
+
+  return (bm != NULL)
+         ? bm->size.w
+         : task_button_width(wuss, ">", wuss_STD_SECONDARY_BUTTON_BORDER);
+}
+
+/* the box of a menu-opening button at the left of box: the "gright" arrow's
+ * size, centred vertically, else box itself for a ">" button */
+static inline box_t task_arrow_box(const wuss_t *wuss, box_t box)
+{
+  const bitmap_t *bm;
+
+  bm = task_arrow_bitmap(wuss);
+  if (bm == NULL)
+    return box;
+
+  return (box_t) BOX_POS_SIZE(box.x0,
+                              box.y0 + (box.y1 - box.y0 - bm->size.h) / 2,
+                              bm->size.w, bm->size.h);
+}
+
+/* fills in spec as a button in task_arrow_box(box) that opens a menu: the
+ * "gright" arrow, else a ">" action button */
+static inline void task_arrow_spec(const wuss_t     *wuss,
+                                   box_t             box,
+                                   wuss_icon_spec_t *spec)
+{
+  if (task_arrow_bitmap(wuss) == NULL)
+  {
+    wuss_icon_spec_action(spec, box, ">", 0);
+    return;
+  }
+
+  memset(spec, 0, sizeof(*spec));
+  spec->bbox  = task_arrow_box(wuss, box);
+  spec->type  = wuss_ICON_TYPE_BITMAP;
+  spec->flags = wuss_ICON_FLAGS_INTERACTIVE;
+  spec->u.bitmap.name         = "gright";
+  spec->u.bitmap.pressed_name = "gright-p";
 }
 
 /* fills in one slider row's three icon specs at (x,y): a label label_w wide,

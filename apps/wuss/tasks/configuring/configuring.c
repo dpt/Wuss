@@ -704,56 +704,6 @@ static void configuring_grid_cell(int i, int *col, int *row)
 
 /* ----------------------------------------------------------------------- */
 
-/* The "gright" pop-up arrow bitmap, or NULL if the icon set lacks it. */
-static const bitmap_t *configuring_arrow_bitmap(const wuss_t *wuss)
-{
-  int idx;
-
-  idx = wuss_iconpool_lookup(wuss, "gright");
-
-  return (idx >= 0) ? wuss_iconpool_bitmap(wuss, idx) : NULL;
-}
-
-/* Width of a menu-opening button: the "gright" arrow, else a ">" button. */
-static int configuring_arrow_width(const wuss_t *wuss)
-{
-  const bitmap_t *bm;
-
-  bm = configuring_arrow_bitmap(wuss);
-
-  return (bm != NULL)
-         ? bm->size.w
-         : task_button_width(wuss, ">", wuss_STD_SECONDARY_BUTTON_BORDER);
-}
-
-/* Fill "spec" as a button in "box" that opens a menu: the "gright" arrow
- * centred in the box, else a ">" action button. */
-static void configuring_arrow_spec(const wuss_t     *wuss,
-                                   box_t             box,
-                                   wuss_icon_spec_t *spec)
-{
-  const bitmap_t *bm;
-  int             w, h;
-
-  bm = configuring_arrow_bitmap(wuss);
-  if (bm == NULL)
-  {
-    wuss_icon_spec_action(spec, box, ">", 0);
-    return;
-  }
-
-  w = bm->size.w;
-  h = bm->size.h;
-  memset(spec, 0, sizeof(*spec));
-  spec->bbox  = (box_t) BOX_POS_SIZE(box.x0,
-                                     box.y0 + (box.y1 - box.y0 - h) / 2,
-                                     w, h);
-  spec->type  = wuss_ICON_TYPE_BITMAP;
-  spec->flags = wuss_ICON_FLAGS_INTERACTIVE;
-  spec->u.bitmap.name         = "gright";
-  spec->u.bitmap.pressed_name = "gright-p";
-}
-
 /* g_configuring_stack sized for the current font: frame insets, row and
  * button heights, and each label at its natural width (the size group
  * widens the rest to match) */
@@ -799,7 +749,7 @@ static void configuring_label_widths(const wuss_t *wuss, stack_item_t *items)
   /* fields fit "65535"; a name display lines up with the swatch rows
    * unless its name needs more */
   field_w  = task_field_width(wuss, "99999");
-  choose_w = configuring_arrow_width(wuss);
+  choose_w = task_arrow_width(wuss);
   name_w   = CONFIGURING_GRID_COLS * CONFIGURING_CELL - choose_w - 4;
   font_name = wuss_get_font_name_n(wuss, wuss_FONT_SLOT_REGULAR);
   items[CONFIGURING_ST_DBL_MS_FIELD].axis_size  = field_w;
@@ -939,9 +889,8 @@ static void configuring_section_specs(configuring_task_t *task,
                            boxes[CONFIGURING_ST_FONT_NAME],
                            (font_name != NULL) ? font_name : "", 0);
 
-    configuring_arrow_spec(task->base.wuss,
-                           boxes[CONFIGURING_ST_FONT_BUTTON],
-                           &specs[CONFIGURING_ICON_FONT_CHOOSE]);
+    task_arrow_spec(task->base.wuss, boxes[CONFIGURING_ST_FONT_BUTTON],
+                    &specs[CONFIGURING_ICON_FONT_CHOOSE]);
     return;
   }
 
