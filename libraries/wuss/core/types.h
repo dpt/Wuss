@@ -512,6 +512,9 @@ struct wuss
   struct wuss__colourmenu   *colourmenu;
   struct wuss__fontmenu     *fontmenu;
   struct wuss__proginfo      proginfo;
+  /* Opaque; the one Save As dialogue, made with the first wuss_saveas_t and
+   * freed with the last (component/saveas.c). */
+  struct wuss__saveas       *saveas;
 #endif
 #ifdef WUSS_ICONBAR
   struct

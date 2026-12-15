@@ -61,7 +61,8 @@ again.
 - Route the image window's `wuss_EVENT_MOUSE` to `maskedit_mouse` while
   editing, and every event to `maskedit_event` first. It handles the pane's
   icons, drops and close.
-- `maskedit_saveas_window` gives the Save As window for a menu leaf.
+- `maskedit_saveas` gives the Save As handle, to bind a menu row with
+  `wuss_saveas_attach`.
 
 Painting does not use `maskedit`. Its own tools draw on its soft selection's
 mask during a mask edit (see [painting.md](painting.md)).

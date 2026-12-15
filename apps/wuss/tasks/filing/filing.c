@@ -2135,15 +2135,14 @@ static result_t filing_prompt_create(filing_task_t *task)
                             &task->copy);
   if (rc != result_OK)
     return rc;
-  wuss_window_set_title(wuss_saveas_window(task->copy), "Copy as");
+  wuss_saveas_set_title(task->copy, "Copy as");
   rc = wuss_saveas_set_save_text(task->copy, "Copy");
   if (rc != result_OK)
     return rc;
 
   window = wuss_dialogue_window(task->prompt);
   task->menu_items[FILING_MENU_NEW_DIRECTORY].window  = window;
-  task->sel_menu_items[FILING_SEL_MENU_COPY].window     =
-    wuss_saveas_window(task->copy);
+  wuss_saveas_attach(task->copy, &task->sel_menu_items[FILING_SEL_MENU_COPY]);
   task->sel_menu_items[FILING_SEL_MENU_RENAME].window   = window;
   task->sel_menu_items[FILING_SEL_MENU_FIND].window     = window;
   task->sel_menu_items[FILING_SEL_MENU_SET_TYPE].window = window;
@@ -2444,6 +2443,10 @@ static result_t filing_row_window_open(filing_task_t   *task,
   wuss_window_t *window;
   box_t          content;
   point_t        at;
+
+  /* the shared Save As must show this task's copy */
+  if (row == FILING_SEL_MENU_COPY)
+    return wuss_saveas_open(task->copy);
 
   if (row == FILING_PROMPT_NEW_DIRECTORY)
     window = task->menu_items[FILING_MENU_NEW_DIRECTORY].window;

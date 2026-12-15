@@ -372,7 +372,7 @@ void taskapp_save_row(taskapp_instance_t    *instance,
                       wuss_menu_item_flags_t flags)
 {
   WUSS_MENU_ITEM_SHORTCUT(items, row, "Save", flags, "F3");
-  items[row].window = wuss_saveas_window(instance->saveas);
+  wuss_saveas_attach(instance->saveas, &items[row]);
 
   instance->save_row = row;
 }

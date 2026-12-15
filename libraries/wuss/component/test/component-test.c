@@ -1593,7 +1593,40 @@ ColourSetOK: ;
       if ((sawin->flags & wuss_WINDOW_HIDDEN) == 0) goto SaveAsFail;
     }
 
+    /* a second handle shares the one dialogue: opening it shows its own
+     * leafname and no option, and each handle keeps its own state while the
+     * other is shown */
+    {
+      wuss_saveas_t *sa2;
+
+      rc = wuss_saveas_create(sawuss, &sa_ft, "Other", saveas_test_save,
+                              &sa_save_calls, &sa2);
+      if (rc != result_OK) goto SaveAsFail;
+      if (wuss_saveas_window(sa2) != sawin) goto SaveAsFail;
+      if (strcmp(wuss_icon_get_text(sa_leaf), "Other") == 0) goto SaveAsFail;
+
+      wuss_icon_set_selected(sawin, sawin->icons[4], 1);
+      rc = wuss_saveas_open(sa2);
+      if (rc != result_OK) goto SaveAsFail;
+      if (strcmp(wuss_icon_get_text(sa_leaf), "Other") != 0) goto SaveAsFail;
+      if (sawin->nicons != 4 || wuss_saveas_get_option(sa2)) goto SaveAsFail;
+      if (!wuss_saveas_get_option(sa)) goto SaveAsFail;
+
+      wuss_saveas_set_leafname(sa, "Back");
+      if (strcmp(wuss_saveas_get_path(sa), "Back") != 0) goto SaveAsFail;
+      if (strcmp(wuss_icon_get_text(sa_leaf), "Other") != 0) goto SaveAsFail;
+
+      rc = wuss_saveas_open(sa);
+      if (rc != result_OK) goto SaveAsFail;
+      if (strcmp(wuss_icon_get_text(sa_leaf), "Back") != 0) goto SaveAsFail;
+      if (sawin->nicons != 5 || !wuss_saveas_get_option(sa)) goto SaveAsFail;
+
+      wuss_saveas_destroy(sa2);
+      if (sawuss->saveas == NULL) goto SaveAsFail;
+    }
+
     wuss_saveas_destroy(sa);
+    if (sawuss->saveas != NULL) goto SaveAsFail;
     reap_test_tasks();
     wuss_destroy(sawuss);
     free(sapixels);

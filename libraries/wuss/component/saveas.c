@@ -29,6 +29,7 @@
 #include "../core/types.h"
 #include "../font/font.h"
 #include "../icon.h"
+#include "../menu.h"
 
 /* ----------------------------------------------------------------------- */
 
@@ -71,7 +72,7 @@ static const stack_item_t saveas_layout[SA__LIMIT] =
   [SA_SAVE]    = STACK_LEAF(SA_BUTTONS, 0, 0, stack_ALIGN_FILL)
 };
 
-/* wuss_saveas::flags bits */
+/* saveas_box_t::flags bits */
 enum
 {
   saveas_FLAG_TRANSFER_ACTIVE = 1u << 0,
@@ -82,9 +83,11 @@ enum
                                           * transfer completes */
 };
 
-/* The struct is opaque outside this file, unlike wuss_dialogue/wuss_info --
- * no other component composes with it, so nothing needs its layout. */
-struct wuss_saveas
+/* The one dialogue a wuss_t shows for every wuss_saveas_t (wuss_t::saveas):
+ * made with the first handle, freed with the last. It shows one handle, its
+ * "current", at a time; switching copies the writable and option back into
+ * the handle it leaves. */
+typedef struct wuss__saveas
 {
   alloc_t                  alloc;   /* copied hooks; wuss_t itself not retained */
   wuss_t                  *wuss;
@@ -94,36 +97,59 @@ struct wuss_saveas
   wuss_icon_t             *leaf_icon;
   wuss_icon_t             *cancel_icon;
   wuss_icon_t             *save_icon;
-  wuss_icon_t             *option_icon; /* NULL until set_option */
+  wuss_icon_t             *option_icon; /* NULL while current has none */
+
+  wuss_saveas_t           *handles; /* every handle, linked by next */
+  wuss_saveas_t           *current; /* the one shown; NULL for none */
+
+  /* Transfer state; saveas_FLAG_TRANSFER_ACTIVE gates a fresh drag from
+   * starting a second one and gates a stray reply after a bounce. sender is
+   * the handle whose document is going, which need not stay current.
+   * save_target is the window, and icon if any (an icon bar icon), the
+   * DataSave was addressed to -- the DataLoad that follows must go back to
+   * the same place, since a wuss_task_t has no single "the" window to derive
+   * it from. */
+  unsigned int             flags; /* saveas_FLAG_* */
+  wuss_saveas_t           *sender;
+  wuss_msg_target_t        save_target;
+  unsigned int             save_ref;
+  unsigned int             load_ref;
+}
+saveas_box_t;
+
+/* The struct is opaque outside this file, unlike wuss_dialogue/wuss_info --
+ * no other component composes with it, so nothing needs its layout. One
+ * caller's document: what the shared dialogue shows and does while it is
+ * the box's current. */
+struct wuss_saveas
+{
+  saveas_box_t            *box;
+  wuss_saveas_t           *next;
+  const wuss_menu_item_t  *item;    /* see wuss_saveas_attach; NULL for none */
   filetype_t               filetype;
   wuss_saveas_save_fn_t   *save_fn;
   wuss_saveas_bitmap_fn_t *bitmap_fn; /* NULL: files only */
   void                    *opaque;
   char                     dir[DPTLIB_MAXPATH]; /* Save puts a bare leaf here;
                                                  * "" for none */
-
-  /* Transfer state; saveas_FLAG_TRANSFER_ACTIVE gates a fresh drag from
-   * starting a second one and gates a stray reply after a bounce.
-   * save_target is the window, and icon if any (an icon bar icon), the
-   * DataSave was addressed to -- the DataLoad that follows must go back to
-   * the same place, since a wuss_task_t has no single "the" window to derive
-   * it from. */
-  unsigned int             flags; /* saveas_FLAG_* */
-  wuss_msg_target_t       save_target;
-  unsigned int             save_ref;
-  unsigned int             load_ref;
+  char                     leafname[SAVEAS_LEAF_SIZE]; /* the writable, while
+                                                 * not current */
+  char                     title[32];
+  char                     save_text[16];
+  char                     option[32]; /* "" for none */
+  int                      option_on;  /* while not current */
 };
 
 /* ----------------------------------------------------------------------- */
 
 /* Dismiss the dialogue: shown as a menu leaf, close the whole chain (as a
  * RISC OS save box does on completion); standalone, just hide it. */
-static void saveas_dismiss(wuss_saveas_t *sa)
+static void saveas_dismiss(saveas_box_t *box)
 {
-  if (wuss__menu_contains(sa->wuss, wuss_dialogue_window(sa->dialogue)))
-    wuss__menu_abandon(sa->wuss);
+  if (wuss__menu_contains(box->wuss, wuss_dialogue_window(box->dialogue)))
+    wuss__menu_abandon(box->wuss);
   else
-    (void) wuss_dialogue_hide(sa->dialogue);
+    (void) wuss_dialogue_hide(box->dialogue);
 }
 
 /* Writing a file can take a while: show the hourglass meanwhile. */
@@ -131,23 +157,38 @@ static result_t saveas_call_save(wuss_saveas_t *sa, const char *path)
 {
   result_t rc;
 
-  wuss_hourglass_on(sa->wuss);
+  wuss_hourglass_on(sa->box->wuss);
   rc = sa->save_fn(path, sa->opaque);
-  wuss_hourglass_off(sa->wuss);
+  wuss_hourglass_off(sa->box->wuss);
 
   return rc;
 }
 
+/* Set sa's leafname: in the writable if sa is shown, else kept for when it
+ * is. */
+static void saveas_put_leafname(wuss_saveas_t *sa, const char *leafname)
+{
+  saveas_box_t *box;
+
+  box = sa->box;
+  if (box->current == sa)
+    (void) wuss_icon_set_text(wuss_dialogue_window(box->dialogue),
+                              box->leaf_icon, leafname);
+  else
+    snprintf(sa->leafname, sizeof(sa->leafname), "%s",
+             leafname != NULL ? leafname : "");
+}
+
 static result_t saveas_action_cancel(wuss_button_t button, void *opaque)
 {
-  wuss_saveas_t *sa;
+  saveas_box_t *box;
 
-  sa = opaque;
-  sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+  box = opaque;
+  box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
 
   /* ADJUST cancels any transfer but leaves the dialogue open, as on RISC OS */
   if (!(button & wuss_BUTTON_ADJUST))
-    saveas_dismiss(sa);
+    saveas_dismiss(box);
 
   return result_OK;
 }
@@ -155,20 +196,24 @@ static result_t saveas_action_cancel(wuss_button_t button, void *opaque)
 static result_t saveas_action_save(wuss_button_t button, void *opaque)
 {
   result_t       rc;
+  saveas_box_t  *box;
   wuss_saveas_t *sa;
   const char    *path;
   char           joined[DPTLIB_MAXPATH];
 
-  sa = opaque;
+  box = opaque;
+  sa  = box->current;
+  if (sa == NULL)
+    return result_OK;
 
   /* A bare leaf goes in the directory set by wuss_saveas_set_dir. With none
    * set it has nowhere to go: the user must drag the icon to a directory
    * instead, so say so and leave the dialogue open. */
-  path = wuss_icon_get_text(sa->leaf_icon);
+  path = wuss_icon_get_text(box->leaf_icon);
   if (!path_is_full(path))
   {
     if (sa->dir[0] == '\0' || !path_leaf_valid(path))
-      return wuss_error_report(sa->wuss, NULL, "Save As",
+      return wuss_error_report(box->wuss, NULL, "Save As",
                                "To save, drag the icon to a directory "
                                "display.",
                                wuss_ERROR_KIND_INFO, wuss_ERROR_BUTTONS_OK,
@@ -190,22 +235,22 @@ static result_t saveas_action_save(wuss_button_t button, void *opaque)
   /* ADJUST keeps the dialogue (and any menu chain holding it) open, as does
    * a failed save */
   if (rc == result_OK && !(button & wuss_BUTTON_ADJUST))
-    saveas_dismiss(sa);
+    saveas_dismiss(box);
 
   return rc;
 }
 
-static void saveas_set_actions(wuss_saveas_t *sa)
+static void saveas_set_actions(saveas_box_t *box)
 {
   wuss_dialogue_action_t actions[2];
 
-  actions[0].icon = sa->cancel_icon;
+  actions[0].icon = box->cancel_icon;
   actions[0].fn   = saveas_action_cancel;
-  actions[1].icon = sa->save_icon;
+  actions[1].icon = box->save_icon;
   actions[1].fn   = saveas_action_save;
 
-  (void) wuss_dialogue_set_actions(sa->dialogue, actions, 2);
-  wuss_dialogue_set_cancel(sa->dialogue, sa->cancel_icon);
+  (void) wuss_dialogue_set_actions(box->dialogue, actions, 2);
+  wuss_dialogue_set_cancel(box->dialogue, box->cancel_icon);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -271,21 +316,21 @@ static result_t saveas_solve(const wuss_t *wuss,
 }
 
 /* re-solve for a new system font, then move the icons and refit the window */
-static result_t saveas_relayout(wuss_saveas_t *sa)
+static result_t saveas_relayout(saveas_box_t *box)
 {
   result_t       rc;
   size2d_t       size;
   box_t          boxes[SA__LIMIT];
   wuss_window_t *window;
 
-  rc = saveas_solve(sa->wuss,
-                    sa->option_icon != NULL ?
-                    wuss_icon_get_text(sa->option_icon) : NULL,
+  rc = saveas_solve(box->wuss,
+                    box->option_icon != NULL ?
+                    wuss_icon_get_text(box->option_icon) : NULL,
                     &size, boxes);
   if (rc != result_OK)
     return rc;
 
-  window = wuss_dialogue_window(sa->dialogue);
+  window = wuss_dialogue_window(box->dialogue);
 
   rc = wuss_window_resize(window, size);
   if (rc != result_OK)
@@ -295,33 +340,32 @@ static result_t saveas_relayout(wuss_saveas_t *sa)
   if (rc != result_OK)
     return rc;
 
-  wuss_icon_set_bbox(window, sa->drag_icon, &boxes[SA_FILE]);
-  wuss_icon_set_bbox(window, sa->leaf_icon, &boxes[SA_LEAF]);
-  wuss_icon_set_bbox(window, sa->cancel_icon, &boxes[SA_CANCEL]);
-  wuss_icon_set_bbox(window, sa->save_icon, &boxes[SA_SAVE]);
-  if (sa->option_icon != NULL)
-    wuss_icon_set_bbox(window, sa->option_icon, &boxes[SA_OPTION]);
+  wuss_icon_set_bbox(window, box->drag_icon, &boxes[SA_FILE]);
+  wuss_icon_set_bbox(window, box->leaf_icon, &boxes[SA_LEAF]);
+  wuss_icon_set_bbox(window, box->cancel_icon, &boxes[SA_CANCEL]);
+  wuss_icon_set_bbox(window, box->save_icon, &boxes[SA_SAVE]);
+  if (box->option_icon != NULL)
+    wuss_icon_set_bbox(window, box->option_icon, &boxes[SA_OPTION]);
 
   return result_OK;
 }
 
-static result_t saveas_build_icons(wuss_saveas_t *sa,
-                                   const char    *leafname,
-                                   const box_t    boxes[SA__LIMIT])
+static result_t saveas_build_icons(saveas_box_t *box,
+                                   const box_t   boxes[SA__LIMIT])
 {
   result_t         rc;
   wuss_window_t   *window;
   wuss_icon_spec_t specs[4];
   wuss_icon_t     *icons[4];
 
-  window = wuss_dialogue_window(sa->dialogue);
+  window = wuss_dialogue_window(box->dialogue);
   memset(specs, 0, sizeof(specs));
 
   specs[0].bbox         = boxes[SA_FILE];
   specs[0].type         = wuss_ICON_TYPE_DRAGGABLE;
-  specs[0].u.bitmap.set = saveas_file_icon(sa->wuss, sa->filetype);
+  specs[0].u.bitmap.set = 0; /* set as a handle is shown */
 
-  wuss_icon_spec_writable(&specs[1], boxes[SA_LEAF], leafname,
+  wuss_icon_spec_writable(&specs[1], boxes[SA_LEAF], "",
                           SAVEAS_LEAF_SIZE, wuss_ICON_FLAGS_JUSTIFY_CENTRE);
   wuss_icon_spec_action(&specs[2], boxes[SA_CANCEL], "Cancel", 0);
   wuss_icon_spec_action(&specs[3], boxes[SA_SAVE], "Save", 1);
@@ -330,108 +374,163 @@ static result_t saveas_build_icons(wuss_saveas_t *sa,
   if (rc != result_OK)
     return rc;
 
-  sa->drag_icon   = icons[0];
-  sa->leaf_icon   = icons[1];
-  sa->cancel_icon = icons[2];
-  sa->save_icon   = icons[3];
+  box->drag_icon   = icons[0];
+  box->leaf_icon   = icons[1];
+  box->cancel_icon = icons[2];
+  box->save_icon   = icons[3];
 
   return result_OK;
 }
 
+/* Redraw the file icon for filetype. */
+static void saveas_show_filetype(saveas_box_t *box, filetype_t filetype)
+{
+  wuss_icon_t *icon;
+  int          set;
+
+  icon = box->drag_icon;
+  set  = saveas_file_icon(box->wuss, filetype);
+  if (set == icon->spec.u.bitmap.set)
+    return;
+
+  icon->spec.u.bitmap.set   = set;
+  icon->spec.u.bitmap.image = set != 0 ?
+                              wuss_iconpool_bitmap(box->wuss, set - 1) : NULL;
+  wuss__icon_invalidate(wuss_dialogue_window(box->dialogue), icon);
+}
+
+/* Give the dialogue the option of sa, the current handle: add, relabel or
+ * remove the option button, then refit. */
+static result_t saveas_show_option(saveas_box_t *box, wuss_saveas_t *sa)
+{
+  result_t         rc;
+  wuss_window_t   *window;
+  wuss_icon_spec_t spec;
+
+  window = wuss_dialogue_window(box->dialogue);
+
+  if (sa->option[0] == '\0')
+  {
+    if (box->option_icon == NULL)
+      return result_OK;
+    wuss_icon_destroy(window, box->option_icon);
+    box->option_icon = NULL;
+  }
+  else
+  {
+    if (box->option_icon != NULL)
+    {
+      rc = wuss_icon_set_text(window, box->option_icon, sa->option);
+    }
+    else
+    {
+      /* placed by the relayout below */
+      wuss_icon_spec_option(&spec, (box_t) BOX_POS_SIZE(0, 0, 0, 0),
+                            sa->option);
+      rc = wuss_icon_create(window, &spec, &box->option_icon);
+    }
+    if (rc != result_OK)
+      return rc;
+    wuss_icon_set_selected(window, box->option_icon, sa->option_on);
+  }
+
+  return saveas_relayout(box);
+}
+
+/* Make sa the handle the dialogue shows, keeping the writable and option of
+ * the one it leaves. */
+static result_t saveas_show(saveas_box_t *box, wuss_saveas_t *sa)
+{
+  wuss_window_t *window;
+  wuss_saveas_t *was;
+
+  if (box->current == sa)
+    return result_OK;
+
+  was = box->current;
+  if (was != NULL)
+  {
+    snprintf(was->leafname, sizeof(was->leafname), "%s",
+             wuss_icon_get_text(box->leaf_icon));
+    was->option_on = box->option_icon != NULL &&
+                     wuss_icon_get_selected(box->option_icon);
+  }
+
+  box->current = sa;
+
+  window = wuss_dialogue_window(box->dialogue);
+  wuss_window_set_title(window, sa->title);
+  (void) wuss_icon_set_text(window, box->leaf_icon, sa->leafname);
+  (void) wuss_icon_set_text(window, box->save_icon, sa->save_text);
+  saveas_show_filetype(box, sa->filetype);
+
+  return saveas_show_option(box, sa);
+}
+
+/* wuss_EVENT_PRE_SHOW: a menu row is about to show the dialogue. Show the
+ * handle attached to that row, then let the row open. */
+static result_t saveas_pre_show(saveas_box_t *box, const wuss_event_t *event)
+{
+  result_t                rc;
+  struct wuss__menu      *handle;
+  const wuss_menu_item_t *item;
+  wuss_saveas_t          *sa;
+
+  handle = event->data.pre_show.handle;
+  if (handle == NULL)
+    return result_OK; /* not a flagged row: it shows anyway */
+
+  item = &handle->menu->items[event->data.pre_show.index];
+  for (sa = box->handles; sa != NULL; sa = sa->next)
+    if (sa->item == item)
+    {
+      rc = saveas_show(box, sa);
+      if (rc != result_OK)
+        return rc;
+      break;
+    }
+
+  return wuss_menu_open_window_now(handle, event->data.pre_show.index);
+}
+
 /* The dialogue's own task: forwards every event on its window into
- * wuss_saveas_handle_event. Not autoclose, so it survives the window being
- * closed and reopened as a menu leaf; wuss_saveas_destroy frees it. */
+ * saveas_event. Not autoclose, so it survives the window being closed and
+ * reopened as a menu leaf; the last wuss_saveas_destroy frees it. */
+static int saveas_event(saveas_box_t       *box,
+                        wuss_window_t      *window,
+                        const wuss_event_t *event,
+                        result_t           *out_result);
+
 static result_t saveas_task_handle(wuss_window_t      *window,
                                    const wuss_event_t *event,
                                    void               *task_data)
 {
-  result_t       rc;
-  wuss_saveas_t *saveas;
+  result_t      rc;
+  saveas_box_t *box;
 
-  saveas = task_data;
+  box = task_data;
 
   if (event->kind == wuss_EVENT_QUIT)
     return result_OK;
   if (event->kind == wuss_EVENT_PRE_CLOSE)
-    return wuss_dialogue_handle_pre_close(saveas->dialogue);
+    return wuss_dialogue_handle_pre_close(box->dialogue);
   if (event->kind == wuss_EVENT_RELAYOUT)
-    return saveas_relayout(saveas);
+    return saveas_relayout(box);
+  if (event->kind == wuss_EVENT_PRE_SHOW)
+    return saveas_pre_show(box, event);
 
   /* the owner never sees these events, so report a failed save here */
-  if (wuss_saveas_handle_event(saveas, window, event, &rc) &&
+  rc = result_OK;
+  if (saveas_event(box, window, event, &rc) &&
       rc != result_OK && rc != result_OOM)
-    return wuss_error_report(saveas->wuss, NULL, "Save As",
+    return wuss_error_report(box->wuss, NULL, "Save As",
                              wuss_result_string(rc), wuss_ERROR_KIND_ERROR,
                              wuss_ERROR_BUTTONS_OK, NULL, NULL);
 
   return rc;
 }
 
-result_t wuss_saveas_create(wuss_t                *wuss,
-                            const filetype_t      *filetype,
-                            const char            *leafname,
-                            wuss_saveas_save_fn_t *save_fn,
-                            void                  *opaque,
-                            wuss_saveas_t        **out)
-{
-  result_t         rc;
-  wuss_saveas_t   *sa;
-  size2d_t         size;
-  box_t            boxes[SA__LIMIT];
-  wuss_task_desc_t desc;
-
-  if (out == NULL || wuss == NULL || save_fn == NULL)
-    return result_NULL_ARG;
-
-  sa = wuss->alloc.malloc(sizeof(*sa));
-  if (sa == NULL)
-    return result_OOM;
-
-  sa->alloc           = wuss->alloc;
-  sa->wuss            = wuss;
-  sa->task            = NULL;
-  sa->dialogue        = NULL;
-  sa->filetype        = filetype != NULL ? *filetype : filetype_DATA;
-  sa->save_fn         = save_fn;
-  sa->bitmap_fn       = NULL;
-  sa->option_icon     = NULL;
-  sa->opaque          = opaque;
-  sa->dir[0]          = '\0';
-  sa->flags           = 0;
-  sa->save_target.window = NULL;
-  sa->save_target.icon   = NULL;
-
-  rc = saveas_solve(wuss, NULL, &size, boxes);
-  if (rc != result_OK)
-    goto failure;
-
-  desc.handle    = saveas_task_handle;
-  desc.task_data = sa;
-  desc.name      = "SaveAs";
-  rc = wuss_task_create(wuss, &desc, &sa->task);
-  if (rc != result_OK)
-    goto failure;
-
-  rc = wuss_dialogue_create(sa->task, size, "Save As", NULL, sa,
-                            &sa->dialogue);
-  if (rc != result_OK)
-    goto failure;
-
-  rc = saveas_build_icons(sa, leafname, boxes);
-  if (rc != result_OK)
-    goto failure;
-
-  saveas_set_actions(sa);
-
-  *out = sa;
-  return result_OK;
-
-failure:
-  wuss_saveas_destroy(sa);
-  return rc;
-}
-
-void wuss_saveas_destroy(wuss_saveas_t *doomed)
+static void saveas_box_destroy(saveas_box_t *doomed)
 {
   alloc_t alloc;
 
@@ -444,23 +543,184 @@ void wuss_saveas_destroy(wuss_saveas_t *doomed)
   alloc.free(doomed);
 }
 
+/* The wuss_t's dialogue, made if it has none. */
+static result_t saveas_box_get(wuss_t *wuss, saveas_box_t **out)
+{
+  result_t         rc;
+  saveas_box_t    *box;
+  size2d_t         size;
+  box_t            boxes[SA__LIMIT];
+  wuss_task_desc_t desc;
+
+  if (wuss->saveas != NULL)
+  {
+    *out = wuss->saveas;
+    return result_OK;
+  }
+
+  box = wuss->alloc.malloc(sizeof(*box));
+  if (box == NULL)
+    return result_OOM;
+
+  memset(box, 0, sizeof(*box));
+  box->alloc = wuss->alloc;
+  box->wuss  = wuss;
+
+  rc = saveas_solve(wuss, NULL, &size, boxes);
+  if (rc != result_OK)
+    goto failure;
+
+  desc.handle    = saveas_task_handle;
+  desc.task_data = box;
+  desc.name      = "SaveAs";
+  rc = wuss_task_create(wuss, &desc, &box->task);
+  if (rc != result_OK)
+    goto failure;
+
+  rc = wuss_dialogue_create(box->task, size, "Save As", NULL, box,
+                            &box->dialogue);
+  if (rc != result_OK)
+    goto failure;
+
+  rc = saveas_build_icons(box, boxes);
+  if (rc != result_OK)
+    goto failure;
+
+  saveas_set_actions(box);
+
+  wuss->saveas = box;
+  *out         = box;
+  return result_OK;
+
+failure:
+  saveas_box_destroy(box);
+  return rc;
+}
+
+result_t wuss_saveas_create(wuss_t                *wuss,
+                            const filetype_t      *filetype,
+                            const char            *leafname,
+                            wuss_saveas_save_fn_t *save_fn,
+                            void                  *opaque,
+                            wuss_saveas_t        **out)
+{
+  result_t       rc;
+  saveas_box_t  *box;
+  wuss_saveas_t *sa;
+
+  if (out == NULL || wuss == NULL || save_fn == NULL)
+    return result_NULL_ARG;
+
+  rc = saveas_box_get(wuss, &box);
+  if (rc != result_OK)
+    return rc;
+
+  sa = box->alloc.malloc(sizeof(*sa));
+  if (sa == NULL)
+  {
+    if (box->handles == NULL)
+    {
+      saveas_box_destroy(box);
+      wuss->saveas = NULL;
+    }
+    return result_OOM;
+  }
+
+  memset(sa, 0, sizeof(*sa));
+  sa->box      = box;
+  sa->filetype = filetype != NULL ? *filetype : filetype_DATA;
+  sa->save_fn  = save_fn;
+  sa->opaque   = opaque;
+  snprintf(sa->leafname, sizeof(sa->leafname), "%s",
+           leafname != NULL ? leafname : "");
+  strcpy(sa->title, "Save As");
+  strcpy(sa->save_text, "Save");
+
+  sa->next     = box->handles;
+  box->handles = sa;
+
+  /* the first handle shows at once, so a lone one needs no switching */
+  if (box->current == NULL)
+    (void) saveas_show(box, sa);
+
+  *out = sa;
+  return result_OK;
+}
+
+void wuss_saveas_destroy(wuss_saveas_t *doomed)
+{
+  saveas_box_t   *box;
+  wuss_saveas_t **link;
+
+  if (doomed == NULL)
+    return;
+
+  box = doomed->box;
+
+  for (link = &box->handles; *link != NULL; link = &(*link)->next)
+    if (*link == doomed)
+    {
+      *link = doomed->next;
+      break;
+    }
+
+  if (box->sender == doomed)
+  {
+    box->flags  &= ~saveas_FLAG_TRANSFER_ACTIVE;
+    box->sender  = NULL;
+  }
+  if (box->current == doomed)
+  {
+    if (!(wuss_dialogue_window(box->dialogue)->flags & wuss_WINDOW_HIDDEN))
+      saveas_dismiss(box);
+    box->current = NULL;
+  }
+
+  box->alloc.free(doomed);
+
+  if (box->handles == NULL)
+  {
+    box->wuss->saveas = NULL;
+    saveas_box_destroy(box);
+  }
+}
+
 /* ----------------------------------------------------------------------- */
 
 void wuss_saveas_set_leafname(wuss_saveas_t *saveas, const char *leafname)
 {
-  if (saveas->flags & saveas_FLAG_TRANSFER_ACTIVE)
+  if ((saveas->box->flags & saveas_FLAG_TRANSFER_ACTIVE) &&
+      saveas->box->sender == saveas)
     return;
 
-  (void) wuss_icon_set_text(wuss_dialogue_window(saveas->dialogue),
-                            saveas->leaf_icon, leafname);
+  saveas_put_leafname(saveas, leafname);
 }
 
 /* ponytail: the layout keeps its width for "Save"; re-solve it for the label
  * if a longer one is ever wanted */
 result_t wuss_saveas_set_save_text(wuss_saveas_t *saveas, const char *text)
 {
-  return wuss_icon_set_text(wuss_dialogue_window(saveas->dialogue),
-                            saveas->save_icon, text != NULL ? text : "Save");
+  saveas_box_t *box;
+
+  box = saveas->box;
+  snprintf(saveas->save_text, sizeof(saveas->save_text), "%s",
+           text != NULL ? text : "Save");
+  if (box->current != saveas)
+    return result_OK;
+
+  return wuss_icon_set_text(wuss_dialogue_window(box->dialogue),
+                            box->save_icon, saveas->save_text);
+}
+
+void wuss_saveas_set_title(wuss_saveas_t *saveas, const char *title)
+{
+  saveas_box_t *box;
+
+  box = saveas->box;
+  snprintf(saveas->title, sizeof(saveas->title), "%s",
+           title != NULL ? title : "Save As");
+  if (box->current == saveas)
+    wuss_window_set_title(wuss_dialogue_window(box->dialogue), saveas->title);
 }
 
 void wuss_saveas_set_dir(wuss_saveas_t *saveas, const char *dir)
@@ -471,19 +731,9 @@ void wuss_saveas_set_dir(wuss_saveas_t *saveas, const char *dir)
 void wuss_saveas_set_filetype(wuss_saveas_t    *saveas,
                               const filetype_t *filetype)
 {
-  wuss_icon_t *icon;
-  int          set;
-
   saveas->filetype = filetype != NULL ? *filetype : filetype_DATA;
-
-  icon = saveas->drag_icon;
-  set  = saveas_file_icon(saveas->wuss, saveas->filetype);
-  if (set == icon->spec.u.bitmap.set)
-    return;
-
-  icon->spec.u.bitmap.set   = set;
-  icon->spec.u.bitmap.image = wuss_iconpool_bitmap(saveas->wuss, set - 1);
-  wuss__icon_invalidate(wuss_dialogue_window(saveas->dialogue), icon);
+  if (saveas->box->current == saveas)
+    saveas_show_filetype(saveas->box, saveas->filetype);
 }
 
 void wuss_saveas_set_bitmap_fn(wuss_saveas_t           *saveas,
@@ -494,81 +744,103 @@ void wuss_saveas_set_bitmap_fn(wuss_saveas_t           *saveas,
 
 result_t wuss_saveas_set_option(wuss_saveas_t *saveas, const char *label)
 {
-  result_t         rc;
-  wuss_window_t   *window;
-  wuss_icon_spec_t spec;
+  saveas_box_t *box;
 
-  window = wuss_dialogue_window(saveas->dialogue);
+  box = saveas->box;
+  snprintf(saveas->option, sizeof(saveas->option), "%s",
+           label != NULL ? label : "");
+  if (box->current != saveas)
+    return result_OK;
 
-  if (saveas->option_icon != NULL)
-  {
-    rc = wuss_icon_set_text(window, saveas->option_icon, label);
-  }
-  else
-  {
-    /* placed by the relayout below */
-    wuss_icon_spec_option(&spec, (box_t) BOX_POS_SIZE(0, 0, 0, 0), label);
-    rc = wuss_icon_create(window, &spec, &saveas->option_icon);
-  }
-  if (rc != result_OK)
-    return rc;
-
-  return saveas_relayout(saveas);
+  /* a relabel keeps the button's state */
+  saveas->option_on = box->option_icon != NULL &&
+                      wuss_icon_get_selected(box->option_icon);
+  return saveas_show_option(box, saveas);
 }
 
 int wuss_saveas_get_option(const wuss_saveas_t *saveas)
 {
-  return saveas->option_icon != NULL &&
-         wuss_icon_get_selected(saveas->option_icon);
+  const saveas_box_t *box;
+
+  box = saveas->box;
+  if (box->current != saveas)
+    return saveas->option[0] != '\0' && saveas->option_on;
+
+  return box->option_icon != NULL && wuss_icon_get_selected(box->option_icon);
 }
 
 const char *wuss_saveas_get_path(const wuss_saveas_t *saveas)
 {
-  return wuss_icon_get_text(saveas->leaf_icon);
+  const saveas_box_t *box;
+
+  box = saveas->box;
+  if (box->current != saveas)
+    return saveas->leafname;
+
+  return wuss_icon_get_text(box->leaf_icon);
 }
 
 wuss_window_t *wuss_saveas_window(const wuss_saveas_t *saveas)
 {
-  return saveas ? wuss_dialogue_window(saveas->dialogue) : NULL;
+  return saveas ? wuss_dialogue_window(saveas->box->dialogue) : NULL;
+}
+
+void wuss_saveas_attach(wuss_saveas_t *saveas, wuss_menu_item_t *item)
+{
+  item->window  = wuss_saveas_window(saveas);
+  item->flags  |= wuss_MENU_ITEM_PRE_OPEN;
+  saveas->item  = item;
 }
 
 result_t wuss_saveas_open(wuss_saveas_t *saveas)
 {
+  result_t       rc;
+  saveas_box_t  *box;
   wuss_window_t *win;
   box_t          content;
   point_t        at;
 
-  win = wuss_dialogue_window(saveas->dialogue);
+  box = saveas->box;
+
+  rc = saveas_show(box, saveas);
+  if (rc != result_OK)
+    return rc;
+
+  win = wuss_dialogue_window(box->dialogue);
   wuss_window_get_content_bounds(win, &content);
 
   /* centred on the pointer, as a RISC OS Save As opened from a key press */
-  wuss_get_pointer(saveas->wuss, &at);
+  wuss_get_pointer(box->wuss, &at);
   at.x -= (content.x1 - content.x0) / 2;
   at.y -= (content.y1 - content.y0) / 2;
 
-  return wuss_menu_open_window(saveas->task, win, at, NULL);
+  return wuss_menu_open_window(box->task, win, at, NULL);
 }
 
 /* ----------------------------------------------------------------------- */
 
-static int saveas_handle_drag_end(wuss_saveas_t      *sa,
+static int saveas_handle_drag_end(saveas_box_t       *box,
                                   const wuss_event_t *event,
                                   result_t           *out_result)
 {
+  wuss_saveas_t    *sa;
   const char       *leafname;
   wuss_data_save_t  payload;
   wuss_msg_target_t target;
 
-  if (sa->flags & saveas_FLAG_TRANSFER_ACTIVE)
+  if (box->flags & saveas_FLAG_TRANSFER_ACTIVE)
     return 1; /* a transfer is already running: ignore this drag */
   if (event->data.drag_end.cancelled || event->data.drag_end.drop == NULL)
     return 1;
+  sa = box->current;
+  if (sa == NULL)
+    return 1;
 
   /* the writable holds a full path after a save; send only its leaf */
-  leafname = path_leaf(wuss_icon_get_text(sa->leaf_icon));
+  leafname = path_leaf(wuss_icon_get_text(box->leaf_icon));
   memset(&payload, 0, sizeof(payload));
   payload.filetype     = sa->filetype;
-  payload.reply_window = wuss_dialogue_window(sa->dialogue);
+  payload.reply_window = wuss_dialogue_window(box->dialogue);
   payload.ram          = sa->bitmap_fn != NULL;
   strncpy(payload.leafname, leafname, sizeof(payload.leafname) - 1);
 
@@ -576,17 +848,18 @@ static int saveas_handle_drag_end(wuss_saveas_t      *sa,
   target.window = event->data.drag_end.drop;
   target.icon   = event->data.drag_end.drop_icon;
 
-  *out_result = wuss_send_recorded_to(sa->task, &target,
+  *out_result = wuss_send_recorded_to(box->task, &target,
                                       wuss_MESSAGE_DATA_SAVE, &payload,
-                                      sizeof(payload), 0, &sa->save_ref);
+                                      sizeof(payload), 0, &box->save_ref);
   if (*out_result == result_OK)
   {
-    sa->save_target = target;
-    sa->flags      |= saveas_FLAG_TRANSFER_ACTIVE;
+    box->sender      = sa;
+    box->save_target = target;
+    box->flags      |= saveas_FLAG_TRANSFER_ACTIVE;
     if (event->data.drag_end.button & wuss_BUTTON_ADJUST)
-      sa->flags |= saveas_FLAG_KEEP_OPEN;
+      box->flags |= saveas_FLAG_KEEP_OPEN;
     else
-      sa->flags &= ~saveas_FLAG_KEEP_OPEN;
+      box->flags &= ~saveas_FLAG_KEEP_OPEN;
   }
 
   return 1;
@@ -595,32 +868,34 @@ static int saveas_handle_drag_end(wuss_saveas_t      *sa,
 /* A RamFetch: send the target the document as a bitmap. The target owns it
  * once it acknowledges; saveas_handle_bounced frees it otherwise. Any
  * failure ends the transfer. */
-static result_t saveas_ram_transmit(wuss_saveas_t *sa)
+static result_t saveas_ram_transmit(saveas_box_t *box)
 {
   result_t            rc;
+  wuss_saveas_t      *sa;
   wuss_ram_transmit_t payload;
 
+  sa = box->sender;
+
   memset(&payload, 0, sizeof(payload));
-  strncpy(payload.leafname,
-          path_leaf(wuss_icon_get_text(sa->leaf_icon)),
+  strncpy(payload.leafname, path_leaf(wuss_saveas_get_path(sa)),
           sizeof(payload.leafname) - 1);
 
-  wuss_hourglass_on(sa->wuss);
+  wuss_hourglass_on(box->wuss);
   rc = sa->bitmap_fn(&payload.bitmap, sa->opaque);
-  wuss_hourglass_off(sa->wuss);
+  wuss_hourglass_off(box->wuss);
   if (rc != result_OK)
   {
-    sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+    box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
     return rc;
   }
 
-  rc = wuss_send_recorded_to(sa->task, &sa->save_target,
+  rc = wuss_send_recorded_to(box->task, &box->save_target,
                              wuss_MESSAGE_RAM_TRANSMIT, &payload,
-                             sizeof(payload), 0, &sa->load_ref);
+                             sizeof(payload), 0, &box->load_ref);
   if (rc != result_OK)
   {
     bitmap_destroy(NULL, payload.bitmap);
-    sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+    box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
   }
 
   return rc;
@@ -629,35 +904,38 @@ static result_t saveas_ram_transmit(wuss_saveas_t *sa)
 /* wuss_EVENT_MESSAGE: a DataSaveAck (path to write to), RamFetch (send a
  * bitmap) or DataLoadAck (transfer complete), or a broadcast this dialogue
  * has no interest in. */
-static int saveas_handle_message(wuss_saveas_t      *sa,
+static int saveas_handle_message(saveas_box_t       *box,
                                  const wuss_event_t *event,
                                  result_t           *out_result)
 {
   const wuss_message_t *msg;
+  wuss_saveas_t        *sa;
 
   msg = event->data.message;
 
-  if ((sa->flags & saveas_FLAG_TRANSFER_ACTIVE) == 0)
+  if ((box->flags & saveas_FLAG_TRANSFER_ACTIVE) == 0)
     return 0;
 
-  if (msg->action == wuss_MESSAGE_RAM_FETCH && msg->your_ref == sa->save_ref)
+  sa = box->sender;
+
+  if (msg->action == wuss_MESSAGE_RAM_FETCH && msg->your_ref == box->save_ref)
   {
     if (sa->bitmap_fn != NULL)
-      *out_result = saveas_ram_transmit(sa);
+      *out_result = saveas_ram_transmit(box);
     else
-      sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+      box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
 
     return 1;
   }
 
   if (msg->action == wuss_MESSAGE_DATA_SAVE_ACK &&
-     msg->your_ref == sa->save_ref)
+     msg->your_ref == box->save_ref)
   {
     wuss_data_save_ack_t ack;
 
     if (msg->size < sizeof(ack))
     {
-      sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+      box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
       return 1;
     }
     memcpy(&ack, msg->data, sizeof(ack));
@@ -666,31 +944,30 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
     *out_result = saveas_call_save(sa, ack.path);
     if (*out_result != result_OK)
     {
-      sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+      box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
       return 1;
     }
 
     /* a scrap file is not the document's new home: keep the name */
     if (!ack.unsafe)
-      (void) wuss_icon_set_text(wuss_dialogue_window(sa->dialogue),
-                                sa->leaf_icon, ack.path);
-    *out_result = wuss_send_recorded_to(sa->task, &sa->save_target,
+      saveas_put_leafname(sa, ack.path);
+    *out_result = wuss_send_recorded_to(box->task, &box->save_target,
                                         wuss_MESSAGE_DATA_LOAD, ack.path,
                                         strlen(ack.path) + 1, 0,
-                                        &sa->load_ref);
+                                        &box->load_ref);
     if (*out_result != result_OK)
-      sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+      box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
 
     return 1;
   }
 
   /* wuss_acknowledge of our DataLoad: the transfer is complete */
   if (msg->action == wuss_MESSAGE_DATA_LOAD_ACK &&
-     msg->your_ref == sa->load_ref)
+     msg->your_ref == box->load_ref)
   {
-    sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
-    if ((sa->flags & saveas_FLAG_KEEP_OPEN) == 0)
-      saveas_dismiss(sa);
+    box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+    if ((box->flags & saveas_FLAG_KEEP_OPEN) == 0 && box->current == sa)
+      saveas_dismiss(box);
 
     return 1;
   }
@@ -700,16 +977,16 @@ static int saveas_handle_message(wuss_saveas_t      *sa,
 
 /* wuss_EVENT_MESSAGE_BOUNCED: silently abandon whichever half of the
  * transfer failed to reach its target. */
-static int saveas_handle_bounced(wuss_saveas_t      *sa,
+static int saveas_handle_bounced(saveas_box_t       *box,
                                  const wuss_event_t *event)
 {
   const wuss_message_t *msg;
 
   msg = event->data.message;
 
-  if ((sa->flags & saveas_FLAG_TRANSFER_ACTIVE) == 0)
+  if ((box->flags & saveas_FLAG_TRANSFER_ACTIVE) == 0)
     return 0;
-  if (msg->my_ref != sa->save_ref && msg->my_ref != sa->load_ref)
+  if (msg->my_ref != box->save_ref && msg->my_ref != box->load_ref)
     return 0;
 
   /* a refused bitmap is still ours. ponytail: a bounce to a destroyed
@@ -718,9 +995,44 @@ static int saveas_handle_bounced(wuss_saveas_t      *sa,
       msg->size >= sizeof(wuss_ram_transmit_t))
     bitmap_destroy(NULL, ((const wuss_ram_transmit_t *) msg->data)->bitmap);
 
-  sa->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
+  box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;
 
   return 1;
+}
+
+static int saveas_event(saveas_box_t       *box,
+                        wuss_window_t      *window,
+                        const wuss_event_t *event,
+                        result_t           *out_result)
+{
+  /* wuss_EVENT_MESSAGE_BOUNCED and the DataLoadAck are task-view (window ==
+   * NULL); every other kind this component handles is delivered to its own
+   * window. */
+  if (event->kind != wuss_EVENT_MESSAGE_BOUNCED &&
+     window != wuss_dialogue_window(box->dialogue) &&
+     !(event->kind == wuss_EVENT_MESSAGE && window == NULL))
+    return 0;
+
+  switch (event->kind)
+  {
+  case wuss_EVENT_ICON:
+    return wuss_dialogue_handle_icon(box->dialogue, event, out_result);
+
+  case wuss_EVENT_KEY:
+    return wuss_dialogue_handle_key(box->dialogue, event, out_result);
+
+  case wuss_EVENT_DRAG_END:
+    return saveas_handle_drag_end(box, event, out_result);
+
+  case wuss_EVENT_MESSAGE:
+    return saveas_handle_message(box, event, out_result);
+
+  case wuss_EVENT_MESSAGE_BOUNCED:
+    return saveas_handle_bounced(box, event);
+
+  default:
+    return 0;
+  }
 }
 
 int wuss_saveas_handle_event(wuss_saveas_t      *saveas,
@@ -734,32 +1046,5 @@ int wuss_saveas_handle_event(wuss_saveas_t      *saveas,
   if (saveas == NULL || event == NULL || out_result == NULL)
     return 0;
 
-  /* wuss_EVENT_MESSAGE_BOUNCED and the DataLoadAck are task-view (window ==
-   * NULL); every other kind this component handles is delivered to its own
-   * window. */
-  if (event->kind != wuss_EVENT_MESSAGE_BOUNCED &&
-     window != wuss_dialogue_window(saveas->dialogue) &&
-     !(event->kind == wuss_EVENT_MESSAGE && window == NULL))
-    return 0;
-
-  switch (event->kind)
-  {
-  case wuss_EVENT_ICON:
-    return wuss_dialogue_handle_icon(saveas->dialogue, event, out_result);
-
-  case wuss_EVENT_KEY:
-    return wuss_dialogue_handle_key(saveas->dialogue, event, out_result);
-
-  case wuss_EVENT_DRAG_END:
-    return saveas_handle_drag_end(saveas, event, out_result);
-
-  case wuss_EVENT_MESSAGE:
-    return saveas_handle_message(saveas, event, out_result);
-
-  case wuss_EVENT_MESSAGE_BOUNCED:
-    return saveas_handle_bounced(saveas, event);
-
-  default:
-    return 0;
-  }
+  return saveas_event(saveas->box, window, event, out_result);
 }

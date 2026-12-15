@@ -537,9 +537,9 @@ static result_t painting_build(painting_task_t            *task,
   WUSS_MENU_ITEM_MENU(task->pal_items, PAINTING_PAL_LOAD, "Load palette",
                       task->pals.ngroups ? wuss_MENU_ITEM_NONE :
                       wuss_MENU_ITEM_DISABLED, &task->pal_load_menu);
-  WUSS_MENU_ITEM_WINDOW(task->pal_items, PAINTING_PAL_SAVE, "Save palette",
-                        wuss_MENU_ITEM_NONE,
-                        wuss_saveas_window(task->pal_saveas));
+  WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_SAVE, "Save palette",
+                 wuss_MENU_ITEM_NONE);
+  wuss_saveas_attach(task->pal_saveas, &task->pal_items[PAINTING_PAL_SAVE]);
   WUSS_MENU_TITLE(task->pal_menu, "Palette", task->pal_items,
                   NELEMS(task->pal_items));
   WUSS_MENU_ITEM_MENU(task->menu_items, PAINTING_MENU_PALETTE, "Palette",

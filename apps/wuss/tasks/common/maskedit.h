@@ -120,8 +120,8 @@ int maskedit_editing(const maskedit_t *me);
 /* Open the pane beside window, or close it if open. */
 result_t maskedit_toggle(maskedit_t *me, wuss_window_t *window);
 
-/* The Save As window, for a menu leaf. */
-wuss_window_t *maskedit_saveas_window(const maskedit_t *me);
+/* The Save As handle, for a menu leaf (see wuss_saveas_attach). */
+wuss_saveas_t *maskedit_saveas(const maskedit_t *me);
 
 /* Draw the mask as a red tint, clear where 255, at (x,y) scaled by percent
  * as displaymenu_draw. Draws nothing if there is no mask. */

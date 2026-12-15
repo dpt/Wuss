@@ -2899,7 +2899,7 @@ static void lettering_menus_build(lettering_t *lt)
 
   WUSS_MENU_ITEM_SHORTCUT(lt->pv_items, LT_PV_SAVE, "Save", wuss_MENU_ITEM_NONE,
                           "F3");
-  lt->pv_items[LT_PV_SAVE].window = wuss_saveas_window(lt->pv_saveas);
+  wuss_saveas_attach(lt->pv_saveas, &lt->pv_items[LT_PV_SAVE]);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SCALE, "Scale", wuss_MENU_ITEM_NONE,
                       &lt->scale_menu);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SPACING, "Spacing",

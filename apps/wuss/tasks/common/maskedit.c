@@ -560,9 +560,9 @@ result_t maskedit_toggle(maskedit_t *me, wuss_window_t *window)
   return result_OK;
 }
 
-wuss_window_t *maskedit_saveas_window(const maskedit_t *me)
+wuss_saveas_t *maskedit_saveas(const maskedit_t *me)
 {
-  return wuss_saveas_window(me->saveas);
+  return me->saveas;
 }
 
 result_t maskedit_draw(maskedit_t *me,
