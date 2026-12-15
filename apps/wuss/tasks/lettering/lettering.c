@@ -3301,6 +3301,14 @@ static result_t lettering_key(lettering_t        *lt,
   if (e >= 0)
     return lettering_editor_key(lt, e, event);
 
+  /* 1 to 4 set the grid's scale */
+  if (window == lt->base.window && event->data.key.code >= '1' &&
+      event->data.key.code < '1' + LT_SCALES)
+  {
+    lettering_set_grid_scale(lt, event->data.key.code - '0');
+    return result_OK;
+  }
+
   if (window == lt->base.window &&
       wuss_gridview_handle_event(lt->gv, event, &rc))
     return rc;

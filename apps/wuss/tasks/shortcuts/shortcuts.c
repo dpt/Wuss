@@ -294,6 +294,7 @@ shortcuts[] =
   { "+",              "Zoom in"             },
   { "-",              "Zoom out"            },
   { "1-9",            "Zoom 100% to 900%"   },
+  { "1-4",            "Grid scale"          },
   { "Minesweeping",   NULL                  },
   { "N",              "New game"            },
   { "Arrows",         "Move cursor"         },

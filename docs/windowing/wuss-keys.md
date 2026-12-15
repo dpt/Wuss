@@ -196,6 +196,7 @@ Direct keys:
 | lettering                           | Arrows              | Nudge glyph (editor), move cursor (grid)                |
 | lettering                           | `+` `=` / `-`       | Zoom in / out (editor)                                  |
 | lettering                           | `1`-`9`             | Zoom 1x to 9x (editor)                                  |
+| lettering                           | `1`-`4`             | Scale 1x to 4x (grid)                                   |
 | lettering                           | F3                  | Save the preview as a PNG (preview)                     |
 | minesweeping                        | Arrows              | Move cursor                                             |
 | minesweeping                        | Return              | Uncover (SELECT)                                        |
