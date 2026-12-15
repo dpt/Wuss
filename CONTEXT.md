@@ -20,6 +20,8 @@ Domain glossary for Wuss. Use these terms in code, docs and design discussion.
 
 The menu layer (`libraries/wuss/menu/`) owns the menu session. Core reaches it only through a few entry points: press, key, window-closed, task-destroyed. Core cannot see its state.
 
+**Focus lender**: the window that held the input focus before a transient dialogue borrowed it, with `wuss__window_borrow_focus`. When the dialogue hides while it still holds the focus, the lender gets the focus back. Each hide clears the lender. A lender that closes first is forgotten. Menu levels that show a window with a writable, and the colour picker, borrow the focus this way. See `docs/windowing/wuss.md`, "Input focus".
+
 **Pane**: a toolbar attached inside its parent window, along one edge of the parent's content area, with `wuss_window_attach_pane`. The parent's footprint stays the same. The parent's content area shrinks by the pane's thickness plus a divider. Wuss sets the pane's length to match the content along that edge. The pane keeps its own thickness. Otherwise the pane follows its parent as a toolbar does. Tasks use panes for internal toolbars. Distinct from a **toolbar**, which sits outside the parent's edge.
 
 **Backdrop**: the paint wuss draws wherever no window covers the screen: a `wuss_backdrop_t` fill and optional centred image, set with `wuss_config_t::backdrop` or `wuss_set_backdrop`. The backdrop is paint only. It receives no input. Distinct from the **backdrop window**. See `docs/windowing/backdrop.md`.
