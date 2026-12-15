@@ -261,7 +261,8 @@ static void effecting_build_menus(effecting_task_t *task)
                       wuss_MENU_ITEM_BORROWED_SUBMENU, &task->display.menu);
   WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram", 0);
 
-  WUSS_MENU_ITEM(task->mask_items, EFFECTING_MASK_EDIT, "Edit mask", 0);
+  WUSS_MENU_ITEM_SHORTCUT(task->mask_items, EFFECTING_MASK_EDIT, "Edit mask",
+                          0, "T");
   WUSS_MENU_ITEM_WINDOW(task->mask_items, EFFECTING_MASK_SAVE, "Save mask",
                         0, maskedit_saveas_window(&task->mask));
   WUSS_MENU_ITEM(task->mask_items, EFFECTING_MASK_CLEAR, "Clear mask", 0);

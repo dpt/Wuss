@@ -165,6 +165,7 @@ shortcuts[] =
   { "Delete",         "Delete effect"       },
   { "Return",         "Apply effects"       },
   { "Escape",         "Reset effects"       },
+  { "T",              "Edit mask"           },
   { "1-9",            "Zoom 100% to 900%"   },
   { "Fern",           NULL                  },
   { "Space",          "Pause"               },

@@ -180,6 +180,7 @@ Direct keys:
 | effecting                           | Delete              | Delete effect (list window)                             |
 | effecting                           | Return              | Apply the effects (stack window)                        |
 | effecting                           | Escape              | Reset the effects (stack window)                        |
+| effecting                           | T                   | Edit mask (toggles the Mask pane)                       |
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
 | greebling                           | Left / Right        | Previous / next palette (Right = ADJUST)                |
