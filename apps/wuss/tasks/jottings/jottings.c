@@ -25,6 +25,7 @@
 #include "wuss/message.h"
 #include "wuss/window.h"
 
+#include "../../choices.h"
 #include "../apps.h"
 #include "../common/common.h"
 #include "../common/mdfamily.h"
@@ -65,7 +66,8 @@ enum
 enum
 {
   jotting_FLAG_EDITING = 1u << 0, /* showing the raw source, taking keys */
-  jotting_FLAG_DIRTY   = 1u << 1  /* edited since it was last saved */
+  jotting_FLAG_DIRTY   = 1u << 1, /* edited since it was last saved */
+  jotting_FLAG_WELCOME = 1u << 2  /* the startup welcome note */
 };
 
 typedef struct jotting
@@ -294,12 +296,24 @@ static result_t jotting_delete_chosen(wuss_error_choice_t choice,
 
 /* close the note, and once confirmed delete its file if it has one; a pin
  * of it is left to the Pinboard */
+/* the user dismissed the note: don't greet them again */
+static void jotting_dismissed(jotting_t *note)
+{
+  if ((note->flags & jotting_FLAG_WELCOME) == 0 ||
+      (g_choices.flags & choices_FLAG_JOTTINGS_WELCOMED) != 0)
+    return;
+
+  g_choices.flags |= choices_FLAG_JOTTINGS_WELCOMED;
+  (void) choices_save();
+}
+
 static void jotting_delete(jotting_t *note)
 {
   char message[DPTLIB_MAXPATH + 32];
 
   if (note->path[0] == '\0')
   {
+    jotting_dismissed(note);
     wuss_window_destroy(note->window); /* its QUIT frees the note */
     return;
   }
@@ -1021,6 +1035,10 @@ static result_t jotting_handle(wuss_window_t      *window,
       jotting_report(note, "No pinboard is running");
     return result_OK;
 
+  case wuss_EVENT_CLOSE:
+    jotting_dismissed(note);
+    return result_OK;
+
   case wuss_EVENT_QUIT:
     jotting_destroy(note);
     return result_OK;
@@ -1048,8 +1066,13 @@ result_t jottings_app_create(wuss_t *wuss)
 
 #ifdef WUSS_ICONBAR
   /* without the icon bar, install has opened a note already */
+  if (g_choices.flags & choices_FLAG_JOTTINGS_WELCOMED)
+    return result_OK;
+
   rc = taskapp_spawn(wuss, &jottings_desc, jottings_spawn,
                      (void *) jottings_welcome, &note);
+  if (rc == result_OK)
+    ((jotting_t *) note)->flags |= jotting_FLAG_WELCOME;
 #else
   NOT_USED(note);
 #endif

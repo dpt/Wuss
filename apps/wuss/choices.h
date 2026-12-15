@@ -30,7 +30,10 @@ enum
   /* Windowing */
   choices_FLAG_SOLID_DRAGS    = 1u << 5,
   choices_FLAG_SNAP_EDGES     = 1u << 6,
-  choices_FLAG_SNAP_SAFE_AREA = 1u << 7
+  choices_FLAG_SNAP_SAFE_AREA = 1u << 7,
+
+  /* Tasks */
+  choices_FLAG_JOTTINGS_WELCOMED = 1u << 8 /* welcome note seen and closed */
 };
 
 typedef struct choices

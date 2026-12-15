@@ -80,7 +80,8 @@ static const choices_key_t choices_keys[] =
   CHOICES_I("desktop.backdrop_bg",      backdrop_bg,       0,
             wuss_SYSTEM_PALETTE_LENGTH - 1),
   CHOICES_I("desktop.backdrop_pattern", backdrop_pattern,  0,
-            screen_PATTERN__LIMIT - 1)
+            screen_PATTERN__LIMIT - 1),
+  CHOICES_B("jottings.welcomed",        choices_FLAG_JOTTINGS_WELCOMED)
 };
 
 const choices_t choices_defaults =
