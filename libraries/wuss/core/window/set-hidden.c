@@ -14,6 +14,17 @@ result_t wuss_window_reveal_now(wuss_window_t *window)
   return result_OK;
 }
 
+result_t wuss__window_borrow_focus(wuss_window_t *window)
+{
+  wuss_window_t *was;
+
+  was = window->wuss->focus;
+  if (was != window)
+    window->focus_lender = was;
+
+  return wuss_set_focus(window->wuss, window);
+}
+
 result_t wuss_window_set_hidden(wuss_window_t *window, int hidden)
 {
 #ifdef WUSS_MENUS
@@ -43,7 +54,8 @@ result_t wuss__window_set_hidden_ex(wuss_window_t *window, int hidden)
 
   if (hidden)
   {
-    wuss_t *wuss = window->wuss;
+    wuss_t        *wuss = window->wuss;
+    wuss_window_t *lender;
 
     /* Drop any pointer state that targets this window: an off-screen window
      * must not keep being driven by the mouse. Same set wuss_window_destroy
@@ -73,7 +85,13 @@ result_t wuss__window_set_hidden_ex(wuss_window_t *window, int hidden)
     wuss__pointer_forget_window(wuss, window);
 
     if (wuss->focus == window)
+    {
+      lender = window->focus_lender;
       (void) wuss_set_focus(wuss, NULL);
+      if (lender != NULL)
+        (void) wuss_set_focus(wuss, lender); /* refused if hidden */
+    }
+    window->focus_lender = NULL;
 
     /* still on screen: repaint its footprint now, then mark it gone */
     wuss_invalidate(wuss, &window->visible);

@@ -25,6 +25,7 @@
 #include "wuss/component/dialogue.h"
 
 #include "../core/types.h"
+#include "../core/windows.h"
 #include "../font/font.h"
 #include "../icon.h"
 
@@ -843,7 +844,12 @@ result_t wuss_colourpicker_open(wuss_colourpicker_t *picker, colour_t colour)
 
   wuss_window_restack(win, wuss_ZORDER_FRONT);
 
-  return wuss_set_focus(picker->wuss, win);
+  /* the caller's window gets the focus back when the picker closes */
+  rc = wuss__window_borrow_focus(win);
+  if (rc != result_OK)
+    return rc;
+
+  return wuss_icon_set_caret(win, picker->hex, -1);
 }
 
 void wuss_colourpicker_close(wuss_colourpicker_t *picker)

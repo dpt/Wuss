@@ -635,6 +635,9 @@ struct wuss_window
   size2d_t            doc;    /* virtual document extent, set at creation */
   size2d_t            min_doc; /* resize floor, set at creation; see
                                 * wuss__min_content */
+  wuss_window_t      *focus_lender; /* gets the focus back when this window
+                                     * hides holding it, or NULL; see
+                                     * wuss__window_borrow_focus */
   /* Toolbar links; see wuss_window_attach. A window is either a toolbar
    * (parent set) or may have toolbars (first set), never both. */
   struct

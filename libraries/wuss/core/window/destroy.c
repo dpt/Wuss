@@ -13,6 +13,7 @@ void wuss_window_destroy(wuss_window_t *doomed)
   wuss_task_t   *task;
   wuss_t        *wuss;
   wuss_window_t *tb;
+  wuss_window_t *w;
 
   if (doomed == NULL)
     return;
@@ -31,6 +32,12 @@ void wuss_window_destroy(wuss_window_t *doomed)
   wuss_window_detach(doomed);
 
   wuss__menu_window_closing(wuss, doomed);
+
+  /* a transient window that borrowed the focus from this one must not give
+   * it back to freed memory */
+  for (w = wuss__z_first(wuss); w != NULL; w = wuss__z_below(w))
+    if (w->focus_lender == doomed)
+      w->focus_lender = NULL;
 
   /* Bounce anything still queued for this window now, while it is alive:
    * left queued, it would be read after the free below, or delivered to

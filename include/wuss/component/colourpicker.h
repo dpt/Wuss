@@ -97,6 +97,9 @@ void wuss_colourpicker_destroy(wuss_colourpicker_t *doomed);
  * Show the picker set to \p colour, which becomes the old colour too. A
  * hidden picker opens centred on the pointer; one already shown is reset to
  * \p colour and brought to the front where it is. Opening reports nothing.
+ * The picker takes the input focus, with the caret at the end of the hex
+ * field. When it closes still holding the focus, the focus goes back to the
+ * window that held it before.
  *
  * \param[in] picker Handle.
  * \param[in] colour Colour to start from; its alpha is ignored.
