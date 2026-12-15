@@ -53,8 +53,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Filing: a Shift double-click on a directory that is already open closes
   that directory's viewer.
 - Program information windows show the project version (`WUSS_VERSION`).
+- Painting: soft selection. A selection can carry an 8bpp mask, and drawing
+  blends through it. The Selection menu gains Feather, Edit mask (T) and a
+  Hard/Soft choice. A mask edit paints grey into the mask and shows it as a
+  red tint.
+- Effecting: a Mask submenu (Edit mask (T), Save mask, Clear mask). The
+  mask limits where the effect stack applies. The mask editor is a shared
+  pane with brush, eraser, rectangle, ellipse, lasso, gradients and flood
+  fill, plus None, All, Invert, Feather and Undo. An image dropped on it
+  loads its luma as the mask.
+- Effecting: the Add and Components buttons show pop-up arrows.
+- Painting, Viewing, Lettering's glyph editor, Effecting and Dithering: keys
+  1 to 9 set the zoom. Lettering's main grid: keys 1 to 4 set the scale.
+- Jottings: the welcome note shows until the user closes or deletes it.
+- `wuss_saveas_attach` and `wuss_saveas_set_title`. One Save As dialogue
+  serves every `wuss_saveas_t` handle of a `wuss_t`. An attached menu row
+  switches the dialogue to its handle as it opens.
+- A transient dialogue with a writable takes the input focus, and gives it
+  back to its focus lender when it hides. This covers windows shown from
+  menus, a `wuss_MENU_ITEM_PRE_OPEN` row's window included, and the colour
+  picker, which puts the caret in its hex field.
 
 ### Changed
+
+- Lettering: Compact sorts the glyphs it keeps by their lowest codepoint.
+- Painting draws through DPTLib's `framebuf/paint` and blends the soft mask
+  with `effects_blend_mask`. Wuss needs DPTLib at `af2bed07`.
+- Effecting: the menu follows the menu standard and is titled Effecting.
+- Struct members are reordered to cut padding.
 
 - Sofa: the menu follows the menu standard. Solid, Move light and Colours move
   to a View submenu.
