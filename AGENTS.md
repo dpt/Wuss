@@ -133,6 +133,7 @@ Before you write your own code, grep DPTLib's `include/` (the fetched copy, or `
 - Rectangles: `box_t` helpers in `geom/box.h` (`box_intersection`, `box_is_empty`, `box_list_add`, `BOX_INIT`...). Line clipping: `geom/line.h`.
 - Pixel sets and polygons: `geom/region.h`. It stores sparse per-row runs and does box fill, even-odd polygon fill, contains and outline. Do not use dense per-pixel masks. Do not write scanline fills.
 - Bitmap compression: `bitmap_compress` / `bitmap_decompress` (`framebuf/bitmap.h`). Drawing primitives: `framebuf/screen.h`.
+- Painting marks (strokes, brushes, spray, shapes, paths, flood fill) on any screen, y8 included: `framebuf/paint.h`. Blends and effects, including `effects_blend_mask`: `framebuf/effects.h`. A mask is a `pixelfmt_y8` bitmap (`docs/adr/0004-masks-are-y8-bitmaps.md`). Do not write per-pixel blend loops.
 - File paths:
   - Build paths with `pathf` (`io/path.h`) from `/`-separated pieces. Never use a raw `snprintf("%s/%s")`. RISC OS needs `.` separators and no extension.
   - `pathf` returns one shared static buffer. Copy the result before the next call.
