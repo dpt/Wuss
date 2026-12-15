@@ -257,9 +257,11 @@ static void effecting_build_menus(effecting_task_t *task)
   displaymenu_add_scale(&task->display,
                         wuss_scaleview_window(task->scaleview));
 
+  taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE, 0);
+  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram",
+                 wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_BORROWED_SUBMENU, &task->display.menu);
-  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram", 0);
 
   WUSS_MENU_ITEM_SHORTCUT(task->mask_items, EFFECTING_MASK_EDIT, "Edit mask",
                           0, "T");
@@ -268,12 +270,10 @@ static void effecting_build_menus(effecting_task_t *task)
   WUSS_MENU_ITEM(task->mask_items, EFFECTING_MASK_CLEAR, "Clear mask", 0);
   WUSS_MENU_TITLE(task->mask_menu, "Mask", task->mask_items,
                   NELEMS(task->mask_items));
-  WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_MASK, "Mask",
-                      wuss_MENU_ITEM_DASHED, &task->mask_menu);
+  WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_MASK, "Mask", 0,
+                      &task->mask_menu);
 
-  taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
-  WUSS_MENU_TITLE(task->base.menu, "Effects", task->menu_items,
+  WUSS_MENU_TITLE(task->base.menu, "Effecting", task->menu_items,
                   NELEMS(task->menu_items));
 }
 

@@ -20,13 +20,14 @@
 
 #define EFFECTING_MAX_NAME_LEN 64
 
-/* menu rows */
+/* menu rows: File reduces to Save, View to Histogram and Display; Mask is
+ * the object */
 enum
 {
-  EFFECTING_MENU_DISPLAY,
-  EFFECTING_MENU_HISTOGRAM,
-  EFFECTING_MENU_MASK,
   EFFECTING_MENU_SAVE,
+  EFFECTING_MENU_HISTOGRAM,
+  EFFECTING_MENU_DISPLAY,
+  EFFECTING_MENU_MASK,
   EFFECTING_MENU__LIMIT
 };
 
