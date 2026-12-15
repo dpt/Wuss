@@ -1755,12 +1755,14 @@ static result_t configuring_set_font(configuring_task_t *task,
   }
 
   faces[1] = bmfontfamily_heavier(family, faces[0]);
-  faces[2] = bmfontfamily_find(family, faces[0]->weight,
-                               bmfontfamily_SLANT_ITALIC);
+  faces[2] = bmfontfamily_find_sized(family, faces[0]->size,
+                                     faces[0]->weight,
+                                     bmfontfamily_SLANT_ITALIC);
   if (faces[2] == NULL)
     faces[2] = faces[0];
-  faces[3] = bmfontfamily_find(family, faces[1]->weight,
-                               bmfontfamily_SLANT_ITALIC);
+  faces[3] = bmfontfamily_find_sized(family, faces[1]->size,
+                                     faces[1]->weight,
+                                     bmfontfamily_SLANT_ITALIC);
   if (faces[3] == NULL)
     faces[3] = faces[2];
 
@@ -1853,7 +1855,7 @@ static result_t configuring_set_theme(configuring_task_t *task,
   regular = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
                               bmfontfamily_SLANT_UPRIGHT);
   if (regular != NULL)
-    snprintf(label, sizeof(label), "%s %s", theme.font, regular->style);
+    bmfontfamily_face_label(theme.font, regular, label, sizeof(label));
   bmfontfamily_destroy(family);
   if (regular == NULL)
     return result_NOT_FOUND;

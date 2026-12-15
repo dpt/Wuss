@@ -204,7 +204,8 @@ static result_t reading_pre_submenu_open(reading_task_t     *task,
   fontmenu = mdfamily_menu(task->base.wuss);
   if (fontmenu == NULL)
     return result_OOM;
-  wuss_fontmenu_set_ticked(task->base.wuss, mdfamily_row(&task->fam, fontmenu));
+  wuss_fontmenu_set_ticked(task->base.wuss,
+                           mdfamily_row(task->base.wuss, &task->fam));
   return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
                                     event->data.pre_submenu_open.index,
                                     fontmenu);
@@ -426,12 +427,13 @@ static result_t reading_handle(wuss_window_t      *window,
             result_OK)
           wuss_window_invalidate_visible(tcx->base.window);
 
-        /* ADJUST keeps the chain open, so retick the still-open font level
-         * in place (a no-op once a SELECT pick has closed it). Use the
-         * event's own menu, not a fresh mdfamily_menu(): that can rebuild
-         * the shared menu under the open chain. */
-        wuss_menu_tick_exclusive_live(tcx->base.menu_handle, menu,
-                                      mdfamily_row(&tcx->fam, menu));
+        /* ADJUST keeps the chain open, so retick the still-open font
+         * levels in place (a no-op once a SELECT pick has closed them).
+         * Do not call mdfamily_menu() here: it can rebuild the shared menu
+         * under the open chain. */
+        wuss_fontmenu_set_ticked_live(tcx->base.wuss, tcx->base.menu_handle,
+                                      mdfamily_row(tcx->base.wuss,
+                                                   &tcx->fam));
         return result_OK;
       }
       if (menu == &tcx->top_menu &&

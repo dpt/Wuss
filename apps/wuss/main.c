@@ -540,28 +540,30 @@ static result_t run_wuss(const char    *resources,
       rc = result_NOT_FOUND;
       goto Failure;
     }
+    /* every slot takes regular's size: a family with size folders gives the
+     * smallest unless font_family names one, e.g. "DPT-Digits/20" */
     bold   = bmfontfamily_heavier(family, regular);
-    italic = bmfontfamily_find(family, regular->weight,
-                               bmfontfamily_SLANT_ITALIC);
+    italic = bmfontfamily_find_sized(family, regular->size, regular->weight,
+                                     bmfontfamily_SLANT_ITALIC);
     if (italic == NULL)
       italic = regular;
-    bold_italic = bmfontfamily_find(family, bold->weight,
-                                    bmfontfamily_SLANT_ITALIC);
+    bold_italic = bmfontfamily_find_sized(family, bold->size, bold->weight,
+                                          bmfontfamily_SLANT_ITALIC);
     if (bold_italic == NULL)
       bold_italic = italic;
 
-    snprintf(names_buf[wuss_FONT_SLOT_REGULAR],
-             sizeof(names_buf[wuss_FONT_SLOT_REGULAR]), "%s %s", font_family,
-             regular->style);
-    snprintf(names_buf[wuss_FONT_SLOT_BOLD],
-             sizeof(names_buf[wuss_FONT_SLOT_BOLD]), "%s %s", font_family,
-             bold->style);
-    snprintf(names_buf[wuss_FONT_SLOT_ITALIC],
-             sizeof(names_buf[wuss_FONT_SLOT_ITALIC]), "%s %s", font_family,
-             italic->style);
-    snprintf(names_buf[wuss_FONT_SLOT_BOLD_ITALIC],
-             sizeof(names_buf[wuss_FONT_SLOT_BOLD_ITALIC]), "%s %s",
-             font_family, bold_italic->style);
+    bmfontfamily_face_label(font_family, regular,
+                            names_buf[wuss_FONT_SLOT_REGULAR],
+                            sizeof(names_buf[wuss_FONT_SLOT_REGULAR]));
+    bmfontfamily_face_label(font_family, bold,
+                            names_buf[wuss_FONT_SLOT_BOLD],
+                            sizeof(names_buf[wuss_FONT_SLOT_BOLD]));
+    bmfontfamily_face_label(font_family, italic,
+                            names_buf[wuss_FONT_SLOT_ITALIC],
+                            sizeof(names_buf[wuss_FONT_SLOT_ITALIC]));
+    bmfontfamily_face_label(font_family, bold_italic,
+                            names_buf[wuss_FONT_SLOT_BOLD_ITALIC],
+                            sizeof(names_buf[wuss_FONT_SLOT_BOLD_ITALIC]));
     names[wuss_FONT_SLOT_REGULAR]     = names_buf[wuss_FONT_SLOT_REGULAR];
     names[wuss_FONT_SLOT_BOLD]        = names_buf[wuss_FONT_SLOT_BOLD];
     names[wuss_FONT_SLOT_SYMBOL]      = symbols_name;

@@ -17,7 +17,8 @@
  * borrowed from the wuss when name is "". */
 typedef struct mdfamily
 {
-  char name[128]; /* current family, or "" for the system font */
+  char name[128]; /* current family, "Family" or "Family/Size", or "" for
+                   * the system font */
   bool picked;    /* the user picked name; else it follows the system font */
 }
 mdfamily_t;
@@ -27,8 +28,9 @@ mdfamily_t;
  * if out of memory. */
 const wuss_menu_t *mdfamily_menu(wuss_t *wuss);
 
-/* the row of menu for fam's family, or -1 if the menu does not list it */
-int mdfamily_row(const mdfamily_t *fam, const wuss_menu_t *menu);
+/* the index of fam's family (or family size) in the wuss's font menu, for
+ * wuss_fontmenu_set_ticked, or -1 if the menu does not list it */
+int mdfamily_row(const wuss_t *wuss, const mdfamily_t *fam);
 
 /* make the family name md's: its Regular face (or its first face if it has
  * none), and its Bold, Italic and Bold Italic faces, if any. On failure the

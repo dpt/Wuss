@@ -869,11 +869,10 @@ static result_t jottings_spawn(wuss_t *wuss, void *param, void **out)
 static result_t jotting_menu_select(jotting_t          *note,
                                     const wuss_event_t *event)
 {
-  result_t           rc;
-  const char        *name;
-  const wuss_menu_t *menu;
-  wuss_colour_t      colour;
-  void              *instance;
+  result_t      rc;
+  const char   *name;
+  wuss_colour_t colour;
+  void         *instance;
 
   name = wuss_fontmenu_selected(note->wuss, event);
   if (name != NULL)
@@ -882,11 +881,10 @@ static result_t jotting_menu_select(jotting_t          *note,
     if (mdfamily_pick(note->wuss, &note->md, &note->fam, name) == result_OK)
       wuss_window_invalidate_visible(note->window);
 
-    /* ADJUST keeps the chain open: retick the open level in place, through
-     * the event's own menu, as mdfamily_menu() could rebuild it */
-    menu = event->data.menu_select.menu;
-    wuss_menu_tick_exclusive_live(note->menu_handle, menu,
-                                  mdfamily_row(&note->fam, menu));
+    /* ADJUST keeps the chain open: retick the open levels in place, without
+     * mdfamily_menu(), which could rebuild the menu under the chain */
+    wuss_fontmenu_set_ticked_live(note->wuss, note->menu_handle,
+                                  mdfamily_row(note->wuss, &note->fam));
     return result_OK;
   }
 
@@ -987,7 +985,8 @@ static result_t jotting_handle(wuss_window_t      *window,
       fontmenu = mdfamily_menu(note->wuss);
       if (fontmenu == NULL)
         return result_OOM;
-      wuss_fontmenu_set_ticked(note->wuss, mdfamily_row(&note->fam, fontmenu));
+      wuss_fontmenu_set_ticked(note->wuss,
+                               mdfamily_row(note->wuss, &note->fam));
       return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
                                         event->data.pre_submenu_open.index,
                                         fontmenu);

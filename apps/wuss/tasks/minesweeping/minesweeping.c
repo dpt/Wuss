@@ -153,7 +153,7 @@ minesweeping_task_t;
 #define MS_BOOM_PARTICLES (MAX_PARTICLES / 2) /* particles per detonation */
 
 /* the HUD strip's height and the mines/timer fields' width are sized off the
- * HUD font's own metrics (DPT-Digits-Bold-Lg), not MINESWEEPING_CELL -- that
+ * HUD font's own metrics (DPT-Digits/20 Bold), not MINESWEEPING_CELL -- that
  * only sizes the board grid. hud_field_w is the width of "999", measured (not
  * guessed) at font-load time: see minesweeping_init. The strip includes the
  * gutter above the digits. */
@@ -477,7 +477,7 @@ static result_t minesweeping_init(minesweeping_task_t *task)
   minesweeping_prepare_colours(task);
 
   resources = wuss_get_resources(wuss);
-  filename  = pathf("%s/resources/bmfonts/DPT-DigitsLg/Bold.png", resources);
+  filename  = pathf("%s/resources/bmfonts/DPT-Digits/20/Bold.png", resources);
   rc = bmfontcache_acquire(wuss_get_font_cache(wuss), filename,
                            &task->hud_font);
   if (rc != result_OK)

@@ -28,7 +28,9 @@
  * is what an index means to the public API. The menu rows borrow their text
  * from it: one row per name when flat, or with wuss_FONTMENU_NESTED one row
  * per family (text from families[]) whose submenu subs[f] is a slice of
- * subitems[] -- the style part of each of that family's names. */
+ * subitems[] -- the style part of each of that family's names. With
+ * wuss_FONTMENU_FAMILIES the slices hold a family's sizes instead, and an
+ * unsized family is a plain row with an empty slice (families[f] NULL). */
 struct wuss__fontmenu
 {
   char                 *dir;       /* owned copy; whose fonts the menu was
@@ -226,9 +228,38 @@ static int name_cmp(const void *a, const void *b)
   return bmfontfamily_style_cmp(na + la + 1, nb + lb + 1);
 }
 
+/* Length of the family part of "Family/Size": up to the '/', or the whole
+ * name if it has none. */
+static size_t unsized_len(const char *name)
+{
+  const char *slash;
+
+  slash = strchr(name, '/');
+  return slash != NULL ? (size_t) (slash - name) : strlen(name);
+}
+
+/* Family names, with a family's sizes together and smallest first. */
 static int family_cmp(const void *a, const void *b)
 {
-  return strcmp(*(const char *const *) a, *(const char *const *) b);
+  const char *na;
+  const char *nb;
+  size_t      la;
+  size_t      lb;
+  int         c;
+
+  na = *(const char *const *) a;
+  nb = *(const char *const *) b;
+  la = unsized_len(na);
+  lb = unsized_len(nb);
+
+  c = strncmp(na, nb, MIN(la, lb));
+  if (c != 0)
+    return c;
+  if (la != lb)
+    return la < lb ? -1 : 1;
+  if (na[la] == '\0' || nb[lb] == '\0')
+    return strcmp(na + la, nb + lb);
+  return atoi(na + la + 1) - atoi(nb + lb + 1);
 }
 
 /* Drop adjacent duplicate names from a sorted list -- one per family once
@@ -252,12 +283,29 @@ static void fontmenu_names_uniq(fontmenu_names_t *nl)
 
 /* ----------------------------------------------------------------------- */
 
-/* Build the NESTED family rows and their submenus into fm, whose top-level
- * items[] has room for one row per name. Returns the family count, or -1
- * on OOM (fm is left for fontmenu_clear to unwind). */
+/* True if sorted name b continues a's group: for faces, the same family;
+ * for sizes, the same family and both sized. */
+static int same_group(const char *a, const char *b, int sizes)
+{
+  size_t len;
+
+  if (!sizes)
+    return same_family(a, b);
+
+  len = unsized_len(a);
+  return len == unsized_len(b) && strncmp(a, b, len) == 0 &&
+         a[len] == '/' && b[len] == '/';
+}
+
+/* Build the grouped rows and their submenus into fm, whose top-level
+ * items[] has room for one row per name. For NESTED, a family's faces;
+ * with sizes (FAMILIES), a family's sizes, an unsized family being a plain
+ * row. Returns the row count, or -1 on OOM (fm is left for fontmenu_clear
+ * to unwind). */
 static int build_nested(const alloc_t         *alloc,
                         struct wuss__fontmenu *fm,
-                        wuss_menu_item_t      *items)
+                        wuss_menu_item_t      *items,
+                        int                    sizes)
 {
   const char *name;
   size_t      len;
@@ -275,9 +323,23 @@ static int build_nested(const alloc_t         *alloc,
   for (i = 0; i < fm->nnames; i++)
   {
     name = fm->names[i];
-    len  = family_len(name);
+    len  = sizes ? unsized_len(name) : family_len(name);
 
-    if (i == 0 || !same_family(fm->names[i - 1], name))
+    if (sizes && name[len] == '\0')
+    {
+      /* an unsized family: a plain row, with an empty slice for
+       * wuss_fontmenu_selected and the ticks to find its name by */
+      fm->families[nfam]     = NULL;
+      fm->subs[nfam].title   = NULL;
+      fm->subs[nfam].items   = &fm->subitems[i];
+      fm->subs[nfam].nitems  = 0;
+      items[nfam].text       = name;
+      nfam++;
+      fm->menu->nitems = nfam;
+      continue;
+    }
+
+    if (i == 0 || !same_group(fm->names[i - 1], name, sizes))
     {
       fm->families[nfam] = alloc->malloc(len + 1);
       if (fm->families[nfam] == NULL)
@@ -295,18 +357,21 @@ static int build_nested(const alloc_t         *alloc,
       fm->menu->nitems = nfam; /* so fontmenu_clear frees families[] */
     }
 
-    fm->subitems[i].text = name[len] == ' ' ? name + len + 1 : name;
+    fm->subitems[i].text = name[len] != '\0' ? name + len + 1 : name;
     fm->subs[nfam - 1].nitems++;
   }
 
   return nfam;
 }
 
-/* Build fm->menu over fm->names. On failure everything taken is freed. */
+/* Build fm->menu over fm->names: faces grouped by family if nested, family
+ * sizes grouped by family if families, else one row per name. On failure
+ * everything taken is freed. */
 static result_t build_menu(const alloc_t         *alloc,
                            struct wuss__fontmenu *fm,
                            const char            *title,
-                           int                    nested)
+                           int                    nested,
+                           int                    families)
 {
   wuss_menu_item_t *items;
   int               i;
@@ -333,9 +398,9 @@ static result_t build_menu(const alloc_t         *alloc,
   memset(items, 0, (size_t) fm->nnames * sizeof(*items));
   fm->menu->items = items;
 
-  if (nested)
+  if (nested || families)
   {
-    if (build_nested(alloc, fm, items) < 0)
+    if (build_nested(alloc, fm, items, families) < 0)
       goto oom;
   }
   else
@@ -403,7 +468,7 @@ static result_t fontmenu_build(struct wuss__fontmenu *fm,
   fm->names  = nl.names;
   fm->nnames = nl.n;
 
-  rc = build_menu(alloc, fm, title, nested);
+  rc = build_menu(alloc, fm, title, nested, nl.families);
   if (rc != result_OK)
   {
     alloc->free(dir_copy);
@@ -507,6 +572,11 @@ const char *wuss_fontmenu_selected(const wuss_t       *wuss,
     return index >= 0 ? fm->names[index] : NULL;
   }
 
+  /* a plain row: an unsized family */
+  f = wuss_menu_select_index(ev, fm->menu);
+  if (f >= 0 && fm->subs[f].nitems == 0)
+    return fm->names[fm->subs[f].items - fm->subitems];
+
   for (f = 0; f < fm->menu->nitems; f++)
   {
     index = wuss_menu_select_index(ev, &fm->subs[f]);
@@ -541,6 +611,13 @@ void wuss_fontmenu_set_ticked_live(const wuss_t      *wuss,
   for (f = 0; f < fm->menu->nitems; f++)
   {
     row = index - (int) (fm->subs[f].items - fm->subitems);
+    if (fm->subs[f].nitems == 0)
+    {
+      /* a plain row has no submenu to tick */
+      if (row == 0)
+        family = f;
+      continue;
+    }
     if (row < 0 || row >= fm->subs[f].nitems)
       row = -1;
     else

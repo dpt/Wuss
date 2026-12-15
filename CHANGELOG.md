@@ -90,6 +90,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Task descriptors set `.flags` from the `taskapp_desc_FLAG_*` bits.
 - Display: the CRT effect options are shaded on RISC OS.
 - Effecting: the Level row is shaded while the effect stack is empty.
+- Font families can come in several sizes, one subdirectory per pixel
+  height, e.g. `DPT-Digits/20/Regular.png`. A face's label is then
+  `Family/Size Style`, and a theme or task names a size as `Family/Size`. A
+  bare family name picks its smallest size. The `DPT-DigitsLg` family is now
+  `DPT-Digits/20`. The Reading and Jottings font menus list each family once,
+  with a submenu of its sizes.
 
 ### Fixed
 

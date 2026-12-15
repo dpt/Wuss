@@ -24,12 +24,12 @@ const wuss_menu_t *mdfamily_menu(wuss_t *wuss)
   return wuss_fontmenu_menu(wuss, dir, "Font", wuss_FONTMENU_FAMILIES);
 }
 
-int mdfamily_row(const mdfamily_t *fam, const wuss_menu_t *menu)
+int mdfamily_row(const wuss_t *wuss, const mdfamily_t *fam)
 {
   int i;
 
-  for (i = 0; i < menu->nitems; i++)
-    if (strcmp(menu->items[i].text, fam->name) == 0)
+  for (i = 0; i < wuss_fontmenu_count(wuss); i++)
+    if (strcmp(wuss_fontmenu_name(wuss, i), fam->name) == 0)
       return i;
 
   return -1;
@@ -65,6 +65,7 @@ result_t mdfamily_load(wuss_t     *wuss,
   bmfont_t           *bold;
   bmfont_t           *italic;
   bmfont_t           *bold_italic;
+  int                 size;
 
   if (strcmp(name, fam->name) == 0)
     return result_OK;
@@ -83,6 +84,7 @@ result_t mdfamily_load(wuss_t     *wuss,
                            bmfontfamily_SLANT_UPRIGHT);
   if (face == NULL)
     face = bmfontfamily_face(family, 0); /* a scanned family has a face */
+  size = face->size; /* the other faces must match it */
 
   cache = wuss_get_font_cache(wuss);
   rc = bmfontcache_acquire(cache, face->path, &font);
@@ -93,8 +95,8 @@ result_t mdfamily_load(wuss_t     *wuss,
   }
 
   bold = NULL;
-  face = bmfontfamily_find(family, bmfontfamily_WEIGHT_BOLD,
-                           bmfontfamily_SLANT_UPRIGHT);
+  face = bmfontfamily_find_sized(family, size, bmfontfamily_WEIGHT_BOLD,
+                                 bmfontfamily_SLANT_UPRIGHT);
   if (face != NULL)
     rc = bmfontcache_acquire(cache, face->path, &bold);
   if (rc != result_OK)
@@ -105,8 +107,8 @@ result_t mdfamily_load(wuss_t     *wuss,
   }
 
   italic = NULL;
-  face   = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
-                             bmfontfamily_SLANT_ITALIC);
+  face   = bmfontfamily_find_sized(family, size, bmfontfamily_WEIGHT_REGULAR,
+                                   bmfontfamily_SLANT_ITALIC);
   if (face != NULL)
     rc = bmfontcache_acquire(cache, face->path, &italic);
   if (rc != result_OK)
@@ -119,8 +121,9 @@ result_t mdfamily_load(wuss_t     *wuss,
   }
 
   bold_italic = NULL;
-  face        = bmfontfamily_find(family, bmfontfamily_WEIGHT_BOLD,
-                                  bmfontfamily_SLANT_ITALIC);
+  face        = bmfontfamily_find_sized(family, size,
+                                        bmfontfamily_WEIGHT_BOLD,
+                                        bmfontfamily_SLANT_ITALIC);
   if (face != NULL)
     rc = bmfontcache_acquire(cache, face->path, &bold_italic);
   bmfontfamily_destroy(family);

@@ -459,8 +459,8 @@ DialogueOK: ;
     {
       static const char *const digits[] =
       {
-        "DPT-Digits Regular", "DPT-Digits Italic",
-        "DPT-Digits Bold", "DPT-Digits Bold-Italic"
+        "DPT-Digits/10 Regular", "DPT-Digits/10 Italic",
+        "DPT-Digits/10 Bold", "DPT-Digits/10 Bold-Italic"
       };
 
       int first;
@@ -550,15 +550,19 @@ DialogueOK: ;
     }
 
     /* wuss_FONTMENU_FAMILIES lists each family once, by family name alone --
-     * including one whose name has spaces in it -- and resolves picks to it */
+     * including one whose name has spaces in it -- and resolves picks to it.
+     * A family with size folders gets a submenu of its sizes. */
     {
-      int found;
+      const wuss_menu_t *sizes;
+      int                found;
+      int                digits;
 
       dir = pathf("%s/resources/bmfonts", resources);
       fmm = wuss_fontmenu_menu(wuss, dir, "Font", wuss_FONTMENU_FAMILIES);
       if (fmm == NULL)                                    goto FontMenuFail;
 
-      found = 0;
+      found  = 0;
+      digits = -1;
       for (i = 0; i < fmm->nitems; i++)
       {
         if (i > 0 && strcmp(fmm->items[i - 1].text, fmm->items[i].text) >= 0)
@@ -566,8 +570,32 @@ DialogueOK: ;
         if (strcmp(fmm->items[i].text, "GrongyUI") == 0 ||
             strcmp(fmm->items[i].text, "MS Sans Serif") == 0)
           found++;
+        if (strcmp(fmm->items[i].text, "DPT-Digits") == 0)
+          digits = i;
       }
-      if (found != 2)                                     goto FontMenuFail;
+      if (found != 2 || digits < 0)                       goto FontMenuFail;
+
+      /* DPT-Digits comes in sizes 10 and 20: picking 20 gives
+       * "DPT-Digits/20", and ticking it ticks the size and the family row */
+      sizes = fmm->items[digits].submenu;
+      if (sizes == NULL || sizes->nitems != 2 ||
+          strcmp(sizes->items[0].text, "10") != 0 ||
+          strcmp(sizes->items[1].text, "20") != 0)
+        goto FontMenuFail;
+      ev.kind                    = wuss_EVENT_MENU_SELECT;
+      ev.data.menu_select.menu   = sizes;
+      ev.data.menu_select.index  = 1;
+      ev.data.menu_select.button = wuss_BUTTON_SELECT;
+      name = wuss_fontmenu_selected(wuss, &ev);
+      if (name == NULL || strcmp(name, "DPT-Digits/20") != 0)
+        goto FontMenuFail;
+      for (i = 0; i < wuss_fontmenu_count(wuss); i++)
+        if (strcmp(wuss_fontmenu_name(wuss, i), "DPT-Digits/20") == 0)
+          wuss_fontmenu_set_ticked(wuss, i);
+      if ((sizes->items[1].flags & wuss_MENU_ITEM_TICKED) == 0 ||
+          (sizes->items[0].flags & wuss_MENU_ITEM_TICKED) != 0 ||
+          (fmm->items[digits].flags & wuss_MENU_ITEM_TICKED) == 0)
+        goto FontMenuFail;
 
       ev.kind                    = wuss_EVENT_MENU_SELECT;
       ev.data.menu_select.menu   = fmm;
