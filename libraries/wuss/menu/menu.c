@@ -170,6 +170,43 @@ point_t wuss__submenu_anchor(struct wuss__menu *self,
   return at;
 }
 
+/* A revealed borrowed level that holds a writable takes the focus, with the
+ * caret in its first visible, enabled writable. The previous owner is saved
+ * on the level, for wuss__menu_close_from to give the focus back to. A
+ * window with no writable, or one still hidden (a wuss_MENU_ITEM_PRE_OPEN row
+ * links its level from inside PRE_SHOW), is left alone. */
+static void wuss__menu_take_focus(struct wuss__menu *node)
+{
+#ifdef WUSS_ICONS
+  wuss_t        *wuss;
+  wuss_window_t *win;
+  int            i;
+  wuss_icon_t   *icon;
+
+  wuss = node->wuss;
+  win  = node->window;
+
+  if (win->flags & wuss_WINDOW_HIDDEN)
+    return;
+
+  for (i = 0; i < win->nicons; i++)
+  {
+    icon = win->icons[i];
+    if (icon->spec.type != wuss_ICON_TYPE_WRITABLE ||
+        (icon->spec.flags & (wuss_ICON_FLAGS_HIDDEN | wuss_ICON_FLAGS_DISABLED)))
+      continue;
+
+    if (wuss->focus != win)
+      node->saved_focus = wuss->focus;
+    if (wuss_set_focus(wuss, win) == result_OK)
+      wuss__writable_place_caret(win, icon, (int) strlen(icon->spec.text));
+    break;
+  }
+#else
+  NOT_USED(node);
+#endif
+}
+
 /* Allocate a borrowed-window level owned by `owner`, link it onto
  * parent->child (or leave it unlinked as a root if `parent` is NULL), then
  * bring its window to front. Shared by wuss_menu_open_window_now (the
@@ -182,8 +219,6 @@ static result_t wuss__menu_new_borrowed(wuss_t             *wuss,
                                         struct wuss__menu **out)
 {
   struct wuss__menu *node;
-  int                i;
-  wuss_icon_t       *icon;
 
   node = wuss__malloc(wuss, sizeof(*node));
   if (node == NULL)
@@ -209,22 +244,7 @@ static result_t wuss__menu_new_borrowed(wuss_t             *wuss,
   wuss_window_set_stack(win, wuss_STACK_TOP);
   wuss_window_restack(win, wuss_ZORDER_FRONT); /* for a window already in TOP */
 
-#ifdef WUSS_ICONS
-  /* a dialogue takes the focus, with the caret in its first writable; a
-   * window with no writable is left alone */
-  for (i = 0; i < win->nicons; i++)
-  {
-    icon = win->icons[i];
-    if (icon->spec.type != wuss_ICON_TYPE_WRITABLE ||
-        (icon->spec.flags & (wuss_ICON_FLAGS_HIDDEN | wuss_ICON_FLAGS_DISABLED)))
-      continue;
-
-    node->saved_focus = wuss->focus;
-    if (wuss_set_focus(wuss, win) == result_OK)
-      wuss__writable_place_caret(win, icon, (int) strlen(icon->spec.text));
-    break;
-  }
-#endif
+  wuss__menu_take_focus(node);
 
   if (out != NULL)
     *out = node;
@@ -277,6 +297,10 @@ result_t wuss__menu_open_window(struct wuss__menu *self, int index)
   self->pending_index = index;
   rc                  = wuss__window_set_hidden_ex(win, 0, self, index);
   self->pending_index = -1;
+
+  /* the level was linked while the window was still hidden */
+  if (rc == result_OK && self->child != NULL && self->child->window == win)
+    wuss__menu_take_focus(self->child);
 
   return rc;
 }

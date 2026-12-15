@@ -627,6 +627,7 @@ PreOpenFail:
     wuss_task_t     *powner;
     box_t            winbox;
     wuss_window_t   *win_plain, *win_flagged;
+    wuss_icon_spec_t wspec;
     struct wuss__menu  *proot;
 
     fontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
@@ -663,9 +664,14 @@ PreOpenFail:
                             SIZE2D(0, 0), &win_plain);
     if (rc != result_OK) goto PwDestroy;
     rc = wuss_window_create(powner, &winbox, "Flagged",
-                            wuss_WINDOW_DEFAULT | wuss_WINDOW_HIDDEN,
+                            wuss_WINDOW_DEFAULT | wuss_WINDOW_HIDDEN |
+                            wuss_WINDOW_FOCUSABLE,
                             wuss_NO_BACKDROP, box_size(&winbox),
                             SIZE2D(0, 0), &win_flagged);
+    if (rc != result_OK) goto PwDestroy;
+    /* a writable: revealing the flagged leaf gives it the focus */
+    wuss_icon_spec_writable(&wspec, winbox, "x", 8, 0);
+    rc = wuss_icon_create(win_flagged, &wspec, NULL);
     if (rc != result_OK) goto PwDestroy;
 
     pw_items[0].text   = "Plain";
@@ -708,8 +714,11 @@ PreOpenFail:
     menu_move_over_row(pwuss, proot, 1, 1);
     if (ptc.pre_show_count != 3)                    goto PwCheckFail;
     if (win_flagged->flags & wuss_WINDOW_HIDDEN)    goto PwCheckFail;
+    if (wuss_get_focus(pwuss) != win_flagged)       goto PwCheckFail;
 
+    /* closing hands the focus back to its previous owner: none */
     wuss_menu_close(proot);
+    if (wuss_get_focus(pwuss) != NULL)              goto PwCheckFail;
     rc = result_OK;
     goto PwDestroy;
 
