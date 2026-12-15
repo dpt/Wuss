@@ -143,6 +143,17 @@ Wuss handles all furniture actions (back, toggle-size, resize-drag, scrollbar ar
 
 Other window operations: `wuss_window_destroy`, `wuss_window_move`, `wuss_window_resize` (keeps the content top-left), `wuss_window_restack`, `wuss_window_get_visible_bounds` (full on-screen footprint), `wuss_window_get_content_bounds`, `wuss_window_set_background`.
 
+### Input focus
+
+One window at a time has the input focus (`wuss_set_focus`, `wuss_get_focus`). Key events go to it. `wuss_set_focus` refuses a window that is hidden or not focusable. Hiding the focused window clears the focus.
+
+A transient dialogue can borrow the focus. The internal call `wuss__window_borrow_focus` (`libraries/wuss/core/windows.h`) gives the focus to the dialogue. It records the window that held the focus before as the dialogue's **focus lender**. When the dialogue hides while it still holds the focus, Wuss gives the focus back to the lender. If the lender is hidden by then, the focus stays empty. Each hide clears the lender, so the next borrow starts again. If the lender closes first, `wuss_window_destroy` forgets it.
+
+These dialogues borrow the focus:
+
+- A menu level that shows a window (a menu item's `window` field, or `wuss_menu_open_window`) with a writable icon. The focus goes to the window, and the caret goes to the end of its first visible, enabled writable. Closing the menu hides the window, which gives the focus back. A window with no writable leaves the focus alone.
+- The colour picker (`wuss_colourpicker_open`). The caret goes to the end of the hex field.
+
 ### Toolbars
 
 A toolbar is an ordinary window of the same task. It attaches to one edge of a parent window, so it goes wherever the parent goes:
@@ -504,6 +515,7 @@ Terms as this document and the API use them. Several are RISC OS conventions, wh
 - **Font slot** — one of up to `wuss_MAX_FONTS` `wuss_font_desc_t` entries passed to `wuss_create`. The `libraries/wuss/font/` module owns them. Slot 0 (`wuss_FONT_SLOT_REGULAR`) is the system font, slot 1 (`wuss_FONT_SLOT_BOLD`) the bold weight, slot 2 (`wuss_FONT_SLOT_SYMBOL`) an optional glyph font for menu decoration, slot 3 (`wuss_FONT_SLOT_ITALIC`) the italic face, slot 4 (`wuss_FONT_SLOT_BOLD_ITALIC`) the bold italic face. Read back with `wuss_get_font` / `wuss_get_font_n`. See "Fonts".
 - **Document extent** — `doc`, the size of a task's virtual content space, fixed at window creation. It sets how far a window can scroll and the scrollbar sausages' proportions. It also sets the size to which a resize-drag or toggle-size can grow the content area.
 - **Minimum extent** — `min_doc`, the smallest content size that a resize-drag or toggle-size leaves a window at, fixed at window creation. `(0, 0)` means the built-in floor.
+- **Focus lender** — the window that held the input focus before a transient dialogue borrowed it. It gets the focus back when the dialogue hides while still holding the focus. See [Input focus](#input-focus).
 - **Furniture** — everything that Wuss draws around a window's content: outline, titlebar and its buttons, scrollbars, resize button. Wuss draws it outside the content area, and never carves it out of the content area. Wuss handles furniture clicks itself. They never reach the task.
 - **Furniture button** — a clickable furniture region in the titlebar or window corner: close, back, toggle-size, resize. (Earlier revisions called it an "icon". That name now means the work-area element below.)
 - **Handle callback** — a task's single `wuss_event_fn_t`. It receives every event kind and dispatches on `event->kind`. A window whose task has no handle receives no events at all.
