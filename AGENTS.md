@@ -155,6 +155,12 @@ A new task with keys gets its own group in the table. Leave out a task's key whe
 
 Before you build or change any task menu, read `apps/wuss/AGENTS.md` and `docs/windowing/menu-standard.md`.
 
+## Input focus
+
+A transient dialogue that takes the input focus borrows it with `wuss__window_borrow_focus` (`libraries/wuss/core/windows.h`). This records the old focus owner as the dialogue's focus lender. Hiding the dialogue gives the focus back. Do not save and restore the focus yourself. Do not add a closing hook to clear a saved pointer: `wuss_window_destroy` already forgets a lender that closes.
+
+A window that a menu shows (an item's `window` field, or `wuss_menu_open_window`) already borrows the focus if it has a writable. Do not borrow again in its task. See "Input focus" in `docs/windowing/wuss.md`.
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/): `<type>[optional scope]: <description>`, e.g. `fix(menu): keep ticks live`. Common types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build`. For breaking changes, add a `!` before the colon (or a `BREAKING CHANGE:` footer).
