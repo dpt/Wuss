@@ -2543,15 +2543,31 @@ static result_t lettering_find_accept(const char *text, void *opaque)
 
 /* ----- compact ----- */
 
-/* discard the empty glyphs, move the rest up to fill their cells, then
- * remove the rows left unused. Empty glyphs have no ink and no space
- * character. Their codepoints become unmapped. Not undoable */
+/* copy glyph from's advance and ink to glyph to, and give it from's
+ * codepoints */
+static void lettering_compact_move(lettering_t *lt, int from, int to)
+{
+  int x, y;
+
+  bmfont_set_advance(lt->font, to, bmfont_get_advance(lt->font, from));
+  for (y = 0; y < lt->h; y++)
+    for (x = 0; x < lt->w; x++)
+      bmfont_set_ink(lt->font, to, x, y, bmfont_get_ink(lt->font, from, x, y));
+  if (lettering_move_codepoints(lt, from, to) != result_OK)
+    wuss_oom(lt->base.wuss); /* the glyph moved; its codepoints stay */
+}
+
+/* discard the empty glyphs, sort the rest by codepoint into the first
+ * cells, then remove the rows left unused. Empty glyphs have no ink and no
+ * space character. Their codepoints become unmapped. Not undoable */
 static result_t lettering_compact(lettering_t *lt)
 {
   result_t            rc;
   int                *map;
+  int                 changes;
   int                 n;
   int                 gid;
+  int                 count;
   int                 x, y;
   int                 rows;
   int                 i;
@@ -2563,41 +2579,39 @@ static result_t lettering_compact(lettering_t *lt)
   if (map == NULL)
     return result_OOM;
 
-  if (!letteringface_compacts(lt->font, map))
+  changes = letteringface_compacts(lt->font, map);
+  if (changes <= 0)
   {
     free(map);
-    return result_OK;
+    return (changes < 0) ? result_OOM : result_OK;
   }
 
-  /* make the cmap explicit, so that it stays put as advances change */
-  if (lettering_move_codepoints(lt, 0, 0) != result_OK)
+  n = 0;
+  for (gid = 0; gid < lt->count; gid++)
+    if (map[gid] >= 0)
+      n++;
+
+  /* make the cmap explicit, so that it stays put as advances change, and
+   * add scratch rows to sort the glyphs through */
+  if (lettering_move_codepoints(lt, 0, 0) != result_OK ||
+      bmfont_add_rows(lt->font, MAX(1, DIVIDE_ROUNDING_UP(n, 32))) !=
+      result_OK)
   {
     free(map);
     return result_OOM; /* nothing has moved yet */
   }
 
-  /* glyphs only move down, into cells already emptied or discarded */
-  n = 0;
+  /* a glyph moves to scratch first, so that it never lands on one not yet
+   * moved */
   for (gid = 0; gid < lt->count; gid++)
-  {
-    if (map[gid] < 0)
-      continue;
-
-    n++;
-    if (map[gid] == gid)
-      continue;
-
-    bmfont_set_advance(lt->font, map[gid], bmfont_get_advance(lt->font, gid));
-    for (y = 0; y < lt->h; y++)
-      for (x = 0; x < lt->w; x++)
-        bmfont_set_ink(lt->font, map[gid], x, y,
-                       bmfont_get_ink(lt->font, gid, x, y));
-    if (lettering_move_codepoints(lt, gid, map[gid]) != result_OK)
-      wuss_oom(lt->base.wuss); /* the glyph moved; its codepoints stay */
-  }
+    if (map[gid] >= 0)
+      lettering_compact_move(lt, gid, lt->count + map[gid]);
+  for (i = 0; i < n; i++)
+    lettering_compact_move(lt, lt->count + i, i);
 
   /* the cells after the last glyph are blank, as a new row's are */
-  for (gid = n; gid < lt->count; gid++)
+  count = bmfont_get_count(lt->font);
+  for (gid = n; gid < count; gid++)
   {
     bmfont_set_advance(lt->font, gid, lt->w - 1);
     for (y = 0; y < lt->h; y++)
@@ -2606,7 +2620,7 @@ static result_t lettering_compact(lettering_t *lt)
     (void) bmfont_set_codepoints(lt->font, gid, NULL, 0); /* only unmaps */
   }
 
-  rows = lt->count / 32 - MAX(1, DIVIDE_ROUNDING_UP(n, 32));
+  rows = count / 32 - MAX(1, DIVIDE_ROUNDING_UP(n, 32));
   if (rows > 0)
     (void) bmfont_remove_rows(lt->font, rows); /* in range, so cannot fail */
   lt->count     = bmfont_get_count(lt->font);

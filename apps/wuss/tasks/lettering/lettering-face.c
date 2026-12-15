@@ -4,6 +4,9 @@
 #include "fortify/fortify.h"
 #endif
 
+#include <limits.h>
+#include <stdlib.h>
+
 #include "base/utils.h"
 #include "framebuf/bmfont.h"
 
@@ -306,25 +309,87 @@ static int letteringface_compact_keeps(bmfont_t *font, int gid)
   return 0;
 }
 
+/* a kept glyph and the key that Compact sorts it by */
+typedef struct
+{
+  unsigned long key;
+  int           gid;
+}
+letteringface_sortee_t;
+
+/* lowest codepoint first; glyphs with none (ULONG_MAX) keep their order */
+static int letteringface_sortee_compare(const void *va, const void *vb)
+{
+  const letteringface_sortee_t *a = va;
+  const letteringface_sortee_t *b = vb;
+
+  if (a->key != b->key)
+    return (a->key < b->key) ? -1 : 1;
+  return a->gid - b->gid;
+}
+
+/* Compact's sort key: the glyph's lowest codepoint, or ULONG_MAX if none */
+static unsigned long letteringface_compact_key(bmfont_t *font, int gid)
+{
+  unsigned long cp;
+
+  return (bmfont_get_codepoints(font, gid, &cp, 1) > 0) ? cp : ULONG_MAX;
+}
+
 int letteringface_compacts(bmfont_t *font, int *map)
 {
-  int count;
-  int changes;
-  int n;
-  int gid;
-  int to;
+  int                     count;
+  letteringface_sortee_t *sortees;
+  int                     changes;
+  int                     n;
+  unsigned long           prev;
+  int                     gid;
+  unsigned long           key;
+  int                     i;
 
   count   = bmfont_get_count(font);
+  sortees = NULL;
+  if (map != NULL)
+  {
+    sortees = malloc((size_t) MAX(count, 1) * sizeof(*sortees));
+    if (sortees == NULL)
+      return -1;
+  }
+
+  /* nothing moves if the kept glyphs come first and are already sorted */
   changes = 0;
   n       = 0;
+  prev    = 0;
   for (gid = 0; gid < count; gid++)
   {
-    to = letteringface_compact_keeps(font, gid) ? n++ : -1;
     if (map != NULL)
-      map[gid] = to;
-    if ((to >= 0 && to != gid) ||
-        (to < 0 && bmfont_get_codepoints(font, gid, NULL, 0) > 0))
+      map[gid] = -1;
+    if (!letteringface_compact_keeps(font, gid))
+    {
+      if (bmfont_get_codepoints(font, gid, NULL, 0) > 0)
+        changes = 1;
+      continue;
+    }
+
+    key = letteringface_compact_key(font, gid);
+    if (n != gid || key < prev)
       changes = 1;
+    prev = key;
+    if (sortees != NULL)
+    {
+      sortees[n].key = key;
+      sortees[n].gid = gid;
+    }
+    n++;
+  }
+
+  if (sortees != NULL)
+  {
+    qsort(sortees, (size_t) n, sizeof(*sortees),
+          letteringface_sortee_compare);
+    for (i = 0; i < n; i++)
+      map[sortees[i].gid] = i;
+    free(sortees);
   }
 
   return changes || count > MAX(1, DIVIDE_ROUNDING_UP(n, 32)) * 32;

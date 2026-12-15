@@ -52,9 +52,11 @@ unsigned letteringface_spread_edges(bmfont_t *font,
 int letteringface_trim_edges(bmfont_t *font, int edges[4]);
 
 /* where Compact puts each glyph: map[gid] is its new glyph ID, or -1 if it
- * is discarded, as it has no ink and maps no space character. map may be
- * NULL. Return non-zero if Compact would change the face: a glyph moves, a
- * discarded glyph has codepoints, or a row empties */
+ * is discarded, as it has no ink and maps no space character. Kept glyphs
+ * are sorted by their lowest codepoint. Glyphs with no codepoints go last,
+ * in their old order. map may be NULL. Return non-zero if Compact would
+ * change the face: a glyph moves, a discarded glyph has codepoints, or a row
+ * empties. Return -1 if map is not NULL and there is no memory to sort */
 int letteringface_compacts(bmfont_t *font, int *map);
 
 #endif /* TASKS_LETTERING_FACE_H */

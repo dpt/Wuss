@@ -179,8 +179,8 @@ result_t letteringface_test(const char *resources)
   bmfont_destroy(font);
   font = NULL;
 
-  printf("test: Compact keeps inked glyphs and spaces, in order, and drops "
-         "the empty row\n");
+  printf("test: Compact keeps inked glyphs and spaces, sorted by codepoint, "
+         "and drops the empty row\n");
 
   rc = bmfont_create_blank(NULL, 8, 8, 6, 2, &font);
   CHECK(rc == result_OK);
@@ -194,15 +194,16 @@ result_t letteringface_test(const char *resources)
   CHECK(letteringface_inked(font, 5) && letteringface_inked(font, 40));
   CHECK(!letteringface_inked(font, 3));
 
+  /* U+3000 sorts after U+0025 and U+0048 */
   CHECK(letteringface_compacts(font, map));
   for (gid = 0; gid < 64; gid++)
   {
     switch (gid)
     {
     case 0:  CHECK(map[gid] == 0); break;
-    case 3:  CHECK(map[gid] == 1); break;
-    case 5:  CHECK(map[gid] == 2); break;
-    case 40: CHECK(map[gid] == 3); break;
+    case 3:  CHECK(map[gid] == 3); break;
+    case 5:  CHECK(map[gid] == 1); break;
+    case 40: CHECK(map[gid] == 2); break;
     default: CHECK(map[gid] == -1); break;
     }
   }
