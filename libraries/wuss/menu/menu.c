@@ -101,13 +101,10 @@ void wuss__menu_close_from(struct wuss__menu *node)
     w = node->wuss;
     if (node->flags & wuss_MENU__BORROWED)
     {
-      /* caller's window: hide, keep, and put back in the stack it came from */
+      /* caller's window: hide, keep, and put back in the stack it came from.
+       * Hiding hands the focus it held back to its lender. */
       wuss_window_set_hidden(node->window, 1);
       wuss_window_set_stack(node->window, node->saved_stack);
-
-      /* hiding dropped the focus it held; hand it back to its lender */
-      if (node->saved_focus != NULL && w->focus == NULL)
-        (void) wuss_set_focus(w, node->saved_focus);
     }
     else
     {
@@ -171,20 +168,19 @@ point_t wuss__submenu_anchor(struct wuss__menu *self,
 }
 
 /* A revealed borrowed level that holds a writable takes the focus, with the
- * caret in its first visible, enabled writable. The previous owner is saved
- * on the level, for wuss__menu_close_from to give the focus back to. A
- * window with no writable, or one still hidden (a wuss_MENU_ITEM_PRE_OPEN row
- * links its level from inside PRE_SHOW), is left alone. */
+ * caret in its first visible, enabled writable. The previous owner becomes
+ * the window's focus lender, which gets the focus back when
+ * wuss__menu_close_from hides the window. A window with no writable, or one
+ * still hidden (a wuss_MENU_ITEM_PRE_OPEN row links its level from inside
+ * PRE_SHOW), is left alone. */
 static void wuss__menu_take_focus(struct wuss__menu *node)
 {
 #ifdef WUSS_ICONS
-  wuss_t        *wuss;
   wuss_window_t *win;
   int            i;
   wuss_icon_t   *icon;
 
-  wuss = node->wuss;
-  win  = node->window;
+  win = node->window;
 
   if (win->flags & wuss_WINDOW_HIDDEN)
     return;
@@ -196,9 +192,7 @@ static void wuss__menu_take_focus(struct wuss__menu *node)
         (icon->spec.flags & (wuss_ICON_FLAGS_HIDDEN | wuss_ICON_FLAGS_DISABLED)))
       continue;
 
-    if (wuss->focus != win)
-      node->saved_focus = wuss->focus;
-    if (wuss_set_focus(wuss, win) == result_OK)
+    if (wuss__window_borrow_focus(win) == result_OK)
       wuss__writable_place_caret(win, icon, (int) strlen(icon->spec.text));
     break;
   }
@@ -229,7 +223,6 @@ static result_t wuss__menu_new_borrowed(wuss_t             *wuss,
   node->owner         = owner;
   node->window        = win;
   node->saved_stack   = win->stack;
-  node->saved_focus   = NULL;
   node->menu          = NULL;
   node->icons         = NULL;
   node->parent        = parent;
@@ -469,7 +462,7 @@ result_t wuss_menu_open_window(wuss_task_t        *task,
   }
 
   if (focus != window)
-    root->saved_focus = focus; /* closing hands the focus back to it */
+    window->focus_lender = focus; /* closing hands the focus back to it */
 
   wuss__menu_install(wuss, root, out);
   return result_OK;
