@@ -168,6 +168,29 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Low",        0, 255, 0, TEXTURING_PARAM(2) },
     { "High",       0, 255, 0, TEXTURING_PARAM(3) }
   },
+  { /* Stripes: stripes across and down the tile, as Gradient's ramps, the
+     * High part of each, %, and the two values */
+    { "Across",    -8,   8, 0, TEXTURING_PARAM(0) },
+    { "Down",      -8,   8, 0, TEXTURING_PARAM(1) },
+    { "Width",      5,  95, 0, TEXTURING_PARAM(2) },
+    { "Low",        0, 255, 0, TEXTURING_PARAM(3) },
+    { "High",       0, 255, 0, TEXTURING_PARAM(4) }
+  },
+  { /* Dots: log2 of the dots across, the radius against half the spacing,
+     * %, the part of it that fades, %, and whether odd rows move on half a
+     * dot */
+    { "Scale",      1,   6, 0, TEXTURING_PARAM(0) },
+    { "Size",      10, 100, 0, TEXTURING_PARAM(1) },
+    { "Softness",   0, 100, 0, TEXTURING_PARAM(2) },
+    { "Stagger",    0,   1, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Bricks: log2 of the courses down and the bricks across, the mortar in
+     * pixels, and how far each brick's shade varies, % */
+    { "Courses",    1,   5, 0, TEXTURING_PARAM(0) },
+    { "Bricks",     1,   5, 0, TEXTURING_PARAM(1) },
+    { "Mortar",     0,   8, 0, TEXTURING_PARAM(2) },
+    { "Shade",      0, 100, 0, TEXTURING_PARAM(3) }
+  },
   { /* Tone: the grain's amplitude, and a level added to every value, which
      * moves a stepped scheme's balance between its tones */
     { "Grain",      0, TEXTURING_GRAIN_MAX, 0,
@@ -206,6 +229,9 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_KIND_VEINS,  4),
   TEXTURING_CONF(TEXTURING_KIND_CHECKS, 3),
   TEXTURING_CONF(TEXTURING_KIND_GRADIENT, 4),
+  TEXTURING_CONF(TEXTURING_KIND_STRIPES, 5),
+  TEXTURING_CONF(TEXTURING_KIND_DOTS,   4),
+  TEXTURING_CONF(TEXTURING_KIND_BRICKS, 4),
   TEXTURING_CONF(TEXTURING_NODE_TONE,   2),
   TEXTURING_CONF(TEXTURING_NODE_BLEND,  1),
   TEXTURING_CONF(TEXTURING_NODE_FILL,   1),
@@ -248,7 +274,8 @@ texturing_add_groups[] =
     { TEXTURING_KIND_CLOUDS, TEXTURING_KIND_MARBLE, TEXTURING_KIND_WOOD,
       TEXTURING_KIND_CELLS, TEXTURING_KIND_STONE, TEXTURING_KIND_WEAVE,
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
-      TEXTURING_KIND_GRADIENT } },
+      TEXTURING_KIND_GRADIENT, TEXTURING_KIND_STRIPES, TEXTURING_KIND_DOTS,
+      TEXTURING_KIND_BRICKS } },
   { "Adjust",   1, { TEXTURING_NODE_TONE } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    2, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS } }
