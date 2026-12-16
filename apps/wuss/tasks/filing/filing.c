@@ -2469,66 +2469,6 @@ static result_t filing_row_window_open(filing_task_t   *task,
                                &task->menu_handle);
 }
 
-/* Home, End, Page Up and Page Down scroll fw's window. Ctrl with Up, Down,
- * Page Up or Page Down goes to the top or bottom. Returns 1 if consumed. */
-static int filing_scroll_key(filing_window_t *fw, const wuss_event_t *event)
-{
-  int     ctrl;
-  box_t   content;
-  int     page;
-  point_t delta;
-
-  if (event->data.key.modifiers & (wuss_KEY_MOD_ALT | wuss_KEY_MOD_SHIFT))
-    return 0;
-
-  ctrl = (event->data.key.modifiers & wuss_KEY_MOD_CTRL) != 0;
-
-  wuss_window_get_content_bounds(fw->window, &content);
-  page = content.y1 - content.y0;
-
-  delta.x = 0;
-  switch (event->data.key.code)
-  {
-  case wuss_KEY_HOME:
-    if (ctrl)
-      return 0;
-    delta.y = -INT_MAX / 2;
-    break;
-
-  case wuss_KEY_END:
-    if (ctrl)
-      return 0;
-    delta.y = INT_MAX / 2;
-    break;
-
-  case wuss_KEY_PAGE_UP:
-    delta.y = ctrl ? -INT_MAX / 2 : -page;
-    break;
-
-  case wuss_KEY_PAGE_DOWN:
-    delta.y = ctrl ? INT_MAX / 2 : page;
-    break;
-
-  case wuss_KEY_UP:
-    if (!ctrl)
-      return 0;
-    delta.y = -INT_MAX / 2;
-    break;
-
-  case wuss_KEY_DOWN:
-    if (!ctrl)
-      return 0;
-    delta.y = INT_MAX / 2;
-    break;
-
-  default:
-    return 0;
-  }
-
-  wuss_window_scroll_by(fw->window, delta);
-  return 1;
-}
-
 /* Turn a second key for a menu row into the key its label shows: Ctrl-D
  * into Insert (New directory), Ctrl-X into Delete and Backspace into F1
  * (Help). */
@@ -3014,7 +2954,7 @@ result_t filing_handle(wuss_window_t      *window,
       return rc;
     }
 
-    if (fw != NULL && filing_scroll_key(fw, event))
+    if (fw != NULL && task_scroll_key(fw->window, event))
       return result_OK;
 
     if (task->prompt == NULL)

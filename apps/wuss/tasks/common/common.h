@@ -191,6 +191,69 @@ static inline int task_key_is_plain(wuss_task_t        *task,
           (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0;
 }
 
+/* scroll window for a scroll key, as the filer: Home and End go to the top
+ * and bottom, Page Up and Page Down by a page, and with Ctrl held Page Up,
+ * Page Down, Up and Down go to the top and bottom. Returns non-zero if the
+ * key was one of these */
+static inline int task_scroll_key(wuss_window_t      *window,
+                                  const wuss_event_t *key)
+{
+  int     ctrl;
+  box_t   content;
+  int     page;
+  point_t delta;
+
+  if (key->data.key.modifiers & (wuss_KEY_MOD_ALT | wuss_KEY_MOD_SHIFT))
+    return 0;
+
+  ctrl = (key->data.key.modifiers & wuss_KEY_MOD_CTRL) != 0;
+
+  wuss_window_get_content_bounds(window, &content);
+  page = content.y1 - content.y0;
+
+  delta.x = 0;
+  switch (key->data.key.code)
+  {
+  case wuss_KEY_HOME:
+    if (ctrl)
+      return 0;
+    delta.y = -INT_MAX / 2;
+    break;
+
+  case wuss_KEY_END:
+    if (ctrl)
+      return 0;
+    delta.y = INT_MAX / 2;
+    break;
+
+  case wuss_KEY_PAGE_UP:
+    delta.y = ctrl ? -INT_MAX / 2 : -page;
+    break;
+
+  case wuss_KEY_PAGE_DOWN:
+    delta.y = ctrl ? INT_MAX / 2 : page;
+    break;
+
+  case wuss_KEY_UP:
+    if (!ctrl)
+      return 0;
+    delta.y = -INT_MAX / 2;
+    break;
+
+  case wuss_KEY_DOWN:
+    if (!ctrl)
+      return 0;
+    delta.y = INT_MAX / 2;
+    break;
+
+  default:
+    return 0;
+  }
+
+  wuss_window_scroll_by(window, delta);
+  return 1;
+}
+
 /* a confdlg applied callback's work for a square window "size" pixels across:
  * resize it if size has moved off old_size, then redraw. A NULL window
  * (closed while its dialogue lingers) is left alone */
