@@ -49,7 +49,6 @@ result_t theme_load(const char *resources, const char *name, theme_t *out)
   theme_copy(out->name,    sizeof(out->name),    name);
   theme_copy(out->font,    sizeof(out->font),    "DPT-Digits");
   theme_copy(out->palette, sizeof(out->palette), "PICO-8");
-  theme_copy(out->icons,   sizeof(out->icons),   "wuss/iconpool");
 
   f = fopen(pathf("%s/resources/themes/%s" THEME_EXT, resources, name), "r");
   if (f == NULL)

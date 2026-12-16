@@ -698,15 +698,11 @@ static result_t run_wuss(const char    *resources,
     if (rc != result_OK)
       goto Failure;
 
-    /* swap in the theme's icon pool before anything borrows from the one
-     * wuss_create loaded; pathf's buffer is copied as the load reuses it */
-    if (strcmp(theme->icons, "wuss/iconpool") != 0)
+    /* swap in the theme's icon set before anything borrows from the pool
+     * wuss_create loaded; task pools loaded later take it up too */
+    if (theme->icons[0] != '\0')
     {
-      char icons_dir[256];
-
-      snprintf(icons_dir, sizeof(icons_dir), "%s",
-               pathf("%s/resources/%s", resources, theme->icons));
-      rc = wuss_iconpool_load(wuss, icons_dir);
+      rc = wuss_set_icon_set(wuss, theme->icons);
       if (rc != result_OK)
         goto Failure;
     }

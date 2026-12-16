@@ -436,7 +436,7 @@ A second call to `wuss_iconpool_load` replaces the set. `wuss_destroy` frees it.
 **Private pools.** A task can also keep a private pool. When Wuss resolves the names of the task's icons, it searches that pool before the shared one. The private pool is opt-in. Call one of these:
 
 - `wuss_task_iconpool_load(task, dir)`
-- `wuss_task_iconpool_load_resource(task, resources)`, which loads `resources/wuss/tasks/<task name>/iconpool`. The name comes from `wuss_task_desc_t::name`, so the task needs one.
+- `wuss_task_iconpool_load_resource(task, resources)`, which loads `resources/wuss-tasks/<task name>/iconpool` (the name in lower case). The name comes from `wuss_task_desc_t::name`, so the task needs one.
 
 Both replace the task's pool, and load in the same way as the shared pool.
 
@@ -446,6 +446,13 @@ Both replace the task's pool, and load in the same way as the shared pool.
 - The icon stores a resolved name as a bitmap pointer (`u.bitmap.image` / `pressed_image`), not as an index. So the same name can mean different bitmaps in different tasks.
 - `set`/`pressed_set` index only the shared pool. RADIO/OPTION glyphs also come only from the shared pool.
 - Reloading either pool frees the bitmaps that it held. So reload before you create icons that name them.
+
+**Icon sets.** The default icons are drawn for the PICO-8 palette. A theme can bring its own icons as an icon set in `resources/icons/<set>/`:
+
+- Shared icons go at the top level of the set. Task icons go in a subdirectory named after the task in lower case, e.g. `resources/icons/RISC-OS/painting/`.
+- `wuss_set_icon_set(wuss, set)` records the set and reloads the shared pool. `NULL` or `""` means the default icons only.
+- `wuss_iconpool_load_resource` and `wuss_task_iconpool_load_resource` load the set's directory first, then the default directory. An icon in the set overrides the default icon of the same name. Any icon that the set does not have falls back to the default one. A missing set directory gives the default icons.
+- Choose the set at startup, before any icon or task borrows from the pool. The `wuss` app does this from the theme's `icons` key. A theme change in Configuring does not swap the icons until the next start.
 
 ## Components
 

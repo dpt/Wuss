@@ -851,12 +851,36 @@ result_t wuss_iconpool_load(wuss_t *wuss, const char *dir);
  * task uses. \p resources is joined via \c pathf and copied before the load,
  * so the caller need not worry about \c pathf's single shared return buffer.
  *
+ * If an icon set is chosen (see \ref wuss_set_icon_set), the PNGs in
+ * "<resources>/resources/icons/<set>" load first: an icon there overrides
+ * the default icon of the same name, and any icon the set lacks falls back
+ * to the default one.
+ *
  * \param[in] wuss      Window manager.
  * \param[in] resources Resource root, as returned by \ref
  *                      wuss_get_resources.
  * \return As \ref wuss_iconpool_load.
  */
 result_t wuss_iconpool_load_resource(wuss_t *wuss, const char *resources);
+
+/**
+ * Choose the icon set overlaid on the default icons, then reload the
+ * wuss-wide pool with \ref wuss_iconpool_load_resource. A set lives in
+ * "<resources>/resources/icons/<set>": shared icons at its top level, a
+ * task's icons in a subdirectory named after the task in lower case (see
+ * \ref wuss_task_iconpool_load_resource). A missing set directory leaves the
+ * default icons.
+ *
+ * Icons and tasks keep pointers to the pool's bitmaps, so call this at
+ * start-up, before anything borrows from the pool. Task pools loaded later
+ * take the set up.
+ *
+ * \param[in] wuss Window manager.
+ * \param[in] set  Icon set name, or NULL or "" for the default icons only.
+ * \return \ref result_BAD_ARG if \p set is too long, else as \ref
+ *         wuss_iconpool_load.
+ */
+result_t wuss_set_icon_set(wuss_t *wuss, const char *set);
 
 /**
  * Number of entries in the loaded icon set (see \ref wuss_iconpool_load).

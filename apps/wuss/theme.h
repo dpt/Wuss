@@ -17,7 +17,8 @@
  *   font     system font family under resources/bmfonts
  *   palette  *.hex leafname under resources/wuss-tasks/palettes
  *   titlebar titlebar height in pixels, 0 to derive it from the font
- *   icons    icon pool directory under resources
+ *   icons    icon set under resources/icons, overlaid on the default
+ *            icons (see wuss_set_icon_set). Omit it for the default icons.
  *   toolsprites
  *            toolsprites sheet under resources to draw the furniture
  *            from; it sets the titlebar height. Omit it for flat colours.
@@ -32,7 +33,7 @@ typedef struct theme
   char font[64];
   char palette[64];
   int  titlebar;
-  char icons[64];
+  char icons[32];
   char toolsprites[64];
   char tile[64];
 }

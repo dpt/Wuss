@@ -502,6 +502,9 @@ struct wuss
   caret;
   /* Shared icon pool loaded by wuss_iconpool_load. */
   struct wuss_iconpool       icon;
+  /* Icon set overlaid on the default icons by the *_load_resource calls,
+   * under resources/icons; "" for none. See wuss_set_icon_set. */
+  char                       icon_set[32];
 #endif
 #ifdef WUSS_MENUS
   /* Opaque; defined in menu/impl.h, reached only via wuss__menu_* (menu.h). */

@@ -30,7 +30,17 @@
 /* Sheet cell sizes are at most this many digits. */
 #define ICONS_DIM_DIGITS 4
 
-typedef char icons_leaf_t[ICONS_LEAF_MAX];
+/* Most directories one pool is built from: a theme's icon set, then the
+ * default set it falls back to. */
+#define ICONS_DIRS_MAX 2
+
+/* A collected leaf and the index of the directory it came from. */
+typedef struct icons_leaf
+{
+  char leaf[ICONS_LEAF_MAX];
+  int  dir;
+}
+icons_leaf_t;
 
 #include "../core/types.h"
 #include "../core/alloc.h"
@@ -38,12 +48,16 @@ typedef char icons_leaf_t[ICONS_LEAF_MAX];
 
 #ifdef WUSS_ICONS
 
-/* State while a set is being built: the dirscan collects the leaves, then
- * they are loaded in strcmp order. The arrays grow via array_grow_alloc. */
+/* State while a set is being built: the dirscan collects the leaves of each
+ * directory, then they are loaded directory by directory, each in strcmp
+ * order. The arrays grow via array_grow_alloc. */
 typedef struct icons_load
 {
   wuss_t                     *wuss;
-  char                        dir[ICONS_DIR_MAX]; /* own copy; see above */
+  char                        dirs[ICONS_DIRS_MAX][ICONS_DIR_MAX]; /* own
+                                        * copies; see above. Earlier wins. */
+  int                         dir;      /* directory being scanned or loaded */
+  int                         dir_first; /* first entry loaded from dir */
   icons_leaf_t               *leaves;   /* owned */
   int                         nleaves;
   int                         leafcap;
@@ -128,13 +142,22 @@ static result_t icons_collect(const char *leaf, void *opaque)
     return result_STOP_WALK;
   }
 
-  strcpy(st->leaves[st->nleaves++], leaf);
+  strcpy(st->leaves[st->nleaves].leaf, leaf);
+  st->leaves[st->nleaves].dir = st->dir;
+  st->nleaves++;
   return result_OK;
 }
 
+/* Directory order, then strcmp order within a directory. */
 static int icons_leaf_compare(const void *a, const void *b)
 {
-  return strcmp(a, b);
+  const icons_leaf_t *la = a;
+  const icons_leaf_t *lb = b;
+
+  if (la->dir != lb->dir)
+    return (la->dir < lb->dir) ? -1 : 1;
+
+  return strcmp(la->leaf, lb->leaf);
 }
 
 /* Parse a cell dimension at *p: decimal, no leading zero, at most
@@ -263,29 +286,43 @@ static result_t icons_split(icons_load_t               *st,
 }
 
 /* Load one collected leaf as a new entry. */
-static result_t icons_load_leaf(icons_load_t *st, const char *leaf)
+static result_t icons_load_leaf(icons_load_t *st, const icons_leaf_t *il)
 {
-  result_t rc;
-  char     name[ICONS_LEAF_MAX];
-  size2d_t cell;
-  int      sheet;
-  bitmap_t bm;
+  result_t    rc;
+  const char *leaf;
+  char        name[ICONS_LEAF_MAX];
+  size2d_t    cell;
+  int         sheet;
+  bitmap_t    bm;
   struct wuss_iconpool_entry e;
-  atom_t                     atom;
+  atom_t atom;
+  int    i;
 
+  leaf = il->leaf;
   (void) path_leaf_strip_ext(leaf, ".png", name, sizeof(name)); /* checked */
   sheet = icons_parse_sheet(name, &cell);
 
-  /* leaves arrive in strcmp order, so of two sharing a name the first wins */
-  if (atom_for_block(st->names, (const unsigned char *) name,
-                     strlen(name) + 1) != atom_NOT_FOUND)
+  /* leaves arrive in directory then strcmp order, so of two sharing a name
+   * the first wins: a theme's icon overrides the default one quietly, a
+   * repeat within one directory is warned about */
+  if (il->dir != st->dir)
   {
-    logf_warning("iconpool: %s repeats the name \"%s\"; skipped", leaf, name);
+    st->dir       = il->dir;
+    st->dir_first = st->nentries;
+  }
+  atom = atom_for_block(st->names, (const unsigned char *) name,
+                        strlen(name) + 1);
+  if (atom != atom_NOT_FOUND)
+  {
+    for (i = st->dir_first; i < st->nentries; i++)
+      if (st->entries[i].atom == (int) atom)
+        logf_warning("iconpool: %s repeats the name \"%s\"; skipped", leaf,
+                     name);
     return result_OK;
   }
 
   rc = bitmap_load_png(&st->wuss->alloc, &bm,
-                       pathf("%s/%s", st->dir, leaf));
+                       pathf("%s/%s", st->dirs[il->dir], leaf));
   if (rc != result_OK)
     return rc;
 
@@ -441,54 +478,68 @@ static void icons_sort(struct atom_set            *names,
   }
 }
 
-/* Build "pool" from every "*.png" in dir, replacing any previous contents. */
+/* Build "pool" from every "*.png" in the ndirs directories dirs, replacing
+ * any previous contents. Of two icons sharing a name, the one from the
+ * earlier directory wins. */
 static result_t icons_load(wuss_t               *wuss,
                            struct wuss_iconpool *pool,
-                           const char           *dir)
+                           const char           *dirs[],
+                           int                   ndirs)
 {
   result_t     rc;
   icons_load_t st;
   int          i;
 
-  if (strlen(dir) >= sizeof(st.dir))
-    return result_BAD_ARG;
+  assert(ndirs >= 1 && ndirs <= ICONS_DIRS_MAX);
+
+  for (i = 0; i < ndirs; i++)
+    if (strlen(dirs[i]) >= sizeof(st.dirs[0]))
+      return result_BAD_ARG;
 
   wuss__iconpool_clear(wuss, pool);
 
-  st.wuss     = wuss;
-  st.leaves   = NULL;
-  st.nleaves  = 0;
-  st.leafcap  = 0;
-  st.names    = atom_create(&wuss->alloc);
-  st.entries  = NULL;
-  st.nentries = 0;
-  st.entcap   = 0;
-  st.bitmaps  = NULL;
-  st.n        = 0;
-  st.cap      = 0;
-  st.rc       = result_OK;
-  strcpy(st.dir, dir);
+  st.wuss      = wuss;
+  st.dir       = 0;
+  st.dir_first = 0;
+  st.leaves    = NULL;
+  st.nleaves   = 0;
+  st.leafcap   = 0;
+  st.names     = atom_create(&wuss->alloc);
+  st.entries   = NULL;
+  st.nentries  = 0;
+  st.entcap    = 0;
+  st.bitmaps   = NULL;
+  st.n         = 0;
+  st.cap       = 0;
+  st.rc        = result_OK;
+  for (i = 0; i < ndirs; i++)
+    strcpy(st.dirs[i], dirs[i]);
 
   if (st.names == NULL)
     return result_OOM;
 
-  rc = dirscan_walk(dir, icons_collect, &st);
+  rc = result_OK;
+  for (st.dir = 0; st.dir < ndirs && rc == result_OK; st.dir++)
+  {
+    rc = dirscan_walk(st.dirs[st.dir], icons_collect, &st);
 
-  /* A missing directory just yields no entries. */
-  if (rc == result_FILE_NOT_FOUND)
-    rc = result_OK;
+    /* A missing directory just yields no entries. */
+    if (rc == result_FILE_NOT_FOUND)
+      rc = result_OK;
 
-  if (rc == result_OK && st.rc != result_OK)
-    rc = st.rc;
+    if (rc == result_OK && st.rc != result_OK)
+      rc = st.rc;
+  }
 
-  /* in strcmp order, so which of two leaves sharing a name wins does not
-   * depend on the platform's directory scan order */
+  /* in directory then strcmp order, so which of two leaves sharing a name
+   * wins does not depend on the platform's directory scan order */
   if (rc == result_OK)
   {
     qsort(st.leaves, (size_t) st.nleaves, sizeof(*st.leaves),
           icons_leaf_compare);
+    st.dir = 0;
     for (i = 0; i < st.nleaves && rc == result_OK; i++)
-      rc = icons_load_leaf(&st, st.leaves[i]);
+      rc = icons_load_leaf(&st, &st.leaves[i]);
   }
 
   wuss__free(wuss, st.leaves);
@@ -520,7 +571,7 @@ result_t wuss_iconpool_load(wuss_t *wuss, const char *dir)
   if (dir == NULL)
     return result_NULL_ARG;
 
-  return icons_load(wuss, &wuss->icon, dir);
+  return icons_load(wuss, &wuss->icon, &dir, 1);
 }
 
 /* Copy "<resources>/resources/<sub>" into dir (size ICONS_DIR_MAX): pathf
@@ -534,18 +585,65 @@ static void icons_resource_dir(char       *dir,
   dir[ICONS_DIR_MAX - 1] = '\0';
 }
 
+/* Build pool from "<resources>/resources/<sub>", overlaid by the icon set's
+ * "<resources>/resources/icons/<set>[/<setsub>]" if an icon set is chosen. */
+static result_t icons_load_resource(wuss_t               *wuss,
+                                    struct wuss_iconpool *pool,
+                                    const char           *resources,
+                                    const char           *sub,
+                                    const char           *setsub)
+{
+  char        setpart[ICONS_DIR_MAX];
+  char        setdir[ICONS_DIR_MAX];
+  char        dir[ICONS_DIR_MAX];
+  const char *dirs[ICONS_DIRS_MAX];
+  int         ndirs;
+
+  ndirs = 0;
+  if (wuss->icon_set[0] != '\0')
+  {
+    /* '/'-separated piece, as pathf in icons_resource_dir joins it */
+    if ((size_t) snprintf(setpart, sizeof(setpart), "icons/%s%s%s",
+                          wuss->icon_set,
+                          (setsub != NULL) ? "/" : "",
+                          (setsub != NULL) ? setsub : "") >= sizeof(setpart))
+      return result_BAD_ARG;
+
+    icons_resource_dir(setdir, resources, setpart);
+    dirs[ndirs++] = setdir;
+  }
+  icons_resource_dir(dir, resources, sub);
+  dirs[ndirs++] = dir;
+
+  return icons_load(wuss, pool, dirs, ndirs);
+}
+
 result_t wuss_iconpool_load_resource(wuss_t *wuss, const char *resources)
 {
-  char dir[ICONS_DIR_MAX];
-
   assert(wuss != NULL);
 
   if (resources == NULL)
     return result_NULL_ARG;
 
-  icons_resource_dir(dir, resources, "wuss/iconpool");
+  return icons_load_resource(wuss, &wuss->icon, resources, "wuss/iconpool",
+                             NULL);
+}
 
-  return wuss_iconpool_load(wuss, dir);
+result_t wuss_set_icon_set(wuss_t *wuss, const char *set)
+{
+  assert(wuss != NULL);
+
+  if (set == NULL)
+    set = "";
+  if (strlen(set) >= sizeof(wuss->icon_set))
+    return result_BAD_ARG;
+
+  strcpy(wuss->icon_set, set);
+
+  if (wuss->resources == NULL)
+    return result_OK;
+
+  return wuss_iconpool_load_resource(wuss, wuss->resources);
 }
 
 /* Index of "name" in pool, or -1. */
@@ -637,35 +735,35 @@ result_t wuss_task_iconpool_load(wuss_task_t *task, const char *dir)
   if (dir == NULL)
     return result_NULL_ARG;
 
-  return icons_load(task->wuss, &task->iconpool, dir);
+  return icons_load(task->wuss, &task->iconpool, &dir, 1);
 }
 
 result_t wuss_task_iconpool_load_resource(wuss_task_t *task,
                                           const char  *resources)
 {
-  char  sub[ICONS_DIR_MAX];
+  char  name[ICONS_LEAF_MAX];
   char *p;
-  char  dir[ICONS_DIR_MAX];
+  char  sub[ICONS_DIR_MAX];
 
   assert(task != NULL);
 
   if (resources == NULL)
     return result_NULL_ARG;
 
-  if (task->name == NULL)
-    return result_BAD_ARG;
-
-  if ((size_t) snprintf(sub, sizeof(sub), "wuss-tasks/%s/iconpool",
-                        task->name) >= sizeof(sub))
+  if (task->name == NULL || strlen(task->name) >= sizeof(name))
     return result_BAD_ARG;
 
   /* task names are for display; their directories are lower case */
-  for (p = sub; *p != '\0'; p++)
+  strcpy(name, task->name);
+  for (p = name; *p != '\0'; p++)
     *p = (char) tolower((unsigned char) *p);
 
-  icons_resource_dir(dir, resources, sub);
+  if ((size_t) snprintf(sub, sizeof(sub), "wuss-tasks/%s/iconpool", name) >=
+      sizeof(sub))
+    return result_BAD_ARG;
 
-  return wuss_task_iconpool_load(task, dir);
+  return icons_load_resource(task->wuss, &task->iconpool, resources, sub,
+                             name);
 }
 
 const bitmap_t *wuss__iconpool_find(const wuss_t      *wuss,

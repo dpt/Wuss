@@ -1818,8 +1818,9 @@ static result_t configuring_set_font(configuring_task_t *task,
 
 /* Apply theme "name": its palette, chrome colours, titlebar height and
  * font. The mouse settings and backdrop image are kept.
- * ponytail: the icon pool is only swapped at start-up (--theme), as icons
- * borrow its bitmaps; reload it here once they look entries up by name. */
+ * ponytail: the theme's icon set is only applied at start-up (--theme), as
+ * icons borrow the pools' bitmaps; reload them here once they look entries
+ * up by name. */
 static result_t configuring_set_theme(configuring_task_t *task,
                                       const char         *name)
 {

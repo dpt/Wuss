@@ -696,6 +696,10 @@ result_t wuss_task_iconpool_load(wuss_task_t *task, const char *dir);
  * task's name (\ref wuss_task_desc::name) in lower case. A missing directory
  * is not an error: the pool is just empty.
  *
+ * If an icon set is chosen (see \ref wuss_set_icon_set), the PNGs in
+ * "<resources>/resources/icons/<set>/<name>" load first and override the
+ * task's default icons of the same name.
+ *
  * \param[in] task      Task to give the pool to; must have a name.
  * \param[in] resources Resource root, as returned by \ref
  *                      wuss_get_resources.

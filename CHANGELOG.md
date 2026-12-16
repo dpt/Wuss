@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Icon sets: `wuss_set_icon_set` overlays `resources/icons/<set>/` on the
+  default icons, for the shared pool and for task pools (in a lower-case
+  `<task>/` subdirectory). An icon in the set overrides the default icon of
+  the same name; any other icon falls back to the default one. A theme's
+  `icons` key now names a set, not a directory. RISC-OS uses the
+  `RISC-OS` set.
 - Sofa: Reversals and Easing, as in Oscillating. The spin runs backwards a
   quarter turn at random, shaped by the chosen easing curve.
 - Sofa: Move light holds a solid model still and sends the light round it.
