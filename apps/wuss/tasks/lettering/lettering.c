@@ -1979,24 +1979,15 @@ static result_t lettering_preview_render(lettering_t *lt,
 {
   result_t rc;
   colour_t fg, bg;
-  void    *pixels;
   screen_t scr;
 
   textstyle_colours(&lt->style, &fg, &bg);
   if (transparent)
     bg = colour_rgba(0, 0, 0, 0);
 
-  pixels = malloc((size_t) size.w * (size_t) size.h * 4);
-  if (pixels == NULL)
-    return result_OOM;
-
-  rc = bitmap_init(NULL, bm, size, pixelfmt_rgba8888, size.w * 4, NULL,
-                   pixels);
+  rc = bitmap_create(NULL, bm, size, pixelfmt_rgba8888, NULL);
   if (rc != result_OK)
-  {
-    free(pixels);
     return rc;
-  }
 
   bitmap_clear(bm, bg);
   screen_for_bitmap(&scr, bm);

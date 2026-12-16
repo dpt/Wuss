@@ -648,20 +648,13 @@ result_t painting_draw_mask(const painting_task_t *pt,
     return result_OK;
 
   /* ponytail: a tint bitmap per redraw; keep one if mask edits drag */
-  size   = SIZE2D(b.x1 - b.x0, b.y1 - b.y0);
-  pixels = malloc((size_t) size.w * (size_t) size.h * 4);
-  if (pixels == NULL)
-    return result_OOM;
-
-  rc = bitmap_init(NULL, &tint, size, pixelfmt_bgra8888, size.w * 4, NULL,
-                   pixels);
+  size = SIZE2D(b.x1 - b.x0, b.y1 - b.y0);
+  rc   = bitmap_create(NULL, &tint, size, pixelfmt_bgra8888, NULL);
   if (rc != result_OK)
-  {
-    free(pixels);
     return rc;
-  }
 
   /* red, at half strength where nothing is selected */
+  pixels = tint.base;
   for (y = 0; y < size.h; y++)
   {
     m = (const uint8_t *) mask->base + (size_t) (b.y0 + y) * mask->rowbytes +

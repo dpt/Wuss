@@ -1255,6 +1255,7 @@ static void orbing_randomise(orbing_task_t *task)
  * when there is no sphere to draw; the caller frees it */
 static result_t orbing_render(orbing_task_t *task, bitmap_t *bm)
 {
+  result_t       rc;
   box_t          content;
   orbing_frame_t f;
   double         cx, cy, r;
@@ -1275,18 +1276,19 @@ static result_t orbing_render(orbing_task_t *task, bitmap_t *bm)
 
   orbing_prepare(task, &f);
 
-  d = (int) ceil(2.0 * r);
-  pixels = calloc((size_t) d * d, sizeof(*pixels));
-  if (pixels == NULL)
-    return result_OOM;
+  d  = (int) ceil(2.0 * r);
+  rc = bitmap_create(NULL, bm, SIZE2D(d, d), pixelfmt_bgra8888, NULL);
+  if (rc != result_OK)
+    return rc;
 
+  pixels = bm->base;
   for (y = 0; y < d; y++)
   {
     for (x = 0; x < d; x++)
     {
       cov = orbing_normal(x + 0.5 - d / 2.0, y + 0.5 - d / 2.0, r, n);
       if (cov == 0.0)
-        continue; /* calloc left it transparent */
+        continue; /* bitmap_create left it transparent */
 
       orbing_shade(&f, n, rgb);
 
@@ -1294,9 +1296,7 @@ static result_t orbing_render(orbing_task_t *task, bitmap_t *bm)
     }
   }
 
-  bm->base = pixels;
-  return bitmap_init(NULL, bm, SIZE2D(d, d), pixelfmt_bgra8888,
-                     d * (int) sizeof(*pixels), NULL, pixels);
+  return result_OK;
 }
 
 /* write the sphere alone as an RGBA PNG; see orbing_render */

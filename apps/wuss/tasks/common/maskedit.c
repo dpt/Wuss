@@ -51,16 +51,10 @@ static void maskedit_free(maskedit_t *me)
 static result_t maskedit_alloc(const maskedit_t *me, bitmap_t *bm, int v)
 {
   result_t rc;
-  void    *pixels;
 
-  pixels = malloc((size_t) me->size.w * (size_t) me->size.h);
-  if (pixels == NULL)
-    return result_OOM;
-
-  memset(pixels, v, (size_t) me->size.w * (size_t) me->size.h);
-  rc = bitmap_init(NULL, bm, me->size, pixelfmt_y8, me->size.w, NULL, pixels);
-  if (rc != result_OK)
-    free(pixels);
+  rc = bitmap_create(NULL, bm, me->size, pixelfmt_y8, NULL);
+  if (rc == result_OK)
+    memset(bm->base, v, (size_t) me->size.w * (size_t) me->size.h);
 
   return rc;
 }
@@ -108,7 +102,6 @@ static result_t maskedit_tint(maskedit_t *me, box_t box)
 {
   result_t       rc;
   box_t          canvas;
-  void          *pixels;
   int            x, y;
   const uint8_t *m;
   uint32_t      *t;
@@ -116,17 +109,9 @@ static result_t maskedit_tint(maskedit_t *me, box_t box)
   canvas = (box_t) BOX_POS_SIZE(0, 0, me->size.w, me->size.h);
   if (me->tint.base == NULL)
   {
-    pixels = malloc((size_t) me->size.w * (size_t) me->size.h * 4);
-    if (pixels == NULL)
-      return result_OOM;
-
-    rc = bitmap_init(NULL, &me->tint, me->size, pixelfmt_bgra8888,
-                     me->size.w * 4, NULL, pixels);
+    rc = bitmap_create(NULL, &me->tint, me->size, pixelfmt_bgra8888, NULL);
     if (rc != result_OK)
-    {
-      free(pixels);
       return rc;
-    }
 
     box = canvas;
   }
@@ -167,7 +152,6 @@ static result_t maskedit_command(maskedit_t *me, int command)
   result_t rc;
   void    *swap;
   size_t   n;
-  size_t   i;
   uint8_t *p;
 
   if (command == 4) /* Undo, and again to redo */
@@ -199,8 +183,7 @@ static result_t maskedit_command(maskedit_t *me, int command)
     break;
 
   case 2:
-    for (i = 0; i < n; i++)
-      p[i] = (uint8_t) (255 - p[i]);
+    rc = effects_invert_apply(&me->mask, &me->mask);
     break;
 
   case 3:

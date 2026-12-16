@@ -120,18 +120,10 @@ void paintingdoc_set_oom(paintingdoc_t        *doc,
 static result_t canvas_make(size2d_t size, colour_t colour, bitmap_t *bm)
 {
   result_t rc;
-  void    *pixels;
 
-  pixels = malloc((size_t) size.w * (size_t) size.h * 4);
-  if (pixels == NULL)
-    return result_OOM;
-
-  rc = bitmap_init(NULL, bm, size, pixelfmt_bgra8888, size.w * 4, NULL, pixels);
+  rc = bitmap_create(NULL, bm, size, pixelfmt_bgra8888, NULL);
   if (rc != result_OK)
-  {
-    free(pixels);
     return rc;
-  }
 
   bitmap_clear(bm, colour);
 
@@ -546,40 +538,20 @@ static result_t sel_replace(paintingdoc_t *doc, region_t *sel)
 /* set the mask's pixels in region r (NULL for none) to v */
 static void mask_set_region(paintingdoc_t *doc, const region_t *r, int v)
 {
-  box_t      b;
-  int        y;
-  int        n, i;
-  const int *runs;
-  uint8_t   *row;
+  screen_t scr;
 
-  b = region_bounds(r);
-  for (y = b.y0; y < b.y1; y++)
-  {
-    n   = region_row(r, y, &runs);
-    row = (uint8_t *) doc->mask.base + (size_t) y * doc->mask.rowbytes;
-    for (i = 0; i < n; i++)
-      memset(row + runs[i * 2], v, (size_t) (runs[i * 2 + 1] - runs[i * 2]));
-  }
+  screen_for_bitmap(&scr, &doc->mask);
+  screen_fill_region(&scr, r, colour_rgb(v, v, v));
 }
 
 /* make a mask of the selection: 255 in it, 0 elsewhere */
 static result_t mask_make(paintingdoc_t *doc)
 {
   result_t rc;
-  void    *pixels;
 
-  pixels = calloc((size_t) doc->bm.size.w, (size_t) doc->bm.size.h);
-  if (pixels == NULL)
-    return result_OOM;
-
-  rc = bitmap_init(NULL, &doc->mask, doc->bm.size, pixelfmt_y8, doc->bm.size.w,
-                   NULL, pixels);
+  rc = bitmap_create(NULL, &doc->mask, doc->bm.size, pixelfmt_y8, NULL);
   if (rc != result_OK)
-  {
-    free(pixels);
-    doc->mask.base = NULL;
     return rc;
-  }
 
   mask_set_region(doc, doc->sel, 255);
   return result_OK;
@@ -621,9 +593,8 @@ int paintingdoc_mask_editing(const paintingdoc_t *doc)
 
 result_t paintingdoc_mask_edit(paintingdoc_t *doc, int on)
 {
-  result_t       rc;
-  const uint8_t *p;
-  size_t         i, n;
+  result_t rc;
+  box_t    content;
 
   on = on != 0;
   if (on == doc->maskedit)
@@ -648,11 +619,8 @@ result_t paintingdoc_mask_edit(paintingdoc_t *doc, int on)
   screen_for_bitmap(&doc->scr, &doc->bm);
 
   /* a mask of nothing is no selection */
-  p = doc->mask.base;
-  n = (size_t) doc->mask.rowbytes * (size_t) doc->mask.size.h;
-  for (i = 0; i < n && p[i] == 0; i++)
-    ;
-  if (i == n)
+  content = bitmap_content_bounds(&doc->mask, 0, 0xFF);
+  if (box_is_empty(&content))
   {
     paintingdoc_select_none(doc);
     return result_OK;
@@ -758,16 +726,11 @@ result_t paintingdoc_select_invert(paintingdoc_t *doc)
   result_t  rc;
   box_t     canvas;
   region_t *sel;
-  uint8_t  *p;
-  size_t    i, n;
 
   if (doc->mask.base != NULL)
   {
     lift_end(doc);
-    p = doc->mask.base;
-    n = (size_t) doc->mask.rowbytes * (size_t) doc->mask.size.h;
-    for (i = 0; i < n; i++)
-      p[i] = (uint8_t) (255 - p[i]);
+    (void) effects_invert_apply(&doc->mask, &doc->mask);
     return doc->maskedit ? result_OK : mask_resel(doc);
   }
 
@@ -894,23 +857,15 @@ static result_t layer_snap(const paintingdoc_layer_t *l,
                            paintingdoc_layer_t       *snap)
 {
   result_t rc;
-  size_t   bytes;
-  void    *pixels;
-
-  bytes  = (size_t) l->bm.rowbytes * (size_t) l->bm.size.h;
-  pixels = malloc(bytes);
-  if (pixels == NULL)
-    return result_OOM;
-
-  memcpy(pixels, l->bm.base, bytes);
 
   *snap = *l;
-  rc    = bitmap_init(NULL, &snap->bm, l->bm.size, l->bm.format,
-                      l->bm.rowbytes, NULL, pixels);
-  if (rc == result_OK)
-    rc = bitmap_compress(NULL, &snap->bm);
+  rc    = bitmap_clone(NULL, &l->bm, &snap->bm);
   if (rc != result_OK)
-    free(pixels);
+    return rc;
+
+  rc = bitmap_compress(NULL, &snap->bm);
+  if (rc != result_OK)
+    free(snap->bm.base);
 
   return rc;
 }
@@ -1483,12 +1438,11 @@ box_t paintingdoc_place(paintingdoc_t  *doc,
   box_t           canvas;
   region_t       *moved;
   box_t           from, to, was;
-  uint32_t        fill;
+  screen_t        scr;
   int             y;
   int             n, i;
   const int      *runs;
   uint32_t       *row;
-  int             x;
   const uint8_t  *base;
   size_t          rowbytes;
   point_t         o;
@@ -1535,17 +1489,10 @@ box_t paintingdoc_place(paintingdoc_t  *doc,
          (size_t) doc->bm.rowbytes * (size_t) doc->bm.size.h);
 
   /* a copy leaves the lifted pixels as they were */
-  if (leave == NULL)
-    from = (box_t) BOX_INIT;
-  else
-    fill = screen_colour_to_pixel(&doc->scr, *leave);
-  for (y = from.y0; y < from.y1; y++)
+  if (leave != NULL)
   {
-    n   = region_row(doc->lifted, y, &runs);
-    row = pixel_row(doc, y);
-    for (i = 0; i < n; i++)
-      for (x = runs[i * 2]; x < runs[i * 2 + 1]; x++)
-        row[x] = fill;
+    screen_for_bitmap(&scr, &doc->bm);
+    screen_fill_region(&scr, doc->lifted, *leave);
   }
 
   /* the moved selection is the lifted one clipped to the canvas, so copy
@@ -1629,36 +1576,24 @@ result_t paintingdoc_copy(const paintingdoc_t *doc, paintingdoc_clip_t *clip)
   result_t  rc;
   box_t     b;
   box_t     to;
-  size2d_t  size;
-  uint8_t  *pixels;
   region_t *mask;
   bitmap_t  bm;
-  int       y;
 
   if (doc->sel == NULL)
     return result_BAD_ARG;
 
-  b      = region_bounds(doc->sel);
-  size   = SIZE2D(b.x1 - b.x0, b.y1 - b.y0);
-  to     = (box_t) BOX_POS_SIZE(0, 0, size.w, size.h);
-  pixels = malloc((size_t) size.w * (size_t) size.h * 4);
-  if (pixels == NULL)
-    return result_OOM;
-
+  b  = region_bounds(doc->sel);
+  to = (box_t) BOX_POS_SIZE(0, 0, b.x1 - b.x0, b.y1 - b.y0);
   rc = region_translate(NULL, doc->sel, -b.x0, -b.y0, &to, &mask);
-  if (rc == result_OK)
-    rc = bitmap_init(NULL, &bm, size, pixelfmt_bgra8888, size.w * 4, NULL,
-                     pixels);
+  if (rc != result_OK)
+    return rc;
+
+  rc = bitmap_extract(NULL, &doc->bm, &b, &bm);
   if (rc != result_OK)
   {
     region_destroy(mask);
-    free(pixels);
     return rc;
   }
-
-  for (y = 0; y < size.h; y++)
-    memcpy(pixels + (size_t) y * size.w * 4, pixel_row(doc, b.y0 + y) + b.x0,
-           (size_t) size.w * 4);
 
   paintingdoc_clip_free(clip);
   clip->bm   = bm;
@@ -1754,13 +1689,8 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
   size2d_t           size;
   point_t            o;
   region_t          *lifted;
-  uint32_t           fill;
-  box_t              b;
-  int                y;
-  int                n, i;
-  const int         *runs;
-  uint32_t          *row;
-  int                x;
+  bitmap_t           pre;
+  screen_t           scr;
 
   if (doc->maskedit)
     return (box_t) BOX_INIT;
@@ -1826,16 +1756,10 @@ box_t paintingdoc_transform_selection(paintingdoc_t *doc,
 
   if (!floating)
   {
-    fill = screen_colour_to_pixel(&doc->scr, leave);
-    b    = region_bounds(doc->sel);
-    for (y = b.y0; y < b.y1; y++)
-    {
-      n   = region_row(doc->sel, y, &runs);
-      row = (uint32_t *) (doc->pre + (size_t) y * (size_t) doc->bm.rowbytes);
-      for (i = 0; i < n; i++)
-        for (x = runs[i * 2]; x < runs[i * 2 + 1]; x++)
-          row[x] = fill;
-    }
+    pre      = doc->bm;
+    pre.base = doc->pre;
+    screen_for_bitmap(&scr, &pre);
+    screen_fill_region(&scr, doc->sel, leave);
   }
 
   lift_end(doc);

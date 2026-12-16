@@ -294,7 +294,6 @@ static result_t duckling_bubble_create(duckling_t *desk)
   int            height, ascent;
   bmfont_width_t width;
   size2d_t       size;
-  void          *base;
   screen_t       scr;
   point_t        pos;
 
@@ -310,17 +309,9 @@ static result_t duckling_bubble_create(duckling_t *desk)
     return rc;
 
   size = SIZE2D((int) width + 10, height + 6);
-  base = malloc((size_t) (size.w * 4 * size.h));
-  if (base == NULL)
-    return result_OOM;
-
-  rc = bitmap_init(NULL, &desk->bubble, size, pixelfmt_bgra8888, size.w * 4,
-                   NULL, base);
+  rc   = bitmap_create(NULL, &desk->bubble, size, pixelfmt_bgra8888, NULL);
   if (rc != result_OK)
-  {
-    free(base);
     return rc;
-  }
 
   bitmap_clear(&desk->bubble, colour_rgba(0, 0, 0, 0));
   screen_for_bitmap(&scr, &desk->bubble);
