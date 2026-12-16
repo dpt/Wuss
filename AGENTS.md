@@ -128,7 +128,7 @@ To drive the real `wuss` app headless:
 Before you write your own code, grep DPTLib's `include/` (the fetched copy, or `../DPTLib/include`) for an existing helper. Do not write new versions of these:
 
 - Growable arrays: `array_grow` / `array_shrink` / `array_delete_element(s)` (`utils/array.h`). Never write a bare `realloc` doubling block. Also check `datastruct/vector.h`, `list.h`, `hash.h` and `bitvec.h` before you write a new container.
-- `MIN` / `MAX` / `CLAMP` / `SWAP` / `NELEMS` / `NOT_USED` / `DIVIDE_ROUNDING_UP` (`base/utils.h`).
+- `MIN` / `MAX` / `CLAMP` / `SWAP` / `NELEMS` / `NOT_USED` / `DIVIDE_ROUNDING_UP` (`base/utils.h`). These are macros that evaluate their arguments more than once. Never pass an argument with a side effect, such as an `rng_range` call or `i++`. Put the value in a local first.
 - Sorted lookup: `utils/bsearch.h`. Maths and fixed point: `utils/maths.h`, `utils/fxp.h`.
 - Rectangles: `box_t` helpers in `geom/box.h` (`box_intersection`, `box_is_empty`, `box_list_add`, `BOX_INIT`...). Line clipping: `geom/line.h`.
 - Pixel sets and polygons: `geom/region.h`. It stores sparse per-row runs and does box fill, even-odd polygon fill, contains and outline. Do not use dense per-pixel masks. Do not write scanline fills.
