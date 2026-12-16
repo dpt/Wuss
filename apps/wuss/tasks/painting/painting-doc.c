@@ -775,28 +775,16 @@ const box_t *paintingdoc_selection_outline(const paintingdoc_t *doc, int *n)
   return doc->outline;
 }
 
-/* the part of bm in box, sharing its pixels */
-static bitmap_t sub_view(const bitmap_t *bm, box_t box)
-{
-  bitmap_t view;
-
-  view        = *bm;
-  view.base   = (char *) bm->base + (size_t) box.y0 * bm->rowbytes +
-                (size_t) box.x0 * (bm->format == pixelfmt_y8 ? 1 : 4);
-  view.size.w = box.x1 - box.x0;
-  view.size.h = box.y1 - box.y0;
-  return view;
-}
-
 /* blend the drawing in dirty (on the canvas) back towards pre by the mask:
  * pre + (now - pre) * m / 255 for each channel, alpha included */
 static void mask_blend(paintingdoc_t *doc, const bitmap_t *pre, box_t dirty)
 {
   bitmap_t was, now, m;
 
-  was = sub_view(pre, dirty);
-  now = sub_view(&doc->bm, dirty);
-  m   = sub_view(&doc->mask, dirty);
+  if (bitmap_view(pre, &dirty, &was) != result_OK ||
+      bitmap_view(&doc->bm, &dirty, &now) != result_OK ||
+      bitmap_view(&doc->mask, &dirty, &m) != result_OK)
+    return;
   (void) effects_blend_mask(&was, &now, &m, &now);
 }
 
