@@ -38,6 +38,7 @@
 #define ORBING_NLIGHTS 4
 #define ORBING_NROWS   5 /* control strip slider rows */
 #define ORBING_NCOLOURS 3 /* control strip colour sets */
+#define ORBING_NPRESETS 6 /* rows in orbing_presets */
 
 /* icons in the strip: the three frames, label / slider / value per row,
  * then the On option */
@@ -84,16 +85,20 @@ orbing_light_t;
  * the current light's. Dithering picks how the preview is blitted to a paletted screen.
  * Mutate (M) nudges the sliders, the lit lights' directions and the colours'
  * hues; Randomise (^R) picks every setting afresh, keeping at least one light
- * on; Reset (R) restores the defaults; Save (F3) opens a Save As dialogue
+ * on; Presets sets every setting to a stored look; Reset (R) restores the
+ * defaults; Save (F3) opens a Save As dialogue
  * that writes the sphere alone, transparent outside its edge. */
 typedef struct orbing_task
 {
   taskapp_instance_t base;
   wuss_window_t     *pane;          /* holds the control strip */
-  wuss_menu_item_t   menu_items[7]; /* per-instance, not a shared static */
+  wuss_menu_item_t   menu_items[8]; /* per-instance, not a shared static */
   /* "Light" submenu: one row per light */
   wuss_menu_item_t   light_items[ORBING_NLIGHTS];
   wuss_menu_t        light_menu;
+  /* "Presets" submenu: one row per preset */
+  wuss_menu_item_t   preset_items[ORBING_NPRESETS];
+  wuss_menu_t        preset_menu;
   displaymenu_t       display;    /* "Display" submenu */
   screen_dither_t    dithering;  /* how the preview is blitted */
   int                current;    /* index of the light a drag moves */
@@ -158,10 +163,11 @@ orbing_task_t;
 
 enum
 {
-  ORBING_MENU_DISPLAY = 0,
-  ORBING_MENU_SAVE,
+  ORBING_MENU_SAVE = 0,
+  ORBING_MENU_DISPLAY,
   ORBING_MENU_LIGHT,
   ORBING_MENU_LIGHT_COLOUR,
+  ORBING_MENU_PRESETS,
   ORBING_MENU_MUTATE,
   ORBING_MENU_RANDOMISE,
   ORBING_MENU_RESET
@@ -412,29 +418,84 @@ static void orbing_set_light(orbing_light_t *light,
   light->intensity = intensity;
 }
 
-static void orbing_defaults(orbing_task_t *task)
+/* a 0xRRGGBB value as a colour */
+static colour_t orbing_hex(unsigned int rgb)
+{
+  return colour_rgb((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+}
+
+/* Presets: the sphere, background and every light. The first is the
+ * defaults that Reset restores. Directions need not be unit length. */
+static const struct
+{
+  const char  *name;
+  unsigned int sphere, background; /* 0xRRGGBB */
+  int          ambient, glow;
+  struct
+  {
+    int          on;
+    double       x, y, z;
+    unsigned int colour; /* 0xRRGGBB */
+    int          intensity, size, sharpness;
+  }
+  lights[ORBING_NLIGHTS];
+}
+orbing_presets[ORBING_NPRESETS] =
+{
+  { "Default", 0x808080, 0x000000, 10, 15,
+    { { 1, -0.5,  0.6,  0.6,  0xFFFFFF, 100, 40, 30 },
+      { 1,  0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
+      { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
+      { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
+  { "Chrome",  0x303438, 0x202830,  5, 60,
+    { { 1, -0.4,  0.5,  0.8,  0xFFFFFF, 160, 15, 90 },
+      { 1,  0.6, -0.7,  0.4,  0xC0D0FF,  80, 25, 80 },
+      { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
+      { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
+  { "Plastic", 0xC02020, 0x303030, 15, 10,
+    { { 1, -0.5,  0.6,  0.6,  0xFFFFFF, 100, 50, 70 },
+      { 1,  0.6, -0.4,  0.7,  0xFFE0C0,  40, 30, 60 },
+      { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
+      { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
+  { "Pearl",   0xE8E0F0, 0x404050, 30, 40,
+    { { 1, -0.5,  0.6,  0.6,  0xFFE0F0,  80, 80,  0 },
+      { 1,  0.7, -0.5,  0.3,  0xA0C0FF,  60, 70,  0 },
+      { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
+      { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
+  { "Planet",  0x3060A0, 0x000000,  0, 50,
+    { { 1,  1.0,  0.2,  0.2,  0xFFF8E0, 130, 10,  0 },
+      { 0, -0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
+      { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
+      { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
+  { "Eclipse", 0x181818, 0x000000,  0, 100,
+    { { 1,  0.0,  0.3, -0.95, 0xFFE0A0, 200,  0,  0 },
+      { 0,  0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
+      { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
+      { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } }
+};
+
+/* take on every setting of the given preset */
+static void orbing_preset(orbing_task_t *task, int preset)
 {
   int i;
 
-  orbing_set_light(&task->lights[0], 1, -0.5,  0.6,  0.6,
-                     colour_rgb(0xFF, 0xFF, 0xFF), 100);
-  orbing_set_light(&task->lights[1], 1,  0.7, -0.6, -0.3,
-                     colour_rgb(0x40, 0x60, 0xFF), 60);
-  orbing_set_light(&task->lights[2], 0,  0.6,  0.6,  0.5,
-                     colour_rgb(0xFF, 0x80, 0x40), 100);
-  orbing_set_light(&task->lights[3], 0, -0.6, -0.6,  0.5,
-                     colour_rgb(0x40, 0xFF, 0x80), 100);
-
   for (i = 0; i < ORBING_NLIGHTS; i++)
   {
-    task->lights[i].size      = 40;
-    task->lights[i].sharpness = 30;
+    orbing_set_light(&task->lights[i],
+                     orbing_presets[preset].lights[i].on,
+                     orbing_presets[preset].lights[i].x,
+                     orbing_presets[preset].lights[i].y,
+                     orbing_presets[preset].lights[i].z,
+                     orbing_hex(orbing_presets[preset].lights[i].colour),
+                     orbing_presets[preset].lights[i].intensity);
+    task->lights[i].size      = orbing_presets[preset].lights[i].size;
+    task->lights[i].sharpness = orbing_presets[preset].lights[i].sharpness;
   }
 
-  task->sphere     = colour_rgb(0x80, 0x80, 0x80);
-  task->background = colour_rgb(0x00, 0x00, 0x00);
-  task->ambient    = 10;
-  task->glow       = 15;
+  task->sphere     = orbing_hex(orbing_presets[preset].sphere);
+  task->background = orbing_hex(orbing_presets[preset].background);
+  task->ambient    = orbing_presets[preset].ambient;
+  task->glow       = orbing_presets[preset].glow;
 }
 
 static void orbing_prepare(const orbing_task_t *task,
@@ -874,7 +935,7 @@ static result_t orbing_init(orbing_task_t *task)
     return rc;
 
   task->dithering = screen_DITHER_BLUE_NOISE;
-  orbing_defaults(task);
+  orbing_preset(task, 0);
   rng_seed(&task->rng, (uint32_t) rand());
 
   /* no scrollbars: the sphere is laid out across the visible content, so a
@@ -930,7 +991,7 @@ static result_t orbing_init(orbing_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->display.menu);
 
   taskapp_save_row(&task->base, task->menu_items, ORBING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
+                   wuss_MENU_ITEM_NONE);
 
   for (i = 0; i < ORBING_NLIGHTS; i++)
   {
@@ -952,8 +1013,16 @@ static result_t orbing_init(orbing_task_t *task)
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_LIGHT_COLOUR,
                           "Light colour...", wuss_MENU_ITEM_NONE, "C");
 
+  for (i = 0; i < ORBING_NPRESETS; i++)
+    WUSS_MENU_ITEM(task->preset_items, i, orbing_presets[i].name,
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(task->preset_menu, "Presets", task->preset_items,
+                  ORBING_NPRESETS);
+  WUSS_MENU_ITEM_MENU(task->menu_items, ORBING_MENU_PRESETS, "Presets",
+                      wuss_MENU_ITEM_NONE, &task->preset_menu);
+
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_MUTATE, "Mutate",
-                          wuss_MENU_ITEM_DASHED, "M");
+                          wuss_MENU_ITEM_NONE, "M");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_NONE, "^R");
@@ -1507,7 +1576,7 @@ static result_t orbing_menu_select(orbing_task_t      *task,
       break;
 
     case ORBING_MENU_RESET:
-      orbing_defaults(task);
+      orbing_preset(task, 0);
       break;
 
     default:
@@ -1525,6 +1594,14 @@ static result_t orbing_menu_select(orbing_task_t      *task,
   {
     task->dithering = displaymenu_select(&task->display,
                                          task->base.menu_handle, index);
+    orbing_invalidate_preview(task);
+    return result_OK;
+  }
+
+  if (event->data.menu_select.menu == &task->preset_menu)
+  {
+    orbing_preset(task, index);
+    orbing_sync_rows(task);
     orbing_invalidate_preview(task);
     return result_OK;
   }
