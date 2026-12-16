@@ -214,9 +214,9 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
 
 enum
 {
-  TEXTURING_MENU_GRAPH = 0,
-  TEXTURING_MENU_SAVE,
+  TEXTURING_MENU_SAVE = 0,
   TEXTURING_MENU_DISPLAY,
+  TEXTURING_MENU_GRAPH,
   TEXTURING_MENU_PRESETS,
   TEXTURING_MENU_MUTATE,
   TEXTURING_MENU_RANDOMISE,
@@ -1550,18 +1550,18 @@ static result_t texturing_init(texturing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  /* Graph first, as the graph is the main control. Then Save, View's
-   * Display and the texture's own rows: mostly submenus, so undivided, as
+  /* Save, View's Display, then the texture's own rows (Graph, Presets,
+   * Mutate, Randomise): mostly commands, so divided off, as
    * menu-standard.md has it */
-  WUSS_MENU_ITEM(task->menu_items, TEXTURING_MENU_GRAPH, "Graph",
-                 wuss_MENU_ITEM_NONE);
-
   taskapp_save_row(&task->base, task->menu_items, TEXTURING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
+                   wuss_MENU_ITEM_NONE);
 
   displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, TEXTURING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
+
+  WUSS_MENU_ITEM(task->menu_items, TEXTURING_MENU_GRAPH, "Graph",
+                 wuss_MENU_ITEM_DASHED);
 
   for (i = 0; i < TEXTURING_NSCHEMES; i++)
     WUSS_MENU_ITEM(task->scheme_items, i, texturing_schemes[i].name,
