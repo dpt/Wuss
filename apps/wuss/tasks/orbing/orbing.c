@@ -1235,12 +1235,13 @@ static void orbing_turn_hue(colour_t *c, rng_t *rng)
  * range, taking a per-light row's from the given light */
 static void orbing_nudge(orbing_task_t *task, int row, int light)
 {
-  int d, *field;
+  int d, *field, nv;
 
   d      = orbing_rows[row].max * ORBING_MUTATE_SLIDER / 100;
   field  = orbing_field(task, row, light);
-  *field = CLAMP(*field + rng_range(&task->rng, 2 * d + 1) - d,
-                 0, orbing_rows[row].max);
+  /* draw once: CLAMP evaluates its first argument more than once */
+  nv     = *field + rng_range(&task->rng, 2 * d + 1) - d;
+  *field = CLAMP(nv, 0, orbing_rows[row].max);
 }
 
 /* nudge the global sliders, each lit light's sliders and direction, and the

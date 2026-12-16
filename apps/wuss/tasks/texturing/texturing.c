@@ -892,15 +892,16 @@ static void texturing_nudge(texturing_task_t    *task,
                             const confdlg_row_t *row,
                             int                 *v)
 {
-  int unit, d;
+  int unit, d, nv;
 
   if (row->strings != NULL)
     return;
 
   unit = row->step ? row->step : 1;
   d    = MAX(1, (row->max - row->min) / unit * TEXTURING_MUTATE / 100);
-  *v   = CLAMP(*v + (rng_range(&task->rng, 2 * d + 1) - d) * unit,
-               row->min, row->max);
+  /* draw once: CLAMP evaluates its first argument more than once */
+  nv   = *v + (rng_range(&task->rng, 2 * d + 1) - d) * unit;
+  *v   = CLAMP(nv, row->min, row->max);
 }
 
 static void texturing_nudge_node(texturing_task_t *task, nodegraph_node_t n)
