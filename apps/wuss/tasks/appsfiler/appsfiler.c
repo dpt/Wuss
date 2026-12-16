@@ -194,6 +194,7 @@ static result_t apps_open(apps_task_t         *task,
   if (aw->window != NULL)
   {
     wuss_window_restack(aw->window, wuss_ZORDER_FRONT);
+    task_focus_over(task->wuss, aw->window, parent, over);
     return result_OK;
   }
 
@@ -222,6 +223,7 @@ static result_t apps_open(apps_task_t         *task,
                            wuss_gridview_get_mode(from->gridview));
 
   wuss_gridview_fit_window(aw->gridview, APPS_COLUMNS, APPS_MAX_ROWS, &place);
+  task_focus_over(task->wuss, window, parent, over);
 
   /* the root's folder for this category now shows open */
   wuss_window_invalidate_visible(task->windows[0].window);

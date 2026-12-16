@@ -191,6 +191,18 @@ static inline int task_key_is_plain(wuss_task_t        *task,
           (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0;
 }
 
+/* give window the input focus if it opens in place of parent (over), which is
+ * about to close, and parent has the focus: keys then reach window rather
+ * than nothing */
+static inline void task_focus_over(wuss_t              *wuss,
+                                   wuss_window_t       *window,
+                                   const wuss_window_t *parent,
+                                   int                  over)
+{
+  if (over && parent != NULL && wuss_get_focus(wuss) == parent)
+    (void) wuss_set_focus(wuss, window);
+}
+
 /* scroll window for a scroll key, as the filer: Home and End go to the top
  * and bottom, Page Up and Page Down by a page, and with Ctrl held Page Up,
  * Page Down, Up and Down go to the top and bottom. Returns non-zero if the

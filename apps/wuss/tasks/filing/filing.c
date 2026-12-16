@@ -936,6 +936,7 @@ static result_t filing_open_path(filing_task_t       *task,
   if (fw != NULL)
   {
     wuss_window_restack(fw->window, wuss_ZORDER_FRONT);
+    task_focus_over(task->wuss, fw->window, parent, over);
     return result_OK;
   }
 
@@ -998,6 +999,7 @@ static result_t filing_open_path(filing_task_t       *task,
    * what actually reflows the grid to the new width. */
   wuss_gridview_fit_window(fw->gridview, FILING_COLUMNS, FILING_MAX_ROWS,
                            &place);
+  task_focus_over(task->wuss, window, parent, over);
 
   filing_invalidate_parent(task, fw->path);
 
