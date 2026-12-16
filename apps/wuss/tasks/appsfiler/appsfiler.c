@@ -204,6 +204,7 @@ static result_t apps_activate(wuss_gridview_t *gridview,
   box_t          content;
   point_t        scroll;
   box_t          from;
+  wuss_window_t *open;
 
   aw = opaque;
   if (aw->category >= 0)
@@ -225,6 +226,16 @@ static result_t apps_activate(wuss_gridview_t *gridview,
     if (rc == result_OK && (button & wuss_BUTTON_ADJUST))
       (void) wuss_window_try_close(aw->window);
     return rc;
+  }
+
+  /* as the filer: a Shift double-click on a category open in a viewer closes
+   * that viewer and leaves this one */
+  open = aw->owner->windows[index + 1].window;
+  if (open != NULL &&
+      (wuss_get_modifiers(aw->owner->wuss) & wuss_KEY_MOD_SHIFT) != 0)
+  {
+    (void) wuss_window_try_close(open);
+    return result_OK;
   }
 
   /* as the filer: a double ADJUST opens the category in the root's place and
