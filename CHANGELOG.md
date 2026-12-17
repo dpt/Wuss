@@ -82,15 +82,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   back to its focus lender when it hides. This covers windows shown from
   menus, a `wuss_MENU_ITEM_PRE_OPEN` row's window included, and the colour
   picker, which puts the caret in its hex field.
+- Orbing: a Presets submenu with six looks (Default, Chrome, Plastic,
+  Pearl, Planet and Eclipse). A preset sets the sphere, the background and
+  every light. Reset and start-up load the Default preset.
+- AppsFiler: a window menu, as in Filing. Display chooses Large icons, Small
+  icons or Full info (F2 to F4), and Open parent is Ctrl-B. A new window
+  takes its display mode from the window it was opened from. Full info
+  shows each item's type. Home, End, Page Up and Page Down scroll the
+  window.
+- AppsFiler: a Shift double-click on a category whose viewer is open closes
+  that viewer.
 
 ### Changed
 
 - Lettering: Compact sorts the glyphs it keeps by their lowest codepoint.
 - Painting draws through DPTLib's `framebuf/paint` and blends the soft mask
-  with `effects_blend_mask`. Wuss needs DPTLib at `af2bed07`.
+  with `effects_blend_mask`. Tasks use DPTLib's `bitmap_create`,
+  `bitmap_view`, `screen_fill_region` and `effects_invert_apply`. Wuss needs
+  DPTLib at `8b585cc4`.
 - Effecting: the menu follows the menu standard and is titled Effecting.
 - Struct members are reordered to cut padding.
-
+- Orbing and Texturing: the menus follow the menu standard. Save and
+  Display come first.
+- The RISC-OS theme uses the RISC-OS-SystemTall font in place of GrongyUI.
+- Hexing: the app icon is anti-aliased.
 - Sofa: the menu follows the menu standard. Solid, Move light and Colours move
   to a View submenu.
 - Doughnut, Fern, Oscillating and Saturn: the menus follow the menu standard.
@@ -117,6 +132,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A mode change is charged to no task in the Task Manager.
 - The Task Manager takes its shown stats at idle only.
 - `saveas` initialises `keep_open`.
+- Filing and AppsFiler: a window that opens in place of the focused one
+  (a double ADJUST or an ADJUST close) takes the focus, so keys reach it.
+- Texturing: Mutate keeps each value within its slider's range. Orbing's
+  nudge had the same fault.
+- Tagging: the task's purpose string is corrected.
 
 ## [0.29.0] - 2026-12-10
 
