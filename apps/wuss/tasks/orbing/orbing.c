@@ -425,7 +425,8 @@ static colour_t orbing_hex(unsigned int rgb)
 }
 
 /* Presets: the sphere, background and every light. The first is the
- * defaults that Reset restores. Directions need not be unit length. */
+ * defaults that Reset restores; the rest are sorted by name. Directions
+ * need not be unit length. */
 static const struct
 {
   const char  *name;
@@ -452,9 +453,9 @@ orbing_presets[ORBING_NPRESETS] =
       { 1,  0.6, -0.7,  0.4,  0xC0D0FF,  80, 25, 80 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
-  { "Plastic", 0xC02020, 0x303030, 15, 10,
-    { { 1, -0.5,  0.6,  0.6,  0xFFFFFF, 100, 50, 70 },
-      { 1,  0.6, -0.4,  0.7,  0xFFE0C0,  40, 30, 60 },
+  { "Eclipse", 0x181818, 0x000000,  0, 100,
+    { { 1,  0.0,  0.3, -0.95, 0xFFE0A0, 200,  0,  0 },
+      { 0,  0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
   { "Pearl",   0xE8E0F0, 0x404050, 30, 40,
@@ -467,9 +468,9 @@ orbing_presets[ORBING_NPRESETS] =
       { 0, -0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
-  { "Eclipse", 0x181818, 0x000000,  0, 100,
-    { { 1,  0.0,  0.3, -0.95, 0xFFE0A0, 200,  0,  0 },
-      { 0,  0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
+  { "Plastic", 0xC02020, 0x303030, 15, 10,
+    { { 1, -0.5,  0.6,  0.6,  0xFFFFFF, 100, 50, 70 },
+      { 1,  0.6, -0.4,  0.7,  0xFFE0C0,  40, 30, 60 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } }
 };

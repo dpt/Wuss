@@ -84,25 +84,26 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 0                     }  /* Ramp: the node's stops hold it */
 };
 
-/* Presets: a kind and its parameters, the tone and a scheme. The first six
- * follow the RISC OS desktop textures, on stepped schemes. Reseeding keeps
- * the look. The task's menu holds at most 16. */
+/* Presets: a kind and its parameters, the tone and a scheme, sorted by name.
+ * Granite, Pebbled, Plaster, Rough, Streaked and Veined follow the RISC OS
+ * desktop textures, on stepped schemes. Reseeding keeps the look. The task's
+ * menu holds at most 16. */
 const texturing_preset_t texturing_presets[] =
 {
-  { "Plaster",  TEXTURING_KIND_VEINS,  { 6,  30,  0,  60      }, { 20,  0 }, 0 },
-  { "Pebbled",  TEXTURING_KIND_STONE,  { 6, 100,  0, 315, 100 }, { 20,  0 }, 0 },
-  { "Streaked", TEXTURING_KIND_VEINS,  { 4,  14,  2,  70      }, { 24, -4 }, 0 },
-  { "Granite",  TEXTURING_KIND_CLOUDS, { 5,  60,  3,   0      }, { 32,  0 }, 0 },
-  { "Veined",   TEXTURING_KIND_VEINS,  { 4,   3,  0,   0      }, { 48, 30 }, 1 },
-  { "Rough",    TEXTURING_KIND_STONE,  { 6, 250, 25, 315,   0 }, { 40, 16 }, 1 },
-  { "Marble",   TEXTURING_KIND_MARBLE, { 2,   5,  6,   2      }, {  8,  0 }, 10 },
-  { "Oak",      TEXTURING_KIND_WOOD,   { 1,  24,  2,   3      }, { 16,  0 }, 11 },
-  { "Lava",     TEXTURING_KIND_CELLS,  { 3, 150, 80,  70      }, { 12,  0 }, 12 },
   { "Canvas",   TEXTURING_KIND_WEAVE,  { 2,  80,  2,   0      }, { 24,  0 }, 2 },
-  { "Tweed",    TEXTURING_KIND_WEAVE,  { 3, 120,  4,   1      }, { 40,  0 }, 4 },
-  { "Masonry",  TEXTURING_KIND_BRICKS, { 3,   2,  2,  40      }, { 24,  0 }, 16 },
   { "Gingham",  TEXTURING_KIND_CHECKS, { 4,  70, 190          }, { 12,  0 }, 19 },
-  { "Polka",    TEXTURING_KIND_DOTS,   { 3,  50, 15,   1      }, {  0,  0 }, 21 }
+  { "Granite",  TEXTURING_KIND_CLOUDS, { 5,  60,  3,   0      }, { 32,  0 }, 0 },
+  { "Lava",     TEXTURING_KIND_CELLS,  { 3, 150, 80,  70      }, { 12,  0 }, 12 },
+  { "Marble",   TEXTURING_KIND_MARBLE, { 2,   5,  6,   2      }, {  8,  0 }, 10 },
+  { "Masonry",  TEXTURING_KIND_BRICKS, { 3,   2,  2,  40      }, { 24,  0 }, 16 },
+  { "Oak",      TEXTURING_KIND_WOOD,   { 1,  24,  2,   3      }, { 16,  0 }, 11 },
+  { "Pebbled",  TEXTURING_KIND_STONE,  { 6, 100,  0, 315, 100 }, { 20,  0 }, 0 },
+  { "Plaster",  TEXTURING_KIND_VEINS,  { 6,  30,  0,  60      }, { 20,  0 }, 0 },
+  { "Polka",    TEXTURING_KIND_DOTS,   { 3,  50, 15,   1      }, {  0,  0 }, 21 },
+  { "Rough",    TEXTURING_KIND_STONE,  { 6, 250, 25, 315,   0 }, { 40, 16 }, 1 },
+  { "Streaked", TEXTURING_KIND_VEINS,  { 4,  14,  2,  70      }, { 24, -4 }, 0 },
+  { "Tweed",    TEXTURING_KIND_WEAVE,  { 3, 120,  4,   1      }, { 40,  0 }, 4 },
+  { "Veined",   TEXTURING_KIND_VEINS,  { 4,   3,  0,   0      }, { 48, 30 }, 1 }
 };
 
 const int texturing_npresets = (int) NELEMS(texturing_presets);
