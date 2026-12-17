@@ -11,32 +11,46 @@
 
 /* The user's choices, as kept in the choices file (see
  * docs/windowing/choices.md). The file holds only the members that differ
- * from choices_defaults. A task that changes a setting sets its member and
- * calls choices_save. A command-line option changes the live setting only,
+ * from choices_defaults. A task that changes a setting sets its member (or
+ * flags bit) and calls choices_save. A command-line option changes the live setting only,
  * never these, so it is never written back. */
+
+/* choices::flags bits */
+enum
+{
+  /* Display */
+  choices_FLAG_FULLSCREEN     = 1u << 0,
+  choices_FLAG_CRT            = 1u << 1,
+  choices_FLAG_POINTER        = 1u << 2, /* software pointer */
+
+  /* Mousing */
+  choices_FLAG_SWAP_BUTTONS   = 1u << 3,
+  choices_FLAG_REVERSE_SCROLL = 1u << 4,
+
+  /* Windowing */
+  choices_FLAG_SOLID_DRAGS    = 1u << 5,
+  choices_FLAG_SNAP_EDGES     = 1u << 6,
+  choices_FLAG_SNAP_SAFE_AREA = 1u << 7,
+
+  /* Tasks */
+  choices_FLAG_JOTTINGS_WELCOMED = 1u << 8 /* welcome note seen and closed */
+};
+
 typedef struct choices
 {
+  unsigned int flags; /* choices_FLAG_* */
+
   /* Display */
   int  res_width;   /* windowed screen size in pixels */
   int  res_height;
   int  depth;       /* 1, 2, 4, 8, 15, 16, 32 or app_DEPTH_GREY256 */
   int  scale;       /* window zoom, 0 for the frontend's default */
-  bool fullscreen;
-  bool crt;
-  bool pointer;     /* software pointer */
 
   /* Mousing */
-  bool swap_buttons;
-  bool reverse_scroll;
   int  double_click_ms;   /* 0 for wuss's default */
   int  double_click_px;   /* 0 for wuss's default */
   int  drag_threshold_px; /* 0 for wuss's default */
   int  pointer_size;      /* index into the software pointer's sizes */
-
-  /* Windowing */
-  bool solid_drags;
-  bool snap_edges;
-  bool snap_safe_area;
 
   /* Desktop: "" for the theme's own */
   char theme[32];   /* theme name */

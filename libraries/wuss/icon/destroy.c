@@ -53,5 +53,6 @@ void wuss_icon_destroy(wuss_window_t *window, wuss_icon_t *doomed)
   }
 
   wuss__free(window->wuss, (char *) doomed->spec.text);
+  wuss__free(window->wuss, doomed->shown);
   wuss__free(window->wuss, doomed);
 }

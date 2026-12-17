@@ -141,13 +141,6 @@ int wuss__menu_key(wuss_t *wuss, int code)
 
 void wuss__menu_window_closing(wuss_t *wuss, wuss_window_t *doomed)
 {
-  struct wuss__menu *m;
-
-  /* the doomed window may be a borrowed level's focus lender; forget it */
-  for (m = wuss->menu->chain; m != NULL; m = m->child)
-    if (m->saved_focus == doomed)
-      m->saved_focus = NULL;
-
   /* A window closed while in the open chain -- typically a borrowed level
    * such as a Save As dialogue its client is freeing -- would leave a chain
    * node pointing at freed memory. Tear the chain down first, while the

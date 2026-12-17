@@ -55,19 +55,21 @@ wuss_font_desc_t;
 
 Wuss copies the descriptors in. It does not own the fonts. Slot use:
 
-- **slot 0** — the system font: titlebar labels, menu rows, and any icon that does not select another weight. `wuss_get_font` also reads it back, for a task that wants to draw its own content in the same face.
-- **slot 1** — the bold weight, if supplied. Window and menu titles draw from it, and fall back to slot 0.
-- **slot `WUSS_SYMBOL_FONT` (2)** — an optional symbol font. Wuss draws the menu tick and submenu arrow from it as glyphs. Without it, Wuss draws them as vector strokes.
+- **slot `wuss_FONT_SLOT_REGULAR` (0)** — the system font: titlebar labels, menu rows, and any icon that does not select another weight. `wuss_get_font` also reads it back, for a task that wants to draw its own content in the same face.
+- **slot `wuss_FONT_SLOT_BOLD` (1)** — the bold weight, if supplied. Window and menu titles draw from it, and fall back to `wuss_FONT_SLOT_REGULAR`.
+- **slot `wuss_FONT_SLOT_SYMBOL` (2)** — an optional symbol font. Wuss draws the menu tick and submenu arrow from it as glyphs. Without it, Wuss draws them as vector strokes.
+- **slot `wuss_FONT_SLOT_ITALIC` (3)** — the italic face, if supplied. Wuss does not draw in it. Reading and Jottings draw Markdown `*italic*` spans in it.
+- **slot `wuss_FONT_SLOT_BOLD_ITALIC` (4)** — the bold italic face, if supplied. Wuss does not draw in it, and an icon cannot select it. Reading and Jottings draw Markdown `***bold italic***` spans in it.
 
-An empty slot is NULL, and callers fall back to slot 0 or to strokes. If `config->titlebar_height` is not set, the titlebar takes the height of the taller of the slot-0 and slot-1 faces. If both slots are empty, it takes `WUSS_DEFAULT_TITLEBAR_HEIGHT`.
+An empty slot is NULL, and callers fall back to `wuss_FONT_SLOT_REGULAR` or to strokes. If `config->titlebar_height` is not set, the titlebar takes the height of the taller of the `wuss_FONT_SLOT_REGULAR` and `wuss_FONT_SLOT_BOLD` faces. If both slots are empty, it takes `WUSS_DEFAULT_TITLEBAR_HEIGHT`.
 
-Read the slots back with `wuss_get_font` (slot 0), `wuss_get_font_n(wuss, i)`, `wuss_get_font_class_n(wuss, i)` and `wuss_get_font_name_n(wuss, i)`. With the last two, a picker such as `wuss_fontmenu` can tell a chrome font apart from a selectable text face. All text that wuss draws goes through one internal primitive, so the same optical baseline nudge applies everywhere.
+Read the slots back with `wuss_get_font` (`wuss_FONT_SLOT_REGULAR`), `wuss_get_font_n(wuss, i)`, `wuss_get_font_class_n(wuss, i)` and `wuss_get_font_name_n(wuss, i)`. With the last two, a picker such as `wuss_fontmenu` can tell a chrome font apart from a selectable text face. All text that wuss draws goes through one internal primitive, so the same optical baseline nudge applies everywhere.
 
 A `wuss_backdrop_t` is `{ colour, pattern, pattern_bg }`. The `wuss_BACKDROP_COLOUR(c)` and `wuss_BACKDROP_PATTERN(c, p, b)` macros build one as a compound literal.
 
 ### Symbolic colours
 
-A `wuss_colour_t` is a system-palette index. Values `0..127` are raw indices. `wuss_COLOUR_SYMBOLIC` (128) and above are *symbolic*: roles that wuss resolves to a concrete index against the live palette (and, for the chrome roles, the live config):
+A `wuss_colour_t` is a system-palette index. Values `0..127` are raw indices. `wuss_COLOUR_SYMBOLIC` (128) and above are _symbolic_: roles that wuss resolves to a concrete index against the live palette (and, for the chrome roles, the live config):
 
 - `wuss_COLOUR_BLACK`, `_WHITE`, `_RED`, `_GREEN`, `_BLUE`, `_YELLOW`, `_CYAN`, `_MAGENTA`, `_GREY` — the nearest system-palette entry to the named RGB. This is the same lookup as `wuss_nearest_colour`.
 - `wuss_COLOUR_TITLE_BG`, `_TITLE_FG`, `_BUTTON_HILIGHT`, `_BUTTON_SHADOW`, `_BUTTON_PRESSED`, `_ACCENT_BG`, `_ACCENT_FG`, `_BACKDROP`, `_WINDOW`, `_MENU` — echo the matching `wuss_config_t` field (`furniture.title.bg`, `bevel.light`, `bevel.dark`, `bevel.pressed`, `backdrop.colour`, `body.window`, `body.menu`, …). When `config` is NULL, `body.window` (work-area fill) defaults to `wuss_COLOUR_GREY` and `body.menu` (menu fill) to `wuss_COLOUR_WHITE`.
@@ -133,12 +135,24 @@ wuss_task_t;
 - `wuss_WINDOW_NO_RESIZE` — no resize button in the bottom-right corner.
 - `wuss_WINDOW_NO_RESIZE_BLIT` — a resize (drag or toggle-size) always fully redraws the window's content. It does not blit the preserved region. Use it when a task's rendering depends on window size and a partial redraw cannot patch it (e.g. a layout that spans the whole window).
 - `wuss_WINDOW_NO_REDRAW` — Wuss delivers no `wuss_EVENT_REDRAW` for this window. Wuss fills its backdrop and draws its icons, and that is its whole appearance. Use it for a window that is nothing but backdrop and/or icons (a label-only dialogue, say). The task then needs no empty redraw handler. And if the window shares a task with a window that does paint, that handler needs no window-handle check.
+- `wuss_WINDOW_TEXT` — the content holds editable text. While the pointer is over the content and not over an icon, `wuss_get_pointer_shape` gives `wuss_POINTER_SHAPE_CARET`. `wuss_window_set_text` sets or clears the flag later, e.g. as a task enters or leaves an edit mode. Jottings and Hexing use it.
 
 Wuss ignores `wuss_WINDOW_NO_CLOSE`/`NO_BACK`/`NO_TOGGLE_SIZE` if `flags` includes `wuss_WINDOW_NO_TITLEBAR`. `NO_VSCROLL`/`NO_HSCROLL`/`NO_RESIZE`/`NO_RESIZE_BLIT`/`NO_REDRAW` always apply.
 
 Wuss handles all furniture actions (back, toggle-size, resize-drag, scrollbar arrow/thumb) itself, through `wuss_mouse_click`/`wuss_mouse_move`. There are no new client events. Toggle-size fills the whole screen. With Shift held (see `wuss_set_modifiers`), it fills only the safe area, clear of the icon bar. A resize-drag held with the pointer against the right or bottom screen edge pushes the window back from that edge, on each `wuss_idle` frame. The content area then keeps growing until it reaches `doc` or the window reaches the opposite screen edge. A resize-drag on a window that hangs off the left or top screen edge moves the window back on-screen as soon as its size changes. The resize icon stays under the pointer.
 
 Other window operations: `wuss_window_destroy`, `wuss_window_move`, `wuss_window_resize` (keeps the content top-left), `wuss_window_restack`, `wuss_window_get_visible_bounds` (full on-screen footprint), `wuss_window_get_content_bounds`, `wuss_window_set_background`.
+
+### Input focus
+
+One window at a time has the input focus (`wuss_set_focus`, `wuss_get_focus`). Key events go to it. `wuss_set_focus` refuses a window that is hidden or not focusable. Hiding the focused window clears the focus.
+
+A transient dialogue can borrow the focus. The internal call `wuss__window_borrow_focus` (`libraries/wuss/core/windows.h`) gives the focus to the dialogue. It records the window that held the focus before as the dialogue's **focus lender**. When the dialogue hides while it still holds the focus, Wuss gives the focus back to the lender. If the lender is hidden by then, the focus stays empty. Each hide clears the lender, so the next borrow starts again. If the lender closes first, `wuss_window_destroy` forgets it.
+
+These dialogues borrow the focus:
+
+- A menu level that shows a window (a menu item's `window` field, or `wuss_menu_open_window`) with a writable icon. The focus goes to the window, and the caret goes to the end of its first visible, enabled writable. Closing the menu hides the window, which gives the focus back. A window with no writable leaves the focus alone.
+- The colour picker (`wuss_colourpicker_open`). The caret goes to the end of the hex field.
 
 ### Toolbars
 
@@ -156,6 +170,7 @@ void     wuss_window_detach(wuss_window_t *toolbar);
   - `0` to centre.
 
   `offset` then shifts it that many pixels further along. It can overhang the parent. Several toolbars on one edge stack outwards in the order of attachment, and their outlines overlap in the same way. A hidden toolbar gives up its place.
+
 - **Size.** A toolbar keeps its own size whatever the parent's size. You can resize a toolbar, and its neighbours move to suit. The parent's maximum size and toggle-size take no account of its toolbars.
 - **Overrun.** The content of a toolbar or pane is its shown icons. If it has no icons or draws its own content, the content is its document. If the content is larger than the content area, it scrolls as the icon bar does. This applies to an overrun axis without a scrollbar. While the pointer rests within 16 pixels of either end, each idle moves the content 6 pixels that way. This does not happen while a press or drag is in progress.
 - **Screen edges.** A toolbar stays on screen, and overlaps the parent if necessary, until its edge of the parent goes off the screen. Then the toolbar goes too. Wuss clamps only the axis at right angles to the edge. It clamps the toolbars on one edge together.
@@ -237,12 +252,14 @@ Feed mouse events in with `wuss_mouse_click` (action `wuss_MOUSE_DOWN` or `wuss_
 A core drag (see `wuss_drag_start`) takes over the pointer until a release or Escape ends it with `wuss_EVENT_DRAG_END`. There are three ways to start one. They differ only in what follows the pointer:
 
 - `wuss_drag_start(wuss, window, size, hotspot)` draws a marching-ants box. Wuss repaints only its edges each frame.
-- `wuss_drag_start_bitmap(wuss, window, bitmap, hotspot)` draws a bitmap at its own size, honouring its alpha. This is the equivalent of RISC OS's DragASprite.
-- `wuss_drag_start_object(wuss, window, size, hotspot, draw, opaque)` calls `draw(scr, box, opaque)` to paint the image. This is the equivalent of DragAnObject. The callback runs last in `wuss_redraw_dirty`, with the clip already narrowed to the box. It must only paint.
+- `wuss_drag_start_bitmap(wuss, window, bitmap, hotspot)` draws a bitmap at its own size, honouring its alpha. A shadow of the same shape, in `wuss_COLOUR_BUTTON_SHADOW`, falls underneath. This is the equivalent of RISC OS's DragASprite.
+- `wuss_drag_start_object(wuss, window, size, hotspot, draw, opaque)` calls `draw(scr, box, opaque)` to paint the image. This is the equivalent of DragAnObject. The callback runs last in `wuss_redraw_dirty`, with the clip already narrowed to the box. It must only paint. Wuss draws no shadow for it.
 
 The drag borrows the bitmap and `opaque` until it ends. A solid image repaints its old and new boxes once a frame, and only when it has moved. Windows underneath repaint through the normal dirty path. There is no save-under.
 
 When `wuss_config_t::mouse.outline_drags` is set (the Configuring task's "Solid drags" option, unticked), solid drags show ants of the same size. A DRAGGABLE icon drags its image and a gridview drags the item's glyph. Each falls back to ants when there is no image.
+
+In a gridview whose items the user can reorder, call `wuss_gridview_set_ordered`. A drag within the grid then moves the whole selection, and an I-beam insertion marker shows where it will land. At the drop, the task asks `wuss_gridview_insertion` for that place and moves its own items. The task must forward `wuss_EVENT_IDLE` to the gridview. The effect stack uses it.
 
 ### Grabbing
 
@@ -330,6 +347,7 @@ In a redraw callback, start drawing at `bounds.x0 - scroll.x`, `bounds.y0 - scro
   3. the task's `wuss_EVENT_REDRAW` handler.
 
   So a task always draws over the background and any icons, never under them. A `wuss_WINDOW_NO_REDRAW` window skips the last step. It gets only the background and icons.
+
 - `wuss_invalidate` / `wuss_window_invalidate` mark a screen-space or window-local region dirty. Window management calls them automatically for its own changes. But when a task's content changes on its own (e.g. an animation), the task must call one of them itself. It passes the union of the old and new areas that need repainting.
 - `wuss_redraw_dirty` repaints only the accumulated dirty region, then clears it. If a backdrop is configured, it first paints the backdrop colour into each dirty region. Without a configured backdrop, Wuss repaints only windows, not the background between or behind them. So if a caller's invalidation can expose background (e.g. after a window move), the caller must first clear that region itself.
 - `wuss_get_dirty_count`/`wuss_get_dirty(wuss, index, out)` fetch the currently accumulated dirty regions without redrawing. Wuss coalesces the regions as they accumulate, up to a fixed cap. Past the cap, it merges the pair of regions whose union adds the least area, with `box_list_add`.
@@ -354,6 +372,7 @@ Icons are dynamic, and their window owns them:
   - flags.
 
   A `wuss_ICON_TYPE_ACTION` must pass a real `bg`. Passing `wuss_NO_BACKGROUND` gives `result_WUSS_BAD_ICON`. An unknown type also gives `result_WUSS_BAD_ICON`. An out-of-range `fg`/`bg` gives `result_WUSS_BAD_COLOUR`.
+
 - `wuss_icon_destroy(window, icon)` — NULL-safe.
 - `wuss_icon_set_text(window, icon, text)`, `wuss_icon_set_hidden(window, icon, hidden)`, `wuss_icon_set_selected(window, icon, selected)`.
 - Getters: `wuss_icon_get_bbox`, `wuss_icon_get_type`, `wuss_icon_get_text` (never `NULL`), `wuss_icon_get_selected`.
@@ -368,6 +387,26 @@ An icon's bounding box is in **virtual content space**. This is the same space a
 Wuss draws icons in creation order, so later icons paint on top. Hit-testing scans in reverse, so the topmost icon at a point wins. When the pointer leaves a pressed button, its pressed state clears. v1 does not press the button again when the drag comes back in. It does not track which mouse button is held.
 
 The bevel's light (top/left) and dark (bottom/right) edge shades come from `config->bevel.light` / `config->bevel.dark` at `wuss_create` time. Wuss checks them like the other furniture colours. When `config` is `NULL`, both default to the titlebar fill colour. A held button also fills its face with `config->bevel.pressed`, in place of the icon's own background. Pass `wuss_NO_BACKGROUND` (or `NULL` config) to make it follow `bevel.dark`.
+
+### Validation
+
+A writable can have a **validation rule**. The rule limits the characters that the user can type or paste into the field. It can also show every character as one display character, for example `*` in a password field.
+
+- A rule is a `wuss_validation_t`. It holds an array of inclusive codepoint ranges (`allow`, `nallow`), flags and a `display` codepoint.
+  - With no ranges, every printable character is allowed.
+  - `wuss_VALIDATION_INVERT` allows every printable character except those in the ranges.
+  - A non-zero `display` draws each character as that codepoint. The caret, the selection and clicks follow the drawn characters. Copy and cut are refused, so the hidden text never reaches the clipboard. Paste still works.
+- `wuss_window_set_validation(window, rules, nrules)` sets a window's own rules. Call it after you create the window and before you create the icons that use the rules. The table is borrowed, so use a static array. A second call replaces the table.
+- `spec.validation` picks the rule for a writable:
+  - 0 means no rule.
+  - `wuss_VALIDATION(i)` means the window's rule `i`.
+  - `wuss_VALIDATION_UNSIGNED` (`0-9`), `_SIGNED` (`0-9 -`), `_DECIMAL` (`0-9 - .`) and `_HEX` (`0-9 A-F a-f`) are built-in rules that every window has.
+
+  An index that names no rule gives `result_WUSS_BAD_INDEX` from `wuss_icon_create`. If a later table lacks the index, the field has no rule.
+
+- A typed key that the rule refuses goes to the task as `wuss_EVENT_KEY`. A paste drops the refused characters and keeps the rest.
+- The rules check single characters only. `_SIGNED` accepts `1-2`, so the task must still parse the value.
+- The seed text and `wuss_icon_set_text` do not go through the rule.
 
 ### Icon pool
 
@@ -397,7 +436,7 @@ A second call to `wuss_iconpool_load` replaces the set. `wuss_destroy` frees it.
 **Private pools.** A task can also keep a private pool. When Wuss resolves the names of the task's icons, it searches that pool before the shared one. The private pool is opt-in. Call one of these:
 
 - `wuss_task_iconpool_load(task, dir)`
-- `wuss_task_iconpool_load_resource(task, resources)`, which loads `resources/wuss/tasks/<task name>/iconpool`. The name comes from `wuss_task_desc_t::name`, so the task needs one.
+- `wuss_task_iconpool_load_resource(task, resources)`, which loads `resources/wuss-tasks/<task name>/iconpool` (the name in lower case). The name comes from `wuss_task_desc_t::name`, so the task needs one.
 
 Both replace the task's pool, and load in the same way as the shared pool.
 
@@ -407,6 +446,13 @@ Both replace the task's pool, and load in the same way as the shared pool.
 - The icon stores a resolved name as a bitmap pointer (`u.bitmap.image` / `pressed_image`), not as an index. So the same name can mean different bitmaps in different tasks.
 - `set`/`pressed_set` index only the shared pool. RADIO/OPTION glyphs also come only from the shared pool.
 - Reloading either pool frees the bitmaps that it held. So reload before you create icons that name them.
+
+**Icon sets.** The default icons are drawn for the PICO-8 palette. A theme can bring its own icons as an icon set in `resources/icons/<set>/`:
+
+- Shared icons go at the top level of the set. Task icons go in a subdirectory named after the task in lower case, e.g. `resources/icons/RISC-OS/painting/`.
+- `wuss_set_icon_set(wuss, set)` records the set and reloads the shared pool. `NULL` or `""` means the default icons only.
+- `wuss_iconpool_load_resource` and `wuss_task_iconpool_load_resource` load the set's directory first, then the default directory. An icon in the set overrides the default icon of the same name. Any icon that the set does not have falls back to the default one. A missing set directory gives the default icons.
+- Choose the set at startup, before any icon or task borrows from the pool. The `wuss` app does this from the theme's `icons` key. A theme change in Configuring does not swap the icons until the next start.
 
 ## Components
 
@@ -447,11 +493,13 @@ Double-clicking a file in a Filing window opens it the RISC OS way, through a `w
 3. If no task acknowledges it, the message bounces back to Filing as `wuss_EVENT_MESSAGE_BOUNCED`. Filing calls its run function (`filing_set_run_fn`), the equivalent of `Alias$@RunType_XXX`, to start the app for the type. It then broadcasts the message once more.
 4. If there is no app for the type, or the second broadcast bounces too, Filing reports "No application to open files of type &XXX".
 
-A double ADJUST click opens the file and then closes the Filing window, as it does for a directory.
+A double ADJUST click opens the file and then closes the Filing window, as it does for a directory. A Shift double-click on a directory that is already open in a Filing window closes that window.
+
+A DataOpen can name a file that no longer exists, for example a stale pin. taskapp still acknowledges it, so that no other app starts for it. It then reports "File 'leaf' not found" and opens no instance.
 
 The `wuss` app's tasks claim types through `taskapp_desc_t::opens`, a 0-terminated list of RISC OS filetype numbers. taskapp acknowledges a message as soon as the type matches. It then opens a new instance and passes it the path through `data_load`. The app itself reports a load that fails, so Filing never reports a second error. The run function in `apps/wuss/tasks/tasks.c` maps PNG (&B60) and JPEG (&C85) to Viewing, and text (&FFF) and Markdown to Reading.
 
-To open a file in a different app, use Selection > Open with in a Filing window's menu. The submenu lists each app that can open every selected file, whether or not the app is running. Directories are ignored. If no app can open all the selected files, the row is shaded. If all the selected files have the same default app (the app that a double-click starts), that app comes first, above a divider. The other apps are in name order. Apps that take any type (Hexing) come last, below a divider. A pick starts the app if necessary and opens each selected file in a new instance, without a DataOpen broadcast. An app is listed for the types in its `opens`, the types in `taskapp_desc_t::edits` (a 0-terminated list of other types it can edit) and all types if `edits_any` is set. Each of these needs `data_load`. Filing gets the list and the opener through `filing_set_open_with_fns`. The `wuss` app gives it `tasks_editors` and `tasks_open_with` in `apps/wuss/tasks/tasks.c`.
+To open a file in a different app, use Selection > Open with in a Filing window's menu. The submenu lists each app that can open every selected file, whether or not the app is running. Directories are ignored. If no app can open all the selected files, the row is shaded. If all the selected files have the same default app (the app that a double-click starts), that app comes first, above a divider. The other apps are in name order. Apps that take any type (Hexing) come last, below a divider. A pick starts the app if necessary and opens each selected file in a new instance, without a DataOpen broadcast. An app is listed for the types in its `opens`, the types in `taskapp_desc_t::edits` (a 0-terminated list of other types it can edit) and all types if `taskapp_desc_FLAG_EDITS_ANY` is set in `flags`. Each of these needs `data_load`. Filing gets the list and the opener through `filing_set_open_with_fns`. The `wuss` app gives it `tasks_editors` and `tasks_open_with` in `apps/wuss/tasks/tasks.c`.
 
 A drag from a Filing window onto another task's window or icon bar icon sends a `wuss_MESSAGE_DATA_LOAD` for each item. If the dragged item is selected, the drag takes the whole selection. As on RISC OS, directories are sent too. Pinboard pins them. A taskapp task declines them without acknowledging, so the DataLoad bounces and no load error appears. Before the DataLoads, Filing sends a plain `wuss_MESSAGE_FILER_SELECTION` to the same target, as RISC OS's Message_FilerSelection does. Its payload is a `wuss_filer_selection_t`: the selection's bounding box in screen coordinates, the cell size, the display mode, the range of columns and rows the selection covers, and `count`, the number of DataLoads that follow. A target can use it to expect several items, or to lay them out as Filing showed them. A target that does not want it ignores it.
 
@@ -471,9 +519,10 @@ Terms as this document and the API use them. Several are RISC OS conventions, wh
 - **Chord** — two or more mouse buttons held together, e.g. SELECT+ADJUST. Wuss's own furniture handling resolves an ambiguous chord in SELECT's favour.
 - **Content area** — the part of a window that belongs to its task. Its bounds are exactly what the caller passed to `wuss_window_create`, less any room its panes take. Wuss adds furniture outside it. Read it back with `wuss_window_get_content_bounds`.
 - **Dirty region** — the accumulated set of screen-space boxes that need repaint. Wuss coalesces them as they accumulate. `wuss_redraw_dirty` repaints and clears it.
-- **Font slot** — one of up to `wuss_MAX_FONTS` `wuss_font_desc_t` entries passed to `wuss_create`. The `libraries/wuss/font/` module owns them. Slot 0 is the system font, slot 1 the bold weight, slot 2 (`WUSS_SYMBOL_FONT`) an optional glyph font for menu decoration. Read back with `wuss_get_font` / `wuss_get_font_n`. See "Fonts".
+- **Font slot** — one of up to `wuss_MAX_FONTS` `wuss_font_desc_t` entries passed to `wuss_create`. The `libraries/wuss/font/` module owns them. Slot 0 (`wuss_FONT_SLOT_REGULAR`) is the system font, slot 1 (`wuss_FONT_SLOT_BOLD`) the bold weight, slot 2 (`wuss_FONT_SLOT_SYMBOL`) an optional glyph font for menu decoration, slot 3 (`wuss_FONT_SLOT_ITALIC`) the italic face, slot 4 (`wuss_FONT_SLOT_BOLD_ITALIC`) the bold italic face. Read back with `wuss_get_font` / `wuss_get_font_n`. See "Fonts".
 - **Document extent** — `doc`, the size of a task's virtual content space, fixed at window creation. It sets how far a window can scroll and the scrollbar sausages' proportions. It also sets the size to which a resize-drag or toggle-size can grow the content area.
 - **Minimum extent** — `min_doc`, the smallest content size that a resize-drag or toggle-size leaves a window at, fixed at window creation. `(0, 0)` means the built-in floor.
+- **Focus lender** — the window that held the input focus before a transient dialogue borrowed it. It gets the focus back when the dialogue hides while still holding the focus. See [Input focus](#input-focus).
 - **Furniture** — everything that Wuss draws around a window's content: outline, titlebar and its buttons, scrollbars, resize button. Wuss draws it outside the content area, and never carves it out of the content area. Wuss handles furniture clicks itself. They never reach the task.
 - **Furniture button** — a clickable furniture region in the titlebar or window corner: close, back, toggle-size, resize. (Earlier revisions called it an "icon". That name now means the work-area element below.)
 - **Handle callback** — a task's single `wuss_event_fn_t`. It receives every event kind and dispatches on `event->kind`. A window whose task has no handle receives no events at all.

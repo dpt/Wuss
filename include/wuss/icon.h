@@ -116,7 +116,8 @@ typedef enum wuss_icon_type
    *  seeded from text; read it back with wuss_icon_get_text. A SELECT or
    *  ADJUST click on a focusable window's writable places the caret (see
    *  wuss_icon_set_caret) at the nearest character. While it holds the
-   *  caret, wuss_key edits the buffer -- printable Latin-1, Backspace,
+   *  caret, wuss_key edits the buffer -- printable Latin-1 that its
+   *  validation rule allows (see wuss_validation_t), Backspace,
    *  Delete, Left, Right, Home and End, Shift+Left / Shift+Right by words,
    *  Ctrl+Left / Ctrl+Right to the start / end and Ctrl+U to clear -- and
    *  Tab / Shift-Tab move the caret to the next / previous writable on the
@@ -224,9 +225,10 @@ typedef enum wuss_icon_flags
    *  Ignored by other types. */
   wuss_ICON_FLAGS_SWATCH      = 1 << 8,
   /** Two-bit field (bits 9-10) selecting which of wuss_create's fonts draws
-   *  this icon's text: 0 is the system font, 1-3 the further slots. Build it
-   *  with wuss_ICON_FONT(n); read it with wuss_ICON_FONT_OF(flags). A slot
-   *  that was not filled falls back to the system font. */
+   *  this icon's text: 0 is the system font, 1-3 the further slots (see
+   *  wuss_FONT_SLOT_REGULAR). Build it with wuss_ICON_FONT(n); read it with
+   *  wuss_ICON_FONT_OF(flags). A slot that was not filled falls back to the
+   *  system font. */
   wuss_ICON_FLAGS_FONT_MASK   = 3 << 9
 }
 wuss_icon_flags_t;
@@ -383,15 +385,15 @@ typedef union wuss_icon_spec_data
      *  for a positive wuss_scroll delta. 0 (the zero-initialised default)
      *  means 1. */
     int                       step;
+    /** Number of entries in detents. 0 (the zero-initialised default) means
+     *  none. */
+    int                       ndetents;
     /** Values a pointer press or drag snaps to when within 1px of their
      *  position on the groove, in any order. The nearest wins, and values
      *  outside the slider's range are ignored. The wheel and
      *  wuss_icon_set_value do not snap. Borrowed; must outlive the icon (a
      *  static array in practice). May be NULL when ndetents is 0. */
     const int                *detents;
-    /** Number of entries in detents. 0 (the zero-initialised default) means
-     *  none. */
-    int                       ndetents;
   }
   slider;
 
@@ -406,13 +408,71 @@ typedef union wuss_icon_spec_data
 }
 wuss_icon_spec_data_t;
 
+/* ----------------------------------------------------------------------- */
+
+/**
+ * A run of codepoints, \c lo to \c hi inclusive, in a wuss_validation_t. A
+ * single character has lo == hi.
+ */
+typedef struct wuss_char_range
+{
+  unsigned long lo;
+  unsigned long hi;
+}
+wuss_char_range_t;
+
+/** wuss_validation_t flags, combinable with bitwise OR. */
+typedef enum wuss_validation_flags
+{
+  wuss_VALIDATION_NONE   = 0,
+  /** Allow every printable character except those in the ranges. */
+  wuss_VALIDATION_INVERT = 1 << 0
+}
+wuss_validation_flags_t;
+
+/**
+ * A validation rule for a wuss_ICON_TYPE_WRITABLE: which characters the user
+ * can type or paste into it, and how its text is shown. A window's rules are
+ * set with wuss_window_set_validation; an icon picks one with
+ * wuss_icon_spec::validation. Rules check single characters only, never the
+ * whole text, and do not apply to the seed text or wuss_icon_set_text.
+ */
+typedef struct wuss_validation
+{
+  /** Allowed ranges. Borrowed; must outlive the window (a static array in
+   *  practice). May be NULL when nallow is 0. */
+  const wuss_char_range_t *allow;
+  /** Number of entries in allow. 0 allows every printable character (or,
+   *  with wuss_VALIDATION_INVERT, none). */
+  int                      nallow;
+  /** wuss_validation_flags_t bits. */
+  wuss_validation_flags_t  flags;
+  /** Non-zero: draw each character as this printable codepoint, e.g. '*'
+   *  for a password field. Copy and cut are then refused. Read when the
+   *  icon is created. 0 shows the text. */
+  unsigned long            display;
+}
+wuss_validation_t;
+
+/**
+ * Encode a 0-based index into the window's rule table (see
+ * wuss_window_set_validation) for wuss_icon_spec::validation. The stored
+ * value is offset by one so a zero-initialised spec reads as "no rule".
+ */
+#define wuss_VALIDATION(i)       ((i) + 1)
+
+/** Built-in rule for wuss_icon_spec::validation: digits 0-9. */
+#define wuss_VALIDATION_UNSIGNED (-1)
+/** Built-in rule: digits 0-9 and '-'. */
+#define wuss_VALIDATION_SIGNED   (-2)
+/** Built-in rule: digits 0-9, '-' and '.'. */
+#define wuss_VALIDATION_DECIMAL  (-3)
+/** Built-in rule: hex digits 0-9, A-F and a-f. */
+#define wuss_VALIDATION_HEX      (-4)
+
 /**
  * Description of an icon at creation. Copied by value into the icon; the
  * caller keeps ownership of \c text, which is copied.
- *
- * A RISC OS-style validation string is deliberately omitted for now; a later
- * \c validation field would stay source-compatible for callers that
- * zero-initialise the spec.
  */
 typedef struct wuss_icon_spec
 {
@@ -420,6 +480,11 @@ typedef struct wuss_icon_spec
   box_t                 bbox;
   /** Icon type. */
   wuss_icon_type_t      type;
+  /** wuss_ICON_TYPE_WRITABLE: the validation rule. 0 (the default for a
+   *  zero-initialised spec) is none, wuss_VALIDATION(i) the window's rule i
+   *  and wuss_VALIDATION_UNSIGNED etc. a built-in rule. Ignored by other
+   *  types. */
+  int                   validation;
   /** NUL-terminated label; copied. NULL means "". */
   const char           *text;
   /** Text colour, as an index into the system palette. */
@@ -488,8 +553,9 @@ wuss_std_height_t;
 
 /**
  * Standard main-axis size (px) of a text-bearing layout item, derived from
- * the height of the system font (slot 0) so that layouts follow a font
- * change. Without a system font a 10px font is assumed.
+ * the height of the system font (\ref wuss_FONT_SLOT_REGULAR) so that
+ * layouts follow a font change. Without a system font a 10px font is
+ * assumed.
  *
  * \param[in] wuss  Window manager.
  * \param[in] which Which extent.
@@ -520,8 +586,9 @@ inset_t wuss_std_frame_insets(const wuss_t *wuss);
  *                    caller does not need it.
  * \return \ref result_OK on success, \ref result_OOM on allocation failure,
  *         \ref result_WUSS_BAD_COLOUR if fg or bg is out of range for the
- *         palette, or \ref result_WUSS_BAD_ICON if type is unknown, a button
- *         or pattern spec has no fill colour, or a bitmap spec has no
+ *         palette, \ref result_WUSS_BAD_INDEX if a writable's validation
+ *         names no rule, or \ref result_WUSS_BAD_ICON if type is unknown, a
+ *         button or pattern spec has no fill colour, or a bitmap spec has no
  *         bitmap.
  */
 result_t wuss_icon_create(wuss_window_t          *window,
@@ -548,6 +615,24 @@ result_t wuss_icon_create_array(wuss_window_t          *window,
                                 const wuss_icon_spec_t *specs,
                                 int                     nspecs,
                                 wuss_icon_t           **icons);
+
+/**
+ * Set a window's validation rules, which its writables name with
+ * wuss_VALIDATION(i). Call it after creating the window and before creating
+ * icons that use the rules. A second call replaces the table; an icon whose
+ * index the new table lacks then has no rule.
+ *
+ * \param[in] window Window to set the rules on.
+ * \param[in] rules  Array of \p nrules rules. Borrowed; must outlive the
+ *                   window (a static array in practice). May be NULL when
+ *                   nrules is 0.
+ * \param[in] nrules Number of entries in \p rules.
+ * \return \ref result_OK, or \ref result_BAD_ARG if a range has lo > hi or a
+ *         display character is a control code.
+ */
+result_t wuss_window_set_validation(wuss_window_t           *window,
+                                    const wuss_validation_t *rules,
+                                    int                      nrules);
 
 /**
  * Draw an icon from a spec once, retaining nothing: no allocation, no icon
@@ -763,9 +848,13 @@ result_t wuss_iconpool_load(wuss_t *wuss, const char *dir);
 /**
  * Convenience wrapper for \ref wuss_iconpool_load: loads the wuss-wide icon
  * pool from "<resources>/resources/wuss/iconpool", the fixed location every
- * demo task uses. \p resources is joined via \c pathf and copied before the
- * load, so the caller need not worry about \c pathf's single shared return
- * buffer.
+ * task uses. \p resources is joined via \c pathf and copied before the load,
+ * so the caller need not worry about \c pathf's single shared return buffer.
+ *
+ * If an icon set is chosen (see \ref wuss_set_icon_set), the PNGs in
+ * "<resources>/resources/icons/<set>" load first: an icon there overrides
+ * the default icon of the same name, and any icon the set lacks falls back
+ * to the default one.
  *
  * \param[in] wuss      Window manager.
  * \param[in] resources Resource root, as returned by \ref
@@ -773,6 +862,25 @@ result_t wuss_iconpool_load(wuss_t *wuss, const char *dir);
  * \return As \ref wuss_iconpool_load.
  */
 result_t wuss_iconpool_load_resource(wuss_t *wuss, const char *resources);
+
+/**
+ * Choose the icon set overlaid on the default icons, then reload the
+ * wuss-wide pool with \ref wuss_iconpool_load_resource. A set lives in
+ * "<resources>/resources/icons/<set>": shared icons at its top level, a
+ * task's icons in a subdirectory named after the task in lower case (see
+ * \ref wuss_task_iconpool_load_resource). A missing set directory leaves the
+ * default icons.
+ *
+ * Icons and tasks keep pointers to the pool's bitmaps, so call this at
+ * start-up, before anything borrows from the pool. Task pools loaded later
+ * take the set up.
+ *
+ * \param[in] wuss Window manager.
+ * \param[in] set  Icon set name, or NULL or "" for the default icons only.
+ * \return \ref result_BAD_ARG if \p set is too long, else as \ref
+ *         wuss_iconpool_load.
+ */
+result_t wuss_set_icon_set(wuss_t *wuss, const char *set);
 
 /**
  * Number of entries in the loaded icon set (see \ref wuss_iconpool_load).

@@ -1,4 +1,4 @@
-/* wuss/options.c -- command-line options for the Wuss demo */
+/* wuss/options.c -- command-line options for the Wuss app */
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -114,10 +114,10 @@ bool options_parse(int argc, char *argv[], wuss_options_t *opts)
     case OPT_FULLSCREEN: opts->fullscreen = true; break;
     case OPT_THEME: opts->theme  = optarg;       break;
     case OPT_CRT:
-      g_tasks.crt = true;
+      g_tasks.flags |= tasks_FLAG_CRT;
       break;
     case OPT_POINTER:
-      g_tasks.pointer = true;
+      g_tasks.flags |= tasks_FLAG_POINTER;
       break;
     case OPT_RES:
       if (!parse_res(optarg, &opts->res_width, &opts->res_height))

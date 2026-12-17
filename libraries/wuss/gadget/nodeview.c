@@ -55,20 +55,21 @@ struct wuss_nodeview
   wuss_nodeview_activate_fn_t *activate;
   wuss_nodeview_changed_fn_t  *changed;
   void                        *opaque;
+  const colour_t              *type_colours; /* borrowed, or NULL */
+  wuss_nodeview_describe_fn_t *describe; /* or NULL */
   nodegraph_node_t             selected;
   nodeview_drag_t              drag;
   nodegraph_node_t             drag_node;
   point_t                      drag_point; /* MOVE: grab offset; LINK: end */
-  const colour_t              *type_colours; /* borrowed, or NULL */
   int                          ntype_colours;
-  wuss_nodeview_describe_fn_t *describe; /* or NULL */
 };
 
 /* ----------------------------------------------------------------------- */
 
 static int nodeview_line_h(const wuss_nodeview_t *nv)
 {
-  return wuss__fontset_height(&nv->window->task->wuss->fonts, 0);
+  return wuss__fontset_height(&nv->window->task->wuss->fonts,
+                              wuss_FONT_SLOT_REGULAR);
 }
 
 static int nodeview_title_h(const wuss_nodeview_t *nv)
@@ -302,7 +303,7 @@ static void nodeview_draw_node(wuss_nodeview_t    *nv,
   wuss    = nv->window->task->wuss;
   scr     = event->data.redraw.scr;
   cls     = nodegraph_class(nv->graph, n);
-  font    = wuss->fonts.fonts[0];
+  font    = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
   fg      = wuss->palette[wuss->button.fg];
   body_bg = wuss->palette[wuss->button.bg];
   ascent  = 0;

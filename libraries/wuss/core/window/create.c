@@ -130,6 +130,7 @@ result_t wuss_window_create(wuss_task_t        *task,
   win->doc        = doc;
   win->min_doc    = min_doc;
   win->state      = wuss_WINDOW_STATE_NONE;
+  win->focus_lender = NULL;
   win->toolbar.parent = NULL;
   win->toolbar.first  = NULL;
   win->toolbar.next   = NULL;
@@ -140,6 +141,8 @@ result_t wuss_window_create(wuss_task_t        *task,
   win->icons      = NULL;
   win->nicons     = 0;
   win->cap_icons  = 0;
+  win->rules      = NULL;
+  win->nrules     = 0;
 #endif
 
   win->task = task;

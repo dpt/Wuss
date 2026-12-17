@@ -12,6 +12,8 @@
 
 typedef struct test_task
 {
+  const wuss_menu_t  *submenu_to_open;
+  wuss_window_t      *last_drag_end_drop;
   int                 redraw_count;
   int                 mouse_count;
   wuss_mouse_action_t last_action;
@@ -31,7 +33,6 @@ typedef struct test_task
   int                 veto_pre_close;
   int                 veto_pre_show;
   int                 open_window_via_handle;
-  const wuss_menu_t  *submenu_to_open;
   int                 pre_submenu_open_count;
   int                 menu_select_count;
   int                 last_menu_index;
@@ -43,7 +44,6 @@ typedef struct test_task
   int                 unclaim_keys;
   int                 icon_count;
   int                 drag_end_count;
-  wuss_window_t      *last_drag_end_drop;
   int                 last_drag_end_x, last_drag_end_y;
   int                 last_drag_end_cancelled;
 }

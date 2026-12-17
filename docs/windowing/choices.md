@@ -55,6 +55,7 @@ windows.solid_drags = no
 | `desktop.backdrop_fg`       | -1–15, a system palette index; -1 is the theme's backdrop | -1 |
 | `desktop.backdrop_bg`       | 0–15, a system palette index         | 0       |
 | `desktop.backdrop_pattern`  | a `screen_pattern_t` value           | 0       |
+| `jottings.welcomed`         | `yes` once the welcome note is closed | no     |
 
 The backdrop colours are system palette indices, not RGB. An index does not
 depend on the screen depth, and it follows a palette change.

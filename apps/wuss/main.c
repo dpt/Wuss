@@ -1,4 +1,4 @@
-/* wuss/main.c -- Wuss - interactive minimal window manager demo */
+/* wuss/main.c -- Wuss - interactive minimal window manager app */
 
 #include <limits.h>
 #include <stdio.h>
@@ -255,7 +255,7 @@ static void wuss_frame(void *arg)
     case wuss_INPUT_QUIT:
       /* a script has nobody to answer an objection, so it quits outright */
       if (scripting)
-        g_tasks.quit = true;
+        g_tasks.flags |= tasks_FLAG_QUIT;
       else
         (void) tasks_shutdown();
       break;
@@ -319,6 +319,7 @@ static void wuss_frame(void *arg)
     case wuss_INPUT_RESIZE:
       /* app_set_mode leaves the screen alone if it fails */
       frame_check(c->wuss, app_set_mode(ev.size, app_get_depth()));
+      display_refresh(); /* a full screen zoom changes the resolution */
       break;
 
     default:
@@ -342,12 +343,12 @@ static void wuss_frame(void *arg)
                            cursor, hotspot);
 
   /* the launcher's Debug picks only set flags; act on them once per frame */
-  garbage    = g_tasks.debug_garbage;
-  stress     = g_tasks.debug_pixel_stress;
-  redraw_all = g_tasks.debug_redraw_all;
-  g_tasks.debug_garbage      = false;
-  g_tasks.debug_pixel_stress = false;
-  g_tasks.debug_redraw_all   = false;
+  garbage        = (g_tasks.flags & tasks_FLAG_DEBUG_GARBAGE) != 0;
+  stress         = (g_tasks.flags & tasks_FLAG_DEBUG_PIXEL_STRESS) != 0;
+  redraw_all     = (g_tasks.flags & tasks_FLAG_DEBUG_REDRAW_ALL) != 0;
+  g_tasks.flags &= ~(tasks_FLAG_DEBUG_GARBAGE |
+                     tasks_FLAG_DEBUG_PIXEL_STRESS |
+                     tasks_FLAG_DEBUG_REDRAW_ALL);
 
   if (garbage)
   {
@@ -415,7 +416,7 @@ static void wuss_frame(void *arg)
   }
 
 #ifdef __EMSCRIPTEN__
-  if (g_tasks.quit)
+  if (g_tasks.flags & tasks_FLAG_QUIT)
     emscripten_cancel_main_loop();
 #endif
 }
@@ -427,10 +428,12 @@ static void hourglass(int busy, void *opaque)
   pointer_set_busy(busy != 0);
 }
 
-/* fonts[]/descs[] below hold [0] regular (system font), [1] bold, [2] symbol
- * (menu tick / submenu arrow); kept <= wuss_MAX_FONTS so wuss_create's own
- * nfonts check is never reached with arrays it can no longer fit in */
-#define WUSS_MAIN_NFONTS 3
+/* fonts[]/descs[] below are indexed by font slot: wuss_FONT_SLOT_REGULAR
+ * (system font), wuss_FONT_SLOT_BOLD, wuss_FONT_SLOT_SYMBOL (menu tick /
+ * submenu arrow), wuss_FONT_SLOT_ITALIC and wuss_FONT_SLOT_BOLD_ITALIC; kept
+ * <= wuss_MAX_FONTS so wuss_create's own nfonts check is never reached with
+ * arrays it can no longer fit in */
+#define WUSS_MAIN_NFONTS (wuss_FONT_SLOT_BOLD_ITALIC + 1)
 #if WUSS_MAIN_NFONTS > wuss_MAX_FONTS
 #error WUSS_MAIN_NFONTS exceeds wuss_MAX_FONTS
 #endif
@@ -460,9 +463,11 @@ static result_t run_wuss(const char    *resources,
   bmfontfamily_t     *family;
   const bmfontface_t *regular;
   const bmfontface_t *bold;
+  const bmfontface_t *italic;
+  const bmfontface_t *bold_italic;
   const char         *filename;
   char                font_path[512];
-  char                names_buf[2][128];
+  char                names_buf[WUSS_MAIN_NFONTS][128];
   const char         *names[WUSS_MAIN_NFONTS];
   bmfont_t           *fonts[WUSS_MAIN_NFONTS];
   int                 nfonts;
@@ -506,9 +511,10 @@ static result_t run_wuss(const char    *resources,
   logf_info("wuss: resources root = \"%s\"", resources);
 
   {
-    /* [0] regular and [1] bold come from the font_family family (-f); bold
-     * is the next heavier face than regular (regular itself if there is
-     * none) */
+    /* the regular, bold, italic and bold italic slots come from the
+     * font_family family (-f); bold is the next heavier face than regular,
+     * italic the italic of regular's weight (regular itself if there is
+     * none), bold italic the italic of bold's weight (italic if none) */
     rc = bmfontfamily_scan(NULL,
                            pathf("%s/resources/bmfonts/%s", resources,
                                  font_family),
@@ -535,22 +541,55 @@ static result_t run_wuss(const char    *resources,
       rc = result_NOT_FOUND;
       goto Failure;
     }
-    bold = bmfontfamily_heavier(family, regular);
+    /* every slot takes regular's size: a family with size folders gives the
+     * smallest unless font_family names one, e.g. "DPT-Digits/20" */
+    bold   = bmfontfamily_heavier(family, regular);
+    italic = bmfontfamily_find_sized(family, regular->size, regular->weight,
+                                     bmfontfamily_SLANT_ITALIC);
+    if (italic == NULL)
+      italic = regular;
+    bold_italic = bmfontfamily_find_sized(family, bold->size, bold->weight,
+                                          bmfontfamily_SLANT_ITALIC);
+    if (bold_italic == NULL)
+      bold_italic = italic;
 
-    snprintf(names_buf[0], sizeof(names_buf[0]), "%s %s", font_family,
-             regular->style);
-    snprintf(names_buf[1], sizeof(names_buf[1]), "%s %s", font_family,
-             bold->style);
-    names[0] = names_buf[0];
-    names[1] = names_buf[1];
-    names[2] = symbols_name;
+    bmfontfamily_face_label(font_family, regular,
+                            names_buf[wuss_FONT_SLOT_REGULAR],
+                            sizeof(names_buf[wuss_FONT_SLOT_REGULAR]));
+    bmfontfamily_face_label(font_family, bold,
+                            names_buf[wuss_FONT_SLOT_BOLD],
+                            sizeof(names_buf[wuss_FONT_SLOT_BOLD]));
+    bmfontfamily_face_label(font_family, italic,
+                            names_buf[wuss_FONT_SLOT_ITALIC],
+                            sizeof(names_buf[wuss_FONT_SLOT_ITALIC]));
+    bmfontfamily_face_label(font_family, bold_italic,
+                            names_buf[wuss_FONT_SLOT_BOLD_ITALIC],
+                            sizeof(names_buf[wuss_FONT_SLOT_BOLD_ITALIC]));
+    names[wuss_FONT_SLOT_REGULAR]     = names_buf[wuss_FONT_SLOT_REGULAR];
+    names[wuss_FONT_SLOT_BOLD]        = names_buf[wuss_FONT_SLOT_BOLD];
+    names[wuss_FONT_SLOT_SYMBOL]      = symbols_name;
+    names[wuss_FONT_SLOT_ITALIC]      = names_buf[wuss_FONT_SLOT_ITALIC];
+    names[wuss_FONT_SLOT_BOLD_ITALIC] =
+      names_buf[wuss_FONT_SLOT_BOLD_ITALIC];
 
     nfonts = 0;
     for (i = 0; i < WUSS_MAIN_NFONTS; i++)
     {
-      if (i < 2)
+      if (i == wuss_FONT_SLOT_REGULAR)
       {
-        filename = (i == 0) ? regular->path : bold->path;
+        filename = regular->path;
+      }
+      else if (i == wuss_FONT_SLOT_BOLD)
+      {
+        filename = bold->path;
+      }
+      else if (i == wuss_FONT_SLOT_ITALIC)
+      {
+        filename = italic->path;
+      }
+      else if (i == wuss_FONT_SLOT_BOLD_ITALIC)
+      {
+        filename = bold_italic->path;
       }
       else
       {
@@ -573,10 +612,18 @@ static result_t run_wuss(const char    *resources,
   }
 
   /* grey is an 8bpp screen with a grey ramp, as app_set_mode makes it */
-  g_tasks.grey = (depth == app_DEPTH_GREY256);
+  if (depth == app_DEPTH_GREY256)
+    g_tasks.flags |= tasks_FLAG_GREY;
+  else
+    g_tasks.flags &= ~tasks_FLAG_GREY;
+  /* the screen's own slot, for the Task Manager; 0 if none is free */
+  g_tasks.screen_owner = alloc_counting_claim_owner();
+  alloc_counting_set_owner(g_tasks.screen_owner);
   rc = wuss_frontend_open(scr_width, scr_height, palette, NELEMS(palette),
-                          g_tasks.grey ? 8 : depth, scale, fullscreen,
+                          (g_tasks.flags & tasks_FLAG_GREY) ? 8 : depth,
+                          scale, fullscreen,
                           &pixels, &rowbytes, &fmt, &frontend);
+  alloc_counting_set_owner(0);
   logf_info("wuss: wuss_frontend_open -> rc=0x%X (%s)", rc, wuss_result_string(rc));
   if (rc != result_OK)
     goto Failure;
@@ -599,8 +646,10 @@ static result_t run_wuss(const char    *resources,
                              palette, NELEMS(palette));
   wuss_frontend_set_palette(frontend, scr_palette, scr_nentries);
 
+  alloc_counting_set_owner(g_tasks.screen_owner);
   rc = bitmap_init(NULL, &g.bm, SIZE2D(scr_width, scr_height), fmt, rowbytes,
                    scr_palette, pixels);
+  alloc_counting_set_owner(0);
   logf_info("wuss: bitmap_init -> rc=0x%X (%s)", rc, wuss_result_string(rc));
   if (rc != result_OK)
     goto Failure;
@@ -612,7 +661,7 @@ static result_t run_wuss(const char    *resources,
   {
     wuss_config_t    config;
     wuss_font_desc_t descs[WUSS_MAIN_NFONTS]; /* slot classes/names for the
-                                * picker menus -- [2] Symbols is chrome-only,
+                                * picker menus -- Symbols is chrome-only,
                                 * never a text font choice */
 
     theme_fill_config(theme, &config);
@@ -623,9 +672,12 @@ static result_t run_wuss(const char    *resources,
     config.mouse.double_click_ms   = g_choices.double_click_ms;
     config.mouse.double_click_px   = g_choices.double_click_px;
     config.mouse.drag_threshold_px = g_choices.drag_threshold_px;
-    config.mouse.outline_drags     = !g_choices.solid_drags;
-    config.mouse.no_window_snap    = !g_choices.snap_edges;
-    config.mouse.no_safe_area_snap = !g_choices.snap_safe_area;
+    config.mouse.outline_drags     =
+      (g_choices.flags & choices_FLAG_SOLID_DRAGS) == 0;
+    config.mouse.no_window_snap    =
+      (g_choices.flags & choices_FLAG_SNAP_EDGES) == 0;
+    config.mouse.no_safe_area_snap =
+      (g_choices.flags & choices_FLAG_SNAP_SAFE_AREA) == 0;
     if (g_choices.backdrop_fg >= 0)
       config.backdrop.fill =
         wuss_BACKDROP_PATTERN(g_choices.backdrop_fg,
@@ -635,8 +687,9 @@ static result_t run_wuss(const char    *resources,
     for (i = 0; i < nfonts; i++)
     {
       descs[i].font       = fonts[i];
-      descs[i].font_class = (i == 2) ? wuss_FONT_CLASS_SYSTEM
-                                     : wuss_FONT_CLASS_NONE;
+      descs[i].font_class = (i == wuss_FONT_SLOT_SYMBOL)
+                          ? wuss_FONT_CLASS_SYSTEM
+                          : wuss_FONT_CLASS_NONE;
       descs[i].name       = names[i];
     }
 
@@ -646,15 +699,11 @@ static result_t run_wuss(const char    *resources,
     if (rc != result_OK)
       goto Failure;
 
-    /* swap in the theme's icon pool before anything borrows from the one
-     * wuss_create loaded; pathf's buffer is copied as the load reuses it */
-    if (strcmp(theme->icons, "wuss/iconpool") != 0)
+    /* swap in the theme's icon set before anything borrows from the pool
+     * wuss_create loaded; task pools loaded later take it up too */
+    if (theme->icons[0] != '\0')
     {
-      char icons_dir[256];
-
-      snprintf(icons_dir, sizeof(icons_dir), "%s",
-               pathf("%s/resources/%s", resources, theme->icons));
-      rc = wuss_iconpool_load(wuss, icons_dir);
+      rc = wuss_set_icon_set(wuss, theme->icons);
       if (rc != result_OK)
         goto Failure;
     }
@@ -673,7 +722,8 @@ static result_t run_wuss(const char    *resources,
     config.backdrop.image = wuss_iconpool_bitmap(wuss,
                               wuss_iconpool_lookup(wuss, "wuss"));
     if (config.backdrop.image == NULL)
-      logf_error("wuss: icon 'wuss' unavailable -- backdrop drawn without it");
+      logf_error("%s",
+                 "wuss: icon 'wuss' unavailable -- backdrop drawn without it");
     else
       (void) wuss_set_backdrop(wuss, &config.backdrop);
 
@@ -692,11 +742,11 @@ static result_t run_wuss(const char    *resources,
 
   /* --crt: the frontend opens plain; switch over now so the Display
    * window's option agrees */
-  if (g_tasks.crt)
+  if (g_tasks.flags & tasks_FLAG_CRT)
     tasks_set_crt(true);
 
   /* --pointer likewise */
-  if (g_tasks.pointer)
+  if (g_tasks.flags & tasks_FLAG_POINTER)
     tasks_set_pointer(true);
 
   {
@@ -712,7 +762,7 @@ static result_t run_wuss(const char    *resources,
       goto Failure;
   }
 
-  g_tasks.quit = false;
+  g_tasks.flags &= ~tasks_FLAG_QUIT;
 
   /* the Pinboard owns the backdrop window, so it starts before anything
    * else can open; a second spawn from the -tasks list does nothing. Jottings
@@ -770,7 +820,7 @@ static result_t run_wuss(const char    *resources,
    * requestAnimationFrame pacing. */
   emscripten_set_main_loop_arg(wuss_frame, &g.frame_ctx, 0, 1);
 #else
-  while (!g_tasks.quit)
+  while ((g_tasks.flags & tasks_FLAG_QUIT) == 0)
     wuss_frame(&g.frame_ctx);
 #endif
 
@@ -811,6 +861,16 @@ Failure:
 
 /* ----------------------------------------------------------------------- */
 
+/* Give the framebuffer bitmap 'palette', charging the copy to the screen. */
+static void set_screen_palette(const colour_t *palette)
+{
+  int owner;
+
+  owner = alloc_counting_set_owner(g_tasks.screen_owner);
+  bitmap_set_palette(NULL, &g.bm, palette);
+  alloc_counting_set_owner(owner);
+}
+
 /* Rebuild a paletted screen's own palette from the desktop palette and push
  * it to any physical palette. The caller then calls wuss_resize. */
 static void rebuild_screen_palette(void)
@@ -826,30 +886,37 @@ static void rebuild_screen_palette(void)
     return;
 
   tasks_build_screen_palette(scr_palette, scr_nentries, palette, npalette);
-  bitmap_set_palette(NULL, &g.bm, scr_palette);
+  set_screen_palette(scr_palette);
   wuss_frontend_set_palette(g_tasks.frontend, scr_palette, scr_nentries);
 }
 
-result_t app_set_mode(size2d_t size, int depth)
+static result_t app_set_mode_unowned(size2d_t size, int depth)
 {
   result_t   rc;
   void      *pixels;
   int        rowbytes;
   pixelfmt_t fmt;
 
+  alloc_counting_set_owner(g_tasks.screen_owner);
   rc = wuss_frontend_resize(g_tasks.frontend, size.w, size.h,
                             (depth == app_DEPTH_GREY256) ? 8 : depth,
                             &pixels, &rowbytes, &fmt);
+  alloc_counting_set_owner(0);
   if (rc != result_OK)
     return rc;
 
-  g_tasks.grey = (depth == app_DEPTH_GREY256);
+  if (depth == app_DEPTH_GREY256)
+    g_tasks.flags |= tasks_FLAG_GREY;
+  else
+    g_tasks.flags &= ~tasks_FLAG_GREY;
 
   /* drop the old palette buffer: it's sized for the old format, and
    * bitmap_init would otherwise copy out of it (overrunning if the new
    * format has more entries) and leak it. Rebuilt below. */
-  bitmap_set_palette(NULL, &g.bm, NULL);
+  set_screen_palette(NULL);
+  alloc_counting_set_owner(g_tasks.screen_owner);
   rc = bitmap_init(NULL, &g.bm, size, fmt, rowbytes, NULL, pixels);
+  alloc_counting_set_owner(0);
   if (rc != result_OK)
     return rc;
 
@@ -869,9 +936,25 @@ result_t app_set_mode(size2d_t size, int depth)
   return result_OK;
 }
 
+result_t app_set_mode(size2d_t size, int depth)
+{
+  result_t rc;
+  int      owner;
+
+  /* the screen belongs to no task: the task whose handler changes the mode
+   * would otherwise keep the new buffers on its figure. The buffers are
+   * charged to the screen's slot, wuss's own to slot 0, and a task's
+   * RELAYOUT to that task, as delivery sets its owner. */
+  owner = alloc_counting_set_owner(0);
+  rc    = app_set_mode_unowned(size, depth);
+  alloc_counting_set_owner(owner);
+
+  return rc;
+}
+
 result_t tasks_set_screen_palette(const colour_t *palette, int npalette)
 {
-  bitmap_set_palette(NULL, &g.bm, palette);
+  set_screen_palette(palette);
   wuss_frontend_set_palette(g_tasks.frontend, palette, npalette);
 
   /* same screen, new physical palette: wuss_resize rematches the fills and
@@ -892,7 +975,8 @@ int app_get_depth(void)
   {
   case pixelfmt_rgbx5551: return 15;
   case pixelfmt_rgb565:   return 16;
-  case pixelfmt_p8:       return g_tasks.grey ? app_DEPTH_GREY256 : 8;
+  case pixelfmt_p8:       return (g_tasks.flags & tasks_FLAG_GREY) ?
+                                 app_DEPTH_GREY256 : 8;
   default:                return 1 << pixelfmt_log2bpp(g.bm.format);
   }
 }
@@ -956,15 +1040,23 @@ int main(int argc, char *argv[])
   opts.depth        = g_choices.depth;
   opts.scale        = g_choices.scale; /* 0 = let the frontend pick its
                                         * default */
-  opts.fullscreen   = g_choices.fullscreen;
+  opts.fullscreen   = (g_choices.flags & choices_FLAG_FULLSCREEN) != 0;
   opts.res_width    = g_choices.res_width;
   opts.res_height   = g_choices.res_height;
 
-  g_tasks.swap_mouse_buttons = g_choices.swap_buttons;
-  g_tasks.reverse_scroll     = g_choices.reverse_scroll;
-  g_tasks.crt                = g_choices.crt;
-  g_tasks.pointer            = g_choices.pointer;
-  g_tasks.pointer_size       = g_choices.pointer_size;
+  g_tasks.flags &= ~(tasks_FLAG_SWAP_MOUSE_BUTTONS |
+                     tasks_FLAG_REVERSE_SCROLL |
+                     tasks_FLAG_CRT |
+                     tasks_FLAG_POINTER);
+  if (g_choices.flags & choices_FLAG_SWAP_BUTTONS)
+    g_tasks.flags |= tasks_FLAG_SWAP_MOUSE_BUTTONS;
+  if (g_choices.flags & choices_FLAG_REVERSE_SCROLL)
+    g_tasks.flags |= tasks_FLAG_REVERSE_SCROLL;
+  if (g_choices.flags & choices_FLAG_CRT)
+    g_tasks.flags |= tasks_FLAG_CRT;
+  if (g_choices.flags & choices_FLAG_POINTER)
+    g_tasks.flags |= tasks_FLAG_POINTER;
+  g_tasks.pointer_size = g_choices.pointer_size;
 #ifdef __EMSCRIPTEN__
   opts.tasks        = "Filing,Configuring,Display,Reading"; /* browser has no command line */
 #else

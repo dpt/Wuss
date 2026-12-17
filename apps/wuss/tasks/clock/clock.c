@@ -2,7 +2,6 @@
 
 #ifdef WUSS_APP
 
-#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,6 +37,15 @@
  * its icon onto a Filer window, or Save with a full path already typed)
  * that writes the window's content out. Once a click has given the window
  * the input focus, D, S and H toggle Digital, Seconds and 12-hour. */
+
+/* clock_task::flags bits */
+enum
+{
+  clock_FLAG_SHOW_SECOND = 1u << 0,
+  clock_FLAG_DIGITAL     = 1u << 1, /* Menu > Digital: text readout, no face */
+  clock_FLAG_TWELVE_HOUR = 1u << 2  /* Menu > 12-hour: AM/PM readout */
+};
+
 typedef struct clock_task
 {
   taskapp_instance_t  base;
@@ -47,9 +55,7 @@ typedef struct clock_task
   bmfont_t          *font; /* borrowed; the numerals are drawn with it */
   colour_t            bg, bezel, hand, second_hand;
   wuss_colourlist_t   colours; /* Menu > Colours, its one row Background */
-  bool                show_second;
-  bool                digital; /* Menu > Digital: text readout, no face */
-  bool                twelve_hour; /* Menu > 12-hour: AM/PM readout */
+  unsigned int        flags; /* clock_FLAG_* */
   time_t              shown; /* time last painted, to the second or minute */
 }
 clock_task_t;
@@ -139,12 +145,12 @@ static result_t clock_init(clock_task_t *task)
   result_t  rc;
   colour_t *fields[1];
 
-  task->font        = wuss_get_font_n(task->base.wuss, 0);
+  task->font        = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   task->bg          = colour_rgb(0x1D, 0x2B, 0x53);
   task->bezel       = colour_rgb(0xFF, 0xF1, 0xE8);
   task->hand        = colour_rgb(0xFF, 0xF1, 0xE8);
   task->second_hand = colour_rgb(0xFF, 0x00, 0x4D);
-  task->show_second = true;
+  task->flags       = clock_FLAG_SHOW_SECOND;
 
   fields[0] = &task->bg;
   rc = wuss_colourlist_init(&task->colours, task->base.wuss, NELEMS(fields),
@@ -203,7 +209,7 @@ static result_t clock_redraw(const wuss_event_t *event, void *task_data)
   cx = bounds->x0 - sx + (bounds->x1 - bounds->x0) / 2.0;
   cy = bounds->y0 - sy + (bounds->y1 - bounds->y0) / 2.0;
 
-  if (cc->digital)
+  if (cc->flags & clock_FLAG_DIGITAL)
   {
     char        buf[12]; /* "HH:MM:SS PM" */
     int         hour;
@@ -211,13 +217,13 @@ static result_t clock_redraw(const wuss_event_t *event, void *task_data)
 
     hour   = lt->tm_hour;
     suffix = "";
-    if (cc->twelve_hour)
+    if (cc->flags & clock_FLAG_TWELVE_HOUR)
     {
       suffix = (hour < 12) ? " AM" : " PM";
       hour   = (hour + 11) % 12 + 1; /* 0..23 -> 12, 1..11, 12, 1..11 */
     }
 
-    if (cc->show_second)
+    if (cc->flags & clock_FLAG_SHOW_SECOND)
       snprintf(buf, sizeof(buf), "%02d:%02d:%02d%s",
                hour, lt->tm_min, lt->tm_sec, suffix);
     else
@@ -267,7 +273,7 @@ static result_t clock_redraw(const wuss_event_t *event, void *task_data)
 
   clock_draw_hand(scr, cx, cy, r * CLOCK_HOUR_HAND,   hour_angle,   cc->hand);
   clock_draw_hand(scr, cx, cy, r * CLOCK_MINUTE_HAND, minute_angle, cc->hand);
-  if (cc->show_second)
+  if (cc->flags & clock_FLAG_SHOW_SECOND)
     clock_draw_hand(scr, cx, cy, r * CLOCK_SECOND_HAND, second_angle,
                     cc->second_hand);
 
@@ -278,9 +284,12 @@ static result_t clock_mouse(clock_task_t *cc, wuss_button_t button)
 {
   if (button & wuss_BUTTON_MENU)
   {
-    wuss_menu_tick_item(&cc->base.menu, CLOCK_MENU_DIGITAL, cc->digital);
-    wuss_menu_tick_item(&cc->base.menu, CLOCK_MENU_SECONDS, cc->show_second);
-    wuss_menu_tick_item(&cc->base.menu, CLOCK_MENU_12_HOUR, cc->twelve_hour);
+    wuss_menu_tick_item(&cc->base.menu, CLOCK_MENU_DIGITAL,
+                        cc->flags & clock_FLAG_DIGITAL);
+    wuss_menu_tick_item(&cc->base.menu, CLOCK_MENU_SECONDS,
+                        cc->flags & clock_FLAG_SHOW_SECOND);
+    wuss_menu_tick_item(&cc->base.menu, CLOCK_MENU_12_HOUR,
+                        cc->flags & clock_FLAG_TWELVE_HOUR);
 
     return wuss_menu_open_at_pointer(cc->base.delegate, &cc->base.menu,
                                      &cc->base.menu_handle);
@@ -288,12 +297,12 @@ static result_t clock_mouse(clock_task_t *cc, wuss_button_t button)
 
   if (button & wuss_BUTTON_SELECT)
   {
-    cc->show_second = !cc->show_second;
+    cc->flags ^= clock_FLAG_SHOW_SECOND;
     wuss_window_invalidate_visible(cc->base.window);
   }
   else if (button & wuss_BUTTON_ADJUST)
   {
-    cc->digital = !cc->digital;
+    cc->flags ^= clock_FLAG_DIGITAL;
     wuss_window_invalidate_visible(cc->base.window);
   }
 
@@ -315,19 +324,20 @@ static result_t clock_menu_select(clock_task_t       *cc,
  * ADJUST pick keeps the menu open, so retick the live row. */
 static result_t clock_toggle(clock_task_t *cc, const wuss_event_t *event)
 {
-  int   index;
-  bool *flag;
+  int          index;
+  unsigned int flag;
 
   index = event->data.menu_select.index;
   if (index == CLOCK_MENU_DIGITAL)
-    flag = &cc->digital;
+    flag = clock_FLAG_DIGITAL;
   else if (index == CLOCK_MENU_SECONDS)
-    flag = &cc->show_second;
+    flag = clock_FLAG_SHOW_SECOND;
   else
-    flag = &cc->twelve_hour;
-  *flag = !*flag;
+    flag = clock_FLAG_TWELVE_HOUR;
+  cc->flags ^= flag;
 
-  wuss_menu_tick_item_live(cc->base.menu_handle, &cc->base.menu, index, *flag);
+  wuss_menu_tick_item_live(cc->base.menu_handle, &cc->base.menu, index,
+                           (cc->flags & flag) != 0);
 
   wuss_window_invalidate_visible(cc->base.window);
 
@@ -371,7 +381,7 @@ static result_t clock_handle(wuss_window_t      *window,
     /* repaint only when the time shown changes: each second with seconds
      * on, each minute without */
     now = time(NULL);
-    if (!cc->show_second)
+    if ((cc->flags & clock_FLAG_SHOW_SECOND) == 0)
       now -= now % 60;
     if (now == cc->shown)
       return result_OK;

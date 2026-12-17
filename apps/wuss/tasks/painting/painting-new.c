@@ -33,8 +33,8 @@
 #define PN_DEFAULT_W 640
 #define PN_DEFAULT_H 480
 
-/* the background swatches: the desktop palette, then transparent */
-#define PN_BG_MAX      17
+/* the background swatches: black, white, then transparent */
+#define PN_BG_MAX      3
 #define PN_SWATCH      14  /* swatch size */
 #define PN_SWATCH_GAP  2
 
@@ -72,13 +72,13 @@ enum
   PN_ST_WIDTH,
   PN_ST_X_LABEL,
   PN_ST_HEIGHT,
-  PN_ST_BG_ROW,
-  PN_ST_BG_LABEL,
-  PN_ST_BG,          /* the swatches */
   PN_ST_DEPTH_ROW,
   PN_ST_DEPTH_LABEL,
   PN_ST_DEPTH,       /* PN_DEPTHS radios follow */
-  PN_ST_BUTTONS = PN_ST_DEPTH + PN_DEPTHS,
+  PN_ST_BG_ROW = PN_ST_DEPTH + PN_DEPTHS,
+  PN_ST_BG_LABEL,
+  PN_ST_BG,          /* the swatches */
+  PN_ST_BUTTONS,
   PN_ST_SPACER,
   PN_ST_CANCEL,
   PN_ST_CREATE,
@@ -97,10 +97,6 @@ static const stack_item_t g_paintingnew_stack[PN_ST__LIMIT] =
   [PN_ST_X_LABEL]      = STACK_LEAF(PN_ST_DIM_ROW, 0, 0, stack_ALIGN_CENTRE),
   [PN_ST_HEIGHT]       = STACK_LEAF(PN_ST_DIM_ROW, 0, 0, stack_ALIGN_CENTRE),
 
-  [PN_ST_BG_ROW]       = STACK_HBOX(PN_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_START),
-  [PN_ST_BG_LABEL]     = STACK_LEAF_GROUP(PN_ST_BG_ROW, 0, 0, stack_ALIGN_CENTRE, PN_G_LABEL),
-  [PN_ST_BG]           = STACK_LEAF(PN_ST_BG_ROW, 0, 0, stack_ALIGN_CENTRE),
-
   [PN_ST_DEPTH_ROW]    = STACK_HBOX(PN_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_START),
   [PN_ST_DEPTH_LABEL]  = STACK_LEAF_GROUP(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE, PN_G_LABEL),
   [PN_ST_DEPTH + 0]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
@@ -108,6 +104,10 @@ static const stack_item_t g_paintingnew_stack[PN_ST__LIMIT] =
   [PN_ST_DEPTH + 2]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
   [PN_ST_DEPTH + 3]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
   [PN_ST_DEPTH + 4]    = STACK_LEAF(PN_ST_DEPTH_ROW, 0, 0, stack_ALIGN_CENTRE),
+
+  [PN_ST_BG_ROW]       = STACK_HBOX(PN_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_START),
+  [PN_ST_BG_LABEL]     = STACK_LEAF_GROUP(PN_ST_BG_ROW, 0, 0, stack_ALIGN_CENTRE, PN_G_LABEL),
+  [PN_ST_BG]           = STACK_LEAF(PN_ST_BG_ROW, 0, 0, stack_ALIGN_CENTRE),
 
   [PN_ST_BUTTONS]      = STACK_HBOX(PN_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_END),
   [PN_ST_SPACER]       = STACK_SPACER(PN_ST_BUTTONS, 1), /* push the buttons right */
@@ -268,11 +268,11 @@ static result_t paintingnew_layout(const wuss_t *wuss,
     items[PN_ST_DEPTH + i].axis_size =
       wuss_STD_GLYPH_SIZE + task_text_width(wuss, g_paintingnew_names[i]);
   items[PN_ST_DEPTH_ROW].axis_size = MAX(row_h, wuss_STD_GLYPH_SIZE);
-  for (i = PN_ST_DEPTH_LABEL; i < PN_ST_BUTTONS; i++)
+  for (i = PN_ST_DEPTH_LABEL; i < PN_ST_BG_ROW; i++)
     items[i].cross_size = items[PN_ST_DEPTH_ROW].axis_size;
   if (!with_depth)
   {
-    for (i = PN_ST_DEPTH_ROW; i < PN_ST_BUTTONS; i++)
+    for (i = PN_ST_DEPTH_ROW; i < PN_ST_BG_ROW; i++)
     {
       items[i].axis_size  = 0;
       items[i].cross_size = 0;
@@ -338,6 +338,7 @@ static result_t paintingnew_build_icons(paintingnew_t *pn,
   wuss_icon_spec_writable(&specs[PN_ICON_WIDTH], boxes[PN_ST_WIDTH],
                           width_text, sizeof(width_text),
                           wuss_ICON_FLAGS_JUSTIFY_CENTRE);
+  specs[PN_ICON_WIDTH].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[PN_ICON_X_LABEL], boxes[PN_ST_X_LABEL],
                        "x", wuss_ICON_FLAGS_JUSTIFY_CENTRE);
@@ -345,6 +346,7 @@ static result_t paintingnew_build_icons(paintingnew_t *pn,
   wuss_icon_spec_writable(&specs[PN_ICON_HEIGHT], boxes[PN_ST_HEIGHT],
                           height_text, sizeof(height_text),
                           wuss_ICON_FLAGS_JUSTIFY_CENTRE);
+  specs[PN_ICON_HEIGHT].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[PN_ICON_BG_LABEL], boxes[PN_ST_BG_LABEL],
                        "Background", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
@@ -499,11 +501,6 @@ result_t paintingnew_create(paintingnew_t          **slot,
   result_t         rc;
   paintingnew_t   *pn;
   wuss_task_desc_t desc;
-  const colour_t  *desktop;
-  int              n;
-  int              best;
-  int              i;
-  unsigned int     r, g, b;
   size2d_t         size;
   box_t            boxes[PN_ST__LIMIT];
   box_t            content;
@@ -529,27 +526,16 @@ result_t paintingnew_create(paintingnew_t          **slot,
     return rc;
   }
 
-  /* the desktop palette, then transparent; the lightest colour to start */
-  desktop = wuss_get_palette(wuss, &n);
-  n       = MIN(n, PN_BG_MAX - 1);
-  memcpy(pn->bg, desktop, n * sizeof(*pn->bg));
-  pn->swatches.selected = n; /* transparent, if the palette is empty */
-  best                  = -1;
-  for (i = 0; i < n; i++)
-  {
-    colour_get_rgb(&pn->bg[i], &r, &g, &b);
-    if ((int) (r + g + b) > best)
-    {
-      best                  = r + g + b;
-      pn->swatches.selected = i;
-    }
-  }
-  pn->bg[n++] = colour_rgba(0x00, 0x00, 0x00, 0x00);
+  /* black, white, then transparent; white to start */
+  pn->bg[0]             = colour_rgb(0x00, 0x00, 0x00);
+  pn->bg[1]             = colour_rgb(0xFF, 0xFF, 0xFF);
+  pn->bg[2]             = colour_rgba(0x00, 0x00, 0x00, 0x00);
+  pn->swatches.selected = 1;
   pn->swatches.gap      = PN_SWATCH_GAP;
   pn->swatches.outline  = 1;
   pn->swatches.colours  = pn->bg;
-  pn->swatches.ncolours = n;
-  pn->swatches.columns  = n;
+  pn->swatches.ncolours = PN_BG_MAX;
+  pn->swatches.columns  = PN_BG_MAX;
 
   /* our own window, not wuss_dialogue_create's, which takes no redraws */
   rc = paintingnew_layout(wuss, action, with_depth, &size, boxes);

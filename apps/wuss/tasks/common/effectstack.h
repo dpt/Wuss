@@ -19,8 +19,8 @@
 #define EFFECTSTACK_LABEL_LEN 32 /* longest list label, with NUL */
 #define EFFECTSTACK_LEVEL_MIN (-100)
 #define EFFECTSTACK_LEVEL_MAX 200
-#define EFFECTSTACK_PANE_NICONS 8 /* Add, Edit, Delete, level row, Reset,
-                                   * Apply */
+#define EFFECTSTACK_PANE_NICONS 9 /* Add label and arrow, Edit, Delete,
+                                   * level row, Reset, Apply */
 
 /* the kinds of element in the stack; also the rows of the Add submenu */
 typedef enum effectstack_type
@@ -65,8 +65,8 @@ typedef void (effectstack_apply_fn_t)(void *opaque);
 
 /* A task's stack of framebuf/effects functions, run top to bottom over a
  * 32bpp source, the outcome blended with the source by the level (-100% to
- * 200%). The stack is shown in a list window: pick an element, drag it to
- * reorder it. A pane under the list holds Add, Edit and Delete buttons, the
+ * 200%). The stack is shown in a list window: pick elements, drag them to
+ * reorder them. A pane under the list holds Add, Edit and Delete buttons, the
  * level, a Reset button (Escape) and, if the owner gave an apply function,
  * an Apply button (Return). Embed one in the task and route its events
  * through effectstack_event. */
@@ -113,10 +113,13 @@ result_t effectstack_init(effectstack_t            *stack,
 void effectstack_destroy(effectstack_t *stack);
 
 /* Run the stack over source into chain (if rechain), then blend source and
- * chain into result by the level. chain and result are reallocated to match
- * source's size and format when they differ. */
+ * chain into result by the level. mask, a y8 bitmap the size of source or
+ * NULL, limits the result further: source + (chain - source) * level * m /
+ * 255. chain and result are reallocated to match source's size and format
+ * when they differ. */
 result_t effectstack_run(effectstack_t  *stack,
                          const bitmap_t *source,
+                         const bitmap_t *mask,
                          int             rechain);
 
 /* Open the list window beside window, or bring it to the front. */

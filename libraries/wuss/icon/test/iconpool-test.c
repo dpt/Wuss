@@ -502,6 +502,80 @@ result_t wuss_iconpool_test(const char *resources)
     reap_test_tasks();
   }
 
+  printf("test: an icon set overrides default icons by name and falls back to them\n");
+
+  {
+    static test_task_t tc_is;
+    static char        root[256];
+    static char        longset[40];
+    wuss_task_desc_t   desc;
+    wuss_task_t       *task_is;
+    const bitmap_t    *bm;
+
+    /* a fake resources root: wuss/iconpool holds a (4x2) and b, the "Test"
+     * set holds a (2x1) and c; task "t" has x (4x2), the set's t/x is 2x1 */
+    snprintf(root, sizeof(root), "%s",
+             pathf("%s/resources/test/iconset", resources));
+
+    /* the fixture has no resources root, so this only records the set */
+    rc = wuss_set_icon_set(wuss, "Test");
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_iconpool_load_resource(wuss, root);
+    if (rc != result_OK || wuss_iconpool_count(wuss) != 3 ||
+        wuss_iconpool_lookup(wuss, "b") < 0 ||
+        wuss_iconpool_lookup(wuss, "c") < 0)
+      goto Failure;
+    bm = wuss_iconpool_bitmap(wuss, wuss_iconpool_lookup(wuss, "a"));
+    if (bm == NULL || bm->size.w != 2)
+      goto Failure;
+
+    memset(&tc_is, 0, sizeof(tc_is));
+    desc.handle    = test_handle;
+    desc.task_data = &tc_is;
+    desc.name      = "T";
+    rc = wuss_task_create(wuss, &desc, &task_is);
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_task_iconpool_load_resource(task_is, root);
+    bm = wuss_task_iconpool_find(task_is, "x");
+    if (rc != result_OK || bm == NULL || bm->size.w != 2)
+      goto Failure;
+
+    /* a set name too long is refused and the chosen set kept */
+    memset(longset, 'x', sizeof(longset) - 1);
+    if (wuss_set_icon_set(wuss, longset) != result_BAD_ARG)
+      goto Failure;
+
+    /* a missing set directory leaves the default icons */
+    rc = wuss_set_icon_set(wuss, "Nonesuch");
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_iconpool_load_resource(wuss, root);
+    if (rc != result_OK || wuss_iconpool_count(wuss) != 2)
+      goto Failure;
+
+    /* no set: the default icons only */
+    rc = wuss_set_icon_set(wuss, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_iconpool_load_resource(wuss, root);
+    bm = wuss_iconpool_bitmap(wuss, wuss_iconpool_lookup(wuss, "a"));
+    if (rc != result_OK || wuss_iconpool_count(wuss) != 2 || bm == NULL ||
+        bm->size.w != 4)
+      goto Failure;
+    rc = wuss_task_iconpool_load_resource(task_is, root);
+    bm = wuss_task_iconpool_find(task_is, "x");
+    if (rc != result_OK || bm == NULL || bm->size.w != 4)
+      goto Failure;
+
+    wuss_task_destroy(task_is);
+
+    rc = wuss_iconpool_load_resource(wuss, resources);
+    if (rc != result_OK)
+      goto Failure;
+  }
+
   printf("test: a BITMAP or DRAGGABLE icon that can't be drawn leaves a red box, one that can doesn't\n");
 
   {

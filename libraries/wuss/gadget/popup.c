@@ -67,7 +67,7 @@ int wuss__popup_layout(const wuss_t    *wuss,
                wuss_STD_GAP;
   nspecs     = 2;
 
-  font = wuss->fonts.fonts[0];
+  font = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
   if (title_width >= 0 && title != NULL && title[0] != '\0' && font != NULL)
   {
     w = title_width;

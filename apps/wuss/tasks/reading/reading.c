@@ -13,7 +13,6 @@
 
 #include "base/debug.h"
 #include "base/utils.h"
-#include "framebuf/bmfontfamily.h"
 #include "framebuf/palettes.h"
 #include "geom/box.h"
 #include "geom/point.h"
@@ -40,114 +39,6 @@ enum
 };
 
 /* ----------------------------------------------------------------------- */
-
-/* task->base.wuss's shared font menu, retargeted at its bmfonts dir -- cheap
- * to call repeatedly since wuss_fontmenu_menu only rebuilds when the dir or
- * flags actually change */
-static const wuss_menu_t *reading_fontmenu(reading_task_t *task)
-{
-  const char *resources;
-  const char *bmfonts_dir;
-
-  resources   = wuss_get_resources(task->base.wuss);
-  bmfonts_dir = pathf("%s/resources/bmfonts", resources);
-  return wuss_fontmenu_menu(task->base.wuss, bmfonts_dir, "Font",
-                            wuss_FONTMENU_FAMILIES);
-}
-
-/* menu's row for the current family, or -1 if it lists no such family */
-static int reading_font_row(const reading_task_t *task,
-                            const wuss_menu_t    *menu)
-{
-  int i;
-
-  for (i = 0; i < menu->nitems; i++)
-    if (strcmp(menu->items[i].text, task->family) == 0)
-      return i;
-
-  return -1;
-}
-
-/* release the fonts this task acquired; the system font (family "") is
- * wuss's, not ours */
-static void reading_release_fonts(reading_task_t *task)
-{
-  if (task->family[0] == '\0')
-    return;
-
-  bmfontcache_release(wuss_get_font_cache(task->base.wuss), task->md.font);
-  if (task->md.bold != NULL)
-    bmfontcache_release(wuss_get_font_cache(task->base.wuss), task->md.bold);
-}
-
-/* make family name the paragraph's: its Regular face (or its first face if
- * it has none) and its Bold face, if any. On failure the current fonts
- * stay. */
-static result_t reading_load_family(reading_task_t *task, const char *name)
-{
-  result_t            rc;
-  const char         *resources;
-  bmfontfamily_t     *family;
-  const bmfontface_t *face;
-  bmfontcache_t      *cache;
-  bmfont_t           *font;
-  bmfont_t           *bold;
-
-  if (strcmp(name, task->family) == 0)
-    return result_OK;
-
-  if (strlen(name) >= sizeof(task->family))
-    return result_BUFFER_OVERFLOW;
-
-  resources = wuss_get_resources(task->base.wuss);
-  rc = bmfontfamily_scan(NULL,
-                         pathf("%s/resources/bmfonts/%s", resources, name),
-                         &family);
-  if (rc != result_OK)
-    return rc;
-
-  face = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
-                           bmfontfamily_SLANT_UPRIGHT);
-  if (face == NULL)
-    face = bmfontfamily_face(family, 0); /* a scanned family has a face */
-
-  cache = wuss_get_font_cache(task->base.wuss);
-  rc = bmfontcache_acquire(cache, face->path, &font);
-  if (rc != result_OK)
-  {
-    bmfontfamily_destroy(family);
-    return rc;
-  }
-
-  bold = NULL;
-  face = bmfontfamily_find(family, bmfontfamily_WEIGHT_BOLD,
-                           bmfontfamily_SLANT_UPRIGHT);
-  if (face != NULL)
-    rc = bmfontcache_acquire(cache, face->path, &bold);
-  bmfontfamily_destroy(family);
-  if (rc != result_OK)
-  {
-    bmfontcache_release(cache, font);
-    return rc;
-  }
-
-  reading_release_fonts(task);
-  task->md.font = font;
-  task->md.bold = bold;
-  strcpy(task->family, name);
-  return result_OK;
-}
-
-/* switch the paragraph to the family the user picked, which then stays when
- * the system font changes */
-static void reading_pick_family(reading_task_t *task, const char *name)
-{
-  if (reading_load_family(task, name) != result_OK)
-    return; /* leave the current font in place */
-
-  task->font_picked = true;
-  wuss_window_invalidate_visible(task->base.window);
-}
 
 /* read the whole of path into a freshly malloc'd NUL-terminated buffer,
  * less any trailing newlines; caller frees *out_text */
@@ -279,34 +170,10 @@ static result_t reading_drop(reading_task_t *task, const char *path)
   return rc;
 }
 
-/* switch to the system font's family ("Family Style"), if it loads; else to
- * the system font itself. This leaves the shared font menu alone: a relayout
- * can come from a pick in that menu, still open. */
-static void reading_default_font(reading_task_t *task)
-{
-  const char *sysname;
-  char        family[sizeof(task->family)];
-  const char *style;
-
-  task->font_picked = false;
-
-  sysname = wuss_get_font_name_n(task->base.wuss, 0);
-  if (sysname != NULL &&
-      bmfontfamily_split_label(sysname, family, sizeof(family), &style) ==
-      result_OK &&
-      reading_load_family(task, family) == result_OK)
-    return;
-
-  reading_release_fonts(task);
-  task->md.font   = wuss_get_font(task->base.wuss);
-  task->md.bold   = NULL;
-  task->family[0] = '\0';
-}
-
 /* Reset: every setting back to how a window opens, the font included */
 static void reading_reset(reading_task_t *task)
 {
-  reading_default_font(task);
+  mdfamily_default(task->base.wuss, &task->md, &task->fam);
   textstyle_reset(&task->style);
   textstyle_ticks(&task->style, task->base.menu_handle);
   textstyle_apply(&task->style, &task->md);
@@ -334,10 +201,11 @@ static result_t reading_pre_submenu_open(reading_task_t     *task,
    * another task since top_items[READING_MENU_FONT].submenu was cached in
    * reading_init -- re-fetch instead of handing the spawner a stale
    * pointer, and before ticking, as a rebuild would drop the tick */
-  fontmenu = reading_fontmenu(task);
+  fontmenu = mdfamily_menu(task->base.wuss);
   if (fontmenu == NULL)
     return result_OOM;
-  wuss_fontmenu_set_ticked(task->base.wuss, reading_font_row(task, fontmenu));
+  wuss_fontmenu_set_ticked(task->base.wuss,
+                           mdfamily_row(task->base.wuss, &task->fam));
   return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
                                     event->data.pre_submenu_open.index,
                                     fontmenu);
@@ -368,11 +236,11 @@ static result_t reading_init(reading_task_t *task)
   /* the shared picker: every font family under resources/bmfonts, sorted,
    * less any SYSTEM-class font (e.g. the one wuss draws menu ticks/arrows
    * from) */
-  menu = reading_fontmenu(task);
+  menu = mdfamily_menu(wuss);
   if (menu == NULL)
     return result_OOM;
 
-  reading_default_font(task);
+  mdfamily_default(wuss, &task->md, &task->fam);
 
   /* "Font" borrows the fontmenu's own live wuss_menu_t, so ticks and
    * wuss_fontmenu_selected keep working */
@@ -414,7 +282,7 @@ const taskapp_desc_t reading_desc =
   .name          = "Reading",
   .purpose       = "Read Markdown and text files",
   .data_load     = (taskapp_data_load_fn_t) reading_drop,
-  .drop_only     = true,
+  .flags         = taskapp_desc_FLAG_DROP_ONLY,
   .opens         = reading_opens,
   .instance_size = sizeof(reading_task_t),
   .init          = (taskapp_init_fn_t) reading_init,
@@ -554,14 +422,18 @@ static result_t reading_handle(wuss_window_t      *window,
       name = wuss_fontmenu_selected(tcx->base.wuss, event);
       if (name != NULL)
       {
-        reading_pick_family(tcx, name);
+        /* on failure the current font stays */
+        if (mdfamily_pick(tcx->base.wuss, &tcx->md, &tcx->fam, name) ==
+            result_OK)
+          wuss_window_invalidate_visible(tcx->base.window);
 
-        /* ADJUST keeps the chain open, so retick the still-open font level
-         * in place (a no-op once a SELECT pick has closed it). Use the
-         * event's own menu, not a fresh reading_fontmenu(): that can rebuild
-         * the shared menu under the open chain. */
-        wuss_menu_tick_exclusive_live(tcx->base.menu_handle, menu,
-                                      reading_font_row(tcx, menu));
+        /* ADJUST keeps the chain open, so retick the still-open font
+         * levels in place (a no-op once a SELECT pick has closed them).
+         * Do not call mdfamily_menu() here: it can rebuild the shared menu
+         * under the open chain. */
+        wuss_fontmenu_set_ticked_live(tcx->base.wuss, tcx->base.menu_handle,
+                                      mdfamily_row(tcx->base.wuss,
+                                                   &tcx->fam));
         return result_OK;
       }
       if (menu == &tcx->top_menu &&
@@ -591,7 +463,7 @@ static result_t reading_handle(wuss_window_t      *window,
                              tcx->path, event);
 
   case wuss_EVENT_QUIT:
-    reading_release_fonts(tcx);
+    mdfamily_release(tcx->base.wuss, &tcx->md, &tcx->fam);
     mdtext_free(&tcx->md);
     return result_OK;
 
@@ -601,9 +473,9 @@ static result_t reading_handle(wuss_window_t      *window,
   case wuss_EVENT_RELAYOUT:
     /* follow the system font until the user picks one: the old one may have
      * been released */
-    if (window == tcx->base.window && !tcx->font_picked)
+    if (window == tcx->base.window && !tcx->fam.picked)
     {
-      reading_default_font(tcx);
+      mdfamily_default(tcx->base.wuss, &tcx->md, &tcx->fam);
       wuss_window_invalidate_visible(window);
     }
     return result_OK;

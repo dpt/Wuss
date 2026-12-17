@@ -58,6 +58,13 @@ result_t wuss__window_set_hidden_ex(wuss_window_t     *window,
 result_t wuss__window_set_hidden_ex(wuss_window_t *window, int hidden);
 #endif
 
+/* Give a transient window, such as a standalone dialogue, the input focus
+ * and remember the window that held it. When "window" hides while it still
+ * holds the focus, the focus goes back to that window, if it is still
+ * visible. Hiding forgets the lender either way, and wuss_window_destroy
+ * forgets a lender that closes first. Defined in window/set-hidden.c. */
+result_t wuss__window_borrow_focus(wuss_window_t *window);
+
 /* wuss_window_move's real body, without the toolbar handling: moves any
  * window, toolbars included, and leaves its toolbars where they are.
  * Defined in window/move.c. */

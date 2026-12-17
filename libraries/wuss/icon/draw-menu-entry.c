@@ -35,7 +35,7 @@ static int wuss__draw_symbol_glyph(const wuss_t *wuss,
   point_t   pos;
   int       font_width, font_height, font_ascent;
 
-  font = wuss->fonts.fonts[WUSS_SYMBOL_FONT];
+  font = wuss->fonts.fonts[wuss_FONT_SLOT_SYMBOL];
   if (font == NULL)
     return 0;
 

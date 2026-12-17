@@ -42,8 +42,10 @@ typedef enum wuss_fontmenu_flags
 
   /**
    * List families, not faces: one item per family, labelled with the family
-   * name alone, e.g. "GrongyUI". wuss_fontmenu_selected then returns that
-   * family name; pick a face from it with bmfontfamily_scan and friends.
+   * name alone, e.g. "GrongyUI". A family with size folders has a submenu of
+   * its sizes, e.g. "10" and "20". wuss_fontmenu_selected then returns the
+   * family name, or "Family/Size" for a size, e.g. "DPT-Digits/20"; pick a
+   * face from it with bmfontfamily_scan and friends.
    */
   wuss_FONTMENU_FAMILIES = 1 << 0,
 
@@ -128,11 +130,12 @@ const char *wuss_fontmenu_name(const wuss_t *wuss, int index);
 
 /**
  * Tick font \p index and untick every other font, so the menu shows which
- * font is currently in use. With \ref wuss_FONTMENU_NESTED, the font's
- * family row is ticked too. The menu is caller-displayed, not redrawn here
- * -- call before wuss_menu_open (or reopen the menu) for the tick to be
- * seen, or use wuss_fontmenu_set_ticked_live. Affects every caller sharing
- * \p wuss's menu.
+ * font is currently in use. With \ref wuss_FONTMENU_NESTED, or a sized
+ * family with \ref wuss_FONTMENU_FAMILIES, the font's family row is ticked
+ * too. The menu is caller-displayed, not redrawn here -- call before
+ * wuss_menu_open (or reopen the menu) for the tick to be seen, or use
+ * wuss_fontmenu_set_ticked_live. Affects every caller sharing \p wuss's
+ * menu.
  *
  * \param[in] wuss  Owner, as for wuss_fontmenu_menu.
  * \param[in] index Font index (see wuss_fontmenu_name) to tick, or -1 to

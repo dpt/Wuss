@@ -12,11 +12,22 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build, options are: Debug Release RelWithDebInfo MinSizeRel." FORCE)
 endif()
 
-project(Wuss VERSION 0.29.1 DESCRIPTION "Minimal window manager" LANGUAGES C)
+project(Wuss VERSION 0.30.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
+
+# version string for proginfo windows
+add_compile_definitions("WUSS_VERSION=\"${PROJECT_VERSION}\"")
 
 # The values set in the toolchain file aren't available until this point.
 if(TARGET_RISCOS)
     riscos_set_flags()
+endif()
+
+# Release builds optimise for size: -O3 made the code 40% larger for no gain
+# outside the pixel loops. DPTLib's framebuf code gets -O3 back below, after
+# it is fetched. Not on RISC OS, where GCC's -Os crashes (see riscos.cmake).
+# The option comes after CMAKE_C_FLAGS_RELEASE, so it beats its -O3.
+if(NOT TARGET_RISCOS)
+    add_compile_options($<$<CONFIG:Release>:-Os>)
 endif()
 
 find_program(CCACHE_FOUND ccache)
@@ -35,7 +46,7 @@ option(WUSS_MENUS "Build the Wuss pop-up menu helper (implies WUSS_ICONS)" ON)
 option(WUSS_GADGETS "Build the Wuss compound in-window gadgets (implies WUSS_MENUS)" ON)
 option(WUSS_COMPONENTS "Build the Wuss shared task components (implies WUSS_GADGETS)" ON)
 option(BUILD_TESTS "Build test program" OFF)
-option(BUILD_APPS "Build the Wuss interactive demo" OFF)
+option(BUILD_APPS "Build the Wuss interactive app" OFF)
 option(WUSS_MACOS_BUNDLE "Build wuss as a self-contained macOS .app (assembled by cmake --install)" OFF)
 
 # DPTLib
@@ -43,12 +54,12 @@ option(WUSS_MACOS_BUNDLE "Build wuss as a self-contained macOS .app (assembled b
 # For local work on both repos, configure with
 # -DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib
 
-# The demo's Task Manager reports allocation statistics
+# The app's Task Manager reports allocation statistics
 if(BUILD_APPS AND NOT USE_FORTIFY)
     set(DPTLIB_ALLOC_COUNT ON)
 endif()
 
-# The demo's CRT option. No Vulkan: nothing here recreates the window, which
+# The app's CRT option. No Vulkan: nothing here recreates the window, which
 # Linux compositors need when a swapchain is reclaimed.
 if(BUILD_APPS AND NOT TARGET_RISCOS)
     set(DPTLIB_CRT ON)
@@ -58,10 +69,23 @@ endif()
 include(FetchContent)
 FetchContent_Declare(dptlib
                      GIT_REPOSITORY https://github.com/dpt/DPTLib.git
-                     GIT_TAG 0.13.0)
+                     GIT_TAG 0.14.0)
 FetchContent_MakeAvailable(dptlib)
 
-# The demo and the tests load bitmap fonts from resources/bmfonts, which are
+# The pixel loops (framebuf) keep -O3 for speed. Source options come after
+# the directory's -Os, so they win. DPTLib lists its sources relative to its
+# own directory.
+if(NOT TARGET_RISCOS)
+    get_target_property(dptlib_srcs DPTLib SOURCES)
+    list(FILTER dptlib_srcs INCLUDE REGEX "^libraries/framebuf/.*\\.c$")
+    # relative paths would resolve against this directory, not DPTLib's
+    list(TRANSFORM dptlib_srcs PREPEND "${dptlib_SOURCE_DIR}/")
+    set_source_files_properties(${dptlib_srcs}
+                                DIRECTORY ${dptlib_SOURCE_DIR}
+                                PROPERTIES COMPILE_OPTIONS $<$<CONFIG:Release>:-O3>)
+endif()
+
+# The app and the tests load bitmap fonts from resources/bmfonts, which are
 # DPTLib's: link them into this tree so -resources . and the emscripten
 # preload both find them. ponytail: a symlink in the source tree; give wuss a
 # second resource root if this ever bites (e.g. RISC OS packaging)
@@ -90,7 +114,7 @@ endif()
 add_library(WussLib)
 
 set_target_properties(WussLib PROPERTIES
-    VERSION 0.29.1
+    VERSION 0.30.0
     DESCRIPTION "Wuss window manager library"
     C_STANDARD 99
     PREFIX ""  # remove 'lib' prefix
@@ -235,6 +259,7 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/window/resize.c
     libraries/wuss/core/window/restack.c
     libraries/wuss/core/window/set-stack.c
+    libraries/wuss/core/window/set-text.c
     libraries/wuss/core/window/z-order.c
     libraries/wuss/core/window/set-background.c
     libraries/wuss/core/window/set-doc.c
@@ -310,6 +335,7 @@ set(WUSS_ICON_SOURCES
     libraries/wuss/icon/set-value.c
     libraries/wuss/icon/slider-box.c
     libraries/wuss/icon/std-height.c
+    libraries/wuss/icon/validation.c
     libraries/wuss/icon/writable.c
     libraries/wuss/icon.h)
 
@@ -535,7 +561,7 @@ endif()
 #
 
 if(BUILD_APPS)
-    # The Wuss interactive demo: main.c drives wuss, tasks.c wires the task
+    # The Wuss interactive app: main.c drives wuss, tasks.c wires the task
     # launcher and its menus; a per-platform backend (frontend-*.c) opens the
     # surface and reports input.
     # RISC OS uses native VDU/OS_Mouse calls; everything else uses SDL.
@@ -633,6 +659,10 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/effectstack-edit.h
         apps/wuss/tasks/common/histview.c
         apps/wuss/tasks/common/histview.h
+        apps/wuss/tasks/common/maskedit.c
+        apps/wuss/tasks/common/maskedit.h
+        apps/wuss/tasks/common/mdfamily.c
+        apps/wuss/tasks/common/mdfamily.h
         apps/wuss/tasks/common/taskapp.c
         apps/wuss/tasks/common/taskapp.h
         apps/wuss/tasks/common/textstyle.c
@@ -655,7 +685,7 @@ if(BUILD_APPS)
     set_target_properties(wuss PROPERTIES
         XCODE_GENERATE_SCHEME ON
         XCODE_SCHEME_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        DESCRIPTION "Wuss interactive demo"
+        DESCRIPTION "Wuss interactive app"
         C_STANDARD 99
         OUTPUT_NAME_DEBUG wuss-debug
         OUTPUT_NAME_RELEASE wuss

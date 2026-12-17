@@ -660,7 +660,7 @@ static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
 
 /* Arrows, Page Up/Down and Home/End scroll the image; Space shows the next
  * image in the directory and Shift-Space the previous one; + and - zoom and
- * 1 returns to actual size */
+ * 1 to 9 set the scale to 100% to 900% */
 static result_t viewing_key(viewing_task_t *ic, const wuss_event_t *event)
 {
   box_t content;
@@ -685,8 +685,9 @@ static result_t viewing_key(viewing_task_t *ic, const wuss_event_t *event)
   case '-':
     return viewing_zoom(ic, viewing_zoom_step(ic, -1));
 
-  case '1':
-    return viewing_zoom(ic, 100);
+  case '1': case '2': case '3': case '4': case '5': case '6': case '7':
+  case '8': case '9':
+    return viewing_zoom(ic, (event->data.key.code - '0') * 100);
 
   case wuss_KEY_UP:
     wuss_window_scroll_by(ic->base.window, POINT(0, -VIEWING_SCROLL_STEP));
@@ -990,7 +991,7 @@ const taskapp_desc_t viewing_desc =
   .purpose       = "View PNG, JPEG and GIF images",
   .data_load     = (taskapp_data_load_fn_t) viewing_show,
   .data_load_bitmap = viewing_show_bitmap,
-  .drop_only     = true,
+  .flags         = taskapp_desc_FLAG_DROP_ONLY,
   .opens         = taskapp_image_types,
   .instance_size = sizeof(viewing_task_t),
   .init          = (taskapp_init_fn_t) viewing_init,

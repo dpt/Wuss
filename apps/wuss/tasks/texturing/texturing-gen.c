@@ -23,8 +23,8 @@
 const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
-  "Gradient", "Tone", "Blend", "Fill", "Maths", "Output", "Colours", "Seed",
-  "Colourise", "Effects", "Picture", "Ramp"
+  "Gradient", "Stripes", "Dots", "Bricks", "Tone", "Blend", "Fill", "Maths",
+  "Output", "Colours", "Seed", "Colourise", "Effects", "Picture", "Ramp"
 };
 
 const texturing_scheme_t texturing_schemes[TEXTURING_NSCHEMES] =
@@ -68,6 +68,9 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 6,  30,   0,  60      }, /* Veins */
   { 3,  64, 192           }, /* Checks */
   { 1,   0,   0, 255      }, /* Gradient */
+  { 4,   0,  50,   0, 255 }, /* Stripes */
+  { 3,  60,  20,   1      }, /* Dots */
+  { 4,   2,   2,  25      }, /* Bricks */
   { 48,  0                }, /* Tone: grain, level */
   { 50                    }, /* Blend: amount, % of B */
   { 128                   }, /* Fill: level */
@@ -81,16 +84,26 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 0                     }  /* Ramp: the node's stops hold it */
 };
 
-/* Presets after the RISC OS desktop textures: a kind and its parameters, the
- * tone and a stepped scheme. Reseeding keeps the look. */
+/* Presets: a kind and its parameters, the tone and a scheme, sorted by name.
+ * Granite, Pebbled, Plaster, Rough, Streaked and Veined follow the RISC OS
+ * desktop textures, on stepped schemes. Reseeding keeps the look. The task's
+ * menu holds at most 16. */
 const texturing_preset_t texturing_presets[] =
 {
-  { "Plaster",  TEXTURING_KIND_VEINS,  { 6,  30,  0,  60      }, { 20,  0 }, 0 },
-  { "Pebbled",  TEXTURING_KIND_STONE,  { 6, 100,  0, 315, 100 }, { 20,  0 }, 0 },
-  { "Streaked", TEXTURING_KIND_VEINS,  { 4,  14,  2,  70      }, { 24, -4 }, 0 },
+  { "Canvas",   TEXTURING_KIND_WEAVE,  { 2,  80,  2,   0      }, { 24,  0 }, 2 },
+  { "Gingham",  TEXTURING_KIND_CHECKS, { 4,  70, 190          }, { 12,  0 }, 19 },
   { "Granite",  TEXTURING_KIND_CLOUDS, { 5,  60,  3,   0      }, { 32,  0 }, 0 },
-  { "Veined",   TEXTURING_KIND_VEINS,  { 4,   3,  0,   0      }, { 48, 30 }, 1 },
-  { "Rough",    TEXTURING_KIND_STONE,  { 6, 250, 25, 315,   0 }, { 40, 16 }, 1 }
+  { "Lava",     TEXTURING_KIND_CELLS,  { 3, 150, 80,  70      }, { 12,  0 }, 12 },
+  { "Marble",   TEXTURING_KIND_MARBLE, { 2,   5,  6,   2      }, {  8,  0 }, 10 },
+  { "Masonry",  TEXTURING_KIND_BRICKS, { 3,   2,  2,  40      }, { 24,  0 }, 16 },
+  { "Oak",      TEXTURING_KIND_WOOD,   { 1,  24,  2,   3      }, { 16,  0 }, 11 },
+  { "Pebbled",  TEXTURING_KIND_STONE,  { 6, 100,  0, 315, 100 }, { 20,  0 }, 0 },
+  { "Plaster",  TEXTURING_KIND_VEINS,  { 6,  30,  0,  60      }, { 20,  0 }, 0 },
+  { "Polka",    TEXTURING_KIND_DOTS,   { 3,  50, 15,   1      }, {  0,  0 }, 21 },
+  { "Rough",    TEXTURING_KIND_STONE,  { 6, 250, 25, 315,   0 }, { 40, 16 }, 1 },
+  { "Streaked", TEXTURING_KIND_VEINS,  { 4,  14,  2,  70      }, { 24, -4 }, 0 },
+  { "Tweed",    TEXTURING_KIND_WEAVE,  { 3, 120,  4,   1      }, { 40,  0 }, 4 },
+  { "Veined",   TEXTURING_KIND_VEINS,  { 4,   3,  0,   0      }, { 48, 30 }, 1 }
 };
 
 const int texturing_npresets = (int) NELEMS(texturing_presets);
@@ -287,6 +300,82 @@ static int texturing_veins(uint32_t seed,
          ((texturing_fbm(seed ^ 0x77u, x, y, 5, 3) - 128) * dark >> 8);
 }
 
+/* Hard-edged stripes, across times across the tile and down times down it,
+ * so whole stripes tile. width is the high part of each stripe, as an 8.8
+ * fraction. */
+static int texturing_stripes(int x,
+                             int y,
+                             int across,
+                             int down,
+                             int width,
+                             int low,
+                             int high)
+{
+  int phase;
+
+  phase = ((x * across + y * down) * (256 / TEXTURING_SIZE)) & 255;
+  return phase < width ? high : low;
+}
+
+/* Round dots, 255 inside and 0 outside, one in each square of a 2^log2n
+ * grid. size is the dot's radius against half a square and soft the part of
+ * the radius that fades out, both 8.8 fractions. A stagger moves odd rows on
+ * by half a square; the rows are even in number, so the dots still tile.
+ * Measured in half pixels so that a dot centres between pixels. */
+static int texturing_dots(int x,
+                          int y,
+                          int log2n,
+                          int size,
+                          int soft,
+                          int stagger)
+{
+  int shift, c, dx, dy, d2, r, ri;
+
+  shift = TEXTURING_LOG2_SIZE - log2n;
+  c     = 1 << shift;
+  if (stagger && ((y >> shift) & 1))
+    x += c / 2;
+  dx = 2 * (x & (c - 1)) + 1 - c;
+  dy = 2 * (y & (c - 1)) + 1 - c;
+  d2 = dx * dx + dy * dy;
+  r  = size * c >> 8;
+  ri = r - (r * soft >> 8);
+  if (d2 >= r * r)
+    return 0;
+  if (d2 <= ri * ri)
+    return 255;
+
+  return (r * r - d2) * 255 / (r * r - ri * ri);
+}
+
+/* Brickwork: 2^log2rows courses of 2^log2across bricks, each course moved
+ * on by half a brick from the last, the courses even in number so that the
+ * bond tiles. mortar pixels of dark mortar lie above and left of each
+ * brick, and each brick's shade varies by up to an 8.8 fraction of 128. */
+static int texturing_bricks(uint32_t seed,
+                            int      x,
+                            int      y,
+                            int      log2rows,
+                            int      log2across,
+                            int      mortar,
+                            int      shade)
+{
+  int hshift, wshift, row, col, vary;
+
+  hshift = TEXTURING_LOG2_SIZE - log2rows;
+  wshift = TEXTURING_LOG2_SIZE - log2across;
+  row    = y >> hshift;
+  if (row & 1)
+    x = (x + (1 << (wshift - 1))) & (TEXTURING_SIZE - 1);
+  col = x >> wshift;
+  if ((x & ((1 << wshift) - 1)) < mortar ||
+      (y & ((1 << hshift) - 1)) < mortar)
+    return 48;
+
+  vary = (int) (rng_hash32(seed, (row << TEXTURING_LOG2_SIZE) | col) & 255);
+  return 176 + ((vary - 128) * shade >> 8);
+}
+
 /* Fill out[] with a generator kind's unclamped values. */
 static void texturing_fill(uint32_t   seed,
                            int        kind,
@@ -369,6 +458,21 @@ static void texturing_fill(uint32_t   seed,
         v = param[2] + ((param[3] - param[2]) *
                         texturing_fold((x * param[0] + y * param[1]) *
                                        (512 / TEXTURING_SIZE)) / 255);
+        break;
+
+      case TEXTURING_KIND_STRIPES:
+        /* the seed goes unused */
+        v = texturing_stripes(x, y, param[0], param[1], mul2, param[3],
+                              param[4]);
+        break;
+
+      case TEXTURING_KIND_DOTS:
+        /* the seed goes unused */
+        v = texturing_dots(x, y, param[0], mul, mul2, param[3]);
+        break;
+
+      case TEXTURING_KIND_BRICKS:
+        v = texturing_bricks(seed, x, y, param[0], param[1], param[2], mul3);
         break;
       }
 
@@ -672,6 +776,9 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   TEXTURING_GENERATOR("Veins"),
   TEXTURING_GENERATOR("Checks"),
   TEXTURING_GENERATOR("Gradient"),
+  TEXTURING_GENERATOR("Stripes"),
+  TEXTURING_GENERATOR("Dots"),
+  TEXTURING_GENERATOR("Bricks"),
   { "Tone", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Blend", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },

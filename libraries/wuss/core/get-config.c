@@ -39,7 +39,10 @@ void wuss_get_config(const wuss_t *wuss, wuss_config_t *config)
   config->mouse.double_click_ms   = wuss->input.double_click_ms;
   config->mouse.double_click_px   = wuss->input.double_click_px;
   config->mouse.drag_threshold_px = wuss->input.drag_threshold_px;
-  config->mouse.outline_drags     = wuss->input.outline_drags;
-  config->mouse.no_window_snap    = wuss->input.no_window_snap;
-  config->mouse.no_safe_area_snap = wuss->input.no_safe_area_snap;
+  config->mouse.outline_drags     =
+    (wuss->input.flags & wuss_INPUT__OUTLINE_DRAGS) != 0;
+  config->mouse.no_window_snap    =
+    (wuss->input.flags & wuss_INPUT__NO_WINDOW_SNAP) != 0;
+  config->mouse.no_safe_area_snap =
+    (wuss->input.flags & wuss_INPUT__NO_SAFE_AREA_SNAP) != 0;
 }

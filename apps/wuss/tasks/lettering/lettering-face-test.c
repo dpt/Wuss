@@ -121,6 +121,38 @@ result_t letteringface_test(const char *resources)
   bmfont_destroy(font);
   font = NULL;
 
+  printf("test: slant shears about the baseline, or refuses to clip\n");
+
+  /* 8x8, baseline 6: a column at x=3 from the top to the bottom */
+  rc = bmfont_create_blank(NULL, 8, 8, 6, 1, &font);
+  CHECK(rc == result_OK);
+  ink_box(font, 1, 3, 0, 3, 7);
+  CHECK(letteringface_slant(font, 1) == 0);
+  CHECK(bmfont_get_ink(font, 1, 4, 0)); /* top row: one right */
+  CHECK(bmfont_get_ink(font, 1, 4, 3));
+  CHECK(bmfont_get_ink(font, 1, 3, 4)); /* rows by the baseline stay */
+  CHECK(bmfont_get_ink(font, 1, 3, 7));
+  CHECK(!bmfont_get_ink(font, 1, 3, 0));
+
+  /* ink at the right edge of the top row would leave the cell */
+  bmfont_set_ink(font, 2, 7, 0, 1);
+  CHECK(letteringface_slant(font, 2) == LETTERINGFACE_EDGE_RIGHT);
+  CHECK(bmfont_get_ink(font, 2, 7, 0));
+
+  printf("test: spread names the edges it would cross\n");
+
+  /* (7,0) is on the top and right edges */
+  CHECK(letteringface_spread_edges(font, 2, bmfont_SPREAD(2, 1)) ==
+        LETTERINGFACE_EDGE_RIGHT);
+  CHECK(letteringface_spread_edges(font, 2, bmfont_SPREAD(2, 0)) ==
+        (LETTERINGFACE_EDGE_TOP | LETTERINGFACE_EDGE_RIGHT));
+  CHECK(letteringface_spread_edges(font, 1, bmfont_SPREAD(0, 1)) == 0);
+  CHECK(letteringface_spread_edges(font, 1, bmfont_SPREAD(1, 2)) ==
+        LETTERINGFACE_EDGE_BOTTOM); /* the slanted column reaches row 7 */
+
+  bmfont_destroy(font);
+  font = NULL;
+
   printf("test: Trim finds the margins, keeps the advances and gives columns "
          "back to keep the cell a valid size\n");
 
@@ -147,8 +179,8 @@ result_t letteringface_test(const char *resources)
   bmfont_destroy(font);
   font = NULL;
 
-  printf("test: Compact keeps inked glyphs and spaces, in order, and drops "
-         "the empty row\n");
+  printf("test: Compact keeps inked glyphs and spaces, sorted by codepoint, "
+         "and drops the empty row\n");
 
   rc = bmfont_create_blank(NULL, 8, 8, 6, 2, &font);
   CHECK(rc == result_OK);
@@ -162,15 +194,16 @@ result_t letteringface_test(const char *resources)
   CHECK(letteringface_inked(font, 5) && letteringface_inked(font, 40));
   CHECK(!letteringface_inked(font, 3));
 
+  /* U+3000 sorts after U+0025 and U+0048 */
   CHECK(letteringface_compacts(font, map));
   for (gid = 0; gid < 64; gid++)
   {
     switch (gid)
     {
     case 0:  CHECK(map[gid] == 0); break;
-    case 3:  CHECK(map[gid] == 1); break;
-    case 5:  CHECK(map[gid] == 2); break;
-    case 40: CHECK(map[gid] == 3); break;
+    case 3:  CHECK(map[gid] == 3); break;
+    case 5:  CHECK(map[gid] == 1); break;
+    case 40: CHECK(map[gid] == 2); break;
     default: CHECK(map[gid] == -1); break;
     }
   }

@@ -22,6 +22,8 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
   const wuss_icon_t *icon;
   const bitmap_t    *image;
 #endif
+  const wuss_window_t *window;
+  box_t                content;
 
   assert(wuss != NULL);
 
@@ -32,8 +34,18 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
 #ifdef WUSS_ICONS
   icon = wuss->hover.icon;
   if (icon == NULL)
-    return wuss_POINTER_SHAPE_ARROW;
+#endif
+  {
+    window = wuss->pointer_window;
+    if (window == NULL || (window->flags & wuss_WINDOW_TEXT) == 0)
+      return wuss_POINTER_SHAPE_ARROW;
 
+    wuss__content_box(window, &content);
+    return box_contains_point(&content, wuss->pointer.x, wuss->pointer.y)
+           ? wuss_POINTER_SHAPE_CARET : wuss_POINTER_SHAPE_ARROW;
+  }
+
+#ifdef WUSS_ICONS
   if (icon->spec.type == wuss_ICON_TYPE_WRITABLE)
     return wuss_POINTER_SHAPE_CARET;
 

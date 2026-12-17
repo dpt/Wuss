@@ -19,6 +19,7 @@
 #include "wuss/window.h"
 #include "base/utils.h"
 #include "framebuf/bmfont.h"
+#include "framebuf/bmfontfamily.h"
 #include "framebuf/colour.h"
 #include "framebuf/palettes.h"
 #include "io/filetype.h"
@@ -432,13 +433,47 @@ DialogueOK: ;
       goto FontMenuFail;
     if (fmm->nitems < 2)                                 goto FontMenuFail;
 
-    /* items sorted ascending, every row a plain leaf */
+    /* items sorted by family, then by weight and slant, every row a plain
+     * leaf */
     for (i = 0; i < fmm->nitems; i++)
     {
+      char        fam[2][64];
+      const char *style[2];
+      int         c;
+
       if (fmm->items[i].text == NULL)                    goto FontMenuFail;
       if (fmm->items[i].submenu != NULL)                 goto FontMenuFail;
-      if (i > 0 && strcmp(fmm->items[i - 1].text, fmm->items[i].text) >= 0)
+      if (i == 0)
+        continue;
+      if (bmfontfamily_split_label(fmm->items[i - 1].text, fam[0],
+                                   sizeof(fam[0]), &style[0]) != result_OK ||
+          bmfontfamily_split_label(fmm->items[i].text, fam[1],
+                                   sizeof(fam[1]), &style[1]) != result_OK)
         goto FontMenuFail;
+      c = strcmp(fam[0], fam[1]);
+      if (c > 0 || (c == 0 && bmfontfamily_style_cmp(style[0], style[1]) >= 0))
+        goto FontMenuFail;
+    }
+
+    /* a family's faces go Regular, Italic, Bold, Bold-Italic */
+    {
+      static const char *const digits[] =
+      {
+        "DPT-Digits/10 Regular", "DPT-Digits/10 Italic",
+        "DPT-Digits/10 Bold", "DPT-Digits/10 Bold-Italic"
+      };
+
+      int first;
+
+      first = -1;
+      for (i = 0; first < 0 && i < fmm->nitems; i++)
+        if (strcmp(fmm->items[i].text, digits[0]) == 0)
+          first = i;
+      if (first < 0 || first + (int) NELEMS(digits) > fmm->nitems)
+        goto FontMenuFail;
+      for (i = 0; i < (int) NELEMS(digits); i++)
+        if (strcmp(fmm->items[first + i].text, digits[i]) != 0)
+          goto FontMenuFail;
     }
 
     /* a MENU_SELECT for this menu resolves to the row's label */
@@ -515,15 +550,19 @@ DialogueOK: ;
     }
 
     /* wuss_FONTMENU_FAMILIES lists each family once, by family name alone --
-     * including one whose name has spaces in it -- and resolves picks to it */
+     * including one whose name has spaces in it -- and resolves picks to it.
+     * A family with size folders gets a submenu of its sizes. */
     {
-      int found;
+      const wuss_menu_t *sizes;
+      int                found;
+      int                digits;
 
       dir = pathf("%s/resources/bmfonts", resources);
       fmm = wuss_fontmenu_menu(wuss, dir, "Font", wuss_FONTMENU_FAMILIES);
       if (fmm == NULL)                                    goto FontMenuFail;
 
-      found = 0;
+      found  = 0;
+      digits = -1;
       for (i = 0; i < fmm->nitems; i++)
       {
         if (i > 0 && strcmp(fmm->items[i - 1].text, fmm->items[i].text) >= 0)
@@ -531,8 +570,32 @@ DialogueOK: ;
         if (strcmp(fmm->items[i].text, "GrongyUI") == 0 ||
             strcmp(fmm->items[i].text, "MS Sans Serif") == 0)
           found++;
+        if (strcmp(fmm->items[i].text, "DPT-Digits") == 0)
+          digits = i;
       }
-      if (found != 2)                                     goto FontMenuFail;
+      if (found != 2 || digits < 0)                       goto FontMenuFail;
+
+      /* DPT-Digits comes in sizes 10 and 20: picking 20 gives
+       * "DPT-Digits/20", and ticking it ticks the size and the family row */
+      sizes = fmm->items[digits].submenu;
+      if (sizes == NULL || sizes->nitems != 2 ||
+          strcmp(sizes->items[0].text, "10") != 0 ||
+          strcmp(sizes->items[1].text, "20") != 0)
+        goto FontMenuFail;
+      ev.kind                    = wuss_EVENT_MENU_SELECT;
+      ev.data.menu_select.menu   = sizes;
+      ev.data.menu_select.index  = 1;
+      ev.data.menu_select.button = wuss_BUTTON_SELECT;
+      name = wuss_fontmenu_selected(wuss, &ev);
+      if (name == NULL || strcmp(name, "DPT-Digits/20") != 0)
+        goto FontMenuFail;
+      for (i = 0; i < wuss_fontmenu_count(wuss); i++)
+        if (strcmp(wuss_fontmenu_name(wuss, i), "DPT-Digits/20") == 0)
+          wuss_fontmenu_set_ticked(wuss, i);
+      if ((sizes->items[1].flags & wuss_MENU_ITEM_TICKED) == 0 ||
+          (sizes->items[0].flags & wuss_MENU_ITEM_TICKED) != 0 ||
+          (fmm->items[digits].flags & wuss_MENU_ITEM_TICKED) == 0)
+        goto FontMenuFail;
 
       ev.kind                    = wuss_EVENT_MENU_SELECT;
       ev.data.menu_select.menu   = fmm;
@@ -1558,7 +1621,40 @@ ColourSetOK: ;
       if ((sawin->flags & wuss_WINDOW_HIDDEN) == 0) goto SaveAsFail;
     }
 
+    /* a second handle shares the one dialogue: opening it shows its own
+     * leafname and no option, and each handle keeps its own state while the
+     * other is shown */
+    {
+      wuss_saveas_t *sa2;
+
+      rc = wuss_saveas_create(sawuss, &sa_ft, "Other", saveas_test_save,
+                              &sa_save_calls, &sa2);
+      if (rc != result_OK) goto SaveAsFail;
+      if (wuss_saveas_window(sa2) != sawin) goto SaveAsFail;
+      if (strcmp(wuss_icon_get_text(sa_leaf), "Other") == 0) goto SaveAsFail;
+
+      wuss_icon_set_selected(sawin, sawin->icons[4], 1);
+      rc = wuss_saveas_open(sa2);
+      if (rc != result_OK) goto SaveAsFail;
+      if (strcmp(wuss_icon_get_text(sa_leaf), "Other") != 0) goto SaveAsFail;
+      if (sawin->nicons != 4 || wuss_saveas_get_option(sa2)) goto SaveAsFail;
+      if (!wuss_saveas_get_option(sa)) goto SaveAsFail;
+
+      wuss_saveas_set_leafname(sa, "Back");
+      if (strcmp(wuss_saveas_get_path(sa), "Back") != 0) goto SaveAsFail;
+      if (strcmp(wuss_icon_get_text(sa_leaf), "Other") != 0) goto SaveAsFail;
+
+      rc = wuss_saveas_open(sa);
+      if (rc != result_OK) goto SaveAsFail;
+      if (strcmp(wuss_icon_get_text(sa_leaf), "Back") != 0) goto SaveAsFail;
+      if (sawin->nicons != 5 || !wuss_saveas_get_option(sa)) goto SaveAsFail;
+
+      wuss_saveas_destroy(sa2);
+      if (sawuss->saveas == NULL) goto SaveAsFail;
+    }
+
     wuss_saveas_destroy(sa);
+    if (sawuss->saveas != NULL) goto SaveAsFail;
     reap_test_tasks();
     wuss_destroy(sawuss);
     free(sapixels);

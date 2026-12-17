@@ -15,10 +15,10 @@
 
 /* Shared per-draw state, resolved once by wuss__icon_draw and handed to each
  * type's draw helper. "b" is the icon's screen box; "fg" is its resolved
- * foreground; "font" is the icon's selected weight (falling back to slot 0);
- * "font_height", "font_ascent" and "have_font" are 0 when there is no font or
- * no text to draw. Draw helpers vertically centre text via
- * wuss__icon_text_baseline_y(). */
+ * foreground; "font" is the icon's selected weight (falling back to
+ * wuss_FONT_SLOT_REGULAR); "font_height", "font_ascent" and "have_font" are 0
+ * when there is no font or no text to draw. Draw helpers vertically centre
+ * text via wuss__icon_text_baseline_y(). */
 typedef struct icon_draw_ctx
 {
   wuss_t              *wuss;

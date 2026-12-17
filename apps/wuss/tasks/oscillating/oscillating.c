@@ -22,12 +22,12 @@
 #include "../apps.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
+#include "../common/easingmenu.h"
 
 #define OSCILLATING_POINTS 512 /* samples plotted along the curve */
 #define OSCILLATING_NFREQS 12  /* frequency pairs offered */
 #define OSCILLATING_NDECAYS 4   /* trail lengths offered; Off is the first */
 #define OSCILLATING_MAX_TRAIL 16 /* most previous frames drawn dimmed */
-#define OSCILLATING_NEASINGS 11 /* easing_NKINDS; None is the first */
 
 /* window task: a Lissajous figure x=sin(a*t+phase), y=sin(b*t) plotted as a
  * ring of dots. The phase drifts each idle tick so the figure slowly morphs.
@@ -53,8 +53,7 @@ typedef struct oscillating_task
   int                 reversals; /* Menu > Reversals; random backwards runs */
   wuss_menu_item_t    ratio_items[OSCILLATING_NFREQS]; /* one row per pair */
   wuss_menu_t         ratio_menu;
-  wuss_menu_item_t    easing_items[OSCILLATING_NEASINGS]; /* one per curve */
-  wuss_menu_t         easing_menu;
+  easingmenu_t        easings;
   wuss_colourlist_t   colours; /* Foreground, Background */
   wuss_menu_item_t    decay_items[OSCILLATING_NDECAYS]; /* one per length */
   wuss_menu_t         decay_menu;
@@ -80,13 +79,13 @@ oscillating_task_t;
  * singleton, retargeted just before wuss_menu_open */
 enum
 {
-  OSCILLATING_MENU_PAUSE = 0,
-  OSCILLATING_MENU_SAVE,
+  OSCILLATING_MENU_SAVE = 0,
+  OSCILLATING_MENU_COLOURS,
+  OSCILLATING_MENU_PAUSE,
   OSCILLATING_MENU_RATIO,
   OSCILLATING_MENU_REVERSALS,
   OSCILLATING_MENU_EASING,
   OSCILLATING_MENU_DECAY,
-  OSCILLATING_MENU_COLOURS,
   OSCILLATING_MENU_RANDOMISE,
   OSCILLATING_MENU_RESET
 };
@@ -103,13 +102,6 @@ oscillating_freqs[OSCILLATING_NFREQS] =
   { 5, 6, "5:6" }, { 1, 2, "1:2" }, { 7, 4, "7:4" },
   { 1, 1, "1:1" }, { 1, 3, "1:3" }, { 2, 3, "2:3" },
   { 3, 5, "3:5" }, { 4, 5, "4:5" }, { 7, 6, "7:6" }
-};
-
-/* easing curves listed in Menu > Easing, indexed by easing_kind_t */
-static const char *const oscillating_easings[OSCILLATING_NEASINGS] =
-{
-  "None", "Quad", "Cubic", "Quart", "Quint", "Sine",
-  "Expo", "Circ", "Back", "Elastic", "Bounce"
 };
 
 /* trail lengths listed in Menu > Decay */
@@ -146,7 +138,7 @@ static void oscillating_randomise(oscillating_task_t *task)
   task->freq_index   = rng_range(&task->rng, OSCILLATING_NFREQS);
   task->a            = oscillating_freqs[task->freq_index].a;
   task->b            = oscillating_freqs[task->freq_index].b;
-  task->easing_index = rng_range(&task->rng, OSCILLATING_NEASINGS);
+  task->easing_index = rng_range(&task->rng, easing_NKINDS);
   task->decay_index  = rng_range(&task->rng, OSCILLATING_NDECAYS);
   task->drift        = rng_range(&task->rng, 2) ? task->drift : -task->drift;
   task->reversing    = 0.0;
@@ -165,11 +157,16 @@ static result_t oscillating_init(oscillating_task_t *task)
   rng_seed(&task->rng, (uint32_t) rand());
   oscillating_defaults(task);
 
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
-
   taskapp_save_row(&task->base, task->menu_items, OSCILLATING_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
+
+  wuss_colourlist_init_pair(&task->colours, wuss, &task->fg, &task->bg);
+
+  WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_COLOURS, "Colours",
+                      wuss_MENU_ITEM_NONE, &task->colours.menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_PAUSE, "Pause",
+                          wuss_MENU_ITEM_DASHED, "SPACE");
 
   for (i = 0; i < OSCILLATING_NFREQS; i++)
     WUSS_MENU_ITEM(task->ratio_items, i, oscillating_freqs[i].name,
@@ -179,7 +176,7 @@ static result_t oscillating_init(oscillating_task_t *task)
                  NELEMS(task->ratio_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_RATIO, "Ratio",
-                      wuss_MENU_ITEM_DASHED, &task->ratio_menu);
+                      wuss_MENU_ITEM_NONE, &task->ratio_menu);
 
   WUSS_MENU_ITEM(task->menu_items, OSCILLATING_MENU_REVERSALS, "Reversals",
                  wuss_MENU_ITEM_NONE);
@@ -194,23 +191,13 @@ static result_t oscillating_init(oscillating_task_t *task)
   WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_DECAY, "Decay",
                       wuss_MENU_ITEM_NONE, &task->decay_menu);
 
-  for (i = 0; i < OSCILLATING_NEASINGS; i++)
-    WUSS_MENU_ITEM(task->easing_items, i, oscillating_easings[i],
-                   wuss_MENU_ITEM_NONE);
-
-  WUSS_MENU_TITLE(task->easing_menu, "Easing", task->easing_items,
-                 NELEMS(task->easing_items));
+  easingmenu_init(&task->easings);
 
   WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_EASING, "Easing",
-                      wuss_MENU_ITEM_NONE, &task->easing_menu);
-
-  wuss_colourlist_init_pair(&task->colours, wuss, &task->fg, &task->bg);
-
-  WUSS_MENU_ITEM_MENU(task->menu_items, OSCILLATING_MENU_COLOURS, "Colours",
-                      wuss_MENU_ITEM_NONE, &task->colours.menu);
+                      wuss_MENU_ITEM_NONE, &task->easings.menu);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_RANDOMISE,
-                          "Randomise", wuss_MENU_ITEM_DASHED, "^R");
+                          "Randomise", wuss_MENU_ITEM_NONE, "^R");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");
@@ -293,7 +280,7 @@ static void oscillating_menu_update(oscillating_task_t *lc)
   wuss_menu_tick_item_live(h, &lc->base.menu, OSCILLATING_MENU_REVERSALS,
                            lc->reversals);
   wuss_menu_tick_exclusive_live(h, &lc->ratio_menu, lc->freq_index);
-  wuss_menu_tick_exclusive_live(h, &lc->easing_menu, lc->easing_index);
+  wuss_menu_tick_exclusive_live(h, &lc->easings.menu, lc->easing_index);
   wuss_menu_tick_exclusive_live(h, &lc->decay_menu, lc->decay_index);
 }
 
@@ -456,7 +443,7 @@ static result_t oscillating_menu_select(oscillating_task_t *lc,
     return result_OK;
   }
 
-  if (event->data.menu_select.menu == &lc->easing_menu)
+  if (event->data.menu_select.menu == &lc->easings.menu)
   {
     lc->easing_index = event->data.menu_select.index;
     oscillating_menu_update(lc);

@@ -168,6 +168,29 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Low",        0, 255, 0, TEXTURING_PARAM(2) },
     { "High",       0, 255, 0, TEXTURING_PARAM(3) }
   },
+  { /* Stripes: stripes across and down the tile, as Gradient's ramps, the
+     * High part of each, %, and the two values */
+    { "Across",    -8,   8, 0, TEXTURING_PARAM(0) },
+    { "Down",      -8,   8, 0, TEXTURING_PARAM(1) },
+    { "Width",      5,  95, 0, TEXTURING_PARAM(2) },
+    { "Low",        0, 255, 0, TEXTURING_PARAM(3) },
+    { "High",       0, 255, 0, TEXTURING_PARAM(4) }
+  },
+  { /* Dots: log2 of the dots across, the radius against half the spacing,
+     * %, the part of it that fades, %, and whether odd rows move on half a
+     * dot */
+    { "Scale",      1,   6, 0, TEXTURING_PARAM(0) },
+    { "Size",      10, 100, 0, TEXTURING_PARAM(1) },
+    { "Softness",   0, 100, 0, TEXTURING_PARAM(2) },
+    { "Stagger",    0,   1, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Bricks: log2 of the courses down and the bricks across, the mortar in
+     * pixels, and how far each brick's shade varies, % */
+    { "Courses",    1,   5, 0, TEXTURING_PARAM(0) },
+    { "Bricks",     1,   5, 0, TEXTURING_PARAM(1) },
+    { "Mortar",     0,   8, 0, TEXTURING_PARAM(2) },
+    { "Shade",      0, 100, 0, TEXTURING_PARAM(3) }
+  },
   { /* Tone: the grain's amplitude, and a level added to every value, which
      * moves a stepped scheme's balance between its tones */
     { "Grain",      0, TEXTURING_GRAIN_MAX, 0,
@@ -206,6 +229,9 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_KIND_VEINS,  4),
   TEXTURING_CONF(TEXTURING_KIND_CHECKS, 3),
   TEXTURING_CONF(TEXTURING_KIND_GRADIENT, 4),
+  TEXTURING_CONF(TEXTURING_KIND_STRIPES, 5),
+  TEXTURING_CONF(TEXTURING_KIND_DOTS,   4),
+  TEXTURING_CONF(TEXTURING_KIND_BRICKS, 4),
   TEXTURING_CONF(TEXTURING_NODE_TONE,   2),
   TEXTURING_CONF(TEXTURING_NODE_BLEND,  1),
   TEXTURING_CONF(TEXTURING_NODE_FILL,   1),
@@ -214,9 +240,9 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
 
 enum
 {
-  TEXTURING_MENU_GRAPH = 0,
-  TEXTURING_MENU_SAVE,
+  TEXTURING_MENU_SAVE = 0,
   TEXTURING_MENU_DISPLAY,
+  TEXTURING_MENU_GRAPH,
   TEXTURING_MENU_PRESETS,
   TEXTURING_MENU_MUTATE,
   TEXTURING_MENU_RANDOMISE,
@@ -248,7 +274,8 @@ texturing_add_groups[] =
     { TEXTURING_KIND_CLOUDS, TEXTURING_KIND_MARBLE, TEXTURING_KIND_WOOD,
       TEXTURING_KIND_CELLS, TEXTURING_KIND_STONE, TEXTURING_KIND_WEAVE,
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
-      TEXTURING_KIND_GRADIENT } },
+      TEXTURING_KIND_GRADIENT, TEXTURING_KIND_STRIPES, TEXTURING_KIND_DOTS,
+      TEXTURING_KIND_BRICKS } },
   { "Adjust",   1, { TEXTURING_NODE_TONE } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    2, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS } }
@@ -489,7 +516,7 @@ static result_t texturing_effect(void                      *client,
   rc = bitmap_init(NULL, &src, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL, (void *) in);
   if (rc == result_OK)
-    rc = effectstack_run(&fx->stack, &src, fx->rechain);
+    rc = effectstack_run(&fx->stack, &src, NULL, fx->rechain);
   fx->rechain = 1; /* anything else that dirties the node changes in */
   if (rc != result_OK)
     return rc;
@@ -892,15 +919,16 @@ static void texturing_nudge(texturing_task_t    *task,
                             const confdlg_row_t *row,
                             int                 *v)
 {
-  int unit, d;
+  int unit, d, nv;
 
   if (row->strings != NULL)
     return;
 
   unit = row->step ? row->step : 1;
   d    = MAX(1, (row->max - row->min) / unit * TEXTURING_MUTATE / 100);
-  *v   = CLAMP(*v + (rng_range(&task->rng, 2 * d + 1) - d) * unit,
-               row->min, row->max);
+  /* draw once: CLAMP evaluates its first argument more than once */
+  nv   = *v + (rng_range(&task->rng, 2 * d + 1) - d) * unit;
+  *v   = CLAMP(nv, row->min, row->max);
 }
 
 static void texturing_nudge_node(texturing_task_t *task, nodegraph_node_t n)
@@ -1098,7 +1126,7 @@ static result_t texturing_open_graph(texturing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  /* PICO-8 colours, so they stay exact on the demo's 16-colour screen */
+  /* PICO-8 colours, so they stay exact on the app's 16-colour screen */
   task->type_colours[TEXTURING_TYPE_VALUES] = colour_rgb(0x29, 0xAD, 0xFF);
   task->type_colours[TEXTURING_TYPE_SCHEME] = colour_rgb(0x7E, 0x25, 0x53);
   task->type_colours[TEXTURING_TYPE_SEED]   = colour_rgb(0xFF, 0xA3, 0x00);
@@ -1550,18 +1578,18 @@ static result_t texturing_init(texturing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  /* Graph first, as the graph is the main control. Then Save, View's
-   * Display and the texture's own rows: mostly submenus, so undivided, as
+  /* Save, View's Display, then the texture's own rows (Graph, Presets,
+   * Mutate, Randomise): mostly commands, so divided off, as
    * menu-standard.md has it */
-  WUSS_MENU_ITEM(task->menu_items, TEXTURING_MENU_GRAPH, "Graph",
-                 wuss_MENU_ITEM_NONE);
-
   taskapp_save_row(&task->base, task->menu_items, TEXTURING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
+                   wuss_MENU_ITEM_NONE);
 
   displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, TEXTURING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
+
+  WUSS_MENU_ITEM(task->menu_items, TEXTURING_MENU_GRAPH, "Graph",
+                 wuss_MENU_ITEM_DASHED);
 
   for (i = 0; i < TEXTURING_NSCHEMES; i++)
     WUSS_MENU_ITEM(task->scheme_items, i, texturing_schemes[i].name,
@@ -1648,7 +1676,8 @@ result_t texturing_app_create(wuss_t *wuss)
     .instance_size = sizeof(texturing_task_t),
     .init          = (taskapp_init_fn_t) texturing_init,
     .handle        = texturing_handle,
-    .all_windows   = true, /* the graph window takes clicks and keys too */
+    .flags         = taskapp_desc_FLAG_ALL_WINDOWS, /* the graph window takes
+                                                     * clicks and keys too */
     .save_name     = "texture.png",
     .save          = texturing_saveas_save,
     .save_bitmap   = texturing_saveas_bitmap,

@@ -20,6 +20,11 @@ void wuss__task_free(wuss_t *wuss, wuss_task_t *task)
       walk->next = task->link.next;
 
   list_remove(&wuss->tasks, &task->link);
+#ifdef WUSS_ICONS
+  /* here, not in wuss_task_destroy, so autoclose frees it too. Called once
+   * the windows are gone: their icons point into this pool. */
+  wuss__iconpool_clear(wuss, &task->iconpool);
+#endif
   if (task->flags & wuss_TASK__OWNER)
     alloc_counting_release_owner(task->alloc_owner);
   wuss__free(wuss, task);
@@ -92,10 +97,5 @@ void wuss_task_destroy(wuss_task_t *doomed)
   wuss__iconbar_task_destroyed(wuss, doomed);
 #endif
 
-#ifdef WUSS_ICONS
-  /* After the windows: their icons point into this pool. */
-  wuss__iconpool_clear(wuss, &doomed->iconpool);
-#endif
-
-  wuss__task_free(wuss, doomed);
+  wuss__task_free(wuss, doomed); /* and its icon pool */
 }

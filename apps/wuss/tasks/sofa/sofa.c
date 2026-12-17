@@ -18,6 +18,7 @@
 #include "framebuf/pattern.h"
 #include "geom/box.h"
 #include "geom/region.h"
+#include "utils/easing.h"
 #include "utils/fxp.h"
 #include "utils/rng.h"
 #include "wuss/component/colourmenu.h"
@@ -27,6 +28,7 @@
 #include "../apps.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
+#include "../common/easingmenu.h"
 
 /* which model is currently on show, in Model menu order */
 typedef enum sofa_shape
@@ -100,35 +102,53 @@ typedef struct mesh
 }
 mesh_t;
 
+/* sofa_task::flags bits */
+enum
+{
+  sofa_FLAG_SPINNING   = 1u << 0,
+  sofa_FLAG_CYCLING    = 1u << 1, /* advance the model every few turns */
+  sofa_FLAG_SOLID      = 1u << 2, /* stippled faces instead of the wireframe */
+  sofa_FLAG_MOVE_LIGHT = 1u << 3, /* when solid, turn the light, not model */
+  sofa_FLAG_REVERSALS  = 1u << 4  /* random backwards runs */
+};
+
 /* a wireframe sofa (seat, backrest, two arms), one of many other models or
  * a Platonic solid, spinning about its vertical axis; a SELECT click or Menu > Pause
  * pauses/resumes the spin, an ADJUST click or Menu > Model changes the
- * model, Menu > Solid swaps the wireframe for stippled faces lit from the
- * upper left, Menu > Auto-cycle turns the automatic change of model after a few
- * turns on or off, Menu > Randomise (^R) picks a model and colours afresh,
+ * model, Menu > View > Solid swaps the wireframe for stippled faces lit from
+ * the upper left, Menu > View > Move light holds a solid model still and sends
+ * the light round it instead, Menu > Auto-cycle turns the automatic change of
+ * model after a few turns on or off, Menu > Reversals turns the random
+ * backwards runs on or off, Menu > Easing picks the curve for those runs (None by default),
+ * Menu > Randomise (^R) picks a model, easing and colours afresh,
  * Menu > Reset (R) restores the starting view and Menu > Save opens a
  * Save As dialogue (drag its icon onto a Filer window, or Save with a full
  * path already typed) that writes the window's content out. Once a click has
- * given the window the input focus, Space pauses/resumes, S toggles Solid,
- * Up/Down step the model back/forward and, while paused, Left/Right step the
- * rotation */
+ * given the window the input focus, Space pauses/resumes, S toggles Solid, L
+ * toggles Move light, Up/Down step the model back/forward and, while paused,
+ * Left/Right step the rotation of the model or light */
 typedef struct sofa_task
 {
   taskapp_instance_t  base;
-  wuss_menu_item_t    menu_items[8]; /* per-instance: a shared static would
+  wuss_menu_item_t    menu_items[9]; /* per-instance: a shared static would
                                        * leak one instance's .window pointer
                                        * into another's menu */
+  wuss_menu_item_t    view_items[3];
+  wuss_menu_t         view_menu;
   wuss_menu_item_t    model_items[sofa_SHAPE__LIMIT]; /* one row per shape */
   wuss_menu_t         model_menu;
+  easingmenu_t        easings;
   wuss_colourlist_t   colours; /* Foreground (line), Background */
   colour_t       bg, line, dot;
-  double         angle;
+  double         angle;       /* of the model */
+  double         light_angle; /* of the light, from its upper left home */
   double         zoom; /* scroll-adjustable */
-  bool           spinning;
+  unsigned int   flags; /* sofa_FLAG_* */
   sofa_shape_t   shape;
   int            turns; /* completed rotations of the current model */
-  bool           cycling; /* advance the model every few turns */
-  bool           solid;   /* stippled faces instead of the wireframe */
+  easing_kind_t  easing;       /* shapes those runs; easing_LINEAR = None */
+  double         reversing;    /* fraction of the backwards run still to do */
+  double         reverse_from; /* turning angle at the start of that run */
   rng_t          rng;     /* Randomise */
   mesh_t         mesh;    /* the shape's geometry */
 }
@@ -140,14 +160,23 @@ sofa_task_t;
  * just before wuss_menu_open */
 enum
 {
-  SOFA_MENU_PAUSE = 0,
-  SOFA_MENU_SAVE,
+  SOFA_MENU_SAVE = 0,
+  SOFA_MENU_VIEW,
+  SOFA_MENU_PAUSE,
   SOFA_MENU_MODEL,
-  SOFA_MENU_SOLID,
   SOFA_MENU_CYCLE,
-  SOFA_MENU_COLOURS,
+  SOFA_MENU_REVERSALS,
+  SOFA_MENU_EASING,
   SOFA_MENU_RANDOMISE,
   SOFA_MENU_RESET
+};
+
+/* "View" submenu rows */
+enum
+{
+  SOFA_VIEW_SOLID = 0,
+  SOFA_VIEW_MOVE_LIGHT,
+  SOFA_VIEW_COLOURS
 };
 
 /* "Model" submenu rows, in sofa_shape_t order */
@@ -194,6 +223,8 @@ static const char *sofa_shape_names[sofa_SHAPE__LIMIT] =
 #define SOFA_TILT           -0.5 /* static camera tilt, radians, so the seat is visible from above */
 #define SOFA_SPIN_PER_FRAME  0.02 /* radians/frame at 60fps, one turn every ~5s */
 #define SOFA_ROTATIONS_PER_MODEL 2 /* auto-cycle to the next model after this many full turns */
+#define SOFA_REVERSE_ANGLE   (M_PI / 2.0) /* radians covered by a backwards run */
+#define SOFA_REVERSE_ODDS    200  /* one frame in this many starts a run; too often and auto-cycle never advances */
 #define SOFA_CAMERA_DIST     4.0  /* perspective divisor: bigger = flatter */
 #define SOFA_UNIT_FRACTION   0.35 /* fraction of min(width,height) per model unit, at zoom 1.0 */
 #define SOFA_ZOOM_MIN        0.2
@@ -1261,7 +1292,8 @@ static result_t draw_solid(screen_t          *scr,
     screen[i]  = POINT(FIX8_ROUND_TO_INT(p.x), FIX8_ROUND_TO_INT(p.y));
   }
 
-  /* a lamp up and to the left, on the viewer's side, in view space */
+  /* a lamp up and to the left, on the viewer's side, in view space, then
+   * carried round the view's vertical axis */
   light.x = -0.5;
   light.y =  0.6;
   light.z = -0.6;
@@ -1269,6 +1301,7 @@ static result_t draw_solid(screen_t          *scr,
   light.x /= len;
   light.y /= len;
   light.z /= len;
+  light    = rotate_xy(light, 0.0, sc->light_angle);
 
   ndraw = 0;
   for (i = 0; i < s->nfaces; i++)
@@ -1343,29 +1376,45 @@ static result_t draw_solid(screen_t          *scr,
   return result_OK;
 }
 
+/* the angle that the spin turns: the light's or the model's. A wireframe is
+ * unlit, so there the model always turns. Whatever changes the answer must
+ * also zero reversing, as reverse_from belongs to the old angle */
+static double *sofa_turning_angle(sofa_task_t *task)
+{
+  unsigned int both;
+
+  both = sofa_FLAG_SOLID | sofa_FLAG_MOVE_LIGHT;
+
+  return (task->flags & both) == both ? &task->light_angle : &task->angle;
+}
+
 /* the starting view, as sofa_create and Reset restore it */
 static void sofa_defaults(sofa_task_t *task)
 {
-  task->bg       = colour_rgb(0x7E, 0x25, 0x53);
-  task->line     = colour_rgb(0xFF, 0xA3, 0x00);
-  task->dot      = colour_rgb(0xFF, 0xFF, 0xFF);
-  task->angle    = 0.0;
-  task->zoom     = 1.0;
-  task->spinning = true;
-  task->shape    = sofa_SHAPE_SOFA;
-  task->turns    = 0;
-  task->cycling  = true;
-  task->solid    = false;
+  task->bg          = colour_rgb(0x7E, 0x25, 0x53);
+  task->line        = colour_rgb(0xFF, 0xA3, 0x00);
+  task->dot         = colour_rgb(0xFF, 0xFF, 0xFF);
+  task->angle       = 0.0;
+  task->light_angle = 0.0;
+  task->zoom        = 1.0;
+  task->flags       = sofa_FLAG_SPINNING | sofa_FLAG_CYCLING |
+                      sofa_FLAG_REVERSALS;
+  task->shape       = sofa_SHAPE_SOFA;
+  task->turns       = 0;
+  task->easing      = easing_LINEAR; /* row 0, "None" */
+  task->reversing   = 0.0;
 }
 
-/* pick the model and every colour afresh */
+/* pick the model, easing and every colour afresh */
 static void sofa_randomise(sofa_task_t *task)
 {
-  task->shape = (sofa_shape_t) rng_range(&task->rng, sofa_SHAPE__LIMIT);
-  task->turns = 0;
-  task->bg    = colour_random(&task->rng);
-  task->line  = colour_random_contrast(&task->rng, task->bg);
-  task->dot   = colour_random_contrast(&task->rng, task->bg);
+  task->shape     = (sofa_shape_t) rng_range(&task->rng, sofa_SHAPE__LIMIT);
+  task->turns     = 0;
+  task->easing    = (easing_kind_t) rng_range(&task->rng, easing_NKINDS);
+  task->reversing = 0.0;
+  task->bg        = colour_random(&task->rng);
+  task->line      = colour_random_contrast(&task->rng, task->bg);
+  task->dot       = colour_random_contrast(&task->rng, task->bg);
 }
 
 static result_t sofa_init(sofa_task_t *task)
@@ -1380,11 +1429,27 @@ static result_t sofa_init(sofa_task_t *task)
 
   wuss_colourlist_init_pair(&task->colours, wuss, &task->line, &task->bg);
 
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
-
   taskapp_save_row(&task->base, task->menu_items, SOFA_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->view_items, SOFA_VIEW_SOLID, "Solid",
+                          wuss_MENU_ITEM_NONE, "S");
+
+  /* shaded from the start, so that L does nothing to the initial wireframe */
+  WUSS_MENU_ITEM_SHORTCUT(task->view_items, SOFA_VIEW_MOVE_LIGHT, "Move light",
+                          wuss_MENU_ITEM_DISABLED, "L");
+
+  WUSS_MENU_ITEM_MENU(task->view_items, SOFA_VIEW_COLOURS, "Colours",
+                      wuss_MENU_ITEM_NONE, &task->colours.menu);
+
+  WUSS_MENU_TITLE(task->view_menu, "View", task->view_items,
+                 NELEMS(task->view_items));
+
+  WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_VIEW, "View",
+                      wuss_MENU_ITEM_NONE, &task->view_menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_PAUSE, "Pause",
+                          wuss_MENU_ITEM_DASHED, "SPACE");
 
   task->mesh.shape = sofa_SHAPE__LIMIT; /* built at the first redraw */
 
@@ -1400,19 +1465,21 @@ static result_t sofa_init(sofa_task_t *task)
                  NELEMS(task->model_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_MODEL, "Model",
-                      wuss_MENU_ITEM_DASHED, &task->model_menu);
-
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_SOLID, "Solid",
-                          wuss_MENU_ITEM_NONE, "S");
+                      wuss_MENU_ITEM_NONE, &task->model_menu);
 
   WUSS_MENU_ITEM(task->menu_items, SOFA_MENU_CYCLE, "Auto-cycle",
                  wuss_MENU_ITEM_NONE);
 
-  WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_COLOURS, "Colours",
-                      wuss_MENU_ITEM_NONE, &task->colours.menu);
+  WUSS_MENU_ITEM(task->menu_items, SOFA_MENU_REVERSALS, "Reversals",
+                 wuss_MENU_ITEM_NONE);
+
+  easingmenu_init(&task->easings);
+
+  WUSS_MENU_ITEM_MENU(task->menu_items, SOFA_MENU_EASING, "Easing",
+                      wuss_MENU_ITEM_NONE, &task->easings.menu);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_RANDOMISE, "Randomise",
-                          wuss_MENU_ITEM_DASHED, "^R");
+                          wuss_MENU_ITEM_NONE, "^R");
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");
 
@@ -1452,7 +1519,7 @@ static result_t sofa_redraw(const wuss_event_t *event, void *task_data)
   if (sc->mesh.shape != (int) sc->shape)
     mesh_build(&sc->mesh, sc->shape);
 
-  if (sc->solid)
+  if (sc->flags & sofa_FLAG_SOLID)
   {
     /* lock the stipple to the content, as partial redraws must agree */
     origin = POINT(bounds->x0 - sx, bounds->y0 - sy);
@@ -1464,17 +1531,27 @@ static result_t sofa_redraw(const wuss_event_t *event, void *task_data)
   return result_OK;
 }
 
-/* set every tick from the task's state, for the next open and in place on
- * any level now open, as an ADJUST pick leaves the menu open */
+/* set every tick and shade from the task's state, for the next open and in
+ * place on any level now open, as an ADJUST pick leaves the menu open */
 static void sofa_menu_update(sofa_task_t *sc)
 {
   wuss_menu_handle_t h;
 
   h = sc->base.menu_handle;
   wuss_menu_tick_exclusive_live(h, &sc->model_menu, sc->shape);
-  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_PAUSE, !sc->spinning);
-  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_SOLID, sc->solid);
-  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_CYCLE, sc->cycling);
+  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_PAUSE,
+                           (sc->flags & sofa_FLAG_SPINNING) == 0);
+  wuss_menu_tick_item_live(h, &sc->view_menu, SOFA_VIEW_SOLID,
+                           (sc->flags & sofa_FLAG_SOLID) != 0);
+  wuss_menu_tick_item_live(h, &sc->view_menu, SOFA_VIEW_MOVE_LIGHT,
+                           (sc->flags & sofa_FLAG_MOVE_LIGHT) != 0);
+  wuss_menu_disable_item_live(h, &sc->view_menu, SOFA_VIEW_MOVE_LIGHT,
+                              (sc->flags & sofa_FLAG_SOLID) == 0);
+  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_CYCLE,
+                           (sc->flags & sofa_FLAG_CYCLING) != 0);
+  wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_REVERSALS,
+                           (sc->flags & sofa_FLAG_REVERSALS) != 0);
+  wuss_menu_tick_exclusive_live(h, &sc->easings.menu, sc->easing);
 }
 
 static result_t sofa_mouse(wuss_window_t *window,
@@ -1501,14 +1578,15 @@ static result_t sofa_mouse(wuss_window_t *window,
   }
   else if (button & wuss_BUTTON_SELECT)
   {
-    sc->spinning = !sc->spinning;
+    sc->flags ^= sofa_FLAG_SPINNING;
   }
 
   return result_OK;
 }
 
-/* Up/Down step to the previous/next model; Left/Right step the rotation
- * back/forward while paused. Anything else is passed back unclaimed. */
+/* Up/Down step to the previous/next model; Left/Right step the rotation (of
+ * the light, if that is what turns) back/forward while paused. Anything else
+ * is passed back unclaimed. */
 static result_t sofa_key(sofa_task_t *sc, int code)
 {
   int dir;
@@ -1517,9 +1595,10 @@ static result_t sofa_key(sofa_task_t *sc, int code)
   {
   case wuss_KEY_LEFT:
   case wuss_KEY_RIGHT:
-    if (sc->spinning)
+    if (sc->flags & sofa_FLAG_SPINNING)
       return result_WUSS_KEY_UNCLAIMED;
-    sc->angle += (code == wuss_KEY_LEFT ? -1 : 1) * SOFA_KEY_STEP;
+    *sofa_turning_angle(sc) += (code == wuss_KEY_LEFT ? -1 : 1) * SOFA_KEY_STEP;
+    sc->reversing            = 0.0; /* a run resumed later would undo the step */
     wuss_window_invalidate_visible(sc->base.window);
     return result_OK;
 
@@ -1555,6 +1634,7 @@ static result_t sofa_scroll(wuss_window_t *window,
 static result_t sofa_idle(void *task_data)
 {
   sofa_task_t *task;
+  double      *angle;
 
   task = task_data;
 
@@ -1565,18 +1645,42 @@ static result_t sofa_idle(void *task_data)
   if (task->base.window == NULL)
     return result_OK;
 
-  if (!task->spinning)
+  if ((task->flags & sofa_FLAG_SPINNING) == 0)
     return result_OK;
 
-  task->angle += SOFA_SPIN_PER_FRAME;
-  if (task->angle > 2.0 * M_PI)
+  angle = sofa_turning_angle(task);
+
+  if ((task->flags & sofa_FLAG_REVERSALS) && task->reversing <= 0.0 &&
+      rng_range(&task->rng, SOFA_REVERSE_ODDS) == 0)
   {
-    task->angle -= 2.0 * M_PI;
-    if (task->cycling && ++task->turns >= SOFA_ROTATIONS_PER_MODEL)
+    task->reversing    = 1.0;
+    task->reverse_from = *angle;
+  }
+
+  if (task->reversing > 0.0)
+  {
+    /* same duration as a linear run at the spin rate; the chosen curve shapes
+     * it. The angle may go below zero and is not wrapped, so the ground made
+     * up afterwards does not count as another turn */
+    task->reversing = MAX(task->reversing -
+                          SOFA_SPIN_PER_FRAME / SOFA_REVERSE_ANGLE, 0.0);
+    *angle          = task->reverse_from -
+                      SOFA_REVERSE_ANGLE * easing(task->easing, easing_IN_OUT,
+                                                  1.0 - task->reversing);
+  }
+  else
+  {
+    *angle += SOFA_SPIN_PER_FRAME;
+    if (*angle > 2.0 * M_PI)
     {
-      task->turns = 0;
-      task->shape = (task->shape + 1) % sofa_SHAPE__LIMIT;
-      sofa_menu_update(task);
+      *angle -= 2.0 * M_PI;
+      if ((task->flags & sofa_FLAG_CYCLING) &&
+          ++task->turns >= SOFA_ROTATIONS_PER_MODEL)
+      {
+        task->turns = 0;
+        task->shape = (task->shape + 1) % sofa_SHAPE__LIMIT;
+        sofa_menu_update(task);
+      }
     }
   }
 
@@ -1589,23 +1693,47 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
 {
   if (wuss_menu_select_is(event, &sc->base.menu, SOFA_MENU_PAUSE))
   {
-    sc->spinning = !sc->spinning;
+    sc->flags ^= sofa_FLAG_SPINNING;
     sofa_menu_update(sc);
     return result_OK;
   }
 
-  if (wuss_menu_select_is(event, &sc->base.menu, SOFA_MENU_SOLID))
+  if (wuss_menu_select_is(event, &sc->view_menu, SOFA_VIEW_SOLID))
   {
-    sc->solid = !sc->solid;
+    sc->flags    ^= sofa_FLAG_SOLID;
+    sc->reversing = 0.0; /* the turning angle may have changed */
     sofa_menu_update(sc);
     wuss_window_invalidate_visible(sc->base.window);
     return result_OK;
   }
 
+  if (wuss_menu_select_is(event, &sc->view_menu, SOFA_VIEW_MOVE_LIGHT))
+  {
+    /* the light stays where it was left when the model takes over again */
+    sc->flags    ^= sofa_FLAG_MOVE_LIGHT;
+    sc->reversing = 0.0;
+    sofa_menu_update(sc);
+    return result_OK;
+  }
+
   if (wuss_menu_select_is(event, &sc->base.menu, SOFA_MENU_CYCLE))
   {
-    sc->cycling = !sc->cycling;
-    sc->turns   = 0; /* a re-enabled cycle gives the model its full turns */
+    sc->flags ^= sofa_FLAG_CYCLING;
+    sc->turns  = 0; /* a re-enabled cycle gives the model its full turns */
+    sofa_menu_update(sc);
+    return result_OK;
+  }
+
+  if (wuss_menu_select_is(event, &sc->base.menu, SOFA_MENU_REVERSALS))
+  {
+    sc->flags ^= sofa_FLAG_REVERSALS;
+    sofa_menu_update(sc);
+    return result_OK;
+  }
+
+  if (event->data.menu_select.menu == &sc->easings.menu)
+  {
+    sc->easing = (easing_kind_t) event->data.menu_select.index;
     sofa_menu_update(sc);
     return result_OK;
   }

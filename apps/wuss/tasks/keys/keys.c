@@ -1,4 +1,4 @@
-/* wuss/tasks/keys/keys.c -- key input demo task */
+/* wuss/tasks/keys/keys.c -- key input task */
 
 #ifdef WUSS_APP
 
@@ -55,7 +55,7 @@ static result_t keys_init(keys_task_t *task)
   int      fh;
   size2d_t size;
 
-  task->font = wuss_get_font_n(task->base.wuss, 0);
+  task->font = wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   task->bg   = colour_rgb(0xFF, 0xFF, 0xFF);
   task->fg   = colour_rgb(0x00, 0x00, 0x00);
 
@@ -238,7 +238,7 @@ result_t keys_app_create(wuss_t *wuss)
   {
     .name          = "Keys",
     .purpose       = "Key input and focus",
-    .singleton     = true,
+    .flags         = taskapp_desc_FLAG_SINGLETON,
     .instance_size = sizeof(keys_task_t),
     .init          = (taskapp_init_fn_t) keys_init,
     .handle        = keys_handle

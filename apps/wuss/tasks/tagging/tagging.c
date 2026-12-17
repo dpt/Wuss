@@ -1,4 +1,4 @@
-/* wuss/tasks/tagging/tagging.c -- tag cloud demo task */
+/* wuss/tasks/tagging/tagging.c -- tag cloud task */
 
 #ifdef WUSS_APP
 
@@ -685,7 +685,7 @@ result_t tagging_app_create(wuss_t *wuss)
   static const taskapp_desc_t desc =
   {
     "Tagging",
-    "Tag cloud",
+    "Tag cloud component test",
     (taskapp_create_fn_t) tagging_create
   };
 

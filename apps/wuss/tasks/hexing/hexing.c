@@ -113,13 +113,12 @@ const taskapp_desc_t hexing_desc =
   .name          = "Hexing",
   .purpose       = "Hex editor",
   .data_load     = hexing_load,
-  .drop_only     = true,
+  .flags         = taskapp_desc_FLAG_DROP_ONLY | taskapp_desc_FLAG_EDITS_ANY,
   .instance_size = sizeof(hexing_t),
   .handle        = hexing_handle,
   .save_name     = "Data",
   .save          = hexing_save,
-  .modified      = hexing_modified,
-  .edits_any     = true
+  .modified      = hexing_modified
 };
 
 /* ----------------------------------------------------------------------- */
@@ -861,12 +860,11 @@ static void hexing_font(hexing_t *hx)
 /* open the window on hx->doc */
 static result_t hexing_build(hexing_t *hx)
 {
-  result_t    rc;
-  int         w;
-  int         h;
-  int         status_h;
-  filetype_t  type;
-  const char *dot;
+  result_t   rc;
+  int        w;
+  int        h;
+  int        status_h;
+  filetype_t type;
 
   hexing_font(hx);
 
@@ -882,7 +880,7 @@ static result_t hexing_build(hexing_t *hx)
                                        status_h + HX_DIVIDER),
                              "Hexing",
                              (wuss_WINDOW_DEFAULT & ~wuss_WINDOW_HSCROLL) |
-                             wuss_WINDOW_FOCUSABLE,
+                             wuss_WINDOW_FOCUSABLE | wuss_WINDOW_TEXT,
                              wuss_BACKDROP_COLOUR(wuss_COLOUR_WHITE),
                              SIZE2D(w, h), SIZE2D(w, MIN(h, hx->ch * 4)),
                              &hx->base.window);
@@ -915,8 +913,7 @@ static result_t hexing_build(hexing_t *hx)
 
   /* ponytail: the type comes from the extension, so on RISC OS a save to a
    * new name is typed Data; read the source's type if that matters */
-  dot  = strrchr(path_leaf(hx->base.path), '.');
-  type = filetype_from_ext(dot != NULL ? dot + 1 : NULL);
+  type = filetype_from_path(hx->base.path);
   wuss_saveas_set_filetype(hx->base.saveas, &type);
 
   hexing_menu_build(hx);

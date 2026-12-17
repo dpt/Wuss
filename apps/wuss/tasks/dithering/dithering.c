@@ -1,4 +1,4 @@
-/* wuss/tasks/dithering/dithering.c -- error-diffusion dithering demo task */
+/* wuss/tasks/dithering/dithering.c -- error-diffusion dithering task */
 
 #ifdef WUSS_APP
 
@@ -711,17 +711,13 @@ static int dithering_fixed_row(const dithering_task_t *dt)
 /* one "Scale view" dialogue for every instance */
 static displaymenu_scale_t dithering_scaleview;
 
-/* The "Scale view" dialogue's choice */
-static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
-                                           int                     percent,
-                                           void                   *opaque)
+/* Scale the view as a "Scale view" choice asks. */
+static void dithering_scale(dithering_task_t       *dt,
+                            wuss_scaleview_choice_t choice,
+                            int                     percent)
 {
-  dithering_task_t *dt;
-
-  dt = ((displaymenu_scale_t *) opaque)->owner;
-
-  if (dt == NULL || dt->base.window == NULL)
-    return result_OK;
+  if (dt->base.window == NULL)
+    return;
 
   dt->scale = displaymenu_scale_percent(dt->base.window, choice, percent,
                                         dt->source.size);
@@ -731,6 +727,18 @@ static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
   wuss_window_invalidate_visible(dt->base.window);
   if (dithering_fit(dt) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
     (void) wuss_window_place(dt->base.window, &displaymenu_fit_place);
+}
+
+/* The "Scale view" dialogue's choice */
+static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
+                                           int                     percent,
+                                           void                   *opaque)
+{
+  dithering_task_t *dt;
+
+  dt = ((displaymenu_scale_t *) opaque)->owner;
+  if (dt != NULL)
+    dithering_scale(dt, choice, percent);
 
   return result_OK;
 }
@@ -1099,7 +1107,8 @@ static result_t dithering_redraw(dithering_task_t   *dt,
 
   bmfont_get_info(font, NULL, NULL, &ascent, NULL);
   pos = POINT(x + 2, y + 2 + ascent);
-  return wuss_text_draw(dt->base.wuss, 0, event->data.redraw.scr, label,
+  return wuss_text_draw(dt->base.wuss, wuss_FONT_SLOT_REGULAR,
+                        event->data.redraw.scr, label,
                         (int) strlen(label), colour_rgb(0x00, 0x00, 0x00),
                         colour_rgb(0xFF, 0xFF, 0xFF), &pos, NULL);
 }
@@ -1466,6 +1475,15 @@ static result_t dithering_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_KEY:
+    /* 1 to 9 scale the view to 100% to 900% */
+    if (event->data.key.code >= '1' && event->data.key.code <= '9' &&
+        (event->data.key.modifiers &
+         (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
+    {
+      dithering_scale(dt, wuss_SCALEVIEW_SCALE,
+                      (event->data.key.code - '0') * 100);
+      return result_OK;
+    }
     return wuss_menu_dispatch_shortcut(dt->base.delegate, &dt->base.menu,
                                        event);
 
@@ -1479,11 +1497,12 @@ const taskapp_desc_t dithering_desc =
   .name          = "Dithering",
   .purpose       = "Error-diffusion image dithering",
   .data_load     = (taskapp_data_load_fn_t) dithering_show,
-  .drop_only     = true,
+  .flags         = taskapp_desc_FLAG_DROP_ONLY |
+                   taskapp_desc_FLAG_ALL_WINDOWS, /* the palette window takes
+                                                   * clicks too */
   .instance_size = sizeof(dithering_task_t),
   .init          = (taskapp_init_fn_t) dithering_init,
   .handle        = dithering_handle,
-  .all_windows   = true, /* the palette window takes clicks too */
   .save          = dithering_saveas_save,
   .save_bitmap   = dithering_saveas_bitmap,
   .data_load_bitmap = dithering_show_bitmap,

@@ -46,6 +46,11 @@ struct wuss_icon
   wuss_colour_t     raw_fg;      /* spec fg/bg/swatch as given, symbolic */
   wuss_colour_t     raw_bg;      /* colours kept, so a theme switch can */
   wuss_colour_t     raw_swatch;  /* resolve them again */
+  unsigned long     display;     /* wuss_ICON_TYPE_WRITABLE: its rule's
+                                  * display character, taken at create, or
+                                  * 0 to show the text */
+  char             *shown;       /* owned; with display, the buffer
+                                  * wuss__writable_shown fills, else NULL */
 };
 
 /* A writable's text sits this far inside its bbox: the 1px outline plus a
@@ -325,6 +330,25 @@ int wuss__writable_text_x(const wuss_t *wuss, const wuss_icon_t *icon);
 int wuss__writable_index_for_x(const wuss_t      *wuss,
                                const wuss_icon_t *icon,
                                int                doc_x);
+
+/* The string writable "icon" draws: its text, or with a display character
+ * one copy of that per character, in icon->shown. Valid until the text next
+ * changes. */
+const char *wuss__writable_shown(const wuss_icon_t *icon);
+
+/* Map byte "index" into writable "icon"'s text to the matching byte index
+ * into wuss__writable_shown's string. */
+int wuss__writable_shown_index(const wuss_icon_t *icon, int index);
+
+/* The rule "validation" (a wuss_icon_spec::validation value) names on
+ * "window": a built-in rule, one of the window's, or NULL for none or an
+ * index the window's table lacks. */
+const wuss_validation_t *wuss__validation_rule(const wuss_window_t *window,
+                                               int                  validation);
+
+/* Whether "rule" (NULL for none) lets printable "codepoint" in. */
+int wuss__validation_allows(const wuss_validation_t *rule,
+                            unsigned long            codepoint);
 
 /* Remove the caret, invalidating its icon. No-op when there is none. */
 void wuss__caret_clear(wuss_t *wuss);

@@ -655,6 +655,7 @@ static void wuss__icon_draw_writable(const icon_draw_ctx_t *c)
   screen_t           clipped;
   int                ascent;
   point_t            pos;
+  const char        *shown;
   point_t            caret;
   int                lo;
   int                hi;
@@ -682,16 +683,19 @@ static void wuss__icon_draw_writable(const icon_draw_ctx_t *c)
   bmfont_get_info(c->font, NULL, NULL, &ascent, NULL);
   pos.x = b->x0 + wuss__writable_text_x(c->wuss, icon);
   pos.y = b->y0 + (b->y1 - b->y0 - ascent) / 2 + ascent;
-  wuss__text_draw_str(c->wuss, c->font, &clipped, icon->spec.text, ink,
+  shown = wuss__writable_shown(icon);
+  wuss__text_draw_str(c->wuss, c->font, &clipped, shown, ink,
                       wuss__icon_text_ground(c, bg), &pos, NULL);
 
   if (c->wuss->caret.icon == icon
       && c->wuss->caret.anchor != c->wuss->caret.index)
   {
-    lo = MIN(c->wuss->caret.anchor, c->wuss->caret.index);
-    hi = MAX(c->wuss->caret.anchor, c->wuss->caret.index);
-    sel.x0 = pos.x + (int) bmfont_caret_x(c->font, icon->spec.text, lo, NULL);
-    sel.x1 = pos.x + (int) bmfont_caret_x(c->font, icon->spec.text, hi, NULL);
+    lo = wuss__writable_shown_index(icon, MIN(c->wuss->caret.anchor,
+                                              c->wuss->caret.index));
+    hi = wuss__writable_shown_index(icon, MAX(c->wuss->caret.anchor,
+                                              c->wuss->caret.index));
+    sel.x0 = pos.x + (int) bmfont_caret_x(c->font, shown, lo, NULL);
+    sel.x1 = pos.x + (int) bmfont_caret_x(c->font, shown, hi, NULL);
     sel.y0 = b->y0 + 1;
     sel.y1 = b->y1 - 1;
     if (!box_intersection(&clipped.clip, &sel, &sel_clip))
@@ -699,15 +703,15 @@ static void wuss__icon_draw_writable(const icon_draw_ctx_t *c)
       selscr      = clipped;
       selscr.clip = sel_clip;
       wuss__fill_colour(c->wuss, &selscr, &sel, ink, c->origin);
-      wuss__text_draw_str(c->wuss, c->font, &selscr, icon->spec.text, bg, ink,
+      wuss__text_draw_str(c->wuss, c->font, &selscr, shown, bg, ink,
                           &pos, NULL);
     }
   }
 
   if (c->wuss->caret.icon == icon)
   {
-    caret.x = pos.x + (int) bmfont_caret_x(c->font, icon->spec.text,
-                                           c->wuss->caret.index, NULL);
+    lo      = wuss__writable_shown_index(icon, c->wuss->caret.index);
+    caret.x = pos.x + (int) bmfont_caret_x(c->font, shown, lo, NULL);
     caret.y = pos.y;
     bmfont_draw_caret(c->font, &clipped,
                       c->wuss->palette[wuss__resolve_colour(c->wuss,

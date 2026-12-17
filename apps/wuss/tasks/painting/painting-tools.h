@@ -64,6 +64,13 @@ void painting_draw_ants(const painting_task_t *pt,
                         int                    ox,
                         int                    oy);
 
+/* during a mask edit, tint red the canvas pixels the mask leaves out, the
+ * more so the less selected, the canvas at (ox, oy) */
+result_t painting_draw_mask(const painting_task_t *pt,
+                            screen_t              *scr,
+                            int                    ox,
+                            int                    oy);
+
 /* redraw where the ants march, for their next step */
 void painting_invalidate_ants(painting_task_t *pt);
 

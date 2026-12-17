@@ -313,7 +313,7 @@ static result_t chars_edit(chars_task_t *task)
   (void) chars_fontmenu(task);
   name = wuss_fontmenu_name(task->base.wuss, task->current);
   if (name == NULL)
-    name = wuss_get_font_name_n(task->base.wuss, 0);
+    name = wuss_get_font_name_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   if (name == NULL)
     return result_OK;
 
@@ -410,7 +410,6 @@ static void chars_zoom_redraw(chars_task_t *task, const wuss_event_t *event)
   const box_t   *bounds;
   int            fw, fh, ascent, zoom;
   int            x, y, i, len;
-  void          *pixels;
   bitmap_t       glyph;
   screen_t       gscr;
   point_t        pos;
@@ -431,32 +430,28 @@ static void chars_zoom_redraw(chars_task_t *task, const wuss_event_t *event)
   if (fw <= 0 || fh <= 0 || bmfont_lookup(task->font, task->zoom_cp) < 0)
     return; /* no glyph in this font */
 
-  pixels = malloc((size_t) fw * (size_t) fh * 4);
-  if (pixels == NULL)
+  if (bitmap_create(NULL, &glyph, SIZE2D(fw, fh), pixelfmt_rgba8888, NULL) !=
+      result_OK)
   {
     wuss_oom(task->base.wuss);
     return;
   }
 
-  if (bitmap_init(NULL, &glyph, SIZE2D(fw, fh), pixelfmt_rgba8888, fw * 4, NULL,
-                  pixels) == result_OK)
-  {
-    bitmap_clear(&glyph, task->bg);
-    screen_for_bitmap(&gscr, &glyph);
-    pos.x = 0;
-    pos.y = ascent;
-    len   = utf8_encode(task->zoom_cp, utf8);
-    (void) bmfont_draw(task->font, &gscr, utf8, len, task->fg, task->bg, NULL,
-                       &pos, NULL);
+  bitmap_clear(&glyph, task->bg);
+  screen_for_bitmap(&gscr, &glyph);
+  pos.x = 0;
+  pos.y = ascent;
+  len   = utf8_encode(task->zoom_cp, utf8);
+  (void) bmfont_draw(task->font, &gscr, utf8, len, task->fg, task->bg, NULL,
+                     &pos, NULL);
 
-    dst        = (box_t) BOX_POS_SIZE(x, y, fw * zoom, fh * zoom);
-    scale.xmul = zoom;
-    scale.ymul = zoom;
-    scale.xdiv = 1;
-    scale.ydiv = 1;
-    (void) screen_copy_bitmap_scaled(scr, &dst, &glyph, &scale);
-  }
-  free(pixels);
+  dst        = (box_t) BOX_POS_SIZE(x, y, fw * zoom, fh * zoom);
+  scale.xmul = zoom;
+  scale.ymul = zoom;
+  scale.xdiv = 1;
+  scale.ydiv = 1;
+  (void) screen_copy_bitmap_scaled(scr, &dst, &glyph, &scale);
+  free(glyph.base);
 
   for (i = 0; i <= fw; i++)
     screen_fill_rect(scr, x + i * zoom, y, SIZE2D(1, fh * zoom + 1), task->mg);
@@ -662,7 +657,7 @@ static result_t chars_init(chars_task_t *task)
 
   /* tick the system font's row, if the picker lists it. fonts[current]
    * stays NULL: the system font is wuss's, not ours to release. */
-  sysname = wuss_get_font_name_n(wuss, 0);
+  sysname = wuss_get_font_name_n(wuss, wuss_FONT_SLOT_REGULAR);
   if (sysname != NULL)
     task->current = chars_font_index(task, sysname);
 

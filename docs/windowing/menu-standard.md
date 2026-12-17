@@ -66,27 +66,32 @@ there to break up length.
   `Edit style, Remove` above its list of styles), however short the
   submenu.
 
-For example, Sofa. Logically it has `File ⇒` (Save), `View ⇒` (Colours) and
-one object, the simulation (Pause, Model, Auto-cycle, Randomise, Reset).
-Reduced, it becomes:
+For example, Sofa. Logically it has `File ⇒` (Save), `View ⇒` (Solid,
+Move light, Colours) and one object, the simulation (Pause, Model, Auto-cycle,
+Reversals, Easing, Randomise, Reset). `File ⇒` reduces to `Save ⇒`. `View ⇒`
+has three rows, so it stays:
 
 ```
 Sofa
   Save         ⇒ F3
-  Colours      ⇒
+  View         ⇒
   ----------------------
   Pause          Space
   Model        ⇒
   Auto-cycle
+  Reversals
+  Easing       ⇒
   Randomise      ^R
   Reset          R
 ```
 
 ## Save
 
-`Save ⇒` opens the `wuss_saveas` box as its submenu (set the row's `window`
-to `wuss_saveas_window`). `F3` opens the same box on its own through
-`wuss_saveas_open`. Every app with Save binds `F3`.
+`Save ⇒` opens the `wuss_saveas` box as its submenu (bind the row with
+`wuss_saveas_attach`). `F3` opens the same box on its own through
+`wuss_saveas_open`. Every app with Save binds `F3`. The app has one Save As
+box, shared by every task: never set a row's `window` to
+`wuss_saveas_window` directly, or the box can show another task's file.
 
 The row is `Save`, not `Save PNG`. Once an app can save in a second format,
 `Save ⇒` becomes a submenu of formats. Each format opens its own save box.

@@ -91,12 +91,12 @@ doughnut_task_t;
 
 enum
 {
-  DOUGHNUT_MENU_PAUSE = 0,
-  DOUGHNUT_MENU_SAVE,
+  DOUGHNUT_MENU_SAVE = 0,
+  DOUGHNUT_MENU_COLOURS,
+  DOUGHNUT_MENU_PAUSE,
   DOUGHNUT_MENU_TUBE,
   DOUGHNUT_MENU_MAJOR,
   DOUGHNUT_MENU_MINOR,
-  DOUGHNUT_MENU_COLOURS,
   DOUGHNUT_MENU_RANDOMISE,
   DOUGHNUT_MENU_RESET
 };
@@ -257,11 +257,14 @@ static result_t doughnut_init(doughnut_task_t *task)
 
   wuss_colourlist_init_pair(&task->colours, wuss, &task->fg, &task->bg);
 
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, DOUGHNUT_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
-
   taskapp_save_row(&task->base, task->menu_items, DOUGHNUT_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
+
+  WUSS_MENU_ITEM_MENU(task->menu_items, DOUGHNUT_MENU_COLOURS, "Colours",
+                      wuss_MENU_ITEM_NONE, &task->colours.menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, DOUGHNUT_MENU_PAUSE, "Pause",
+                          wuss_MENU_ITEM_DASHED, "SPACE");
 
   for (i = 0; i < NELEMS(task->tube_items); i++)
     WUSS_MENU_ITEM(task->tube_items, i, doughnut_tubes[i].name,
@@ -271,7 +274,7 @@ static result_t doughnut_init(doughnut_task_t *task)
                  NELEMS(task->tube_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, DOUGHNUT_MENU_TUBE, "Tube",
-                      wuss_MENU_ITEM_DASHED, &task->tube_menu);
+                      wuss_MENU_ITEM_NONE, &task->tube_menu);
 
   for (i = 0; i < NELEMS(task->major_items); i++)
   {
@@ -294,11 +297,8 @@ static result_t doughnut_init(doughnut_task_t *task)
   task->menu_items[DOUGHNUT_MENU_MAJOR].shortcut = "[ ]";
   task->menu_items[DOUGHNUT_MENU_MINOR].shortcut = ", .";
 
-  WUSS_MENU_ITEM_MENU(task->menu_items, DOUGHNUT_MENU_COLOURS, "Colours",
-                      wuss_MENU_ITEM_NONE, &task->colours.menu);
-
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, DOUGHNUT_MENU_RANDOMISE,
-                          "Randomise", wuss_MENU_ITEM_DASHED, "^R");
+                          "Randomise", wuss_MENU_ITEM_NONE, "^R");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, DOUGHNUT_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");

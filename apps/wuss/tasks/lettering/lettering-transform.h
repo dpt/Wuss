@@ -23,6 +23,8 @@ typedef struct letteringtransform_params
   int      flip_h;  /* non-zero to mirror within the advance, before the
                      * matrix applies */
   int      flip_v;  /* non-zero to mirror top to bottom, likewise */
+  int      italic;  /* non-zero to slant, after the flips and before the
+                     * matrix. See letteringface_slant */
 }
 letteringtransform_params_t;
 

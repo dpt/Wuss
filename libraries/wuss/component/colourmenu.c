@@ -31,10 +31,10 @@
  * when the palette changes. */
 struct wuss__colourmenu
 {
-  int               npalette;  /* palette rows in menu, None excluded */
   wuss_menu_t      *menu;      /* one block: menu, items, then labels */
   wuss_menu_item_t *items;
   char             *title;
+  int               npalette;  /* palette rows in menu, None excluded */
   int               with_none; /* caller's last wuss_colourmenu_set_none */
 };
 

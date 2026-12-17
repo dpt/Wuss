@@ -18,12 +18,91 @@ bmfont_t *wuss__icon_font(const wuss_t *wuss, const wuss_icon_t *icon)
 
   font = wuss->fonts.fonts[wuss_ICON_FONT_OF(icon->spec.flags)];
   if (font == NULL)
-    font = wuss->fonts.fonts[0];
+    font = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
 
   return font;
 }
 
 /* ----------------------------------------------------------------------- */
+
+/* Byte length of writable "icon"'s display character; 1 without one, so
+ * shown indices equal text indices. */
+static int writable_display_len(const wuss_icon_t *icon)
+{
+  char utf8[4];
+
+  if (icon->display == 0)
+    return 1;
+
+  return utf8_encode(icon->display, utf8);
+}
+
+/* Number of characters in the first "index" bytes of "text". */
+static int writable_runes(const char *text, int index)
+{
+  unsigned long codepoint;
+  int           runes;
+  int           i;
+  int           n;
+
+  runes = 0;
+  for (i = 0; i < index; i += MAX(n, 1)) /* a bad byte counts as one */
+  {
+    n = utf8_decode(text + i, index - i, &codepoint);
+    runes++;
+  }
+
+  return runes;
+}
+
+const char *wuss__writable_shown(const wuss_icon_t *icon)
+{
+  int  n;
+  int  runes;
+  int  i;
+  char utf8[4];
+
+  if (icon->display == 0 || icon->shown == NULL)
+    return icon->spec.text;
+
+  n     = utf8_encode(icon->display, utf8);
+  runes = writable_runes(icon->spec.text, (int) strlen(icon->spec.text));
+  for (i = 0; i < runes; i++)
+    memcpy(icon->shown + i * n, utf8, (size_t) n);
+  icon->shown[runes * n] = '\0';
+
+  return icon->shown;
+}
+
+int wuss__writable_shown_index(const wuss_icon_t *icon, int index)
+{
+  if (icon->display == 0 || icon->shown == NULL)
+    return index;
+
+  return writable_runes(icon->spec.text, index) * writable_display_len(icon);
+}
+
+/* Map byte "shown" into wuss__writable_shown's string back to the matching
+ * byte index into writable "icon"'s text. */
+static int writable_text_index(const wuss_icon_t *icon, int shown)
+{
+  unsigned long codepoint;
+  const char   *text;
+  int           len;
+  int           runes;
+  int           i;
+
+  if (icon->display == 0 || icon->shown == NULL)
+    return shown;
+
+  text  = icon->spec.text;
+  len   = (int) strlen(text);
+  runes = shown / writable_display_len(icon);
+  for (i = 0; i < len && runes > 0; runes--)
+    i += MAX(utf8_decode(text + i, len - i, &codepoint), 1);
+
+  return i;
+}
 
 /* Caret x relative to the start of the text; 0 without a font. */
 static int writable_caret_x(const wuss_t      *wuss,
@@ -36,7 +115,8 @@ static int writable_caret_x(const wuss_t      *wuss,
   if (font == NULL)
     return 0;
 
-  return (int) bmfont_caret_x(font, icon->spec.text, index, NULL);
+  return (int) bmfont_caret_x(font, wuss__writable_shown(icon),
+                              wuss__writable_shown_index(icon, index), NULL);
 }
 
 /* Width of the text area inside the outline and gap; at least 1. */
@@ -110,26 +190,29 @@ static result_t writable_changed(wuss_t *wuss)
 /* ----------------------------------------------------------------------- */
 
 /* Replace the selection (if any) with the clipboard text, dropping control
- * characters and anything that would overflow the field. */
+ * characters, characters the icon's rule refuses and anything that would
+ * overflow the field. */
 static result_t writable_paste(wuss_t *wuss)
 {
-  wuss_window_t *window;
-  wuss_icon_t   *icon;
-  char          *text;
-  const char    *src;
-  int            len;
-  int            index;
-  int            lo;
-  int            hi;
-  int            srclen;
-  int            i;
-  int            n;
-  int            m;
-  unsigned long  codepoint;
-  char           utf8[4];
+  wuss_window_t           *window;
+  wuss_icon_t             *icon;
+  const wuss_validation_t *rule;
+  char                    *text;
+  const char              *src;
+  int                      len;
+  int                      index;
+  int                      lo;
+  int                      hi;
+  int                      srclen;
+  int                      i;
+  int                      n;
+  int                      m;
+  unsigned long            codepoint;
+  char                     utf8[4];
 
   window = wuss->caret.window;
   icon   = wuss->caret.icon;
+  rule   = wuss__validation_rule(window, icon->spec.validation);
   text   = (char *) icon->spec.text;
   len    = (int) strlen(text);
   index  = wuss->caret.index;
@@ -151,7 +234,8 @@ static result_t writable_paste(wuss_t *wuss)
     if (n <= 0)
       break;
 
-    if (codepoint < 0x20 || (codepoint >= 0x7F && codepoint <= 0x9F))
+    if (codepoint < 0x20 || (codepoint >= 0x7F && codepoint <= 0x9F) ||
+        !wuss__validation_allows(rule, codepoint))
       continue;
 
     m = utf8_encode(codepoint, utf8);
@@ -242,20 +326,22 @@ int wuss__writable_index_for_x(const wuss_t      *wuss,
                                const wuss_icon_t *icon,
                                int                doc_x)
 {
-  bmfont_t *font;
-  int       len;
-  int       index;
+  bmfont_t   *font;
+  int         len;
+  const char *shown;
+  int         index;
 
   font = wuss__icon_font(wuss, icon);
   len  = (int) strlen(icon->spec.text);
   if (font == NULL)
     return len;
 
-  bmfont_find_caret(font, icon->spec.text, len, NULL,
+  shown = wuss__writable_shown(icon);
+  bmfont_find_caret(font, shown, (int) strlen(shown), NULL,
                     doc_x - (icon->spec.bbox.x0 +
                              wuss__writable_text_x(wuss, icon)),
                     &index, NULL);
-  return index;
+  return writable_text_index(icon, index);
 }
 
 result_t wuss__writable_key(wuss_t              *wuss,
@@ -263,20 +349,21 @@ result_t wuss__writable_key(wuss_t              *wuss,
                             wuss_key_modifiers_t modifiers,
                             int                 *claimed)
 {
-  result_t       rc;
-  wuss_window_t *window;
-  wuss_icon_t   *icon;
-  char          *text;
-  int            len;
-  int            index;
-  int            lo;
-  int            hi;
-  int            step;
-  unsigned long  codepoint;
-  int            n;
-  char           utf8[4];
-  char           saved;
-  int            replaced;
+  result_t                 rc;
+  wuss_window_t           *window;
+  wuss_icon_t             *icon;
+  char                    *text;
+  int                      len;
+  int                      index;
+  int                      lo;
+  int                      hi;
+  int                      step;
+  unsigned long            codepoint;
+  int                      n;
+  char                     utf8[4];
+  char                     saved;
+  const wuss_validation_t *rule;
+  int                      replaced;
 
   *claimed = 0;
 
@@ -320,6 +407,9 @@ result_t wuss__writable_key(wuss_t              *wuss,
     case 'C':
     case 'x':
     case 'X':
+      if (icon->display != 0)
+        return result_OK; /* hidden text never reaches the clipboard */
+
       *claimed = 1;
       if (!writable_selection(wuss, &lo, &hi))
         return result_OK;
@@ -445,6 +535,11 @@ result_t wuss__writable_key(wuss_t              *wuss,
     /* printable codepoints only: not C0/C1 controls or DEL, and not the key
      * constants above U+10FFFF, which utf8_encode refuses */
     if (code < 0x20 || (code >= 0x7F && code <= 0x9F))
+      return result_OK;
+
+    /* a key the rule refuses goes on to the task */
+    rule = wuss__validation_rule(window, icon->spec.validation);
+    if (!wuss__validation_allows(rule, (unsigned long) code))
       return result_OK;
 
     n = utf8_encode((unsigned long) code, utf8);

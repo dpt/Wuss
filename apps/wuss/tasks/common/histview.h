@@ -23,7 +23,7 @@ enum
   HISTVIEW__LIMIT
 };
 
-#define HISTVIEW_PANE_NICONS 2 /* Cumulative, Components */
+#define HISTVIEW_PANE_NICONS 3 /* Cumulative, Components label and arrow */
 
 /* A window plotting the histogram of a 32bpp bitmap above a grey ramp: luma
  * by default, or any mix of luma, red, green and blue, chosen from the

@@ -1,4 +1,4 @@
-/* wuss/tasks/common/taskapp.h -- icon bar app wrapper for the demo tasks */
+/* wuss/tasks/common/taskapp.h -- icon bar app wrapper for the tasks */
 
 #ifndef TASKS_TASKAPP_H
 #define TASKS_TASKAPP_H
@@ -24,6 +24,21 @@ typedef struct taskapp_desc taskapp_desc_t;
 
 typedef struct taskapp_instance taskapp_instance_t;
 
+/* taskapp_instance::flags bits; private to taskapp */
+enum
+{
+  taskapp_instance_FLAG_DISCARD          = 1u << 0, /* close without asking */
+  taskapp_instance_FLAG_CLOSE_AFTER_SAVE = 1u << 1, /* Save picked in the
+                                                     * prompt */
+  taskapp_instance_FLAG_CLOSE_NOW        = 1u << 2, /* saved: close at the
+                                                     * next idle */
+  taskapp_instance_FLAG_ADJUST_CLOSE     = 1u << 3  /* the prompt came from an
+                                                     * ADJUST close: close by
+                                                     * ADJUST again, so the
+                                                     * document's directory
+                                                     * opens */
+};
+
 /* The first member of an instance block that taskapp owns: see
  * taskapp_desc_t::instance_size. Filled in by taskapp, apart from what the
  * comments say the task sets. */
@@ -48,12 +63,7 @@ struct taskapp_instance
   taskapp_instance_t   *next;        /* every live instance */
   wuss_dcs_t           *dcs;         /* the close prompt, made when first
                                       * needed */
-  bool                  discard;     /* close without asking */
-  bool                  close_after_save; /* Save picked in the prompt */
-  bool                  close_now;   /* saved: close at the next idle */
-  bool                  adjust_close; /* the prompt came from an ADJUST
-                                      * close: close by ADJUST again, so the
-                                      * document's directory opens */
+  unsigned int          flags;       /* taskapp_instance_FLAG_* */
 };
 
 /* Open an instance as desc->create does for a task that manages its own
@@ -93,6 +103,25 @@ typedef result_t (*taskapp_new_fn_t)(wuss_t *wuss);
  * taskapp_spawn */
 typedef result_t (*taskapp_spawn_fn_t)(wuss_t *wuss, void *param, void **out);
 
+/* taskapp_desc::flags bits */
+enum
+{
+  taskapp_desc_FLAG_DROP_ONLY   = 1u << 0, /* SELECT on the icon opens nothing
+                                            * and the menu has no "New" row */
+  taskapp_desc_FLAG_SINGLETON   = 1u << 1, /* one instance only: the menu has
+                                            * no "New" row */
+  taskapp_desc_FLAG_NO_QUIT     = 1u << 2, /* the menu has no "Quit" row: a
+                                            * system app that stays on the icon
+                                            * bar */
+  taskapp_desc_FLAG_ALL_WINDOWS = 1u << 3, /* pass handle wuss_EVENT_MOUSE,
+                                            * wuss_EVENT_SCROLL and
+                                            * wuss_EVENT_KEY for every
+                                            * window */
+  taskapp_desc_FLAG_EDITS_ANY   = 1u << 4  /* "Open with" offers this app for
+                                            * every filetype; needs
+                                            * data_load */
+};
+
 /* A task's description of its app. Each task keeps one as a static const and
  * passes it to taskapp_install from its X_app_create. */
 struct taskapp_desc
@@ -102,12 +131,9 @@ struct taskapp_desc
   taskapp_create_fn_t  create;  /* opens an instance of the main window; NULL
                                  * for taskapp_instance_create to do so */
   taskapp_data_load_fn_t data_load; /* optional: file dropped on the icon */
-  bool                 drop_only;   /* SELECT on the icon opens nothing and
-                                     * the menu has no "New" row */
+  unsigned int         flags;        /* taskapp_desc_FLAG_* */
   taskapp_new_fn_t     new_dialogue; /* optional: see taskapp_new_fn_t */
-  bool                 singleton;    /* one instance only: the menu has no
-                                      * "New" row */
-  taskapp_create_fn_t  adjust;       /* optional: the menu gets a row for
+  taskapp_create_fn_t  adjust;      /* optional: the menu gets a row for
                                       * each of create and adjust, labelled
                                       * create_label and adjust_label */
   const char          *create_label; /* menu row for create, if adjust */
@@ -122,8 +148,6 @@ struct taskapp_desc
   bool               (*claims)(const char *path); /* optional: with opens,
                                       * claim only the paths this accepts,
                                       * leaving the rest to other apps */
-  bool                 no_quit;      /* the menu has no "Quit" row: a system
-                                      * app that stays on the icon bar */
   const char          *open_label;   /* optional: the menu gets a row of this
                                       * label after "New", whose submenu
                                       * open_menu gives each time it opens */
@@ -141,9 +165,6 @@ struct taskapp_desc
   taskapp_init_fn_t    init;         /* optional: see taskapp_init_fn_t */
   wuss_window_fn_t    *handle;       /* the task's events; see
                                       * taskapp_instance_create */
-  bool                 all_windows;  /* pass handle wuss_EVENT_MOUSE,
-                                      * wuss_EVENT_SCROLL and wuss_EVENT_KEY
-                                      * for every window */
   const char          *save_name;    /* Save As's initial leafname; with this
                                       * or save, the instance gets a PNG saveas
                                       * before init runs */
@@ -164,8 +185,6 @@ struct taskapp_desc
                                       * filetypes that a Filer's "Open with"
                                       * offers this app for, besides those
                                       * in opens; needs data_load */
-  bool                 edits_any;    /* "Open with" offers this app for every
-                                      * filetype; needs data_load */
 };
 
 /* The image filetypes DPTLib's bitmap_load reads: PNG, JPEG and GIF,
@@ -173,14 +192,15 @@ struct taskapp_desc
 extern const unsigned short taskapp_image_types[];
 
 /* Whether a Filer's "Open with" offers desc's app for files of RISC OS
- * filetype type: desc->edits_any, or the type is in desc->opens or
+ * filetype type: taskapp_desc_FLAG_EDITS_ANY, or the type is in desc->opens or
  * desc->edits. Never without desc->data_load. */
 bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type);
 
 /* Install the app for desc: a task with an icon bar icon (labelled name,
  * drawn with the application glyph) and a menu of Info, New (unless
- * desc->singleton or desc->drop_only), desc->open_label (if set), Hide and
- * Quit (unless desc->no_quit).
+ * taskapp_desc_FLAG_SINGLETON or taskapp_desc_FLAG_DROP_ONLY),
+ * desc->open_label (if set), Hide and Quit (unless
+ * taskapp_desc_FLAG_NO_QUIT).
  * SELECT or ADJUST on
  * the icon of a hidden app shows it again. Otherwise SELECT brings every
  * window of the app to the front or, when it has none, calls desc->create
@@ -196,13 +216,15 @@ bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type);
  * is acknowledged only if that returns result_OK. A wuss_MESSAGE_DATA_OPEN
  * broadcast (a file double-clicked in a Filer) whose filetype is in
  * desc->opens is acknowledged at once and then opened the same way; a load
- * that fails is left for desc->data_load to report. A Save As icon dropped
+ * that fails is left for desc->data_load to report. A file that does not
+ * exist (a stale pin) is acknowledged too, but opens no instance: the app
+ * reports it. A Save As icon dropped
  * on the icon, or on an instance's main window, gets a
  * wuss_MESSAGE_DATA_SAVE_ACK naming an unsafe scrap file (path_scrap) if
  * desc->data_load is set and, when desc->opens is, the type is in it; the
  * scrap file is deleted once loaded. If desc->data_load_bitmap is set and
  * the Save As offers one, it gets a wuss_MESSAGE_RAM_FETCH instead and the
- * bitmap arrives in a wuss_MESSAGE_RAM_TRANSMIT. With desc->drop_only, SELECT does
+ * bitmap arrives in a wuss_MESSAGE_RAM_TRANSMIT. With taskapp_desc_FLAG_DROP_ONLY, SELECT does
  * nothing, so a drop is the only way to open an instance.
  * Does nothing, returning result_OK, if desc is already installed. Without
  * the icon bar, calls desc->create at once instead. */
@@ -210,7 +232,8 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc);
 
 /* Launch the installed app called name again, as SELECT on its icon does:
  * reveal it if hidden, else bring its windows to the front, else open a new
- * instance. With fresh, open a new instance anyway, unless desc->singleton.
+ * instance. With fresh, open a new instance anyway, unless
+ * taskapp_desc_FLAG_SINGLETON.
  * Returns result_NOT_FOUND if no app by that name is installed, or always
  * without the icon bar. */
 result_t taskapp_reopen(const char *name, bool fresh);
@@ -227,7 +250,7 @@ result_t taskapp_open(const char *name, const char *path);
  * has one, then call desc->init. desc->handle receives the block as task_data,
  * and every event except wuss_EVENT_MOUSE, wuss_EVENT_SCROLL and
  * wuss_EVENT_KEY on a window other than the main one, unless
- * desc->all_windows, and the selection of a row made by taskapp_save_row,
+ * taskapp_desc_FLAG_ALL_WINDOWS, and the selection of a row made by taskapp_save_row,
  * which opens the saveas instead.
  * taskapp clears menu_handle on wuss_EVENT_MENU_CLOSED first and, after handle
  * returns, clears window on its wuss_EVENT_CLOSE and destroys saveas and frees

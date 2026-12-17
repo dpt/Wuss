@@ -27,8 +27,8 @@
 #define LX_CELLS   8 /* the matrix, less its centre */
 #define LX_G_MODE  1 /* the radios' exclusive group */
 
-/* icons, in creation order: the matrix, the modes, the presets, the flips,
- * then the buttons */
+/* icons, in creation order: the matrix, the modes, the presets, the flips
+ * and italic, then the buttons */
 enum
 {
   LX_ICON_CELL,
@@ -37,6 +37,7 @@ enum
   LX_ICON_PRESET,
   LX_ICON_FLIP_H  = LX_ICON_PRESET + 4,
   LX_ICON_FLIP_V,
+  LX_ICON_ITALIC,
   LX_ICON_CANCEL,
   LX_ICON_OK,
   LX_ICON__COUNT
@@ -62,6 +63,8 @@ enum
   LX_ST_CELL5,
   LX_ST_CELL6,
   LX_ST_CELL7,
+  LX_ST_PAD2,
+  LX_ST_ITALIC,
   LX_ST_PRESETS,
   LX_ST_BOLD,
   LX_ST_SHADOW,
@@ -104,6 +107,8 @@ static const stack_item_t g_letteringtransform_stack[LX_ST__LIMIT] =
   [LX_ST_CELL5]   = LX_LEAF(LX_ST_ROW2),
   [LX_ST_CELL6]   = LX_LEAF(LX_ST_ROW2),
   [LX_ST_CELL7]   = LX_LEAF(LX_ST_ROW2),
+  [LX_ST_PAD2]    = LX_LEAF(LX_ST_ROW2),
+  [LX_ST_ITALIC]  = LX_LEAF(LX_ST_ROW2),
 
   [LX_ST_PRESETS] = LX_ROW,
   [LX_ST_BOLD]    = LX_LEAF(LX_ST_PRESETS),
@@ -247,6 +252,7 @@ static result_t letteringtransform_ok(wuss_button_t button, void *opaque)
   params.outline = wuss_icon_get_selected(lx->icons[LX_ICON_OUTLINE]);
   params.flip_h  = wuss_icon_get_selected(lx->icons[LX_ICON_FLIP_H]);
   params.flip_v  = wuss_icon_get_selected(lx->icons[LX_ICON_FLIP_V]);
+  params.italic  = wuss_icon_get_selected(lx->icons[LX_ICON_ITALIC]);
 
   if (!(button & wuss_BUTTON_ADJUST))
     letteringtransform_dismiss(lx);
@@ -281,7 +287,7 @@ static result_t letteringtransform_layout(const wuss_t *wuss,
   secondary_h = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
 
   /* the matrix rows hold square glyph-sized cells, and a pad of one more
-   * before the radios */
+   * before the radios and Italic */
   for (i = LX_ST_ROW0; i < LX_ST_PRESETS; i++)
   {
     if (items[i].kind == stack_KIND_HBOX)
@@ -298,6 +304,8 @@ static result_t letteringtransform_layout(const wuss_t *wuss,
     letteringtransform_radio_width(wuss, "Thicken");
   items[LX_ST_OUTLINE].axis_size =
     letteringtransform_radio_width(wuss, "Outline");
+  items[LX_ST_ITALIC].axis_size  =
+    letteringtransform_radio_width(wuss, "Italic");
 
   items[LX_ST_PRESETS].axis_size = secondary_h;
   for (i = 0; i < 4; i++)
@@ -348,6 +356,8 @@ static int letteringtransform_item(int icon)
     return LX_ST_FLIP_H;
   if (icon == LX_ICON_FLIP_V)
     return LX_ST_FLIP_V;
+  if (icon == LX_ICON_ITALIC)
+    return LX_ST_ITALIC;
   if (icon == LX_ICON_CANCEL)
     return LX_ST_CANCEL;
   return LX_ST_OK;
@@ -489,6 +499,8 @@ result_t letteringtransform_create(wuss_t                         *wuss,
                         "Flip horizontally");
   wuss_icon_spec_option(&specs[LX_ICON_FLIP_V], boxes[LX_ST_FLIP_V],
                         "Flip vertically");
+  wuss_icon_spec_option(&specs[LX_ICON_ITALIC], boxes[LX_ST_ITALIC],
+                        "Italic");
   wuss_icon_spec_action(&specs[LX_ICON_CANCEL], boxes[LX_ST_CANCEL],
                         "Cancel", 0);
   wuss_icon_spec_action(&specs[LX_ICON_OK], boxes[LX_ST_OK], "Transform", 1);

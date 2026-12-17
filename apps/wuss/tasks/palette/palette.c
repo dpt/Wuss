@@ -208,15 +208,17 @@ static const taskapp_desc_t palette_desc =
   .name             = "Palette",
   .purpose          = "Desktop palette swatches",
   .create           = palette_create,
-  .singleton        = true,
+  .flags            = taskapp_desc_FLAG_SINGLETON |
+                      taskapp_desc_FLAG_NO_QUIT |
+                      taskapp_desc_FLAG_ALL_WINDOWS, /* a Screen task's window
+                                                      * is not the base
+                                                      * window */
   .adjust           = palette_screen_create,
   .create_label     = "Desktop palette",
   .adjust_label     = "System palette",
   .iconbar_priority = 0x40000000, /* inside Display */
-  .no_quit          = true,
   .instance_size    = sizeof(palette_task_t),
-  .handle           = palette_handle,
-  .all_windows      = true /* a Screen task's window is not the base window */
+  .handle           = palette_handle
 };
 
 /* Make a task block and open one window on it: the desktop palette, or with
@@ -534,8 +536,8 @@ static result_t palette_redraw_screen(palette_task_t     *pc,
 
       bmfont_get_info(font, NULL, NULL, &ascent, NULL);
       pos = POINT(bounds->x0 - sx + 2, bounds->y0 - sy + 2 + ascent);
-      wuss_text_draw(pc->base.wuss, 0, scr, label, (int) strlen(label), ink, bg,
-                     &pos, NULL);
+      wuss_text_draw(pc->base.wuss, wuss_FONT_SLOT_REGULAR, scr, label,
+                     (int) strlen(label), ink, bg, &pos, NULL);
     }
     return result_OK;
   }
@@ -563,9 +565,9 @@ static result_t palette_menu_open(palette_task_t *pc)
     wuss_MENU_ITEM_DASHED | (pc->cell < 0 ? wuss_MENU_ITEM_DISABLED : 0);
 
   ticks = 0;
-  if (pc->invert)
+  if (pc->flags & palette_FLAG_INVERT)
     ticks |= 1u << PALETTE_MENU_INVERT_INDEX;
-  if (pc->grey)
+  if (pc->flags & palette_FLAG_GREY)
     ticks |= 1u << PALETTE_MENU_GREY_INDEX;
 
   wuss_get_pointer(pc->base.wuss, &at);
@@ -696,21 +698,22 @@ static result_t palette_menu_select(palette_task_t     *pc,
   if (event->data.menu_select.menu == &pc->base.menu &&
       index == PALETTE_MENU_INVERT_INDEX)
   {
-    pc->invert = !pc->invert;
-    wuss_menu_tick_item_live(pc->base.menu_handle, &pc->base.menu, index, pc->invert);
+    pc->flags ^= palette_FLAG_INVERT;
+    wuss_menu_tick_item_live(pc->base.menu_handle, &pc->base.menu, index,
+                             (pc->flags & palette_FLAG_INVERT) != 0);
   }
   else if (event->data.menu_select.menu == &pc->base.menu &&
            index == PALETTE_MENU_GREY_INDEX)
   {
-    pc->grey = !pc->grey;
-    wuss_menu_tick_item_live(pc->base.menu_handle, &pc->base.menu, index, pc->grey);
+    pc->flags ^= palette_FLAG_GREY;
+    wuss_menu_tick_item_live(pc->base.menu_handle, &pc->base.menu, index,
+                             (pc->flags & palette_FLAG_GREY) != 0);
   }
   else if (event->data.menu_select.menu == &pc->load_menu &&
           index >= 0 && index < pc->nnames)
   {
     pc->selected = index;
-    pc->invert   = false;
-    pc->grey     = false;
+    pc->flags  &= ~(palette_FLAG_INVERT | palette_FLAG_GREY);
     wuss_menu_tick_exclusive_live(pc->base.menu_handle, &pc->load_menu, index);
     wuss_menu_tick_item_live(pc->base.menu_handle, &pc->base.menu,
                              PALETTE_MENU_INVERT_INDEX, 0);
@@ -730,12 +733,12 @@ static result_t palette_menu_select(palette_task_t     *pc,
   if (rc != result_OK)
     return result_OK;
 
-  if (pc->invert)
+  if (pc->flags & palette_FLAG_INVERT)
     for (i = 0; i < PALETTE_NCOLOURS; i++)
       loaded[i].primary ^= 0x00FFFFFFu;
 
   /* Rec. 601 luma, applied after any inversion */
-  if (pc->grey)
+  if (pc->flags & palette_FLAG_GREY)
     for (i = 0; i < PALETTE_NCOLOURS; i++)
     {
       colour_get_rgb(&loaded[i], &r, &g, &b);

@@ -28,7 +28,6 @@ static result_t snapshot_render(wuss_window_t    *window,
   result_t     rc;
   box_t        bounds;
   size2d_t     size;
-  void        *pixels;
   screen_t     scr;
   wuss_event_t event;
 
@@ -36,12 +35,8 @@ static result_t snapshot_render(wuss_window_t    *window,
   size = box_size(&bounds);
 
   /* zeroed, as not every task paints every pixel */
-  pixels   = calloc((size_t) size.w * (size_t) size.h, 4);
-  bm->base = pixels;
-  if (pixels == NULL)
-    return result_OOM;
-
-  rc = bitmap_init(NULL, bm, size, pixelfmt_bgrx8888, size.w * 4, NULL, pixels);
+  bm->base = NULL;
+  rc       = bitmap_create(NULL, bm, size, pixelfmt_bgrx8888, NULL);
   if (rc != result_OK)
     return rc;
 

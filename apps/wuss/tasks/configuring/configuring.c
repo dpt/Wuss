@@ -26,7 +26,7 @@
 #include "wuss/icon-spec.h"
 #include "wuss/toolsprites.h"
 
-#include "../tasks.h" /* g_tasks.swap_mouse_buttons */
+#include "../tasks.h" /* tasks_FLAG_SWAP_MOUSE_BUTTONS */
 #include "../../choices.h"
 #include "../../pointer.h" /* POINTER_NSIZES */
 #include "../display/display.h" /* display_refresh */
@@ -43,6 +43,10 @@
 #define CONFIGURING_DOUBLE_CLICK_MS_DEFAULT     400
 #define CONFIGURING_DOUBLE_CLICK_PX_DEFAULT     4
 #define CONFIGURING_DRAG_THRESHOLD_PX_DEFAULT   4
+
+/* the system font slots a font pick replaces: regular, bold, italic and bold
+ * italic. See configuring_font_slots */
+#define CONFIGURING_FONT_SLOTS 4
 
 /* Backdrop swatches: colour/pattern cells are 22px square, butted together
  * (no pitch) as in swatches.c; the result swatch is double that. */
@@ -657,10 +661,19 @@ static const char *const g_configuring_pointer_sizes[POINTER_NSIZES] =
  * main's to free). */
 static struct
 {
-  bmfont_t *fonts[2];      /* [0] regular, [1] bold */
-  char      names[2][128]; /* "Family Style" */
+  bmfont_t *fonts[CONFIGURING_FONT_SLOTS];      /* in slot table order */
+  char      names[CONFIGURING_FONT_SLOTS][128]; /* "Family Style" */
 }
 g;
+
+/* the font slot of each entry of g's arrays: regular first */
+static const int configuring_font_slots[CONFIGURING_FONT_SLOTS] =
+{
+  wuss_FONT_SLOT_REGULAR,
+  wuss_FONT_SLOT_BOLD,
+  wuss_FONT_SLOT_ITALIC,
+  wuss_FONT_SLOT_BOLD_ITALIC
+};
 
 /* The pattern shown in grid cell i, 0 <= i < CONFIGURING_NPATTERNS: the named
  * hatches first, then the full Bayer run (EMPTY, dither levels 1..63,
@@ -690,56 +703,6 @@ static void configuring_grid_cell(int i, int *col, int *row)
 }
 
 /* ----------------------------------------------------------------------- */
-
-/* The "gright" pop-up arrow bitmap, or NULL if the icon set lacks it. */
-static const bitmap_t *configuring_arrow_bitmap(const wuss_t *wuss)
-{
-  int idx;
-
-  idx = wuss_iconpool_lookup(wuss, "gright");
-
-  return (idx >= 0) ? wuss_iconpool_bitmap(wuss, idx) : NULL;
-}
-
-/* Width of a menu-opening button: the "gright" arrow, else a ">" button. */
-static int configuring_arrow_width(const wuss_t *wuss)
-{
-  const bitmap_t *bm;
-
-  bm = configuring_arrow_bitmap(wuss);
-
-  return (bm != NULL)
-         ? bm->size.w
-         : task_button_width(wuss, ">", wuss_STD_SECONDARY_BUTTON_BORDER);
-}
-
-/* Fill "spec" as a button in "box" that opens a menu: the "gright" arrow
- * centred in the box, else a ">" action button. */
-static void configuring_arrow_spec(const wuss_t     *wuss,
-                                   box_t             box,
-                                   wuss_icon_spec_t *spec)
-{
-  const bitmap_t *bm;
-  int             w, h;
-
-  bm = configuring_arrow_bitmap(wuss);
-  if (bm == NULL)
-  {
-    wuss_icon_spec_action(spec, box, ">", 0);
-    return;
-  }
-
-  w = bm->size.w;
-  h = bm->size.h;
-  memset(spec, 0, sizeof(*spec));
-  spec->bbox  = (box_t) BOX_POS_SIZE(box.x0,
-                                     box.y0 + (box.y1 - box.y0 - h) / 2,
-                                     w, h);
-  spec->type  = wuss_ICON_TYPE_BITMAP;
-  spec->flags = wuss_ICON_FLAGS_INTERACTIVE;
-  spec->u.bitmap.name         = "gright";
-  spec->u.bitmap.pressed_name = "gright-p";
-}
 
 /* g_configuring_stack sized for the current font: frame insets, row and
  * button heights, and each label at its natural width (the size group
@@ -786,9 +749,9 @@ static void configuring_label_widths(const wuss_t *wuss, stack_item_t *items)
   /* fields fit "65535"; a name display lines up with the swatch rows
    * unless its name needs more */
   field_w  = task_field_width(wuss, "99999");
-  choose_w = configuring_arrow_width(wuss);
+  choose_w = task_arrow_width(wuss);
   name_w   = CONFIGURING_GRID_COLS * CONFIGURING_CELL - choose_w - 4;
-  font_name = wuss_get_font_name_n(wuss, 0);
+  font_name = wuss_get_font_name_n(wuss, wuss_FONT_SLOT_REGULAR);
   items[CONFIGURING_ST_DBL_MS_FIELD].axis_size  = field_w;
   items[CONFIGURING_ST_DBL_PX_FIELD].axis_size  = field_w;
   items[CONFIGURING_ST_DRAG_PX_FIELD].axis_size = field_w;
@@ -921,14 +884,13 @@ static void configuring_section_specs(configuring_task_t *task,
                          boxes[CONFIGURING_ST_FONT_LABEL],
                          "System font", wuss_ICON_FLAGS_JUSTIFY_RIGHT);
 
-    font_name = wuss_get_font_name_n(task->base.wuss, 0);
+    font_name = wuss_get_font_name_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
     wuss_icon_spec_display(&specs[CONFIGURING_ICON_FONT_NAME],
                            boxes[CONFIGURING_ST_FONT_NAME],
                            (font_name != NULL) ? font_name : "", 0);
 
-    configuring_arrow_spec(task->base.wuss,
-                           boxes[CONFIGURING_ST_FONT_BUTTON],
-                           &specs[CONFIGURING_ICON_FONT_CHOOSE]);
+    task_arrow_spec(task->base.wuss, boxes[CONFIGURING_ST_FONT_BUTTON],
+                    &specs[CONFIGURING_ICON_FONT_CHOOSE]);
     return;
   }
 
@@ -985,6 +947,7 @@ static void configuring_section_specs(configuring_task_t *task,
                           boxes[CONFIGURING_ST_DBL_MS_FIELD],
                           task->double_click_ms_text,
                           sizeof(task->double_click_ms_text), 0);
+  specs[CONFIGURING_ICON_DBL_MS_FIELD].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[CONFIGURING_ICON_DBL_MS_UNIT],
                        boxes[CONFIGURING_ST_DBL_MS_UNIT], "ms", 0);
@@ -997,6 +960,7 @@ static void configuring_section_specs(configuring_task_t *task,
                           boxes[CONFIGURING_ST_DBL_PX_FIELD],
                           task->double_click_px_text,
                           sizeof(task->double_click_px_text), 0);
+  specs[CONFIGURING_ICON_DBL_PX_FIELD].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[CONFIGURING_ICON_DBL_PX_UNIT],
                        boxes[CONFIGURING_ST_DBL_PX_UNIT], "px", 0);
@@ -1009,6 +973,7 @@ static void configuring_section_specs(configuring_task_t *task,
                           boxes[CONFIGURING_ST_DRAG_PX_FIELD],
                           task->drag_threshold_px_text,
                           sizeof(task->drag_threshold_px_text), 0);
+  specs[CONFIGURING_ICON_DRAG_PX_FIELD].validation = wuss_VALIDATION_UNSIGNED;
 
   wuss_icon_spec_label(&specs[CONFIGURING_ICON_DRAG_PX_UNIT],
                        boxes[CONFIGURING_ST_DRAG_PX_UNIT], "px", 0);
@@ -1227,9 +1192,9 @@ static result_t configuring_section_open(configuring_task_t *task,
     wuss_config_t config;
 
     wuss_icon_set_selected(window, task->swap_icon,
-                           g_tasks.swap_mouse_buttons);
+                           g_tasks.flags & tasks_FLAG_SWAP_MOUSE_BUTTONS);
     wuss_icon_set_selected(window, task->reverse_scroll_icon,
-                           g_tasks.reverse_scroll);
+                           g_tasks.flags & tasks_FLAG_REVERSE_SCROLL);
     wuss_get_config(task->base.wuss, &config);
     wuss_icon_set_selected(window, task->solid_drags_icon,
                            !config.mouse.outline_drags);
@@ -1710,7 +1675,7 @@ static void configuring_tick_font(configuring_task_t *task)
   int         ticked;
   int         i;
 
-  current = wuss_get_font_name_n(task->base.wuss, 0);
+  current = wuss_get_font_name_n(task->base.wuss, wuss_FONT_SLOT_REGULAR);
   n       = current != NULL ? wuss_fontmenu_count(task->base.wuss) : 0;
   ticked  = -1;
   for (i = 0; i < n; i++)
@@ -1747,8 +1712,9 @@ static result_t configuring_open_fontmenu(configuring_task_t *task)
                         &task->base.menu_handle);
 }
 
-/* Make the face labelled name ("Family Style") the system font, and the next
- * heavier face of its family the bold one, as main does at start-up. */
+/* Make the face labelled name ("Family Style") the system font, the next
+ * heavier face of its family the bold one, its italic the italic one and the
+ * bold's italic the bold italic one, as main does at start-up. */
 static result_t configuring_set_font(configuring_task_t *task,
                                      const char         *name)
 {
@@ -1757,10 +1723,10 @@ static result_t configuring_set_font(configuring_task_t *task,
   char                family_name[128];
   const char         *resources;
   bmfontfamily_t     *family;
-  const bmfontface_t *faces[2];
+  const bmfontface_t *faces[CONFIGURING_FONT_SLOTS];
   int                 i;
   bmfontcache_t      *cache;
-  bmfont_t           *fonts[2];
+  bmfont_t           *fonts[CONFIGURING_FONT_SLOTS];
   wuss_font_desc_t    desc;
 
   rc = bmfontfamily_split_label(name, family_name, sizeof(family_name),
@@ -1776,6 +1742,7 @@ static result_t configuring_set_font(configuring_task_t *task,
   if (rc != result_OK)
     return rc;
 
+  /* in configuring_font_slots order: regular, bold, italic, bold italic */
   faces[0] = NULL;
   for (i = 0; i < bmfontfamily_count(family); i++)
     if (strcmp(bmfontfamily_face(family, i)->style, style) == 0)
@@ -1788,24 +1755,31 @@ static result_t configuring_set_font(configuring_task_t *task,
   }
 
   faces[1] = bmfontfamily_heavier(family, faces[0]);
+  faces[2] = bmfontfamily_find_sized(family, faces[0]->size,
+                                     faces[0]->weight,
+                                     bmfontfamily_SLANT_ITALIC);
+  if (faces[2] == NULL)
+    faces[2] = faces[0];
+  faces[3] = bmfontfamily_find_sized(family, faces[1]->size,
+                                     faces[1]->weight,
+                                     bmfontfamily_SLANT_ITALIC);
+  if (faces[3] == NULL)
+    faces[3] = faces[2];
 
   cache = wuss_get_font_cache(task->base.wuss);
-  rc = bmfontcache_acquire(cache, faces[0]->path, &fonts[0]);
-  if (rc != result_OK)
+  for (i = 0; i < CONFIGURING_FONT_SLOTS; i++)
   {
-    bmfontfamily_destroy(family);
-    return rc;
+    rc = bmfontcache_acquire(cache, faces[i]->path, &fonts[i]);
+    if (rc != result_OK)
+    {
+      while (--i >= 0)
+        bmfontcache_release(cache, fonts[i]);
+      bmfontfamily_destroy(family);
+      return rc;
+    }
   }
 
-  rc = bmfontcache_acquire(cache, faces[1]->path, &fonts[1]);
-  if (rc != result_OK)
-  {
-    bmfontcache_release(cache, fonts[0]);
-    bmfontfamily_destroy(family);
-    return rc;
-  }
-
-  for (i = 0; i < 2; i++)
+  for (i = 0; i < CONFIGURING_FONT_SLOTS; i++)
   {
     result_t frc;
 
@@ -1817,7 +1791,7 @@ static result_t configuring_set_font(configuring_task_t *task,
     desc.name       = g.names[i];
 
     /* the slot is replaced even when a task's relayout handler fails */
-    frc = wuss_set_font_n(task->base.wuss, i, &desc);
+    frc = wuss_set_font_n(task->base.wuss, configuring_font_slots[i], &desc);
     if (frc != result_OK && rc == result_OK)
       rc = frc;
 
@@ -1844,8 +1818,9 @@ static result_t configuring_set_font(configuring_task_t *task,
 
 /* Apply theme "name": its palette, chrome colours, titlebar height and
  * font. The mouse settings and backdrop image are kept.
- * ponytail: the icon pool is only swapped at start-up (--theme), as icons
- * borrow its bitmaps; reload it here once they look entries up by name. */
+ * ponytail: the theme's icon set is only applied at start-up (--theme), as
+ * icons borrow the pools' bitmaps; reload them here once they look entries
+ * up by name. */
 static result_t configuring_set_theme(configuring_task_t *task,
                                       const char         *name)
 {
@@ -1881,7 +1856,7 @@ static result_t configuring_set_theme(configuring_task_t *task,
   regular = bmfontfamily_find(family, bmfontfamily_WEIGHT_REGULAR,
                               bmfontfamily_SLANT_UPRIGHT);
   if (regular != NULL)
-    snprintf(label, sizeof(label), "%s %s", theme.font, regular->style);
+    bmfontfamily_face_label(theme.font, regular, label, sizeof(label));
   bmfontfamily_destroy(family);
   if (regular == NULL)
     return result_NOT_FOUND;
@@ -1995,9 +1970,12 @@ static result_t configuring_apply_mouse(configuring_task_t *cc)
   wuss_config_t config;
 
   wuss_get_config(cc->base.wuss, &config);
-  config.mouse.outline_drags     = !g_choices.solid_drags;
-  config.mouse.no_window_snap    = !g_choices.snap_edges;
-  config.mouse.no_safe_area_snap = !g_choices.snap_safe_area;
+  config.mouse.outline_drags     =
+    (g_choices.flags & choices_FLAG_SOLID_DRAGS) == 0;
+  config.mouse.no_window_snap    =
+    (g_choices.flags & choices_FLAG_SNAP_EDGES) == 0;
+  config.mouse.no_safe_area_snap =
+    (g_choices.flags & choices_FLAG_SNAP_SAFE_AREA) == 0;
   rc = wuss_set_config(cc->base.wuss, &config);
   if (rc != result_OK)
     return rc;
@@ -2020,11 +1998,11 @@ static void configuring_sync(configuring_task_t *task)
   if (window != NULL)
   {
     wuss_icon_set_selected(window, task->swap_icon,
-                           g_tasks.swap_mouse_buttons);
+                           g_tasks.flags & tasks_FLAG_SWAP_MOUSE_BUTTONS);
     wuss_icon_set_selected(window, task->reverse_scroll_icon,
-                           g_tasks.reverse_scroll);
+                           g_tasks.flags & tasks_FLAG_REVERSE_SCROLL);
     wuss_icon_set_selected(window, task->solid_drags_icon,
-                           g_choices.solid_drags);
+                           g_choices.flags & choices_FLAG_SOLID_DRAGS);
     (void) wuss_stringset_set_index(task->pointer_size, g_tasks.pointer_size);
   }
   configuring_set_field(task, task->double_click_ms_icon,
@@ -2046,9 +2024,10 @@ static void configuring_sync(configuring_task_t *task)
   window = task->windows[CONFIGURING_SECTION_WINDOWING];
   if (window != NULL)
   {
-    wuss_icon_set_selected(window, task->snap_icon, g_choices.snap_edges);
+    wuss_icon_set_selected(window, task->snap_icon,
+                           g_choices.flags & choices_FLAG_SNAP_EDGES);
     wuss_icon_set_selected(window, task->snap_safe_icon,
-                           g_choices.snap_safe_area);
+                           g_choices.flags & choices_FLAG_SNAP_SAFE_AREA);
   }
 
   if (task->theme_set != NULL)
@@ -2078,17 +2057,24 @@ static result_t configuring_reset_chosen(wuss_error_choice_t choice,
 
   choices_reset();
 
-  g_tasks.swap_mouse_buttons = g_choices.swap_buttons;
-  g_tasks.reverse_scroll     = g_choices.reverse_scroll;
-  g_tasks.pointer_size       = g_choices.pointer_size;
-  if (g_tasks.crt != g_choices.crt)
+  g_tasks.flags &= ~(tasks_FLAG_SWAP_MOUSE_BUTTONS |
+                     tasks_FLAG_REVERSE_SCROLL);
+  if (g_choices.flags & choices_FLAG_SWAP_BUTTONS)
+    g_tasks.flags |= tasks_FLAG_SWAP_MOUSE_BUTTONS;
+  if (g_choices.flags & choices_FLAG_REVERSE_SCROLL)
+    g_tasks.flags |= tasks_FLAG_REVERSE_SCROLL;
+  g_tasks.pointer_size = g_choices.pointer_size;
+  if (((g_tasks.flags & tasks_FLAG_CRT) != 0) !=
+      ((g_choices.flags & choices_FLAG_CRT) != 0))
   {
-    tasks_set_crt(g_choices.crt);
-    g_tasks.debug_redraw_all = true;
+    tasks_set_crt((g_choices.flags & choices_FLAG_CRT) != 0);
+    g_tasks.flags |= tasks_FLAG_DEBUG_REDRAW_ALL;
   }
-  if (g_tasks.pointer != g_choices.pointer)
-    tasks_set_pointer(g_choices.pointer);
-  wuss_frontend_set_fullscreen(g_tasks.frontend, g_choices.fullscreen);
+  if (((g_tasks.flags & tasks_FLAG_POINTER) != 0) !=
+      ((g_choices.flags & choices_FLAG_POINTER) != 0))
+    tasks_set_pointer((g_choices.flags & choices_FLAG_POINTER) != 0);
+  wuss_frontend_set_fullscreen(g_tasks.frontend,
+                               g_choices.flags & choices_FLAG_FULLSCREEN);
 
   /* the theme brings its palette, font and backdrop */
   rc = configuring_set_theme(task, "Default");
@@ -2099,9 +2085,12 @@ static result_t configuring_reset_chosen(wuss_error_choice_t choice,
   config.mouse.double_click_ms   = g_choices.double_click_ms;
   config.mouse.double_click_px   = g_choices.double_click_px;
   config.mouse.drag_threshold_px = g_choices.drag_threshold_px;
-  config.mouse.outline_drags     = !g_choices.solid_drags;
-  config.mouse.no_window_snap    = !g_choices.snap_edges;
-  config.mouse.no_safe_area_snap = !g_choices.snap_safe_area;
+  config.mouse.outline_drags     =
+    (g_choices.flags & choices_FLAG_SOLID_DRAGS) == 0;
+  config.mouse.no_window_snap    =
+    (g_choices.flags & choices_FLAG_SNAP_EDGES) == 0;
+  config.mouse.no_safe_area_snap =
+    (g_choices.flags & choices_FLAG_SNAP_SAFE_AREA) == 0;
   rc = wuss_set_config(task->base.wuss, &config);
   if (rc != result_OK)
     goto failure;
@@ -2150,29 +2139,54 @@ static result_t configuring_icon(const wuss_event_t *event, void *task_data)
 
   if (icon == cc->swap_icon)
   {
-    g_tasks.swap_mouse_buttons = !!wuss_icon_get_selected(icon);
-    g_choices.swap_buttons     = g_tasks.swap_mouse_buttons;
+    if (wuss_icon_get_selected(icon))
+    {
+      g_tasks.flags   |= tasks_FLAG_SWAP_MOUSE_BUTTONS;
+      g_choices.flags |= choices_FLAG_SWAP_BUTTONS;
+    }
+    else
+    {
+      g_tasks.flags   &= ~tasks_FLAG_SWAP_MOUSE_BUTTONS;
+      g_choices.flags &= ~choices_FLAG_SWAP_BUTTONS;
+    }
     return choices_save();
   }
   else if (icon == cc->reverse_scroll_icon)
   {
-    g_tasks.reverse_scroll   = !!wuss_icon_get_selected(icon);
-    g_choices.reverse_scroll = g_tasks.reverse_scroll;
+    if (wuss_icon_get_selected(icon))
+    {
+      g_tasks.flags   |= tasks_FLAG_REVERSE_SCROLL;
+      g_choices.flags |= choices_FLAG_REVERSE_SCROLL;
+    }
+    else
+    {
+      g_tasks.flags   &= ~tasks_FLAG_REVERSE_SCROLL;
+      g_choices.flags &= ~choices_FLAG_REVERSE_SCROLL;
+    }
     return choices_save();
   }
   else if (icon == cc->solid_drags_icon)
   {
-    g_choices.solid_drags = !!wuss_icon_get_selected(icon);
+    if (wuss_icon_get_selected(icon))
+      g_choices.flags |= choices_FLAG_SOLID_DRAGS;
+    else
+      g_choices.flags &= ~choices_FLAG_SOLID_DRAGS;
     return configuring_apply_mouse(cc);
   }
   else if (icon == cc->snap_icon)
   {
-    g_choices.snap_edges = !!wuss_icon_get_selected(icon);
+    if (wuss_icon_get_selected(icon))
+      g_choices.flags |= choices_FLAG_SNAP_EDGES;
+    else
+      g_choices.flags &= ~choices_FLAG_SNAP_EDGES;
     return configuring_apply_mouse(cc);
   }
   else if (icon == cc->snap_safe_icon)
   {
-    g_choices.snap_safe_area = !!wuss_icon_get_selected(icon);
+    if (wuss_icon_get_selected(icon))
+      g_choices.flags |= choices_FLAG_SNAP_SAFE_AREA;
+    else
+      g_choices.flags &= ~choices_FLAG_SNAP_SAFE_AREA;
     return configuring_apply_mouse(cc);
   }
   else if (icon == cc->set_backdrop_icon)
@@ -2399,11 +2413,12 @@ static const taskapp_desc_t configuring_desc =
 {
   .name          = "Configuring",
   .purpose       = "System settings",
-  .singleton     = true,
+  .flags         = taskapp_desc_FLAG_SINGLETON |
+                   taskapp_desc_FLAG_ALL_WINDOWS, /* the section windows take
+                                                   * clicks too */
   .instance_size = sizeof(configuring_task_t),
   .init          = (taskapp_init_fn_t) configuring_init,
-  .handle        = configuring_handle,
-  .all_windows   = true /* the section windows take clicks too */
+  .handle        = configuring_handle
 };
 
 result_t configuring_app_create(wuss_t *wuss)

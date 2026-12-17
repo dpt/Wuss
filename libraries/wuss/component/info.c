@@ -147,7 +147,7 @@ static int info_layout(bmfont_t              *font,
       w += INFO_GAP + side;
     flags = wuss_ICON_FLAGS_JUSTIFY_CENTRE;
     if (i == bold_row)
-      flags |= wuss_ICON_FONT(1); /* slot 1 is the bold weight */
+      flags |= wuss_ICON_FONT(wuss_FONT_SLOT_BOLD);
 
     wuss_icon_spec_label(&specs[i * 2],
                          (box_t) BOX_POS_SIZE(INFO_INSET, y, labelw, fieldh),

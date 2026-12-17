@@ -23,7 +23,7 @@ A task's menu shortcuts only fire while one of its windows has the focus (`wuss_
 - `^X` needs Ctrl.
 - A bare label forbids Ctrl.
 - Alt never matches.
-- A `WUSS_MENU_SHIFT` prefix requires Shift. SPACE, DEL and F1..F12 forbid Shift.
+- A `WUSS_MENU_SHIFT` prefix requires Shift. Without it, named keys (SPACE, DEL, INS, BKSP, TAB, RETURN, HOME, END, PGUP, PGDN, the arrows and F1..F12) forbid Shift.
 
 ## System keys
 
@@ -140,7 +140,15 @@ Menu shortcuts (fire when the task has the focus):
 | F6            | Sort by name    | tagging                                                                                                                                                               |
 | Ctrl-F3       | Selected first  | tagging                                                                                                                                                               |
 | Ctrl-R K N    | Rename, Delete, New tag | tagging                                                                                                                                                       |
-| Ctrl-Shift-Up | Open parent     | filing                                                                                                                                                                |
+| Ctrl-A Z      | Select all, Clear selection | filing                                                                                                                                                    |
+| Insert / Ctrl-D | New directory | filing                                                                                                                                                                |
+| Ctrl-B        | Open parent     | appsfiler filing                                                                                                                                                      |
+| Ctrl-C R N I F T S | Copy, Rename, Count, Info, Find, Set type, Stamp | filing                                                                                                                   |
+| Delete / Ctrl-X | Delete        | filing                                                                                                                                                                |
+| F1 / Backspace | Help           | filing                                                                                                                                                                |
+| F2 F3 F4      | Large icons, Small icons, Full info | appsfiler filing                                                                                                                                  |
+| Shift-F1..F4  | Sort by name, type, size, date | filing                                                                                                                                                 |
+| F5 F6 F8 F9   | Confirm all, Verbose, Newer, Confirm deletes | filing                                                                                                                                   |
 | Ctrl-P        | Pause           | zxtask                                                                                                                                                                |
 | Ctrl-] Ctrl-[ | Faster, Slower  | zxtask                                                                                                                                                                |
 | Ctrl-M        | Monochromatic   | zxtask                                                                                                                                                                |
@@ -153,6 +161,10 @@ Direct keys:
 | ----------------------------------- | ------------------- | ------------------------------------------------------- |
 | appsfiler filing                    | Arrows              | Move cursor                                             |
 | appsfiler filing                    | Return              | Open item                                               |
+| appsfiler filing                    | Home / End          | Scroll to top / bottom                                  |
+| appsfiler filing                    | Page Up / Page Down | Scroll a page                                           |
+| appsfiler filing                    | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
+| appsfiler filing                    | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
 | ball chars clock fireworks          | menu shortcuts only | as above                                                |
 | checker                             | Left / Right        | Previous / next pattern                                 |
 | checker                             | Up / Down           | Wider / narrower bands                                  |
@@ -160,6 +172,7 @@ Direct keys:
 | configuring                         | Return              | Apply the Timing settings (Mousing window)              |
 | curving                             | Left / Right        | Previous / next curve kind                              |
 | curving                             | Up / Down           | Scroll (wheel equivalent)                               |
+| dithering                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | doughnut                            | Arrows              | Rotate (a / b)                                          |
 | doughnut                            | `[` `]`             | Major density down / up                                 |
 | doughnut                            | `,` `.`             | Minor density down / up                                 |
@@ -167,6 +180,8 @@ Direct keys:
 | effecting                           | Delete              | Delete effect (list window)                             |
 | effecting                           | Return              | Apply the effects (stack window)                        |
 | effecting                           | Escape              | Reset the effects (stack window)                        |
+| effecting                           | T                   | Edit mask (toggles the Mask pane)                       |
+| effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
 | greebling                           | Left / Right        | Previous / next palette (Right = ADJUST)                |
 | greebling                           | Space               | Reseed (SELECT)                                         |
@@ -181,7 +196,8 @@ Direct keys:
 | hexing                              | Printable           | Type a byte (characters)                                |
 | lettering                           | Arrows              | Nudge glyph (editor), move cursor (grid)                |
 | lettering                           | `+` `=` / `-`       | Zoom in / out (editor)                                  |
-| lettering                           | `1`                 | Actual size (editor)                                    |
+| lettering                           | `1`-`9`             | Zoom 1x to 9x (editor)                                  |
+| lettering                           | `1`-`4`             | Scale 1x to 4x (grid)                                   |
 | lettering                           | F3                  | Save the preview as a PNG (preview)                     |
 | minesweeping                        | Arrows              | Move cursor                                             |
 | minesweeping                        | Return              | Uncover (SELECT)                                        |
@@ -195,15 +211,17 @@ Direct keys:
 | painting                            | F G P               | Fill, Gradient, Spray                                   |
 | painting                            | S Q O W             | Select, Ellipse select, Lasso, Magic wand               |
 | painting                            | I V                 | Pick colour, Move                                       |
+| painting                            | T                   | Start or end a mask edit                                |
 | painting                            | `[` `]`             | Size down / up                                          |
 | painting                            | `+` `=` / `-`       | Zoom in / out                                           |
-| painting                            | `1`                 | Actual size                                             |
+| painting                            | `1`-`9`             | Zoom 100% to 900%                                       |
 | painting                            | Return              | Commit moved pixels where they lie                      |
-| painting                            | Escape              | Put moved pixels back, else drop selection              |
+| painting                            | Escape              | End mask edit, else undo move, else drop selection     |
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
 | painting                            | Tab                 | Hide all toolbars, or restore those it last hid         |
 | saturn                              | Left / Right        | Previous / next seed                                    |
-| sofa                                | Left / Right        | Step rotation (paused only)                             |
+| sofa                                | Left / Right        | Step model or light rotation (paused only)              |
+| sofa                                | L                   | Move light on / off (solid only)                        |
 | sofa                                | S                   | Solid on / off                                          |
 | sofa                                | Up / Down           | Previous / next model                                   |
 | sudoku                              | Arrows              | Move cursor                                             |
@@ -218,7 +236,7 @@ Direct keys:
 | texturing                           | Escape              | Reset the effects (stack window)                        |
 | viewing                             | Space / Shift-Space | Next / previous image                                   |
 | viewing                             | `+` `=` / `-`       | Zoom in / out (not while tiled)                         |
-| viewing                             | `1`                 | Actual size                                             |
+| viewing                             | `1`-`9`             | Zoom 100% to 900% (not while tiled)                     |
 | viewing                             | Arrows              | Scroll                                                  |
 | viewing                             | Page Up / Page Down | Scroll by page                                          |
 | viewing                             | Home / End          | Top left / bottom                                       |

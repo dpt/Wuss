@@ -1,4 +1,4 @@
-/* wuss/tasks/common/taskapp.c -- icon bar app wrapper for the demo tasks */
+/* wuss/tasks/common/taskapp.c -- icon bar app wrapper for the tasks */
 
 #ifdef WUSS_APP
 
@@ -17,6 +17,7 @@
 #include "framebuf/bitmap.h"
 #include "io/filetype.h"
 #include "io/path.h"
+#include "wuss/component/error.h"
 #include "wuss/component/proginfo.h"
 #include "wuss/iconbar.h"
 #include "wuss/menu.h"
@@ -172,13 +173,13 @@ static void instance_close(taskapp_instance_t *instance)
 {
   wuss_event_t event;
 
-  if (!instance->adjust_close)
+  if ((instance->flags & taskapp_instance_FLAG_ADJUST_CLOSE) == 0)
   {
     (void) wuss_window_try_close(instance->window); /* frees instance */
     return;
   }
 
-  instance->adjust_close = false;
+  instance->flags &= ~taskapp_instance_FLAG_ADJUST_CLOSE;
 
   memset(&event, 0, sizeof(event));
   event.kind = wuss_EVENT_CLOSE_ADJUST;
@@ -193,15 +194,15 @@ static result_t instance_chosen(wuss_dcs_choice_t choice, void *opaque)
 
   instance = opaque;
 
-  instance->close_after_save = false;
+  instance->flags &= ~taskapp_instance_FLAG_CLOSE_AFTER_SAVE;
   if (choice == wuss_DCS_DISCARD)
   {
-    instance->discard = true;
+    instance->flags |= taskapp_instance_FLAG_DISCARD;
     instance_close(instance); /* frees instance */
   }
   else if (choice == wuss_DCS_SAVE)
   {
-    instance->close_after_save = true;
+    instance->flags |= taskapp_instance_FLAG_CLOSE_AFTER_SAVE;
     /* save over the document's file, if it has one; else, or if that
      * fails, ask where */
     if (instance->path[0] == '\0' ||
@@ -210,7 +211,7 @@ static result_t instance_chosen(wuss_dcs_choice_t choice, void *opaque)
   }
   else
   {
-    instance->adjust_close = false;
+    instance->flags &= ~taskapp_instance_FLAG_ADJUST_CLOSE;
   }
 
   return result_OK;
@@ -247,7 +248,8 @@ static result_t instance_handle(wuss_window_t      *window,
 
   instance = task_data;
 
-  if (!instance->desc->all_windows && window != instance->window)
+  if ((instance->desc->flags & taskapp_desc_FLAG_ALL_WINDOWS) == 0 &&
+      window != instance->window)
   {
     if (event->kind == wuss_EVENT_MOUSE || event->kind == wuss_EVENT_SCROLL)
       return result_OK;
@@ -256,13 +258,15 @@ static result_t instance_handle(wuss_window_t      *window,
   }
 
   if (event->kind == wuss_EVENT_PRE_CLOSE && window == instance->window &&
-      !instance->discard && instance_modified(instance))
+      (instance->flags & taskapp_instance_FLAG_DISCARD) == 0 &&
+      instance_modified(instance))
     return instance_ask(instance);
 
   /* saved from the close prompt: close now, outside the Save As's handler */
-  if (event->kind == wuss_EVENT_IDLE && instance->close_now)
+  if (event->kind == wuss_EVENT_IDLE &&
+      (instance->flags & taskapp_instance_FLAG_CLOSE_NOW))
   {
-    instance->close_now = false;
+    instance->flags &= ~taskapp_instance_FLAG_CLOSE_NOW;
     instance_close(instance); /* frees instance */
     return result_OK;
   }
@@ -271,19 +275,20 @@ static result_t instance_handle(wuss_window_t      *window,
   if ((event->kind == wuss_EVENT_MOUSE || event->kind == wuss_EVENT_KEY) &&
       window == instance->window)
   {
-    instance->close_after_save = false;
+    instance->flags &= ~taskapp_instance_FLAG_CLOSE_AFTER_SAVE;
     /* a move over the window while the prompt is open is not work */
     if (event->kind == wuss_EVENT_KEY ||
         event->data.mouse.action == wuss_MOUSE_DOWN)
-      instance->adjust_close = false;
+      instance->flags &= ~taskapp_instance_FLAG_ADJUST_CLOSE;
   }
 
   /* an ADJUST close that the prompt will stop: once the prompt lets the
    * close go ahead, close by ADJUST again */
   if (event->kind == wuss_EVENT_CLOSE_ADJUST && window == instance->window &&
       (event->data.close_adjust.modifiers & wuss_KEY_MOD_SHIFT) == 0 &&
-      !instance->discard && instance_modified(instance))
-    instance->adjust_close = true;
+      (instance->flags & taskapp_instance_FLAG_DISCARD) == 0 &&
+      instance_modified(instance))
+    instance->flags |= taskapp_instance_FLAG_ADJUST_CLOSE;
 
   if (event->kind == wuss_EVENT_MENU_CLOSED)
     instance->menu_handle = NULL;
@@ -343,8 +348,9 @@ static result_t instance_save(const char *path, void *opaque)
   else
     rc = snapshot_save_png(instance->window, instance->desc->handle, instance,
                            path);
-  if (rc == result_OK && instance->close_after_save)
-    instance->close_now = true;
+  if (rc == result_OK &&
+      (instance->flags & taskapp_instance_FLAG_CLOSE_AFTER_SAVE))
+    instance->flags |= taskapp_instance_FLAG_CLOSE_NOW;
 
   return rc;
 }
@@ -366,7 +372,7 @@ void taskapp_save_row(taskapp_instance_t    *instance,
                       wuss_menu_item_flags_t flags)
 {
   WUSS_MENU_ITEM_SHORTCUT(items, row, "Save", flags, "F3");
-  items[row].window = wuss_saveas_window(instance->saveas);
+  wuss_saveas_attach(instance->saveas, &items[row]);
 
   instance->save_row = row;
 }
@@ -496,7 +502,8 @@ bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type)
   if (desc->data_load == NULL)
     return false;
 
-  return desc->edits_any || app_type_listed(desc->opens, type) ||
+  return (desc->flags & taskapp_desc_FLAG_EDITS_ANY) ||
+         app_type_listed(desc->opens, type) ||
          app_type_listed(desc->edits, type);
 }
 
@@ -527,6 +534,14 @@ enum
 
 typedef struct app app_t;
 
+/* app::flags bits */
+enum
+{
+  app_FLAG_HIDDEN   = 1u << 0, /* every window hidden by wuss_task_set_hidden */
+  app_FLAG_QUIT     = 1u << 1, /* Quit picked; taskapp_reap destroys the task */
+  app_FLAG_SHUTDOWN = 1u << 2  /* the prompt answers a PreQuit */
+};
+
 struct app
 {
   app_t                *next; /* g.apps */
@@ -543,10 +558,8 @@ struct app
   int                   adjust_row; /* entries, or -1 when no adjust */
   int                   hide_row; /* menu row of "Hide" / "Show" */
   int                   quit_row; /* menu row of "Quit", or -1 */
-  bool                  hidden; /* every window hidden by wuss_task_set_hidden */
-  bool                  quit; /* Quit picked; taskapp_reap destroys the task */
+  unsigned int          flags; /* app_FLAG_* */
   wuss_dcs_t           *dcs;  /* the Quit prompt, made when first needed */
-  bool                  shutdown; /* the prompt answers a PreQuit */
 };
 
 static struct
@@ -557,7 +570,10 @@ g;
 
 static void app_label_hide(app_t *app, bool hidden)
 {
-  app->hidden = hidden;
+  if (hidden)
+    app->flags |= app_FLAG_HIDDEN;
+  else
+    app->flags &= ~app_FLAG_HIDDEN;
 
   app->menu_items[app->hide_row].text = hidden ? "Show" : "Hide";
   wuss_menu_set_item_text_live(app->menu_handle, &app->menu, app->hide_row,
@@ -571,10 +587,10 @@ static bool app_hidden(app_t *app)
   bool hidden;
 
   hidden = wuss_task_is_hidden(app->task) != 0;
-  if (hidden != app->hidden)
+  if (hidden != ((app->flags & app_FLAG_HIDDEN) != 0))
     app_label_hide(app, hidden);
 
-  return app->hidden;
+  return hidden;
 }
 
 static result_t app_set_hidden(app_t *app, bool hidden)
@@ -662,10 +678,10 @@ static result_t app_new(app_t *app)
  * if the app can have more than one */
 static result_t app_reopen(app_t *app, bool fresh)
 {
-  fresh = fresh && !app->desc->singleton;
+  fresh = fresh && (app->desc->flags & taskapp_desc_FLAG_SINGLETON) == 0;
   if (!fresh && app_hidden(app)) /* only reveals; opens nothing new */
     return app_set_hidden(app, false);
-  if (app->desc->drop_only ||
+  if ((app->desc->flags & taskapp_desc_FLAG_DROP_ONLY) ||
       (!fresh && wuss_task_front(app->task)))
     return result_OK;
   return app_new(app);
@@ -761,11 +777,14 @@ static result_t app_data_load(app_t *app, const wuss_message_t *msg)
 
 /* A file double-clicked in a Filer: claim it if its type is in desc->opens,
  * then open an instance and load it. Claimed even if the load fails: the app
- * reports its own load errors, so the Filer must not report another. */
+ * reports its own load errors, so the Filer must not report another. A file
+ * that no longer exists (a stale pin, say) is claimed too, but opens nothing:
+ * the app reports it, and no other app is started for it. */
 static result_t app_data_open(app_t *app, const wuss_message_t *msg)
 {
   const wuss_data_open_t *open;
   const unsigned short   *type;
+  char                    message[DPTLIB_MAXPATH + 32];
   void                   *instance;
 
   if (app->desc->opens == NULL || app->desc->data_load == NULL ||
@@ -781,6 +800,16 @@ static result_t app_data_open(app_t *app, const wuss_message_t *msg)
     return result_OK;
 
   (void) wuss_acknowledge(app->task, msg);
+
+  if (!path_exists(open->path))
+  {
+    snprintf(message, sizeof(message), "File '%s' not found",
+             path_leaf(open->path));
+    (void) wuss_error_report(app->wuss, NULL, app->desc->name, message,
+                             wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                             NULL, NULL);
+    return result_OK;
+  }
 
   if (app_spawn_instance(app, &instance) == result_OK)
     (void) app_load(app->wuss, app->desc->data_load, instance, open->path);
@@ -813,8 +842,8 @@ static result_t app_quit_chosen(wuss_dcs_choice_t choice, void *opaque)
   if (choice != wuss_DCS_DISCARD)
     return result_OK;
 
-  app->quit = true;
-  if (app->shutdown)
+  app->flags |= app_FLAG_QUIT;
+  if (app->flags & app_FLAG_SHUTDOWN)
     return wuss_send(app->task, NULL, wuss_MESSAGE_SHUTDOWN, NULL, 0, 0);
 
   return result_OK;
@@ -840,7 +869,10 @@ static result_t app_ask_quit(app_t *app, int n, bool shutdown)
   if (rc != result_OK)
     return rc;
 
-  app->shutdown = shutdown;
+  if (shutdown)
+    app->flags |= app_FLAG_SHUTDOWN;
+  else
+    app->flags &= ~app_FLAG_SHUTDOWN;
   return wuss_dcs_open(app->dcs);
 }
 
@@ -853,7 +885,7 @@ static result_t app_quit(app_t *app)
   if (n > 0)
     return app_ask_quit(app, n, false);
 
-  app->quit = true;
+  app->flags |= app_FLAG_QUIT;
   return result_OK;
 }
 
@@ -862,7 +894,7 @@ static result_t app_pre_quit(app_t *app, const wuss_message_t *msg)
 {
   int n;
 
-  n = app->quit ? 0 : app_modified(app);
+  n = (app->flags & app_FLAG_QUIT) ? 0 : app_modified(app);
   if (n == 0)
     return result_OK;
 
@@ -1040,7 +1072,8 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc)
                                 * singleton in app_menu_open */
   n = APP_MENU_INFO + 1;
   app->new_row = -1;
-  if (!desc->singleton && !desc->drop_only)
+  if ((desc->flags & (taskapp_desc_FLAG_SINGLETON |
+                      taskapp_desc_FLAG_DROP_ONLY)) == 0)
   {
     app->new_row = n;
     WUSS_MENU_ITEM(app->menu_items, n,
@@ -1075,7 +1108,7 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc)
                           "^H");
   n++;
   app->quit_row = -1;
-  if (!desc->no_quit)
+  if ((desc->flags & taskapp_desc_FLAG_NO_QUIT) == 0)
   {
     app->quit_row = n;
     WUSS_MENU_ITEM_SHORTCUT(app->menu_items, n, "Quit", 0, NULL);
@@ -1099,7 +1132,8 @@ result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc)
   spec.image = taskapp_glyph(app->task, desc->name);
   spec.text  = desc->name;
   if (spec.image == NULL)
-    logf_warning("taskapp: icon 'file_app' unavailable; icons show label only");
+    logf_warning("%s",
+                 "taskapp: icon 'file_app' unavailable; icons show label only");
   else
     spec.text = "";
   spec.side     = wuss_ICONBAR_RIGHT;
@@ -1122,7 +1156,8 @@ result_t taskapp_quit(wuss_t *wuss, wuss_task_t *task)
 
   root = wuss_task_get_root(task);
   for (app = g.apps; app != NULL; app = app->next)
-    if (app->task == root && !app->desc->no_quit)
+    if (app->task == root &&
+        (app->desc->flags & taskapp_desc_FLAG_NO_QUIT) == 0)
       return app_quit(app);
 
   return wuss_task_close_windows(task);
@@ -1135,7 +1170,7 @@ void taskapp_reap(void)
   for (app = g.apps; app != NULL; app = next)
   {
     next = app->next;
-    if (app->quit)
+    if (app->flags & app_FLAG_QUIT)
       wuss_task_destroy(app->task); /* its QUIT frees app */
   }
 }

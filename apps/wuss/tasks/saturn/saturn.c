@@ -155,10 +155,10 @@ static int saturn_rnd(void)
  * there. */
 enum
 {
-  SATURN_MENU_PAUSE = 0,
-  SATURN_MENU_SAVE,
-  SATURN_MENU_SIZE,
+  SATURN_MENU_SAVE = 0,
   SATURN_MENU_COLOURS,
+  SATURN_MENU_PAUSE,
+  SATURN_MENU_SIZE,
   SATURN_MENU_RANDOMISE,
   SATURN_MENU_RESET
 };
@@ -213,21 +213,20 @@ static result_t saturn_init(saturn_task_t *task)
 
   wuss_colourlist_init_pair(&task->colours, wuss, &task->fg, &task->bg);
 
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SATURN_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
-
   taskapp_save_row(&task->base, task->menu_items, SATURN_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
-
-  WUSS_MENU_ITEM(task->menu_items, SATURN_MENU_SIZE, "Configuration",
-                wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_BORROWED_SUBMENU |
-                wuss_MENU_ITEM_PRE_OPEN);
 
   WUSS_MENU_ITEM_MENU(task->menu_items, SATURN_MENU_COLOURS, "Colours",
                       wuss_MENU_ITEM_NONE, &task->colours.menu);
 
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SATURN_MENU_PAUSE, "Pause",
+                          wuss_MENU_ITEM_DASHED, "SPACE");
+
+  WUSS_MENU_ITEM(task->menu_items, SATURN_MENU_SIZE, "Configuration",
+                 wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
+
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SATURN_MENU_RANDOMISE,
-                          "Randomise", wuss_MENU_ITEM_DASHED, "^R");
+                          "Randomise", wuss_MENU_ITEM_NONE, "^R");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SATURN_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");

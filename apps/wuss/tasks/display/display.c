@@ -268,20 +268,28 @@ static int display_resolution_index(const wuss_t *wuss)
   return i;
 }
 
-/* Settings... is shaded while the CRT effect option is off */
+/* Settings... is shaded while the CRT effect option is off. RISC OS has no
+ * GPU to post-process with, so there both stay shaded. */
 static void display_shade_crt_settings(display_task_t *dc)
 {
+#ifdef __riscos
+  wuss_icon_set_disabled(dc->base.window, dc->crt, true);
+  wuss_icon_set_disabled(dc->base.window, dc->crt_settings, true);
+#else
   wuss_icon_set_disabled(dc->base.window, dc->crt_settings,
                          !wuss_icon_get_selected(dc->crt));
+#endif
 }
 
 /* show the settings actually in force, e.g. after app_set_mode refused a
  * pick, or to revert the fields */
 static void display_sync(display_task_t *dc)
 {
-  wuss_icon_set_selected(dc->base.window, dc->crt, g_tasks.crt);
+  wuss_icon_set_selected(dc->base.window, dc->crt,
+                         g_tasks.flags & tasks_FLAG_CRT);
   display_shade_crt_settings(dc);
-  wuss_icon_set_selected(dc->base.window, dc->pointer, g_tasks.pointer);
+  wuss_icon_set_selected(dc->base.window, dc->pointer,
+                         g_tasks.flags & tasks_FLAG_POINTER);
   (void) wuss_stringset_set_index(dc->zoom,
                                   wuss_frontend_get_zoom(g_tasks.frontend) - 1);
   (void) wuss_stringset_set_index(dc->colours, display_depth_index());
@@ -316,21 +324,30 @@ static result_t display_change(display_task_t *dc)
     g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
   }
 
-  if (!!wuss_icon_get_selected(dc->crt) != g_tasks.crt)
+  if (!!wuss_icon_get_selected(dc->crt) !=
+      ((g_tasks.flags & tasks_FLAG_CRT) != 0))
   {
-    tasks_set_crt(!g_tasks.crt);
-    g_choices.crt = g_tasks.crt;
+    tasks_set_crt((g_tasks.flags & tasks_FLAG_CRT) == 0);
+    if (g_tasks.flags & tasks_FLAG_CRT)
+      g_choices.flags |= choices_FLAG_CRT;
+    else
+      g_choices.flags &= ~choices_FLAG_CRT;
     /* untick and shade when the platform has no CRT effect */
-    wuss_icon_set_selected(dc->base.window, dc->crt, g_tasks.crt);
+    wuss_icon_set_selected(dc->base.window, dc->crt,
+                           g_tasks.flags & tasks_FLAG_CRT);
     display_shade_crt_settings(dc);
     /* the new surface starts empty: present the whole frame */
-    g_tasks.debug_redraw_all = true;
+    g_tasks.flags |= tasks_FLAG_DEBUG_REDRAW_ALL;
   }
 
-  if (!!wuss_icon_get_selected(dc->pointer) != g_tasks.pointer)
+  if (!!wuss_icon_get_selected(dc->pointer) !=
+      ((g_tasks.flags & tasks_FLAG_POINTER) != 0))
   {
-    tasks_set_pointer(!g_tasks.pointer);
-    g_choices.pointer = g_tasks.pointer;
+    tasks_set_pointer((g_tasks.flags & tasks_FLAG_POINTER) == 0);
+    if (g_tasks.flags & tasks_FLAG_POINTER)
+      g_choices.flags |= choices_FLAG_POINTER;
+    else
+      g_choices.flags &= ~choices_FLAG_POINTER;
   }
 
   res   = wuss_stringset_get_index(dc->resolution);
@@ -749,9 +766,8 @@ static const taskapp_desc_t display_desc =
   .name             = "Display",
   .purpose          = "Set colours and resolution",
   .create           = display_create,
-  .singleton        = true,
+  .flags            = taskapp_desc_FLAG_SINGLETON | taskapp_desc_FLAG_NO_QUIT,
   .iconbar_priority = 0x50000000, /* beside the Task Manager */
-  .no_quit          = true,
   .instance_size    = sizeof(display_task_t),
   .init             = (taskapp_init_fn_t) display_init,
   .handle           = display_handle

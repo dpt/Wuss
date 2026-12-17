@@ -27,6 +27,8 @@
 #include "wuss/gadget/rubberband.h"
 
 #include "../core/types.h"
+#include "../core/geometry.h"
+#include "../core/input.h"
 #include "../core/palette.h"
 #include "../font/font.h"
 #include "../icon.h"
@@ -49,7 +51,13 @@
  * unless wuss_gridview_set_empty_glyph_height says otherwise */
 #define GRIDVIEW_EMPTY_GLYPH_H 34
 
+/* how far the insertion marker's end bars reach either side of its line, and
+ * so its overall thickness, in pixels */
+#define GRIDVIEW_MARKER_REACH 2
+#define GRIDVIEW_MARKER_THICK (2 * GRIDVIEW_MARKER_REACH + 1)
+
 static void gridview_reflow(wuss_gridview_t *gv);
+static void gridview_clear_selected(wuss_gridview_t *gv);
 
 /* a glyph and its half-size copy, made for the small modes; small is NULL
  * if it could not be made (the glyph is then plotted scaled, if it can be) */
@@ -59,26 +67,41 @@ struct gridview_small
   bitmap_t       *small;
 };
 
+/* wuss_gridview::flags bits */
+enum
+{
+  gridview_FLAG_MENU_CLOSED = 1u << 0, /* the menu that selected menu_index
+                                        * has picked and closed; undo at the
+                                        * next event */
+  gridview_FLAG_ORDERED     = 1u << 1, /* a drag marks where it will land */
+  gridview_FLAG_POW2        = 1u << 2, /* columns restricted to 1, 2, 4... */
+  gridview_FLAG_SELECTABLE  = 1u << 3,
+  gridview_FLAG_FIXED_CELL  = 1u << 4, /* cell set by the caller */
+  gridview_FLAG_HAS_BG      = 1u << 5  /* bg replaces window_bg */
+};
+
 struct wuss_gridview
 {
   alloc_t                       alloc;   /* copied hooks; wuss_t not retained */
   wuss_window_t                 *window;
-  int                            count;
   wuss_gridview_item_fn_t       *item_fn;
   wuss_gridview_activate_fn_t   *activate;
   wuss_gridview_drag_fn_t       *drag;    /* NULL: items are not draggable */
+  int                            count;
   int                            press_index; /* item pressed, -1 for none */
   int                            cursor;  /* item arrow keys move from, -1
                                            * for none */
   int                            menu_index; /* item selected only for an
                                               * open menu, -1 for none */
-  int                            menu_closed; /* that menu has picked and
-                                              * closed; undo at the next
-                                              * event */
   point_t                        press_point; /* its document point */
   wuss_button_t                  press_button; /* button that pressed it */
+  unsigned int                   flags;   /* gridview_FLAG_* */
+  int                            drag_index; /* item being dragged, -1 for
+                                              * none */
+  box_t                          marker;  /* insertion marker's document box,
+                                           * empty for none */
   wuss_rubberband_t              band;    /* a press on empty space */
-  void                         *opaque;
+  void                          *opaque;
   bitvec_t                      *selected;
   int                            label_chars;
   wuss_gridview_mode_t           mode;
@@ -104,12 +127,8 @@ struct wuss_gridview
   int                            inset;   /* margin round the whole grid */
   int                            max_columns; /* 0 for no limit */
   int                            min_w;   /* caller's least content width */
-  int                            pow2;   /* columns restricted to 1, 2, 4... */
-  int                            selectable;
-  int                            fixed_cell; /* cell set by the caller */
   int                            empty_h; /* glyph height assumed when empty */
-  int                            has_bg;  /* bg replaces window_bg */
-  colour_t                       bg;
+  colour_t                      bg;
   wuss_gridview_draw_fn_t       *draw;    /* NULL: draw glyph and label */
 };
 
@@ -146,7 +165,7 @@ static void gridview_measure_items(wuss_gridview_t *gv)
   int                  glyph_w, glyph_h, label_w, cap_w, i, j;
 
   wuss    = gv->window->task->wuss;
-  font    = wuss->fonts.fonts[0];
+  font    = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
   glyph_w = 0;
   glyph_h = 0;
   label_w = 0;
@@ -209,7 +228,8 @@ static void gridview_measure_items(wuss_gridview_t *gv)
   gv->glyph           = SIZE2D(glyph_w, glyph_h);
   gv->label_w         = label_w;
   gv->measured_font   = font;
-  gv->measured_height = wuss__fontset_height(&wuss->fonts, 0);
+  gv->measured_height = wuss__fontset_height(&wuss->fonts,
+                                             wuss_FONT_SLOT_REGULAR);
 }
 
 /* Width the small modes give the glyph and the gap after it, 0 with no
@@ -247,7 +267,7 @@ static size2d_t gridview_cell_for(const wuss_gridview_t *gv, int label_w)
   int           font_h;
 
   wuss   = gv->window->task->wuss;
-  font_h = wuss__fontset_height(&wuss->fonts, 0);
+  font_h = wuss__fontset_height(&wuss->fonts, wuss_FONT_SLOT_REGULAR);
 
   if (gv->mode == wuss_GRIDVIEW_LARGE)
     return SIZE2D(MAX(gv->glyph.w, label_w) + 2 * gv->pad_x,
@@ -360,10 +380,12 @@ result_t wuss_gridview_create(wuss_window_t               *window,
   gv->activate    = activate;
   gv->drag        = NULL;
   gv->press_index = -1;
+  gv->flags       = gridview_FLAG_SELECTABLE;
+  gv->drag_index  = -1;
+  gv->marker      = (box_t) BOX_POS_SIZE(0, 0, 0, 0);
   gv->band.active = 0;
   gv->cursor      = -1;
   gv->menu_index  = -1;
-  gv->menu_closed = 0;
   gv->opaque      = opaque;
   gv->label_chars = label_chars;
   gv->mode        = wuss_GRIDVIEW_LARGE;
@@ -375,15 +397,11 @@ result_t wuss_gridview_create(wuss_window_t               *window,
   gv->inset       = 0;
   gv->max_columns = 0;
   gv->min_w       = 0;
-  gv->pow2        = 0;
-  gv->selectable  = 1;
-  gv->fixed_cell  = 0;
   gv->empty_h     = GRIDVIEW_EMPTY_GLYPH_H;
   gv->pad_x       = wuss_STD_GAP * 2;
   gv->pad_y       = wuss_STD_GAP;
   gv->spacing     = wuss_STD_GAP;
-  gv->has_bg      = 0;
-  gv->draw        = NULL;
+  gv->draw       = NULL;
   gridview_measure_items(gv);
   gv->cell        = gridview_cell_size(gv);
 
@@ -421,7 +439,7 @@ static int gridview_columns_for_width(const wuss_gridview_t *gv, int width)
   else
     cols = MIN(cols, MAX(gv->count, 1));
 
-  if (gv->pow2)
+  if (gv->flags & gridview_FLAG_POW2)
   {
     p = 1;
     while (p * 2 <= cols)
@@ -445,7 +463,7 @@ static size2d_t gridview_min_size(const wuss_gridview_t *gv)
   int w;
 
   w = gv->cell.w;
-  if (!gv->fixed_cell)
+  if ((gv->flags & gridview_FLAG_FIXED_CELL) == 0)
     w = MAX(w, gridview_cell_for(gv, gv->min_label_w).w);
   return SIZE2D(MAX(w + 2 * gv->inset, gv->min_w),
                 gv->cell.h + 2 * gv->inset);
@@ -647,7 +665,7 @@ static int gridview_item_touches(wuss_gridview_t *gv,
       return 1;
   }
 
-  font = gv->window->task->wuss->fonts.fonts[0];
+  font = gv->window->task->wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
   if (item.label == NULL || font == NULL)
     return 0;
 
@@ -728,7 +746,124 @@ static void gridview_drag_maybe(wuss_gridview_t *gv, point_t point)
     rc = wuss_drag_start(gv->window, gv->cell, hotspot);
   }
   if (rc == result_OK)
+  {
     wuss->drag.button = gv->press_button; /* as an icon drag does */
+    gv->drag_index    = index;
+
+    /* the selection is what moves: an ADJUST press may have deselected the
+     * item, which then moves alone */
+    if ((gv->flags & gridview_FLAG_ORDERED) && !bitvec_get(gv->selected, (bitvec_index_t) index))
+    {
+      gridview_clear_selected(gv);
+      (void) bitvec_set(gv->selected, (bitvec_index_t) index);
+      gridview_invalidate_cell(gv, index);
+    }
+  }
+}
+
+/* The insertion marker's box for a drag of drag_index released at the
+ * pointer, empty if the drop would move nothing. The marker runs along the
+ * edge of the cell under the pointer that the selection would land at: across
+ * it in one column, else down its side. */
+static box_t gridview_marker_box(const wuss_gridview_t *gv)
+{
+  wuss_t *wuss;
+  box_t   box;
+  int     at;
+  int     after;
+  int     edge;
+
+  box  = (box_t) BOX_POS_SIZE(0, 0, 0, 0);
+  wuss = gv->window->task->wuss;
+  if (wuss__window_at(wuss, wuss->pointer) != gv->window)
+    return box;
+
+  at = wuss_gridview_insertion(gv, gv->drag_index,
+                               wuss__screen_to_doc(gv->window,
+                                                   wuss->pointer));
+  if (at < 0)
+    return box;
+
+  /* centred on the edge, but held inside the document */
+  after = at > gv->drag_index;
+  box   = gridview_cell_box(gv, after ? at - 1 : at);
+  if (gv->columns == 1)
+  {
+    edge   = after ? box.y1 : box.y0;
+    box.y0 = CLAMP(edge - GRIDVIEW_MARKER_REACH, 0,
+                   gv->doc.h - GRIDVIEW_MARKER_THICK);
+    box.y1 = box.y0 + GRIDVIEW_MARKER_THICK;
+  }
+  else
+  {
+    edge   = after ? box.x1 : box.x0;
+    box.x0 = CLAMP(edge - GRIDVIEW_MARKER_REACH, 0,
+                   gv->doc.w - GRIDVIEW_MARKER_THICK);
+    box.x1 = box.x0 + GRIDVIEW_MARKER_THICK;
+  }
+
+  return box;
+}
+
+/* Once a frame: move the insertion marker to suit the pointer, or remove it
+ * once the drag is over. A core drag sends its window no moves, so the
+ * pointer is polled. */
+static void gridview_marker_tick(wuss_gridview_t *gv)
+{
+  box_t marker;
+
+  if (gv->drag_index < 0)
+    return;
+
+  if (gv->window->task->wuss->drag.window != gv->window)
+    gv->drag_index = -1;
+
+  marker = (box_t) BOX_POS_SIZE(0, 0, 0, 0);
+  if ((gv->flags & gridview_FLAG_ORDERED) && gv->drag_index >= 0)
+    marker = gridview_marker_box(gv);
+  if (box_equal(&marker, &gv->marker))
+    return;
+
+  if (!box_is_empty(&gv->marker))
+    wuss_window_invalidate(gv->window, &gv->marker);
+  gv->marker = marker;
+  if (!box_is_empty(&gv->marker))
+    wuss_window_invalidate(gv->window, &gv->marker);
+}
+
+/* Draw the insertion marker over the cells: an I-beam, a line with a bar
+ * across each end. A drop redraws the grid before the next tick, so a marker
+ * whose drag has ended is left out. */
+static void gridview_marker_draw(const wuss_gridview_t *gv,
+                                 const wuss_event_t    *event)
+{
+  wuss_t *wuss;
+  box_t   box;
+  box_t   parts[3]; /* line, then end bars */
+
+  wuss = gv->window->task->wuss;
+  if (box_is_empty(&gv->marker) || wuss->drag.window != gv->window)
+    return;
+
+  wuss__icon_box_to_screen(event->data.redraw.bounds,
+                           event->data.redraw.scroll, &gv->marker, &box);
+  parts[0] = parts[1] = parts[2] = box;
+  if (gv->columns == 1)
+  {
+    parts[0].y0 += GRIDVIEW_MARKER_REACH;
+    parts[0].y1  = parts[0].y0 + 1;
+    parts[1].x1  = box.x0 + 1;
+    parts[2].x0  = box.x1 - 1;
+  }
+  else
+  {
+    parts[0].x0 += GRIDVIEW_MARKER_REACH;
+    parts[0].x1  = parts[0].x0 + 1;
+    parts[1].y1  = box.y0 + 1;
+    parts[2].y0  = box.y1 - 1;
+  }
+  screen_fill_rects(event->data.redraw.scr, parts, NELEMS(parts),
+                    wuss->palette[wuss->button.fg]);
 }
 
 /* Deselect everything, dirtying only the cells that were selected. */
@@ -822,7 +957,7 @@ static int gridview_key(wuss_gridview_t *gv, int code, result_t *out_result)
 {
   int index;
 
-  if (!gv->selectable || gv->count == 0 || gv->columns == 0)
+  if ((gv->flags & gridview_FLAG_SELECTABLE) == 0 || gv->count == 0 || gv->columns == 0)
     return 0;
 
   if (code == wuss_KEY_RETURN)
@@ -886,7 +1021,7 @@ static result_t gridview_draw_cell(wuss_gridview_t    *gv,
 
   wuss = gv->window->task->wuss;
   scr  = event->data.redraw.scr;
-  font = wuss->fonts.fonts[0];
+  font = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
 
   doc_box = gridview_cell_box(gv, index);
   wuss__icon_box_to_screen(event->data.redraw.bounds,
@@ -1020,7 +1155,7 @@ static void gridview_menu_undo(wuss_gridview_t *gv)
     gridview_clear_selected(gv);
 
   gv->menu_index  = -1;
-  gv->menu_closed = 0;
+  gv->flags &= ~gridview_FLAG_MENU_CLOSED;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -1033,7 +1168,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
 
   *out_result = result_OK;
 
-  if (gv->menu_closed && event->kind != wuss_EVENT_MENU_CLOSED)
+  if ((gv->flags & gridview_FLAG_MENU_CLOSED) && event->kind != wuss_EVENT_MENU_CLOSED)
     gridview_menu_undo(gv);
 
   switch (event->kind)
@@ -1056,7 +1191,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
 
     wuss    = gv->window->task->wuss;
     content = *event->data.redraw.content;
-    if (gv->has_bg)
+    if (gv->flags & gridview_FLAG_HAS_BG)
       wuss__fill_colour(wuss, event->data.redraw.scr, &content, gv->bg,
                         gridview_origin(event));
     else
@@ -1082,9 +1217,14 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
       if (*out_result == result_OK)
         *out_result = rc;
     }
+    gridview_marker_draw(gv, event);
     wuss_rubberband_draw(&gv->band, event, wuss->palette[wuss->button.fg]);
     return 1;
   }
+
+  case wuss_EVENT_IDLE:
+    gridview_marker_tick(gv);
+    return 0;
 
   case wuss_EVENT_MOUSE:
     if (event->data.mouse.action == wuss_MOUSE_MOVE)
@@ -1118,7 +1258,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
       /* a MENU click over an unselected item, with nothing selected, selects
        * it until the menu closes; otherwise it leaves the selection alone */
       index = gridview_hit_item(gv, event->data.mouse.point);
-      if (gv->selectable && index >= 0 && bitvec_count(gv->selected) == 0)
+      if ((gv->flags & gridview_FLAG_SELECTABLE) && index >= 0 && bitvec_count(gv->selected) == 0)
       {
         (void) bitvec_set(gv->selected, (bitvec_index_t) index);
         gv->menu_index = index;
@@ -1136,7 +1276,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
     {
       /* a press on the background, a cell's padding included, starts a
        * rubber band; SELECT clears the selection first, ADJUST adds to it */
-      if (!gv->selectable)
+      if ((gv->flags & gridview_FLAG_SELECTABLE) == 0)
         return 0;
       if (event->data.mouse.button & wuss_BUTTON_SELECT)
         gridview_clear_selected(gv);
@@ -1155,7 +1295,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
       gv->press_button = event->data.mouse.button;
     }
 
-    if (!gv->selectable)
+    if ((gv->flags & gridview_FLAG_SELECTABLE) == 0)
     {
       /* no selection state to change */
     }
@@ -1196,7 +1336,7 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
     /* a pick is closed before its wuss_EVENT_MENU_SELECT is delivered, and
      * the task's action needs the selection: undo at the next event */
     if (event->data.menu_closed.picked)
-      gv->menu_closed = 1;
+      gv->flags |= gridview_FLAG_MENU_CLOSED;
     else
       gridview_menu_undo(gv);
     return 0;
@@ -1235,7 +1375,7 @@ void wuss_gridview_clear_selection(wuss_gridview_t *gv)
 void wuss_gridview_keep_menu_selection(wuss_gridview_t *gv)
 {
   gv->menu_index  = -1;
-  gv->menu_closed = 0;
+  gv->flags &= ~gridview_FLAG_MENU_CLOSED;
 }
 
 void wuss_gridview_select_all(wuss_gridview_t *gv)
@@ -1263,6 +1403,21 @@ void wuss_gridview_select(wuss_gridview_t *gv, int index)
   gridview_invalidate_cell(gv, index);
   gv->cursor = index;
   gridview_scroll_to(gv, index);
+}
+
+void wuss_gridview_select_range(wuss_gridview_t *gv, int first, int count)
+{
+  int i;
+
+  if (count <= 0 || first < 0 || first >= gv->count)
+    return;
+
+  wuss_gridview_select(gv, first);
+  for (i = first + 1; i < first + count && i < gv->count; i++)
+  {
+    (void) bitvec_set(gv->selected, (bitvec_index_t) i);
+    gridview_invalidate_cell(gv, i);
+  }
 }
 
 int wuss_gridview_selected_count(const wuss_gridview_t *gv)
@@ -1298,7 +1453,7 @@ result_t wuss_gridview_set_count(wuss_gridview_t *gv, int count)
    * ponytail: a text measure per item on every call (~78ms for 100k items in
    * the debug ASan build); add an items-unchanged flag if a large list calls
    * this often */
-  if (!gv->fixed_cell)
+  if ((gv->flags & gridview_FLAG_FIXED_CELL) == 0)
   {
     gridview_measure_items(gv);
     gv->cell = gridview_cell_size(gv);
@@ -1325,10 +1480,11 @@ void wuss_gridview_remeasure(wuss_gridview_t *gv)
 
   /* label widths only change with the font, so skip the item walk when the
    * font and its height are as they were when last measured */
-  if (wuss->fonts.fonts[0] != gv->measured_font ||
-      wuss__fontset_height(&wuss->fonts, 0) != gv->measured_height)
+  if (wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR] != gv->measured_font ||
+      wuss__fontset_height(&wuss->fonts, wuss_FONT_SLOT_REGULAR) !=
+      gv->measured_height)
     gridview_measure_items(gv);
-  if (!gv->fixed_cell)
+  if ((gv->flags & gridview_FLAG_FIXED_CELL) == 0)
     gv->cell = gridview_cell_size(gv);
   gridview_reflow(gv);
   wuss_window_invalidate_visible(gv->window);
@@ -1337,7 +1493,7 @@ void wuss_gridview_remeasure(wuss_gridview_t *gv)
 void wuss_gridview_set_cell_size(wuss_gridview_t *gv, size2d_t cell)
 {
   gv->cell       = SIZE2D(MAX(cell.w, 1), MAX(cell.h, 1));
-  gv->fixed_cell = 1;
+  gv->flags |= gridview_FLAG_FIXED_CELL;
 
   gridview_reflow(gv);
   wuss_window_invalidate_visible(gv->window);
@@ -1348,7 +1504,7 @@ void wuss_gridview_set_empty_glyph_height(wuss_gridview_t *gv, int height)
   gv->empty_h = MAX(height, 0);
 
   gridview_measure_items(gv);
-  if (!gv->fixed_cell)
+  if ((gv->flags & gridview_FLAG_FIXED_CELL) == 0)
     gv->cell = gridview_cell_size(gv);
   gridview_reflow(gv);
   wuss_window_invalidate_visible(gv->window);
@@ -1363,7 +1519,7 @@ void wuss_gridview_set_mode(wuss_gridview_t *gv, wuss_gridview_mode_t mode)
 
   /* the info columns are measured only in wuss_GRIDVIEW_FULL */
   gridview_measure_items(gv);
-  if (!gv->fixed_cell)
+  if ((gv->flags & gridview_FLAG_FIXED_CELL) == 0)
     gv->cell = gridview_cell_size(gv);
   gridview_reflow(gv);
   wuss_window_invalidate_visible(gv->window);
@@ -1377,7 +1533,7 @@ wuss_gridview_mode_t wuss_gridview_get_mode(const wuss_gridview_t *gv)
 void wuss_gridview_set_background(wuss_gridview_t *gv, colour_t colour)
 {
   gv->bg     = colour;
-  gv->has_bg = 1;
+  gv->flags |= gridview_FLAG_HAS_BG;
 
   wuss_window_invalidate_visible(gv->window);
 }
@@ -1388,8 +1544,11 @@ void wuss_gridview_set_layout(wuss_gridview_t *gv,
                               int              inset)
 {
   gv->max_columns = MAX(max_columns, 0);
-  gv->pow2        = pow2 != 0;
   gv->inset       = MAX(inset, 0);
+  if (pow2)
+    gv->flags |= gridview_FLAG_POW2;
+  else
+    gv->flags &= ~gridview_FLAG_POW2;
 
   gridview_reflow(gv);
   wuss_window_invalidate_visible(gv->window);
@@ -1413,7 +1572,7 @@ void wuss_gridview_set_padding(wuss_gridview_t *gv,
   gv->spacing = MAX(spacing, 0);
 
   /* items and font are unchanged, so the cached measurements still hold */
-  if (!gv->fixed_cell)
+  if ((gv->flags & gridview_FLAG_FIXED_CELL) == 0)
     gv->cell = gridview_cell_size(gv);
   gridview_reflow(gv);
   wuss_window_invalidate_visible(gv->window);
@@ -1426,12 +1585,23 @@ void wuss_gridview_set_drag(wuss_gridview_t         *gv,
   gv->press_index = -1;
 }
 
+void wuss_gridview_set_ordered(wuss_gridview_t *gv, int ordered)
+{
+  if (ordered)
+    gv->flags |= gridview_FLAG_ORDERED;
+  else
+    gv->flags &= ~gridview_FLAG_ORDERED;
+}
+
 void wuss_gridview_set_draw(wuss_gridview_t         *gv,
                             wuss_gridview_draw_fn_t *draw,
                             int                      selectable)
 {
-  gv->draw       = draw;
-  gv->selectable = selectable != 0;
+  gv->draw = draw;
+  if (selectable)
+    gv->flags |= gridview_FLAG_SELECTABLE;
+  else
+    gv->flags &= ~gridview_FLAG_SELECTABLE;
 
   wuss_window_invalidate_visible(gv->window);
 }
@@ -1468,6 +1638,20 @@ size2d_t wuss_gridview_natural_size(const wuss_gridview_t *gv,
 int wuss_gridview_hit_test(const wuss_gridview_t *gv, point_t point)
 {
   return gridview_hit_test(gv, point);
+}
+
+int wuss_gridview_insertion(const wuss_gridview_t *gv,
+                            int                    index,
+                            point_t                point)
+{
+  int target;
+
+  target = gridview_hit_test(gv, point);
+  if (target < 0 || target == index || bitvec_count(gv->selected) == 0 ||
+      bitvec_get(gv->selected, (bitvec_index_t) target))
+    return -1;
+
+  return (target > index) ? target + 1 : target;
 }
 
 result_t wuss_gridview_window_create(wuss_task_t                 *task,

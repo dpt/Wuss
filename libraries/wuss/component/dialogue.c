@@ -32,12 +32,12 @@ struct wuss_dialogue
 {
   alloc_t                     alloc;   /* copied hooks; wuss_t itself not retained */
   wuss_window_t              *window;
-  int                         owns_window;
   wuss_dialogue_fillout_fn_t *fillout;
   void                       *opaque;
+  wuss_icon_t                *cancel;  /* the icon ESCAPE activates, or NULL */
   wuss_dialogue_action_t      actions[WUSS_DIALOGUE_MAX_ACTIONS];
   int                         nactions;
-  wuss_icon_t                *cancel;  /* the icon ESCAPE activates, or NULL */
+  int                         owns_window;
 };
 
 /* ----------------------------------------------------------------------- */

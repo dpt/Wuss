@@ -20,12 +20,15 @@
 #include "utils/array.h"
 #include "wuss/component/colourmenu.h"
 #include "wuss/component/error.h"
+#include "wuss/component/fontmenu.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
 #include "wuss/window.h"
 
+#include "../../choices.h"
 #include "../apps.h"
 #include "../common/common.h"
+#include "../common/mdfamily.h"
 #include "../common/taskapp.h"
 
 /* Jottings: notes are Markdown, kept in the per-user "Notes" directory once
@@ -52,10 +55,19 @@ enum
 {
   JOTTING_MENU_NEW,
   JOTTING_MENU_COLOUR,
+  JOTTING_MENU_FONT,
   JOTTING_MENU_EDIT,
   JOTTING_MENU_PIN,
   JOTTING_MENU_DELETE,
   JOTTING_MENU__LIMIT
+};
+
+/* jotting::flags bits */
+enum
+{
+  jotting_FLAG_EDITING = 1u << 0, /* showing the raw source, taking keys */
+  jotting_FLAG_DIRTY   = 1u << 1, /* edited since it was last saved */
+  jotting_FLAG_WELCOME = 1u << 2  /* the startup welcome note */
 };
 
 typedef struct jotting
@@ -64,13 +76,13 @@ typedef struct jotting
   wuss_task_t       *delegate;
   wuss_window_t     *window;
   mdtext_t           md;
+  mdfamily_t         fam;       /* md's font family */
   char              *src;       /* owned Markdown source, terminated */
   int                len;
   int                allocated;
   int                caret;     /* byte index into src */
   int                goal_x;    /* column held by vertical moves, or -1 */
-  bool               editing;   /* showing the raw source, taking keys */
-  bool               dirty;     /* edited since it was last saved */
+  unsigned int       flags;     /* jotting_FLAG_* */
   colour_t           colour;    /* note paper; RGB so it survives a theme
                                  * switch to a palette in another order */
   char               path[DPTLIB_MAXPATH]; /* "" until pinned or loaded */
@@ -83,8 +95,8 @@ jotting_t;
 static const char jottings_welcome[] =
   "# Welcome\n"
   "\n"
-  "This is a **Jottings** note. MENU on it to make a new note, change its "
-  "colour or edit it.\n"
+  "This is a **Jottings** note. Click MENU on it to make a new note, change "
+  "its background colour or edit it as Markdown.\n"
   "\n"
   "*Pin to backdrop* saves the note in your Notes directory and pins it to "
   "the backdrop. Double-click the pin to open the note again.";
@@ -160,12 +172,15 @@ static result_t jotting_refresh(jotting_t *note)
   result_t rc;
   char     title[JOTTING_TITLE_MAX + 1];
 
-  rc = mdtext_set(&note->md, note->src, note->len, !note->editing);
+  rc = mdtext_set(&note->md, note->src, note->len,
+                  (note->flags & jotting_FLAG_EDITING) == 0);
   if (rc != result_OK)
     return rc;
 
   jotting_title(note, title, sizeof(title));
   wuss_window_set_title(note->window, title);
+  wuss_window_set_text(note->window,
+                       (note->flags & jotting_FLAG_EDITING) != 0);
   wuss_window_invalidate_visible(note->window);
 
   return result_OK;
@@ -187,7 +202,7 @@ static result_t jotting_save(jotting_t *note)
   if (!ok)
     return result_FOPEN_FAILED;
 
-  note->dirty = false;
+  note->flags &= ~jotting_FLAG_DIRTY;
   return result_OK;
 }
 
@@ -273,7 +288,7 @@ static result_t jotting_delete_chosen(wuss_error_choice_t choice,
     return result_OK;
 
   (void) remove(note->path);
-  note->dirty = false;
+  note->flags &= ~jotting_FLAG_DIRTY;
   wuss_window_destroy(note->window); /* its QUIT frees the note */
 
   return result_OK;
@@ -281,12 +296,24 @@ static result_t jotting_delete_chosen(wuss_error_choice_t choice,
 
 /* close the note, and once confirmed delete its file if it has one; a pin
  * of it is left to the Pinboard */
+/* the user dismissed the note: don't greet them again */
+static void jotting_dismissed(jotting_t *note)
+{
+  if ((note->flags & jotting_FLAG_WELCOME) == 0 ||
+      (g_choices.flags & choices_FLAG_JOTTINGS_WELCOMED) != 0)
+    return;
+
+  g_choices.flags |= choices_FLAG_JOTTINGS_WELCOMED;
+  (void) choices_save();
+}
+
 static void jotting_delete(jotting_t *note)
 {
   char message[DPTLIB_MAXPATH + 32];
 
   if (note->path[0] == '\0')
   {
+    jotting_dismissed(note);
     wuss_window_destroy(note->window); /* its QUIT frees the note */
     return;
   }
@@ -305,15 +332,15 @@ static result_t jotting_set_editing(jotting_t *note, bool editing)
 {
   char message[DPTLIB_MAXPATH + 32];
 
-  if (note->editing == editing)
+  if (((note->flags & jotting_FLAG_EDITING) != 0) == editing)
     return result_OK;
 
-  note->editing = editing;
+  note->flags ^= jotting_FLAG_EDITING;
   if (editing)
   {
     (void) wuss_set_focus(note->wuss, note->window);
   }
-  else if (note->dirty && note->path[0] != '\0' &&
+  else if ((note->flags & jotting_FLAG_DIRTY) && note->path[0] != '\0' &&
            jotting_save(note) != result_OK)
   {
     snprintf(message, sizeof(message), "Cannot save %s",
@@ -422,7 +449,7 @@ static result_t jotting_splice(jotting_t  *note,
   memmove(note->src + lo + n, note->src + hi, (size_t) (note->len - hi + 1));
   memcpy(note->src + lo, ins, (size_t) n);
   note->len   += n - (hi - lo);
-  note->dirty  = true;
+  note->flags |= jotting_FLAG_DIRTY;
   jotting_caret_set(note, lo + n);
 
   return jotting_refresh(note);
@@ -457,7 +484,7 @@ static result_t jotting_key(jotting_t *note, const wuss_event_t *event)
   int           n;
 
   code = event->data.key.code;
-  if (!note->editing)
+  if ((note->flags & jotting_FLAG_EDITING) == 0)
     return result_WUSS_KEY_UNCLAIMED;
 
   word  = event->data.key.modifiers & (wuss_KEY_MOD_SHIFT | wuss_KEY_MOD_ALT);
@@ -620,7 +647,8 @@ static void jotting_redraw(jotting_t *note, const wuss_event_t *event)
               colour_rgba(0, 0, 0, 0));
 
   /* red with the focus, grey without */
-  if (note->editing && mdtext_caret_pos(&note->md, note->caret, &caret))
+  if ((note->flags & jotting_FLAG_EDITING) &&
+      mdtext_caret_pos(&note->md, note->caret, &caret))
   {
     caret.x += origin.x;
     caret.y += origin.y;
@@ -647,23 +675,33 @@ static wuss_backdrop_t jotting_paper(const jotting_t *note)
 
 static result_t jotting_create(wuss_t *wuss, jotting_t **out)
 {
-  result_t         rc;
-  jotting_t       *note;
-  wuss_task_desc_t desc;
+  result_t           rc;
+  jotting_t         *note;
+  const wuss_menu_t *fontmenu;
+  wuss_task_desc_t   desc;
 
   note = calloc(1, sizeof(*note));
   if (note == NULL)
     return result_OOM;
 
   note->wuss       = wuss;
-  note->colour     = wuss_get_palette(wuss, NULL)[15]; /* desktop colour 15 */
-  note->editing    = true; /* a new note is typed into at once */
-  note->md.font    = wuss_get_font(wuss);
+  note->colour     = wuss_get_palette(wuss, NULL)[15]; /* desktop 15 */
+  note->flags      = jotting_FLAG_EDITING; /* a new note takes keys at once */
   note->md.leading = 2;
+
+  /* the shared picker of font families */
+  fontmenu = mdfamily_menu(wuss);
+  if (fontmenu == NULL)
+  {
+    free(note);
+    return result_OOM;
+  }
+  mdfamily_default(wuss, &note->md, &note->fam);
 
   rc = jotting_set_source(note, "", 0);
   if (rc != result_OK)
   {
+    mdfamily_release(wuss, &note->md, &note->fam);
     free(note);
     return rc;
   }
@@ -674,6 +712,11 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
                       wuss_MENU_ITEM_PRE_OPEN |
                       wuss_MENU_ITEM_BORROWED_SUBMENU,
                       wuss_colourmenu_menu(wuss));
+  /* borrows the font menu's own live wuss_menu_t, so ticks and
+   * wuss_fontmenu_selected keep working */
+  WUSS_MENU_ITEM_MENU(note->items, JOTTING_MENU_FONT, "Font",
+                      wuss_MENU_ITEM_PRE_OPEN |
+                      wuss_MENU_ITEM_BORROWED_SUBMENU, fontmenu);
   WUSS_MENU_ITEM(note->items, JOTTING_MENU_EDIT, "Edit", wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(note->items, JOTTING_MENU_PIN, "Pin to backdrop",
                  wuss_MENU_ITEM_DASHED);
@@ -687,6 +730,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
   rc = wuss_task_create(wuss, &desc, &note->delegate);
   if (rc != result_OK)
   {
+    mdfamily_release(wuss, &note->md, &note->fam);
     free(note->src);
     free(note);
     return rc;
@@ -746,8 +790,7 @@ static result_t jotting_load(jotting_t *note, const char *path)
     return rc;
 
   snprintf(note->path, sizeof(note->path), "%s", path);
-  note->editing = false;
-  note->dirty   = false;
+  note->flags &= ~(jotting_FLAG_EDITING | jotting_FLAG_DIRTY);
 
   return jotting_refresh(note);
 }
@@ -758,9 +801,10 @@ static void jotting_destroy(jotting_t *note)
     g_doomed = NULL;
 
   /* don't lose an edit to a note that has a file */
-  if (note->dirty && note->path[0] != '\0')
+  if ((note->flags & jotting_FLAG_DIRTY) && note->path[0] != '\0')
     (void) jotting_save(note);
 
+  mdfamily_release(note->wuss, &note->md, &note->fam);
   mdtext_free(&note->md);
   free(note->src);
   free(note);
@@ -812,7 +856,7 @@ static result_t jottings_spawn(wuss_t *wuss, void *param, void **out)
   if (param == NULL)
     return result_OK;
 
-  note->editing = false;
+  note->flags &= ~jotting_FLAG_EDITING;
   rc = jotting_set_source(note, param, (int) strlen(param));
   if (rc != result_OK)
     return rc;
@@ -826,8 +870,23 @@ static result_t jotting_menu_select(jotting_t          *note,
                                     const wuss_event_t *event)
 {
   result_t      rc;
+  const char   *name;
   wuss_colour_t colour;
   void         *instance;
+
+  name = wuss_fontmenu_selected(note->wuss, event);
+  if (name != NULL)
+  {
+    /* on failure the current font stays */
+    if (mdfamily_pick(note->wuss, &note->md, &note->fam, name) == result_OK)
+      wuss_window_invalidate_visible(note->window);
+
+    /* ADJUST keeps the chain open: retick the open levels in place, without
+     * mdfamily_menu(), which could rebuild the menu under the chain */
+    wuss_fontmenu_set_ticked_live(note->wuss, note->menu_handle,
+                                  mdfamily_row(note->wuss, &note->fam));
+    return result_OK;
+  }
 
   if (wuss_colourmenu_selected(note->wuss, event, &colour))
   {
@@ -847,9 +906,11 @@ static result_t jotting_menu_select(jotting_t          *note,
                          &instance);
 
   case JOTTING_MENU_EDIT:
-    rc = jotting_set_editing(note, !note->editing);
+    rc = jotting_set_editing(note,
+                             (note->flags & jotting_FLAG_EDITING) == 0);
     wuss_menu_tick_item_live(note->menu_handle, &note->menu,
-                             JOTTING_MENU_EDIT, note->editing);
+                             JOTTING_MENU_EDIT,
+                             (note->flags & jotting_FLAG_EDITING) != 0);
     return rc;
 
   case JOTTING_MENU_PIN:
@@ -887,11 +948,13 @@ static result_t jotting_handle(wuss_window_t      *window,
       return result_OK;
     if (event->data.mouse.button & wuss_BUTTON_MENU)
     {
-      wuss_menu_tick_item(&note->menu, JOTTING_MENU_EDIT, note->editing);
+      wuss_menu_tick_item(&note->menu, JOTTING_MENU_EDIT,
+                          (note->flags & jotting_FLAG_EDITING) != 0);
       return wuss_menu_open_at_pointer(note->delegate, &note->menu,
                                        &note->menu_handle);
     }
-    if ((event->data.mouse.button & wuss_BUTTON_DOUBLE) && !note->editing)
+    if ((event->data.mouse.button & wuss_BUTTON_DOUBLE) &&
+        (note->flags & jotting_FLAG_EDITING) == 0)
     {
       rc = jotting_set_editing(note, true);
       if (rc != result_OK)
@@ -899,7 +962,7 @@ static result_t jotting_handle(wuss_window_t      *window,
     }
     /* entering the source from the rendered text, this is near, not exact:
      * the source shows the Markdown markers too */
-    if (note->editing)
+    if (note->flags & jotting_FLAG_EDITING)
       jotting_caret_at_point(note, event->data.mouse.point);
     return result_OK;
 
@@ -908,11 +971,26 @@ static result_t jotting_handle(wuss_window_t      *window,
 
   case wuss_EVENT_GAIN_FOCUS:
   case wuss_EVENT_LOSE_FOCUS:
-    if (note->editing)
+    if (note->flags & jotting_FLAG_EDITING)
       wuss_window_invalidate_visible(note->window); /* recolour the caret */
     return result_OK;
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
+    if (event->data.pre_submenu_open.index == JOTTING_MENU_FONT)
+    {
+      const wuss_menu_t *fontmenu;
+
+      /* another task may have rebuilt the shared menu (at a new address)
+       * since it was put in items[]: fetch it again, then tick it */
+      fontmenu = mdfamily_menu(note->wuss);
+      if (fontmenu == NULL)
+        return result_OOM;
+      wuss_fontmenu_set_ticked(note->wuss,
+                               mdfamily_row(note->wuss, &note->fam));
+      return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
+                                        event->data.pre_submenu_open.index,
+                                        fontmenu);
+    }
     return wuss_colourmenu_open_rgb(note->wuss, event, "Note colour",
                                     note->colour);
 
@@ -928,9 +1006,13 @@ static result_t jotting_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_RELAYOUT:
-    /* follow the system font: the old one may have been released */
-    note->md.font = wuss_get_font(note->wuss);
-    wuss_window_invalidate_visible(note->window);
+    /* follow the system font until the user picks one: the old one may have
+     * been released */
+    if (!note->fam.picked)
+    {
+      mdfamily_default(note->wuss, &note->md, &note->fam);
+      wuss_window_invalidate_visible(note->window);
+    }
     return result_OK;
 
   case wuss_EVENT_CLOSE_ADJUST:
@@ -950,6 +1032,10 @@ static result_t jotting_handle(wuss_window_t      *window,
   case wuss_EVENT_MESSAGE_BOUNCED:
     if (event->data.message->action == wuss_MESSAGE_PINBOARD_PIN)
       jotting_report(note, "No pinboard is running");
+    return result_OK;
+
+  case wuss_EVENT_CLOSE:
+    jotting_dismissed(note);
     return result_OK;
 
   case wuss_EVENT_QUIT:
@@ -979,8 +1065,13 @@ result_t jottings_app_create(wuss_t *wuss)
 
 #ifdef WUSS_ICONBAR
   /* without the icon bar, install has opened a note already */
+  if (g_choices.flags & choices_FLAG_JOTTINGS_WELCOMED)
+    return result_OK;
+
   rc = taskapp_spawn(wuss, &jottings_desc, jottings_spawn,
                      (void *) jottings_welcome, &note);
+  if (rc == result_OK)
+    ((jotting_t *) note)->flags |= jotting_FLAG_WELCOME;
 #else
   NOT_USED(note);
 #endif

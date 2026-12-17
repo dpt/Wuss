@@ -118,7 +118,8 @@ static void tagcloud_sort(wuss_tagcloud_t *tc)
 
 static bmfont_t *tagcloud_font(const wuss_t *wuss, const tagcloud_entry_t *e)
 {
-  return e->highlighted ? wuss__bold_font(wuss) : wuss->fonts.fonts[0];
+  return e->highlighted ? wuss__bold_font(wuss)
+                        : wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
 }
 
 static int tagcloud_entry_width(const wuss_t           *wuss,
@@ -148,7 +149,8 @@ static int tagcloud_layout_cloud(wuss_tagcloud_t *tc,
   int               sep_w, x, y, w, i, start, j, shift, lines;
 
   wuss  = tc->window->task->wuss;
-  sep_w = (int) wuss__text_width(wuss->fonts.fonts[0], TAGCLOUD_SEPARATOR);
+  sep_w = (int) wuss__text_width(wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR],
+                                 TAGCLOUD_SEPARATOR);
   x     = 0;
   y     = pad;
   start = 0;
@@ -230,7 +232,7 @@ static void tagcloud_reflow(wuss_tagcloud_t *tc)
 
   wuss    = tc->window->task->wuss;
   pad     = wuss_STD_GAP * 2;
-  line_h  = wuss__fontset_height(&wuss->fonts, 0);
+  line_h  = wuss__fontset_height(&wuss->fonts, wuss_FONT_SLOT_REGULAR);
   leading = line_h + wuss_STD_GAP;
 
   wuss_window_get_content_bounds(tc->window, &content);
@@ -302,8 +304,9 @@ static void tagcloud_draw_entry(wuss_tagcloud_t        *tc,
   wuss__icon_box_to_screen(event->data.redraw.bounds,
                            event->data.redraw.scroll, &e->box, &screen_box);
   if (e->separator)
-    screen_box.x1 += (int) wuss__text_width(wuss->fonts.fonts[0],
-                                            TAGCLOUD_SEPARATOR);
+    screen_box.x1 +=
+      (int) wuss__text_width(wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR],
+                             TAGCLOUD_SEPARATOR);
   if (box_intersection(&scr->clip, &screen_box, &clip))
     return;
 
@@ -323,9 +326,9 @@ static void tagcloud_draw_entry(wuss_tagcloud_t        *tc,
                       e->box.x1 - e->box.x0, fg);
 
   if (e->separator)
-    wuss__text_draw_str(wuss, wuss->fonts.fonts[0], &clipped,
-                        TAGCLOUD_SEPARATOR, wuss->palette[wuss->button.fg],
-                        bg, &pos, NULL);
+    wuss__text_draw_str(wuss, wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR],
+                        &clipped, TAGCLOUD_SEPARATOR,
+                        wuss->palette[wuss->button.fg], bg, &pos, NULL);
 }
 
 static void tagcloud_set_hover(wuss_tagcloud_t *tc, int index)

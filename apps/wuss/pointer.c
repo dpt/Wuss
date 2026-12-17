@@ -1,4 +1,4 @@
-/* wuss/pointer.c -- software pointer for the Wuss demo */
+/* wuss/pointer.c -- software pointer for the Wuss app */
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -34,6 +34,16 @@ static const int g_pointer_sizes[POINTER_NSIZES] = { 11, 14, 17, 20, 23 };
  * down, per size */
 static const int g_pointer_menu_y[POINTER_NSIZES] = { 2, 2, 2, 3, 3 };
 
+/* g_pointer::flags bits */
+enum
+{
+  pointer_FLAG_BUSY      = 1u << 0, /* see pointer_set_busy */
+  pointer_FLAG_LOADED    = 1u << 1,
+  pointer_FLAG_IS_DRAWN  = 1u << 2,
+  pointer_FLAG_IN_WINDOW = 1u << 3  /* clear until a mouse event, or after a
+                                     * leave */
+};
+
 static struct
 {
   wuss_t         *wuss;     /* asked for the shape each frame */
@@ -42,14 +52,10 @@ static struct
                              * lacks one */
   const bitmap_t *hourglass; /* shown instead while busy; hotspot at its
                               * centre; NULL if the pool lacks it */
-  bool           busy;      /* see pointer_set_busy */
-  bool           loaded;
+  unsigned int   flags;     /* pointer_FLAG_* */
   unsigned char *under;     /* framebuffer bytes beneath the drawn arrow */
-  box_t          drawn;     /* where it was drawn, if is_drawn */
-  bool           is_drawn;
+  box_t          drawn;     /* where it was drawn, if pointer_FLAG_IS_DRAWN */
   point_t        pos;       /* last reported mouse position */
-  bool           in_window; /* false until a mouse event, or after a
-                             * leave */
 }
 g_pointer;
 
@@ -99,8 +105,11 @@ void pointer_load(wuss_t *wuss)
 
   /* under holds the bytes beneath any image at any depth: at most 4 per
    * pixel, which also covers a sub-byte format's extra partial byte */
-  g_pointer.under  = malloc((size_t) most.w * 4 * most.h);
-  g_pointer.loaded = (g_pointer.under != NULL);
+  g_pointer.under = malloc((size_t) most.w * 4 * most.h);
+  if (g_pointer.under != NULL)
+    g_pointer.flags |= pointer_FLAG_LOADED;
+  else
+    g_pointer.flags &= ~pointer_FLAG_LOADED;
 }
 
 void pointer_free(void)
@@ -110,13 +119,13 @@ void pointer_free(void)
 
 void pointer_moved(point_t pos)
 {
-  g_pointer.pos       = pos;
-  g_pointer.in_window = true;
+  g_pointer.pos    = pos;
+  g_pointer.flags |= pointer_FLAG_IN_WINDOW;
 }
 
 void pointer_left(void)
 {
-  g_pointer.in_window = false;
+  g_pointer.flags &= ~pointer_FLAG_IN_WINDOW;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -149,11 +158,11 @@ static void pointer_copy_under(bitmap_t *bm, const box_t *box, bool save)
 
 bool pointer_undraw(bitmap_t *bm, box_t *box)
 {
-  if (!g_pointer.is_drawn)
+  if ((g_pointer.flags & pointer_FLAG_IS_DRAWN) == 0)
     return false;
 
   pointer_copy_under(bm, &g_pointer.drawn, false);
-  g_pointer.is_drawn = false;
+  g_pointer.flags &= ~pointer_FLAG_IS_DRAWN;
   *box = g_pointer.drawn;
   return true;
 }
@@ -166,7 +175,7 @@ const bitmap_t *pointer_image(bool busy, point_t *hotspot)
 
   hotspot->x = 0;
   hotspot->y = 0;
-  if (!g_pointer.loaded)
+  if ((g_pointer.flags & pointer_FLAG_LOADED) == 0)
     return NULL;
 
   shape = wuss_get_pointer_shape(g_pointer.wuss);
@@ -201,10 +210,11 @@ bool pointer_draw(bitmap_t *bm, box_t *box)
   box_t           screen;
   screen_t        scr;
 
-  if (!g_tasks.pointer || !g_pointer.in_window)
+  if ((g_tasks.flags & tasks_FLAG_POINTER) == 0 ||
+      (g_pointer.flags & pointer_FLAG_IN_WINDOW) == 0)
     return false;
 
-  image = pointer_image(g_pointer.busy, &at);
+  image = pointer_image((g_pointer.flags & pointer_FLAG_BUSY) != 0, &at);
   if (image == NULL)
     return false;
   at.x = g_pointer.pos.x - at.x;
@@ -227,8 +237,8 @@ bool pointer_draw(bitmap_t *bm, box_t *box)
   screen_for_bitmap(&scr, bm);
   (void) screen_copy_bitmap(&scr, at.x, at.y, image);
 
-  g_pointer.drawn    = *box;
-  g_pointer.is_drawn = true;
+  g_pointer.drawn  = *box;
+  g_pointer.flags |= pointer_FLAG_IS_DRAWN;
   return true;
 }
 
@@ -244,8 +254,13 @@ void pointer_set_busy(bool busy)
   bool  have_dirty;
   box_t box;
 
-  g_pointer.busy = busy;
-  if (!g_tasks.pointer || !g_pointer.loaded || g_pointer.hourglass == NULL)
+  if (busy)
+    g_pointer.flags |= pointer_FLAG_BUSY;
+  else
+    g_pointer.flags &= ~pointer_FLAG_BUSY;
+  if ((g_tasks.flags & tasks_FLAG_POINTER) == 0 ||
+      (g_pointer.flags & pointer_FLAG_LOADED) == 0 ||
+      g_pointer.hourglass == NULL)
     return;
 
   /* where the screen last showed the pointer, drawn now or not */
@@ -272,7 +287,8 @@ void pointer_set_busy(bool busy)
 
 bool app_set_pointer(bool on)
 {
-  return wuss_frontend_hide_pointer(g_tasks.frontend, on && g_pointer.loaded);
+  return wuss_frontend_hide_pointer(g_tasks.frontend,
+                                    on && (g_pointer.flags & pointer_FLAG_LOADED));
 }
 
 /* Only the software pointer can be held: the hardware one goes where the
@@ -284,7 +300,8 @@ point_t pointer_clamp(wuss_t *wuss, point_t p, bool scripted)
   box_t   bounds;
   point_t clamped;
 
-  if (!g_tasks.pointer || !wuss_get_pointer_bounds(wuss, &bounds))
+  if ((g_tasks.flags & tasks_FLAG_POINTER) == 0 ||
+      !wuss_get_pointer_bounds(wuss, &bounds))
     return p;
 
   clamped.x = CLAMP(p.x, bounds.x0, bounds.x1 - 1);

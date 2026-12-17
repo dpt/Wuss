@@ -1,4 +1,4 @@
-/* wuss/frontend.h -- platform backend for the Wuss interactive demo */
+/* wuss/frontend.h -- platform backend for the Wuss interactive app */
 
 #ifndef WUSS_FRONTEND_H
 #define WUSS_FRONTEND_H
@@ -16,7 +16,7 @@
 #include "geom/size.h"
 #include "wuss/wuss.h"
 
-/* One backend drives the demo: SDL on the desktop, native VDU/OS_Mouse calls
+/* One backend drives the app: SDL on the desktop, native VDU/OS_Mouse calls
  * on RISC OS. main.c owns the wuss instance and the main loop; the backend
  * only opens a surface, reports input as normalised wuss_input_t records and
  * gets the framebuffer onto the screen. */

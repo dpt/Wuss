@@ -1,0 +1,68 @@
+# [Wuss](https://github.com/dpt/Wuss) > maskedit
+
+`maskedit` (`apps/wuss/tasks/common/maskedit.{c,h}`) is a "Mask" pane of tools
+that paint a mask over a task's image. A mask is a `pixelfmt_y8` bitmap of the
+image's size: 255 lets the task's change through, 0 keeps the image as it
+was. Effecting uses it to limit its effect stack. See
+[ADR 4](../adr/0004-masks-are-y8-bitmaps.md) for why masks are y8 bitmaps.
+
+## Using it
+
+In Effecting, Menu > Mask has:
+
+- **Edit mask** opens the Mask pane, or closes it. It is ticked while the
+  pane is open.
+- **Save mask ⇒** saves the mask as a greyscale PNG.
+- **Clear mask** drops the mask, so that the effects reach every pixel.
+
+Save mask and Clear mask are shaded while there is no mask. A new image drops
+the mask. Apply and Reset keep it.
+
+While the pane is open, the image shows a red tint where the mask is below
+255, and the pointer paints the mask on the image. SELECT no longer toggles
+the original. SELECT paints the **Level** (0 to 100%) and ADJUST paints 0.
+The eraser does the opposite. There is no mask until the first edit, which
+makes one of all 255.
+
+The tools:
+
+- **Brush** and **Eraser** paint round strokes of the **Size** (1 to 64).
+- **Rectangle** and **Ellipse** fill the dragged box. They show the shape
+  while the button is down.
+- **Lasso** fills the freehand shape drawn, when you release the button.
+- **Linear** and **Radial** replace the whole mask with a gradient from the
+  painted level at the press to the other level at the release.
+- **Fill** floods the joined pixels of the same level.
+
+The buttons:
+
+- **None** sets the whole mask to 0, and **All** to 255.
+- **Invert** takes each level from 255.
+- **Feather** blurs the mask by the Size.
+- **Undo** puts back the mask as it was before the last stroke or button.
+  Press it again to redo.
+
+To load a mask, drop a PNG or JPEG on the pane. Its luma becomes the mask,
+resized to the image if the sizes differ.
+
+## Using it from a task
+
+Embed a `maskedit_t` and call `maskedit_init` with a callback. The callback
+gets `done` non-zero when an edit ends, and zero mid-stroke. Mid-stroke,
+redraw the image so that the tint follows. When an edit ends, apply the mask
+again.
+
+- Call `maskedit_reset` with the image's size whenever the image changes.
+  This drops the mask.
+- `maskedit_mask` gives the mask, or NULL if there is none. Pass it to
+  `effectstack_run`, or blend with `effects_blend_mask`.
+- In the image window's redraw, call `maskedit_draw` after drawing the image,
+  at the same origin and scale, while `maskedit_editing` is true.
+- Route the image window's `wuss_EVENT_MOUSE` to `maskedit_mouse` while
+  editing, and every event to `maskedit_event` first. It handles the pane's
+  icons, drops and close.
+- `maskedit_saveas` gives the Save As handle, to bind a menu row with
+  `wuss_saveas_attach`.
+
+Painting does not use `maskedit`. Its own tools draw on its soft selection's
+mask during a mask edit (see [painting.md](painting.md)).

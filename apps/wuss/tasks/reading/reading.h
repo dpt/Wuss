@@ -16,6 +16,7 @@
 #include "wuss/task.h"
 #include "wuss/window.h"
 
+#include "../common/mdfamily.h"
 #include "../common/taskapp.h"
 #include "../common/textstyle.h"
 
@@ -37,16 +38,14 @@ typedef struct reading_task
                                    * alignment and cached layout; md.font is
                                    * the current family's Regular face
                                    * (acquired from the font cache) or the
-                                   * borrowed sysfont, md.bold its Bold face
-                                   * (acquired) or NULL; md.text is NULL until
-                                   * the first DataLoad */
+                                   * borrowed sysfont, md.bold, md.italic and
+                                   * md.bold_italic its Bold, Italic and Bold
+                                   * Italic faces (acquired) or NULL; md.text
+                                   * is NULL until the first DataLoad */
   int                 doc_h;      /* document height last set */
   char               path[DPTLIB_MAXPATH]; /* file shown; "" until one
                                    * is loaded */
-  char                family[128]; /* current font family, or "" for
-                                   * sysfont */
-  bool                font_picked; /* the user picked family; else it follows
-                                   * the system font */
+  mdfamily_t          fam;        /* md's font family */
   textstyle_t         style;      /* spacing, alignment and colours, with
                                    * their submenus */
   wuss_menu_item_t    top_items[5]; /* "Font", "Spacing", "Alignment",

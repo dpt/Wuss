@@ -1,4 +1,4 @@
-/* wuss/pointer.h -- software pointer for the Wuss demo */
+/* wuss/pointer.h -- software pointer for the Wuss app */
 
 #ifndef WUSS_POINTER_H
 #define WUSS_POINTER_H

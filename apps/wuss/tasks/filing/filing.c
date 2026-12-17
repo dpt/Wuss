@@ -564,6 +564,8 @@ static result_t filing_activate(wuss_gridview_t *gridview,
   filing_window_t       *fw;
   const dirlist_entry_t *entry;
   char                   child[DPTLIB_MAXPATH];
+  char                   canon[DPTLIB_MAXPATH];
+  filing_window_t       *open;
 
   NOT_USED(gridview);
 
@@ -575,6 +577,19 @@ static result_t filing_activate(wuss_gridview_t *gridview,
   if (filing_join(child, sizeof(child), fw->path, entry->leaf) >=
       (int) sizeof(child))
     return result_OK;
+
+  /* a Shift double-click on a directory open in a viewer closes that viewer
+   * and leaves this one */
+  if (entry->is_dir &&
+      (wuss_get_modifiers(fw->owner->wuss) & wuss_KEY_MOD_SHIFT) != 0)
+  {
+    open = filing_find_window(fw->owner, filing_canonicalise(child, canon));
+    if (open != NULL)
+    {
+      (void) wuss_window_try_close(open->window);
+      return result_OK;
+    }
+  }
 
   /* as RISC OS: a double ADJUST opens the child in this viewer's place and
    * closes this one. That frees fw's slot and destroys gridview; neither is
@@ -921,6 +936,7 @@ static result_t filing_open_path(filing_task_t       *task,
   if (fw != NULL)
   {
     wuss_window_restack(fw->window, wuss_ZORDER_FRONT);
+    task_focus_over(task->wuss, fw->window, parent, over);
     return result_OK;
   }
 
@@ -983,6 +999,7 @@ static result_t filing_open_path(filing_task_t       *task,
    * what actually reflows the grid to the new width. */
   wuss_gridview_fit_window(fw->gridview, FILING_COLUMNS, FILING_MAX_ROWS,
                            &place);
+  task_focus_over(task->wuss, window, parent, over);
 
   filing_invalidate_parent(task, fw->path);
 
@@ -1048,57 +1065,69 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
                       &task->open_with_menu);
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_COPY, "Copy",
                         wuss_MENU_ITEM_NONE, NULL);
+  task->sel_menu_items[FILING_SEL_MENU_COPY].shortcut = "^C";
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_RENAME,
                         "Rename", wuss_MENU_ITEM_PRE_OPEN, NULL);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_DELETE, "Delete",
-                 wuss_MENU_ITEM_NONE);
+  task->sel_menu_items[FILING_SEL_MENU_RENAME].shortcut = "^R";
+  WUSS_MENU_ITEM_SHORTCUT(task->sel_menu_items, FILING_SEL_MENU_DELETE,
+                          "Delete", wuss_MENU_ITEM_NONE, "DEL"); /* or ^X */
   WUSS_MENU_ITEM_MENU(task->sel_menu_items, FILING_SEL_MENU_ACCESS, "Access",
                       wuss_MENU_ITEM_NONE, &task->access_menu);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_COUNT, "Count",
-                 wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_HELP, "Help",
-                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_SHORTCUT(task->sel_menu_items, FILING_SEL_MENU_COUNT,
+                          "Count", wuss_MENU_ITEM_NONE, "^N");
+  WUSS_MENU_ITEM_SHORTCUT(task->sel_menu_items, FILING_SEL_MENU_HELP, "Help",
+                          wuss_MENU_ITEM_NONE, "F1"); /* or BackSpace */
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_INFO, "Info",
                         wuss_MENU_ITEM_PRE_OPEN, NULL);
+  task->sel_menu_items[FILING_SEL_MENU_INFO].shortcut = "^I";
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_FIND, "Find",
                         wuss_MENU_ITEM_PRE_OPEN, NULL);
+  task->sel_menu_items[FILING_SEL_MENU_FIND].shortcut = "^F";
   WUSS_MENU_ITEM_WINDOW(task->sel_menu_items, FILING_SEL_MENU_SET_TYPE,
                         "Set type", wuss_MENU_ITEM_PRE_OPEN, NULL);
-  WUSS_MENU_ITEM(task->sel_menu_items, FILING_SEL_MENU_STAMP, "Stamp",
-                 wuss_MENU_ITEM_NONE);
+  task->sel_menu_items[FILING_SEL_MENU_SET_TYPE].shortcut = "^T";
+  WUSS_MENU_ITEM_SHORTCUT(task->sel_menu_items, FILING_SEL_MENU_STAMP,
+                          "Stamp", wuss_MENU_ITEM_NONE, "^S");
   WUSS_MENU_TITLE(task->sel_menu, "Selection", task->sel_menu_items,
                   NELEMS(task->sel_menu_items));
 
-  WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_LARGE,
-                 "Large icons", wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SMALL,
-                 "Small icons", wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_FULL, "Full info",
-                 wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SORT_NAME,
-                 "Sort by name", wuss_MENU_ITEM_DASHED);
-  WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SORT_TYPE,
-                 "Sort by type", wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SORT_SIZE,
-                 "Sort by size", wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->display_menu_items, FILING_DISPLAY_SORT_DATE,
-                 "Sort by date", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_SHORTCUT(task->display_menu_items, FILING_DISPLAY_LARGE,
+                          "Large icons", wuss_MENU_ITEM_NONE, "F2");
+  WUSS_MENU_ITEM_SHORTCUT(task->display_menu_items, FILING_DISPLAY_SMALL,
+                          "Small icons", wuss_MENU_ITEM_NONE, "F3");
+  WUSS_MENU_ITEM_SHORTCUT(task->display_menu_items, FILING_DISPLAY_FULL,
+                          "Full info", wuss_MENU_ITEM_NONE, "F4");
+  WUSS_MENU_ITEM_SHORTCUT(task->display_menu_items, FILING_DISPLAY_SORT_NAME,
+                          "Sort by name", wuss_MENU_ITEM_DASHED,
+                          WUSS_MENU_SHIFT "F1");
+  WUSS_MENU_ITEM_SHORTCUT(task->display_menu_items, FILING_DISPLAY_SORT_TYPE,
+                          "Sort by type", wuss_MENU_ITEM_NONE,
+                          WUSS_MENU_SHIFT "F2");
+  WUSS_MENU_ITEM_SHORTCUT(task->display_menu_items, FILING_DISPLAY_SORT_SIZE,
+                          "Sort by size", wuss_MENU_ITEM_NONE,
+                          WUSS_MENU_SHIFT "F3");
+  WUSS_MENU_ITEM_SHORTCUT(task->display_menu_items, FILING_DISPLAY_SORT_DATE,
+                          "Sort by date", wuss_MENU_ITEM_NONE,
+                          WUSS_MENU_SHIFT "F4");
   WUSS_MENU_TITLE(task->display_menu, "Display", task->display_menu_items,
                   NELEMS(task->display_menu_items));
 
   /* the RISC OS Filer's defaults; filing_menu_update ticks them */
   task->options = (1u << FILING_OPTIONS_CONFIRM_DELETES) |
                   (1u << FILING_OPTIONS_VERBOSE);
-  WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_CONFIRM_ALL,
-                 "Confirm all", wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_CONFIRM_DELETES,
-                 "Confirm deletes", wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_VERBOSE, "Verbose",
-                 wuss_MENU_ITEM_DASHED);
+  /* Force (F7) and Faster (F10) have no key: system chords shadow both */
+  WUSS_MENU_ITEM_SHORTCUT(task->options_menu_items,
+                          FILING_OPTIONS_CONFIRM_ALL, "Confirm all",
+                          wuss_MENU_ITEM_NONE, "F5");
+  WUSS_MENU_ITEM_SHORTCUT(task->options_menu_items,
+                          FILING_OPTIONS_CONFIRM_DELETES, "Confirm deletes",
+                          wuss_MENU_ITEM_NONE, "F9");
+  WUSS_MENU_ITEM_SHORTCUT(task->options_menu_items, FILING_OPTIONS_VERBOSE,
+                          "Verbose", wuss_MENU_ITEM_DASHED, "F6");
   WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_FORCE, "Force",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_NEWER, "Newer",
-                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_SHORTCUT(task->options_menu_items, FILING_OPTIONS_NEWER,
+                          "Newer", wuss_MENU_ITEM_NONE, "F8");
   WUSS_MENU_ITEM(task->options_menu_items, FILING_OPTIONS_FASTER, "Faster",
                  wuss_MENU_ITEM_DISABLED);
   WUSS_MENU_TITLE(task->options_menu, "Options", task->options_menu_items,
@@ -1108,17 +1137,17 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
                       wuss_MENU_ITEM_NONE, &task->display_menu);
   WUSS_MENU_ITEM_MENU(task->menu_items, FILING_MENU_SELECTION, task->sel_text,
                       wuss_MENU_ITEM_NONE, &task->sel_menu);
-  WUSS_MENU_ITEM(task->menu_items, FILING_MENU_SELECT_ALL, "Select all",
-                 wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->menu_items, FILING_MENU_CLEAR_SELECTION,
-                 "Clear selection", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FILING_MENU_SELECT_ALL,
+                          "Select all", wuss_MENU_ITEM_NONE, "^A");
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FILING_MENU_CLEAR_SELECTION,
+                          "Clear selection", wuss_MENU_ITEM_NONE, "^Z");
   WUSS_MENU_ITEM_MENU(task->menu_items, FILING_MENU_OPTIONS, "Options",
                       wuss_MENU_ITEM_NONE, &task->options_menu);
   WUSS_MENU_ITEM_WINDOW(task->menu_items, FILING_MENU_NEW_DIRECTORY,
                         "New directory", wuss_MENU_ITEM_PRE_OPEN, NULL);
-  WUSS_MENU_ITEM(task->menu_items, FILING_MENU_OPEN_PARENT, "Open parent",
-                 wuss_MENU_ITEM_NONE);
-  task->menu_items[FILING_MENU_OPEN_PARENT].shortcut = "^" WUSS_MENU_SHIFT "UP";
+  task->menu_items[FILING_MENU_NEW_DIRECTORY].shortcut = "INS"; /* or ^D */
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FILING_MENU_OPEN_PARENT,
+                          "Open parent", wuss_MENU_ITEM_NONE, "^B");
 #ifdef __EMSCRIPTEN__
   WUSS_MENU_ITEM(task->menu_items, FILING_MENU_DOWNLOAD, "Download",
                  wuss_MENU_ITEM_NONE);
@@ -2108,15 +2137,14 @@ static result_t filing_prompt_create(filing_task_t *task)
                             &task->copy);
   if (rc != result_OK)
     return rc;
-  wuss_window_set_title(wuss_saveas_window(task->copy), "Copy as");
+  wuss_saveas_set_title(task->copy, "Copy as");
   rc = wuss_saveas_set_save_text(task->copy, "Copy");
   if (rc != result_OK)
     return rc;
 
   window = wuss_dialogue_window(task->prompt);
   task->menu_items[FILING_MENU_NEW_DIRECTORY].window  = window;
-  task->sel_menu_items[FILING_SEL_MENU_COPY].window     =
-    wuss_saveas_window(task->copy);
+  wuss_saveas_attach(task->copy, &task->sel_menu_items[FILING_SEL_MENU_COPY]);
   task->sel_menu_items[FILING_SEL_MENU_RENAME].window   = window;
   task->sel_menu_items[FILING_SEL_MENU_FIND].window     = window;
   task->sel_menu_items[FILING_SEL_MENU_SET_TYPE].window = window;
@@ -2405,6 +2433,71 @@ static result_t filing_iconbar_menu_open(filing_task_t *task)
                                 &task->menu_handle);
 }
 
+/* A shortcut picked a row that opens a window (row: a FILING_SEL_MENU_x row,
+ * or FILING_PROMPT_NEW_DIRECTORY). Show that window on its own, centred on
+ * the pointer, as a menu leaf would. filing_menu_update has already filled
+ * the Copy and Info boxes. */
+static result_t filing_row_window_open(filing_task_t   *task,
+                                       filing_window_t *fw,
+                                       int              row)
+{
+  result_t       rc;
+  wuss_window_t *window;
+  box_t          content;
+  point_t        at;
+
+  /* the shared Save As must show this task's copy */
+  if (row == FILING_SEL_MENU_COPY)
+    return wuss_saveas_open(task->copy);
+
+  if (row == FILING_PROMPT_NEW_DIRECTORY)
+    window = task->menu_items[FILING_MENU_NEW_DIRECTORY].window;
+  else
+    window = task->sel_menu_items[row].window;
+
+  if (window == wuss_dialogue_window(task->prompt))
+  {
+    rc = filing_prompt_fill(task, fw, row);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  wuss_window_get_content_bounds(window, &content);
+  wuss_get_pointer(task->wuss, &at);
+  at.x -= (content.x1 - content.x0) / 2;
+  at.y -= (content.y1 - content.y0) / 2;
+
+  return wuss_menu_open_window(task->delegate, window, at,
+                               &task->menu_handle);
+}
+
+/* Turn a second key for a menu row into the key its label shows: Ctrl-D
+ * into Insert (New directory), Ctrl-X into Delete and Backspace into F1
+ * (Help). */
+static void filing_key_alias(wuss_event_t *key)
+{
+  int code;
+  int ctrl;
+
+  code = key->data.key.code;
+  ctrl = (key->data.key.modifiers & wuss_KEY_MOD_CTRL) != 0;
+
+  if (key->data.key.modifiers & (wuss_KEY_MOD_ALT | wuss_KEY_MOD_SHIFT))
+    return;
+
+  if (ctrl && (code == 'd' || code == 'D'))
+    code = wuss_KEY_INSERT;
+  else if (ctrl && (code == 'x' || code == 'X'))
+    code = wuss_KEY_DELETE;
+  else if (!ctrl && code == wuss_KEY_BACKSPACE)
+    code = wuss_KEY_F1;
+  else
+    return;
+
+  key->data.key.code      = code;
+  key->data.key.modifiers = wuss_KEY_MOD_NONE;
+}
+
 static result_t filing_menu_open(filing_task_t *task, wuss_window_t *window)
 {
   result_t rc;
@@ -2657,6 +2750,15 @@ result_t filing_handle(wuss_window_t      *window,
         filing_show_help(task, fw);
         break;
 
+      case FILING_SEL_MENU_COPY:
+      case FILING_SEL_MENU_RENAME:
+      case FILING_SEL_MENU_INFO:
+      case FILING_SEL_MENU_FIND:
+      case FILING_SEL_MENU_SET_TYPE:
+        /* only a shortcut picks a window row; a click opens it */
+        return filing_row_window_open(task, fw,
+                                      event->data.menu_select.index);
+
       default:
         break;
       }
@@ -2713,6 +2815,11 @@ result_t filing_handle(wuss_window_t      *window,
         wuss_gridview_clear_selection(fw->gridview);
         filing_menu_update(task);
       }
+      return result_OK;
+
+    case FILING_MENU_NEW_DIRECTORY: /* only a shortcut picks it */
+      if (fw != NULL)
+        return filing_row_window_open(task, fw, FILING_PROMPT_NEW_DIRECTORY);
       return result_OK;
 
     case FILING_MENU_OPEN_PARENT:
@@ -2840,6 +2947,7 @@ result_t filing_handle(wuss_window_t      *window,
   case wuss_EVENT_KEY:
   {
     filing_window_t *fw;
+    wuss_event_t     key;
 
     fw = filing_find_by_window(task, window);
     if (fw != NULL && wuss_gridview_handle_event(fw->gridview, event, &rc))
@@ -2848,9 +2956,21 @@ result_t filing_handle(wuss_window_t      *window,
       return rc;
     }
 
+    if (fw != NULL && task_scroll_key(fw->window, event))
+      return result_OK;
+
+    if (task->prompt == NULL)
+    {
+      rc = filing_prompt_create(task); /* the windows some shortcuts open */
+      if (rc != result_OK)
+        return rc;
+    }
+
     task->menu_window = window;
     filing_menu_update(task);
-    return wuss_menu_dispatch_shortcut(task->delegate, &task->menu, event);
+    key = *event;
+    filing_key_alias(&key);
+    return wuss_menu_dispatch_shortcut(task->delegate, &task->menu, &key);
   }
 
   default:

@@ -52,8 +52,8 @@
 
 /* ----------------------------------------------------------------------- */
 
-#define LT_ZOOM_DEFAULT 7   /* index into lettering_zooms: 16x */
-#define LT_GRID_ZOOM    4   /* least zoom that shows the pixel grid */
+#define LT_ZOOM_DEFAULT 10  /* index into lettering_zooms: 16x */
+#define LT_GRID_ZOOM    5   /* least zoom that shows the pixel grid: 6x */
 #define LT_EDITOR_MAX_H 384 /* an editor opens no taller than this */
 #define LT_EDITORS      16  /* glyph editors open at once, per face */
 #define LT_STEPS        100 /* undo history, per face */
@@ -67,9 +67,10 @@
 #define LT_SCALES       4   /* preview scales, 1x to 4x */
 #define LT_CHARS_MAX    256 /* codepoints the Characters box sets */
 
+/* index i is (i + 1)x up to 9x, for the 1 to 9 keys */
 static const int lettering_zooms[] =
 {
-  1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 16, 24, 32, 48, 64
 };
 
 /* the main menu, opened on the grid */
@@ -88,11 +89,36 @@ enum
 enum
 {
   LT_GLYPH_EDIT,
+  LT_GLYPH_NIB,
+  LT_GLYPH_NIB_SIZE,
   LT_GLYPH_INVERT,
   LT_GLYPH_FLIP_H,
   LT_GLYPH_FLIP_V,
   LT_GLYPH_CHARACTERS,
   LT_GLYPH__COUNT
+};
+
+/* the pencil's nib: the shape it stamps at each step of a stroke */
+enum lettering_nib
+{
+  LT_NIB_PENCIL, /* one pixel */
+  LT_NIB_ROUND,  /* a disc, the nib size across */
+  LT_NIB_ITALIC, /* a '/' bar at 45 degrees, the nib size long */
+  LT_NIB__COUNT
+};
+
+#define LT_NIB_SIZE_MIN     2
+#define LT_NIB_SIZES        5 /* 2 to 6 pixels */
+#define LT_NIB_SIZE_DEFAULT 3
+
+static const char *const lettering_nib_names[LT_NIB__COUNT] =
+{
+  "Pencil", "Round", "Italic"
+};
+
+static const char *const lettering_nib_size_names[LT_NIB_SIZES] =
+{
+  "2", "3", "4", "5", "6"
 };
 
 enum
@@ -298,6 +324,10 @@ typedef struct lettering
   wuss_menu_item_t    menu_items[LT_MENU__COUNT];
   wuss_menu_t         glyph_menu;
   wuss_menu_item_t    glyph_items[LT_GLYPH__COUNT];
+  wuss_menu_t         nib_menu;
+  wuss_menu_item_t    nib_items[LT_NIB__COUNT];
+  wuss_menu_t         nib_size_menu;
+  wuss_menu_item_t    nib_size_items[LT_NIB_SIZES];
   wuss_menu_t         edit_menu;
   wuss_menu_item_t    edit_items[LT_EDIT__COUNT];
   wuss_menu_t         face_menu;
@@ -322,6 +352,8 @@ lettering_t;
 static struct
 {
   int             installed; /* on the icon bar */
+  int             nib;       /* the pencil's lettering_nib, in every face */
+  int             nib_size;  /* Round and Italic's size in pixels */
   letteringnew_t *new_face;
   lettering_t    *open;
   struct
@@ -360,7 +392,9 @@ static const taskapp_desc_t lettering_desc =
   .open_select   = lettering_fontmenu_select,
   .instance_size = sizeof(lettering_t),
   .handle        = lettering_handle,
-  .all_windows   = true, /* the editors and the preview take clicks too */
+  .flags         = taskapp_desc_FLAG_ALL_WINDOWS, /* the editors and the
+                                                   * preview take clicks
+                                                   * too */
   .save_name     = "Face.png",
   .save          = lettering_save,
   .modified      = lettering_modified
@@ -952,23 +986,63 @@ static void lettering_apply(lettering_t *lt, int op, int dx, int dy)
 
 /* ----- transform ----- */
 
-/* flip, then thicken or outline, every target glyph, as one undo step.
+/* tell the user which edges of the cell to grow, as the transform would
+ * push ink across them */
+static void lettering_report_edges(lettering_t *lt, unsigned edges)
+{
+  static const char *const names[] = { "left", "top", "right", "bottom" };
+  int  n;
+  int  e;
+  char message[160];
+  int  left;
+
+  n = 0;
+  for (e = 0; e < 4; e++)
+    if (edges & (1u << e))
+      n++;
+
+  /* "the left, top and bottom": commas, with "and" before the last */
+  strcpy(message, "Grow the cell at the ");
+  left = n;
+  for (e = 0; e < 4; e++)
+  {
+    if ((edges & (1u << e)) == 0)
+      continue;
+    strcat(message, names[e]);
+    left--;
+    if (left > 1)
+      strcat(message, ", ");
+    else if (left == 1)
+      strcat(message, " and ");
+  }
+  strcat(message, " first: the transform would push ink off the cell. "
+         "Use Face > Cell.");
+
+  lettering_report(lt->base.wuss, message);
+}
+
+/* flip, slant, then thicken or outline, every target glyph, as one undo step.
  * Changes nothing if any glyph would lose ink off the cell */
 static void lettering_transform(lettering_t                       *lt,
                                 const letteringtransform_params_t *params)
 {
-  size_t cell;
-  int    i;
-  int    gid;
+  size_t   cell;
+  unsigned edges;
+  int      i;
+  int      gid;
+  unsigned slanted;
 
-  if (params->matrix == 0 && !params->flip_h && !params->flip_v)
+  if (params->matrix == 0 && !params->flip_h && !params->flip_v &&
+      !params->italic)
     return;
 
   lettering_end_stroke(lt);
 
-  /* flip first, so that a spread goes the way it was asked for */
+  /* flip first, so that a spread goes the way it was asked for. Check every
+   * glyph, to name every edge that needs to grow */
   cell = lettering_cell(lt);
   lettering_begin(lt);
+  edges = 0;
   i = 0;
   for (gid = lettering_next_target(lt, &i); gid >= 0;
        gid = lettering_next_target(lt, &i))
@@ -978,17 +1052,20 @@ static void lettering_transform(lettering_t                       *lt,
       letteringface_flip(lt->font, gid, 0);
     if (params->flip_v)
       letteringface_flip(lt->font, gid, 1);
-    if (bmfont_spread_clips(lt->font, gid, params->matrix))
-    {
-      for (i = 0; i < lt->npend; i++)
-        lettering_restore(lt, lt->pend_gid[i], lt->pend_adv[i],
-                          lt->pend_ink + (size_t) i * cell);
-      lettering_begin(lt);
-      lettering_report(lt->base.wuss,
-                       "Grow the cell first: the transform would push ink "
-                       "off the cell. Use Face > Cell.");
-      return;
-    }
+    slanted = params->italic ? letteringface_slant(lt->font, gid) : 0;
+    edges  |= slanted;
+    if (slanted == 0)
+      edges |= letteringface_spread_edges(lt->font, gid, params->matrix);
+  }
+
+  if (edges)
+  {
+    for (i = 0; i < lt->npend; i++)
+      lettering_restore(lt, lt->pend_gid[i], lt->pend_adv[i],
+                        lt->pend_ink + (size_t) i * cell);
+    lettering_begin(lt);
+    lettering_report_edges(lt, edges);
+    return;
   }
 
   i = 0;
@@ -1266,16 +1343,76 @@ static result_t lettering_move_codepoints(lettering_t *lt, int from, int to)
   return rc;
 }
 
+static int lettering_editor_of(const lettering_t   *lt,
+                               const wuss_window_t *window);
+
+/* the glyph that a drop at screen point on window lands on, and its face: a
+ * cell of any face's grid, or the glyph of any face's editor. -1 if none */
+static int lettering_drop_target(wuss_window_t *window,
+                                 point_t        point,
+                                 lettering_t  **out)
+{
+  lettering_t *lt;
+  box_t        content;
+  point_t      scroll;
+  int          e;
+
+  if (window == NULL)
+    return -1; /* bare backdrop, or cancelled */
+
+  for (lt = g.open; lt != NULL; lt = lt->next)
+  {
+    *out = lt;
+    if (window == lt->base.window)
+    {
+      wuss_window_get_content_bounds(window, &content);
+      wuss_window_get_scroll(window, &scroll);
+      point = POINT(point.x - content.x0 + scroll.x,
+                    point.y - content.y0 + scroll.y);
+      return wuss_gridview_hit_test(lt->gv, point);
+    }
+
+    e = lettering_editor_of(lt, window);
+    if (e >= 0)
+      return lt->editors[e].gid;
+  }
+
+  return -1;
+}
+
+/* copy glyph from of face src over glyph to of face dst, as one undo step in
+ * dst. As Paste does, the ink keeps its top left corner and the cell clips
+ * it */
+static void lettering_copy_glyph(lettering_t       *dst,
+                                 int                to,
+                                 const lettering_t *src,
+                                 int                from)
+{
+  int x, y;
+
+  lettering_end_stroke(dst);
+  lettering_begin(dst);
+  (void) lettering_touch(dst, to);
+  bmfont_set_advance(dst->font, to,
+                     MIN(bmfont_get_advance(src->font, from), dst->w));
+  for (y = 0; y < dst->h; y++)
+    for (x = 0; x < dst->w; x++)
+      bmfont_set_ink(dst->font, to, x, y,
+                     x < src->w && y < src->h &&
+                     bmfont_get_ink(src->font, from, x, y));
+  lettering_commit(dst, 0);
+  lettering_refresh(dst);
+}
+
 /* the drag ended: a drop on another cell of the grid moves the glyph there
  * (SELECT) or copies it (ADJUST), ink and advance, as one undo step. A move
  * leaves the source's advance, as Clear does, and takes its codepoints. A
- * copy takes none, as a codepoint maps to one glyph */
+ * copy takes none, as a codepoint maps to one glyph. A drop on another
+ * face's grid, or on any glyph editor, copies with either button */
 static void lettering_drop(lettering_t *lt, const wuss_event_t *event)
 {
   int           from;
-  box_t         content;
-  point_t       scroll;
-  point_t       point;
+  lettering_t  *dst;
   int           to;
   int           move;
   int           slot;
@@ -1284,18 +1421,24 @@ static void lettering_drop(lettering_t *lt, const wuss_event_t *event)
 
   from         = lt->drag_gid;
   lt->drag_gid = -1;
-  if (from < 0 || event->data.drag_end.cancelled ||
-      event->data.drag_end.drop != lt->base.window)
+  if (from < 0 || event->data.drag_end.cancelled)
     return;
 
-  wuss_window_get_content_bounds(lt->base.window, &content);
-  wuss_window_get_scroll(lt->base.window, &scroll);
-  point = event->data.drag_end.point;
-  point = POINT(point.x - content.x0 + scroll.x,
-                point.y - content.y0 + scroll.y);
-  to    = wuss_gridview_hit_test(lt->gv, point);
-  if (to < 0 || to == from)
+  to = lettering_drop_target(event->data.drag_end.drop,
+                             event->data.drag_end.point, &dst);
+  if (to < 0 || (dst == lt && to == from))
     return;
+
+  if (dst != lt || event->data.drag_end.drop != lt->base.window)
+  {
+    lettering_copy_glyph(dst, to, lt, from);
+    if (event->data.drag_end.drop == dst->base.window)
+    {
+      wuss_gridview_clear_selection(dst->gv);
+      wuss_gridview_select(dst->gv, to);
+    }
+    return;
+  }
 
   move = (event->data.drag_end.button & wuss_BUTTON_ADJUST) == 0;
 
@@ -1535,6 +1678,34 @@ static bmfont_width_t lettering_strip_advance(const lettering_t *lt,
   return MIN(x / z, lt->w);
 }
 
+/* paint the stroke's ink with the nib at cell pixel (x, y), clipped to the
+ * cell. An even nib has no centre pixel: its extra column and row fall right
+ * of and below (x, y) */
+static void lettering_stamp(lettering_t *lt, int gid, int x, int y)
+{
+  int n;
+  int i, j;
+  int cx, cy;
+  int px, py;
+
+  n = (g.nib == LT_NIB_PENCIL) ? 1 : g.nib_size;
+  for (j = 0; j < n; j++)
+    for (i = 0; i < n; i++)
+    {
+      /* twice the offset from the nib's centre, so even sizes stay whole */
+      cx = 2 * i - (n - 1);
+      cy = 2 * j - (n - 1);
+      if (g.nib == LT_NIB_ROUND && cx * cx + cy * cy > n * n - n)
+        continue;
+      if (g.nib == LT_NIB_ITALIC && i + j != n - 1)
+        continue;
+      px = x - (n - 1) / 2 + i;
+      py = y - (n - 1) / 2 + j;
+      if (px >= 0 && px < lt->w && py >= 0 && py < lt->h)
+        bmfont_set_ink(lt->font, gid, px, py, lt->stroke_ink);
+    }
+}
+
 /* paint the stroke's ink along the line from a to b, in cell pixels */
 static void lettering_line(lettering_t *lt, int gid, point_t a, point_t b)
 {
@@ -1542,16 +1713,21 @@ static void lettering_line(lettering_t *lt, int gid, point_t a, point_t b)
   int n;
   int i;
   int x, y;
+  int last_y;
 
-  dx = b.x - a.x;
-  dy = b.y - a.y;
-  n  = MAX(abs(dx), abs(dy));
+  dx     = b.x - a.x;
+  dy     = b.y - a.y;
+  n      = MAX(abs(dx), abs(dy));
+  last_y = a.y;
   for (i = 0; i <= n; i++)
   {
     x = a.x + (n ? dx * i / n : 0);
     y = a.y + (n ? dy * i / n : 0);
-    if (x >= 0 && x < lt->w && y >= 0 && y < lt->h)
-      bmfont_set_ink(lt->font, gid, x, y, lt->stroke_ink);
+    /* a diagonal step leaves holes between two '/' bars: fill the corner */
+    if (g.nib == LT_NIB_ITALIC && y != last_y)
+      lettering_stamp(lt, gid, x, last_y);
+    lettering_stamp(lt, gid, x, y);
+    last_y = y;
   }
 }
 
@@ -1604,7 +1780,7 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
       else
         lt->stroke_ink = !bmfont_get_ink(lt->font, ed->gid, px, py);
       lt->stroke_last = POINT(px, py);
-      bmfont_set_ink(lt->font, ed->gid, px, py, lt->stroke_ink);
+      lettering_stamp(lt, ed->gid, px, py);
     }
     else
     {
@@ -1648,7 +1824,8 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   return result_OK;
 }
 
-/* arrows nudge the glyph; + and - zoom, 1 shows it at actual size */
+/* arrows nudge the glyph; + and - zoom, 1 to 9 show it at that many times
+ * actual size */
 static result_t lettering_editor_key(lettering_t        *lt,
                                      int                 e,
                                      const wuss_event_t *event)
@@ -1678,8 +1855,9 @@ static result_t lettering_editor_key(lettering_t        *lt,
   case '-':
     lettering_editor_zoom(lt, ed, ed->zoom - 1);
     return result_OK;
-  case '1':
-    lettering_editor_zoom(lt, ed, 0);
+  case '1': case '2': case '3': case '4': case '5': case '6': case '7':
+  case '8': case '9':
+    lettering_editor_zoom(lt, ed, event->data.key.code - '1');
     return result_OK;
   default:
     return result_WUSS_KEY_UNCLAIMED;
@@ -1801,24 +1979,15 @@ static result_t lettering_preview_render(lettering_t *lt,
 {
   result_t rc;
   colour_t fg, bg;
-  void    *pixels;
   screen_t scr;
 
   textstyle_colours(&lt->style, &fg, &bg);
   if (transparent)
     bg = colour_rgba(0, 0, 0, 0);
 
-  pixels = malloc((size_t) size.w * (size_t) size.h * 4);
-  if (pixels == NULL)
-    return result_OOM;
-
-  rc = bitmap_init(NULL, bm, size, pixelfmt_rgba8888, size.w * 4, NULL,
-                   pixels);
+  rc = bitmap_create(NULL, bm, size, pixelfmt_rgba8888, NULL);
   if (rc != result_OK)
-  {
-    free(pixels);
     return rc;
-  }
 
   bitmap_clear(bm, bg);
   screen_for_bitmap(&scr, bm);
@@ -2365,15 +2534,31 @@ static result_t lettering_find_accept(const char *text, void *opaque)
 
 /* ----- compact ----- */
 
-/* discard the empty glyphs, move the rest up to fill their cells, then
- * remove the rows left unused. Empty glyphs have no ink and no space
- * character. Their codepoints become unmapped. Not undoable */
+/* copy glyph from's advance and ink to glyph to, and give it from's
+ * codepoints */
+static void lettering_compact_move(lettering_t *lt, int from, int to)
+{
+  int x, y;
+
+  bmfont_set_advance(lt->font, to, bmfont_get_advance(lt->font, from));
+  for (y = 0; y < lt->h; y++)
+    for (x = 0; x < lt->w; x++)
+      bmfont_set_ink(lt->font, to, x, y, bmfont_get_ink(lt->font, from, x, y));
+  if (lettering_move_codepoints(lt, from, to) != result_OK)
+    wuss_oom(lt->base.wuss); /* the glyph moved; its codepoints stay */
+}
+
+/* discard the empty glyphs, sort the rest by codepoint into the first
+ * cells, then remove the rows left unused. Empty glyphs have no ink and no
+ * space character. Their codepoints become unmapped. Not undoable */
 static result_t lettering_compact(lettering_t *lt)
 {
   result_t            rc;
   int                *map;
+  int                 changes;
   int                 n;
   int                 gid;
+  int                 count;
   int                 x, y;
   int                 rows;
   int                 i;
@@ -2385,41 +2570,39 @@ static result_t lettering_compact(lettering_t *lt)
   if (map == NULL)
     return result_OOM;
 
-  if (!letteringface_compacts(lt->font, map))
+  changes = letteringface_compacts(lt->font, map);
+  if (changes <= 0)
   {
     free(map);
-    return result_OK;
+    return (changes < 0) ? result_OOM : result_OK;
   }
 
-  /* make the cmap explicit, so that it stays put as advances change */
-  if (lettering_move_codepoints(lt, 0, 0) != result_OK)
+  n = 0;
+  for (gid = 0; gid < lt->count; gid++)
+    if (map[gid] >= 0)
+      n++;
+
+  /* make the cmap explicit, so that it stays put as advances change, and
+   * add scratch rows to sort the glyphs through */
+  if (lettering_move_codepoints(lt, 0, 0) != result_OK ||
+      bmfont_add_rows(lt->font, MAX(1, DIVIDE_ROUNDING_UP(n, 32))) !=
+      result_OK)
   {
     free(map);
     return result_OOM; /* nothing has moved yet */
   }
 
-  /* glyphs only move down, into cells already emptied or discarded */
-  n = 0;
+  /* a glyph moves to scratch first, so that it never lands on one not yet
+   * moved */
   for (gid = 0; gid < lt->count; gid++)
-  {
-    if (map[gid] < 0)
-      continue;
-
-    n++;
-    if (map[gid] == gid)
-      continue;
-
-    bmfont_set_advance(lt->font, map[gid], bmfont_get_advance(lt->font, gid));
-    for (y = 0; y < lt->h; y++)
-      for (x = 0; x < lt->w; x++)
-        bmfont_set_ink(lt->font, map[gid], x, y,
-                       bmfont_get_ink(lt->font, gid, x, y));
-    if (lettering_move_codepoints(lt, gid, map[gid]) != result_OK)
-      wuss_oom(lt->base.wuss); /* the glyph moved; its codepoints stay */
-  }
+    if (map[gid] >= 0)
+      lettering_compact_move(lt, gid, lt->count + map[gid]);
+  for (i = 0; i < n; i++)
+    lettering_compact_move(lt, lt->count + i, i);
 
   /* the cells after the last glyph are blank, as a new row's are */
-  for (gid = n; gid < lt->count; gid++)
+  count = bmfont_get_count(lt->font);
+  for (gid = n; gid < count; gid++)
   {
     bmfont_set_advance(lt->font, gid, lt->w - 1);
     for (y = 0; y < lt->h; y++)
@@ -2428,7 +2611,7 @@ static result_t lettering_compact(lettering_t *lt)
     (void) bmfont_set_codepoints(lt->font, gid, NULL, 0); /* only unmaps */
   }
 
-  rows = lt->count / 32 - MAX(1, DIVIDE_ROUNDING_UP(n, 32));
+  rows = count / 32 - MAX(1, DIVIDE_ROUNDING_UP(n, 32));
   if (rows > 0)
     (void) bmfont_remove_rows(lt->font, rows); /* in range, so cannot fail */
   lt->count     = bmfont_get_count(lt->font);
@@ -2548,6 +2731,11 @@ static void lettering_menu_update(lettering_t *lt)
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_NONE,
                    lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_FIND, lt->target < 0);
+  wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->nib_menu, g.nib);
+  wuss_menu_tick_exclusive_live(lt->base.menu_handle, &lt->nib_size_menu,
+                                g.nib_size - LT_NIB_SIZE_MIN);
+  lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_NIB_SIZE,
+                   g.nib != LT_NIB_PENCIL);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_INVERT, targets);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_H, targets);
   lettering_enable(lt, &lt->glyph_menu, LT_GLYPH_FLIP_V, targets);
@@ -2655,6 +2843,10 @@ static void lettering_menus_build(lettering_t *lt)
   items = lt->glyph_items;
   WUSS_MENU_ITEM_MENU(items, LT_GLYPH_EDIT, lt->edit_label,
                       wuss_MENU_ITEM_NONE, &lt->edit_menu);
+  WUSS_MENU_ITEM_MENU(items, LT_GLYPH_NIB, "Nib", wuss_MENU_ITEM_NONE,
+                      &lt->nib_menu);
+  WUSS_MENU_ITEM_MENU(items, LT_GLYPH_NIB_SIZE, "Nib size", wuss_MENU_ITEM_NONE,
+                      &lt->nib_size_menu);
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_INVERT, "Invert",
                           wuss_MENU_ITEM_DASHED, "^I");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_FLIP_H, "Flip horizontally",
@@ -2665,6 +2857,17 @@ static void lettering_menus_build(lettering_t *lt)
                         wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
                         letteringprompt_window(lt->chars));
   WUSS_MENU_TITLE(lt->glyph_menu, "Glyph", items, LT_GLYPH__COUNT);
+
+  for (i = 0; i < LT_NIB__COUNT; i++)
+    WUSS_MENU_ITEM(lt->nib_items, i, lettering_nib_names[i],
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->nib_menu, "Nib", lt->nib_items, LT_NIB__COUNT);
+
+  for (i = 0; i < LT_NIB_SIZES; i++)
+    WUSS_MENU_ITEM(lt->nib_size_items, i, lettering_nib_size_names[i],
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->nib_size_menu, "Nib size", lt->nib_size_items,
+                  LT_NIB_SIZES);
 
   for (i = 0; i < LT_SCALES; i++)
     WUSS_MENU_ITEM(lt->grid_scale_items, i, lettering_scale_names[i],
@@ -2687,7 +2890,7 @@ static void lettering_menus_build(lettering_t *lt)
 
   WUSS_MENU_ITEM_SHORTCUT(lt->pv_items, LT_PV_SAVE, "Save", wuss_MENU_ITEM_NONE,
                           "F3");
-  lt->pv_items[LT_PV_SAVE].window = wuss_saveas_window(lt->pv_saveas);
+  wuss_saveas_attach(lt->pv_saveas, &lt->pv_items[LT_PV_SAVE]);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SCALE, "Scale", wuss_MENU_ITEM_NONE,
                       &lt->scale_menu);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SPACING, "Spacing",
@@ -2876,6 +3079,16 @@ static result_t lettering_menu_select(lettering_t        *lt,
   if (menu == &lt->glyph_menu && index == LT_GLYPH_FLIP_V)
   {
     lettering_apply(lt, LT_OP_FLIP_V, 0, 0);
+    return result_OK;
+  }
+  if (menu == &lt->nib_menu)
+  {
+    g.nib = index;
+    return result_OK;
+  }
+  if (menu == &lt->nib_size_menu)
+  {
+    g.nib_size = LT_NIB_SIZE_MIN + index;
     return result_OK;
   }
   if (menu == &lt->grid_scale_menu)
@@ -3092,6 +3305,14 @@ static result_t lettering_key(lettering_t        *lt,
 
   if (e >= 0)
     return lettering_editor_key(lt, e, event);
+
+  /* 1 to 4 set the grid's scale */
+  if (window == lt->base.window && event->data.key.code >= '1' &&
+      event->data.key.code < '1' + LT_SCALES)
+  {
+    lettering_set_grid_scale(lt, event->data.key.code - '0');
+    return result_OK;
+  }
 
   if (window == lt->base.window &&
       wuss_gridview_handle_event(lt->gv, event, &rc))
@@ -3624,7 +3845,10 @@ result_t lettering_app_create(wuss_t *wuss)
 
   rc = taskapp_install(wuss, &lettering_desc);
   if (rc == result_OK)
+  {
     g.installed = 1;
+    g.nib_size  = LT_NIB_SIZE_DEFAULT;
+  }
 
   return rc;
 }

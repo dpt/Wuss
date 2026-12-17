@@ -1,4 +1,4 @@
-/* wuss/tasks/common/common.h -- helpers shared by the wuss demo tasks */
+/* wuss/tasks/common/common.h -- helpers shared by the wuss tasks */
 
 #ifndef TASKS_COMMON_H
 #define TASKS_COMMON_H
@@ -20,6 +20,7 @@
 #include "io/path.h"
 #include "wuss/component/colourmenu.h"
 #include "wuss/icon-spec.h"
+#include "wuss/icon.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
 #include "wuss/task.h"
@@ -29,9 +30,9 @@
 /* braced initialiser for a wuss_proginfo_desc_t, filling in the author and
  * version lines every task shares; icon may be NULL */
 #define TASK_PROGINFO_DESC(name, purpose, icon) \
-  { name, purpose, "© Wuss contributors", "1.0 (" __DATE__ ")", icon }
+  { name, purpose, "© Wuss contributors", WUSS_VERSION " (" __DATE__ ")", icon }
 
-/* where a demo task's window opens: in the free region of the safe area
+/* where a task's window opens: in the free region of the safe area
  * nearest the pointer, else centred on the pointer */
 static const wuss_place_t task_place =
 {
@@ -67,7 +68,7 @@ static inline wuss_place_t task_place_from(const wuss_window_t *parent)
 }
 
 /* create a focusable window with no backdrop whose document is exactly size,
- * as most demo tasks want */
+ * as most tasks want */
 static inline result_t task_window_create(wuss_task_t    *task,
                                           size2d_t        size,
                                           const char     *title,
@@ -188,6 +189,81 @@ static inline int task_key_is_plain(wuss_task_t        *task,
 
   return (key->data.key.modifiers &
           (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0;
+}
+
+/* give window the input focus if it opens in place of parent (over), which is
+ * about to close, and parent has the focus: keys then reach window rather
+ * than nothing */
+static inline void task_focus_over(wuss_t              *wuss,
+                                   wuss_window_t       *window,
+                                   const wuss_window_t *parent,
+                                   int                  over)
+{
+  if (over && parent != NULL && wuss_get_focus(wuss) == parent)
+    (void) wuss_set_focus(wuss, window);
+}
+
+/* scroll window for a scroll key, as the filer: Home and End go to the top
+ * and bottom, Page Up and Page Down by a page, and with Ctrl held Page Up,
+ * Page Down, Up and Down go to the top and bottom. Returns non-zero if the
+ * key was one of these */
+static inline int task_scroll_key(wuss_window_t      *window,
+                                  const wuss_event_t *key)
+{
+  int     ctrl;
+  box_t   content;
+  int     page;
+  point_t delta;
+
+  if (key->data.key.modifiers & (wuss_KEY_MOD_ALT | wuss_KEY_MOD_SHIFT))
+    return 0;
+
+  ctrl = (key->data.key.modifiers & wuss_KEY_MOD_CTRL) != 0;
+
+  wuss_window_get_content_bounds(window, &content);
+  page = content.y1 - content.y0;
+
+  delta.x = 0;
+  switch (key->data.key.code)
+  {
+  case wuss_KEY_HOME:
+    if (ctrl)
+      return 0;
+    delta.y = -INT_MAX / 2;
+    break;
+
+  case wuss_KEY_END:
+    if (ctrl)
+      return 0;
+    delta.y = INT_MAX / 2;
+    break;
+
+  case wuss_KEY_PAGE_UP:
+    delta.y = ctrl ? -INT_MAX / 2 : -page;
+    break;
+
+  case wuss_KEY_PAGE_DOWN:
+    delta.y = ctrl ? INT_MAX / 2 : page;
+    break;
+
+  case wuss_KEY_UP:
+    if (!ctrl)
+      return 0;
+    delta.y = -INT_MAX / 2;
+    break;
+
+  case wuss_KEY_DOWN:
+    if (!ctrl)
+      return 0;
+    delta.y = INT_MAX / 2;
+    break;
+
+  default:
+    return 0;
+  }
+
+  wuss_window_scroll_by(window, delta);
+  return 1;
 }
 
 /* a confdlg applied callback's work for a square window "size" pixels across:
@@ -318,6 +394,63 @@ static inline int task_button_width(const wuss_t *wuss,
 {
   return task_text_width(wuss, text) + 4 * task_text_width(wuss, " ") +
          2 * border;
+}
+
+/* the "gright" pop-up arrow bitmap, or NULL if the icon set lacks it */
+static inline const bitmap_t *task_arrow_bitmap(const wuss_t *wuss)
+{
+  int idx;
+
+  idx = wuss_iconpool_lookup(wuss, "gright");
+
+  return (idx >= 0) ? wuss_iconpool_bitmap(wuss, idx) : NULL;
+}
+
+/* width of a menu-opening button: the "gright" arrow, else a ">" button */
+static inline int task_arrow_width(const wuss_t *wuss)
+{
+  const bitmap_t *bm;
+
+  bm = task_arrow_bitmap(wuss);
+
+  return (bm != NULL)
+         ? bm->size.w
+         : task_button_width(wuss, ">", wuss_STD_SECONDARY_BUTTON_BORDER);
+}
+
+/* the box of a menu-opening button at the left of box: the "gright" arrow's
+ * size, centred vertically, else box itself for a ">" button */
+static inline box_t task_arrow_box(const wuss_t *wuss, box_t box)
+{
+  const bitmap_t *bm;
+
+  bm = task_arrow_bitmap(wuss);
+  if (bm == NULL)
+    return box;
+
+  return (box_t) BOX_POS_SIZE(box.x0,
+                              box.y0 + (box.y1 - box.y0 - bm->size.h) / 2,
+                              bm->size.w, bm->size.h);
+}
+
+/* fills in spec as a button in task_arrow_box(box) that opens a menu: the
+ * "gright" arrow, else a ">" action button */
+static inline void task_arrow_spec(const wuss_t     *wuss,
+                                   box_t             box,
+                                   wuss_icon_spec_t *spec)
+{
+  if (task_arrow_bitmap(wuss) == NULL)
+  {
+    wuss_icon_spec_action(spec, box, ">", 0);
+    return;
+  }
+
+  memset(spec, 0, sizeof(*spec));
+  spec->bbox  = task_arrow_box(wuss, box);
+  spec->type  = wuss_ICON_TYPE_BITMAP;
+  spec->flags = wuss_ICON_FLAGS_INTERACTIVE;
+  spec->u.bitmap.name         = "gright";
+  spec->u.bitmap.pressed_name = "gright-p";
 }
 
 /* fills in one slider row's three icon specs at (x,y): a label label_w wide,

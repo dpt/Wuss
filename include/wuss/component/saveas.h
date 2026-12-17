@@ -10,16 +10,20 @@
  * Filer directory display in practice. Built on top of wuss_dialogue, as
  * with wuss_info/wuss_proginfo.
  *
- * Attach the dialogue to a menu as a submenu: set a row's
- * wuss_menu_item_t::window to wuss_saveas_window, and the dialogue opens on
- * hover like any other submenu. A save or a SELECT click on Cancel then
- * closes the whole menu chain, not just the dialogue. An ADJUST click on
- * Cancel or Save, or a save by an ADJUST drag, leaves it open. To show it
- * standalone (e.g. from a keyboard shortcut) call wuss_saveas_open, which
- * opens it as a menu of its own.
+ * A wuss_t has one Save As dialogue, shared by every handle: only one shows
+ * at a time. Each handle keeps its own file type, leafname, labels and
+ * option, and the dialogue shows the handle it opens for. The first
+ * wuss_saveas_create makes the dialogue and the last wuss_saveas_destroy
+ * frees it.
  *
- * The dialogue runs on a task of its own (created by wuss_saveas_create and
- * freed by wuss_saveas_destroy), which forwards every event for the
+ * Attach the dialogue to a menu as a submenu with wuss_saveas_attach, and
+ * the dialogue opens on hover like any other submenu. A save or a SELECT
+ * click on Cancel then closes the whole menu chain, not just the dialogue.
+ * An ADJUST click on Cancel or Save, or a save by an ADJUST drag, leaves it
+ * open. To show it standalone (e.g. from a keyboard shortcut) call
+ * wuss_saveas_open, which opens it as a menu of its own.
+ *
+ * The dialogue runs on a task of its own, which forwards every event for the
  * dialogue's window (see wuss_saveas_window) through
  * wuss_saveas_handle_event, including wuss_EVENT_DRAG_END (the DRAGGABLE
  * icon starts its own core drag) and wuss_EVENT_MESSAGE (the DataSaveAck /
@@ -43,14 +47,14 @@ extern "C"
 #include "framebuf/bitmap.h"
 #include "io/filetype.h"
 
+#include "wuss/menu.h"
 #include "wuss/task.h"
 #include "wuss/window.h"
 #include "wuss/wuss.h"
 
 /* ----------------------------------------------------------------------- */
 
-/** Opaque handle: owns the dialogue, its icons and any transfer in
- *  progress. */
+/** Opaque handle: one caller's document, shown in the shared dialogue. */
 typedef struct wuss_saveas wuss_saveas_t;
 
 /**
@@ -83,9 +87,10 @@ typedef result_t (wuss_saveas_bitmap_fn_t)(bitmap_t **out, void *opaque);
 /* ----------------------------------------------------------------------- */
 
 /**
- * Create a Save As dialogue: a hidden window on a task of its own, laid out
- * with a DRAGGABLE file icon, a leafname writable seeded from \p leafname,
- * Cancel and Save buttons, and a status line.
+ * Create a Save As handle. The first handle also makes the wuss_t's shared
+ * dialogue: a hidden window on a task of its own, laid out with a DRAGGABLE
+ * file icon, a leafname writable, and Cancel and Save buttons. The dialogue
+ * shows the first handle until another opens.
  *
  * \param[in]  wuss     Window manager.
  * \param[in]  filetype File type offered in the DataSave protocol; copied.
@@ -112,8 +117,9 @@ result_t wuss_saveas_create(wuss_t                *wuss,
                             wuss_saveas_t        **out);
 
 /**
- * Free a Save As dialogue: closes its window (and so its icons). Safe to
- * pass NULL.
+ * Free a Save As handle. The dialogue closes if it shows this handle, and
+ * any transfer from it is abandoned. The last handle frees the dialogue.
+ * Safe to pass NULL.
  *
  * \param[in] doomed Handle to free, or NULL.
  */
@@ -149,6 +155,15 @@ void wuss_saveas_set_dir(wuss_saveas_t *saveas, const char *dir);
  * \return \ref result_OK, or a wuss_icon_set_text code.
  */
 result_t wuss_saveas_set_save_text(wuss_saveas_t *saveas, const char *text);
+
+/**
+ * Replace the dialogue's title while it shows this handle, e.g. with "Copy
+ * as".
+ *
+ * \param[in] saveas Handle.
+ * \param[in] title  New title; copied. NULL means "Save As".
+ */
+void wuss_saveas_set_title(wuss_saveas_t *saveas, const char *title);
 
 /**
  * Replace the file type offered in the DataSave protocol, and redraw the
@@ -246,13 +261,25 @@ int wuss_saveas_handle_event(wuss_saveas_t      *saveas,
 result_t wuss_saveas_open(wuss_saveas_t *saveas);
 
 /**
- * The dialogue's window, for showing/hiding it directly or using it as a
- * wuss_menu_item_t::window leaf. Borrowed; valid until wuss_saveas_destroy.
+ * The shared dialogue's window. To show it from a menu row, use
+ * wuss_saveas_attach, so that it shows this handle. Borrowed; valid until
+ * wuss_saveas_destroy.
  *
  * \param[in] saveas Handle.
  * \return The window, or NULL if \p saveas is NULL.
  */
 wuss_window_t *wuss_saveas_window(const wuss_saveas_t *saveas);
+
+/**
+ * Make a menu row open the dialogue for this handle: sets the row's window
+ * to the dialogue and flags it wuss_MENU_ITEM_PRE_OPEN, so that the dialogue
+ * switches to this handle as the row opens. The row must stay at the same
+ * address while the handle lives. One row per handle.
+ *
+ * \param[in] saveas Handle.
+ * \param[in] item   The menu row.
+ */
+void wuss_saveas_attach(wuss_saveas_t *saveas, wuss_menu_item_t *item);
 
 #ifdef __cplusplus
 }

@@ -51,6 +51,9 @@
 #define WUSS_DRAG_ANTS_ON  4 /* marching-ants dash pattern for a core drag box */
 #define WUSS_DRAG_ANTS_OFF 4
 
+/* how far right of and below a dragged bitmap its shadow falls */
+#define WUSS_DRAG_SHADOW_OFFSET 4
+
 /* wuss_AUTOSCROLL_PAUSE_DEFAULT, and the most an autoscroll moves per frame
  * on each axis */
 #define WUSS_AUTOSCROLL_PAUSE_MS 500
@@ -97,12 +100,7 @@
 
 #define WUSS_BUTTON_CLICK (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST) /* either click button; excludes MENU */
 
-/* Font slot (see wuss_create's fonts[]) consulted for menu decoration glyphs:
- * the selection tick and the submenu arrow. When the slot is empty those are
- * drawn as vector strokes instead. A font in this slot is expected to carry a
- * checkmark glyph at codepoint WUSS_GLYPH_TICK and an arrowhead at
- * WUSS_GLYPH_SUBMENU; a font lacking either gets the vector strokes. */
-#define WUSS_SYMBOL_FONT 2
+/* glyphs of the wuss_FONT_SLOT_SYMBOL font */
 #ifndef WUSS_GLYPH_TICK
 #define WUSS_GLYPH_TICK    0x2713ul /* CHECK MARK */
 #endif
@@ -138,6 +136,14 @@ typedef enum wuss_window_state
 }
 wuss_window_state_t;
 
+/* Internal wuss::input.flags bits, copied from wuss_config_t::mouse. */
+enum
+{
+  wuss_INPUT__OUTLINE_DRAGS     = 1u << 0,
+  wuss_INPUT__NO_WINDOW_SNAP    = 1u << 1,
+  wuss_INPUT__NO_SAFE_AREA_SNAP = 1u << 2
+};
+
 /* Internal wuss_task::flags bits. */
 enum
 {
@@ -170,8 +176,8 @@ struct wuss_iconpool
 {
   struct atom_set            *names;
   struct wuss_iconpool_entry *entries;
-  int                         nentries;
   bitmap_t                   *bitmaps;
+  int                         nentries;
   int                         nbitmaps;
 };
 #endif
@@ -189,11 +195,11 @@ struct wuss_task
   const char        *name;      /* borrowed, may be NULL */
   list_t             windows;   /* anchor; nodes are window->task_link */
   unsigned int       flags;     /* wuss_TASK__* */
-  wuss_task_t       *parent;    /* NULL, or the task whose destruction takes
-                                 * this one with it; see wuss_set_task_parent */
   int                alloc_owner; /* alloc_counting owner slot charged while it
                                    * handles events: its own, or a child's
                                    * parent's at its creation */
+  wuss_task_t       *parent;    /* NULL, or the task whose destruction takes
+                                 * this one with it; see wuss_set_task_parent */
 #ifdef WUSS_ICONS
   struct wuss_iconpool iconpool; /* private pool, empty until loaded; looked up
                                   * ahead of the shared pool for this task's
@@ -217,7 +223,8 @@ struct wuss
   /* Borrowed root path from wuss_create, for wuss_get_resources; caller
    * convention only, unused internally. */
   const char                 *resources;
-  /* Font slots from wuss_create; slot 0 is the system font. See font/font.h */
+  /* Font slots from wuss_create, indexed by wuss_FONT_SLOT_*. See
+   * font/font.h */
   struct wuss_fontset         fonts;
   /* Owned; shared loader for fonts tasks pick beyond the fixed fonts[] slots
    * above, e.g. via a font-picker menu. See wuss_get_font_cache. */
@@ -231,14 +238,14 @@ struct wuss
   /* Owned. */
   colour_t                   *palette;
   int                         npalette;
+  /* Bumped by every wuss_clipboard_set, so a frontend can tell when to push
+   * the clipboard text to the host. (Placed here to pack with npalette.) */
+  unsigned int                clipboard_gen;
 
   /* ----- clipboard ----- */
 
   /* Owned UTF-8 text; NULL while empty. See wuss_clipboard_set. */
   char                       *clipboard;
-  /* Bumped by every wuss_clipboard_set, so a frontend can tell when to push
-   * the text to the host. */
-  unsigned int                clipboard_gen;
 
   /* Concrete 0..npalette-1 index for each symbolic wuss_colour_t, indexed by
    * (c - wuss_COLOUR_SYMBOLIC). Unused slots hold wuss_COLOUR_SYMBOLIC so a
@@ -316,12 +323,10 @@ struct wuss
   /* Resolved by wuss__apply_config; all > 0. */
   struct
   {
-    int double_click_ms;
-    int double_click_px;
-    int drag_threshold_px;
-    int outline_drags;
-    int no_window_snap;
-    int no_safe_area_snap;
+    int          double_click_ms;
+    int          double_click_px;
+    int          drag_threshold_px;
+    unsigned int flags; /* wuss_INPUT__* */
   }
   input;
 #ifdef WUSS_FURNITURE
@@ -348,6 +353,10 @@ struct wuss
   /* >0 while wuss__relayout_all delivers wuss_EVENT_RELAYOUT; a resize then
    * moves the window to fit the screen, see wuss_window_resize. */
   int                         relayout_depth;
+  /* Set by wuss_window_reveal_now / wuss_menu_open_window_now while a
+   * wuss_EVENT_PRE_SHOW is being delivered, to opt in to the reveal; read and
+   * cleared by wuss__window_set_hidden_ex once delivery returns. */
+  int                         pre_show_proceed;
 
   /* ----- message queue ----- */
 
@@ -493,6 +502,9 @@ struct wuss
   caret;
   /* Shared icon pool loaded by wuss_iconpool_load. */
   struct wuss_iconpool       icon;
+  /* Icon set overlaid on the default icons by the *_load_resource calls,
+   * under resources/icons; "" for none. See wuss_set_icon_set. */
+  char                       icon_set[32];
 #endif
 #ifdef WUSS_MENUS
   /* Opaque; defined in menu/impl.h, reached only via wuss__menu_* (menu.h). */
@@ -503,6 +515,9 @@ struct wuss
   struct wuss__colourmenu   *colourmenu;
   struct wuss__fontmenu     *fontmenu;
   struct wuss__proginfo      proginfo;
+  /* Opaque; the one Save As dialogue, made with the first wuss_saveas_t and
+   * freed with the last (component/saveas.c). */
+  struct wuss__saveas       *saveas;
 #endif
 #ifdef WUSS_ICONBAR
   struct
@@ -530,10 +545,6 @@ struct wuss
   }
   iconbar;
 #endif
-  /* Set by wuss_window_reveal_now / wuss_menu_open_window_now while a
-   * wuss_EVENT_PRE_SHOW is being delivered, to opt in to the reveal; read and
-   * cleared by wuss__window_set_hidden_ex once delivery returns. */
-  int                         pre_show_proceed;
 
   /* ----- core drag ----- */
 
@@ -627,7 +638,9 @@ struct wuss_window
   size2d_t            doc;    /* virtual document extent, set at creation */
   size2d_t            min_doc; /* resize floor, set at creation; see
                                 * wuss__min_content */
-  wuss_window_state_t state;        /* see wuss_window_state_t */
+  wuss_window_t      *focus_lender; /* gets the focus back when this window
+                                     * hides holding it, or NULL; see
+                                     * wuss__window_borrow_focus */
   /* Toolbar links; see wuss_window_attach. A window is either a toolbar
    * (parent set) or may have toolbars (first set), never both. */
   struct
@@ -654,7 +667,12 @@ struct wuss_window
   wuss_icon_t       **icons;        /* owned; array of owned icon pointers */
   int                 nicons;
   int                 cap_icons;
+  /* borrowed; see wuss_window_set_validation */
+  const wuss_validation_t *rules;
+  int                 nrules;
 #endif
+  wuss_window_state_t state;        /* see wuss_window_state_t; last, to pack
+                                     * with nrules */
 };
 
 static inline int wuss__window_keeps_menu(const wuss_window_t *window)

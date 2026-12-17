@@ -37,9 +37,11 @@ static int iconbar_icon_width(const wuss_t              *wuss,
 
   w = (icon->spec.image != NULL) ? icon->spec.image->size.w : 0;
 
-  if (icon->spec.text[0] != '\0' && wuss->fonts.fonts[0] != NULL)
+  if (icon->spec.text[0] != '\0' &&
+      wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR] != NULL)
   {
-    width = wuss__text_width(wuss->fonts.fonts[0], icon->spec.text);
+    width = wuss__text_width(wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR],
+                             icon->spec.text);
     w = MAX(w, (int) width);
   }
 
@@ -240,7 +242,8 @@ void wuss__iconbar_icon_box(const wuss_t *wuss, int index, box_t *out)
 
   out->x0 = slot.x0;
   out->x1 = slot.x1;
-  if (icon->spec.text[0] != '\0' && wuss->fonts.fonts[0] != NULL)
+  if (icon->spec.text[0] != '\0' &&
+      wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR] != NULL)
   {
     out->y1 = label_y0 - WUSS_ICONBAR_TEXT_PAD;
     out->y0 = out->y1 - h;
@@ -284,14 +287,15 @@ static void iconbar_draw_icon(wuss_t                    *wuss,
     }
   }
 
-  if (icon->spec.text[0] != '\0' && wuss->fonts.fonts[0] != NULL)
+  if (icon->spec.text[0] != '\0' &&
+      wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR] != NULL)
   {
     bmfont_t      *font;
     bmfont_width_t width;
     int            ascent;
     point_t        pos;
 
-    font  = wuss->fonts.fonts[0];
+    font  = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
     width = wuss__text_width(font, icon->spec.text);
     bmfont_get_info(font, NULL, NULL, &ascent, NULL);
 

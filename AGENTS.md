@@ -128,11 +128,12 @@ To drive the real `wuss` app headless:
 Before you write your own code, grep DPTLib's `include/` (the fetched copy, or `../DPTLib/include`) for an existing helper. Do not write new versions of these:
 
 - Growable arrays: `array_grow` / `array_shrink` / `array_delete_element(s)` (`utils/array.h`). Never write a bare `realloc` doubling block. Also check `datastruct/vector.h`, `list.h`, `hash.h` and `bitvec.h` before you write a new container.
-- `MIN` / `MAX` / `CLAMP` / `SWAP` / `NELEMS` / `NOT_USED` / `DIVIDE_ROUNDING_UP` (`base/utils.h`).
+- `MIN` / `MAX` / `CLAMP` / `SWAP` / `NELEMS` / `NOT_USED` / `DIVIDE_ROUNDING_UP` (`base/utils.h`). These are macros that evaluate their arguments more than once. Never pass an argument with a side effect, such as an `rng_range` call or `i++`. Put the value in a local first.
 - Sorted lookup: `utils/bsearch.h`. Maths and fixed point: `utils/maths.h`, `utils/fxp.h`.
 - Rectangles: `box_t` helpers in `geom/box.h` (`box_intersection`, `box_is_empty`, `box_list_add`, `BOX_INIT`...). Line clipping: `geom/line.h`.
 - Pixel sets and polygons: `geom/region.h`. It stores sparse per-row runs and does box fill, even-odd polygon fill, contains and outline. Do not use dense per-pixel masks. Do not write scanline fills.
 - Bitmap compression: `bitmap_compress` / `bitmap_decompress` (`framebuf/bitmap.h`). Drawing primitives: `framebuf/screen.h`.
+- Painting marks (strokes, brushes, spray, shapes, paths, flood fill) on any screen, y8 included: `framebuf/paint.h`. Blends and effects, including `effects_blend_mask`: `framebuf/effects.h`. A mask is a `pixelfmt_y8` bitmap (`docs/adr/0004-masks-are-y8-bitmaps.md`). Do not write per-pixel blend loops.
 - File paths:
   - Build paths with `pathf` (`io/path.h`) from `/`-separated pieces. Never use a raw `snprintf("%s/%s")`. RISC OS needs `.` separators and no extension.
   - `pathf` returns one shared static buffer. Copy the result before the next call.
@@ -154,6 +155,12 @@ A new task with keys gets its own group in the table. Leave out a task's key whe
 ## Menus
 
 Before you build or change any task menu, read `apps/wuss/AGENTS.md` and `docs/windowing/menu-standard.md`.
+
+## Input focus
+
+A transient dialogue that takes the input focus borrows it with `wuss__window_borrow_focus` (`libraries/wuss/core/windows.h`). This records the old focus owner as the dialogue's focus lender. Hiding the dialogue gives the focus back. Do not save and restore the focus yourself. Do not add a closing hook to clear a saved pointer: `wuss_window_destroy` already forgets a lender that closes.
+
+A window that a menu shows (an item's `window` field, or `wuss_menu_open_window`) already borrows the focus if it has a writable. Do not borrow again in its task. See "Input focus" in `docs/windowing/wuss.md`.
 
 ## Commit messages
 

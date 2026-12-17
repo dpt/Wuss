@@ -1,4 +1,4 @@
-/* wuss/tasks/tasks.c -- Wuss demo task launcher and menu wiring */
+/* wuss/tasks/tasks.c -- Wuss task launcher and menu wiring */
 
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +46,7 @@ void tasks_build_screen_palette(colour_t       *out,
   /* 1bpp and 2bpp screens can't hold the UI colours, so they get a fixed
    * grey ramp instead and the UI colours match onto it; so does 8bpp in
    * grey mode */
-  if (nout == 2 || nout == 4 || (nout == 256 && g_tasks.grey))
+  if (nout == 2 || nout == 4 || (nout == 256 && (g_tasks.flags & tasks_FLAG_GREY)))
   {
     for (n = 0; n < nout; n++)
     {
@@ -226,12 +226,18 @@ static const wuss_menu_t g_task_menu =
 
 void tasks_set_crt(bool on)
 {
-  g_tasks.crt = wuss_frontend_set_crt(g_tasks.frontend, on);
+  if (wuss_frontend_set_crt(g_tasks.frontend, on))
+    g_tasks.flags |= tasks_FLAG_CRT;
+  else
+    g_tasks.flags &= ~tasks_FLAG_CRT;
 }
 
 void tasks_set_pointer(bool on)
 {
-  g_tasks.pointer = app_set_pointer(on);
+  if (app_set_pointer(on))
+    g_tasks.flags |= tasks_FLAG_POINTER;
+  else
+    g_tasks.flags &= ~tasks_FLAG_POINTER;
 }
 
 /* g_task_menu picks are dispatched by index and g_debug_menu picks likewise.
@@ -279,7 +285,7 @@ result_t task_handle_event(wuss_window_t      *window,
   if (event->kind == wuss_EVENT_MESSAGE_BOUNCED &&
       event->data.message->action == wuss_MESSAGE_PRE_QUIT)
   {
-    g_tasks.quit = true; /* nobody objected */
+    g_tasks.flags |= tasks_FLAG_QUIT; /* nobody objected */
     return result_OK;
   }
 
@@ -295,13 +301,13 @@ result_t task_handle_event(wuss_window_t      *window,
     {
     case DEBUG_ITEM_REDRAW:
       wuss_redraw(g_tasks.wuss);
-      g_tasks.debug_redraw_all = true;
+      g_tasks.flags |= tasks_FLAG_DEBUG_REDRAW_ALL;
       break;
     case DEBUG_ITEM_GARBAGE:
-      g_tasks.debug_garbage = true;
+      g_tasks.flags |= tasks_FLAG_DEBUG_GARBAGE;
       break;
     case DEBUG_ITEM_PIXEL_STRESS:
-      g_tasks.debug_pixel_stress = true;
+      g_tasks.flags |= tasks_FLAG_DEBUG_PIXEL_STRESS;
       break;
     default:
       break;
@@ -483,6 +489,7 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers)
   {
     wuss_frontend_zoom(g_tasks.frontend, code == '-' ? -1 : 1);
     g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+    display_refresh();
     return choices_save();
   }
 
@@ -492,6 +499,7 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers)
     while (wuss_frontend_get_zoom(g_tasks.frontend) > 1)
       wuss_frontend_zoom(g_tasks.frontend, -1);
     g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+    display_refresh();
     return choices_save();
   }
 
@@ -654,7 +662,8 @@ int tasks_editors(filetype_t   type,
     for (i = 0; i < NELEMS(g_editors) && n < max; i++)
     {
       desc = g_editors[i];
-      if (desc->edits_any == (any != 0) && taskapp_edits(desc, type.riscos))
+      if (((desc->flags & taskapp_desc_FLAG_EDITS_ANY) != 0) == (any != 0) &&
+          taskapp_edits(desc, type.riscos))
         names[n++] = desc->name;
     }
   }

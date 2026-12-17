@@ -309,9 +309,8 @@ static void pinboard_select_all(pinboard_t *pb, int selected)
  * moves there instead of being pinned twice. */
 static result_t pinboard_pin(pinboard_t *pb, const char *path, int cell)
 {
-  int         i;
-  const char *dot;
-  pin_t      *pin;
+  int    i;
+  pin_t *pin;
 
   for (i = 0; i < pb->npins; i++)
     if (strcmp(pb->pins[i].path, path) == 0)
@@ -329,9 +328,7 @@ static result_t pinboard_pin(pinboard_t *pb, const char *path, int cell)
 
     /* a file that cannot be read now is pinned as a plain file */
     pin->is_dir = path_is_dir(path);
-    dot         = strrchr(path_leaf(path), '.');
-    pin->type   = (dot != NULL && !pin->is_dir) ? filetype_from_ext(dot)
-                                                : filetype_DATA;
+    pin->type   = pin->is_dir ? filetype_DATA : filetype_from_path(path);
   }
   else
   {
@@ -548,14 +545,16 @@ static void pinboard_draw_pin(pinboard_t  *pb,
     end_w = height / 2;
     avail = PINBOARD_CELL_W - 2 * PINBOARD_PAD - 2 * end_w;
 
-    (void) wuss_text_measure(pb->wuss, 0, leaf, len, INT_MAX, NULL, &w);
+    (void) wuss_text_measure(pb->wuss, wuss_FONT_SLOT_REGULAR, leaf, len,
+                             INT_MAX, NULL, &w);
     truncated = (int) w > avail;
     if (truncated)
     {
-      (void) wuss_text_measure(pb->wuss, 0, PINBOARD_ELLIPSIS,
+      (void) wuss_text_measure(pb->wuss, wuss_FONT_SLOT_REGULAR,
+                               PINBOARD_ELLIPSIS,
                                (int) strlen(PINBOARD_ELLIPSIS), INT_MAX, NULL,
                                &ellipsis_w);
-      (void) wuss_text_measure(pb->wuss, 0, leaf, len,
+      (void) wuss_text_measure(pb->wuss, wuss_FONT_SLOT_REGULAR, leaf, len,
                                (bmfont_width_t) MAX(avail - (int) ellipsis_w,
                                                     0),
                                &len, &w);
@@ -570,9 +569,11 @@ static void pinboard_draw_pin(pinboard_t  *pb,
 
     pos.x = x + end_w;
     pos.y = y + ascent;
-    (void) wuss_text_draw(pb->wuss, 0, scr, leaf, len, fg, bg, &pos, &end);
+    (void) wuss_text_draw(pb->wuss, wuss_FONT_SLOT_REGULAR, scr, leaf, len, fg,
+                          bg, &pos, &end);
     if (truncated)
-      (void) wuss_text_draw(pb->wuss, 0, scr, PINBOARD_ELLIPSIS,
+      (void) wuss_text_draw(pb->wuss, wuss_FONT_SLOT_REGULAR, scr,
+                            PINBOARD_ELLIPSIS,
                             (int) strlen(PINBOARD_ELLIPSIS), fg, bg, &end,
                             NULL);
   }
@@ -1255,7 +1256,6 @@ static result_t pinboard_message(pinboard_t         *pb,
 {
   const wuss_message_t *msg;
   char                  path[DPTLIB_MAXPATH];
-  const char           *dot;
   int                   cell;
   point_t               p;
   int                   i;
@@ -1295,9 +1295,7 @@ static result_t pinboard_message(pinboard_t         *pb,
   else if (wuss_get_modifiers(pb->wuss) & wuss_KEY_MOD_SHIFT)
   {
     /* SHIFT and drop: an image becomes the backdrop instead of a pin */
-    dot = strrchr(path_leaf(path), '.');
-    if (dot == NULL ||
-        !bitmap_loads_filetype(filetype_from_ext(dot).riscos) ||
+    if (!bitmap_loads_filetype(filetype_from_path(path).riscos) ||
         pinboard_set_image(pb, path) != result_OK)
       return result_OK;
     return wuss_acknowledge(pb->task, msg);

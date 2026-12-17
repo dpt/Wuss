@@ -8,17 +8,41 @@
  * wuss_set_config can flip it mid-drag (it invalidates the whole screen). */
 static int drag_is_solid(const wuss_t *wuss)
 {
-  return wuss->drag.draw != NULL && !wuss->input.outline_drags;
+  return wuss->drag.draw != NULL &&
+         (wuss->input.flags & wuss_INPUT__OUTLINE_DRAGS) == 0;
 }
 
-/* Invalidate what the drag paints at "box": all of it for a solid image, only
- * the edges for the ants. */
+static void draw_bitmap(screen_t *scr, const box_t *box, void *opaque)
+{
+  (void) screen_copy_bitmap(scr, box->x0, box->y0, opaque);
+}
+
+/* Whether the drag casts a shadow. Only a bitmap does: its alpha gives the
+ * shadow's shape, where an object's drawer says nothing of its outline. */
+static int drag_has_shadow(const wuss_t *wuss)
+{
+  return drag_is_solid(wuss) && wuss->drag.draw == draw_bitmap;
+}
+
+/* Invalidate what the drag paints at "box": all of it for a solid image, and
+ * its shadow, only the edges for the ants. */
 static void invalidate_drawn(wuss_t *wuss, const box_t *box)
 {
-  if (drag_is_solid(wuss))
-    wuss_invalidate(wuss, box);
-  else
+  box_t painted;
+
+  if (!drag_is_solid(wuss))
+  {
     wuss__invalidate_edges(wuss, box);
+    return;
+  }
+
+  painted = *box;
+  if (drag_has_shadow(wuss))
+  {
+    painted.x1 += WUSS_DRAG_SHADOW_OFFSET;
+    painted.y1 += WUSS_DRAG_SHADOW_OFFSET;
+  }
+  wuss_invalidate(wuss, &painted);
 }
 
 static void box_for_pointer(const wuss_t *wuss, point_t p, box_t *out)
@@ -26,11 +50,6 @@ static void box_for_pointer(const wuss_t *wuss, point_t p, box_t *out)
   *out = (box_t) BOX_POS_SIZE(p.x - wuss->drag.hotspot.x,
                               p.y - wuss->drag.hotspot.y,
                               wuss->drag.size.w, wuss->drag.size.h);
-}
-
-static void draw_bitmap(screen_t *scr, const box_t *box, void *opaque)
-{
-  (void) screen_copy_bitmap(scr, box->x0, box->y0, opaque);
 }
 
 static result_t drag_begin(wuss_window_t       *window,
@@ -245,10 +264,46 @@ void wuss__drag_forget_window(wuss_t *wuss, wuss_window_t *window)
   wuss->drag.window = NULL;
 }
 
+/* Paint the silhouette of the dragged bitmap, offset from where the bitmap
+ * itself will go. A shadow which fails to draw is simply left out. */
+static void draw_shadow(wuss_t *wuss)
+{
+  const bitmap_t *bitmap;
+  pixelfmt_t      format;
+  box_t           box, clipped;
+  colour_t        colour;
+
+  bitmap = wuss->drag.opaque;
+  format = pixelfmt_base(bitmap->format); /* it may be compressed */
+
+  box_translated(&wuss->drag.drawn,
+                 WUSS_DRAG_SHADOW_OFFSET, WUSS_DRAG_SHADOW_OFFSET,
+                 &box);
+  if (box_intersection(&box, &wuss->scr->clip, &clipped))
+    return; /* wholly outside the redraw region */
+
+  colour = wuss->palette[wuss__resolve_colour(wuss,
+                                              wuss_COLOUR_BUTTON_SHADOW)];
+
+  /* A deep bitmap with no alpha is a plain rectangle. Don't fade one:
+   * screen_copy_bitmap_faded takes its unused byte for alpha. */
+  if (pixelfmt_log2bpp(format) >= 4 && !pixelfmt_has_alpha(format))
+  {
+    screen_fill_rect(wuss->scr, box.x0, box.y0, bitmap->size, colour);
+    return;
+  }
+
+  /* faded all the way: one flat colour, with the bitmap's own alpha */
+  (void) screen_copy_bitmap_faded(wuss->scr, box.x0, box.y0, bitmap, colour,
+                                  256);
+}
+
 /* Called from redraw.c, painted last so the drag sits over every window. A
- * solid image is handed to its drawer, clipped to its box. Otherwise each edge starts its dash pattern "phase" steps in, walking the pattern
- * one step further round the box every frame so it appears to march;
- * corners keep the phase continuous rather than each edge restarting at 0. */
+ * solid image is handed to its drawer, clipped to its box, over its shadow if
+ * it has one. Otherwise each edge starts its dash pattern "phase" steps in,
+ * walking the pattern one step further round the box every frame so it
+ * appears to march; corners keep the phase continuous rather than each edge
+ * restarting at 0. */
 void wuss__drag_draw(wuss_t *wuss)
 {
   colour_t black;
@@ -257,6 +312,10 @@ void wuss__drag_draw(wuss_t *wuss)
 
   if (wuss->drag.window == NULL)
     return;
+
+  /* before the box is clipped to: the shadow falls partly outside it */
+  if (drag_has_shadow(wuss))
+    draw_shadow(wuss);
 
   black  = wuss->palette[wuss__resolve_colour(wuss, wuss_COLOUR_BLACK)];
   box    = wuss->drag.drawn;

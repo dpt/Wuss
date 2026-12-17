@@ -15,26 +15,39 @@
 #include "../common/displaymenu.h"
 #include "../common/effectstack.h"
 #include "../common/histview.h"
+#include "../common/maskedit.h"
 #include "../common/taskapp.h"
 
 #define EFFECTING_MAX_NAME_LEN 64
 
-/* menu rows */
+/* menu rows: File reduces to Save, View to Histogram and Display; Mask is
+ * the object */
 enum
 {
-  EFFECTING_MENU_DISPLAY,
-  EFFECTING_MENU_HISTOGRAM,
   EFFECTING_MENU_SAVE,
+  EFFECTING_MENU_HISTOGRAM,
+  EFFECTING_MENU_DISPLAY,
+  EFFECTING_MENU_MASK,
   EFFECTING_MENU__LIMIT
+};
+
+/* "Mask" submenu rows */
+enum
+{
+  EFFECTING_MASK_EDIT,
+  EFFECTING_MASK_SAVE,
+  EFFECTING_MASK_CLEAR,
+  EFFECTING_MASK__LIMIT
 };
 
 /* window's task: a PNG or JPEG dropped on its icon or window (DataLoad) is
  * run through an effect stack (see effectstack.h). SELECT toggles between
  * the result and the original. Menu sets the dithering used on paletted
- * screens, shows the result's histogram or writes the result as a PNG. The
- * stack window edits the stack;
- * its Apply makes the result permanent and Reset discards it. Every change
- * re-applies at once. */
+ * screens, shows the result's histogram, edits the mask or writes the result
+ * as a PNG. The stack window edits the stack;
+ * its Apply makes the result permanent and Reset discards it. A mask (see
+ * maskedit.h) limits where the stack applies; while it is edited the image
+ * window's pointer paints it. Every change re-applies at once. */
 typedef struct effecting_task
 {
   taskapp_instance_t base;
@@ -42,6 +55,7 @@ typedef struct effecting_task
   int                show_original;
   effectstack_t      stack;
   histview_t         histogram; /* of the result */
+  maskedit_t         mask;
 
   char               path[DPTLIB_MAXPATH]; /* file shown; "" until
                                 * DataLoad */
@@ -55,6 +69,8 @@ typedef struct effecting_task
                                  * shared by every instance; dropped at
                                  * QUIT */
   wuss_menu_item_t   menu_items[EFFECTING_MENU__LIMIT];
+  wuss_menu_t        mask_menu;
+  wuss_menu_item_t   mask_items[EFFECTING_MASK__LIMIT];
 }
 effecting_task_t;
 

@@ -1,8 +1,8 @@
 # RISC-OS.theme -- Wuss theme: RISC OS Wimp colours
 
-font     GrongyUI
+font     RISC-OS-SystemTall
 palette  RISC-OS
 titlebar 0
-icons    wuss/iconpool
+icons    RISC-OS
 toolsprites wuss/toolsprites.png
 tile     wuss/tile_1.png

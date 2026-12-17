@@ -55,6 +55,7 @@ typedef struct icons_task
   wuss_icon_t   *slider_state; /* label echoing whichever slider last moved */
   wuss_icon_t   *tally;        /* display field mirroring the counter */
   wuss_icon_t   *echo;         /* label echoing whichever writable last changed */
+  wuss_icon_t   *secret;       /* writable drawn as '*'; echoed by length only */
   wuss_stringset_t *sset;      /* gadget; its icons belong to the window */
   wuss_icon_t   *sset_echo;    /* label echoing the string set's pick */
   wuss_colourset_t *cset;      /* gadget; its icons belong to the window */
@@ -84,7 +85,7 @@ enum
   ICONS_N_DISPLAY = 3, /* frame + static + counter-tracking display */
   ICONS_N_SLIDERS = 4, /* frame + horizontal + vertical slider + state label */
   ICONS_N_MENU    = 8, /* frame + plain, ticked, swatch, submenu, disabled, rule, separator entry */
-  ICONS_N_WRITE   = 7, /* frame + five writables (incl. left/centre/right) + echo label */
+  ICONS_N_WRITE   = 8, /* frame + six writables (incl. digits, secret, left/centre/right) + echo label */
   ICONS_N_SSET    = 2, /* frame + echo label; the gadget adds its own icons */
   ICONS_N_CSET    = 2, /* frame + echo label; the gadget adds its own icons */
   ICONS_N_DRAG    = 3, /* frame + draggable icon + echo label */
@@ -124,7 +125,8 @@ static void icons_add_intro(icons_layout_t *lay,
 
   wuss_icon_spec_label(&lay->specs[lay->n++],
                        (box_t) BOX_POS_SIZE(ICONS_MARGIN, lay->y, 220, 14),
-                       "Work-area icons:", wuss_ICON_FONT(1));
+                       "Work-area icons:",
+                       wuss_ICON_FONT(wuss_FONT_SLOT_BOLD));
   lay->y += 30;
 
   *button = lay->n;
@@ -540,11 +542,22 @@ static void icons_add_menu(icons_layout_t *lay, int *ticked)
   lay->y = top + ICONS_ROW * 7 + 46;
 }
 
-/* A grouping frame captioned "Writables" holding two editable fields -- the
- * second small enough to fill up -- then three left, centre and right
- * justified fields, and a label echoing whichever was last edited. Click a field for the caret; Tab / Shift-Tab hop between them.
- * Returns the echo label's index via *echo. */
-static void icons_add_writables(icons_layout_t *lay, int *echo)
+/* Validation rules for the "Writables" frame: rule 0 shows each character as
+ * '*' and otherwise allows any printable character. */
+static const wuss_validation_t icons_rules[] =
+{
+  { NULL, 0, wuss_VALIDATION_NONE, '*' }
+};
+
+#define ICONS_RULE_SECRET wuss_VALIDATION(0)
+
+/* A grouping frame captioned "Writables" holding an editable field, a
+ * digits-only field small enough to fill up beside a secret field drawn as
+ * '*', then three left, centre and right justified fields, and a label
+ * echoing whichever was last edited. Click a field for the caret; Tab /
+ * Shift-Tab hop between them. Returns the echo label's index via *echo and
+ * the secret field's via *secret. */
+static void icons_add_writables(icons_layout_t *lay, int *echo, int *secret)
 {
   int top;
 
@@ -556,9 +569,15 @@ static void icons_add_writables(icons_layout_t *lay, int *echo)
   wuss_icon_spec_writable(&lay->specs[lay->n++],
                           (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + 20, 180, 18),
                           "Edit me", 64, 0);
-  wuss_icon_spec_writable(&lay->specs[lay->n++],
+  wuss_icon_spec_writable(&lay->specs[lay->n],
                           (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + 42, 60, 18),
                           NULL, 6, 0);
+  lay->specs[lay->n++].validation = wuss_VALIDATION_UNSIGNED;
+  *secret = lay->n;
+  wuss_icon_spec_writable(&lay->specs[lay->n],
+                          (box_t) BOX_POS_SIZE(ICONS_MARGIN + 80, top + 42, 110, 18),
+                          "secret", 32, 0);
+  lay->specs[lay->n++].validation = ICONS_RULE_SECRET;
   wuss_icon_spec_writable(&lay->specs[lay->n++],
                           (box_t) BOX_POS_SIZE(ICONS_MARGIN + 10, top + 64, 180, 18),
                           "Left", 100, wuss_ICON_FLAGS_JUSTIFY_LEFT);
@@ -678,12 +697,13 @@ static result_t icons_init(icons_task_t *task)
   const char      *sprite_path;
   int              i_button, i_counter, i_opt, i_state, i_hotspot, i_ticked;
   int              i_shoriz, i_svert, i_sstate;
-  int              i_tally, i_echo, i_sset_echo, i_cset_echo, i_drag_echo;
+  int              i_tally, i_echo, i_secret, i_sset_echo, i_cset_echo;
+  int              i_drag_echo;
   box_t            sset_box, cset_box;
 
   wuss = task->base.wuss;
 
-  task->font  = wuss_get_font_n(wuss, 0);
+  task->font  = wuss_get_font_n(wuss, wuss_FONT_SLOT_REGULAR);
   task->label = colour_rgb(0x00, 0x00, 0x00);
   /* only the ruler-text glyph blend; approximates the wuss_COLOUR_WINDOW /
    * wuss_COLOUR_BACKDROP crosshatch the rulers sit on -- no public call
@@ -718,6 +738,11 @@ static result_t icons_init(icons_task_t *task)
   if (rc != result_OK)
     return rc;
 
+  rc = wuss_window_set_validation(task->base.window, icons_rules,
+                                  (int) NELEMS(icons_rules));
+  if (rc != result_OK)
+    return rc;
+
   memset(specs, 0, sizeof(specs));
   lay.specs = specs;
   lay.n     = 0;
@@ -737,7 +762,7 @@ static result_t icons_init(icons_task_t *task)
   icons_add_display(&lay, &i_tally);
   icons_add_sliders(&lay, &i_shoriz, &i_svert, &i_sstate);
   icons_add_menu(&lay, &i_ticked);
-  icons_add_writables(&lay, &i_echo);
+  icons_add_writables(&lay, &i_echo, &i_secret);
   icons_add_gadget(&lay, "String set", &i_sset_echo, &sset_box);
   icons_add_gadget(&lay, "Colour set", &i_cset_echo, &cset_box);
   icons_add_draggable(&lay, wuss, &i_drag_echo);
@@ -757,6 +782,7 @@ static result_t icons_init(icons_task_t *task)
   task->slider_state = made[i_sstate];
   task->tally        = made[i_tally];
   task->echo         = made[i_echo];
+  task->secret       = made[i_secret];
   task->sset_echo    = made[i_sset_echo];
   task->cset_echo    = made[i_cset_echo];
   task->drag_echo    = made[i_drag_echo];
@@ -898,7 +924,11 @@ static result_t icons_icon(const wuss_event_t *event, void *task_data)
     if (event->data.icon.button != wuss_BUTTON_NONE)
       return result_OK; /* just a click placing the caret */
 
-    snprintf(buf, sizeof(buf), "\"%s\"", wuss_icon_get_text(icon));
+    if (icon == tcx->secret) /* never show what the field hides */
+      snprintf(buf, sizeof(buf), "%d bytes hidden",
+               (int) strlen(wuss_icon_get_text(icon)));
+    else
+      snprintf(buf, sizeof(buf), "\"%s\"", wuss_icon_get_text(icon));
     return wuss_icon_set_text(tcx->base.window, tcx->echo, buf);
   }
 
@@ -1017,7 +1047,7 @@ result_t icons_app_create(wuss_t *wuss)
   {
     .name          = "Icons",
     .purpose       = "Every work-area icon type",
-    .singleton     = true,
+    .flags         = taskapp_desc_FLAG_SINGLETON,
     .instance_size = sizeof(icons_task_t),
     .init          = (taskapp_init_fn_t) icons_init,
     .handle        = icons_handle

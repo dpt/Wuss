@@ -201,6 +201,21 @@ result_t wuss_pointer_test(const char *resources)
     wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
   }
+
+  printf("test: the pointer shape is a caret over a text window's content, "
+         "off its icons\n");
+  {
+    wuss_window_get_content_bounds(win, &content);
+    at = POINT(content.x0 + 2, content.y1 - 2);
+
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_window_set_text(win, 1);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_CARET) goto Check;
+    wuss_mouse_move(wuss, POINT(190, 190), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_window_set_text(win, 0);
+  }
 #endif
 
   reap_test_tasks();

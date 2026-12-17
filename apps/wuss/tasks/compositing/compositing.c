@@ -361,7 +361,7 @@ static result_t compositing_redraw(const wuss_event_t *event,
     return rc;
 
   /* fetched each time: a font change releases the old one */
-  font = wuss_get_font_n(pd->base.wuss, 0);
+  font = wuss_get_font_n(pd->base.wuss, wuss_FONT_SLOT_REGULAR);
   {
     int ascent;
 

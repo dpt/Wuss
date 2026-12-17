@@ -25,6 +25,7 @@
 #include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/toneedit.h"
+#include "../lettering/lettering-prompt.h"
 #include "../palette/palette.h"
 
 #include "painting-doc.h"
@@ -211,12 +212,16 @@ enum
   PAINTING_EDIT__COUNT
 };
 
-/* the Selection submenu's rows */
+/* the Selection submenu's rows: commands, then the hard or soft choice */
 enum
 {
   PAINTING_SEL_ALL,
   PAINTING_SEL_NONE,
   PAINTING_SEL_INVERT,
+  PAINTING_SEL_FEATHER,   /* leaf: the radius box */
+  PAINTING_SEL_EDIT_MASK, /* ticked during a mask edit */
+  PAINTING_SEL_HARD,      /* ticked: the selection takes no levels */
+  PAINTING_SEL_SOFT,      /* ticked: the selection is a mask of levels */
   PAINTING_SEL__COUNT
 };
 
@@ -242,7 +247,7 @@ typedef struct painting_task
   int                zoom;      /* window pixels per canvas pixel */
   colour_t           fg, bg;
   painting_tool_t    tool;
-  paintingdoc_nozzle_t nozzle;  /* the paintbrush and pencil's nozzle */
+  paint_nozzle_t     nozzle;    /* the paintbrush and pencil's nozzle */
   int                size;      /* brush and outline width in pixels */
   int                other_size; /* the pencil's size while another tool is
                                   * current, or the others' while the pencil
@@ -271,14 +276,14 @@ typedef struct painting_task
   int                ants_tick;  /* idles since the ants last moved */
   int                ants_phase; /* where the ants have marched, 0..7 */
   rng_t              rng;        /* the spray's scatter */
-  paintingdoc_wobble_t wobble;   /* the wobbly stroke in progress */
-  paintingdoc_trail_t trail[PAINTING_COPIES]; /* the pencil stroke in
+  paint_wobble_t     wobble;     /* the wobbly stroke in progress */
+  paint_trail_t      trail[PAINTING_COPIES]; /* the pencil stroke in
                                   * progress, one per copy */
   unsigned int       symmetry;   /* bit 1 << PAINTING_SYM_* set when on */
   point_t            wrap;       /* tiled: the whole canvases the stroke's
                                   * press lay off the canvas, taken off its
                                   * every point */
-  paintingdoc_pot_t  pot;        /* the paintbrush stroke's paint, refilled
+  paint_pot_t        pot;        /* the paintbrush stroke's paint, refilled
                                   * as each stroke starts */
   wuss_icon_t       *tool_icons[painting_TOOL__COUNT];
   wuss_icon_t       *sizebar_icons[PAINTING_SIZEBAR_ICONS]; /* the current
@@ -325,6 +330,10 @@ typedef struct painting_task
   wuss_menu_t        edit_menu;
   wuss_menu_item_t   sel_items[PAINTING_SEL__COUNT];
   wuss_menu_t        sel_menu;
+  letteringprompt_t *feather;   /* owned: Selection's "Feather" leaf */
+  int                feather_radius; /* the box's last radius */
+  int                soft;      /* non-zero: Soft is ticked, so the selection
+                                 * may keep a mask */
   wuss_menu_item_t   chan_items[PAINTING_CHAN__COUNT];
   wuss_menu_t        chan_menu;
   unsigned int       channels;  /* bit 1 << PAINTING_CHAN_* set while drawing

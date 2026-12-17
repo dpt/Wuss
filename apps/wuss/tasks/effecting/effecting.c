@@ -28,13 +28,46 @@ static void effecting_update(effecting_task_t *ec, int rechain)
   if (ec->source.base == NULL)
     return;
 
-  rc = effectstack_run(&ec->stack, &ec->source, rechain);
+  rc = effectstack_run(&ec->stack, &ec->source, maskedit_mask(&ec->mask),
+                       rechain);
   if (rc != result_OK)
     logf_warning("effecting: cannot apply effects (rc=0x%X)", rc);
 
   ec->show_original = 0;
   wuss_window_invalidate_visible(ec->base.window);
   histview_update(&ec->histogram, &ec->stack.result);
+}
+
+static void effecting_menu_update(effecting_task_t *ec)
+{
+  wuss_menu_handle_t h;
+
+  h = ec->base.menu_handle;
+  wuss_menu_tick_item_live(h, &ec->mask_menu, EFFECTING_MASK_EDIT,
+                           maskedit_editing(&ec->mask));
+  wuss_menu_disable_item_live(h, &ec->mask_menu, EFFECTING_MASK_SAVE,
+                              maskedit_mask(&ec->mask) == NULL);
+  wuss_menu_disable_item_live(h, &ec->mask_menu, EFFECTING_MASK_CLEAR,
+                              maskedit_mask(&ec->mask) == NULL);
+}
+
+/* maskedit_changed_fn_t: mid-stroke only the tint is redrawn; a finished
+ * edit re-applies through the new mask. opaque is the effecting_task_t */
+static void effecting_mask_changed(void *opaque, int done)
+{
+  effecting_task_t *ec;
+
+  ec = opaque;
+
+  if (done)
+  {
+    effecting_update(ec, 0);
+    effecting_menu_update(ec);
+  }
+  else if (ec->base.window != NULL)
+  {
+    wuss_window_invalidate_visible(ec->base.window);
+  }
 }
 
 /* effectstack_changed_fn_t: opaque is the effecting_task_t */
@@ -101,17 +134,13 @@ static result_t effecting_fit(effecting_task_t *ec)
 /* one "Scale view" dialogue for every instance */
 static displaymenu_scale_t effecting_scaleview;
 
-/* The "Scale view" dialogue's choice */
-static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
-                                           int                     percent,
-                                           void                   *opaque)
+/* Scale the view as a "Scale view" choice asks. */
+static void effecting_scale(effecting_task_t       *ec,
+                            wuss_scaleview_choice_t choice,
+                            int                     percent)
 {
-  effecting_task_t *ec;
-
-  ec = ((displaymenu_scale_t *) opaque)->owner;
-
-  if (ec == NULL || ec->base.window == NULL)
-    return result_OK;
+  if (ec->base.window == NULL)
+    return;
 
   ec->scale = displaymenu_scale_percent(ec->base.window, choice, percent,
                                         ec->source.size);
@@ -121,6 +150,18 @@ static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
   wuss_window_invalidate_visible(ec->base.window);
   if (effecting_fit(ec) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
     (void) wuss_window_place(ec->base.window, &displaymenu_fit_place);
+}
+
+/* The "Scale view" dialogue's choice */
+static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
+                                           int                     percent,
+                                           void                   *opaque)
+{
+  effecting_task_t *ec;
+
+  ec = ((displaymenu_scale_t *) opaque)->owner;
+  if (ec != NULL)
+    effecting_scale(ec, choice, percent);
 
   return result_OK;
 }
@@ -140,8 +181,10 @@ static result_t effecting_take(effecting_task_t *ec,
   ec->source = *next;
   strcpy(ec->name, name);
   effecting_saveas_name(ec);
+  maskedit_reset(&ec->mask, ec->source.size); /* a mask is for one image */
+  effecting_menu_update(ec);
 
-  rc = effectstack_run(&ec->stack, &ec->source, 1);
+  rc = effectstack_run(&ec->stack, &ec->source, NULL, 1);
   if (rc != result_OK)
     return rc;
 
@@ -214,12 +257,24 @@ static void effecting_build_menus(effecting_task_t *task)
   displaymenu_add_scale(&task->display,
                         wuss_scaleview_window(task->scaleview));
 
+  taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE, 0);
+  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram",
+                 wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_BORROWED_SUBMENU, &task->display.menu);
-  WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram", 0);
-  taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
-  WUSS_MENU_TITLE(task->base.menu, "Effects", task->menu_items,
+
+  WUSS_MENU_ITEM_SHORTCUT(task->mask_items, EFFECTING_MASK_EDIT, "Edit mask",
+                          0, "T");
+  WUSS_MENU_ITEM(task->mask_items, EFFECTING_MASK_SAVE, "Save mask", 0);
+  wuss_saveas_attach(maskedit_saveas(&task->mask),
+                     &task->mask_items[EFFECTING_MASK_SAVE]);
+  WUSS_MENU_ITEM(task->mask_items, EFFECTING_MASK_CLEAR, "Clear mask", 0);
+  WUSS_MENU_TITLE(task->mask_menu, "Mask", task->mask_items,
+                  NELEMS(task->mask_items));
+  WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_MASK, "Mask", 0,
+                      &task->mask_menu);
+
+  WUSS_MENU_TITLE(task->base.menu, "Effecting", task->menu_items,
                   NELEMS(task->menu_items));
 }
 
@@ -231,10 +286,6 @@ static result_t effecting_init(effecting_task_t *task)
 
   wuss     = task->base.wuss;
   delegate = task->base.delegate;
-
-  /* No autoclose: QUIT is delivered at wuss_destroy instead. The windows
-   * open with the first image */
-  wuss_task_set_autoclose(delegate, 0);
 
   task->dithering = screen_DITHER_BLUE_NOISE;
   task->scale     = 100;
@@ -251,6 +302,10 @@ static result_t effecting_init(effecting_task_t *task)
 
   histview_init(&task->histogram, &task->base);
 
+  rc = maskedit_init(&task->mask, &task->base, effecting_mask_changed, task);
+  if (rc != result_OK)
+    return rc;
+
   rc = displaymenu_scale_get(&effecting_scaleview, wuss,
                              effecting_scaleview_choice, &task->scaleview);
   if (rc != result_OK)
@@ -264,6 +319,7 @@ static result_t effecting_init(effecting_task_t *task)
 static void effecting_quit(effecting_task_t *task)
 {
   effectstack_destroy(&task->stack);
+  maskedit_destroy(&task->mask);
   displaymenu_scale_put(&effecting_scaleview, task, &task->scaleview);
   free(task->source.base);
 }
@@ -272,10 +328,12 @@ static void effecting_quit(effecting_task_t *task)
 
 static result_t effecting_redraw(const wuss_event_t *event, void *task_data)
 {
+  result_t          rc;
   effecting_task_t *ec;
   screen_t         *scr;
   const box_t      *bounds;
   const bitmap_t   *bm;
+  int               x, y;
 
   ec = task_data;
 
@@ -285,11 +343,14 @@ static result_t effecting_redraw(const wuss_event_t *event, void *task_data)
     return result_OK; /* unreachable: the window opens with the first image */
 
   bm = ec->show_original ? &ec->source : &ec->stack.result;
+  x  = bounds->x0 - event->data.redraw.scroll.x;
+  y  = bounds->y0 - event->data.redraw.scroll.y;
 
-  return displaymenu_draw(scr,
-                          bounds->x0 - event->data.redraw.scroll.x,
-                          bounds->y0 - event->data.redraw.scroll.y,
-                          bm, ec->scale, ec->dithering);
+  rc = displaymenu_draw(scr, x, y, bm, ec->scale, ec->dithering);
+  if (rc != result_OK || !maskedit_editing(&ec->mask))
+    return rc;
+
+  return maskedit_draw(&ec->mask, scr, x, y, ec->scale);
 }
 
 static result_t effecting_open_menu(effecting_task_t *ec)
@@ -300,6 +361,7 @@ static result_t effecting_open_menu(effecting_task_t *ec)
   if (rc != result_OK)
     return rc;
   effecting_scaleview.owner = ec;
+  effecting_menu_update(ec);
 
   return wuss_menu_open_at_pointer(ec->base.delegate, &ec->base.menu,
                                    &ec->base.menu_handle);
@@ -326,6 +388,17 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
       ec->base.window != NULL)
     return histview_open(&ec->histogram, ec->base.window, &ec->stack.result);
 
+  if (menu == &ec->mask_menu && index == EFFECTING_MASK_EDIT &&
+      ec->base.window != NULL)
+    return maskedit_toggle(&ec->mask, ec->base.window); /* updates the menu */
+
+  if (menu == &ec->mask_menu && index == EFFECTING_MASK_CLEAR)
+  {
+    maskedit_reset(&ec->mask, ec->source.size);
+    effecting_update(ec, 0);
+    effecting_menu_update(ec);
+  }
+
   return result_OK;
 }
 
@@ -344,14 +417,21 @@ static result_t effecting_handle(wuss_window_t      *window,
     return result_OK;
   }
 
-  /* the stack and histogram are meaningless without their image */
+  /* the stack and histogram are meaningless without their image. The
+   * stack's hidden edit dialogues are more windows on this autoclose task:
+   * destroy them too, so that autoclose frees the instance and its image. */
   if (event->kind == wuss_EVENT_CLOSE && window == ec->base.window)
   {
     effectstack_close(&ec->stack);
+    effectstack_destroy(&ec->stack);
     histview_close(&ec->histogram);
+    maskedit_destroy(&ec->mask);
   }
 
   if (effectstack_event(&ec->stack, window, event, &rc))
+    return rc;
+
+  if (maskedit_event(&ec->mask, window, event, &rc))
     return rc;
 
   if (histview_event(&ec->histogram, window, event, &rc))
@@ -365,10 +445,13 @@ static result_t effecting_handle(wuss_window_t      *window,
     return effecting_redraw(event, task_data);
 
   case wuss_EVENT_MOUSE:
+    if (event->data.mouse.action == wuss_MOUSE_DOWN &&
+        (event->data.mouse.button & wuss_BUTTON_MENU))
+      return effecting_open_menu(ec);
+    if (window == ec->base.window && maskedit_editing(&ec->mask))
+      return maskedit_mouse(&ec->mask, event, ec->scale);
     if (event->data.mouse.action != wuss_MOUSE_DOWN)
       return result_OK;
-    if (event->data.mouse.button & wuss_BUTTON_MENU)
-      return effecting_open_menu(ec);
     if (window == ec->base.window &&
         (event->data.mouse.button & wuss_BUTTON_SELECT))
     {
@@ -394,6 +477,15 @@ static result_t effecting_handle(wuss_window_t      *window,
                              event);
 
   case wuss_EVENT_KEY:
+    /* 1 to 9 scale the view to 100% to 900% */
+    if (event->data.key.code >= '1' && event->data.key.code <= '9' &&
+        (event->data.key.modifiers &
+         (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
+    {
+      effecting_scale(ec, wuss_SCALEVIEW_SCALE,
+                      (event->data.key.code - '0') * 100);
+      return result_OK;
+    }
     return wuss_menu_dispatch_shortcut(ec->base.delegate, &ec->base.menu,
                                        event);
 
@@ -407,11 +499,12 @@ const taskapp_desc_t effecting_desc =
   .name          = "Effecting",
   .purpose       = "Apply effects to images",
   .data_load     = (taskapp_data_load_fn_t) effecting_show,
-  .drop_only     = true,
+  .flags         = taskapp_desc_FLAG_DROP_ONLY |
+                   taskapp_desc_FLAG_ALL_WINDOWS, /* the list window takes
+                                                   * clicks and keys too */
   .instance_size = sizeof(effecting_task_t),
   .init          = (taskapp_init_fn_t) effecting_init,
   .handle        = effecting_handle,
-  .all_windows   = true, /* the list window takes clicks and keys too */
   .save          = effecting_saveas_save,
   .save_bitmap   = effecting_saveas_bitmap,
   .data_load_bitmap = effecting_show_bitmap,

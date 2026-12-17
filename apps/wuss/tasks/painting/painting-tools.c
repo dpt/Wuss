@@ -346,13 +346,13 @@ static box_t painting_copies(painting_task_t    *pt,
                              point_t             a,
                              point_t             b)
 {
-  paintingdoc_wobble_t wobble;
-  paintingdoc_pot_t    pot;
-  rng_t                rng;
-  box_t                dirty = BOX_INIT;
-  int                  k;
-  point_t              ka, kb;
-  box_t                box;
+  paint_wobble_t wobble;
+  paint_pot_t    pot;
+  rng_t          rng;
+  box_t          dirty = BOX_INIT;
+  int            k;
+  point_t        ka, kb;
+  box_t          box;
 
   wobble = pt->wobble;
   pot    = pt->pot;
@@ -573,8 +573,10 @@ void painting_select_commit(painting_task_t *pt, point_t p)
 
     if (pt->anchor.x == p.x && pt->anchor.y == p.y)
     {
-      /* a plain click drops the selection; one with a modifier is ignored */
-      if (op == paintingdoc_SELOP_REPLACE)
+      /* a plain click drops the selection; one with a modifier, or during a
+       * mask edit, is ignored */
+      if (op == paintingdoc_SELOP_REPLACE &&
+          !paintingdoc_mask_editing(pt->doc))
         paintingdoc_select_none(pt->doc);
     }
     else if (pt->tool == painting_TOOL_SELECT)
@@ -604,9 +606,72 @@ void painting_select_commit(painting_task_t *pt, point_t p)
 
   now = paintingdoc_selection_bounds(pt->doc);
 
+  /* a mask reaches past the selection's bounds */
+  if (paintingdoc_mask(pt->doc) != NULL)
+    wuss_window_invalidate_visible(pt->base.window);
+
   painting_invalidate_box(pt, &old);
   painting_invalidate_box(pt, &now);
   painting_invalidate_box(pt, &drag);
+}
+
+result_t painting_draw_mask(const painting_task_t *pt,
+                            screen_t              *scr,
+                            int                    ox,
+                            int                    oy)
+{
+  result_t        rc;
+  const bitmap_t *mask;
+  int             z;
+  box_t           b;
+  box_t           canvas;
+  size2d_t        size;
+  uint32_t       *pixels;
+  bitmap_t        tint;
+  int             x, y;
+  const uint8_t  *m;
+  screen_scale_t  scale;
+  box_t           dst;
+
+  mask = paintingdoc_mask(pt->doc);
+  if (mask == NULL)
+    return result_OK;
+
+  /* the canvas pixels under the clip */
+  z      = pt->zoom;
+  b.x0   = FLOOR_DIV(scr->clip.x0 - ox, z);
+  b.y0   = FLOOR_DIV(scr->clip.y0 - oy, z);
+  b.x1   = FLOOR_DIV(scr->clip.x1 - ox + z - 1, z);
+  b.y1   = FLOOR_DIV(scr->clip.y1 - oy + z - 1, z);
+  canvas = (box_t) BOX_POS_SIZE(0, 0, mask->size.w, mask->size.h);
+  if (box_intersection(&b, &canvas, &b))
+    return result_OK;
+
+  /* ponytail: a tint bitmap per redraw; keep one if mask edits drag */
+  size = SIZE2D(b.x1 - b.x0, b.y1 - b.y0);
+  rc   = bitmap_create(NULL, &tint, size, pixelfmt_bgra8888, NULL);
+  if (rc != result_OK)
+    return rc;
+
+  /* red, at half strength where nothing is selected */
+  pixels = tint.base;
+  for (y = 0; y < size.h; y++)
+  {
+    m = (const uint8_t *) mask->base + (size_t) (b.y0 + y) * mask->rowbytes +
+        b.x0;
+    for (x = 0; x < size.w; x++)
+      pixels[(size_t) y * size.w + x] = ((uint32_t) (255 - m[x]) >> 1) << 24 |
+                                        0x00FF0000u;
+  }
+
+  scale.xmul = scale.ymul = z;
+  scale.xdiv = scale.ydiv = 1;
+  dst        = (box_t) BOX_POS_SIZE(ox + b.x0 * z, oy + b.y0 * z, size.w * z,
+                                    size.h * z);
+  rc         = screen_copy_bitmap_scaled(scr, &dst, &tint, &scale);
+
+  free(pixels);
+  return rc;
 }
 
 /* the marching ants: a one canvas pixel outline of black and white dashes

@@ -160,7 +160,7 @@ static void stringset_split(const wuss_stringset_t *ss,
   *rest   = bbox;
   *suffix = bbox;
 
-  font = ss->window->task->wuss->fonts.fonts[0];
+  font = ss->window->task->wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
   if (ss->suffix == NULL || font == NULL)
     return;
 

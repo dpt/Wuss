@@ -52,6 +52,24 @@ enum
   APPS_MENU__LIMIT
 };
 
+/* window menu rows, which act on the window the menu was opened over, laid
+ * out as Filing's */
+enum
+{
+  APPS_WMENU_DISPLAY,
+  APPS_WMENU_OPEN_PARENT,
+  APPS_WMENU__LIMIT
+};
+
+/* rows of the submenu on APPS_WMENU_DISPLAY, in wuss_gridview_mode_t order */
+enum
+{
+  APPS_DISPLAY_LARGE,
+  APPS_DISPLAY_SMALL,
+  APPS_DISPLAY_FULL,
+  APPS_DISPLAY__LIMIT
+};
+
 struct apps_task
 {
   wuss_t               *wuss;
@@ -69,6 +87,12 @@ struct apps_task
   wuss_menu_item_t      menu_items[APPS_MENU__LIMIT];
   wuss_menu_t           menu;
   int                   hidden; /* windows hidden by Hide */
+
+  wuss_menu_item_t      wmenu_items[APPS_WMENU__LIMIT];
+  wuss_menu_t           wmenu;
+  wuss_menu_item_t      display_items[APPS_DISPLAY__LIMIT];
+  wuss_menu_t           display_menu;
+  wuss_window_t        *menu_window; /* the window menu's window */
 };
 
 static int apps_count(const apps_window_t *aw)
@@ -97,11 +121,13 @@ static void apps_item(wuss_gridview_t      *gridview,
     if (aw->owner->windows[index + 1].window != NULL &&
         aw->owner->glyph_directory_open != NULL)
       out->glyph = aw->owner->glyph_directory_open;
+    out->info[0] = "Directory"; /* Full info's type column, as Filing's */
     return;
   }
 
-  out->label = tasks_entry_name(aw->category, index);
-  out->glyph = taskapp_glyph(aw->owner->delegate, out->label);
+  out->label   = tasks_entry_name(aw->category, index);
+  out->glyph   = taskapp_glyph(aw->owner->delegate, out->label);
+  out->info[0] = "Application";
 }
 
 /* ----------------------------------------------------------------------- */
@@ -110,6 +136,8 @@ static result_t apps_activate(wuss_gridview_t *gridview,
                               int              index,
                               wuss_button_t    button,
                               void            *opaque);
+static apps_window_t *apps_find(apps_task_t         *task,
+                                const wuss_window_t *window);
 
 /* Opens the window for category (-1: the root), or brings it to the front
  * if open. A new window cascades from parent, or with over set takes
@@ -157,6 +185,7 @@ static result_t apps_open(apps_task_t         *task,
   const char    *title;
   wuss_place_t   place;
   wuss_window_t *window;
+  apps_window_t *from;
 
   if (apps_hidden(task))
     (void) apps_set_hidden(task, 0);
@@ -165,6 +194,7 @@ static result_t apps_open(apps_task_t         *task,
   if (aw->window != NULL)
   {
     wuss_window_restack(aw->window, wuss_ZORDER_FRONT);
+    task_focus_over(task->wuss, aw->window, parent, over);
     return result_OK;
   }
 
@@ -186,7 +216,14 @@ static result_t apps_open(apps_task_t         *task,
 
   aw->window = window;
 
+  /* a new window shows its contents as the window it was opened from */
+  from = apps_find(task, parent);
+  if (from != NULL)
+    wuss_gridview_set_mode(aw->gridview,
+                           wuss_gridview_get_mode(from->gridview));
+
   wuss_gridview_fit_window(aw->gridview, APPS_COLUMNS, APPS_MAX_ROWS, &place);
+  task_focus_over(task->wuss, window, parent, over);
 
   /* the root's folder for this category now shows open */
   wuss_window_invalidate_visible(task->windows[0].window);
@@ -204,6 +241,7 @@ static result_t apps_activate(wuss_gridview_t *gridview,
   box_t          content;
   point_t        scroll;
   box_t          from;
+  wuss_window_t *open;
 
   aw = opaque;
   if (aw->category >= 0)
@@ -225,6 +263,16 @@ static result_t apps_activate(wuss_gridview_t *gridview,
     if (rc == result_OK && (button & wuss_BUTTON_ADJUST))
       (void) wuss_window_try_close(aw->window);
     return rc;
+  }
+
+  /* as the filer: a Shift double-click on a category open in a viewer closes
+   * that viewer and leaves this one */
+  open = aw->owner->windows[index + 1].window;
+  if (open != NULL &&
+      (wuss_get_modifiers(aw->owner->wuss) & wuss_KEY_MOD_SHIFT) != 0)
+  {
+    (void) wuss_window_try_close(open);
+    return result_OK;
   }
 
   /* as the filer: a double ADJUST opens the category in the root's place and
@@ -281,7 +329,7 @@ static void apps_menu_update(apps_task_t *task)
 static result_t apps_menu_open(apps_task_t *task)
 {
   const wuss_proginfo_desc_t desc =
-    TASK_PROGINFO_DESC("AppsFiler", "Launcher for demo apps",
+    TASK_PROGINFO_DESC("AppsFiler", "Launcher for Wuss apps",
                        task->glyph_apps);
 
   task->menu_items[APPS_MENU_INFO].window =
@@ -291,6 +339,62 @@ static result_t apps_menu_open(apps_task_t *task)
 
   return wuss_iconbar_open_menu(task->delegate, &task->menu,
                                 &task->menu_handle);
+}
+
+/* set the window menu's ticks and shading from the window it acts on. Called
+ * as the menu opens and after each pick, as an ADJUST pick leaves it open. */
+static void apps_wmenu_update(apps_task_t *task)
+{
+  apps_window_t *aw;
+  int            mode;
+
+  aw   = apps_find(task, task->menu_window);
+  mode = aw != NULL ? (int) wuss_gridview_get_mode(aw->gridview) : -1;
+
+  wuss_menu_tick_exclusive_live(task->menu_handle, &task->display_menu, mode);
+  wuss_menu_disable_item_live(task->menu_handle, &task->wmenu,
+                              APPS_WMENU_DISPLAY, aw == NULL);
+  wuss_menu_disable_item_live(task->menu_handle, &task->wmenu,
+                              APPS_WMENU_OPEN_PARENT,
+                              aw == NULL || aw->category < 0);
+}
+
+static result_t apps_wmenu_open(apps_task_t *task, wuss_window_t *window)
+{
+  task->menu_window = window;
+  apps_wmenu_update(task);
+
+  return wuss_menu_open_at_pointer(task->delegate, &task->wmenu,
+                                   &task->menu_handle);
+}
+
+/* act on a pick from the window menu or its Display submenu */
+static result_t apps_wmenu_select(apps_task_t        *task,
+                                  const wuss_event_t *event)
+{
+  result_t       rc;
+  apps_window_t *aw;
+
+  aw = apps_find(task, task->menu_window);
+  if (aw == NULL)
+    return result_OK;
+
+  rc = result_OK;
+  if (event->data.menu_select.menu == &task->display_menu)
+  {
+    /* rows are in wuss_gridview_mode_t order */
+    wuss_gridview_set_mode(aw->gridview, (wuss_gridview_mode_t)
+                           event->data.menu_select.index);
+    wuss_gridview_fit_window(aw->gridview, APPS_COLUMNS, APPS_MAX_ROWS, NULL);
+  }
+  else if (event->data.menu_select.index == APPS_WMENU_OPEN_PARENT &&
+           aw->category >= 0)
+  {
+    rc = apps_open(task, -1, aw->window, 0);
+  }
+
+  apps_wmenu_update(task);
+  return rc;
 }
 
 static result_t apps_handle(wuss_window_t      *window,
@@ -309,11 +413,16 @@ static result_t apps_handle(wuss_window_t      *window,
   case wuss_EVENT_MOUSE:
   case wuss_EVENT_OPEN:
   case wuss_EVENT_PALETTE:
+  case wuss_EVENT_POINTER_EXIT:
   case wuss_EVENT_RELAYOUT:
     rc = result_OK;
     aw = apps_find(task, window);
     if (aw != NULL)
       (void) wuss_gridview_handle_event(aw->gridview, event, &rc);
+    if (rc == result_OK && aw != NULL && event->kind == wuss_EVENT_MOUSE &&
+        event->data.mouse.action == wuss_MOUSE_DOWN &&
+        (event->data.mouse.button & wuss_BUTTON_MENU))
+      return apps_wmenu_open(task, window);
     return rc;
 
   case wuss_EVENT_IDLE:
@@ -359,6 +468,9 @@ static result_t apps_handle(wuss_window_t      *window,
     return rc;
 
   case wuss_EVENT_MENU_SELECT:
+    if (event->data.menu_select.menu == &task->wmenu ||
+        event->data.menu_select.menu == &task->display_menu)
+      return apps_wmenu_select(task, event);
     if (event->data.menu_select.menu != &task->menu)
       return result_OK;
 
@@ -378,8 +490,21 @@ static result_t apps_handle(wuss_window_t      *window,
     return apps_set_hidden(task, !apps_hidden(task));
 
   case wuss_EVENT_MENU_CLOSED:
+  {
+    int i;
+
+    /* the gridviews drop the menu's selection; MENU_CLOSED calls no
+     * activate, so nothing to fail */
     task->menu_handle = NULL;
+    for (i = 0; i < (int) NELEMS(task->windows); i++)
+    {
+      if (task->windows[i].window != NULL)
+        (void) wuss_gridview_handle_event(task->windows[i].gridview, event,
+                                          &rc);
+    }
+
     return result_OK;
+  }
 
   case wuss_EVENT_PRE_SHOW:
   {
@@ -437,7 +562,14 @@ static result_t apps_handle(wuss_window_t      *window,
     aw = apps_find(task, window);
     if (aw != NULL && wuss_gridview_handle_event(aw->gridview, event, &rc))
       return rc;
-    return result_WUSS_KEY_UNCLAIMED;
+    if (aw == NULL)
+      return result_WUSS_KEY_UNCLAIMED;
+    if (task_scroll_key(aw->window, event))
+      return result_OK;
+
+    task->menu_window = window;
+    apps_wmenu_update(task);
+    return wuss_menu_dispatch_shortcut(task->delegate, &task->wmenu, event);
 
   default:
     return result_OK;
@@ -486,6 +618,22 @@ result_t appsfiler_create(wuss_t *wuss)
                                 * singleton in apps_menu_open */
   WUSS_MENU_TITLE(task->menu, "Apps", task->menu_items,
                   NELEMS(task->menu_items));
+
+  WUSS_MENU_ITEM_SHORTCUT(task->display_items, APPS_DISPLAY_LARGE,
+                          "Large icons", wuss_MENU_ITEM_NONE, "F2");
+  WUSS_MENU_ITEM_SHORTCUT(task->display_items, APPS_DISPLAY_SMALL,
+                          "Small icons", wuss_MENU_ITEM_NONE, "F3");
+  WUSS_MENU_ITEM_SHORTCUT(task->display_items, APPS_DISPLAY_FULL,
+                          "Full info", wuss_MENU_ITEM_NONE, "F4");
+  WUSS_MENU_TITLE(task->display_menu, "Display", task->display_items,
+                  NELEMS(task->display_items));
+
+  WUSS_MENU_ITEM_MENU(task->wmenu_items, APPS_WMENU_DISPLAY, "Display",
+                      wuss_MENU_ITEM_NONE, &task->display_menu);
+  WUSS_MENU_ITEM_SHORTCUT(task->wmenu_items, APPS_WMENU_OPEN_PARENT,
+                          "Open parent", wuss_MENU_ITEM_NONE, "^B");
+  WUSS_MENU_TITLE(task->wmenu, "Apps", task->wmenu_items,
+                  NELEMS(task->wmenu_items));
 
   desc.handle    = apps_handle;
   desc.task_data = task;

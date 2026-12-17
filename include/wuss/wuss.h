@@ -396,7 +396,14 @@ typedef enum wuss_window_flags
    * one exists; a second fails with \ref result_WUSS_BACKDROP_EXISTS. See
    * docs/windowing/backdrop.md.
    */
-  wuss_WINDOW_BACKDROP       = 1 << 15
+  wuss_WINDOW_BACKDROP       = 1 << 15,
+
+  /**
+   * The content is a text area that the task draws itself, e.g. a note.
+   * wuss_get_pointer_shape gives wuss_POINTER_SHAPE_CARET while the pointer
+   * is over the content and not over an icon.
+   */
+  wuss_WINDOW_TEXT           = 1 << 16
 }
 wuss_window_flags_t;
 
@@ -437,6 +444,10 @@ typedef struct wuss_fill
    */
   wuss_colour_t    colour;
 
+  /** Pattern background (clear-bit) colour; used only when pattern is not
+   *  screen_PATTERN_SOLID. */
+  wuss_colour_t    pattern_bg;
+
   /**
    * Fill pattern. screen_PATTERN_SOLID (the default) fills flat in colour
    * (or in colour's own fill, see wuss_set_colour_fill); any other value
@@ -445,10 +456,6 @@ typedef struct wuss_fill
    * is wuss_NO_BACKGROUND.
    */
   screen_pattern_t pattern;
-
-  /** Pattern background (clear-bit) colour; used only when pattern is not
-   *  screen_PATTERN_SOLID. */
-  wuss_colour_t    pattern_bg;
 
   /**
    * Optional bitmap tiled over the area instead, as a RISC OS Wimp tile, or
@@ -484,7 +491,7 @@ wuss_backdrop_t;
 /** A flat-colour wuss_backdrop_t (or wuss_NO_BACKGROUND for none), as a
  *  compound literal -- the common case where no fill pattern is wanted. */
 #define wuss_BACKDROP_COLOUR(c) \
-  ((wuss_backdrop_t) { { (c), screen_PATTERN_SOLID, wuss_NO_BACKGROUND, \
+  ((wuss_backdrop_t) { { (c), wuss_NO_BACKGROUND, screen_PATTERN_SOLID, \
                          NULL }, NULL })
 
 /** wuss_BACKDROP_COLOUR(wuss_NO_BACKGROUND): no fill at all, background
@@ -494,7 +501,7 @@ wuss_backdrop_t;
 /** A patterned wuss_backdrop_t: 8x8 pattern p tiled in colour c over
  *  background colour b. */
 #define wuss_BACKDROP_PATTERN(c, p, b) \
-  ((wuss_backdrop_t) { { (c), (p), (b), NULL }, NULL })
+  ((wuss_backdrop_t) { { (c), (b), (p), NULL }, NULL })
 
 /** wuss_config_t titlebar_height value that drops any explicit height and
  *  derives it again from the toolsprites or fonts. */
@@ -670,9 +677,36 @@ typedef struct wuss_config
 }
 wuss_config_t;
 
-/** Most fonts wuss_create will take, and the range an icon's font-select
- *  flags can name (see wuss_ICON_FONT). */
-#define wuss_MAX_FONTS 4
+/** Most fonts wuss_create will take. An icon's font-select flags name only
+ *  the first four (see wuss_ICON_FONT). */
+#define wuss_MAX_FONTS 5
+
+/** Font slot of the system font, in its regular face: titlebar labels and
+ *  any icon that does not select another font. */
+#define wuss_FONT_SLOT_REGULAR 0
+
+/** Font slot of the system font's bold face. Empty if no bold face was
+ *  given; wuss then draws its own bold text in \ref wuss_FONT_SLOT_REGULAR. */
+#define wuss_FONT_SLOT_BOLD 1
+
+/**
+ * Font slot consulted for menu decoration glyphs: the selection tick and the
+ * submenu arrow. When the slot is empty those are drawn as vector strokes
+ * instead. A font in this slot is expected to carry a checkmark glyph at
+ * codepoint WUSS_GLYPH_TICK and an arrowhead at WUSS_GLYPH_SUBMENU; a font
+ * lacking either gets the vector strokes.
+ */
+#define wuss_FONT_SLOT_SYMBOL 2
+
+/** Font slot of the system font's italic face. Empty if no italic face was
+ *  given. Wuss itself never draws in it: it is for tasks, such as for
+ *  Markdown's italic spans. */
+#define wuss_FONT_SLOT_ITALIC 3
+
+/** Font slot of the system font's bold italic face. Empty if no bold italic
+ *  face was given. Wuss itself never draws in it: it is for tasks, such as
+ *  for Markdown's bold italic spans. An icon cannot select it. */
+#define wuss_FONT_SLOT_BOLD_ITALIC 4
 
 /**
  * What a font passed to wuss_create is for. Lets a shared component such as
@@ -685,7 +719,7 @@ typedef enum wuss_font_class
 
   /**
    * Chrome/decoration only, e.g. the symbol font menu ticks and submenu
-   * arrows are drawn from (see \ref WUSS_SYMBOL_FONT). Not meant to be
+   * arrows are drawn from (see \ref wuss_FONT_SLOT_SYMBOL). Not meant to be
    * offered as a text face.
    */
   wuss_FONT_CLASS_SYSTEM
@@ -719,10 +753,10 @@ wuss_font_desc_t;
  *                      the wuss_t.
  * \param[in]  fonts    Up to \ref wuss_MAX_FONTS font slots, copied into the
  *                      wuss_t (the descriptors, not the fonts -- the fonts
- *                      are not owned and must outlive it). Slot 0 is the
- *                      system font, used for titlebar labels and any icon
- *                      that does not select another. NULL, or nfonts 0,
- *                      leaves titlebars unlabelled.
+ *                      are not owned and must outlive it). See \ref
+ *                      wuss_FONT_SLOT_REGULAR and its siblings for what each
+ *                      slot is for. NULL, or nfonts 0, leaves titlebars
+ *                      unlabelled.
  * \param[in]  nfonts   Number of entries in \p fonts, 0..\ref
  *                      wuss_MAX_FONTS; more than that is an error.
  * \param[in]  palette  System palette, copied in, or NULL to use a built-in
@@ -737,8 +771,8 @@ wuss_font_desc_t;
  *                       (plain stdlib). Must outlive nothing -- only the
  *                       three function pointers are kept.
  * \param[in]  resources Borrowed root path a caller-defined convention (e.g.
- *                       a demo app's task modules) can use to locate its own
- *                       bundled files; wuss itself never reads it. Must
+ *                       the Wuss app's task modules) can use to locate its
+ *                       own bundled files; wuss itself never reads it. Must
  *                       outlive the wuss_t. NULL if not needed -- see
  *                       wuss_get_resources.
  * \param[out] out       Newly created window manager.
@@ -962,7 +996,7 @@ void wuss_destroy(wuss_t *doomed);
 /**
  * Fetch the system font (see wuss_create), for tasks to draw their own
  * content in the same face as window titlebars. Equivalent to
- * wuss_get_font_n(wuss, 0).
+ * wuss_get_font_n(wuss, wuss_FONT_SLOT_REGULAR).
  *
  * \param[in] wuss Window manager.
  * \return System font, or NULL if none was given to wuss_create.
@@ -1017,7 +1051,7 @@ bmfontcache_t *wuss_get_font_cache(const wuss_t *wuss);
 
 /**
  * Replace one font slot partway through a session, e.g. to change the system
- * font (slot 0).
+ * font (\ref wuss_FONT_SLOT_REGULAR).
  *
  * If the titlebar height was derived from the fonts (config->titlebar_height
  * 0 at wuss_create) it is re-derived, and every window's visible box grows
@@ -1114,7 +1148,8 @@ void wuss_get_pointer(const wuss_t *wuss, point_t *p);
 typedef enum wuss_pointer_shape
 {
   wuss_POINTER_SHAPE_ARROW, /**< The default. */
-  wuss_POINTER_SHAPE_CARET, /**< Over a wuss_ICON_TYPE_WRITABLE. */
+  wuss_POINTER_SHAPE_CARET, /**< Over a wuss_ICON_TYPE_WRITABLE or the
+                             *   content of a wuss_WINDOW_TEXT window. */
   wuss_POINTER_SHAPE_MENU,  /**< Over a pop-up's "gright" or "grightc"
                              *   arrow. */
   wuss_POINTER_SHAPE_GRAB   /**< During wuss_drag_start_grab. */
@@ -1462,8 +1497,9 @@ typedef void (wuss_drag_draw_fn_t)(screen_t    *scr,
  * Start a core drag that shows \p bitmap under the pointer instead of an
  * ants box (the equivalent of RISC OS's DragASprite). Otherwise as
  * wuss_drag_start, with the box sized to the bitmap. Alpha in the bitmap is
- * honoured. When wuss_config_t::mouse.outline_drags is set, an ants box of
- * the bitmap's size is drawn instead.
+ * honoured. A shadow of the bitmap's shape, in wuss_COLOUR_BUTTON_SHADOW, is
+ * drawn underneath. When wuss_config_t::mouse.outline_drags is set, an ants
+ * box of the bitmap's size is drawn instead, with no shadow.
  *
  * \param[in] window  As wuss_drag_start.
  * \param[in] bitmap  Image to drag. Borrowed, not copied: it must outlive
@@ -1479,7 +1515,8 @@ result_t wuss_drag_start_bitmap(wuss_window_t  *window,
 
 /**
  * Start a core drag whose image is painted by \p draw (the equivalent of
- * RISC OS's DragAnObject). Otherwise as wuss_drag_start. When
+ * RISC OS's DragAnObject). Otherwise as wuss_drag_start. No shadow is drawn:
+ * \p draw may paint its own within \p size. When
  * wuss_config_t::mouse.outline_drags is set, an ants box of \p size is drawn
  * instead and \p draw is never called.
  *

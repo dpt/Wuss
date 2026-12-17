@@ -1,4 +1,4 @@
-/* wuss/script.c -- scripted input and state dumps for the Wuss demo */
+/* wuss/script.c -- scripted input and state dumps for the Wuss app */
 
 #ifdef WUSS_APP
 
@@ -27,21 +27,29 @@
 
 /* ----------------------------------------------------------------------- */
 
+/* g::flags bits */
+enum
+{
+  script_FLAG_HELD    = 1u << 0, /* line holds a dump/png deferred to next
+                                  * frame */
+  script_FLAG_EMITTED = 1u << 1, /* input sent since the last frame
+                                  * boundary */
+  script_FLAG_FAILED  = 1u << 2
+};
+
 static struct
 {
   FILE         *f;
   const char   *name;
   int           lineno;
   char          line[512];
-  bool          held;      /* line holds a dump/png deferred to next frame */
+  unsigned int  flags;     /* script_FLAG_* */
   wuss_input_t  queue[3];  /* a click's move, down and up */
   int           qhead, qtail;
   char          text[256]; /* a type command's characters */
   const char   *text_pos;
   int           wait;      /* frames left to let pass */
   double        until;     /* sleep's wall-clock deadline, or 0 */
-  bool          emitted;   /* input sent since the last frame boundary */
-  bool          failed;
 }
 g;
 
@@ -51,7 +59,7 @@ static void script_error(const char *msg, const char *arg)
 {
   fprintf(stderr, "%s:%d: %s%s%s\n", g.name, g.lineno, msg,
           arg ? ": " : "", arg ? arg : "");
-  g.failed = true;
+  g.flags |= script_FLAG_FAILED;
 }
 
 /* Splits off the next space-separated word of *p, or a "quoted" run.
@@ -339,7 +347,7 @@ result_t script_close(void)
     fclose(g.f);
   g.f = NULL;
 
-  return g.failed ? result_BAD_ARG : result_OK;
+  return (g.flags & script_FLAG_FAILED) ? result_BAD_ARG : result_OK;
 }
 
 static double script_now(void)
@@ -354,7 +362,7 @@ static double script_now(void)
 /* Ends the script's part of the current frame. */
 static bool end_frame(void)
 {
-  g.emitted = false;
+  g.flags &= ~script_FLAG_EMITTED;
   return false;
 }
 
@@ -388,7 +396,7 @@ bool script_poll(wuss_t *wuss, const bitmap_t *bm, wuss_input_t *ev)
     if (g.qhead < g.qtail)
     {
       *ev = g.queue[g.qhead++];
-      g.emitted = true;
+      g.flags |= script_FLAG_EMITTED;
       return true;
     }
     g.qhead = g.qtail = 0;
@@ -398,7 +406,7 @@ bool script_poll(wuss_t *wuss, const bitmap_t *bm, wuss_input_t *ev)
       memset(ev, 0, sizeof(*ev));
       ev->kind = wuss_INPUT_KEY;
       ev->key  = (unsigned char) *g.text_pos++;
-      g.emitted = true;
+      g.flags |= script_FLAG_EMITTED;
       return true;
     }
 
@@ -419,9 +427,9 @@ bool script_poll(wuss_t *wuss, const bitmap_t *bm, wuss_input_t *ev)
     if (g.f == NULL)
       return end_frame();
 
-    if (!g.held)
+    if ((g.flags & script_FLAG_HELD) == 0)
     {
-      if (g.failed ||
+      if ((g.flags & script_FLAG_FAILED) ||
           fgets(g.line, sizeof(g.line), g.f) == NULL)
       {
         fclose(g.f);
@@ -441,15 +449,15 @@ bool script_poll(wuss_t *wuss, const bitmap_t *bm, wuss_input_t *ev)
     if (strcmp(cmd, "dump") == 0 || strcmp(cmd, "png") == 0)
     {
       /* let the input already sent this frame be redrawn first */
-      if (g.emitted)
+      if (g.flags & script_FLAG_EMITTED)
       {
         /* next_token cut the line at cmd; put the separator back */
         if (p > cmd + strlen(cmd))
           cmd[strlen(cmd)] = ' ';
-        g.held = true;
+        g.flags |= script_FLAG_HELD;
         return end_frame();
       }
-      g.held = false;
+      g.flags &= ~script_FLAG_HELD;
 
       if (cmd[0] == 'd')
       {
@@ -502,7 +510,7 @@ bool script_poll(wuss_t *wuss, const bitmap_t *bm, wuss_input_t *ev)
                                              : wuss_INPUT_KEY_UP;
         ev->key  = key;
         ev->mods = mods;
-        g.emitted = true;
+        g.flags |= script_FLAG_EMITTED;
         return true;
       }
     }

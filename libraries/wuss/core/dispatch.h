@@ -56,8 +56,8 @@ static inline void wuss__task_walk_end(wuss_t *wuss, wuss__task_walk_t *walk)
   wuss->task_walks = walk->outer;
 }
 
-/* Unlink a task from wuss::tasks and free it, stepping any walk in progress
- * past it. */
+/* Unlink a task from wuss::tasks and free it and its icon pool, stepping any
+ * walk in progress past it. */
 void wuss__task_free(wuss_t *wuss, wuss_task_t *task);
 
 /* Bump dispatch_depth on entry to a public entry point (wuss_mouse_click,

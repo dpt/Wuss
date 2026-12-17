@@ -142,7 +142,12 @@ result_t colourpicker_test(const char *resources)
   colour_t             orange;
   colour_t             blue;
   int                  calls;
+  test_task_t          owner_tc;
+  wuss_task_t         *owner;
+  box_t                lender_box;
+  wuss_window_t       *lender;
 
+  memset(&owner_tc, 0, sizeof(owner_tc));
   state.calls = 0;
   state.last  = colour_rgb(0, 0, 0);
   picker      = NULL;
@@ -318,6 +323,45 @@ result_t colourpicker_test(const char *resources)
   rc = wuss_colourpicker_open(picker, blue); /* the window is still live */
   if (rc != result_OK)
     goto Failure;
+  wuss_colourpicker_close(picker);
+
+  printf("test: wuss_colourpicker takes the focus with the caret in the hex "
+         "field, then gives it back\n");
+  owner = mk_task(wuss, test_handle, &owner_tc);
+  if (owner == NULL)
+  {
+    rc = result_OOM;
+    goto Failure;
+  }
+  lender_box = (box_t) BOX_POS_SIZE(4, 20, 40, 20);
+  rc = wuss_window_create(owner, &lender_box, "Lender",
+                          wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
+                          wuss_NO_BACKDROP, box_size(&lender_box),
+                          SIZE2D(0, 0), &lender);
+  if (rc != result_OK)
+    goto Failure;
+  rc = wuss_set_focus(wuss, lender);
+  if (rc != result_OK)
+    goto Failure;
+  rc = wuss_colourpicker_open(picker, blue);
+  if (rc != result_OK)
+    goto Failure;
+  if (wuss_get_focus(wuss) != win || wuss->caret.icon != hex)
+    goto Failure;
+  rc = cp_test_click(wuss, win, "Cancel", wuss_BUTTON_SELECT);
+  if (rc != result_OK)
+    goto Failure;
+  if (wuss_get_focus(wuss) != lender)
+    goto Failure;
+
+  printf("test: wuss_colourpicker forgets a lender that closes first\n");
+  rc = wuss_colourpicker_open(picker, blue);
+  if (rc != result_OK)
+    goto Failure;
+  wuss_window_destroy(lender);
+  wuss_colourpicker_close(picker);
+  if (wuss_get_focus(wuss) != NULL)
+    goto Failure;
 
   wuss_colourpicker_destroy(picker);
   picker = NULL;
@@ -329,6 +373,7 @@ Failure:
 
 Cleanup:
   wuss_colourpicker_destroy(picker);
+  reap_test_tasks();
   wuss_destroy(wuss);
   free(pixels);
   bmfont_destroy(font);

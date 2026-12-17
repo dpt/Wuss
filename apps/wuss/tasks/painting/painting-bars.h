@@ -79,8 +79,8 @@
 #define LB_BUTTONS_Y(wuss, n) (LB_OPACITY_Y(n) + LB_SLIDER_H(wuss) + LB_GAP)
 #define LB_H(wuss, n) (LB_BUTTONS_Y(wuss, n) + LB_BUTTON + LB_MARGIN)
 
-/* the paintbrush's nozzle rows, indexed by paintingdoc_nozzle_t */
-extern const char *const painting_nozzle_names[paintingdoc_NOZZLE__COUNT];
+/* the paintbrush's nozzle rows, indexed by paint_nozzle_t */
+extern const char *const painting_nozzle_names[paint_NOZZLE__COUNT];
 
 /* make the toolbox's tool buttons and the size bar's settings */
 result_t painting_toolbar_icons(painting_task_t *pt);

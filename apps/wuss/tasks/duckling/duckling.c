@@ -294,7 +294,6 @@ static result_t duckling_bubble_create(duckling_t *desk)
   int            height, ascent;
   bmfont_width_t width;
   size2d_t       size;
-  void          *base;
   screen_t       scr;
   point_t        pos;
 
@@ -304,22 +303,15 @@ static result_t duckling_bubble_create(duckling_t *desk)
 
   bmfont_get_info(font, NULL, &height, &ascent, NULL);
   width = 0;
-  rc = wuss_text_measure(desk->wuss, 0, "Quack!", 6, INT_MAX, NULL, &width);
+  rc = wuss_text_measure(desk->wuss, wuss_FONT_SLOT_REGULAR, "Quack!", 6,
+                         INT_MAX, NULL, &width);
   if (rc != result_OK)
     return rc;
 
   size = SIZE2D((int) width + 10, height + 6);
-  base = malloc((size_t) (size.w * 4 * size.h));
-  if (base == NULL)
-    return result_OOM;
-
-  rc = bitmap_init(NULL, &desk->bubble, size, pixelfmt_bgra8888, size.w * 4,
-                   NULL, base);
+  rc   = bitmap_create(NULL, &desk->bubble, size, pixelfmt_bgra8888, NULL);
   if (rc != result_OK)
-  {
-    free(base);
     return rc;
-  }
 
   bitmap_clear(&desk->bubble, colour_rgba(0, 0, 0, 0));
   screen_for_bitmap(&scr, &desk->bubble);
@@ -327,7 +319,7 @@ static result_t duckling_bubble_create(duckling_t *desk)
   screen_draw_rounded_rect(&scr, 0, 0, size, 4, colour_rgb(0, 0, 0));
   pos = POINT(5, 3 + ascent);
 
-  return wuss_text_draw(desk->wuss, 0, &scr, "Quack!", 6,
+  return wuss_text_draw(desk->wuss, wuss_FONT_SLOT_REGULAR, &scr, "Quack!", 6,
                         colour_rgb(0, 0, 0), colour_rgba(0, 0, 0, 0), &pos,
                         NULL);
 }
