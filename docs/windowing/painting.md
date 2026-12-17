@@ -19,9 +19,10 @@ bar opens the same dialogue.
 
 - **Width** and **Height** are 1 to 2048 pixels, starting at 640 x 480. When
   you click Create, Painting clamps a value that is out of range.
-- **Background** is a row of swatches: the desktop palette, then
-  transparent, shown as a checkerboard. It starts on the lightest colour.
-  The pen starts in black or white, whichever shows on it.
+- **Colours** sets the colour depth. It comes before **Background**.
+- **Background** is a row of three swatches: black, white and
+  transparent, shown as a checkerboard. It starts on white. The pen starts
+  in black or white, whichever shows on it.
 - **Create** opens two windows: the canvas and a toolbox. ADJUST-click Create
   keeps the dialogue open, so you can open several canvases in a row.
   **Cancel** closes the dialogue.
