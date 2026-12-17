@@ -489,6 +489,7 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers)
   {
     wuss_frontend_zoom(g_tasks.frontend, code == '-' ? -1 : 1);
     g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+    display_refresh();
     return choices_save();
   }
 
@@ -498,6 +499,7 @@ result_t tasks_launcher_key(int code, wuss_key_modifiers_t modifiers)
     while (wuss_frontend_get_zoom(g_tasks.frontend) > 1)
       wuss_frontend_zoom(g_tasks.frontend, -1);
     g_choices.scale = wuss_frontend_get_zoom(g_tasks.frontend);
+    display_refresh();
     return choices_save();
   }
 

@@ -319,6 +319,7 @@ static void wuss_frame(void *arg)
     case wuss_INPUT_RESIZE:
       /* app_set_mode leaves the screen alone if it fails */
       frame_check(c->wuss, app_set_mode(ev.size, app_get_depth()));
+      display_refresh(); /* a full screen zoom changes the resolution */
       break;
 
     default:
