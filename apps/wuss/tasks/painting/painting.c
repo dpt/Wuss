@@ -166,13 +166,13 @@ static result_t painting_load(painting_task_t *pt, const char *path)
   return painting_fit(pt);
 }
 
-static wuss_scaleview_choice_fn_t  painting_scaleview_choice;
-static paintingnew_accept_fn_t     painting_resize_accept;
-static letteringprompt_fill_fn_t   painting_feather_fill;
-static letteringprompt_accept_fn_t painting_feather_accept;
+static wuss_scaleview_choice_fn_t painting_scaleview_choice;
+static paintingnew_accept_fn_t    painting_resize_accept;
+static promptbox_fill_fn_t        painting_feather_fill;
+static promptbox_accept_fn_t      painting_feather_accept;
 
 /* one "Scale view" dialogue for every instance */
-static displaymenu_scale_t         painting_scaleview;
+static displaymenu_scale_t        painting_scaleview;
 
 /* the Transform submenu's rows, in orient_t order */
 static const char *const painting_xform_names[orient__LIMIT] =
@@ -404,10 +404,10 @@ static result_t painting_build(painting_task_t            *task,
     return rc;
 
   task->feather_radius = 4;
-  rc = letteringprompt_create(task->base.wuss,
-                              &task->sel_items[PAINTING_SEL_FEATHER],
-                              "Feather", "Feather", painting_feather_fill,
-                              painting_feather_accept, task, &task->feather);
+  rc = promptbox_create(task->base.wuss,
+                        &task->sel_items[PAINTING_SEL_FEATHER],
+                        "Feather", "Feather", painting_feather_fill,
+                        painting_feather_accept, task, &task->feather);
   if (rc != result_OK)
     return rc;
 
@@ -465,7 +465,7 @@ static result_t painting_build(painting_task_t            *task,
                           wuss_MENU_ITEM_NONE, "^I");
   WUSS_MENU_ITEM_WINDOW(task->sel_items, PAINTING_SEL_FEATHER, "Feather",
                         wuss_MENU_ITEM_PRE_OPEN,
-                        letteringprompt_window(task->feather));
+                        promptbox_window(task->feather));
   WUSS_MENU_ITEM_SHORTCUT(task->sel_items, PAINTING_SEL_EDIT_MASK,
                           "Edit mask", wuss_MENU_ITEM_NONE, "T");
   WUSS_MENU_ITEM(task->sel_items, PAINTING_SEL_HARD, "Hard",
@@ -1597,7 +1597,7 @@ static result_t painting_selection_op(painting_task_t *pt, int op)
   return rc;
 }
 
-/* letteringprompt_fill_fn_t: the radius last used. opaque is the
+/* promptbox_fill_fn_t: the radius last used. opaque is the
  * painting_task_t */
 static void painting_feather_fill(char *text, size_t size, void *opaque)
 {
@@ -1606,7 +1606,7 @@ static void painting_feather_fill(char *text, size_t size, void *opaque)
   (void) snprintf(text, size, "%d", pt->feather_radius);
 }
 
-/* letteringprompt_accept_fn_t: feather the selection by the radius in text,
+/* promptbox_accept_fn_t: feather the selection by the radius in text,
  * making it soft. opaque is the painting_task_t */
 static result_t painting_feather_accept(const char *text, void *opaque)
 {
@@ -1946,7 +1946,7 @@ static result_t painting_handle(wuss_window_t      *window,
     tonemap_destroy(pt->tone);
     displaymenu_scale_put(&painting_scaleview, pt, &pt->scaleview);
     paintingnew_destroy(pt->resize);
-    letteringprompt_destroy(pt->feather);
+    promptbox_destroy(pt->feather);
     wuss_saveas_destroy(pt->pal_saveas);
     free(pt->lasso);
     if (pt->doc != NULL && --painting_docs == 0)

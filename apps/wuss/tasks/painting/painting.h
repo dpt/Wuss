@@ -23,9 +23,9 @@
 #include "wuss/window.h"
 
 #include "../common/displaymenu.h"
+#include "../common/promptbox.h"
 #include "../common/taskapp.h"
 #include "../common/toneedit.h"
-#include "../lettering/lettering-prompt.h"
 #include "../palette/palette.h"
 
 #include "painting-doc.h"
@@ -330,7 +330,7 @@ typedef struct painting_task
   wuss_menu_t        edit_menu;
   wuss_menu_item_t   sel_items[PAINTING_SEL__COUNT];
   wuss_menu_t        sel_menu;
-  letteringprompt_t *feather;   /* owned: Selection's "Feather" leaf */
+  promptbox_t       *feather;   /* owned: Selection's "Feather" leaf */
   int                feather_radius; /* the box's last radius */
   int                soft;      /* non-zero: Soft is ticked, so the selection
                                  * may keep a mask */

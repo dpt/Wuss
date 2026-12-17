@@ -37,12 +37,12 @@
 
 #include "../common/taskapp.h"
 #include "../common/common.h"
+#include "../common/promptbox.h"
 #include "../common/snapshot.h"
 #include "../common/textstyle.h"
 #include "lettering.h"
 #include "lettering-face.h"
 #include "lettering-new.h"
-#include "lettering-prompt.h"
 #include "lettering-transform.h"
 
 /* Lettering edits one bitmap font face per instance. The face is a private
@@ -277,9 +277,9 @@ typedef struct lettering
   wuss_gridview_t    *gv;
   int                 drag_gid;  /* the glyph dragged in the grid, or -1 */
   wuss_info_t        *info;      /* the face's statistics, from the menu */
-  letteringprompt_t  *chars;     /* sets a glyph's codepoints */
+  promptbox_t        *chars;     /* sets a glyph's codepoints */
   int                 chars_gid; /* the glyph chars shows, or -1 */
-  letteringprompt_t  *find;      /* selects the glyph of a character */
+  promptbox_t        *find;      /* selects the glyph of a character */
   letteringtransform_t *transform; /* thickens or outlines the targets */
   wuss_saveas_t      *pv_saveas; /* saves the preview as a PNG */
   int                 grid_scale; /* 1..LT_SCALES */
@@ -2360,7 +2360,7 @@ static int lettering_parse_cps(const char    *text,
   return n;
 }
 
-/* letteringprompt_fill_fn_t: the codepoints of the glyph whose editor the
+/* promptbox_fill_fn_t: the codepoints of the glyph whose editor the
  * menu is open on, with runs as ranges. opaque is the lettering_t */
 static void lettering_chars_fill(char *text, size_t size, void *opaque)
 {
@@ -2402,7 +2402,7 @@ static void lettering_chars_fill(char *text, size_t size, void *opaque)
   }
 }
 
-/* letteringprompt_accept_fn_t: give the glyph the codepoints in text, as one
+/* promptbox_accept_fn_t: give the glyph the codepoints in text, as one
  * undo step. Any mapped to another glyph move. opaque is the lettering_t */
 static result_t lettering_chars_accept(const char *text, void *opaque)
 {
@@ -2482,7 +2482,7 @@ static result_t lettering_chars_accept(const char *text, void *opaque)
 
 /* ----- the Find box ----- */
 
-/* letteringprompt_fill_fn_t: start empty */
+/* promptbox_fill_fn_t: start empty */
 static void lettering_find_fill(char *text, size_t size, void *opaque)
 {
   NOT_USED(text);
@@ -2490,7 +2490,7 @@ static void lettering_find_fill(char *text, size_t size, void *opaque)
   NOT_USED(opaque);
 }
 
-/* letteringprompt_accept_fn_t: select the glyph of the first character in
+/* promptbox_accept_fn_t: select the glyph of the first character in
  * text, written as for the Characters box. opaque is the lettering_t */
 static result_t lettering_find_accept(const char *text, void *opaque)
 {
@@ -2806,7 +2806,7 @@ static void lettering_menus_build(lettering_t *lt)
                           wuss_MENU_ITEM_NONE, "^Z");
   WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_FIND, "Find", wuss_MENU_ITEM_DASHED |
                         wuss_MENU_ITEM_PRE_OPEN,
-                        letteringprompt_window(lt->find));
+                        promptbox_window(lt->find));
   items[LT_EDIT_FIND].shortcut = "F4"; /* opens the box on its own */
   WUSS_MENU_TITLE(lt->edit_menu, "Edit", items, LT_EDIT__COUNT);
 
@@ -2855,7 +2855,7 @@ static void lettering_menus_build(lettering_t *lt)
                           wuss_MENU_ITEM_NONE, WUSS_MENU_SHIFT "V");
   WUSS_MENU_ITEM_WINDOW(items, LT_GLYPH_CHARACTERS, "Characters",
                         wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
-                        letteringprompt_window(lt->chars));
+                        promptbox_window(lt->chars));
   WUSS_MENU_TITLE(lt->glyph_menu, "Glyph", items, LT_GLYPH__COUNT);
 
   for (i = 0; i < LT_NIB__COUNT; i++)
@@ -2960,7 +2960,7 @@ static result_t lettering_edit_select(lettering_t *lt, int index)
     wuss_gridview_clear_selection(lt->gv);
     break;
   case LT_EDIT_FIND: /* only by its key: a click on the row opens the leaf */
-    return letteringprompt_open(lt->find);
+    return promptbox_open(lt->find);
   default:
     break;
   }
@@ -3172,9 +3172,9 @@ static void lettering_quit(lettering_t *lt)
   lettering_map_free(&lt->pend_map);
   mdtext_free(&lt->md);
   free(lt->charset);
-  letteringprompt_destroy(lt->chars);
+  promptbox_destroy(lt->chars);
   lt->chars = NULL;
-  letteringprompt_destroy(lt->find);
+  promptbox_destroy(lt->find);
   lt->find = NULL;
   letteringtransform_destroy(lt->transform);
   lt->transform = NULL;
@@ -3516,16 +3516,16 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
     return rc;
 
   lt->chars_gid = -1;
-  rc = letteringprompt_create(lt->base.wuss,
-                              &lt->glyph_items[LT_GLYPH_CHARACTERS],
-                              "Characters", "Set", lettering_chars_fill,
-                              lettering_chars_accept, lt, &lt->chars);
+  rc = promptbox_create(lt->base.wuss,
+                        &lt->glyph_items[LT_GLYPH_CHARACTERS],
+                        "Characters", "Set", lettering_chars_fill,
+                        lettering_chars_accept, lt, &lt->chars);
   if (rc != result_OK)
     return rc;
 
-  rc = letteringprompt_create(lt->base.wuss, &lt->edit_items[LT_EDIT_FIND],
-                              "Find", "Find", lettering_find_fill,
-                              lettering_find_accept, lt, &lt->find);
+  rc = promptbox_create(lt->base.wuss, &lt->edit_items[LT_EDIT_FIND],
+                        "Find", "Find", lettering_find_fill,
+                        lettering_find_accept, lt, &lt->find);
   if (rc != result_OK)
     return rc;
 

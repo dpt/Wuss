@@ -609,8 +609,6 @@ if(BUILD_APPS)
         apps/wuss/tasks/keys/keys.c
         apps/wuss/tasks/lettering/lettering-new.c
         apps/wuss/tasks/lettering/lettering-new.h
-        apps/wuss/tasks/lettering/lettering-prompt.c
-        apps/wuss/tasks/lettering/lettering-prompt.h
         apps/wuss/tasks/lettering/lettering-transform.c
         apps/wuss/tasks/lettering/lettering-transform.h
         apps/wuss/tasks/lettering/lettering-face.c
@@ -663,6 +661,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/maskedit.h
         apps/wuss/tasks/common/mdfamily.c
         apps/wuss/tasks/common/mdfamily.h
+        apps/wuss/tasks/common/promptbox.c
+        apps/wuss/tasks/common/promptbox.h
         apps/wuss/tasks/common/taskapp.c
         apps/wuss/tasks/common/taskapp.h
         apps/wuss/tasks/common/textstyle.c
