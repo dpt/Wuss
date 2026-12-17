@@ -22,6 +22,14 @@ if(TARGET_RISCOS)
     riscos_set_flags()
 endif()
 
+# Release builds optimise for size: -O3 made the code 40% larger for no gain
+# outside the pixel loops. DPTLib's framebuf code gets -O3 back below, after
+# it is fetched. Not on RISC OS, where GCC's -Os crashes (see riscos.cmake).
+# The option comes after CMAKE_C_FLAGS_RELEASE, so it beats its -O3.
+if(NOT TARGET_RISCOS)
+    add_compile_options($<$<CONFIG:Release>:-Os>)
+endif()
+
 find_program(CCACHE_FOUND ccache)
 if(CCACHE_FOUND)
     set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE ccache)
@@ -63,6 +71,19 @@ FetchContent_Declare(dptlib
                      GIT_REPOSITORY https://github.com/dpt/DPTLib.git
                      GIT_TAG 8b585cc4892edcb9a4801867550d7bc54ad13c91)
 FetchContent_MakeAvailable(dptlib)
+
+# The pixel loops (framebuf) keep -O3 for speed. Source options come after
+# the directory's -Os, so they win. DPTLib lists its sources relative to its
+# own directory.
+if(NOT TARGET_RISCOS)
+    get_target_property(dptlib_srcs DPTLib SOURCES)
+    list(FILTER dptlib_srcs INCLUDE REGEX "^libraries/framebuf/.*\\.c$")
+    # relative paths would resolve against this directory, not DPTLib's
+    list(TRANSFORM dptlib_srcs PREPEND "${dptlib_SOURCE_DIR}/")
+    set_source_files_properties(${dptlib_srcs}
+                                DIRECTORY ${dptlib_SOURCE_DIR}
+                                PROPERTIES COMPILE_OPTIONS $<$<CONFIG:Release>:-O3>)
+endif()
 
 # The app and the tests load bitmap fonts from resources/bmfonts, which are
 # DPTLib's: link them into this tree so -resources . and the emscripten
