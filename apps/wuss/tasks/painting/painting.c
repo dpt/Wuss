@@ -404,9 +404,10 @@ static result_t painting_build(painting_task_t            *task,
     return rc;
 
   task->feather_radius = 4;
-  rc = letteringprompt_create(task->base.wuss, "Feather", "Feather",
-                              painting_feather_fill, painting_feather_accept,
-                              task, &task->feather);
+  rc = letteringprompt_create(task->base.wuss,
+                              &task->sel_items[PAINTING_SEL_FEATHER],
+                              "Feather", "Feather", painting_feather_fill,
+                              painting_feather_accept, task, &task->feather);
   if (rc != result_OK)
     return rc;
 

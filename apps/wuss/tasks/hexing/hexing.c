@@ -905,9 +905,9 @@ static result_t hexing_build(hexing_t *hx)
   if (rc != result_OK)
     return rc;
 
-  rc = letteringprompt_create(hx->base.wuss, "Goto offset", "Go",
-                              hexing_goto_fill, hexing_goto_accept, hx,
-                              &hx->go);
+  rc = letteringprompt_create(hx->base.wuss, &hx->items[HX_MENU_GOTO],
+                              "Goto offset", "Go", hexing_goto_fill,
+                              hexing_goto_accept, hx, &hx->go);
   if (rc != result_OK)
     return rc;
 

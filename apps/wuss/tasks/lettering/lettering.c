@@ -3516,15 +3516,16 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
     return rc;
 
   lt->chars_gid = -1;
-  rc = letteringprompt_create(lt->base.wuss, "Characters", "Set",
-                              lettering_chars_fill, lettering_chars_accept, lt,
-                              &lt->chars);
+  rc = letteringprompt_create(lt->base.wuss,
+                              &lt->glyph_items[LT_GLYPH_CHARACTERS],
+                              "Characters", "Set", lettering_chars_fill,
+                              lettering_chars_accept, lt, &lt->chars);
   if (rc != result_OK)
     return rc;
 
-  rc = letteringprompt_create(lt->base.wuss, "Find", "Find",
-                              lettering_find_fill, lettering_find_accept, lt,
-                              &lt->find);
+  rc = letteringprompt_create(lt->base.wuss, &lt->edit_items[LT_EDIT_FIND],
+                              "Find", "Find", lettering_find_fill,
+                              lettering_find_accept, lt, &lt->find);
   if (rc != result_OK)
     return rc;
 

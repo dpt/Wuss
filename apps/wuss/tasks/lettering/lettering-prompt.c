@@ -71,82 +71,96 @@ static const int g_letteringprompt_item[LP_ICON__COUNT] =
   [LP_ICON_OK]     = LP_ST_OK
 };
 
+/* one use of the box: a menu row, its title, verb and callbacks */
 struct letteringprompt
 {
-  wuss_t                      *wuss;
-  wuss_task_t                 *task;
-  wuss_dialogue_t             *dialogue;
-  const char                  *verb;
-  letteringprompt_fill_fn_t   *fill;
-  letteringprompt_accept_fn_t *accept;
-  void                        *opaque;
-  wuss_menu_handle_t           menu_handle; /* live only while shown on its
-                                             * own */
-  wuss_menu_handle_t           leaf_handle; /* level showing it as a menu leaf;
-                                             * live only while so shown */
-  wuss_icon_t                 *icons[LP_ICON__COUNT];
+  letteringprompt_t              *next;   /* every client of the box */
+  const wuss_menu_item_t         *row;
+  const char                     *title;
+  const char                     *verb;
+  letteringprompt_fill_fn_t      *fill;
+  letteringprompt_accept_fn_t    *accept;
+  void                           *opaque;
 };
+
+/* the one box every client shares: only one can show at a time */
+typedef struct letteringprompt_box
+{
+  wuss_t                         *wuss;
+  wuss_task_t                    *task;
+  wuss_dialogue_t                *dialogue;
+  letteringprompt_t              *clients;
+  letteringprompt_t              *active;      /* the client last shown, or
+                                                * NULL */
+  wuss_menu_handle_t              menu_handle; /* live only while shown on its
+                                                * own */
+  wuss_menu_handle_t              leaf_handle; /* level showing it as a menu
+                                                * leaf; live only while so
+                                                * shown */
+  wuss_icon_t                    *icons[LP_ICON__COUNT];
+}
+letteringprompt_box_t;
+
+/* ponytail: one box per process, so it assumes one wuss_t; key it by wuss if
+ * the app ever runs two */
+static letteringprompt_box_t *g_box;
 
 /* ----------------------------------------------------------------------- */
 
 /* close whichever chain shows the box: its own, or the one it is a leaf of */
-static void letteringprompt_dismiss(letteringprompt_t *lp)
+static void letteringprompt_dismiss(letteringprompt_box_t *box)
 {
-  if (lp->menu_handle != NULL)
-    wuss_menu_close(lp->menu_handle);
+  if (box->menu_handle != NULL)
+    wuss_menu_close(box->menu_handle);
   else
-    wuss_menu_dismiss(lp->leaf_handle);
-  lp->menu_handle = NULL;
-  lp->leaf_handle = NULL;
-}
-
-/* fill the field from the fill callback */
-static result_t letteringprompt_fill(letteringprompt_t *lp)
-{
-  char text[LETTERINGPROMPT_LEN + 1];
-
-  text[0] = '\0';
-  lp->fill(text, sizeof(text), lp->opaque);
-  return wuss_icon_set_text(wuss_dialogue_window(lp->dialogue),
-                            lp->icons[LP_ICON_FIELD], text);
+    wuss_menu_dismiss(box->leaf_handle);
+  box->menu_handle = NULL;
+  box->leaf_handle = NULL;
 }
 
 static result_t letteringprompt_cancel(wuss_button_t button, void *opaque)
 {
-  letteringprompt_t *lp;
+  letteringprompt_box_t *box;
 
-  lp = opaque;
+  box = opaque;
 
   /* ADJUST leaves the box open, as on RISC OS */
   if (!(button & wuss_BUTTON_ADJUST))
-    letteringprompt_dismiss(lp);
+    letteringprompt_dismiss(box);
 
   return result_OK;
 }
 
 static result_t letteringprompt_ok(wuss_button_t button, void *opaque)
 {
-  letteringprompt_t *lp;
-  char               text[LETTERINGPROMPT_LEN + 1];
+  letteringprompt_box_t *box;
+  letteringprompt_t     *lp;
+  char                   text[LETTERINGPROMPT_LEN + 1];
 
-  lp = opaque;
+  box = opaque;
+  lp  = box->active;
 
   /* accept runs after the dismiss, so it gets a copy */
   snprintf(text, sizeof(text), "%s",
-           wuss_icon_get_text(lp->icons[LP_ICON_FIELD]));
+           wuss_icon_get_text(box->icons[LP_ICON_FIELD]));
 
   if (!(button & wuss_BUTTON_ADJUST))
-    letteringprompt_dismiss(lp);
+    letteringprompt_dismiss(box);
+
+  if (lp == NULL)
+    return result_OK; /* its client has gone */
 
   return lp->accept(text, lp->opaque);
 }
 
 /* ----------------------------------------------------------------------- */
 
-/* solve the layout: the window size, and a box for every item */
-static result_t letteringprompt_layout(const letteringprompt_t *lp,
-                                       size2d_t                *size,
-                                       box_t                    boxes[LP_ST__LIMIT])
+/* solve the layout for an action button labelled verb: the window size, and
+ * a box for every item */
+static result_t letteringprompt_layout(wuss_t     *wuss,
+                                       const char *verb,
+                                       size2d_t   *size,
+                                       box_t       boxes[LP_ST__LIMIT])
 {
   result_t     rc;
   stack_item_t items[LP_ST__LIMIT];
@@ -157,19 +171,19 @@ static result_t letteringprompt_layout(const letteringprompt_t *lp,
 
   memcpy(items, g_letteringprompt_stack, sizeof(items));
 
-  field_h     = wuss_std_height(lp->wuss, wuss_STD_FIELD);
-  primary_h   = wuss_std_height(lp->wuss, wuss_STD_PRIMARY_BUTTON);
-  secondary_h = wuss_std_height(lp->wuss, wuss_STD_SECONDARY_BUTTON);
+  field_h     = wuss_std_height(wuss, wuss_STD_FIELD);
+  primary_h   = wuss_std_height(wuss, wuss_STD_PRIMARY_BUTTON);
+  secondary_h = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
 
   items[LP_ST_FIELD_ROW].axis_size = field_h;
-  items[LP_ST_FIELD].axis_size     = LP_SHOW * task_text_width(lp->wuss, "n");
+  items[LP_ST_FIELD].axis_size     = LP_SHOW * task_text_width(wuss, "n");
   items[LP_ST_FIELD].cross_size    = field_h;
   items[LP_ST_BUTTONS].axis_size   = primary_h;
   items[LP_ST_CANCEL].axis_size    =
-    task_button_width(lp->wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
+    task_button_width(wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
   items[LP_ST_CANCEL].cross_size   = secondary_h;
   items[LP_ST_OK].axis_size        =
-    task_button_width(lp->wuss, lp->verb, wuss_STD_PRIMARY_BUTTON_BORDER);
+    task_button_width(wuss, verb, wuss_STD_PRIMARY_BUTTON_BORDER);
   items[LP_ST_OK].cross_size       = primary_h;
 
   rc = stack_smallest(items, NELEMS(items), size);
@@ -181,7 +195,7 @@ static result_t letteringprompt_layout(const letteringprompt_t *lp,
   return stack_solve(items, NELEMS(items), &root, boxes);
 }
 
-static result_t letteringprompt_relayout(letteringprompt_t *lp)
+static result_t letteringprompt_relayout(letteringprompt_box_t *box)
 {
   result_t       rc;
   size2d_t       size;
@@ -189,59 +203,109 @@ static result_t letteringprompt_relayout(letteringprompt_t *lp)
   wuss_window_t *window;
   int            i;
 
-  rc = letteringprompt_layout(lp, &size, boxes);
+  rc = letteringprompt_layout(box->wuss,
+                              wuss_icon_get_text(box->icons[LP_ICON_OK]),
+                              &size, boxes);
   if (rc != result_OK)
     return rc;
 
-  window = wuss_dialogue_window(lp->dialogue);
+  window = wuss_dialogue_window(box->dialogue);
 
   rc = task_fit_window(window, size);
   if (rc != result_OK)
     return rc;
 
   for (i = 0; i < LP_ICON__COUNT; i++)
-    wuss_icon_set_bbox(window, lp->icons[i],
+    wuss_icon_set_bbox(window, box->icons[i],
                        &boxes[g_letteringprompt_item[i]]);
 
   return result_OK;
 }
 
+/* make lp the box's client: its title, verb and field */
+static result_t letteringprompt_activate(letteringprompt_box_t *box,
+                                         letteringprompt_t     *lp)
+{
+  result_t       rc;
+  wuss_window_t *window;
+  char           text[LETTERINGPROMPT_LEN + 1];
+
+  window = wuss_dialogue_window(box->dialogue);
+
+  if (box->active != lp)
+  {
+    box->active = lp;
+    wuss_window_set_title(window, lp->title);
+    rc = wuss_icon_set_text(window, box->icons[LP_ICON_OK], lp->verb);
+    if (rc != result_OK)
+      return rc;
+    rc = letteringprompt_relayout(box); /* the verb sizes its button */
+    if (rc != result_OK)
+      return rc;
+  }
+
+  text[0] = '\0';
+  lp->fill(text, sizeof(text), lp->opaque);
+  return wuss_icon_set_text(window, box->icons[LP_ICON_FIELD], text);
+}
+
+/* the client whose row is index in the level handle shows, or NULL */
+static letteringprompt_t *letteringprompt_find(letteringprompt_box_t *box,
+                                               wuss_menu_handle_t     handle,
+                                               int                    index)
+{
+  const wuss_menu_item_t *row;
+  letteringprompt_t      *lp;
+
+  row = &wuss_menu_handle_menu(handle)->items[index];
+  for (lp = box->clients; lp != NULL; lp = lp->next)
+    if (lp->row == row)
+      return lp;
+
+  return NULL;
+}
+
 /* the box's own task: not autoclose, so it survives its window being
- * dismissed and shown again. Its QUIT frees everything */
+ * dismissed and shown again. Its QUIT frees the box, not its clients */
 static result_t letteringprompt_handle(wuss_window_t      *window,
                                        const wuss_event_t *event,
                                        void               *task_data)
 {
-  result_t           rc;
-  letteringprompt_t *lp;
+  result_t               rc;
+  letteringprompt_box_t *box;
+  letteringprompt_t     *lp;
 
-  lp = task_data;
+  box = task_data;
 
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
     rc = result_OK;
-    (void) wuss_dialogue_handle_icon(lp->dialogue, event, &rc);
+    (void) wuss_dialogue_handle_icon(box->dialogue, event, &rc);
     return rc;
 
   case wuss_EVENT_KEY:
     rc = result_WUSS_KEY_UNCLAIMED;
-    (void) wuss_dialogue_handle_key(lp->dialogue, event, &rc);
+    (void) wuss_dialogue_handle_key(box->dialogue, event, &rc);
     return rc;
 
   case wuss_EVENT_CLOSE:
-    wuss_dialogue_handle_close(lp->dialogue, window);
+    wuss_dialogue_handle_close(box->dialogue, window);
     return result_OK;
 
   case wuss_EVENT_MENU_CLOSED:
-    lp->menu_handle = NULL; /* wuss closed the chain under us */
+    box->menu_handle = NULL; /* wuss closed the chain under us */
     return result_OK;
 
   case wuss_EVENT_PRE_SHOW:
     if (event->data.pre_show.handle == NULL)
       return result_OK; /* shown by letteringprompt_open */
-    lp->leaf_handle = event->data.pre_show.handle;
-    rc = letteringprompt_fill(lp);
+    lp = letteringprompt_find(box, event->data.pre_show.handle,
+                              event->data.pre_show.index);
+    if (lp == NULL)
+      return result_OK; /* not a row of ours: leave it inert */
+    box->leaf_handle = event->data.pre_show.handle;
+    rc = letteringprompt_activate(box, lp);
     if (rc != result_OK)
       return rc;
     return wuss_menu_open_window_now(event->data.pre_show.handle,
@@ -249,15 +313,16 @@ static result_t letteringprompt_handle(wuss_window_t      *window,
 
   case wuss_EVENT_SHOW:
     /* not on PRE_SHOW: a still-hidden window cannot take the focus */
-    (void) wuss_icon_set_caret(window, lp->icons[LP_ICON_FIELD], -1);
+    (void) wuss_icon_set_caret(window, box->icons[LP_ICON_FIELD], -1);
     return result_OK;
 
   case wuss_EVENT_RELAYOUT:
-    return letteringprompt_relayout(lp);
+    return letteringprompt_relayout(box);
 
   case wuss_EVENT_QUIT:
-    wuss_dialogue_destroy(lp->dialogue);
-    free(lp);
+    wuss_dialogue_destroy(box->dialogue);
+    free(box);
+    g_box = NULL;
     return result_OK;
 
   default:
@@ -265,47 +330,41 @@ static result_t letteringprompt_handle(wuss_window_t      *window,
   }
 }
 
-result_t letteringprompt_create(wuss_t                      *wuss,
-                                const char                  *title,
-                                const char                  *verb,
-                                letteringprompt_fill_fn_t   *fill,
-                                letteringprompt_accept_fn_t *accept,
-                                void                        *opaque,
-                                letteringprompt_t          **out)
+/* make the shared box, titled and labelled for lp */
+static result_t letteringprompt_box_create(wuss_t                  *wuss,
+                                           const letteringprompt_t *lp)
 {
   result_t               rc;
-  letteringprompt_t     *lp;
+  letteringprompt_box_t *box;
   wuss_task_desc_t       desc;
   size2d_t               size;
   box_t                  boxes[LP_ST__LIMIT];
   wuss_icon_spec_t       specs[LP_ICON__COUNT];
   wuss_dialogue_action_t actions[2];
 
-  lp = calloc(1, sizeof(*lp));
-  if (lp == NULL)
+  box = calloc(1, sizeof(*box));
+  if (box == NULL)
     return result_OOM;
 
-  lp->wuss   = wuss;
-  lp->verb   = verb;
-  lp->fill   = fill;
-  lp->accept = accept;
-  lp->opaque = opaque;
+  box->wuss = wuss;
 
   desc.handle    = letteringprompt_handle;
-  desc.task_data = lp;
+  desc.task_data = box;
   desc.name      = "Lettering-Prompt";
-  rc = wuss_task_create(wuss, &desc, &lp->task);
+  rc = wuss_task_create(wuss, &desc, &box->task);
   if (rc != result_OK)
   {
-    free(lp); /* nothing registered yet */
+    free(box); /* nothing registered yet */
     return rc;
   }
+  g_box = box;
 
-  rc = letteringprompt_layout(lp, &size, boxes);
+  rc = letteringprompt_layout(wuss, lp->verb, &size, boxes);
   if (rc != result_OK)
     goto failure;
 
-  rc = wuss_dialogue_create(lp->task, size, title, NULL, lp, &lp->dialogue);
+  rc = wuss_dialogue_create(box->task, size, lp->title, NULL, box,
+                            &box->dialogue);
   if (rc != result_OK)
     goto failure;
 
@@ -313,37 +372,101 @@ result_t letteringprompt_create(wuss_t                      *wuss,
                           LETTERINGPROMPT_LEN, wuss_ICON_FLAGS_JUSTIFY_LEFT);
   wuss_icon_spec_action(&specs[LP_ICON_CANCEL], boxes[LP_ST_CANCEL],
                         "Cancel", 0);
-  wuss_icon_spec_action(&specs[LP_ICON_OK], boxes[LP_ST_OK], verb, 1);
-  rc = wuss_icon_create_array(wuss_dialogue_window(lp->dialogue), specs,
-                              LP_ICON__COUNT, lp->icons);
+  wuss_icon_spec_action(&specs[LP_ICON_OK], boxes[LP_ST_OK], lp->verb, 1);
+  rc = wuss_icon_create_array(wuss_dialogue_window(box->dialogue), specs,
+                              LP_ICON__COUNT, box->icons);
   if (rc != result_OK)
     goto failure;
 
-  actions[0].icon = lp->icons[LP_ICON_CANCEL];
+  actions[0].icon = box->icons[LP_ICON_CANCEL];
   actions[0].fn   = letteringprompt_cancel;
-  actions[1].icon = lp->icons[LP_ICON_OK];
+  actions[1].icon = box->icons[LP_ICON_OK];
   actions[1].fn   = letteringprompt_ok;
-  wuss_dialogue_set_cancel(lp->dialogue, lp->icons[LP_ICON_CANCEL]);
+  wuss_dialogue_set_cancel(box->dialogue, box->icons[LP_ICON_CANCEL]);
 
-  rc = wuss_dialogue_set_actions(lp->dialogue, actions, 2);
+  rc = wuss_dialogue_set_actions(box->dialogue, actions, 2);
   if (rc != result_OK)
     goto failure;
-
-  *out = lp;
 
   return result_OK;
 
 failure:
-  wuss_task_destroy(lp->task); /* its QUIT frees lp */
+  wuss_task_destroy(box->task); /* its QUIT frees box */
   return rc;
+}
+
+result_t letteringprompt_create(wuss_t                      *wuss,
+                                const wuss_menu_item_t      *row,
+                                const char                  *title,
+                                const char                  *verb,
+                                letteringprompt_fill_fn_t   *fill,
+                                letteringprompt_accept_fn_t *accept,
+                                void                        *opaque,
+                                letteringprompt_t          **out)
+{
+  result_t           rc;
+  letteringprompt_t *lp;
+
+  lp = calloc(1, sizeof(*lp));
+  if (lp == NULL)
+    return result_OOM;
+
+  lp->row    = row;
+  lp->title  = title;
+  lp->verb   = verb;
+  lp->fill   = fill;
+  lp->accept = accept;
+  lp->opaque = opaque;
+
+  if (g_box == NULL)
+  {
+    rc = letteringprompt_box_create(wuss, lp);
+    if (rc != result_OK)
+    {
+      free(lp);
+      return rc;
+    }
+    g_box->active = lp; /* the box is already titled for it */
+  }
+
+  lp->next       = g_box->clients;
+  g_box->clients = lp;
+
+  *out = lp;
+
+  return result_OK;
 }
 
 void letteringprompt_destroy(letteringprompt_t *doomed)
 {
+  letteringprompt_t **pp;
+
   if (doomed == NULL)
     return;
 
-  wuss_task_destroy(doomed->task); /* its QUIT frees doomed */
+  /* the box can quit first, as wuss shuts down */
+  if (g_box != NULL)
+  {
+    for (pp = &g_box->clients; *pp != NULL; pp = &(*pp)->next)
+      if (*pp == doomed)
+      {
+        *pp = doomed->next;
+        break;
+      }
+
+    if (g_box->active == doomed)
+    {
+      /* a leaf closes with its owner's chain; a box on its own must go */
+      if (g_box->menu_handle != NULL)
+        letteringprompt_dismiss(g_box);
+      g_box->active = NULL;
+    }
+
+    if (g_box->clients == NULL)
+      wuss_task_destroy(g_box->task); /* its QUIT frees the box */
+  }
+
+  free(doomed);
 }
 
 result_t letteringprompt_open(letteringprompt_t *lp)
@@ -352,24 +475,26 @@ result_t letteringprompt_open(letteringprompt_t *lp)
   wuss_window_t *win;
   point_t        at;
 
-  rc = letteringprompt_fill(lp);
+  rc = letteringprompt_activate(g_box, lp);
   if (rc != result_OK)
     return rc;
 
-  win = wuss_dialogue_window(lp->dialogue);
-  wuss_get_pointer(lp->wuss, &at);
-  rc = wuss_menu_open_window(lp->task, win, at, &lp->menu_handle);
+  win = wuss_dialogue_window(g_box->dialogue);
+  wuss_get_pointer(g_box->wuss, &at);
+  rc = wuss_menu_open_window(g_box->task, win, at, &g_box->menu_handle);
   if (rc != result_OK)
     return rc;
 
-  (void) wuss_icon_set_caret(win, lp->icons[LP_ICON_FIELD], -1);
+  (void) wuss_icon_set_caret(win, g_box->icons[LP_ICON_FIELD], -1);
 
   return result_OK;
 }
 
 wuss_window_t *letteringprompt_window(const letteringprompt_t *lp)
 {
-  return wuss_dialogue_window(lp->dialogue);
+  NOT_USED(lp);
+
+  return wuss_dialogue_window(g_box->dialogue);
 }
 
 #endif /* WUSS_APP */

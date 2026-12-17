@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include "base/result.h"
+#include "wuss/menu.h"
 #include "wuss/window.h"
 #include "wuss/wuss.h"
 
@@ -26,10 +27,13 @@ typedef result_t (letteringprompt_accept_fn_t)(const char *text,
 
 typedef struct letteringprompt letteringprompt_t;
 
-/* create the box, hidden, on a task of its own, titled title, with a Cancel
- * button and an action button labelled verb. Give its window to a menu row
- * flagged wuss_MENU_ITEM_PRE_OPEN to show it as that row's leaf */
+/* add a use of the box, titled title, with a Cancel button and an action
+ * button labelled verb. Every use shares one hidden box on a task of its
+ * own. Give its window to the menu row row, flagged wuss_MENU_ITEM_PRE_OPEN,
+ * to show it as that row's leaf. row is only compared, so it can be filled
+ * in later */
 result_t letteringprompt_create(wuss_t                      *wuss,
+                                const wuss_menu_item_t      *row,
                                 const char                  *title,
                                 const char                  *verb,
                                 letteringprompt_fill_fn_t   *fill,
@@ -40,7 +44,8 @@ result_t letteringprompt_create(wuss_t                      *wuss,
 /* show the box on its own at the pointer, as for a key */
 result_t letteringprompt_open(letteringprompt_t *lp);
 
-/* destroy the box and its task. Safe to pass NULL */
+/* remove a use of the box. The last use destroys the box and its task. Safe
+ * to pass NULL */
 void letteringprompt_destroy(letteringprompt_t *doomed);
 
 wuss_window_t *letteringprompt_window(const letteringprompt_t *lp);
