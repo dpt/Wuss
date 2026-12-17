@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Texturing: Stripes, Dots and Bricks generators. Stripes and Dots are
   plain geometry; Bricks lays a running bond whose bricks vary in shade by
   seed. All three tile.
+- Texturing: eight more presets on the generators and smooth schemes the
+  first six left out: Marble, Oak, Lava, Canvas, Tweed, Masonry, Gingham and
+  Polka.
 - Icon sets: `wuss_set_icon_set` overlays `resources/icons/<set>/` on the
   default icons, for the shared pool and for task pools (in a lower-case
   `<task>/` subdirectory). An icon in the set overrides the default icon of
