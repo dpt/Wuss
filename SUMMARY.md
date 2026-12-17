@@ -4,7 +4,7 @@ Unreleased. Changes since 0.29.0; see `CHANGELOG.md` for the full list.
 
 ## Breaking
 
-- Wuss needs DPTLib at `8b585cc4` or later.
+- Wuss needs DPTLib 0.14.0.
 - `DPT-DigitsLg` is now `DPT-Digits/20`. Font families can come in sizes,
   named `Family/Size`.
 - A theme's `icons` key names an icon set, not a directory.
@@ -29,9 +29,11 @@ Unreleased. Changes since 0.29.0; see `CHANGELOG.md` for the full list.
 ## Tasks
 
 - **Painting:** soft selections with a mask editor. Drawing goes through
-  DPTLib's paint operations.
+  DPTLib's paint operations. A new image's background can be black, white
+  or transparent.
 - **Effecting:** a mask limits where the effect stack applies.
-- **Texturing:** Stripes, Dots and Bricks generators.
+- **Texturing:** Stripes, Dots and Bricks generators, and eight more
+  presets.
 - **Orbing:** six presets.
 - **Lettering:** round and italic nibs, an Italic transform, and glyphs that
   drag between faces.

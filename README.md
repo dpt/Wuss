@@ -65,7 +65,7 @@ Requires libpng and libjpeg. The app also needs SDL3. Useful options:
 - `WUSS_FURNITURE`, `WUSS_ICONBAR`, `WUSS_ICONS`, `WUSS_MENUS`, `WUSS_GADGETS`, `WUSS_COMPONENTS` — subsystems (all default ON)
 - `WUSS_MACOS_BUNDLE` — build a self-contained `Wuss.app` (assemble it with `cmake --install`)
 
-To build against a local DPTLib checkout instead of the pinned commit, add `-DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
+To build against a local DPTLib checkout instead of the pinned release, add `-DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
 
 The bitmap fonts come from DPTLib: configuring links `resources/bmfonts` to DPTLib's copy.
 

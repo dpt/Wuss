@@ -95,14 +95,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   window.
 - AppsFiler: a Shift double-click on a category whose viewer is open closes
   that viewer.
+- Painting: the New dialogue offers black, white or transparent for the
+  background, in place of the desktop palette. The Colours row moves above
+  it.
 
 ### Changed
+
+- Wuss needs DPTLib 0.14.0.
 
 - Lettering: Compact sorts the glyphs it keeps by their lowest codepoint.
 - Painting draws through DPTLib's `framebuf/paint` and blends the soft mask
   with `effects_blend_mask`. Tasks use DPTLib's `bitmap_create`,
-  `bitmap_view`, `screen_fill_region` and `effects_invert_apply`. Wuss needs
-  DPTLib at `8b585cc4`.
+  `bitmap_view`, `screen_fill_region` and `effects_invert_apply`.
 - Effecting: the menu follows the menu standard and is titled Effecting.
 - Struct members are reordered to cut padding.
 - Orbing and Texturing: the menus follow the menu standard. Save and
@@ -123,6 +127,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   bare family name picks its smallest size. The `DPT-DigitsLg` family is now
   `DPT-Digits/20`. The Reading and Jottings font menus list each family once,
   with a submenu of its sizes.
+- Orbing and Texturing list their presets by name. Orbing keeps Default
+  first.
+- Release builds optimise for size (`-Os`), which cuts the macOS app's code
+  from 1,103 KB to 860 KB. DPTLib's framebuf sources keep `-O3`. RISC OS
+  keeps `-O2`.
 
 ### Fixed
 
@@ -140,6 +149,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Texturing: Mutate keeps each value within its slider's range. Orbing's
   nudge had the same fault.
 - Tagging: the task's purpose string is corrected.
+- Display: the window refreshes its fields after a zoom key or a full
+  screen resize.
 
 ## [0.29.0] - 2026-12-10
 
