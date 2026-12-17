@@ -43,15 +43,18 @@ Wuss began as part of [DPTLib](https://github.com/dpt/DPTLib). It still uses DPT
   - [`wuss/component/colourramp.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/component/colourramp.h) — colour ramp editor dialogue
   - [`wuss/component/fontmenu.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/component/fontmenu.h) — menu of the available bitmap fonts
 
-The interactive `wuss` app (`apps/wuss/`) hosts many tasks, including [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md). More notes are in [`docs/windowing/`](https://github.com/dpt/Wuss/tree/main/docs/windowing).
+The interactive `wuss` app (`apps/wuss/`) hosts more than 40 tasks, including [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md), Lettering, Effecting, Texturing, Filing and Jottings. [Try it in your browser](https://dpt.github.io/Wuss/). The keys are in [`wuss-keys.md`](https://github.com/dpt/Wuss/blob/main/docs/windowing/wuss-keys.md). More notes are in [`docs/windowing/`](https://github.com/dpt/Wuss/tree/main/docs/windowing).
 
 ## Building
 
-Use CMake with Ninja or Make, e.g.:
+Use CMake with Ninja or Make. Give each configuration its own build directory, e.g.:
 
 ```
-cmake -B build -G Ninja -DBUILD_TESTS=YES
-cmake --build build --target WussTest
+cmake -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=YES -DUSE_ASAN=YES
+cmake --build build-asan --target WussTest
+
+cmake -B build-sdl -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_APPS=ON
+cmake --build build-sdl --target wuss
 ```
 
 Requires libpng and libjpeg. The app also needs SDL3. Useful options:
@@ -60,22 +63,23 @@ Requires libpng and libjpeg. The app also needs SDL3. Useful options:
 - `BUILD_APPS` — the interactive `wuss` app
 - `USE_ASAN` — AddressSanitizer and UBSan
 - `WUSS_FURNITURE`, `WUSS_ICONBAR`, `WUSS_ICONS`, `WUSS_MENUS`, `WUSS_GADGETS`, `WUSS_COMPONENTS` — subsystems (all default ON)
+- `WUSS_MACOS_BUNDLE` — build a self-contained `Wuss.app` (assemble it with `cmake --install`)
 
 To build against a local DPTLib checkout instead of the pinned commit, add `-DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
 
 The bitmap fonts come from DPTLib: configuring links `resources/bmfonts` to DPTLib's copy.
 
-Build for RISC OS with a GCCSDK toolchain file. Build the WebAssembly app with `emcmake`. See [AGENTS.md](AGENTS.md).
+Build the WebAssembly app with `emcmake` and serve the build directory. Build for RISC OS with a GCCSDK toolchain file. [AGENTS.md](AGENTS.md) gives the steps for each.
 
 ## Testing
 
 Run from the repository root:
 
 ```
-./build/WussTest -resources .
+./build-asan/WussTest-debug -resources .
 ```
 
-(Debug builds name the binary `WussTest-debug`.) Name tests to run a subset, e.g. `wuss wuss-menu`. When all tests pass, the binary prints:
+(Release builds name the binary `WussTest`.) Name tests to run a subset, e.g. `wuss wuss-menu`. When all tests pass, the binary prints:
 
 ```
 ++ Tests completed in 0.9909s: N of N tests passed.
