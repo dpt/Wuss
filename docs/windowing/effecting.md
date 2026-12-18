@@ -1,0 +1,80 @@
+# [Wuss](https://github.com/dpt/Wuss) > effecting
+
+Effecting runs a stack of bitmap effects over a PNG or JPEG image in the
+`wuss` app. Every change applies again at once. A mask can limit where the
+effects reach.
+
+The sources are:
+
+- `apps/wuss/tasks/effecting/effecting.c`: the image window, the menu and
+  files.
+- `apps/wuss/tasks/common/effectstack.c`: the effect stack window and its
+  edit dialogues. Texturing's Effects nodes use it too.
+- `apps/wuss/tasks/common/maskedit.c`: the Mask pane. See
+  [maskedit](maskedit.md).
+- `apps/wuss/tasks/common/histview.c`: the Histogram window.
+
+The effects themselves are in DPTLib's `framebuf/effects.h`.
+
+## Using it
+
+Drop an image on the Effecting icon to open it. The image window and the
+effect stack window open together. Drop another image on the image window
+to work on that one instead. The stack stays, and runs over the new image.
+
+SELECT on the image toggles between the result and the original. Any change
+to the stack shows the result again.
+
+### The effect stack window
+
+The window lists the effects, top to bottom, in the order they run. Under
+the list is a pane:
+
+- **Add** opens a menu of effects: Clear, Tone, Grey, Blur, Sharpen, Expand
+  and Equalise. The pick goes on the end of the stack.
+- **Edit** opens the settings of the selected effect. Only Clear (a colour),
+  Tone (a tone map) and Blur (Box or Gaussian, and an amount) have settings.
+  Edit is shaded unless one such effect is selected.
+- **Delete** removes the selected effects.
+- **Level** (-100% to 200%) mixes the result with the original. 100% is the
+  stack's own result, 0% is the original and values beyond extrapolate. A
+  level change does not run the stack again.
+- **Reset** empties the stack.
+- **Apply** makes the result the new original and empties the stack.
+
+Level, Reset and Apply are shaded while the stack is empty.
+
+| Key      | Does                                  |
+|----------|---------------------------------------|
+| `Delete` | Deletes the selected effects          |
+| `Return` | Applies the stack                     |
+| `Escape` | Resets the stack                      |
+
+### Menu
+
+- **Save ⇒** (`F3`): saves the result as a PNG, named
+  `<image>-effects.png`. Drag the Save As icon to another task to send it
+  the result as an image.
+- **Histogram**: opens a histogram of the result. It shows Luma, Red, Green
+  or Blue, and can be cumulative.
+- **Display ⇒**: **Dithering** picks Nearest, Bayer or Blue noise for a
+  paletted screen. Blue noise is the default. **Scale view** sets the zoom.
+- **Mask ⇒**: **Edit mask** (`T`), **Save mask ⇒** and **Clear mask**. See
+  [maskedit](maskedit.md).
+
+`1` to `9` set the zoom to 100% to 900%.
+
+## Internals
+
+`effectstack_run` runs each effect into a chain bitmap, then blends the
+chain with the source by the level through `effects_blend_extrapolate`. A
+mask then blends that with the source through `effects_blend_mask`. A level
+drag only blends, so it stays quick on a long stack.
+
+A new image resets the mask, as a mask belongs to one image.
+
+Closing the image window closes the stack, histogram and mask windows too,
+so the task frees the instance.
+
+Every Effecting window shares one Scale view dialogue. The window that last
+opened its menu owns it.
