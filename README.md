@@ -8,7 +8,11 @@ version 0.31.0
 
 ## Overview
 
-Wuss is a minimal window manager written in portable C99. It handles window creation, z-ordering, mouse routing, dirty-region redraw and client-delegated content. On top of that core sit optional layers: window furniture, icons, menus, gadgets and shared components.
+At its core Wuss is a window manager library, written in portable C99. It handles window creation, z-ordering, mouse routing and dirty-region redraw, and it hands the drawing of window contents to its clients, which it calls tasks. On top of that core sit optional layers: window furniture, icons, a RISC OS-style icon bar, pop-up menus, gadgets and shared dialogues such as Save As and the colour picker.
+
+On top of the library we have built the interactive `wuss` app (`apps/wuss/`): a small desktop that hosts more than 40 tasks. Image tasks include [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md), Effecting, Dithering, Texturing and Viewing. Text tasks include Lettering (a bitmap font editor), Jottings (Markdown notes), Reading and Tagging. Filing, the Pinboard, Configuring, Hexing and the Task Manager make up the system and utilities, and there are games and toys besides.
+
+The app runs on macOS, Linux and Windows through SDL3, natively on RISC OS and in a web browser through WebAssembly. [Try it in your browser](https://dpt.github.io/Wuss/). Themes change its look, and an optional CRT effect gives it the feel of an old monitor. The keys are in [`wuss-keys.md`](https://github.com/dpt/Wuss/blob/main/docs/windowing/wuss-keys.md). More notes are in [`docs/windowing/`](https://github.com/dpt/Wuss/tree/main/docs/windowing).
 
 Wuss began as part of [DPTLib](https://github.com/dpt/DPTLib). It still uses DPTLib for bitmaps, fonts, geometry and the other basics. CMake fetches DPTLib automatically.
 
@@ -45,7 +49,60 @@ Wuss began as part of [DPTLib](https://github.com/dpt/DPTLib). It still uses DPT
   - [`wuss/component/colourramp.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/component/colourramp.h) — colour ramp editor dialogue
   - [`wuss/component/fontmenu.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/component/fontmenu.h) — menu of the available bitmap fonts
 
-The interactive `wuss` app (`apps/wuss/`) hosts more than 40 tasks, including [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md), Lettering, Effecting, Texturing, Filing and Jottings. [Try it in your browser](https://dpt.github.io/Wuss/). The keys are in [`wuss-keys.md`](https://github.com/dpt/Wuss/blob/main/docs/windowing/wuss-keys.md). More notes are in [`docs/windowing/`](https://github.com/dpt/Wuss/tree/main/docs/windowing).
+## Tasks
+
+The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps/wuss/tasks/`](https://github.com/dpt/Wuss/tree/main/apps/wuss/tasks).
+
+- **Games**
+  - Ball — bouncing ball
+  - Chase H.Q. — the [ZX Spectrum game port](https://github.com/dpt/ChaseHQ) (desktop only)
+  - The Great Escape — the [ZX Spectrum game port](https://github.com/dpt/The-Great-Escape-in-C) (desktop only)
+  - Minesweeping — minesweeper
+  - Sudoku — sudoku
+- **Image**
+  - Dithering — error-diffusion dithering
+  - Effecting — bitmap effects
+  - Gradient — gradient fills
+  - Orbing — lit sphere designer
+  - [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md) — bitmap painting
+  - Resizing — image resizing
+  - Texturing — tileable procedural textures
+  - Viewing — bitmap viewer
+- **Tests**
+  - Icons — work-area icons
+  - Keys — key input
+  - Compositing — Porter-Duff compositing
+- **Text**
+  - Chars — bitmap font glyph grid with a font picker
+  - Jottings — sticky notes in Markdown
+  - [Lettering](https://github.com/dpt/Wuss/blob/main/docs/windowing/lettering.md) — bitmap font editor
+  - Reading — Markdown and text file reader
+  - Tagging — tag cloud
+- **Utilities**
+  - Clock — analogue clock
+  - Configuring — startup settings
+  - Hexing — hex editor
+  - Pooling — system sprite pool viewer
+  - Shortcuts — keyboard shortcut list
+- **Toys**
+  - Checker — checkerboard
+  - Curving — draggable Bézier curve
+  - Doughnut — spinning doughnut torus
+  - Duckling — desk pet duck that roams the backdrop
+  - Fern — parameterised Barnsley fern
+  - Fireworks — particle explosions
+  - Greebling — random-scatter greebling pattern
+  - Oscillating — Lissajous figures
+  - Saturn — the Elite loading-screen planet
+  - Sofa — rotating wireframe sofa and spaceship
+- **System**
+  - Display — display mode picker
+  - Palette — desktop palette swatch grid
+  - Pinboard — backdrop window of pinned files
+  - Filing — directory display and drag-save target
+- **Icon bar**
+  - Apps — folder that lists the launchable tasks
+  - Task Manager — "Tasks" icon that owns the Wuss menu
 
 ## Building
 
