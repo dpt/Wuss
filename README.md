@@ -67,7 +67,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md) — bitmap painting
   - Resizing — image resizing
   - [Texturing](https://github.com/dpt/Wuss/blob/main/docs/windowing/texturing.md) — tileable procedural textures
-  - Viewing — bitmap viewer
+  - [Viewing](https://github.com/dpt/Wuss/blob/main/docs/windowing/viewing.md) — bitmap viewer
 - **Tests**
   - Icons — work-area icons
   - Keys — key input
