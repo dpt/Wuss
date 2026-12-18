@@ -81,7 +81,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
 - **Utilities**
   - Clock — analogue clock
   - [Configuring](https://github.com/dpt/Wuss/blob/main/docs/windowing/configuring.md) — startup settings
-  - Hexing — hex editor
+  - [Hexing](https://github.com/dpt/Wuss/blob/main/docs/windowing/hexing.md) — hex editor
   - Pooling — system sprite pool viewer
   - Shortcuts — keyboard shortcut list
 - **Toys**
