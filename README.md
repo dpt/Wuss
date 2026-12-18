@@ -60,7 +60,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Minesweeping — minesweeper
   - Sudoku — sudoku
 - **Image**
-  - Dithering — error-diffusion dithering
+  - [Dithering](https://github.com/dpt/Wuss/blob/main/docs/windowing/dithering.md) — error-diffusion dithering
   - Effecting — bitmap effects
   - Gradient — gradient fills
   - [Orbing](https://github.com/dpt/Wuss/blob/main/docs/windowing/orbing.md) — lit sphere designer
