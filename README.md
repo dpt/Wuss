@@ -12,6 +12,8 @@ Wuss is a minimal window manager written in portable C99. It handles window crea
 
 Wuss began as part of [DPTLib](https://github.com/dpt/DPTLib). It still uses DPTLib for bitmaps, fonts, geometry and the other basics. CMake fetches DPTLib automatically.
 
+![The wuss app showing a dithered image in Painting, with the palette window open](docs/images/screenshot.png)
+
 ## Modules
 
 - [`wuss/wuss.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/wuss.h) — minimal window manager {[docs](https://github.com/dpt/Wuss/blob/main/docs/windowing/wuss.md)}
