@@ -99,7 +99,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Display — display mode picker
   - Palette — desktop palette swatch grid
   - Pinboard — backdrop window of pinned files
-  - Filing — directory display and drag-save target
+  - [Filing](https://github.com/dpt/Wuss/blob/main/docs/windowing/filing.md) — directory display and drag-save target
 - **Icon bar**
   - Apps — folder that lists the launchable tasks
   - Task Manager — "Tasks" icon that owns the Wuss menu
