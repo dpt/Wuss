@@ -1,0 +1,161 @@
+# [Wuss](https://github.com/dpt/Wuss) > texturing
+
+Texturing makes tileable procedural textures in the `wuss` app, in the
+manner of the RISC OS desktop backdrops. Each texture is a 256 x 256 tile
+that repeats with no seam, as every noise lattice wraps at the tile's edge.
+The texture is the output of a node graph, which you can edit in its own
+window.
+
+The sources are in `apps/wuss/tasks/texturing/`:
+
+- `texturing.c`: the windows, menus, dialogues and input.
+- `texturing-gen.c`: the node kinds, generators, colour schemes and presets.
+  It has no wuss dependency, so `texturinggen_test` runs headless. The test
+  is in `libraries/wuss/test/texturing-gen-test.c`.
+
+The graph is a DPTLib `nodegraph_t` (`datastruct/nodegraph.h`). The graph
+window is a `wuss_nodeview_t` gadget. Effects nodes use the shared effect
+stack in `apps/wuss/tasks/common/effectstack.c`.
+
+## Using it
+
+Run `wuss -t Texturing` (or pick Texturing from the Apps folder). The window
+shows the tile repeated twice each way, so that a seam would show. A small
+crosshair marks each tile's top left corner.
+
+- A SELECT drag moves the tiles.
+- ADJUST steps to the next colour scheme.
+
+Once a click has given the window the input focus:
+
+- `Space` reseeds every Seed node.
+- `Left` and `Right` step the colour scheme.
+- `K` rebuilds the chain with the next generator.
+- `G` steps the Tone's grain through None, Light and Heavy.
+
+A key that steps the scheme acts on the selected Colours node, else on the
+first Colours node.
+
+The window's menu has:
+
+- **Save** (`F3`): saves one tile as a PNG. Drag the Save As icon to another
+  task to send it the tile as an image.
+- **Display**: **Dithering** picks Nearest, Bayer or Blue noise, for the
+  desktop's few colours. It changes only the view, not the tile.
+- **Graph**: opens the graph window.
+- **Presets**: replaces the graph with a preset chain and keeps the seed.
+  The presets are Canvas, Gingham, Granite, Lava, Marble, Masonry, Oak,
+  Pebbled, Plaster, Polka, Rough, Streaked, Tweed and Veined.
+- **Mutate** (`M`): nudges the parameters of the selected node, or of every
+  generator, by up to 15% of each range. The seed and scheme stay.
+- **Randomise** (`Ctrl-R`): picks fresh seeds, a generator and a scheme.
+
+Presets, `K` and Randomise build the standard chain. A generator feeds a
+Tone, the Tone feeds a Colourise, and the Colourise feeds the Output. One
+Seed node feeds the generator and the Tone. One Colours node feeds the
+Colourise. `K` and Randomise keep the Tone's grain and level.
+
+### The graph window
+
+Each node is a box titled with its kind and a number. Its inputs are discs
+on its left edge and its output is a disc on its right. The node's body
+lists its settings. Ports and links are coloured by type:
+
+- blue: values, a tile of unclamped numbers
+- purple: a colour scheme of 256 colours
+- orange: a seed
+- green: an image, a tile of RGBA pixels.
+
+To edit the graph:
+
+- SELECT on a node selects it and drags it about.
+- SELECT on an output port drags out a link. Release it over an input of
+  the same type to make the link.
+- SELECT on a linked input lifts its link off. Drop it on another input, or
+  on nothing to break it.
+- Double-click a node to edit it. Most nodes open a dialogue of their
+  parameters by the pointer. A Seed node rerolls its seed. An Effects node
+  opens its effect stack. A Ramp node opens the colour ramp editor.
+- MENU over a Colours node opens its list of schemes.
+- Drop a PNG or JPEG on the window to load it into the Picture node under
+  the pointer, or into a new Picture node there.
+
+The graph window's menu has:
+
+- **Add**: puts a node at the pointer, from these submenus:
+  - **Input**: Fill, Colours, Ramp, Seed and Picture.
+  - **Generate**: the 12 generators.
+  - **Adjust**: Tone.
+  - **Combine**: Blend and Maths.
+  - **Image**: Colourise and Effects.
+- **Delete** (`Delete`): removes the selected node. You cannot delete the
+  Output.
+- **Tidy**: lays the nodes out again.
+
+Closing the texture window closes the graph window and every effect stack
+too.
+
+### Nodes
+
+The generators each take a seed and give values. A "Scale" is the log2 of
+the lattice cells across the tile, so higher is finer.
+
+| Generator | Parameters |
+|-----------|------------|
+| Clouds    | Scale, Contrast, Detail, Warp |
+| Marble    | Scale, Veins, Turbulence, Slant |
+| Wood      | Scale, Rings, Roughness, Detail |
+| Cells     | Scale, Contrast, Jitter, Edges |
+| Stone     | Scale, Relief, Patches, Light, Highlights |
+| Weave     | Thread, Relief, Wobble, Pattern (plain, twill or basket) |
+| Veins     | Scale, Width, Stretch, Dark |
+| Checks    | Scale, Low, High |
+| Gradient  | Across, Down, Low, High |
+| Stripes   | Across, Down, Width, Low, High |
+| Dots      | Scale, Size, Softness, Stagger |
+| Bricks    | Courses, Bricks, Mortar, Shade |
+
+The other nodes:
+
+- **Tone**: adds per-pixel grain, from its seed, and a level to every value.
+  The level moves a stepped scheme's balance between its tones.
+- **Blend**: mixes an amount of input B into input A.
+- **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
+  Difference, Min or Max.
+- **Fill**: one level everywhere.
+- **Seed**: a seed. An unlinked seed input reads as zero.
+- **Colours**: one of 23 colour schemes. The 9 stepped schemes (Desktop,
+  Grey 16, Linen, Denim, Sage, Clay, Lilac, Ochre and Teal) map each fifth
+  of the value range to one of five close tones, as the RISC OS backdrops
+  do. Grain then speckles between them. The 14 smooth schemes ramp through
+  three colours.
+- **Ramp**: a scheme built from up to 16 colour stops in the colour ramp
+  editor.
+- **Colourise**: turns values into an image through the linked scheme. An
+  unlinked scheme input reads as the first scheme.
+- **Effects**: runs its own effect stack over an image. Effects nodes can be
+  chained. The stack's window adds, edits and deletes effects (Clear, Tone,
+  Grey, Blur, Sharpen, Expand and Equalise) and sets the level. `Escape`
+  resets it.
+- **Picture**: an image from a file, stretched to fill the tile and made
+  opaque. It gives flat grey until a load succeeds.
+- **Output**: the image that the window shows and Save writes. There is one
+  only, and it has no parameters.
+
+## Internals
+
+Each node's state is a `texturing_node_t`. Its output is a union: unclamped
+values, an RGBA image or a 256-colour palette. Values stay unclamped so that
+a level added downstream sees what a clamp would have lost. The Output node
+writes into the pixels that every node shares through `texturing_ctx_t`.
+
+The tile edge is a power of two (`TEXTURING_LOG2_SIZE`), so every lattice
+step is a shift and a mask. Every lattice is a power of two and every band
+count is a whole number, so the texture always tiles. Percentages become 8.8
+multipliers once per evaluation, not a divide per pixel.
+
+A parameter change dirties every node and evaluates the graph again, as the
+dialogue does not say which node it edited.
+
+`texturing_reference` makes the standard chain's texture without a graph.
+The test checks the graph's output against it.

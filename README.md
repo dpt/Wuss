@@ -66,7 +66,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Orbing — lit sphere designer
   - [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md) — bitmap painting
   - Resizing — image resizing
-  - Texturing — tileable procedural textures
+  - [Texturing](https://github.com/dpt/Wuss/blob/main/docs/windowing/texturing.md) — tileable procedural textures
   - Viewing — bitmap viewer
 - **Tests**
   - Icons — work-area icons
