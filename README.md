@@ -80,7 +80,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Tagging — tag cloud
 - **Utilities**
   - Clock — analogue clock
-  - Configuring — startup settings
+  - [Configuring](https://github.com/dpt/Wuss/blob/main/docs/windowing/configuring.md) — startup settings
   - Hexing — hex editor
   - Pooling — system sprite pool viewer
   - Shortcuts — keyboard shortcut list
