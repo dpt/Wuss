@@ -10,7 +10,7 @@ version 0.31.0
 
 At its core Wuss is a window manager library, written in portable C99. It handles window creation, z-ordering, mouse routing and dirty-region redraw, and it hands the drawing of window contents to its clients, which it calls tasks. On top of that core sit optional layers: window furniture, icons, a RISC OS-style icon bar, pop-up menus, gadgets and shared dialogues such as Save As and the colour picker.
 
-On top of the library we have built the interactive `wuss` app (`apps/wuss/`): a small desktop that hosts more than 40 tasks. Image tasks include [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md), [Effecting](https://github.com/dpt/Wuss/blob/main/docs/windowing/effecting.md), [Dithering](https://github.com/dpt/Wuss/blob/main/docs/windowing/dithering.md), [Texturing](https://github.com/dpt/Wuss/blob/main/docs/windowing/texturing.md) and [Viewing](https://github.com/dpt/Wuss/blob/main/docs/windowing/viewing.md). Text tasks include [Lettering](https://github.com/dpt/Wuss/blob/main/docs/windowing/lettering.md) (a bitmap font editor), [Jottings](https://github.com/dpt/Wuss/blob/main/docs/windowing/jottings.md) (Markdown notes), [Reading](https://github.com/dpt/Wuss/blob/main/docs/windowing/reading.md) and [Tagging](https://github.com/dpt/Wuss/blob/main/docs/windowing/tagging.md). [Filing](https://github.com/dpt/Wuss/blob/main/docs/windowing/filing.md), the Pinboard, [Configuring](https://github.com/dpt/Wuss/blob/main/docs/windowing/configuring.md), [Hexing](https://github.com/dpt/Wuss/blob/main/docs/windowing/hexing.md) and the Task Manager make up the system and utilities, and there are games and toys besides.
+On top of the library we have built the interactive `wuss` app (`apps/wuss/`): a small desktop that hosts more than 40 tasks. Image tasks include [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md), [Effecting](https://github.com/dpt/Wuss/blob/main/docs/windowing/effecting.md), [Dithering](https://github.com/dpt/Wuss/blob/main/docs/windowing/dithering.md), [Texturing](https://github.com/dpt/Wuss/blob/main/docs/windowing/texturing.md) and [Viewing](https://github.com/dpt/Wuss/blob/main/docs/windowing/viewing.md). Text tasks include [Lettering](https://github.com/dpt/Wuss/blob/main/docs/windowing/lettering.md) (a bitmap font editor), [Jottings](https://github.com/dpt/Wuss/blob/main/docs/windowing/jottings.md) (Markdown notes), [Reading](https://github.com/dpt/Wuss/blob/main/docs/windowing/reading.md) and [Tagging](https://github.com/dpt/Wuss/blob/main/docs/windowing/tagging.md). [Filing](https://github.com/dpt/Wuss/blob/main/docs/windowing/filing.md), the [Pinboard](https://github.com/dpt/Wuss/blob/main/docs/windowing/pinboard.md), [Configuring](https://github.com/dpt/Wuss/blob/main/docs/windowing/configuring.md), [Hexing](https://github.com/dpt/Wuss/blob/main/docs/windowing/hexing.md) and the [Task Manager](https://github.com/dpt/Wuss/blob/main/docs/windowing/taskmanager.md) make up the system and utilities, and there are games and toys besides.
 
 The app runs on macOS, Linux and Windows through SDL3, natively on RISC OS and in a web browser through WebAssembly. [Try it in your browser](https://dpt.github.io/Wuss/). Themes change its look, and an optional CRT effect gives it the feel of an old monitor. The keys are in [`wuss-keys.md`](https://github.com/dpt/Wuss/blob/main/docs/windowing/wuss-keys.md). More notes are in [`docs/windowing/`](https://github.com/dpt/Wuss/tree/main/docs/windowing).
 
@@ -98,11 +98,11 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
 - **System**
   - Display — display mode picker
   - Palette — desktop palette swatch grid
-  - Pinboard — backdrop window of pinned files
+  - [Pinboard](https://github.com/dpt/Wuss/blob/main/docs/windowing/pinboard.md) — backdrop window of pinned files
   - [Filing](https://github.com/dpt/Wuss/blob/main/docs/windowing/filing.md) — directory display and drag-save target
 - **Icon bar**
   - Apps — folder that lists the launchable tasks
-  - Task Manager — "Tasks" icon that owns the Wuss menu
+  - [Task Manager](https://github.com/dpt/Wuss/blob/main/docs/windowing/taskmanager.md) — "Tasks" icon that owns the Wuss menu
 
 ## Building
 

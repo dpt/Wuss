@@ -1,0 +1,82 @@
+# [Wuss](https://github.com/dpt/Wuss) > pinboard
+
+The Pinboard owns the desktop backdrop. It holds pinned files and draws the
+backdrop's colour, pattern and image. Other tasks can also show bitmaps,
+called actors, on it.
+
+The `wuss` app starts the Pinboard with the other system tasks. It has no
+icon and no window frame. To use it, click the empty desktop.
+
+The source is `apps/wuss/tasks/pinboard/pinboard.c`. The "Display" submenu
+comes from `apps/wuss/tasks/common/displaymenu.h`.
+
+[Backdrop](backdrop.md) gives the full behaviour and the messages.
+
+## Using it
+
+### Pins
+
+- Drag a file or a directory from a Filer window to the desktop to pin it.
+  The Pinboard keeps the path. It does not copy the file.
+- Drag a PNG to the desktop with SHIFT held to make it the backdrop image.
+- SELECT on an icon selects it alone. ADJUST adds it to the selection or
+  removes it.
+- SELECT on the empty desktop clears the selection.
+- Drag on the empty desktop to select the icons inside a box. With SELECT
+  the box replaces the selection. With ADJUST the box adds to it.
+- Drag a selected icon to move the selection. Drop it on another window to
+  send the files to that window.
+- Double-click an icon to open it. A directory opens in a Filer window.
+
+The Pinboard takes no keys.
+
+### Menu
+
+MENU on the desktop opens the Pinboard menu. MENU on an icon when nothing is
+selected selects that icon.
+
+- **Display ⇒ Dithering ⇒**: Nearest, Bayer or Blue noise. It sets how the
+  backdrop image is drawn on screens with few colours. The default is Blue
+  noise.
+- **Backdrop ⇒**
+  - **Colour ⇒**: the colour picker for the backdrop fill.
+  - **Pattern ⇒**: Solid, Grey, Diagonal, Dots, Grid or Crosshatch.
+  - **Image ⇒**: None, Centre, Tile or Scale. Centre, Tile and Scale use the
+    selected PNG pin, or the current image. They are shaded when there is
+    neither.
+  - **Clear**: puts back the theme's backdrop. It is shaded while there is no
+    image.
+- **Selection ⇒**
+  - **Open**: opens each selected icon.
+  - **Reveal**: opens a Filer window on the directory that holds each
+    selected icon.
+  - **Remove**: unpins the selected icons. It does not delete the files.
+- **Select all**
+- **Clear selection**
+- **Tidy**: moves every icon onto the grid, packed from the top left.
+
+**Selection ⇒** and **Clear selection** are shaded when nothing is selected.
+**Select all** and **Tidy** are shaded when there are no pins.
+
+## Internals
+
+The Pinboard makes one window with the `wuss_WINDOW_BACKDROP` flag. Wuss
+keeps that window the size of the screen and at the back of every other
+window. A second Pinboard does not start.
+
+Pins sit on a grid of cells 96 pixels wide. The grid keeps clear of the icon
+bar. A drop on a filled cell goes to the nearest free cell. Pinning a path
+that is already pinned moves its icon.
+
+Other tasks talk to the Pinboard with messages:
+
+- `wuss_MESSAGE_PINBOARD_PIN` pins a path without a drag.
+- `wuss_MESSAGE_PINBOARD_ACTOR` adds, moves or removes an actor. The
+  Pinboard holds up to 24 actors. It borrows each actor's bitmap and does
+  not copy it.
+- `wuss_MESSAGE_PINBOARD_ACTOR_CLICK` and `wuss_MESSAGE_PINBOARD_ACTOR_DROP`
+  tell the owner about a click or a drag on its actor.
+
+When a task closes, the Pinboard removes that task's actors.
+
+The pins are not saved. They go when the app quits.
