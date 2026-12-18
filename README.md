@@ -57,7 +57,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Ball — bouncing ball
   - Chase H.Q. — the [ZX Spectrum game port](https://github.com/dpt/ChaseHQ) (desktop only)
   - The Great Escape — the [ZX Spectrum game port](https://github.com/dpt/The-Great-Escape-in-C) (desktop only)
-  - Minesweeping — minesweeper
+  - [Minesweeping](https://github.com/dpt/Wuss/blob/main/docs/windowing/minesweeping.md) — minesweeper
   - Sudoku — sudoku
 - **Image**
   - [Dithering](https://github.com/dpt/Wuss/blob/main/docs/windowing/dithering.md) — error-diffusion dithering
