@@ -76,7 +76,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - [Chars](https://github.com/dpt/Wuss/blob/main/docs/windowing/chars.md) — bitmap font glyph grid with a font picker
   - [Jottings](https://github.com/dpt/Wuss/blob/main/docs/windowing/jottings.md) — sticky notes in Markdown
   - [Lettering](https://github.com/dpt/Wuss/blob/main/docs/windowing/lettering.md) — bitmap font editor
-  - Reading — Markdown and text file reader
+  - [Reading](https://github.com/dpt/Wuss/blob/main/docs/windowing/reading.md) — Markdown and text file reader
   - [Tagging](https://github.com/dpt/Wuss/blob/main/docs/windowing/tagging.md) — tag cloud
 - **Utilities**
   - Clock — analogue clock

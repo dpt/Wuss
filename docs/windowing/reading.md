@@ -1,0 +1,58 @@
+# [Wuss](https://github.com/dpt/Wuss) > reading
+
+Reading shows Markdown and plain text files in the `wuss` app. The text
+wraps to the window's width, in a bitmap font that you choose.
+
+The sources are:
+
+- `apps/wuss/tasks/reading/reading.c`: the window, menu and file loading.
+- `apps/wuss/tasks/common/mdfamily.c`: the font family and its faces.
+- `apps/wuss/tasks/common/textstyle.c`: the Spacing, Alignment and Colours
+  submenus. Lettering uses them too.
+
+DPTLib's `text/mdtext.h` lays out and draws the text.
+
+## Using it
+
+Drop a text file on the Reading icon, or double-click one in Filing, to
+open it in a new window. Drop another file on the window to show that one
+in its place.
+
+A file whose name ends in `.md` is read as Markdown. Any other file is
+plain text. Bold, italic and bold italic spans use the font's own faces,
+where it has them. Other Markdown spans show in a fixed tint.
+
+Reading refuses a file that holds a NUL byte, as it is not text. It reports
+"<file> is not a text file", or "Cannot read <file>" if the file does not
+load. A file dropped on the icon that does not load opens no window.
+
+Reading has no keys.
+
+### Menu
+
+- **Font ⇒**: the font families in `resources/bmfonts`, by family and then
+  style. The shown family is ticked. Until you pick one, Reading uses the
+  system font, and follows it when it changes.
+- **Spacing ⇒**: Normal, Letter, Word or Letter+Word. Normal is the
+  default.
+- **Alignment ⇒**: Left, Centre or Right, for each line. Left is the
+  default.
+- **Colours ⇒**: **Foreground** and **Background** open the shared colour
+  menu. Background also offers None, which draws the text straight onto the
+  window's background. Black on None is the default.
+- **Reset**: puts the font, spacing, alignment and colours back as a new
+  window has them.
+
+## Internals
+
+`mdtext` caches the layout. It lays the text out again only when the text,
+a font, the spacing, the alignment or the width changes. So a redraw can
+call `mdtext_layout` each time at little cost.
+
+The document height follows the number of lines. Reading sets it on an idle
+event, not in a redraw, as `wuss_window_set_doc` invalidates the content.
+The document is as wide as the screen allows, so the window can be widened
+and the text reflows.
+
+On RISC OS every leafname matches `.md`, so Reading reads every file there
+as Markdown.
