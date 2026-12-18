@@ -198,8 +198,8 @@ through messages.
   opens the shared colourmenu.
 - The note text is Markdown, rendered with DPTLib's `text/mdtext`, which the
   Reading task also uses.
-- Menu: `New note`, `Colour >`, `Edit` (a toggle between editing the source
-  and showing the rendered text), `Pin to backdrop` and `Delete`. A
+- Menu: `New note`, `Colour >`, `Font >`, `Edit` (a toggle between editing
+  the source and showing the rendered text), `Pin to backdrop` and `Delete`. A
   double-click on a rendered note also starts editing. ESC stops it.
 - Editing happens at a movable caret. A click places it. A double-click on
   a rendered note places it near that point in the source. The arrow keys,
@@ -248,7 +248,8 @@ through messages.
   asks first and then deletes the file as well. A pinned icon for a deleted
   file stays, as for any missing file.
 - When it starts, the task opens one welcome note that explains the desktop
-  to new users. It opens again each time the task starts.
+  to new users. Once the user closes or deletes it, the choices file
+  records that, and it does not open again.
 
 ## Interaction summary
 
