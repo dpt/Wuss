@@ -74,7 +74,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Compositing — Porter-Duff compositing
 - **Text**
   - Chars — bitmap font glyph grid with a font picker
-  - Jottings — sticky notes in Markdown
+  - [Jottings](https://github.com/dpt/Wuss/blob/main/docs/windowing/jottings.md) — sticky notes in Markdown
   - [Lettering](https://github.com/dpt/Wuss/blob/main/docs/windowing/lettering.md) — bitmap font editor
   - Reading — Markdown and text file reader
   - Tagging — tag cloud
