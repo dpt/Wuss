@@ -237,6 +237,56 @@ lettering_samples[] =
 
 #define LT_SAMPLES ((int) NELEMS(lettering_samples))
 
+/* the languages submenu's rows: a pangram, or near one, for each language
+ * that Latin-1 covers, UTF-8 encoded */
+static const struct
+{
+  const char *name;
+  const char *text;
+}
+lettering_languages[] =
+{
+  { "Catalan",
+    "Jove xef, porti whisky amb quinze gla\xC3\xA7ons d'hidrogen, coi!" },
+  { "Danish",
+    "H\xC3\xB8j bly gom vandt fr\xC3\xA6k sexquiz p\xC3\xA5 wc." },
+  { "Dutch",
+    "Pa's wijze lynx bezag vroom het fikse aquaduct." },
+  { "Finnish",
+    "T\xC3\xB6rkylempij\xC3\xA4vongahdus." },
+  { "French",
+    "Voyez le brick g\xC3\xA9" "ant que j'examine pr\xC3\xA8s du wharf." },
+  { "German",
+    "Victor jagt zw\xC3\xB6lf Boxk\xC3\xA4mpfer quer \xC3\xBC" "ber "
+    "den gro\xC3\x9F" "en Sylter Deich." },
+  { "Icelandic",
+    "K\xC3\xA6mi n\xC3\xBD \xC3\xB6xi h\xC3\xA9r, ykist "
+    "\xC3\xBEj\xC3\xB3" "fum n\xC3\xBA b\xC3\xA6\xC3\xB0i v\xC3\xADl "
+    "og \xC3\xA1" "drepa." },
+  { "Irish",
+    "D'fhuascail \xC3\x8Dosa, \xC3\x9Armhac na h\xC3\x93ighe "
+    "Beannaithe, p\xC3\xB3r \xC3\x89" "ava agus \xC3\x81" "dhaimh." },
+  { "Italian",
+    "Quel vituperabile xenofobo zelante assaggia il whisky ed esclama: "
+    "alleluja!" },
+  { "Norwegian",
+    "V\xC3\xA5r s\xC3\xA6re Zulu fra bade\xC3\xB8ya spilte jo whist og "
+    "quickstep i min taxi." },
+  { "Portuguese",
+    "Lu\xC3\xADs arg\xC3\xBCia \xC3\xA0 J\xC3\xBAlia que "
+    "\xC2\xAB" "bra\xC3\xA7\xC3\xB5" "es, f\xC3\xA9, ch\xC3\xA1, "
+    "\xC3\xB3xido, p\xC3\xB4r, z\xC3\xA2ng\xC3\xA3o\xC2\xBB eram "
+    "palavras do portugu\xC3\xAAs." },
+  { "Spanish",
+    "El veloz murci\xC3\xA9lago hind\xC3\xBA com\xC3\xAD" "a feliz "
+    "cardillo y kiwi. La cig\xC3\xBC" "e\xC3\xB1" "a tocaba el "
+    "saxof\xC3\xB3n detr\xC3\xA1s del palenque de paja." },
+  { "Swedish",
+    "Yxskaftbud, ge v\xC3\xA5r WC-zonm\xC3\xB6 IQ-hj\xC3\xA4lp." }
+};
+
+#define LT_LANGUAGES ((int) NELEMS(lettering_languages))
+
 /* whole-glyph operations */
 enum
 {
@@ -362,7 +412,9 @@ typedef struct lettering
   wuss_menu_t         pv_menu;
   wuss_menu_item_t    pv_items[LT_PV__COUNT];
   wuss_menu_t         sample_menu;
-  wuss_menu_item_t    sample_items[LT_SAMPLES];
+  wuss_menu_item_t    sample_items[LT_SAMPLES + 1]; /* + Languages */
+  wuss_menu_t         language_menu;
+  wuss_menu_item_t    language_items[LT_LANGUAGES];
   wuss_menu_t         scale_menu;
   wuss_menu_item_t    scale_items[LT_SCALES];
   textstyle_t         style;     /* the preview's spacing, alignment and
@@ -3071,7 +3123,15 @@ static void lettering_menus_build(lettering_t *lt)
                    (lettering_samples[i].name != NULL) ?
                      lettering_samples[i].name : lettering_samples[i].text,
                    wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(lt->sample_menu, "Sample", lt->sample_items, LT_SAMPLES);
+  for (i = 0; i < LT_LANGUAGES; i++)
+    WUSS_MENU_ITEM(lt->language_items, i, lettering_languages[i].name,
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->language_menu, "Languages", lt->language_items,
+                  LT_LANGUAGES);
+  WUSS_MENU_ITEM_MENU(lt->sample_items, LT_SAMPLES, "Languages",
+                      wuss_MENU_ITEM_NONE, &lt->language_menu);
+  WUSS_MENU_TITLE(lt->sample_menu, "Sample", lt->sample_items,
+                  LT_SAMPLES + 1);
 
   for (i = 0; i < LT_SCALES; i++)
     WUSS_MENU_ITEM(lt->scale_items, i, lettering_scale_names[i],
@@ -3287,13 +3347,15 @@ static result_t lettering_menu_select(lettering_t        *lt,
     return result_OK;
   }
 
-  if (menu == &lt->sample_menu)
+  if (menu == &lt->sample_menu || menu == &lt->language_menu)
   {
-    if (lt->field == NULL)
+    if (lt->field == NULL || (menu == &lt->sample_menu && index >= LT_SAMPLES))
       return result_OK;
 
     rc = wuss_icon_set_text(lt->preview, lt->field,
-                            lettering_sample_text(lt, index));
+                            (menu == &lt->language_menu) ?
+                              lettering_languages[index].text :
+                              lettering_sample_text(lt, index));
     if (rc != result_OK)
       return rc;
 

@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Lettering: C1 Controls and Latin-1 Supplement preview samples.
+- Lettering: a Languages submenu of preview samples, with a pangram in each
+  language that Latin-1 covers.
 - Lettering: Face > Populate gives each character of a Unicode range a box
   glyph to draw over. It keeps the glyphs that the face already has.
 
