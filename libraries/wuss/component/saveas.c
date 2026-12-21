@@ -551,6 +551,7 @@ static result_t saveas_box_get(wuss_t *wuss, saveas_box_t **out)
   size2d_t         size;
   box_t            boxes[SA__LIMIT];
   wuss_task_desc_t desc;
+  wuss_task_t     *parent;
 
   if (wuss->saveas != NULL)
   {
@@ -573,7 +574,13 @@ static result_t saveas_box_get(wuss_t *wuss, saveas_box_t **out)
   desc.handle    = saveas_task_handle;
   desc.task_data = box;
   desc.name      = "SaveAs";
+  /* The box is shared by every app, so its task has no parent. Parented
+   * to the app that made it first, it would be reaped with that app while
+   * other apps' handles still point at its window. */
+  parent            = wuss->task_parent;
+  wuss->task_parent = NULL;
   rc = wuss_task_create(wuss, &desc, &box->task);
+  wuss->task_parent = parent;
   if (rc != result_OK)
     goto failure;
 
