@@ -288,6 +288,18 @@ void wuss_gridview_set_drag(wuss_gridview_t         *gridview,
 void wuss_gridview_set_ordered(wuss_gridview_t *gridview, int ordered);
 
 /**
+ * Say whether a SHIFT click acts on a range: every item from the last one
+ * clicked or selected without SHIFT to the one clicked. SELECT selects only
+ * the range. ADJUST toggles the clicked item and gives the rest of the range
+ * its new state, leaving other items alone. Off at create, so that a task
+ * can give SHIFT clicks and drags its own meaning.
+ *
+ * \param[in] gridview Handle.
+ * \param[in] ranges   Non-zero for SHIFT clicks to act on ranges.
+ */
+void wuss_gridview_set_ranges(wuss_gridview_t *gridview, int ranges);
+
+/**
  * Free a grid view. Safe to pass NULL.
  *
  * \param[in] doomed Handle to free, or NULL.

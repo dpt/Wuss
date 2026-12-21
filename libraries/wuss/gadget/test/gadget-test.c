@@ -733,6 +733,55 @@ StringSetOK: ;
     wuss_gridview_select(gv, (int) NELEMS(gridview_test_labels));
     if (!wuss_gridview_is_selected(gv, 2)) goto GridViewFail;
 
+    /* SHIFT clicks act on the range from the last plain click, but only once
+     * asked to */
+    {
+      static const struct
+      {
+        int           item;
+        wuss_button_t button;
+        int           shift;
+        int           ranges;
+        int           expect; /* selected items, as bits */
+      }
+      clicks[] =
+      {
+        { 0, wuss_BUTTON_SELECT, 0, 1, 1 },
+        { 2, wuss_BUTTON_SELECT, 1, 0, 4 }, /* not asked to: a plain click */
+        { 0, wuss_BUTTON_SELECT, 1, 1, 7 }, /* backwards from item 2 */
+        { 1, wuss_BUTTON_SELECT, 1, 1, 6 }, /* same origin, shorter range */
+        { 0, wuss_BUTTON_ADJUST, 0, 1, 7 },
+        { 1, wuss_BUTTON_ADJUST, 1, 1, 4 }, /* deselects 0 and 1 only */
+        { 1, wuss_BUTTON_ADJUST, 1, 1, 7 }, /* and selects them again */
+        { 1, wuss_BUTTON_SELECT, 0, 1, 7 }, /* selected: moves the origin */
+        { 2, wuss_BUTTON_SELECT, 1, 1, 6 }
+      };
+
+      int i, j, got;
+
+      wuss_gridview_clear_selection(gv);
+      ev.kind              = wuss_EVENT_MOUSE;
+      ev.data.mouse.action = wuss_MOUSE_DOWN;
+      for (i = 0; i < (int) NELEMS(clicks); i++)
+      {
+        wuss_gridview_set_ranges(gv, clicks[i].ranges);
+        wuss_set_modifiers(gvwuss, clicks[i].shift ? wuss_KEY_MOD_SHIFT
+                                                   : wuss_KEY_MOD_NONE);
+        ev.data.mouse.point  = GV_ON_LABEL(gvcell, clicks[i].item);
+        ev.data.mouse.button = clicks[i].button;
+        if (!wuss_gridview_handle_event(gv, &ev, &gvrc)) goto GridViewFail;
+
+        got = 0;
+        for (j = 0; j < (int) NELEMS(gridview_test_labels); j++)
+          if (wuss_gridview_is_selected(gv, j))
+            got |= 1 << j;
+        if (got != clicks[i].expect) goto GridViewFail;
+      }
+      wuss_set_modifiers(gvwuss, wuss_KEY_MOD_NONE);
+      wuss_gridview_set_ranges(gv, 0);
+      wuss_gridview_select(gv, 2);
+    }
+
     /* arrows move the selection from item 2 in the one column: Up selects
      * only item 1; Down stops at the last item and Left at the column's
      * edge, both still consumed; a Ctrl chord is declined */

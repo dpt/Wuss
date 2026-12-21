@@ -77,7 +77,8 @@ enum
   gridview_FLAG_POW2        = 1u << 2, /* columns restricted to 1, 2, 4... */
   gridview_FLAG_SELECTABLE  = 1u << 3,
   gridview_FLAG_FIXED_CELL  = 1u << 4, /* cell set by the caller */
-  gridview_FLAG_HAS_BG      = 1u << 5  /* bg replaces window_bg */
+  gridview_FLAG_HAS_BG      = 1u << 5, /* bg replaces window_bg */
+  gridview_FLAG_RANGES      = 1u << 6  /* SHIFT clicks act on ranges */
 };
 
 struct wuss_gridview
@@ -879,6 +880,37 @@ static void gridview_clear_selected(wuss_gridview_t *gv)
   gv->menu_index = -1;
 }
 
+/* A SHIFT click on item "index": act on every item from the cursor to it.
+ * SELECT selects only those. ADJUST toggles "index" and gives the others its
+ * new state, leaving items outside the range alone. The cursor stays put, so
+ * a further SHIFT click measures from the same item. */
+static void gridview_click_range(wuss_gridview_t *gv,
+                                 int              index,
+                                 wuss_button_t    button)
+{
+  int select, first, last, i;
+
+  if (gv->cursor < 0 || gv->cursor >= gv->count)
+    gv->cursor = index;
+
+  select = 1;
+  if (button & wuss_BUTTON_ADJUST)
+    select = !bitvec_get(gv->selected, (bitvec_index_t) index);
+  else
+    gridview_clear_selected(gv);
+
+  first = MIN(gv->cursor, index);
+  last  = MAX(gv->cursor, index);
+  for (i = first; i <= last; i++)
+  {
+    if (bitvec_get(gv->selected, (bitvec_index_t) i) == select)
+      continue;
+
+    (void) bitvec_toggle(gv->selected, (bitvec_index_t) i);
+    gridview_invalidate_cell(gv, i);
+  }
+}
+
 /* No pause zones: the band scrolls the grid only once past its edges. */
 static const inset_t gridview_band_zones = INSET(0, 0, 0, 0);
 
@@ -1299,21 +1331,28 @@ int wuss_gridview_handle_event(wuss_gridview_t    *gv,
     {
       /* no selection state to change */
     }
+    else if ((gv->flags & gridview_FLAG_RANGES) &&
+             (gv->window->task->wuss->modifiers & wuss_KEY_MOD_SHIFT))
+    {
+      gridview_click_range(gv, index, event->data.mouse.button);
+    }
     else if (event->data.mouse.button & wuss_BUTTON_ADJUST)
     {
       gv->cursor = index;
       (void) bitvec_toggle(gv->selected, (bitvec_index_t) index);
       gridview_invalidate_cell(gv, index);
     }
-    else if ((event->data.mouse.button & wuss_BUTTON_SELECT) &&
-             !bitvec_get(gv->selected, (bitvec_index_t) index))
+    else if (event->data.mouse.button & wuss_BUTTON_SELECT)
     {
-      /* a SELECT on an item already selected changes nothing, so the whole
-       * selection can still be dragged */
-      gridview_clear_selected(gv);
-      (void) bitvec_set(gv->selected, (bitvec_index_t) index);
-      gridview_invalidate_cell(gv, index);
       gv->cursor = index;
+      /* a SELECT on an item already selected leaves the selection alone, so
+       * all of it can still be dragged */
+      if (!bitvec_get(gv->selected, (bitvec_index_t) index))
+      {
+        gridview_clear_selected(gv);
+        (void) bitvec_set(gv->selected, (bitvec_index_t) index);
+        gridview_invalidate_cell(gv, index);
+      }
     }
 
     if ((event->data.mouse.button & wuss_BUTTON_DOUBLE) &&
@@ -1591,6 +1630,14 @@ void wuss_gridview_set_ordered(wuss_gridview_t *gv, int ordered)
     gv->flags |= gridview_FLAG_ORDERED;
   else
     gv->flags &= ~gridview_FLAG_ORDERED;
+}
+
+void wuss_gridview_set_ranges(wuss_gridview_t *gv, int ranges)
+{
+  if (ranges)
+    gv->flags |= gridview_FLAG_RANGES;
+  else
+    gv->flags &= ~gridview_FLAG_RANGES;
 }
 
 void wuss_gridview_set_draw(wuss_gridview_t         *gv,

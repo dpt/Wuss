@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   language that Latin-1 covers.
 - Lettering: Face > Populate gives each character of a Unicode range a box
   glyph to draw over. It keeps the glyphs that the face already has.
+- Lettering: Shift-SELECT in the grid selects a range of glyphs. Shift-ADJUST
+  adds a range to the selection or takes one out. Other tasks can turn this on
+  for a grid with `wuss_gridview_set_ranges`.
 
 ### Changed
 

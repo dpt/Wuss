@@ -48,6 +48,10 @@ title is the face's leaf name, starred while there are unsaved changes.
 - Selection follows the RISC OS rules. SELECT selects one cell, ADJUST
   toggles a cell, and a drag on empty space draws out a rubber band. Arrow
   keys move the selection.
+- Shift-click acts on a range: every cell from the last one clicked without
+  Shift to this one. Shift-SELECT selects only the range. Shift-ADJUST
+  toggles the clicked cell and gives the rest of the range its new state, so
+  it adds a range to the selection or takes one out.
 - Double-click a cell, or press Return, to open that glyph's editor.
 - Drag a cell to another cell to move the glyph there with SELECT, or to copy
   it with ADJUST. A move takes the codepoints with it. A copy takes none, as

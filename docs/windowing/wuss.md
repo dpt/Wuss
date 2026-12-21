@@ -261,6 +261,8 @@ When `wuss_config_t::mouse.outline_drags` is set (the Configuring task's "Solid 
 
 In a gridview whose items the user can reorder, call `wuss_gridview_set_ordered`. A drag within the grid then moves the whole selection, and an I-beam insertion marker shows where it will land. At the drop, the task asks `wuss_gridview_insertion` for that place and moves its own items. The task must forward `wuss_EVENT_IDLE` to the gridview. The effect stack uses it.
 
+Call `wuss_gridview_set_ranges` to make SHIFT clicks in a gridview select and deselect ranges. It is off by default because some tasks, such as Filing, give SHIFT clicks and drags another meaning. Lettering uses it.
+
 ### Grabbing
 
 `wuss_drag_start_grab(wuss, window)` starts a core drag that draws nothing. It scrolls `window` instead, and keeps the content under the pointer as the pointer moves. Call it from the handler of a content `wuss_MOUSE_DOWN`.

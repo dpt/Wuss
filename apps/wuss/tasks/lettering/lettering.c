@@ -3759,6 +3759,7 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   wuss_gridview_set_layout(lt->gv, 32, 1, wuss_STD_INSET);
   wuss_gridview_set_draw(lt->gv, lettering_draw_cell, 1);
   wuss_gridview_set_drag(lt->gv, lettering_drag);
+  wuss_gridview_set_ranges(lt->gv, 1);
   wuss_gridview_set_background(lt->gv, colour_rgb(0xFF, 0xFF, 0xFF));
   wuss_gridview_set_cell_size(lt->gv, cell);
   (void) wuss_window_resize(lt->base.window,
