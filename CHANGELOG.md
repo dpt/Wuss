@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Lettering: C1 Controls and Latin-1 Supplement preview samples.
+
 ## [0.30.0] - 2026-12-17
 
 ### Added
