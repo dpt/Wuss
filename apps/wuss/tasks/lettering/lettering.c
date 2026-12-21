@@ -1175,7 +1175,8 @@ static void lettering_item(wuss_gridview_t      *gridview,
 
 /* wuss_gridview_draw_fn_t: a glyph's first codepoint above its ink, with a
  * corner tick if it has more. A glyph no codepoint maps to is drawn in a
- * lighter grey, under the codepoint the implicit cmap would give it */
+ * lighter grey, under the codepoint the implicit cmap would give it, and
+ * its label inverts when selected */
 static result_t lettering_draw_cell(wuss_gridview_t    *gv,
                                     const wuss_event_t *event,
                                     int                 index,
@@ -1226,8 +1227,19 @@ static result_t lettering_draw_cell(wuss_gridview_t    *gv,
   snprintf(label, sizeof(label), "%04lX", cp);
   pos.x = screen_box->x0 + LT_PAD;
   pos.y = screen_box->y0 + LT_PAD + sys_ascent;
-  (void) bmfont_draw(sys, scr, label, (int) strlen(label), fg, bg, NULL, &pos,
-                     NULL);
+  if (ncps <= 0 && wuss_gridview_is_selected(gv, index))
+  {
+    /* selected and unallocated: invert the label so the selection shows */
+    screen_fill_rect(scr, pos.x, screen_box->y0 + LT_PAD,
+                     SIZE2D(lt->label_w, lt->label_h), fg);
+    (void) bmfont_draw(sys, scr, label, (int) strlen(label), bg, fg, NULL,
+                       &pos, NULL);
+  }
+  else
+  {
+    (void) bmfont_draw(sys, scr, label, (int) strlen(label), fg, bg, NULL,
+                       &pos, NULL);
+  }
 
   /* a triangle in the top right corner, inside the grid rule */
   if (ncps > 1)
