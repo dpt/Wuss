@@ -95,7 +95,6 @@ enum
   LT_GLYPH_INVERT,
   LT_GLYPH_FLIP_H,
   LT_GLYPH_FLIP_V,
-  LT_GLYPH_CHARACTERS,
   LT_GLYPH__COUNT
 };
 
@@ -130,6 +129,7 @@ enum
   LT_EDIT_PASTE,
   LT_EDIT_CLEAR,
   LT_EDIT_TRANSFORM,
+  LT_EDIT_CHARACTERS,
   LT_EDIT_SELECT_ALL,
   LT_EDIT_SELECT_NONE,
   LT_EDIT_FIND,
@@ -931,6 +931,18 @@ static int lettering_next_target(const lettering_t *lt, int *i)
       return (*i)++;
 
   return -1;
+}
+
+/* the only glyph an operation acts on, or -1 for none or several */
+static int lettering_sole_target(const lettering_t *lt)
+{
+  int i;
+  int gid;
+
+  i   = 0;
+  gid = lettering_next_target(lt, &i);
+
+  return lettering_next_target(lt, &i) < 0 ? gid : -1;
 }
 
 /* the ink op gives pixel (x, y) of a glyph that was before */
@@ -2394,8 +2406,8 @@ static int lettering_parse_cps(const char    *text,
   return n;
 }
 
-/* promptbox_fill_fn_t: the codepoints of the glyph whose editor the
- * menu is open on, with runs as ranges. opaque is the lettering_t */
+/* promptbox_fill_fn_t: the codepoints of the one glyph that the Edit menu
+ * acts on, with runs as ranges. opaque is the lettering_t */
 static void lettering_chars_fill(char *text, size_t size, void *opaque)
 {
   lettering_t  *lt;
@@ -2408,7 +2420,7 @@ static void lettering_chars_fill(char *text, size_t size, void *opaque)
 
   lt = opaque;
 
-  lt->chars_gid = lt->target >= 0 ? lt->editors[lt->target].gid : -1;
+  lt->chars_gid = lettering_sole_target(lt);
   if (lt->chars_gid < 0)
     return;
 
@@ -2499,6 +2511,7 @@ static result_t lettering_chars_accept(const char *text, void *opaque)
   rc = bmfont_set_codepoints(lt->font, gid, cps, n);
   lettering_commit(lt, 0); /* only OOM fails, and leaves a valid cmap */
   lettering_refresh(lt);
+  lettering_menu_update(lt); /* the Edit row names the glyph's character */
   if (rc != result_OK)
     return rc;
 
@@ -2900,6 +2913,8 @@ static void lettering_menu_update(lettering_t *lt)
                    targets && g.clip.ink != NULL);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_CLEAR, targets);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_TRANSFORM, targets);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_CHARACTERS,
+                   lettering_sole_target(lt) >= 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_ALL, lt->target < 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_NONE,
                    lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
@@ -2973,6 +2988,8 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_TRANSFORM, "Transform",
                         wuss_MENU_ITEM_PRE_OPEN,
                         letteringtransform_window(lt->transform));
+  WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_CHARACTERS, "Characters",
+                        wuss_MENU_ITEM_PRE_OPEN, promptbox_window(lt->chars));
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_ALL, "Select all",
                           wuss_MENU_ITEM_DASHED, "^A");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_NONE, "Clear selection",
@@ -3029,9 +3046,6 @@ static void lettering_menus_build(lettering_t *lt)
                           wuss_MENU_ITEM_NONE, WUSS_MENU_SHIFT "H");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_FLIP_V, "Flip vertically",
                           wuss_MENU_ITEM_NONE, WUSS_MENU_SHIFT "V");
-  WUSS_MENU_ITEM_WINDOW(items, LT_GLYPH_CHARACTERS, "Characters",
-                        wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
-                        promptbox_window(lt->chars));
   WUSS_MENU_TITLE(lt->glyph_menu, "Glyph", items, LT_GLYPH__COUNT);
 
   for (i = 0; i < LT_NIB__COUNT; i++)
@@ -3694,8 +3708,7 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
     return rc;
 
   lt->chars_gid = -1;
-  rc = promptbox_create(lt->base.wuss,
-                        &lt->glyph_items[LT_GLYPH_CHARACTERS],
+  rc = promptbox_create(lt->base.wuss, &lt->edit_items[LT_EDIT_CHARACTERS],
                         "Characters", "Set", lettering_chars_fill,
                         lettering_chars_accept, lt, &lt->chars);
   if (rc != result_OK)

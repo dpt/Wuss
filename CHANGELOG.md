@@ -14,6 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Lettering: Face > Populate gives each character of a Unicode range a box
   glyph to draw over. It keeps the glyphs that the face already has.
 
+### Changed
+
+- Lettering: Characters moves from the Glyph menu to the Edit menu, so it also
+  works on a single glyph selected in the grid.
+
 ## [0.30.0] - 2026-12-17
 
 ### Added

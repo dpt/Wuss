@@ -67,6 +67,11 @@ The grid's menu:
     corner. The target cell clips it.
   - **Clear** (`Delete`): wipes the ink.
   - **Transform**: opens the Transform box (see below).
+  - **Characters**: sets the codepoints that map to the glyph. Write each as
+    `U+0041`, as a range such as `U+0391..U+03A9` or as the character itself,
+    separated by commas or spaces. A codepoint that another glyph has moves to
+    this one. The box takes up to 256 codepoints. The row is shaded unless the
+    target is a single glyph.
   - **Select all** (`Ctrl-A`) and **Clear selection** (`Ctrl-Z`).
   - **Find** (`F4`): selects the glyph of the character that you type.
     Write characters as for the Characters box.
@@ -119,10 +124,6 @@ The editor's menu (Glyph) has:
 - **Nib size**: 2 to 6 pixels, for Round and Italic.
 - **Invert** (`Ctrl-I`), **Flip horizontally** (`Shift-H`) and **Flip vertically**
   (`Shift-V`).
-- **Characters**: sets the codepoints that map to this glyph. Write each as
-  `U+0041`, as a range such as `U+0391..U+03A9` or as the character itself,
-  separated by commas or spaces. A codepoint that another glyph has moves to
-  this one. The box takes up to 256 codepoints.
 
 ### Transform
 
