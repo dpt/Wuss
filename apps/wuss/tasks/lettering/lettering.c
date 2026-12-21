@@ -66,6 +66,7 @@
 #define LT_CUSTOM_MAX   1024 /* bytes of preview text */
 #define LT_SCALES       4   /* preview scales, 1x to 4x */
 #define LT_CHARS_MAX    256 /* codepoints the Characters box sets */
+#define LT_POPULATE_MAX 2048 /* codepoints Populate covers in one go */
 
 /* index i is (i + 1)x up to 9x, for the 1 to 9 keys */
 static const int lettering_zooms[] =
@@ -138,6 +139,7 @@ enum
 enum
 {
   LT_FACE_ADD_ROW,
+  LT_FACE_POPULATE,
   LT_FACE_CELL,
   LT_FACE_TRIM,
   LT_FACE_COMPACT,
@@ -300,6 +302,7 @@ typedef struct lettering
   promptbox_t        *chars;     /* sets a glyph's codepoints */
   int                 chars_gid; /* the glyph chars shows, or -1 */
   promptbox_t        *find;      /* selects the glyph of a character */
+  promptbox_t        *populate;  /* adds box glyphs for a Unicode range */
   letteringtransform_t *transform; /* thickens or outlines the targets */
   wuss_saveas_t      *pv_saveas; /* saves the preview as a PNG */
   int                 grid_scale; /* 1..LT_SCALES */
@@ -1150,14 +1153,14 @@ static void lettering_move_baseline(lettering_t *lt, int delta)
   lettering_refresh(lt);
 }
 
-/* another row of 32 blank glyphs. Not undoable */
-static result_t lettering_add_row(lettering_t *lt)
+/* add rows of 32 blank glyphs. Not undoable */
+static result_t lettering_add_rows(lettering_t *lt, int rows)
 {
   result_t rc;
 
   lettering_end_stroke(lt);
 
-  rc = bmfont_add_rows(lt->font, 1);
+  rc = bmfont_add_rows(lt->font, rows);
   if (rc != result_OK)
     return rc;
 
@@ -2563,6 +2566,145 @@ static result_t lettering_find_accept(const char *text, void *opaque)
   return result_OK;
 }
 
+/* ----- the Populate box ----- */
+
+/* promptbox_fill_fn_t: start with an example, to show the format */
+static void lettering_populate_fill(char *text, size_t size, void *opaque)
+{
+  NOT_USED(opaque);
+
+  snprintf(text, size, "U+0100, 128");
+}
+
+/* parse text as a base, U+0100 or the character itself, and a decimal
+ * length, apart by commas or spaces. Returns zero if it does not parse or
+ * the range is too long or leaves Unicode */
+static int lettering_parse_range(const char    *text,
+                                 unsigned long *base,
+                                 int           *length)
+{
+  const char *p;
+  char       *end;
+  long        n;
+
+  p = text + strspn(text, " ");
+  if (*p == '\0')
+    return 0;
+
+  if (lettering_is_uplus(p))
+  {
+    *base = strtoul(p + 2, &end, 16);
+    p     = end;
+  }
+  else
+  {
+    p += utf8_decode(p, (int) strlen(p), base);
+  }
+
+  if (*p != ',' && *p != ' ')
+    return 0;
+  p += strspn(p, ", ");
+  if (!isdigit((unsigned char) *p))
+    return 0;
+  n = strtol(p, &end, 10);
+  if (end[strspn(end, " ")] != '\0')
+    return 0;
+
+  if (n < 1 || n > LT_POPULATE_MAX || *base > 0x10FFFF ||
+      (unsigned long) n > 0x10FFFF - *base + 1)
+    return 0;
+
+  *length = (int) n;
+  return 1;
+}
+
+/* give each of the length codepoints from base a box glyph, unless it has a
+ * glyph already, as one undo step. Undo leaves any rows added, blank */
+static result_t lettering_populate(lettering_t  *lt,
+                                   unsigned long base,
+                                   int           length)
+{
+  result_t rc;
+  int     *gids;
+  int      need;
+  int      first;
+  int      i;
+
+  lettering_end_stroke(lt);
+
+  gids = malloc((size_t) length * sizeof(*gids));
+  if (gids == NULL)
+    return result_OOM;
+
+  need  = letteringface_populate_plan(lt->font, base, length, gids);
+  first = -1;
+  for (i = 0; i < length && first < 0; i++)
+    first = gids[i];
+  if (first < 0)
+  {
+    lettering_report(lt->base.wuss,
+                     "Every character in that range already has a glyph.");
+    rc = result_OK;
+    goto exit;
+  }
+
+  /* make the cmap explicit, so that new rows and advances map nothing */
+  rc = lettering_move_codepoints(lt, 0, 0);
+  if (rc != result_OK)
+    goto exit;
+
+  if (need > lt->count)
+  {
+    rc = lettering_add_rows(lt, DIVIDE_ROUNDING_UP(need - lt->count, 32));
+    if (rc != result_OK)
+      goto exit;
+  }
+
+  rc = lettering_begin_map(lt);
+  if (rc != result_OK)
+    goto exit;
+
+  for (i = 0; i < length && rc == result_OK; i++)
+  {
+    if (gids[i] < 0)
+      continue;
+    (void) lettering_touch(lt, gids[i]);
+    rc = letteringface_populate(lt->font, gids[i], base + (unsigned long) i);
+  }
+
+  lettering_commit(lt, 0); /* only OOM fails, and leaves a valid cmap */
+  lettering_refresh(lt);
+  wuss_gridview_select(lt->gv, first);
+  lettering_menu_update(lt);
+
+exit:
+  free(gids);
+
+  return rc;
+}
+
+/* promptbox_accept_fn_t: opaque is the lettering_t */
+static result_t lettering_populate_accept(const char *text, void *opaque)
+{
+  lettering_t  *lt;
+  unsigned long base;
+  int           length;
+  char          message[160];
+
+  lt = opaque;
+
+  if (!lettering_parse_range(text, &base, &length))
+  {
+    snprintf(message, sizeof(message),
+             "Write the first character and how many, such as U+0100, 128. "
+             "The most is %d at a time, up to U+10FFFF.", LT_POPULATE_MAX);
+    lettering_report(lt->base.wuss, message);
+    return result_OK;
+  }
+
+  return lettering_populate(lt, base, length);
+}
+
 /* ----- compact ----- */
 
 /* copy glyph from's advance and ink to glyph to, and give it from's
@@ -2843,6 +2985,9 @@ static void lettering_menus_build(lettering_t *lt)
 
   items = lt->face_items;
   WUSS_MENU_ITEM(items, LT_FACE_ADD_ROW, "Add row", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_WINDOW(items, LT_FACE_POPULATE, "Populate",
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        promptbox_window(lt->populate));
   WUSS_MENU_ITEM_MENU(items, LT_FACE_CELL, "Cell", wuss_MENU_ITEM_NONE,
                       &lt->cell_menu);
   WUSS_MENU_ITEM(items, LT_FACE_TRIM, "Trim", wuss_MENU_ITEM_NONE);
@@ -3056,7 +3201,7 @@ static result_t lettering_face_select(lettering_t *lt, int index)
   switch (index)
   {
   case LT_FACE_ADD_ROW:
-    return lettering_add_row(lt);
+    return lettering_add_rows(lt, 1);
   case LT_FACE_TRIM:
     if (!letteringface_trim_edges(lt->font, edges))
       break;
@@ -3207,6 +3352,8 @@ static void lettering_quit(lettering_t *lt)
   lt->chars = NULL;
   promptbox_destroy(lt->find);
   lt->find = NULL;
+  promptbox_destroy(lt->populate);
+  lt->populate = NULL;
   letteringtransform_destroy(lt->transform);
   lt->transform = NULL;
   wuss_saveas_destroy(lt->pv_saveas);
@@ -3557,6 +3704,13 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   rc = promptbox_create(lt->base.wuss, &lt->edit_items[LT_EDIT_FIND],
                         "Find", "Find", lettering_find_fill,
                         lettering_find_accept, lt, &lt->find);
+  if (rc != result_OK)
+    return rc;
+
+  rc = promptbox_create(lt->base.wuss, &lt->face_items[LT_FACE_POPULATE],
+                        "Populate: Base, Length", "Populate",
+                        lettering_populate_fill, lettering_populate_accept,
+                        lt, &lt->populate);
   if (rc != result_OK)
     return rc;
 

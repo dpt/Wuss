@@ -74,6 +74,11 @@ The grid's menu:
 - **Scale**: the size of the grid's cells.
 - **Face**:
   - **Add row**: adds a row of 32 blank glyphs.
+  - **Populate**: gives each character in a Unicode range a box glyph to draw
+    over. Write the first character and how many, such as "U+0100, 128". One
+    go covers at most 2048 characters. A character whose glyph has ink keeps
+    it, and an empty glyph gets a box. New glyphs go after the last cell in
+    use, with rows added to fit. Space characters stay blank.
   - **Cell**: adds or removes a column or row at one edge of every glyph's
     cell.
   - **Trim**: removes the blank margin outside every glyph's ink and advance
@@ -84,7 +89,8 @@ The grid's menu:
   - **Raise baseline** and **Lower baseline**: move the baseline by one row.
 
 You cannot undo Add row, Cell, Trim or Compact. Cell, Trim and Compact also
-clear the undo history, as they move glyphs or change the cell size.
+clear the undo history, as they move glyphs or change the cell size. Undo after
+Populate removes the boxes and their codepoints, but leaves the added rows.
 
 The menu shades the rows that do nothing for the current target.
 

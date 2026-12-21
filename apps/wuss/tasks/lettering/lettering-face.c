@@ -394,3 +394,68 @@ int letteringface_compacts(bmfont_t *font, int *map)
 
   return changes || count > MAX(1, DIVIDE_ROUNDING_UP(n, 32)) * 32;
 }
+
+/* ----- populate ----- */
+
+int letteringface_populate_plan(bmfont_t     *font,
+                                unsigned long base,
+                                int           length,
+                                int          *gids)
+{
+  int           count;
+  int           next;
+  int           i;
+  unsigned long cp;
+  int           gid;
+
+  count = bmfont_get_count(font);
+
+  /* new glyphs go after the last cell in use, so that they stay together */
+  for (next = count; next > 0; next--)
+    if (bmfont_get_codepoints(font, next - 1, NULL, 0) > 0 ||
+        letteringface_inked(font, next - 1))
+      break;
+
+  for (i = 0; i < length; i++)
+  {
+    cp  = base + (unsigned long) i;
+    gid = bmfont_lookup(font, cp);
+    if (cp >= 0xD800 && cp <= 0xDFFF)
+      gids[i] = -1; /* a surrogate is not a character */
+    else if (gid < 0)
+      gids[i] = next++;
+    else
+      gids[i] = letteringface_compact_keeps(font, gid) ? -1 : gid;
+  }
+
+  return MAX(count, next);
+}
+
+result_t letteringface_populate(bmfont_t *font, int gid, unsigned long cp)
+{
+  result_t rc;
+  int      w, h;
+  int      ascent;
+  int      x, y;
+
+  if (bmfont_lookup(font, cp) < 0)
+  {
+    rc = bmfont_set_codepoints(font, gid, &cp, 1);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  bmfont_get_info(font, &w, &h, &ascent, NULL);
+  bmfont_set_advance(font, gid, w - 1);
+  if (letteringface_is_space(cp))
+    return result_OK;
+
+  /* the last column stays blank, as letter spacing */
+  h = MIN(h, ascent);
+  for (y = 0; y < h; y++)
+    for (x = 0; x < w - 1; x++)
+      if (x == 0 || x == w - 2 || y == 0 || y == h - 1)
+        bmfont_set_ink(font, gid, x, y, 1);
+
+  return result_OK;
+}

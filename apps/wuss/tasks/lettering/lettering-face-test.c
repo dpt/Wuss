@@ -222,6 +222,49 @@ result_t letteringface_test(const char *resources)
     CHECK(map[gid] == gid);
 
   bmfont_destroy(font);
+  font = NULL;
+
+  printf("test: Populate boxes empty glyphs, adds missing ones and keeps the "
+         "rest\n");
+
+  /* one row, U+0020..U+003F, with ink in U+003E */
+  rc = bmfont_create_blank(NULL, 8, 8, 6, 1, &font);
+  CHECK(rc == result_OK);
+  bmfont_set_ink(font, 30, 3, 3, 1);
+
+  /* U+0020 is a space and U+003E has ink: both stay */
+  CHECK(letteringface_populate_plan(font, 0x20, 34, map) == 34);
+  for (i = 0; i < 34; i++)
+    CHECK(map[i] == ((i == 0 || i == 30) ? -1 : i));
+
+  /* surrogates get no glyph */
+  CHECK(letteringface_populate_plan(font, 0xD7FF, 2, map) == 33);
+  CHECK(map[0] == 32 && map[1] == -1);
+
+  /* the box spans columns 0..6 and rows 0..5 */
+  CHECK(letteringface_populate(font, 31, 0x3F) == result_OK);
+  CHECK(bmfont_get_ink(font, 31, 0, 0) && bmfont_get_ink(font, 31, 6, 5));
+  CHECK(!bmfont_get_ink(font, 31, 3, 3));
+  CHECK(!bmfont_get_ink(font, 31, 7, 0) && !bmfont_get_ink(font, 31, 0, 6));
+  CHECK(bmfont_get_advance(font, 31) == 7);
+
+  /* a new codepoint is mapped; a new space is mapped but stays blank */
+  rc = bmfont_set_codepoints(font, 0, NULL, 0); /* the cmap is now explicit */
+  CHECK(rc == result_OK);
+  rc = bmfont_add_rows(font, 1);
+  CHECK(rc == result_OK);
+  CHECK(letteringface_populate_plan(font, 0x9F, 2, map) == 64);
+  CHECK(map[0] == 32 && map[1] == 33);
+  CHECK(letteringface_populate(font, 32, 0x9F) == result_OK);
+  CHECK(letteringface_populate(font, 33, 0xA0) == result_OK);
+  CHECK(bmfont_lookup(font, 0x9F) == 32 && letteringface_inked(font, 32));
+  CHECK(bmfont_lookup(font, 0xA0) == 33 && !letteringface_inked(font, 33));
+
+  /* a second go has nothing to do */
+  CHECK(letteringface_populate_plan(font, 0x9F, 2, map) == 64);
+  CHECK(map[0] == -1 && map[1] == -1);
+
+  bmfont_destroy(font);
 
   return result_TEST_PASSED;
 
