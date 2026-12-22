@@ -272,11 +272,15 @@ typedef struct wuss_event
     iconbar_icon;
 
     /** wuss_EVENT_SCROLL: point is window-local content coordinates, as
-     * per mouse. delta's sign and units are as passed to wuss_scroll. */
+     * per mouse. delta's sign and units are as passed to wuss_scroll.
+     * modifiers are the keys held, as last passed to wuss_set_modifiers. The
+     * window has already scrolled, sideways with Shift, unless Ctrl is held:
+     * that wheel is the task's, to zoom with. */
     struct
     {
-      point_t point;
-      int     delta;
+      point_t              point;
+      int                  delta;
+      wuss_key_modifiers_t modifiers;
     }
     scroll;
 

@@ -116,7 +116,9 @@ codepoint. Each face can have 16 editors open.
 - Drag in the strip under the cell to set the advance width.
 - The arrow keys nudge the ink by one pixel. A run of nudges is one undo step.
 - `+` or `=` zooms in and `-` zooms out. `1` to `9` show the glyph at that
-  many times actual size. The zoom goes from 1x to 64x.
+  many times actual size. The zoom goes from 1x to 64x. Ctrl and the wheel
+  zoom too, and keep the point under the pointer in place. Over the grid or
+  the preview they change its scale.
 
 Each stroke is one undo step. The grid and the preview update when the stroke
 ends.

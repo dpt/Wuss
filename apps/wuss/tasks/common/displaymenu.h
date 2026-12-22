@@ -4,14 +4,19 @@
 #define TASKS_DISPLAYMENU_H
 
 #include <limits.h>
+#include <math.h>
 #include <stdint.h>
 
 #include "base/utils.h"
 #include "framebuf/screen.h"
+#include "geom/box.h"
+#include "geom/point.h"
 #include "geom/size.h"
 #include "wuss/component/scaleview.h"
 #include "wuss/menu.h"
+#include "wuss/task.h"
 #include "wuss/window.h"
+#include "wuss/wuss.h"
 
 /* a "Display" submenu whose one row opens a "Dithering" submenu with one row
  * per screen_dither_t, for a task to embed and hang off the top row of its
@@ -192,6 +197,93 @@ static inline int displaymenu_zoom_key(int                  code,
   }
 
   return percent;
+}
+
+/* the percent a wuss_EVENT_SCROLL zooms a view at percent to, or 0 if Ctrl is
+ * not held: up a notch zooms in as + does, down zooms out as - does */
+static inline int displaymenu_zoom_wheel(const wuss_event_t *event,
+                                         int                 percent)
+{
+  if ((event->data.scroll.modifiers & wuss_KEY_MOD_CTRL) == 0 ||
+      event->data.scroll.delta == 0)
+    return 0;
+
+  return displaymenu_zoom_key(event->data.scroll.delta > 0 ? '+' : '-',
+                              wuss_KEY_MOD_NONE, percent);
+}
+
+/* the image point to hold still through a zoom */
+typedef struct displaymenu_anchor
+{
+  int     pointed; /* under the pointer, else at the view's centre */
+  point_t pointer; /* on the screen */
+  double  x, y;    /* image point, in pixels at 1:1 */
+}
+displaymenu_anchor_t;
+
+/* where anchor is held, relative to the top left of window's content */
+static inline point_t
+displaymenu_anchor_at(const displaymenu_anchor_t *anchor,
+                      const wuss_window_t        *window)
+{
+  box_t content;
+
+  wuss_window_get_content_bounds(window, &content);
+  if (anchor->pointed)
+    return POINT(anchor->pointer.x - content.x0,
+                 anchor->pointer.y - content.y0);
+
+  return POINT((content.x1 - content.x0) / 2, (content.y1 - content.y0) / 2);
+}
+
+/* before a zoom from percent: note the image point under the pointer, or at
+ * the view's centre if the pointer is elsewhere. origin is the image's top
+ * left in window's document */
+static inline displaymenu_anchor_t
+displaymenu_anchor_get(const wuss_t        *wuss,
+                       const wuss_window_t *window,
+                       point_t              origin,
+                       int                  percent)
+{
+  displaymenu_anchor_t anchor;
+  box_t                content;
+  point_t              at;
+  point_t              scroll;
+
+  wuss_get_pointer(wuss, &anchor.pointer);
+  wuss_window_get_content_bounds(window, &content);
+  anchor.pointed = anchor.pointer.x >= content.x0 &&
+                   anchor.pointer.x < content.x1 &&
+                   anchor.pointer.y >= content.y0 &&
+                   anchor.pointer.y < content.y1;
+
+  at = displaymenu_anchor_at(&anchor, window);
+  wuss_window_get_scroll(window, &scroll);
+  anchor.x = (double) (scroll.x + at.x - origin.x) * 100.0 / percent;
+  anchor.y = (double) (scroll.y + at.y - origin.y) * 100.0 / percent;
+
+  return anchor;
+}
+
+/* after a zoom to percent, once window and its document are resized: scroll
+ * anchor's image point back to where it was, as far as the document allows,
+ * and redraw */
+static inline void
+displaymenu_anchor_restore(const displaymenu_anchor_t *anchor,
+                           wuss_window_t              *window,
+                           point_t                     origin,
+                           int                         percent)
+{
+  point_t at;
+  point_t scroll;
+  point_t want;
+
+  at     = displaymenu_anchor_at(anchor, window);
+  want.x = origin.x + (int) floor(anchor->x * percent / 100.0 + 0.5) - at.x;
+  want.y = origin.y + (int) floor(anchor->y * percent / 100.0 + 0.5) - at.y;
+  wuss_window_get_scroll(window, &scroll);
+  wuss_window_scroll_by(window, POINT(want.x - scroll.x, want.y - scroll.y));
+  wuss_window_invalidate_visible(window);
 }
 
 /* blit bm at percent with its top left at (x, y) */

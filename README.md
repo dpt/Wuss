@@ -83,7 +83,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - [Configuring](https://github.com/dpt/Wuss/blob/main/docs/windowing/configuring.md) — startup settings
   - [Hexing](https://github.com/dpt/Wuss/blob/main/docs/windowing/hexing.md) — hex editor
   - Pooling — system sprite pool viewer
-  - Shortcuts — keyboard shortcut list
+  - Shortcuts — keyboard and mouse shortcut list
 - **Toys**
   - Checker — checkerboard
   - Curving — draggable Bézier curve

@@ -154,6 +154,7 @@ makes an instance of its own.
 - The view zooms from 1% to 9999% (`+` and `-` step between 25% and 6400%,
   `1` to `9` set 100% to 900%, Menu > View > Display > Scale view sets any
   percentage, and Fit to screen / Fit to window sit directly in Display).
+  Ctrl and the wheel zoom too. A zoom keeps the point under the pointer in place.
   From 600% up a grey grid outlines each canvas pixel. Hold Space and drag
   with SELECT to pan the view.
 - The layers bar on the canvas's right edge lists the layers, the top one

@@ -1377,24 +1377,23 @@ static result_t painting_resize_accept(const paintingnew_params_t *params,
   return painting_changed(pt, was, &dirty);
 }
 
-/* Set the scale in percent, keeping the canvas point at the viewport's
- * centre steady. A stroke in progress is abandoned, as its points are in the
- * old scale's canvas. */
+/* Set the scale in percent, keeping the canvas point under the pointer, or
+ * else at the viewport's centre, steady. A stroke in progress is abandoned, as
+ * its points are in the old scale's canvas. */
 static result_t painting_set_scale(painting_task_t *pt, int scale)
 {
-  result_t   rc;
-  box_t      content;
-  int        vw, vh;
-  point_t    scroll;
-  size2d_t   old_doc;
-  stagebox_t boxes[stage_MAX_BOXES];
-  size_t     nboxes;
-  point_t    new_page;
-  size2d_t   size;
-  int        nw, nh;
-  point_t    cur;
-  double     cx, cy;
-  point_t    desired;
+  result_t             rc;
+  box_t                content;
+  int                  vw, vh;
+  point_t              scroll;
+  size2d_t             old_doc;
+  displaymenu_anchor_t anchor;
+  stagebox_t           boxes[stage_MAX_BOXES];
+  size_t               nboxes;
+  point_t              new_page;
+  size2d_t             size;
+  int                  nw, nh;
+  point_t              cur;
 
   scale = CLAMP(scale, wuss_SCALEVIEW_MIN, painting_max_scale(pt));
   if (scale == pt->scale)
@@ -1409,6 +1408,8 @@ static result_t painting_set_scale(painting_task_t *pt, int scale)
   vh = content.y1 - content.y0;
   wuss_window_get_scroll(pt->base.window, &scroll);
   wuss_window_get_doc(pt->base.window, &old_doc);
+  anchor = displaymenu_anchor_get(pt->base.wuss, pt->base.window, pt->page,
+                                  pt->scale);
 
   rc = painting_stage_layout(pt, scale, boxes, &nboxes, &new_page, &size);
   if (rc != result_OK)
@@ -1432,9 +1433,6 @@ static result_t painting_set_scale(painting_task_t *pt, int scale)
     return rc;
   }
 
-  cx = (double) (scroll.x + vw / 2 - pt->page.x) * 100.0 / pt->scale;
-  cy = (double) (scroll.y + vh / 2 - pt->page.y) * 100.0 / pt->scale;
-
   pt->held  = 0;
   pt->scale = scale;
   pt->page  = new_page;
@@ -1442,16 +1440,7 @@ static result_t painting_set_scale(painting_task_t *pt, int scale)
   if (pt == painting_scaleview.owner)
     (void) wuss_scaleview_set_percent(pt->scaleview, scale);
 
-  wuss_window_get_content_bounds(pt->base.window, &content);
-  vw = content.x1 - content.x0;
-  vh = content.y1 - content.y0;
-  wuss_window_get_scroll(pt->base.window, &cur);
-  desired = POINT(pt->page.x + (int) floor(cx * scale / 100.0 + 0.5) - vw / 2,
-                  pt->page.y + (int) floor(cy * scale / 100.0 + 0.5) - vh / 2);
-  wuss_window_scroll_by(pt->base.window,
-                        POINT(desired.x - cur.x, desired.y - cur.y));
-
-  wuss_window_invalidate_visible(pt->base.window);
+  displaymenu_anchor_restore(&anchor, pt->base.window, pt->page, scale);
   return result_OK;
 }
 
@@ -1968,6 +1957,17 @@ static result_t painting_handle(wuss_window_t      *window,
     if (window == pt->base.window && pt->sizebar != NULL)
       return painting_sizebar_relayout(pt);
     return result_OK;
+
+  case wuss_EVENT_SCROLL:
+  {
+    int percent;
+
+    if (window != pt->base.window)
+      return result_OK;
+
+    percent = displaymenu_zoom_wheel(event, pt->scale);
+    return percent > 0 ? painting_set_scale(pt, percent) : result_OK;
+  }
 
   case wuss_EVENT_KEY:
   {

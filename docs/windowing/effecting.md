@@ -65,7 +65,8 @@ Level, Reset and Apply are shaded while the stack is empty.
   [maskedit](maskedit.md).
 
 `+` or `=` zooms in and `-` zooms out, through 25% to 6400%. `1` to `9` set
-the zoom to 100% to 900%.
+the zoom to 100% to 900%. Ctrl and the wheel zoom too. A zoom
+keeps the point under the pointer in place.
 
 ## Internals
 

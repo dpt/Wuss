@@ -1,6 +1,6 @@
 # [Wuss](https://github.com/dpt/Wuss) > key reference
 
-Survey of every key the `wuss` app (`apps/wuss`) and its libraries react to. It splits them into two kinds:
+Survey of every key and mouse action that the `wuss` app (`apps/wuss`) and its libraries react to. It splits them into two kinds:
 
 - **system** keys, which wuss or the launcher handles, whatever has the focus
 - **application** keys, which one task handles when its window has the focus.
@@ -171,7 +171,7 @@ Direct keys:
 | compositing                         | Left / Right        | Previous / next operator                                |
 | configuring                         | Return              | Apply the Timing settings (Mousing window)              |
 | curving                             | Left / Right        | Previous / next curve kind                              |
-| curving                             | Up / Down           | Scroll (wheel equivalent)                               |
+| curving                             | Up / Down           | More / fewer segments, as the wheel                     |
 | dithering                           | T                   | Edit mask (toggles the Mask pane)                       |
 | dithering                           | `+` `=` / `-`       | Zoom in / out                                           |
 | dithering                           | `1`-`9`             | Zoom 100% to 900%                                       |
@@ -251,6 +251,108 @@ Direct keys:
 `zxtask` is the Spectrum games, Chase H.Q. and The Great Escape.
 
 Tasks with no key handling (all keys unclaimed): palette icons display reading pinboard pooling taskmanager. `keys` is the key-test task and records everything but the function keys.
+
+## Mouse actions
+
+The Shortcuts app lists these with the keys. SELECT, MENU and ADJUST are the left, middle and right buttons.
+
+### System mouse actions
+
+| Where                | Action                    | Does                                                       |
+| -------------------- | ------------------------- | ---------------------------------------------------------- |
+| Window content       | MENU                      | Open the task's menu                                       |
+| Window content       | Alt-MENU-drag             | Pan a window that scrolls                                  |
+| Window content       | Wheel                     | Scroll up or down                                          |
+| Window content       | Shift-Wheel               | Scroll sideways                                            |
+| Window content       | Ctrl-Wheel                | Left to the task: zoom, where it has a zoom                |
+| Titlebar             | SELECT-drag / ADJUST-drag | Move, raising the window / keeping its depth               |
+| Close icon           | SELECT                    | Close the window                                           |
+| Close icon           | ADJUST / Shift-ADJUST     | Close and open the parent directory / open the parent only |
+| Back icon            | SELECT / ADJUST           | Send to back / bring to front                              |
+| Toggle size icon     | SELECT or ADJUST          | Toggle full size (Shift = keep clear of the icon bar)      |
+| Resize icon          | SELECT-drag / ADJUST-drag | Resize, raising the window / keeping its depth             |
+| Scroll arrow or well | SELECT / ADJUST           | Step or page / the opposite way                            |
+| Scroll sausage       | SELECT-drag / ADJUST-drag | Scroll one axis / both axes                                |
+| Icon bar             | SELECT / MENU             | Open the app or its window / its menu                      |
+| Menu row             | SELECT / ADJUST           | Choose and close / choose and keep the menu open           |
+| Dialogue button      | SELECT / ADJUST           | Act and close / act and keep the dialogue open             |
+| Save dialogue        | SELECT-drag / ADJUST-drag | Save to a window / and keep the dialogue open              |
+| List item            | SELECT / ADJUST           | Select only this / toggle this                             |
+| List background      | SELECT-drag / ADJUST-drag | Select in a box / add a box to the selection               |
+| Colour ramp          | SELECT / SELECT-drag      | Add or pick a stop / move a stop                           |
+| Colour ramp          | Double SELECT / ADJUST    | Edit a stop's colour / delete a stop                       |
+| Mask editing         | SELECT-drag / ADJUST-drag | Paint / erase the mask                                     |
+
+Notes:
+
+- `wuss_scroll` does the plain and Shift-Wheel scrolling. It leaves Ctrl-Wheel to the task and passes the modifiers in `wuss_EVENT_SCROLL`.
+- A Ctrl-Wheel zoom keeps the point under the pointer in place. A key or menu zoom does so too while the pointer is over the view, and otherwise keeps the centre in place.
+- On macOS Cmd-Wheel also works, which helps when the system's own Ctrl-scroll zoom is on.
+- The RISC OS frontend has no wheel input.
+
+### Application mouse actions
+
+| Task                                 | Action                        | Does                                                              |
+| ------------------------------------ | ----------------------------- | ----------------------------------------------------------------- |
+| appsfiler filing                     | Double SELECT / Double ADJUST | Open item / and close this viewer                                 |
+| appsfiler filing                     | Shift-double-click            | Close the item's viewer if it is open                             |
+| filing                               | SELECT-drag / ADJUST-drag     | Copy to a viewer or load into an app / and close this viewer      |
+| filing                               | Shift-drag                    | Move to a viewer                                                  |
+| ball                                 | SELECT-drag / ADJUST          | Throw a ball / remove a ball                                      |
+| chars                                | SELECT on a glyph             | Zoom the glyph                                                    |
+| chars                                | SELECT / ADJUST elsewhere     | Next / previous page                                              |
+| checker                              | SELECT / ADJUST               | Next / previous pattern                                           |
+| checker                              | Wheel                         | Band width                                                        |
+| clock                                | SELECT / ADJUST               | Seconds / digital                                                 |
+| compositing                          | SELECT / ADJUST               | Next / previous operator                                          |
+| configuring                          | SELECT                        | Open a section                                                    |
+| configuring                          | Double SELECT / SELECT-drag   | Test the double-click / drag settings on the dog (Mousing window) |
+| curving                              | SELECT-drag / ADJUST          | Move a point / next curve kind                                    |
+| curving                              | Wheel                         | Number of segments                                                |
+| dithering effecting                  | SELECT                        | Show or hide the original                                         |
+| dithering effecting painting viewing | Ctrl-Wheel                    | Zoom at the pointer (viewing: not while tiled)                    |
+| dithering                            | Pointer move                  | Move the split (Compare)                                          |
+| dithering palette                    | Double SELECT                 | Edit a palette colour                                             |
+| doughnut                             | SELECT / ADJUST-drag          | Pause / rotate                                                    |
+| doughnut fern saturn sofa            | Wheel                         | Zoom                                                              |
+| duckling                             | SELECT / SELECT-drag          | Poke / move a duckling                                            |
+| effecting texturing                  | SELECT-drag                   | Reorder the effects (list window)                                 |
+| fern saturn                          | SELECT / ADJUST               | Next / previous seed                                              |
+| fireworks                            | SELECT / ADJUST               | Explosion / fleck explosion                                       |
+| gradient                             | SELECT / ADJUST               | Next / previous dither matrix                                     |
+| gradient                             | ADJUST-drag                   | Saturation (across), brightness (up and down)                     |
+| greebling                            | SELECT / ADJUST               | Reseed / next palette                                             |
+| hexing                               | SELECT                        | Place the cursor                                                  |
+| jottings                             | Double SELECT / SELECT        | Start editing / place the caret                                   |
+| lettering                            | Ctrl-Wheel                    | Zoom (editor), scale (grid, preview)                              |
+| lettering                            | Double SELECT                 | Edit the glyph (grid)                                             |
+| lettering                            | Shift-SELECT                  | Select a range (grid)                                             |
+| lettering                            | SELECT-drag / ADJUST-drag     | Move / copy a glyph (grid)                                        |
+| lettering                            | SELECT-drag / ADJUST-drag     | Toggle / clear ink (editor)                                       |
+| lettering                            | Drag in the strip             | Set the advance width (editor)                                    |
+| lettering                            | SELECT                        | Edit the glyph under the pointer (preview)                        |
+| minesweeping                         | SELECT / ADJUST               | Uncover, or clear round a number / flag                           |
+| orbing                               | SELECT / SELECT-drag          | Choose or aim a light / move it                                   |
+| oscillating                          | SELECT / ADJUST               | Next frequency pair / reverse the drift                           |
+| painting                             | SELECT / ADJUST               | Use the foreground / background colour                            |
+| painting                             | Space-drag                    | Pan the view                                                      |
+| painting                             | Shift-drag / Ctrl-drag        | Keep square or to 22.5 degree steps / draw from the centre        |
+| painting                             | Shift-drag / Alt-drag         | Add to / take from the selection (selection tools)                |
+| painting                             | SELECT-drag / ADJUST-drag     | Move / copy the selection (Move tool)                             |
+| painting                             | SELECT / ADJUST               | Set the foreground / background (swatches, Pick colour)           |
+| painting                             | ADJUST                        | Edit the colour (foreground and background chips)                 |
+| palette                              | SELECT                        | Choose a colour                                                   |
+| pinboard                             | SELECT / ADJUST               | Select / toggle a pin                                             |
+| pinboard                             | Double SELECT / SELECT-drag   | Open / move a pin                                                 |
+| pinboard                             | Shift and drop                | Set the image as the backdrop                                     |
+| resizing viewing                     | SELECT-drag                   | Pan the image (viewing tiled: move the tiles)                     |
+| sofa                                 | SELECT / ADJUST               | Pause / next model                                                |
+| sudoku                               | SELECT / ADJUST               | Move the cursor, then next / previous digit                       |
+| texturing                            | SELECT-drag / ADJUST          | Move the tile's origin / next colours                             |
+| texturing                            | SELECT-drag / Double SELECT   | Move a node or link / edit a node (graph window)                  |
+| zxtask                               | Ctrl-Wheel                    | Double size (up), single size (down)                              |
+
+`MENU` opens the task's menu, so the table leaves it out.
 
 ## Collisions to avoid
 

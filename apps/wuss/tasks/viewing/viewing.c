@@ -561,19 +561,53 @@ static result_t viewing_page(viewing_task_t *ic, int step)
   return result_OK;
 }
 
+/* The untiled image's top left in the document, as viewing_redraw puts it */
+static point_t viewing_origin(const viewing_task_t *ic)
+{
+  box_t      content;
+  size2d_t   img;
+  int        w, h;
+  stagebox_t boxes[stage_MAX_BOXES];
+  size_t     nboxes;
+  size_t     i;
+
+  if (ic->stage)
+  {
+    wuss_window_get_content_bounds(ic->base.window, &content);
+    img = viewing_scaled_size(ic);
+    stage_generate(&ic->stagecfg, content.x1 - content.x0,
+                   content.y1 - content.y0, img.w, img.h, &w, &h, boxes,
+                   &nboxes);
+    for (i = 0; i < nboxes; i++)
+      if (boxes[i].kind == stageboxkind_CONTENT)
+        return POINT(boxes[i].box.x0, h - boxes[i].box.y1);
+  }
+
+  return POINT(VIEWING_MARGINSZ, VIEWING_MARGINSZ);
+}
+
 /* Set the scale to percent, refitting the window. Tiling stays 1:1. */
 static result_t viewing_zoom(viewing_task_t *ic, int percent)
 {
+  result_t             rc;
+  displaymenu_anchor_t anchor;
+
   percent = CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
-  if (ic->tile || percent == ic->scale)
+  if (ic->tile || ic->base.window == NULL || percent == ic->scale)
     return result_OK;
 
+  anchor    = displaymenu_anchor_get(ic->base.wuss, ic->base.window,
+                                     viewing_origin(ic), ic->scale);
   ic->scale = percent;
   viewing_title(ic);
   if (ic == viewing_scaleview.owner)
     (void) wuss_scaleview_set_percent(ic->scaleview, percent);
-  wuss_window_invalidate_visible(ic->base.window);
-  return viewing_fit(ic);
+
+  rc = viewing_fit(ic);
+  displaymenu_anchor_restore(&anchor, ic->base.window, viewing_origin(ic),
+                             ic->scale);
+
+  return rc;
 }
 
 /* The scale at which the window's furniture and the image fit avail */
@@ -958,6 +992,14 @@ static result_t viewing_handle(wuss_window_t      *window,
   case wuss_EVENT_IDLE:
     viewing_idle(ic);
     return result_OK;
+
+  case wuss_EVENT_SCROLL:
+  {
+    int percent;
+
+    percent = displaymenu_zoom_wheel(event, ic->scale);
+    return percent > 0 ? viewing_zoom(ic, percent) : result_OK;
+  }
 
   case wuss_EVENT_KEY:
     return viewing_key(ic, event);

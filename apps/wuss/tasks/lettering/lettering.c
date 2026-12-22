@@ -37,6 +37,7 @@
 
 #include "../common/taskapp.h"
 #include "../common/common.h"
+#include "../common/displaymenu.h"
 #include "../common/promptbox.h"
 #include "../common/snapshot.h"
 #include "../common/textstyle.h"
@@ -1693,17 +1694,22 @@ static void lettering_editor_zoom(lettering_t        *lt,
                                   lettering_editor_t *ed,
                                   int                 zoom)
 {
-  size2d_t size;
+  displaymenu_anchor_t anchor;
+  size2d_t             size;
 
   zoom = CLAMP(zoom, 0, (int) NELEMS(lettering_zooms) - 1);
   if (zoom == ed->zoom)
     return;
 
+  anchor   = displaymenu_anchor_get(lt->base.wuss, ed->window,
+                                    POINT(LT_INSET, LT_INSET),
+                                    lettering_zooms[ed->zoom] * 100);
   ed->zoom = zoom;
   size     = lettering_editor_size(lt, zoom);
   (void) wuss_window_set_doc(ed->window, size);
   (void) wuss_window_resize(ed->window, size);
-  wuss_window_invalidate_visible(ed->window);
+  displaymenu_anchor_restore(&anchor, ed->window, POINT(LT_INSET, LT_INSET),
+                             lettering_zooms[zoom] * 100);
 }
 
 /* the cell, with the pixel grid from LT_GRID_ZOOM; the baseline and the
@@ -3587,6 +3593,39 @@ static result_t lettering_key(lettering_t        *lt,
   return result_WUSS_KEY_UNCLAIMED;
 }
 
+/* Ctrl and the wheel step the zoom of whichever window is under the pointer */
+static void lettering_wheel(lettering_t        *lt,
+                            wuss_window_t      *window,
+                            const wuss_event_t *event)
+{
+  int step;
+  int e;
+  int scale;
+
+  if ((event->data.scroll.modifiers & wuss_KEY_MOD_CTRL) == 0 ||
+      event->data.scroll.delta == 0)
+    return;
+
+  step = event->data.scroll.delta > 0 ? 1 : -1;
+  e    = lettering_editor_of(lt, window);
+  if (e >= 0)
+  {
+    lettering_editor_zoom(lt, &lt->editors[e], lt->editors[e].zoom + step);
+  }
+  else if (window == lt->base.window)
+  {
+    scale = CLAMP(lt->grid_scale + step, 1, LT_SCALES);
+    if (scale != lt->grid_scale)
+      lettering_set_grid_scale(lt, scale);
+  }
+  else if (window == lt->preview)
+  {
+    lt->scale = CLAMP(lt->scale + step, 1, LT_SCALES);
+    lettering_pv_ticks(lt);
+    wuss_window_invalidate_visible(lt->preview);
+  }
+}
+
 static result_t lettering_handle(wuss_window_t      *window,
                                  const wuss_event_t *event,
                                  void               *task_data)
@@ -3616,6 +3655,10 @@ static result_t lettering_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MOUSE:
     return lettering_mouse(lt, window, event);
+
+  case wuss_EVENT_SCROLL:
+    lettering_wheel(lt, window, event);
+    return result_OK;
 
   case wuss_EVENT_KEY:
     return lettering_key(lt, window, event);

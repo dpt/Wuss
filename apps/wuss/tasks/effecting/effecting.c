@@ -137,17 +137,25 @@ static displaymenu_scale_t effecting_scaleview;
 /* Set the view's scale to percent, clamped, refitting the window. */
 static result_t effecting_scale(effecting_task_t *ec, int percent)
 {
+  result_t             rc;
+  displaymenu_anchor_t anchor;
+
   if (ec->base.window == NULL)
     return result_OK;
 
+  anchor    = displaymenu_anchor_get(ec->base.wuss, ec->base.window,
+                                     POINT(0, 0), ec->scale);
   ec->scale = CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
   task_set_doc_title(ec->base.window, path_leaf(ec->path), "Effecting", 0,
                      ec->scale);
   if (ec == effecting_scaleview.owner)
     (void) wuss_scaleview_set_percent(ec->scaleview, ec->scale);
-  wuss_window_invalidate_visible(ec->base.window);
 
-  return effecting_fit(ec);
+  rc = effecting_fit(ec);
+  displaymenu_anchor_restore(&anchor, ec->base.window, POINT(0, 0),
+                             ec->scale);
+
+  return rc;
 }
 
 /* Fit the view to the screen (to_screen non-zero) or to the window. */
@@ -498,6 +506,17 @@ static result_t effecting_handle(wuss_window_t      *window,
       return result_OK;
     return task_close_adjust(ec->base.wuss, ec->base.delegate, window, ec->path,
                              event);
+
+  case wuss_EVENT_SCROLL:
+  {
+    int percent;
+
+    if (window != ec->base.window)
+      return result_OK;
+
+    percent = displaymenu_zoom_wheel(event, ec->scale);
+    return percent > 0 ? effecting_scale(ec, percent) : result_OK;
+  }
 
   case wuss_EVENT_KEY:
   {

@@ -98,9 +98,10 @@ result_t wuss_scroll(wuss_t *wuss, point_t p, int delta, wuss_window_t **hit)
     /* Note the pointer position before scrolling, so the event describes the
      * content the pointer was over when the wheel turned, not the content the
      * step below brings under it. */
-    event.kind               = wuss_EVENT_SCROLL;
-    event.data.scroll.point  = wuss__screen_to_doc(win, POINT(x, y));
-    event.data.scroll.delta   = delta;
+    event.kind                  = wuss_EVENT_SCROLL;
+    event.data.scroll.point     = wuss__screen_to_doc(win, POINT(x, y));
+    event.data.scroll.delta     = delta;
+    event.data.scroll.modifiers = wuss->modifiers;
 
 #ifdef WUSS_ICONS
     {
@@ -114,8 +115,13 @@ result_t wuss_scroll(wuss_t *wuss, point_t p, int delta, wuss_window_t **hit)
     }
 #endif
 
-    wuss__scroll_step(win, POINT(0, delta));
-    wuss__scroll_rehover(wuss, win, POINT(x, y));
+    /* Ctrl leaves the wheel to the task, to zoom with */
+    if ((wuss->modifiers & wuss_KEY_MOD_CTRL) == 0)
+    {
+      wuss__scroll_step(win, (wuss->modifiers & wuss_KEY_MOD_SHIFT) ?
+                               POINT(delta, 0) : POINT(0, delta));
+      wuss__scroll_rehover(wuss, win, POINT(x, y));
+    }
 
     return wuss__deliver(win->task, win, &event);
   }

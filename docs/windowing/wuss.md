@@ -223,7 +223,7 @@ typedef struct wuss_event
     struct { screen_t *scr; const box_t *content; }                                 redraw;
     struct { wuss_mouse_action_t action; point_t point; wuss_button_t button; }     mouse;
     struct { wuss_icon_t *icon; wuss_mouse_action_t action; wuss_button_t button; } icon;
-    struct { point_t point; int delta; }                                            scroll;
+    struct { point_t point; int delta; wuss_key_modifiers_t modifiers; }            scroll;
   }
   data;
 }
@@ -287,7 +287,7 @@ Resizing and Viewing use it for their document areas.
 
 ## Scrolling
 
-Each window has a scroll offset, `(0, 0)` by default. It is the point in the task's virtual content space that appears at the content area's top-left. `wuss_window_set_scroll(window, x, y)` moves it, and invalidates the content area so the next redraw uses the new offset. `wuss_window_get_scroll` reads it back. `wuss_scroll` applies this offset itself as Wuss's default scroll action, clamped to `doc` (set at window creation). It then also delivers `wuss_EVENT_SCROLL` to the task, if the task has a handle:
+Each window has a scroll offset, `(0, 0)` by default. It is the point in the task's virtual content space that appears at the content area's top-left. `wuss_window_set_scroll(window, x, y)` moves it, and invalidates the content area so the next redraw uses the new offset. `wuss_window_get_scroll` reads it back. `wuss_scroll` applies this offset itself as Wuss's default scroll action, clamped to `doc` (set at window creation). With Shift held (see `wuss_set_modifiers`), it scrolls sideways. With Ctrl held, it does not scroll, so that the task can zoom. It then also delivers `wuss_EVENT_SCROLL` to the task, if the task has a handle. The event carries the modifiers:
 
 - Window-local `x`/`y` in mouse and scroll events are in virtual content space. That is, the scroll offset is already added. `wuss_window_invalidate`'s `local_box` uses the same space.
 - A redraw event's `content` is still the on-screen (unscrolled) content box. A task reads the offset itself with `wuss_window_get_scroll`, to find which part of its content to paint there.

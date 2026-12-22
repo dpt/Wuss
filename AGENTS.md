@@ -78,7 +78,7 @@ On success the binary prints `++ Tests completed in Ns: N of N tests passed.`
 
 To drive the real `wuss` app headless:
 
-1. Write a script. The commands are `move`, `click`, `key`, `wait N`, `dump`, `png FILE` and `quit`. See `apps/wuss/script.h`.
+1. Write a script. The commands are `move`, `click`, `wheel`, `key`, `wait N`, `dump`, `png FILE` and `quit`. See `apps/wuss/script.h`.
 2. From the repo root, run `SDL_VIDEODRIVER=dummy build-sdl/wuss --script FILE`.
 
 `png` dumps the framebuffer, not the desktop. For the Painting task, see `apps/wuss/AGENTS.md`.
@@ -145,7 +145,7 @@ A new helper that does not depend on wuss belongs in DPTLib. Put it in the match
 
 ## Keyboard shortcuts
 
-A change can add, remove, rebind or rename a key. The key can be a system chord, a writable field key, a task's menu shortcut or a direct key. In the same change, update these two places, so that the Shortcuts app stays accurate:
+A change can add, remove, rebind or rename a key or a mouse action. The key can be a system chord, a writable field key, a task's menu shortcut or a direct key. In the same change, update these two places, so that the Shortcuts app stays accurate:
 
 - the `shortcuts[]` table in `apps/wuss/tasks/shortcuts/shortcuts.c`
 - `docs/windowing/wuss-keys.md`.

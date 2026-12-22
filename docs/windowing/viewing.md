@@ -25,12 +25,15 @@ scroll the window.
 | `Space` / `Shift-Space` | Shows the next or previous image in the directory |
 | `+` or `=` / `-`        | Zooms in or out, through 25% to 6400%             |
 | `1`-`9`                 | Zooms to 100% to 900%                             |
+| `Ctrl`-wheel            | Zooms in or out                                   |
+| `Shift`-wheel           | Scrolls sideways                                  |
 | Arrows                  | Scroll by 20 pixels                               |
 | `Page Up` / `Page Down` | Scroll by a window                                |
 | `Home` / `End`          | Go to the top left or the bottom                  |
 
 `Space` goes through the directory in leafname order. It wraps at either
-end and skips files that do not load. Zoom does nothing while the image is
+end and skips files that do not load. A zoom keeps the point under the pointer
+in place, or the centre if the pointer is outside the image. Zoom does nothing while the image is
 tiled.
 
 ### Menu

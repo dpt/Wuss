@@ -21,6 +21,8 @@
  *   down|up|click [MOD+...]BUTTON [TITLE] X Y
  *                               BUTTON is select, menu or adjust; MOD as
  *                               for key; click is a down then an up
+ *   wheel [MOD+...]N [TITLE] X Y
+ *                               turn the wheel N notches at X,Y; +ve is up
  *   key [MOD+...]KEY            KEY is a printable or return, escape, tab,
  *                               backspace, delete, insert, up, down, left,
  *                               right, home, end, pageup, pagedown, f1..f12;
@@ -33,7 +35,8 @@
  *                               wait at least that long after one
  *   sleep SECS                  let SECS of wall-clock time pass, for timed
  *                               runs such as profiling
- *   dump                        print every window, front to back, to stdout
+ *   dump                        print every window, front to back, with its
+ *                               scroll offset, to stdout
  *   png FILE                    save the whole framebuffer as a PNG
  *   quit                        exit (also at end of file)
  *

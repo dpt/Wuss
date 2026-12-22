@@ -878,17 +878,29 @@ static displaymenu_scale_t dithering_scaleview;
 /* Set the view's scale to percent, clamped, refitting the window. */
 static result_t dithering_scale(dithering_task_t *dt, int percent)
 {
+  result_t             rc;
+  displaymenu_anchor_t anchor;
+  int                  old;
+
   if (dt->base.window == NULL)
     return result_OK;
 
+  anchor    = displaymenu_anchor_get(dt->base.wuss, dt->base.window,
+                                     POINT(0, 0), dt->scale);
+  old       = dt->scale;
   dt->scale = CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
+  /* the compare divider is in the document: keep it on the same image point */
+  dt->compare_x = (int) ((int64_t) dt->compare_x * dt->scale / old);
   task_set_doc_title(dt->base.window, path_leaf(dt->path), "Dithering", 0,
                      dt->scale);
   if (dt == dithering_scaleview.owner)
     (void) wuss_scaleview_set_percent(dt->scaleview, dt->scale);
-  wuss_window_invalidate_visible(dt->base.window);
 
-  return dithering_fit(dt);
+  rc = dithering_fit(dt);
+  displaymenu_anchor_restore(&anchor, dt->base.window, POINT(0, 0),
+                             dt->scale);
+
+  return rc;
 }
 
 /* Fit the view to the screen (to_screen non-zero) or to the window. */
@@ -1711,6 +1723,17 @@ static result_t dithering_handle(wuss_window_t      *window,
     dither_scratch_free(NULL, &dt->scratch);
     free(dt->source.base);
     return result_OK;
+
+  case wuss_EVENT_SCROLL:
+  {
+    int percent;
+
+    if (window != dt->base.window)
+      return result_OK;
+
+    percent = displaymenu_zoom_wheel(event, dt->scale);
+    return percent > 0 ? dithering_scale(dt, percent) : result_OK;
+  }
 
   case wuss_EVENT_KEY:
   {
