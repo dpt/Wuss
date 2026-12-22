@@ -19,8 +19,15 @@ open it in a new window. Drop another file on the window to show that one
 in its place.
 
 A file whose name ends in `.md` is read as Markdown. Any other file is
-plain text. Bold, italic and bold italic spans use the font's own faces,
-where it has them. Other Markdown spans show in a fixed tint.
+plain text. Each Markdown style has its own face:
+
+- Bold, italic and bold italic use the font's own faces.
+- Headings of levels 1 to 3 use larger DPT-Digits faces, where these are
+  taller than the font. Other headings use the font's Bold face.
+- Code uses a monospaced RISC OS system face.
+
+A style whose face is missing shows in a fixed tint. Lists, links and quotes
+show as their source text.
 
 Reading refuses a file that holds a NUL byte, as it is not text. It reports
 "<file> is not a text file", or "Cannot read <file>" if the file does not
@@ -46,10 +53,11 @@ Reading has no keys.
 ## Internals
 
 `mdtext` caches the layout. It lays the text out again only when the text,
-a font, the spacing, the alignment or the width changes. So a redraw can
+a font, the spacing, the leading, the alignment or the width changes. So a redraw can
 call `mdtext_layout` each time at little cost.
 
-The document height follows the number of lines. Reading sets it on an idle
+The document height is the sum of the line heights (`mdtext_height`), as a
+line with a larger face is taller. Reading sets the height on an idle
 event, not in a redraw, as `wuss_window_set_doc` invalidates the content.
 The document is as wide as the screen allows, so the window can be widened
 and the text reflows.

@@ -38,10 +38,10 @@ typedef struct reading_task
                                    * alignment and cached layout; md.font is
                                    * the current family's Regular face
                                    * (acquired from the font cache) or the
-                                   * borrowed sysfont, md.bold, md.italic and
-                                   * md.bold_italic its Bold, Italic and Bold
-                                   * Italic faces (acquired) or NULL; md.text
-                                   * is NULL until the first DataLoad */
+                                   * borrowed sysfont, md.faces the Markdown
+                                   * styles' faces (likewise) or NULL;
+                                   * md.text is NULL until the first
+                                   * DataLoad */
   int                 doc_h;      /* document height last set */
   char               path[DPTLIB_MAXPATH]; /* file shown; "" until one
                                    * is loaded */

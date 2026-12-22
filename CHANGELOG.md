@@ -39,6 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   symbol font, not as a hollow box.
 - Shortcuts: lists mouse actions as well as keys.
 - `wuss_shortcut_draw` draws a shortcut label in a keycap, as menus do.
+- Reading and Jottings: Markdown headings show in larger or bold faces, by
+  level, and code in a monospaced face. They used to show only in a tint.
 
 ### Changed
 
@@ -46,8 +48,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `wuss_scaleview_choice_fn_t` takes `(int percent, void *opaque)`. Fit to
   screen and Fit to window move from the Scale view dialogue to the Display
   menu.
-- Wuss needs DPTLib 0.15.0, for `bmfont_set_fallback` and
-  `bmfontcache_set_fallback`.
+- Wuss needs DPTLib 0.15.0, for `bmfont_set_fallback`,
+  `bmfontcache_set_fallback` and `mdtext_t`'s `faces`.
 - The icon pool is split into sections, one subdirectory each: `apps`,
   `buttons`, `effects`, `files`, `painting`, `pointers` and `reports`. `wuss_iconpool_load` and `wuss_task_iconpool_load` load the
   subdirectories of their directory too. Icon names do not change with the

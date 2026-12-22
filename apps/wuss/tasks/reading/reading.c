@@ -342,8 +342,8 @@ static result_t reading_redraw(const wuss_event_t *event, void *task_data)
 
 /* Size the scrollable document to the laid-out text. Done from idle rather
  * than from redraw: set_doc repaints the scrollbar and invalidates the
- * content, which a redraw in progress would lose. Only done when the line
- * count changes. */
+ * content, which a redraw in progress would lose. Only done when the height
+ * changes. */
 static result_t reading_idle(void *task_data)
 {
   result_t        rc;
@@ -366,8 +366,7 @@ static result_t reading_idle(void *task_data)
   /* a window cannot be dragged wider than its document, so make the
    * document as wide as the screen allows; the text reflows to fit */
   wuss_window_get_max_content(tcx->base.window, &doc);
-  doc.h = mdtext_nlines(&tcx->md) * mdtext_line_height(&tcx->md) +
-          2 * READING_INSET;
+  doc.h = mdtext_height(&tcx->md) + 2 * READING_INSET;
 
   if (doc.h == tcx->doc_h)
     return result_OK;

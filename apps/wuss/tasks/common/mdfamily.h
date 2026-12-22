@@ -33,8 +33,11 @@ const wuss_menu_t *mdfamily_menu(wuss_t *wuss);
 int mdfamily_row(const wuss_t *wuss, const mdfamily_t *fam);
 
 /* make the family name md's: its Regular face (or its first face if it has
- * none), and its Bold, Italic and Bold Italic faces, if any. On failure the
- * current fonts stay. */
+ * none), and its Bold, Italic and Bold Italic faces, if any. The larger
+ * headers and code take faces from other families: the first three header
+ * levels a larger face, where it is taller than the Regular face, and code a
+ * monospaced one. Other headers use the Bold face. On failure the current
+ * fonts stay. */
 result_t mdfamily_load(wuss_t     *wuss,
                        mdtext_t   *md,
                        mdfamily_t *fam,
