@@ -244,7 +244,8 @@ typedef struct painting_task
   stageconfig_t      stagecfg;  /* the pasteboard, border and shadow around
                                  * the canvas */
   point_t            page;      /* the canvas's origin in the window */
-  int                zoom;      /* window pixels per canvas pixel */
+  int                scale;     /* view scale, percent
+                                 * (wuss_SCALEVIEW_MIN..wuss_SCALEVIEW_MAX) */
   colour_t           fg, bg;
   painting_tool_t    tool;
   paint_nozzle_t     nozzle;    /* the paintbrush and pencil's nozzle */

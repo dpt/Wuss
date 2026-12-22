@@ -151,8 +151,10 @@ makes an instance of its own.
   freehand tools, spray, line, shapes, paths and fill, each drawing as one
   undo step. The gradient and the selection tools ignore them, and a fill
   stops at the canvas's edge.
-- The view zooms up to 6400%. From 600% up a grey grid outlines each
-  canvas pixel. Hold Space and drag with SELECT to pan the view.
+- The view zooms from 1% to 9999% (`+` and `-` step between 25% and 6400%,
+  `1` to `9` set 100% to 900%, and Menu > View > Display > Scale view sets
+  any percentage or fits the window or screen). From 600% up a grey grid
+  outlines each canvas pixel. Hold Space and drag with SELECT to pan the view.
 - The layers bar on the canvas's right edge lists the layers, the top one
   first. Its buttons add a layer above the current one, delete the current
   one, and raise or lower it. In a layer's row, click the box to show or hide
