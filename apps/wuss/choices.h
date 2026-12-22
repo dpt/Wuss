@@ -82,6 +82,12 @@ result_t choices_save(void);
  * applies them. */
 void choices_reset(void);
 
+/* The path of the file leaf beside the choices file, for a task that keeps a
+ * file of its own there. NULL if there is no config directory, or if
+ * choices_load was told to leave the user's files alone. The next call
+ * overwrites the string. */
+const char *choices_file_path(const char *leaf);
+
 #endif /* WUSS_APP */
 
 #endif /* WUSS_CHOICES_H */

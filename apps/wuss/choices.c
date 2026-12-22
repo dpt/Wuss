@@ -99,27 +99,32 @@ static bool choices_use_file; /* set by choices_load */
 
 /* ----------------------------------------------------------------------- */
 
-/* The choices file's path, or NULL if there is no config directory. */
-static const char *choices_path(void)
+const char *choices_file_path(const char *leaf)
 {
   static char path[DPTLIB_MAXPATH];
 
   char        dir[DPTLIB_MAXPATH];
   int         n;
 
-  if (!path_user_config("Wuss", dir, sizeof(dir)))
+  if (!choices_use_file || !path_user_config("Wuss", dir, sizeof(dir)))
     return NULL;
 
   /* dir is already in host form, so join with the host separator */
 #ifdef __riscos
-  n = snprintf(path, sizeof(path), "%s.Choices", dir);
+  n = snprintf(path, sizeof(path), "%s.%s", dir, leaf);
 #else
-  n = snprintf(path, sizeof(path), "%s/Choices", dir);
+  n = snprintf(path, sizeof(path), "%s/%s", dir, leaf);
 #endif
   if (n < 0 || (size_t) n >= sizeof(path))
     return NULL;
 
   return path;
+}
+
+/* The choices file's path, or NULL if there is no config directory. */
+static const char *choices_path(void)
+{
+  return choices_file_path("Choices");
 }
 
 /* Parse value as kind into *out. Returns false if it is not one. */

@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   for a grid with `wuss_gridview_set_ranges`.
 - Painting: loads ZX Spectrum screenshots (6912-byte `.scr` files) on desktop
   builds.
+- Pinboard: pinned files and directories are saved, with their positions, and
+  restored at the next start.
 
 ### Changed
 

@@ -2,6 +2,7 @@
 
 #ifdef WUSS_APP
 
+#include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +18,7 @@
 #include "framebuf/bmfont.h"
 #include "framebuf/screen.h"
 #include "io/filetype.h"
+#include "io/keyval.h"
 #include "io/path.h"
 #include "utils/array.h"
 #include "wuss/component/colourmenu.h"
@@ -25,6 +27,7 @@
 #include "wuss/menu.h"
 #include "wuss/message.h"
 
+#include "../../choices.h"
 #include "../apps.h"
 #include "../common/common.h"
 #include "../common/displaymenu.h"
@@ -42,9 +45,13 @@
 
 #define PINBOARD_ELLIPSIS "..."
 
+#define PINBOARD_FILE    "Pins" /* leaf of the saved pins, by the choices */
+#define PINBOARD_MAX_POS 999    /* highest column or row believed in it */
+
 typedef struct pin
 {
   char       path[DPTLIB_MAXPATH];
+  char       key[24]; /* its cell, "column,row", as saved */
   point_t    pos; /* top-left of its cell, screen space */
   int        is_dir;
   filetype_t type;
@@ -197,14 +204,19 @@ static int pinboard_columns(const pinboard_t *pb)
   return MAX((screen.w - 2 * PINBOARD_MARGIN) / PINBOARD_CELL_W, 1);
 }
 
+static point_t pinboard_grid_pos(const pinboard_t *pb, int col, int row)
+{
+  return POINT(PINBOARD_MARGIN + col * PINBOARD_CELL_W,
+               PINBOARD_MARGIN + row * PINBOARD_CELL_H(pb->wuss));
+}
+
 static point_t pinboard_cell_pos(const pinboard_t *pb, int cell)
 {
   int rows;
 
   rows = pinboard_rows(pb);
 
-  return POINT(PINBOARD_MARGIN + cell / rows * PINBOARD_CELL_W,
-               PINBOARD_MARGIN + cell % rows * PINBOARD_CELL_H(pb->wuss));
+  return pinboard_grid_pos(pb, cell / rows, cell % rows);
 }
 
 /* the cell under screen point p, clamped to the grid */
@@ -305,41 +317,199 @@ static void pinboard_select_all(pinboard_t *pb, int selected)
 
 /* ----------------------------------------------------------------------- */
 
-/* Pin path in cell, or the first free cell for -1. A path already pinned
- * moves there instead of being pinned twice. */
-static result_t pinboard_pin(pinboard_t *pb, const char *path, int cell)
+/* put pin i in a column and row, on the screen or not */
+static void pinboard_place(pinboard_t *pb, int i, int col, int row)
 {
-  int    i;
   pin_t *pin;
+
+  pin = &pb->pins[i];
+  pinboard_invalidate_pin(pb, i);
+  pin->pos = pinboard_grid_pos(pb, col, row);
+  snprintf(pin->key, sizeof(pin->key), "%d,%d", col, row);
+  pinboard_invalidate_pin(pb, i);
+}
+
+static void pinboard_place_cell(pinboard_t *pb, int i, int cell)
+{
+  int rows;
+
+  rows = pinboard_rows(pb);
+  pinboard_place(pb, i, cell / rows, cell % rows);
+}
+
+/* add a pin for path, to be placed by the caller */
+static result_t pinboard_add(pinboard_t *pb, const char *path)
+{
+  pin_t *pin;
+
+  if (array_grow((void **) &pb->pins, sizeof(*pb->pins), pb->npins,
+                 &pb->allocated, 1, 8))
+    return result_OOM;
+
+  pin = &pb->pins[pb->npins++];
+  memset(pin, 0, sizeof(*pin));
+  snprintf(pin->path, sizeof(pin->path), "%s", path);
+
+  /* a file that cannot be read now is pinned as a plain file */
+  pin->is_dir = path_is_dir(path);
+  pin->type   = pin->is_dir ? filetype_DATA : filetype_from_path(path);
+
+  return result_OK;
+}
+
+/* the index of the pin for path, or npins if there is none */
+static int pinboard_find(const pinboard_t *pb, const char *path)
+{
+  int i;
 
   for (i = 0; i < pb->npins; i++)
     if (strcmp(pb->pins[i].path, path) == 0)
       break;
 
+  return i;
+}
+
+/* ----------------------------------------------------------------------- */
+
+/* whether path survives a trip through the pins file, whose lines are
+ * trimmed: no line breaks, and no space at the end */
+static int pinboard_can_save(const char *path)
+{
+  size_t len;
+
+  len = strlen(path);
+
+  return len > 0 && !isspace((unsigned char) path[len - 1]) &&
+         strpbrk(path, "\r\n") == NULL;
+}
+
+/* Write the pins to the pins file, in pinning order. Called after every
+ * change to them. The first failure in a session shows an error report. */
+static void pinboard_save(pinboard_t *pb)
+{
+  static int     reported;
+
+  result_t       rc;
+  const char    *path;
+  keyval_pair_t *pairs;
+  int            npairs;
+  int            i;
+
+  path = choices_file_path(PINBOARD_FILE);
+  if (path == NULL)
+    return;
+
+  pairs = malloc((size_t) MAX(pb->npins, 1) * sizeof(*pairs));
+  if (pairs == NULL)
+  {
+    rc = result_OOM;
+    goto failure;
+  }
+
+  npairs = 0;
+  for (i = 0; i < pb->npins; i++)
+  {
+    if (!pinboard_can_save(pb->pins[i].path))
+    {
+      logf_warning("pinboard: cannot save pin \"%s\"", pb->pins[i].path);
+      continue;
+    }
+
+    pairs[npairs].key     = pb->pins[i].key;
+    pairs[npairs].value   = pb->pins[i].path;
+    pairs[npairs].comment = NULL;
+    npairs++;
+  }
+
+  rc = keyval_write(path, "Wuss pinned files: column,row = path", pairs,
+                    npairs);
+  free(pairs);
+  if (rc == result_OK)
+    return;
+
+failure:
+  logf_error("pinboard: cannot save \"%s\" (%s)", path,
+             wuss_result_string(rc));
+  if (!reported)
+  {
+    reported = 1;
+    (void) wuss_error_report(pb->wuss, NULL, "Pinboard",
+                             "Cannot save the pinned files",
+                             wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
+                             NULL, NULL);
+  }
+}
+
+/* keyval_fn: opaque is the pinboard_t */
+static result_t pinboard_load_pair(const char *key,
+                                   const char *value,
+                                   int         line,
+                                   void       *opaque)
+{
+  result_t    rc;
+  pinboard_t *pb;
+  int         col, row;
+  char        end;
+
+  pb = opaque;
+
+  if (sscanf(key, "%d,%d%c", &col, &row, &end) != 2 ||
+      col < 0 || col > PINBOARD_MAX_POS ||
+      row < 0 || row > PINBOARD_MAX_POS ||
+      value[0] == '\0' || strlen(value) >= DPTLIB_MAXPATH ||
+      pinboard_find(pb, value) < pb->npins)
+  {
+    logf_warning("pinboard: line %d: bad pin \"%s\"", line, key);
+    return result_OK;
+  }
+
+  rc = pinboard_add(pb, value);
+  if (rc != result_OK)
+    return rc;
+
+  /* not moved onto the screen: a full screen start is still small now, and
+   * grows later */
+  pinboard_place(pb, pb->npins - 1, col, row);
+
+  return result_OK;
+}
+
+static void pinboard_load_bad(int line, void *opaque)
+{
+  NOT_USED(opaque);
+
+  logf_warning("pinboard: line %d: not a pin", line);
+}
+
+/* restore the pins saved by an earlier session */
+static void pinboard_load(pinboard_t *pb)
+{
+  const char *path;
+
+  path = choices_file_path(PINBOARD_FILE);
+  if (path != NULL)
+    (void) keyval_read(path, pinboard_load_pair, pinboard_load_bad, pb);
+}
+
+/* ----------------------------------------------------------------------- */
+
+/* Pin path in cell, or the first free cell for -1. A path already pinned
+ * moves there instead of being pinned twice. */
+static result_t pinboard_pin(pinboard_t *pb, const char *path, int cell)
+{
+  result_t rc;
+  int      i;
+
+  i = pinboard_find(pb, path);
   if (i == pb->npins)
   {
-    if (array_grow((void **) &pb->pins, sizeof(*pb->pins), pb->npins,
-                   &pb->allocated, 1, 8))
-      return result_OOM;
-
-    pin = &pb->pins[pb->npins++];
-    memset(pin, 0, sizeof(*pin));
-    snprintf(pin->path, sizeof(pin->path), "%s", path);
-
-    /* a file that cannot be read now is pinned as a plain file */
-    pin->is_dir = path_is_dir(path);
-    pin->type   = pin->is_dir ? filetype_DATA : filetype_from_path(path);
-  }
-  else
-  {
-    pinboard_invalidate_pin(pb, i);
+    rc = pinboard_add(pb, path);
+    if (rc != result_OK)
+      return rc;
   }
 
-  pb->pins[i].pos = pinboard_cell_pos(pb,
-                                      pinboard_free_cell(pb,
-                                                         cell < 0 ? 0 : cell,
-                                                         i));
-  pinboard_invalidate_pin(pb, i);
+  pinboard_place_cell(pb, i, pinboard_free_cell(pb, MAX(cell, 0), i));
+  pinboard_save(pb);
 
   return result_OK;
 }
@@ -358,6 +528,7 @@ static void pinboard_remove_selection(pinboard_t *pb)
       pb->pins[j++] = pb->pins[i];
   }
   pb->npins = j;
+  pinboard_save(pb);
 }
 
 /* move every pin, in pinning order, into the first cells */
@@ -366,11 +537,8 @@ static void pinboard_tidy(pinboard_t *pb)
   int i;
 
   for (i = 0; i < pb->npins; i++)
-  {
-    pinboard_invalidate_pin(pb, i);
-    pb->pins[i].pos = pinboard_cell_pos(pb, i);
-    pinboard_invalidate_pin(pb, i);
-  }
+    pinboard_place_cell(pb, i, i);
+  pinboard_save(pb);
 }
 
 /* as Filing does: a directory goes to the Filer, a file to whichever app
@@ -771,12 +939,9 @@ static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
     wuss_get_pointer(pb->wuss, &p);
     p = POINT(p.x - pb->hotspot.x + PINBOARD_CELL_W / 2,
               p.y - pb->hotspot.y + PINBOARD_CELL_H(pb->wuss) / 2);
-    pinboard_invalidate_pin(pb, i);
-    pb->pins[i].pos = pinboard_cell_pos(pb,
-                                        pinboard_free_cell(pb,
-                                                           pinboard_cell_at(pb, p),
-                                                           i));
-    pinboard_invalidate_pin(pb, i);
+    pinboard_place_cell(pb, i,
+                        pinboard_free_cell(pb, pinboard_cell_at(pb, p), i));
+    pinboard_save(pb);
     return;
   }
 
@@ -1531,6 +1696,8 @@ result_t pinboard_app_create(wuss_t *wuss)
   }
 
   g_pinboard = pb;
+
+  pinboard_load(pb);
 
   return result_OK;
 }

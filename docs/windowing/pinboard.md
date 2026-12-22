@@ -79,4 +79,14 @@ Other tasks talk to the Pinboard with messages:
 
 When a task closes, the Pinboard removes that task's actors.
 
-The pins are not saved. They go when the app quits.
+The Pinboard saves the pins after each change and restores them at the next
+start. The file is `Pins`, beside the [choices file](choices.md). Each line
+is `column,row = path`, in pinning order:
+
+- A pin keeps its cell when the screen is too small to show it. **Tidy**
+  brings it back into view.
+- A pin whose file is missing stays pinned.
+- A path that ends in a space or holds a line break is not saved.
+- A run with `--script` neither reads nor writes the file.
+
+The backdrop image and the selection are not saved.

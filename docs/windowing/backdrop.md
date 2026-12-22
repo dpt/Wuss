@@ -145,6 +145,7 @@ Pinboard
   DataLoad for each selected icon, directories included.
 - **Remove.** `Selection > Remove` unpins the icon. It never deletes the
   file.
+- **Saved.** The pins last between sessions. See [Pinboard](pinboard.md).
 - **Missing files.** A pinned path that no longer exists remains pinned.
   Opening it bounces, as it would from the Filing task.
 - **Pin message.** Any task may pin a path without a drag. To do this it
