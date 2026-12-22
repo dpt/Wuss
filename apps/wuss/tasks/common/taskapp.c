@@ -514,6 +514,15 @@ const unsigned short taskapp_image_types[] =
   filetype_RISCOS_PNG, filetype_RISCOS_JPEG, filetype_RISCOS_GIF, 0
 };
 
+const unsigned short taskapp_image_zx_types[] =
+{
+  filetype_RISCOS_PNG, filetype_RISCOS_JPEG, filetype_RISCOS_GIF,
+#ifdef WUSS_ZXGAME
+  filetype_RISCOS_ZXSCREEN,
+#endif
+  0
+};
+
 /* whether type is in the 0-terminated list types, which may be NULL */
 static bool app_type_listed(const unsigned short *types, unsigned short type)
 {

@@ -10,7 +10,6 @@
 
 #include "base/utils.h"
 #include "framebuf/pixelfmt.h"
-#include "io/path.h"
 
 #ifdef WUSS_ZXGAME
 #include "ZXSpectrum/Spectrum.h"
@@ -131,14 +130,6 @@ cleanup:
   return rc;
 }
 
-int zxscreen_named(const char *leaf)
-{
-  char name[DPTLIB_MAXPATH];
-
-  return path_leaf_strip_ext(leaf, ".scr", name, sizeof(name)) ||
-         path_leaf_strip_ext(leaf, ".SCR", name, sizeof(name));
-}
-
 #else
 
 result_t zxscreen_load(bitmap_t *bm, bitmap_t *flash, const char *path)
@@ -147,12 +138,6 @@ result_t zxscreen_load(bitmap_t *bm, bitmap_t *flash, const char *path)
   NOT_USED(flash);
   NOT_USED(path);
   return result_NOT_SUPPORTED;
-}
-
-int zxscreen_named(const char *leaf)
-{
-  NOT_USED(leaf);
-  return 0;
 }
 
 #endif /* WUSS_ZXGAME */

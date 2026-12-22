@@ -568,8 +568,7 @@ static result_t viewing_page(viewing_task_t *ic, int step)
     if (idx == cur)
       break; /* back round to the current file */
     entry = dirlist_get(list, idx);
-    if (entry->is_dir || (!bitmap_loads_filetype(entry->type.riscos) &&
-                          !zxscreen_named(entry->leaf)))
+    if (entry->is_dir || !taskapp_edits(&viewing_desc, entry->type.riscos))
       continue;
     if (dirlen + strlen(entry->leaf) >= sizeof(next))
       continue;
@@ -1045,7 +1044,7 @@ const taskapp_desc_t viewing_desc =
   .data_load     = (taskapp_data_load_fn_t) viewing_show,
   .data_load_bitmap = viewing_show_bitmap,
   .flags         = taskapp_desc_FLAG_DROP_ONLY,
-  .opens         = taskapp_image_types,
+  .opens         = taskapp_image_zx_types,
   .instance_size = sizeof(viewing_task_t),
   .init          = (taskapp_init_fn_t) viewing_init,
   .handle        = viewing_handle

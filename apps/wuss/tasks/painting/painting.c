@@ -651,7 +651,7 @@ const taskapp_desc_t painting_desc =
   .save          = painting_saveas_save,
   .bitmap        = painting_bitmap,
   .modified      = painting_modified,
-  .edits         = taskapp_image_types
+  .edits         = taskapp_image_zx_types
 };
 
 /* as painting_create, but with a canvas of the given size and colour */

@@ -626,6 +626,9 @@ g_run_types[] =
   { filetype_RISCOS_PNG,      "Viewing" },
   { filetype_RISCOS_JPEG,     "Viewing" },
   { filetype_RISCOS_GIF,      "Viewing" },
+#ifdef WUSS_ZXGAME
+  { filetype_RISCOS_ZXSCREEN, "Viewing" },
+#endif
   { filetype_RISCOS_TEXT,     "Reading" },
   { filetype_RISCOS_MARKDOWN, "Reading" }
 };

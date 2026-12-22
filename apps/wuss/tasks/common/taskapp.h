@@ -209,6 +209,10 @@ struct taskapp_desc
  * 0-terminated. For opens or edits. */
 extern const unsigned short taskapp_image_types[];
 
+/* As taskapp_image_types, plus ZX Spectrum screens if built with WUSS_ZXGAME:
+ * for apps that also load through zxscreen_load. */
+extern const unsigned short taskapp_image_zx_types[];
+
 /* Whether a Filer's "Open with" offers desc's app for files of RISC OS
  * filetype type: taskapp_desc_FLAG_EDITS_ANY, or the type is in desc->opens or
  * desc->edits. Never without desc->data_load. */

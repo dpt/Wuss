@@ -16,8 +16,8 @@ Filing opens it here. The window fits the image. Drop another image on the
 window to show that one in its place. Viewing does not acknowledge a file
 that does not load.
 
-A ZX Spectrum screenshot has no registered file type, so a double-click does
-not open it. Drop it on the icon or on a window. Its flashing cells flash.
+A double-click also opens a ZX Spectrum screenshot named `.scr`. Drop one with
+any other name on the icon or on a window. Its flashing cells flash.
 
 Images with transparent pixels show over a checkerboard. Drag the image to
 scroll the window.
@@ -69,7 +69,8 @@ A file that none of these load, but that is exactly 6912 bytes long, loads as
 a ZX Spectrum screenshot through `zxscreen_load`
 (`apps/wuss/tasks/common/zxscreen.c`), which Painting shares. This works only
 in builds that fetch ZXGame (see [painting](painting.md)). `Space` tries only
-the screenshots named `.scr`.
+the screenshots named `.scr`, which have the file type
+`filetype_RISCOS_ZXSCREEN`.
 
 If any cell of a screenshot flashes, `zxscreen_load` also gives a second
 bitmap with the ink and paper of those cells swapped. The idle tick swaps the

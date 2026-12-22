@@ -511,7 +511,7 @@ A double ADJUST click opens the file and then closes the Filing window, as it do
 
 A DataOpen can name a file that no longer exists, for example a stale pin. taskapp still acknowledges it, so that no other app starts for it. It then reports "File 'leaf' not found" and opens no instance.
 
-The `wuss` app's tasks claim types through `taskapp_desc_t::opens`, a 0-terminated list of RISC OS filetype numbers. taskapp acknowledges a message as soon as the type matches. It then opens a new instance and passes it the path through `data_load`. The app itself reports a load that fails, so Filing never reports a second error. The run function in `apps/wuss/tasks/tasks.c` maps PNG (&B60) and JPEG (&C85) to Viewing, and text (&FFF) and Markdown to Reading.
+The `wuss` app's tasks claim types through `taskapp_desc_t::opens`, a 0-terminated list of RISC OS filetype numbers. taskapp acknowledges a message as soon as the type matches. It then opens a new instance and passes it the path through `data_load`. The app itself reports a load that fails, so Filing never reports a second error. The run function in `apps/wuss/tasks/tasks.c` maps PNG (&B60), JPEG (&C85), GIF (&695) and, in builds that fetch ZXGame, ZX Spectrum screens (&1D1) to Viewing, and text (&FFF) and Markdown to Reading.
 
 To open a file in a different app, use Selection > Open with in a Filing window's menu. The submenu lists each app that can open every selected file, whether or not the app is running. Directories are ignored. If no app can open all the selected files, the row is shaded. If all the selected files have the same default app (the app that a double-click starts), that app comes first, above a divider. The other apps are in name order. Apps that take any type (Hexing) come last, below a divider. A pick starts the app if necessary and opens each selected file in a new instance, without a DataOpen broadcast. An app is listed for the types in its `opens`, the types in `taskapp_desc_t::edits` (a 0-terminated list of other types it can edit) and all types if `taskapp_desc_FLAG_EDITS_ANY` is set in `flags`. Each of these needs `data_load`. Filing gets the list and the opener through `filing_set_open_with_fns`. The `wuss` app gives it `tasks_editors` and `tasks_open_with` in `apps/wuss/tasks/tasks.c`.
 
@@ -519,7 +519,7 @@ A drag from a Filing window onto another task's window or icon bar icon sends a 
 
 The reverse trip goes through `wuss_MESSAGE_FILER_OPEN_DIR`. ADJUST on a document window's close icon broadcasts it, with the directory that holds the document as a NUL-terminated path. Filing opens a window on that directory (or brings the existing one to the front). The document window then closes. With Shift held, it stays open. A document that has no file yet (an untitled Painting) only closes. An unsaved jotting is the exception: it will be saved in the Notes directory, so Filing opens that directory. The `wuss` app's document tasks do this through `task_close_adjust` in `apps/wuss/tasks/common/common.h`.
 
-Markdown has no allocated RISC OS filetype. `filetype_RISCOS_MARKDOWN` (&1D0) is a placeholder from the user range until an allocation exists.
+Markdown has no allocated RISC OS filetype. `filetype_RISCOS_MARKDOWN` (&1D0) is a placeholder from the user range until an allocation exists. So is `filetype_RISCOS_ZXSCREEN` (&1D1), for ZX Spectrum screens (`.scr`).
 
 On RISC OS, `io/dirlist` still takes a file's type from its extension, not from the filing system. So a file without an extension is `&FFD` and finds no app.
 

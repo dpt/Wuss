@@ -21,8 +21,4 @@ result_t zxscreen_load(bitmap_t *bm, bitmap_t *flash, const char *path);
 /* time between flashes: 16 frames at 50Hz */
 #define zxscreen_FLASH_MS 320
 
-/* non-zero if leaf is named as a screenshot (".scr") that zxscreen_load may
- * read. always zero if built without WUSS_ZXGAME */
-int zxscreen_named(const char *leaf);
-
 #endif /* TASKS_ZXSCREEN_H */
