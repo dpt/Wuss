@@ -5,6 +5,9 @@
 
 #ifdef WUSS_APP
 
+#include <stdint.h>
+
+#include "base/utils.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
 #include "geom/point.h"
@@ -29,8 +32,58 @@ void painting_band_ends(const painting_task_t *pt, point_t *a, point_t *b);
 /* grow the lasso's path by p; false if out of memory */
 int painting_lasso_add(painting_task_t *pt, point_t p);
 
+/* the first window offset that samples canvas pixel c at scale percent:
+ * ceil(c * scale / 100), matching screen_copy_bitmap_scaled's scale_map */
+static inline int painting_to_view(int c, int scale)
+{
+  int64_t n;
+
+  n = -((int64_t) c * scale);
+  return (int) (-FLOOR_DIV(n, 100));
+}
+
+/* the canvas pixel sampled at window offset d at scale percent:
+ * floor(d * 100 / scale), matching screen_copy_bitmap_scaled's scale_map */
+static inline int painting_from_view(int d, int scale)
+{
+  int64_t n;
+
+  n = (int64_t) d * 100;
+  return (int) FLOOR_DIV(n, scale);
+}
+
+/* the window span [p0, p1) covering canvas pixel c at scale percent. below
+ * 100% some canvas pixels are skipped by the blit, so each maps to one
+ * window pixel and single-pixel features (such as marching ants) stay
+ * visible */
+static inline void painting_pixel_span(int  c,
+                                       int  scale,
+                                       int *p0,
+                                       int *p1)
+{
+  if (scale >= 100)
+  {
+    *p0 = painting_to_view(c, scale);
+    *p1 = painting_to_view(c + 1, scale);
+  }
+  else
+  {
+    *p0 = painting_to_view(c + 1, scale) - 1;
+    *p1 = *p0 + 1;
+  }
+}
+
+/* the window offset at the centre of canvas pixel c at scale percent */
+static inline int painting_pixel_centre(int c, int scale)
+{
+  int p0, p1;
+
+  painting_pixel_span(c, scale, &p0, &p1);
+  return p0 + (p1 - p0) / 2;
+}
+
 /* the box covering a and b, with room for a line a few pixels wide */
-box_t painting_span_box(point_t a, point_t b);
+box_t painting_span_box(const painting_task_t *pt, point_t a, point_t b);
 
 /* redraw a box of the canvas */
 void painting_invalidate_box(painting_task_t *pt, const box_t *box);

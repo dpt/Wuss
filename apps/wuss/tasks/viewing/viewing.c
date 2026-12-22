@@ -618,22 +618,19 @@ static int viewing_fit_percent(const viewing_task_t *ic, size2d_t avail)
              avail.h * 100 / ic->bitmap.size.h);
 }
 
-/* The "Scale view" dialogue's choice */
-static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
-                                         int                     percent,
-                                         void                   *opaque)
+/* Fit the view to the screen (to_screen non-zero) or to the window. Tiling
+ * stays 1:1. */
+static result_t viewing_fit_view(viewing_task_t *ic, int to_screen)
 {
-  result_t        rc;
-  viewing_task_t *ic;
-  size2d_t        avail;
-  box_t           visible;
-  box_t           content;
+  result_t rc;
+  box_t    visible;
+  box_t    content;
+  size2d_t avail;
 
-  ic = ((displaymenu_scale_t *) opaque)->owner;
-  if (ic == NULL)
-    return result_OK; /* its viewer has closed */
+  if (ic->tile)
+    return result_OK;
 
-  if (choice == wuss_SCALEVIEW_FIT_SCREEN)
+  if (to_screen)
   {
     /* a resize stops at the screen's edge, so start from its top left, as
      * tiling does, then place the window for its new size */
@@ -648,12 +645,21 @@ static result_t viewing_scaleview_choice(wuss_scaleview_choice_t choice,
     (void) wuss_window_place(ic->base.window, &displaymenu_fit_place);
     return result_OK;
   }
-  else if (choice == wuss_SCALEVIEW_FIT_WINDOW)
-  {
-    wuss_window_get_content_bounds(ic->base.window, &content);
-    avail   = SIZE2D(content.x1 - content.x0, content.y1 - content.y0);
-    percent = viewing_fit_percent(ic, avail);
-  }
+
+  wuss_window_get_content_bounds(ic->base.window, &content);
+  avail = SIZE2D(content.x1 - content.x0, content.y1 - content.y0);
+
+  return viewing_zoom(ic, viewing_fit_percent(ic, avail));
+}
+
+/* The "Scale view" dialogue's choice */
+static result_t viewing_scaleview_choice(int percent, void *opaque)
+{
+  viewing_task_t *ic;
+
+  ic = ((displaymenu_scale_t *) opaque)->owner;
+  if (ic == NULL)
+    return result_OK; /* its viewer has closed */
 
   return viewing_zoom(ic, percent);
 }
@@ -856,8 +862,7 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   wuss_menu_disable_item_live(ic->base.menu_handle, menu,
                               VIEWING_MENU_RESET_ORIGIN, !ic->tile);
 
-  wuss_menu_disable_item_live(ic->base.menu_handle, &ic->display.menu,
-                              DISPLAYMENU_SCALE, ic->tile);
+  displaymenu_disable_scale(&ic->display, ic->base.menu_handle, ic->tile);
 
   /* a resize stops at the screen's edge, so start from its top left */
   if (ic->tile)
@@ -929,6 +934,13 @@ static result_t viewing_handle(wuss_window_t      *window,
       ic->dithering = displaymenu_select(&ic->display, ic->base.menu_handle,
                                          index);
       wuss_window_invalidate_visible(ic->base.window);
+    }
+    if (menu == &ic->display.menu)
+    {
+      if (index == DISPLAYMENU_FIT_SCREEN)
+        return viewing_fit_view(ic, 1);
+      if (index == DISPLAYMENU_FIT_WINDOW)
+        return viewing_fit_view(ic, 0);
     }
     return result_OK;
 

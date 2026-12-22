@@ -39,8 +39,8 @@ tiled.
   and memory use.
 - **Display ⇒**: **Dithering** sets how the image is drawn on a paletted
   screen: Nearest, Bayer or Blue noise. Blue noise is the default. **Scale
-  view** sets the zoom. Its **Fit screen** button scales the image to fit
-  the screen. **Fit window** scales it to fit the window as it is now.
+  view** sets the zoom. **Fit to screen** scales the image to fit the screen.
+  **Fit to window** scales it to fit the window as it is now.
 - **Colours ⇒**: the stage's **Pasteboard**, **Paper**, **Shadow** and
   **Border** colours.
 - **Stage**: draws the stage behind the image. When it is off, a plain band
@@ -49,8 +49,8 @@ tiled.
   with SELECT to move the tiles.
 - **Reset origin**: puts the tiles back where they started.
 
-The menu shades **Stage** and **Scale view** while the image is tiled, and
-**Reset origin** while it is not.
+The menu shades **Stage**, **Scale view**, **Fit to screen** and **Fit to
+window** while the image is tiled, and **Reset origin** while it is not.
 
 ## Internals
 
@@ -66,4 +66,4 @@ the task built once. They are marked `wuss_MENU_ITEM_BORROWED_SUBMENU`, so
 Every Viewing window shares one Scale view dialogue. The window that last
 opened its menu owns the dialogue.
 
-Fit screen assumes that the stage's margins do not change with the scale.
+Fit to screen assumes that the stage's margins do not change with the scale.

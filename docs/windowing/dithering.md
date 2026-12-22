@@ -28,8 +28,8 @@ colours. Then "(Screen mode can't show this palette)" shows over the image.
 
 - **Save ⇒** (`F3`): saves the dither as a PNG.
 - **Display ⇒**: **Dithering** sets how the result is drawn on a paletted
-  screen: Nearest, Bayer or Blue noise. **Scale view** sets the zoom. Neither
-  changes the dither itself.
+  screen: Nearest, Bayer or Blue noise. **Scale view**, **Fit to screen**
+  and **Fit to window** set the zoom. None changes the dither itself.
 - **Compare**: splits the view. The original is to the left of the split
   and the dither to the right. The split follows the pointer.
 - **Palette ⇒**:
