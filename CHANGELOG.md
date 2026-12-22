@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   adds a range to the selection or takes one out. Other tasks can turn this on
   for a grid with `wuss_gridview_set_ranges`.
 - Painting and Viewing: load ZX Spectrum screenshots (6912-byte `.scr` files)
-  on desktop builds.
+  on desktop builds. Viewing shows flashing cells flashing.
 - Pinboard: pinned files and directories are saved, with their positions, and
   restored at the next start.
 

@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #ifdef FORTIFY
 #include "fortify/fortify.h"
@@ -14,6 +15,7 @@
 #include "geom/point.h"
 #include "geom/size.h"
 
+#include "../../../apps/wuss/tasks/common/zxscreen.h"
 #include "../../../apps/wuss/tasks/painting/painting-doc.h"
 
 #include "wuss/test/all-tests.h"
@@ -40,8 +42,8 @@
 
 #ifdef WUSS_ZXGAME
 /* write the first length bytes of a ZX Spectrum screen with two pixels set:
- * (0,0), bright red on blue, and (15,65), green on black. Returns zero on
- * failure */
+ * (0,0), flashing bright red on blue, and (15,65), green on black. Returns
+ * zero on failure */
 static int write_zxscreen(const char *path, int length)
 {
   FILE *fp;
@@ -64,7 +66,7 @@ static int write_zxscreen(const char *path, int length)
       c = 0x01;
       break;
     case 6144:
-      c = 0x40 | (1 << 3) | 2;
+      c = 0x80 | 0x40 | (1 << 3) | 2;
       break;
     case 6144 + 8 * 32 + 1:
       c = 4;
@@ -78,6 +80,31 @@ static int write_zxscreen(const char *path, int length)
 
   ok = !ferror(fp);
   return fclose(fp) == 0 && ok;
+}
+
+/* load write_zxscreen's file with its flash phase: only the flashing cell
+ * swaps ink and paper. Returns zero on failure */
+static int test_zxscreen_flash(const char *path)
+{
+  bitmap_t        bm;
+  bitmap_t        flash;
+  const uint32_t *a;
+  const uint32_t *b;
+  int             ok;
+
+  if (zxscreen_load(&bm, &flash, path) != result_OK)
+    return 0;
+
+  a  = bm.base;
+  b  = flash.base;
+  ok = b != NULL &&
+       a[0] != a[1] && b[0] == a[1] && b[1] == a[0] &&
+       b[65 * 256 + 15] == a[65 * 256 + 15] &&
+       b[65 * 256 + 14] == a[65 * 256 + 14];
+
+  free(bm.base);
+  free(flash.base);
+  return ok;
 }
 #endif
 
@@ -617,6 +644,7 @@ result_t paintingdoc_test(const char *resources)
   CHECK(paintingdoc_bitmap(doc)->size.w == 512);
   CHECK(write_zxscreen(path, 6912));
   CHECK(paintingdoc_load(doc, path) == result_OK);
+  CHECK(test_zxscreen_flash(path));
   remove(path);
   CHECK(paintingdoc_bitmap(doc)->size.w == 256);
   CHECK(paintingdoc_bitmap(doc)->size.h == 192);

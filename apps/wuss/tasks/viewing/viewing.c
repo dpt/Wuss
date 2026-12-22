@@ -54,6 +54,10 @@ typedef struct viewing_task
                              * for an animation, a copy of anim.canvas */
   bitmap_anim_t  anim;      /* owned: an animated GIF's frames; nframes is
                              * 0 for a still image */
+  void          *flash;     /* owned: the other phase of a flashing ZX
+                             * Spectrum screenshot, swapped with bitmap.base
+                             * at each flash; NULL if nothing flashes */
+  unsigned int   flash_due; /* time of the next flash */
   int            alpha;     /* nonzero: bitmap has transparent pixels, so
                              * draw checks behind it */
   wuss_menu_t   *menu;      /* owned: MENU-button demo tree, built from a
@@ -421,7 +425,8 @@ static result_t viewing_info_update(viewing_task_t *ic)
              numfmt_grouped((unsigned long long) size, n));
   snprintf(values[VIEWING_INFO_MEMORY], VIEWING_INFO_VALUE, "%s bytes",
            numfmt_grouped((unsigned long long) ic->bitmap.rowbytes *
-                          (unsigned long long) ic->bitmap.size.h, n));
+                          (unsigned long long) ic->bitmap.size.h *
+                          (ic->flash != NULL ? 2 : 1), n));
 
   for (i = 0; i < VIEWING_INFO__LIMIT; i++)
   {
@@ -441,13 +446,17 @@ static void viewing_release(viewing_task_t *ic)
   else
     free(ic->bitmap.base);
   ic->bitmap.base = NULL;
+  free(ic->flash);
+  ic->flash = NULL;
 }
 
 /* Show next, an rgba8888 bitmap whose pixels it takes, named path, resizing
- * the window to fit. If anim is not NULL, it is taken instead and next is
- * ignored. */
+ * the window to fit. If flash is not NULL, it is taken too: pixels laid out
+ * as next's, to alternate with them. If anim is not NULL, it is taken instead
+ * and next and flash are ignored. */
 static result_t viewing_take(viewing_task_t      *ic,
                              const bitmap_t      *next,
+                             void                *flash,
                              const bitmap_anim_t *anim,
                              const char          *path)
 {
@@ -464,8 +473,10 @@ static result_t viewing_take(viewing_task_t      *ic,
   }
   else
   {
-    ic->bitmap = *next;
-    ic->alpha  = bitmap_has_transparency(&ic->bitmap);
+    ic->bitmap    = *next;
+    ic->alpha     = bitmap_has_transparency(&ic->bitmap);
+    ic->flash     = flash;
+    ic->flash_due = wuss_get_time(ic->base.wuss) + zxscreen_FLASH_MS;
   }
 
   rc = viewing_fit(ic);
@@ -485,18 +496,20 @@ static result_t viewing_show(viewing_task_t *ic, const char *path)
   result_t      rc;
   bitmap_anim_t anim;
   bitmap_t      next;
+  bitmap_t      flash;
 
   /* a GIF of more than one frame plays; anything else is a still */
   if (bitmap_anim_load_gif(NULL, &anim, path) == result_OK)
   {
     if (anim.nframes > 1)
-      return viewing_take(ic, NULL, &anim, path);
+      return viewing_take(ic, NULL, NULL, &anim, path);
     bitmap_anim_destroy(NULL, &anim);
   }
 
+  flash.base = NULL;
   rc = bitmap_load_deep(NULL, &next, path, pixelfmt_rgba8888);
   /* last, as only its length identifies a screenshot */
-  if (rc != result_OK && zxscreen_load(&next, path) == result_OK)
+  if (rc != result_OK && zxscreen_load(&next, &flash, path) == result_OK)
     rc = result_OK;
   if (rc != result_OK)
   {
@@ -504,7 +517,7 @@ static result_t viewing_show(viewing_task_t *ic, const char *path)
     return rc;
   }
 
-  return viewing_take(ic, &next, NULL, path);
+  return viewing_take(ic, &next, flash.base, NULL, path);
 }
 
 /* taskapp_data_load_bitmap_fn_t: show a RAM transfer, titled leafname */
@@ -512,7 +525,7 @@ static result_t viewing_show_bitmap(void       *instance,
                                     bitmap_t   *bm,
                                     const char *leafname)
 {
-  (void) viewing_take(instance, bm, NULL, leafname);
+  (void) viewing_take(instance, bm, NULL, NULL, leafname);
   free(bm); /* its pixels are taken */
   return result_OK;
 }
@@ -892,12 +905,31 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   return wuss_window_place(ic->base.window, &task_place);
 }
 
-/* Step an animation on once its frame's delay is up */
+/* Step an animation on once its frame's delay is up, or flash a screenshot */
 static void viewing_idle(viewing_task_t *ic)
 {
-  if (ic->anim.nframes > 0 && ic->base.window != NULL &&
-      bitmap_anim_tick(&ic->anim, wuss_get_time(ic->base.wuss)))
-    wuss_window_invalidate_visible(ic->base.window);
+  unsigned int now;
+
+  if (ic->base.window == NULL)
+    return;
+
+  now = wuss_get_time(ic->base.wuss);
+  if (ic->anim.nframes > 0)
+  {
+    if (!bitmap_anim_tick(&ic->anim, now))
+      return;
+  }
+  else
+  {
+    /* compare by difference, as the clock may wrap */
+    if (ic->flash == NULL || (int) (now - ic->flash_due) < 0)
+      return;
+
+    SWAP(ic->bitmap.base, ic->flash);
+    ic->flash_due = now + zxscreen_FLASH_MS;
+  }
+
+  wuss_window_invalidate_visible(ic->base.window);
 }
 
 static result_t viewing_handle(wuss_window_t      *window,

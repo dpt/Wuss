@@ -1,6 +1,7 @@
 /* wuss/tasks/common/zxscreen.c -- load ZX Spectrum screenshots */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef FORTIFY
@@ -27,14 +28,60 @@ static void zxscreen_drawn(const zxbox_t *dirty, void *opaque)
   NOT_USED(opaque);
 }
 
-result_t zxscreen_load(bitmap_t *bm, const char *path)
+/* convert the virtual Spectrum's screen to a new bitmap */
+static result_t zxscreen_convert_new(zxspectrum_t *zx, bitmap_t *bm)
 {
   result_t          rc;
-  zxconfig_t        config;
-  zxspectrum_t     *zx;
-  FILE             *fp;
-  zxscreen_t       *screen;
   const zx_frame_t *frame;
+
+  /* ABGR8888 names the bits from the top down: red is the lowest byte. Every
+   * colour in ZXGame's palette has an alpha of 0xFF */
+  rc = bitmap_create(NULL, bm, SIZE2D(SCREEN_WIDTH, SCREEN_HEIGHT),
+                     pixelfmt_rgba8888, NULL);
+  if (rc != result_OK)
+    return rc;
+
+  zx->draw(zx, NULL);
+  frame = zxspectrum_claim_screen(zx);
+  memcpy(bm->base, frame->pixels, (size_t) frame->stride * frame->height);
+  zxspectrum_release_screen(zx);
+
+  return result_OK;
+}
+
+/* swap the ink and paper of each flashing cell, as ZXGame ignores the flash
+ * bit. Returns non-zero if any cell flashes */
+static int zxscreen_swap_flashing(zxscreen_t *screen)
+{
+  int flashes;
+  int i;
+  int attr;
+
+  flashes = 0;
+  for (i = 0; i < SCREEN_ATTRIBUTES_LENGTH; i++)
+  {
+    attr = screen->attributes[i];
+    if ((attr & 0x80) == 0)
+      continue;
+
+    screen->attributes[i] = (attr & 0xC0) | ((attr & 7) << 3) |
+                            ((attr >> 3) & 7);
+    flashes = 1;
+  }
+
+  return flashes;
+}
+
+result_t zxscreen_load(bitmap_t *bm, bitmap_t *flash, const char *path)
+{
+  result_t      rc;
+  zxconfig_t    config;
+  zxspectrum_t *zx;
+  FILE         *fp;
+  zxscreen_t   *screen;
+
+  if (flash != NULL)
+    flash->base = NULL;
 
   memset(&config, 0, sizeof(config));
   config.width        = SCREEN_WIDTH;
@@ -62,18 +109,20 @@ result_t zxscreen_load(bitmap_t *bm, const char *path)
     goto cleanup;
   }
 
-  zx->draw(zx, NULL);
-
-  /* ABGR8888 names the bits from the top down: red is the lowest byte. Every
-   * colour in ZXGame's palette has an alpha of 0xFF */
-  rc = bitmap_create(NULL, bm, SIZE2D(SCREEN_WIDTH, SCREEN_HEIGHT),
-                     pixelfmt_rgba8888, NULL);
+  rc = zxscreen_convert_new(zx, bm);
   if (rc != result_OK)
     goto cleanup;
 
-  frame = zxspectrum_claim_screen(zx);
-  memcpy(bm->base, frame->pixels, (size_t) frame->stride * frame->height);
-  zxspectrum_release_screen(zx);
+  if (flash != NULL && zxscreen_swap_flashing(screen))
+  {
+    rc = zxscreen_convert_new(zx, flash);
+    if (rc != result_OK)
+    {
+      flash->base = NULL;
+      free(bm->base);
+      bm->base = NULL;
+    }
+  }
 
 cleanup:
   if (fp != NULL)
@@ -92,9 +141,10 @@ int zxscreen_named(const char *leaf)
 
 #else
 
-result_t zxscreen_load(bitmap_t *bm, const char *path)
+result_t zxscreen_load(bitmap_t *bm, bitmap_t *flash, const char *path)
 {
   NOT_USED(bm);
+  NOT_USED(flash);
   NOT_USED(path);
   return result_NOT_SUPPORTED;
 }

@@ -375,7 +375,7 @@ result_t paintingdoc_load(paintingdoc_t *doc, const char *path)
 
   rc = bitmap_load(NULL, &src, path);
   /* last, as only its length identifies a screenshot */
-  if (rc != result_OK && zxscreen_load(&src, path) == result_OK)
+  if (rc != result_OK && zxscreen_load(&src, NULL, path) == result_OK)
     rc = result_OK;
   if (rc != result_OK)
     return rc;

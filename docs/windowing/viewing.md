@@ -17,7 +17,7 @@ window to show that one in its place. Viewing does not acknowledge a file
 that does not load.
 
 A ZX Spectrum screenshot has no registered file type, so a double-click does
-not open it. Drop it on the icon or on a window.
+not open it. Drop it on the icon or on a window. Its flashing cells flash.
 
 Images with transparent pixels show over a checkerboard. Drag the image to
 scroll the window.
@@ -70,6 +70,10 @@ a ZX Spectrum screenshot through `zxscreen_load`
 (`apps/wuss/tasks/common/zxscreen.c`), which Painting shares. This works only
 in builds that fetch ZXGame (see [painting](painting.md)). `Space` tries only
 the screenshots named `.scr`.
+
+If any cell of a screenshot flashes, `zxscreen_load` also gives a second
+bitmap with the ink and paper of those cells swapped. The idle tick swaps the
+two every 320ms, which is the Spectrum's 16 frames at 50Hz.
 
 The menu is built from a descriptor string on each open, with its ticks and
 shading. Its **Display** and **Colours** rows then point at submenus that
