@@ -286,6 +286,9 @@ static result_t promptbox_handle(wuss_window_t      *window,
     (void) wuss_dialogue_handle_key(box->dialogue, event, &rc);
     return rc;
 
+  case wuss_EVENT_PRE_CLOSE:
+    return wuss_dialogue_handle_pre_close(box->dialogue); /* only hide it */
+
   case wuss_EVENT_CLOSE:
     wuss_dialogue_handle_close(box->dialogue, window);
     return result_OK;
@@ -334,6 +337,7 @@ static result_t promptbox_box_create(wuss_t            *wuss,
   result_t               rc;
   promptbox_box_t       *box;
   wuss_task_desc_t       desc;
+  wuss_task_t           *parent;
   size2d_t               size;
   box_t                  boxes[LP_ST__LIMIT];
   wuss_icon_spec_t       specs[LP_ICON__COUNT];
@@ -348,7 +352,11 @@ static result_t promptbox_box_create(wuss_t            *wuss,
   desc.handle    = promptbox_handle;
   desc.task_data = box;
   desc.name      = "Prompt";
+  /* No parent, as for Save As: the box must outlive the app that made it
+   * first while other apps still use it. */
+  parent = wuss_set_task_parent(wuss, NULL);
   rc = wuss_task_create(wuss, &desc, &box->task);
+  (void) wuss_set_task_parent(wuss, parent);
   if (rc != result_OK)
   {
     free(box); /* nothing registered yet */

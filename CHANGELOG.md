@@ -74,6 +74,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   menu no longer crashes when two or more windows are open.
 - Save As: quitting the app that first used the shared dialogue no longer frees
   the dialogue while other apps still use it.
+- Hexing, Lettering and Painting: quitting the app that first used the shared
+  prompt box (Goto offset, Find, Feather and so on) no longer makes the others
+  crash when they open it.
+- Ctrl-Shift-Esc on the Save As dialogue or the shared prompt box, and Ctrl-Q on
+  the prompt box, only close it. They used to destroy it, and it could not be
+  opened again safely.
 - Painting: Scale view accepts any percentage from 1 to 9999. It used to round
   to a multiple of 100%.
 - Resizing: transparent pixels show a checkerboard, not stale screen content.

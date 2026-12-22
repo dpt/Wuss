@@ -668,12 +668,14 @@ result_t wuss_task_show_all(wuss_t *wuss);
  * handler while wuss is walking the task list (wuss_idle, wuss_set_palette):
  * its children vanish from under the walk. A child that self-destructs
  * earlier (autoclose) just leaves. Pass NULL to stop; the setting is not
- * scoped, so pair every set with a clear.
+ * scoped, so pair every set with a clear, or with a restore of the returned
+ * parent where the caller may have set one.
  *
  * \param[in] wuss   Window manager.
  * \param[in] parent Task to parent new tasks to, or NULL for none.
+ * \return The parent this replaces, or NULL if there was none.
  */
-void wuss_set_task_parent(wuss_t *wuss, wuss_task_t *parent);
+wuss_task_t *wuss_set_task_parent(wuss_t *wuss, wuss_task_t *parent);
 
 #ifdef WUSS_ICONS
 

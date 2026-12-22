@@ -446,7 +446,7 @@ Used only where the guide is silent.
 | Ctrl-I          | Get info               | Text editors use Ctrl-I for Italic instead.                                                               |
 | Ctrl-Shift-F    | Toggle maximise        | Done.                                                                                                     |
 | Ctrl-Shift-3    | Save framebuffer PNG   | Done: writes wuss-N.png to the current directory. Not on Emscripten.                                      |
-| Ctrl-Shift-Esc  | Kill the focused task  | No unsaved-data prompt. Done.                                                                             |
+| Ctrl-Shift-Esc  | Kill the focused task  | No unsaved-data prompt. On Save As or a prompt box, which apps share, it only closes the dialogue. Done.  |
 
 Deferred, because no task has a function for them yet:
 

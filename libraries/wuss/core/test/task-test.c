@@ -276,10 +276,10 @@ result_t wuss_task_test(const char *resources)
     par = mk_task(wuss, test_handle, &tc_par);
     if (par == NULL) goto Failure;
 
-    wuss_set_task_parent(wuss, par);
+    if (wuss_set_task_parent(wuss, par) != NULL) goto Failure;
     kid1 = mk_task(wuss, test_handle, &tc_kid1);
     kid2 = mk_task(wuss, test_handle, &tc_kid2);
-    wuss_set_task_parent(wuss, NULL);
+    if (wuss_set_task_parent(wuss, NULL) != par) goto Failure;
     other = mk_task(wuss, test_handle, &tc_other);
     if (kid1 == NULL || kid2 == NULL || other == NULL) goto Failure;
 
