@@ -23,16 +23,23 @@
 
 #define MASKEDIT_SLIDER_W 100
 #define MASKEDIT_BRUSH_MAX 64
+#define MASKEDIT_DONE_SPACER (4 * wuss_STD_GAP) /* least gap before Done */
 
+/* Toolbox layout: one column of tool buttons */
+#define MASKEDIT_TB_MARGIN 2
+#define MASKEDIT_TB_CELL   24 /* a button, including its bevel */
+
+/* the tools' images, in the Wuss-wide icon pool as several tasks use them */
 static const char *const g_tool_names[MASKEDIT_TOOL__COUNT] =
 {
-  "Brush", "Eraser", "Rectangle", "Ellipse", "Lasso", "Linear", "Radial",
-  "Fill"
+  "mask-brush", "mask-eraser", "mask-rectangle", "mask-ellipse", "mask-lasso",
+  "mask-linear", "mask-radial", "mask-fill"
 };
 
+/* in the order of MASKEDIT_ICON_NONE onwards */
 static const char *const g_button_names[] =
 {
-  "None", "All", "Invert", "Feather", "Undo"
+  "None", "All", "Invert", "Feather", "Undo", "Done"
 };
 
 /* ----- the mask ----- */
@@ -257,45 +264,146 @@ static result_t maskedit_save(const char *path, void *opaque)
   return bitmap_save_png(NULL, &me->mask, path);
 }
 
-/* ----- the pane ----- */
+/* ----- the toolbars ----- */
 
-static void maskedit_pane_update(maskedit_t *me)
+/* Destroy whichever toolbars there are. */
+static void maskedit_bars_destroy(maskedit_t *me)
 {
-  int i;
-
-  if (me->pane == NULL)
-    return;
-
-  for (i = 0; i < MASKEDIT_TOOL__COUNT; i++)
-    wuss_icon_set_selected(me->pane, me->icons[MASKEDIT_ICON_TOOL + i],
-                           i == (int) me->tool);
+  wuss_window_destroy(me->toolbox);
+  me->toolbox  = NULL;
+  wuss_window_destroy(me->settings);
+  me->settings = NULL;
+  wuss_window_destroy(me->buttons);
+  me->buttons  = NULL;
+  me->window   = NULL;
+  me->held     = 0;
 }
 
-static result_t maskedit_pane_create(maskedit_t *me, wuss_window_t *window)
+/* Remove the toolbars and take their room back off the window. */
+static void maskedit_unfit(maskedit_t *me)
+{
+  wuss_window_t *window;
+  box_t          content;
+  size2d_t       size;
+
+  window = me->window;
+  wuss_window_get_content_bounds(window, &content);
+  size   = box_size(&content);
+
+  maskedit_bars_destroy(me);
+
+  (void) wuss_window_set_background(window, wuss_NO_BACKDROP);
+  (void) wuss_window_resize(window, SIZE2D(MIN(size.w, me->view.w),
+                                           MIN(size.h, me->view.h)));
+  (void) wuss_window_set_doc(window, me->view);
+}
+
+/* Stop editing and tell the owner. */
+static void maskedit_close(maskedit_t *me)
+{
+  maskedit_unfit(me);
+  me->changed(me->opaque, 1);
+}
+
+/* Make a toolbar of size, to attach to window. It has nothing but icons. */
+static result_t maskedit_bar_create(maskedit_t         *me,
+                                    wuss_window_t      *window,
+                                    size2d_t            size,
+                                    wuss_window_flags_t flags,
+                                    wuss_window_t     **bar)
+{
+  wuss_place_t place;
+
+  place = task_place_after(window);
+  return wuss_window_create_at(me->base->delegate, &place, size, NULL,
+                               wuss_WINDOW_NO_TITLEBAR |
+                               wuss_WINDOW_NO_REDRAW | flags,
+                               wuss_BACKDROP_COLOUR(wuss_COLOUR_WINDOW), size,
+                               SIZE2D(0, 0), bar);
+}
+
+/* The tools, down the left of window. */
+static result_t maskedit_toolbox_create(maskedit_t    *me,
+                                        wuss_window_t *window)
+{
+  result_t         rc;
+  size2d_t         size;
+  int              i;
+  wuss_icon_spec_t specs[MASKEDIT_TOOL__COUNT];
+
+  size = SIZE2D(2 * MASKEDIT_TB_MARGIN + MASKEDIT_TB_CELL,
+                2 * MASKEDIT_TB_MARGIN +
+                MASKEDIT_TOOL__COUNT * MASKEDIT_TB_CELL);
+  rc = maskedit_bar_create(me, window, size, 0, &me->toolbox);
+  if (rc == result_OK)
+    rc = wuss_window_attach(me->toolbox, window, wuss_EDGE_LEFT,
+                            wuss_ALIGN_TOP, 0);
+  if (rc != result_OK)
+    return rc;
+
+  memset(specs, 0, sizeof(specs));
+  for (i = 0; i < MASKEDIT_TOOL__COUNT; i++)
+  {
+    specs[i].bbox            = (box_t)
+      BOX_POS_SIZE(MASKEDIT_TB_MARGIN,
+                   MASKEDIT_TB_MARGIN + i * MASKEDIT_TB_CELL,
+                   MASKEDIT_TB_CELL, MASKEDIT_TB_CELL);
+    specs[i].type            = wuss_ICON_TYPE_BITMAP;
+    specs[i].flags           = wuss_ICON_FLAGS_INTERACTIVE;
+    specs[i].u.bitmap.border = wuss_ICON_BORDER_RIDGE;
+    specs[i].u.bitmap.group  = 1;
+    specs[i].u.bitmap.name   = g_tool_names[i];
+    specs[i].bg              = wuss_COLOUR_BUTTON_PRESSED; /* when latched */
+  }
+
+  rc = wuss_icon_create_array(me->toolbox, specs, MASKEDIT_TOOL__COUNT,
+                              me->tool_icons);
+  if (rc != result_OK)
+    return rc;
+
+  wuss_icon_set_selected(me->toolbox, me->tool_icons[me->tool], 1);
+
+  return result_OK;
+}
+
+/* Put Done at the right of its pane, or where it just fits if the pane is too
+ * narrow for the buttons. */
+static void maskedit_buttons_layout(maskedit_t *me)
+{
+  box_t content;
+  box_t done;
+  int   dx;
+
+  wuss_window_get_content_bounds(me->buttons, &content);
+  wuss_icon_get_bbox(me->icons[MASKEDIT_ICON_DONE], &done);
+  dx = MAX(box_size(&content).w, me->panes_w) - wuss_STD_INSET - done.x1;
+  done.x0 += dx;
+  done.x1 += dx;
+  wuss_icon_set_bbox(me->buttons, me->icons[MASKEDIT_ICON_DONE], &done);
+}
+
+/* The settings and buttons, to go in panes of window: the sliders side by
+ * side in one, the buttons in the other. */
+static result_t maskedit_panes_create(maskedit_t *me, wuss_window_t *window)
 {
   result_t         rc;
   wuss_t          *wuss;
-  int              radio_w, label_w, value_w, button_h, buttons_w;
+  int              size_w, level_w, value_w, slider_h, button_h, buttons_w;
   int              bw[NELEMS(g_button_names)];
-  int              width, height;
-  int              x, y;
+  int              x;
   int              i;
   wuss_icon_spec_t specs[MASKEDIT_ICON__COUNT];
   char             size_buf[WUSS_SLIDER_ROW_BUF];
   char             level_buf[WUSS_SLIDER_ROW_BUF];
-  wuss_place_t     place;
 
   wuss = me->base->wuss;
 
-  radio_w = 0;
-  for (i = 0; i < MASKEDIT_TOOL__COUNT; i++)
-    radio_w = MAX(radio_w, task_text_width(wuss, g_tool_names[i]));
-  radio_w  += wuss_STD_GLYPH_SIZE + wuss_STD_GAP;
-  label_w   = MAX(task_text_width(wuss, "Size"),
-                  task_text_width(wuss, "Level"));
+  size_w    = task_text_width(wuss, "Size");
+  level_w   = task_text_width(wuss, "Level");
   value_w   = wuss_slider_row_value_width(wuss, "%d%%", 0, 100);
+  slider_h  = wuss_std_height(wuss, wuss_STD_SLIDER);
   button_h  = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
-  buttons_w = -wuss_STD_GAP;
+  buttons_w = MASKEDIT_DONE_SPACER - wuss_STD_GAP;
   for (i = 0; i < (int) NELEMS(g_button_names); i++)
   {
     bw[i]      = task_button_width(wuss, g_button_names[i],
@@ -303,66 +411,55 @@ static result_t maskedit_pane_create(maskedit_t *me, wuss_window_t *window)
     buttons_w += bw[i] + wuss_STD_GAP;
   }
 
-  width  = MAX(2 * radio_w + wuss_STD_GAP,
-               label_w + MASKEDIT_SLIDER_W + value_w + 2 * wuss_STD_GAP);
-  width  = MAX(width, buttons_w) + 2 * wuss_STD_INSET;
-  height = 2 * wuss_STD_INSET + 4 * (wuss_STD_GLYPH_SIZE + wuss_STD_GAP) +
-           2 * (wuss_std_height(wuss, wuss_STD_SLIDER) + wuss_STD_GAP) +
-           button_h;
+  me->panes_w = size_w + level_w + 2 * (MASKEDIT_SLIDER_W + value_w) +
+                6 * wuss_STD_GAP;
+  me->panes_w = MAX(me->panes_w, buttons_w) + 2 * wuss_STD_INSET;
 
-  place = task_place_after(window);
-  rc = wuss_window_create_at(me->base->delegate, &place,
-                             SIZE2D(width, height), "Mask",
-                             wuss_WINDOW_CLOSE | wuss_WINDOW_BACK |
-                             wuss_WINDOW_NO_REDRAW,
-                             wuss_BACKDROP_COLOUR(wuss_COLOUR_WINDOW),
-                             SIZE2D(width, height), SIZE2D(width, height),
-                             &me->pane);
+  rc = maskedit_bar_create(me, window,
+                           SIZE2D(me->panes_w,
+                                  2 * wuss_STD_INSET + slider_h),
+                           wuss_WINDOW_NO_OUTLINE, &me->settings);
+  if (rc == result_OK)
+    rc = maskedit_bar_create(me, window,
+                             SIZE2D(me->panes_w,
+                                    2 * wuss_STD_INSET + button_h),
+                             wuss_WINDOW_NO_OUTLINE, &me->buttons);
   if (rc != result_OK)
     return rc;
 
-  /* the tools in two columns, down then across */
-  for (i = 0; i < MASKEDIT_TOOL__COUNT; i++)
-  {
-    x = wuss_STD_INSET + (i / 4) * (radio_w + wuss_STD_GAP);
-    y = wuss_STD_INSET + (i % 4) * (wuss_STD_GLYPH_SIZE + wuss_STD_GAP);
-    wuss_icon_spec_radio(&specs[MASKEDIT_ICON_TOOL + i],
-                         (box_t) BOX_POS_SIZE(x, y, radio_w,
-                                              wuss_STD_GLYPH_SIZE),
-                         g_tool_names[i], 1);
-  }
-
   x  = wuss_STD_INSET;
-  y  = wuss_STD_INSET + 4 * (wuss_STD_GLYPH_SIZE + wuss_STD_GAP);
   task_slider_row_specs(wuss, &specs[MASKEDIT_ICON_SIZE_LABEL],
                         &specs[MASKEDIT_ICON_SIZE_SLIDER],
-                        &specs[MASKEDIT_ICON_SIZE_VALUE], x, y, label_w,
-                        MASKEDIT_SLIDER_W, value_w, "Size", 1,
+                        &specs[MASKEDIT_ICON_SIZE_VALUE], x, wuss_STD_INSET,
+                        size_w, MASKEDIT_SLIDER_W, value_w, "Size", 1,
                         MASKEDIT_BRUSH_MAX, me->brush, "%d", size_buf);
-  y += wuss_std_height(wuss, wuss_STD_SLIDER) + wuss_STD_GAP;
+  x += size_w + MASKEDIT_SLIDER_W + value_w + 4 * wuss_STD_GAP;
   task_slider_row_specs(wuss, &specs[MASKEDIT_ICON_LEVEL_LABEL],
                         &specs[MASKEDIT_ICON_LEVEL_SLIDER],
-                        &specs[MASKEDIT_ICON_LEVEL_VALUE], x, y, label_w,
-                        MASKEDIT_SLIDER_W, value_w, "Level", 0, 100,
+                        &specs[MASKEDIT_ICON_LEVEL_VALUE], x, wuss_STD_INSET,
+                        level_w, MASKEDIT_SLIDER_W, value_w, "Level", 0, 100,
                         me->level, "%d%%", level_buf);
-  y += wuss_std_height(wuss, wuss_STD_SLIDER) + wuss_STD_GAP;
 
+  x  = wuss_STD_INSET;
   for (i = 0; i < (int) NELEMS(g_button_names); i++)
   {
     wuss_icon_spec_action(&specs[MASKEDIT_ICON_NONE + i],
-                          (box_t) BOX_POS_SIZE(x, y, bw[i], button_h),
+                          (box_t) BOX_POS_SIZE(x, wuss_STD_INSET, bw[i],
+                                               button_h),
                           g_button_names[i], 0);
     x += bw[i] + wuss_STD_GAP;
   }
 
-  rc = wuss_icon_create_array(me->pane, specs, MASKEDIT_ICON__COUNT,
+  rc = wuss_icon_create_array(me->settings, specs, MASKEDIT_ICON_NONE,
                               me->icons);
+  if (rc == result_OK)
+    rc = wuss_icon_create_array(me->buttons, &specs[MASKEDIT_ICON_NONE],
+                                MASKEDIT_ICON__COUNT - MASKEDIT_ICON_NONE,
+                                &me->icons[MASKEDIT_ICON_NONE]);
   if (rc != result_OK)
-  {
-    wuss_window_destroy(me->pane);
-    me->pane = NULL;
     return rc;
-  }
+
+  maskedit_buttons_layout(me);
 
   wuss_slider_row_bind(&me->size_row, me->icons[MASKEDIT_ICON_SIZE_SLIDER],
                        me->icons[MASKEDIT_ICON_SIZE_VALUE], "%d", 1,
@@ -370,42 +467,101 @@ static result_t maskedit_pane_create(maskedit_t *me, wuss_window_t *window)
   wuss_slider_row_bind(&me->level_row, me->icons[MASKEDIT_ICON_LEVEL_SLIDER],
                        me->icons[MASKEDIT_ICON_LEVEL_VALUE], "%d%%", 0, 100,
                        0);
-  maskedit_pane_update(me);
 
   return result_OK;
 }
 
-static result_t maskedit_pane_icon(maskedit_t *me, const wuss_event_t *event)
+/* Grow window by the panes' room, so that the image keeps its own, and attach
+ * them. First move window if that is needed to keep it and the toolbox on the
+ * screen. A window too big for that is shrunk. */
+static result_t maskedit_make_room(maskedit_t *me, wuss_window_t *window)
+{
+  result_t rc;
+  size2d_t scr;
+  box_t    win, content, toolbox, settings, buttons;
+  size2d_t size, grown;
+  int      width, height;
+  int      x, y;
+
+  wuss_get_screen_size(me->base->wuss, &scr);
+  wuss_window_get_visible_bounds(window, &win);
+  wuss_window_get_content_bounds(window, &content);
+  wuss_window_get_visible_bounds(me->toolbox, &toolbox);
+  wuss_window_get_visible_bounds(me->settings, &settings);
+  wuss_window_get_visible_bounds(me->buttons, &buttons);
+
+  size  = box_size(&content);
+  grown = SIZE2D(MAX(size.w, me->panes_w),
+                 size.h + box_size(&settings).h + box_size(&buttons).h +
+                 2); /* the dividers */
+
+  /* the room taken right of and below the window's top left */
+  width  = win.x1 - win.x0 + grown.w - size.w;
+  height = MAX(win.y1 + grown.h - size.h, toolbox.y1) - win.y0;
+
+  x = MAX(MIN(win.x0, scr.w - width), box_size(&toolbox).w);
+  y = MAX(MIN(win.y0, scr.h - height), 0);
+  if (x != win.x0 || y != win.y0)
+    wuss_window_move(window, POINT(content.x0 + x - win.x0,
+                                   content.y0 + y - win.y0));
+
+  rc = wuss_window_set_doc(window, maskedit_fit(me, me->view));
+  if (rc == result_OK)
+    rc = wuss_window_resize(window, grown); /* caps it */
+  if (rc == result_OK)
+    rc = wuss_window_attach_pane(me->settings, window, wuss_EDGE_TOP);
+  if (rc == result_OK)
+    rc = wuss_window_attach_pane(me->buttons, window, wuss_EDGE_BOTTOM);
+  if (rc != result_OK)
+    return rc;
+
+  return wuss_window_set_background(window,
+                                    wuss_BACKDROP_COLOUR(wuss_COLOUR_WINDOW));
+}
+
+static result_t maskedit_toolbox_icon(maskedit_t         *me,
+                                      const wuss_event_t *event)
 {
   int i;
-  int value;
-
-  if (wuss_slider_row_event(me->pane, &me->size_row, event, &value))
-  {
-    me->brush = value;
-    return result_OK;
-  }
-
-  if (wuss_slider_row_event(me->pane, &me->level_row, event, &value))
-  {
-    me->level = value;
-    return result_OK;
-  }
 
   if (event->data.icon.action != wuss_MOUSE_UP)
     return result_OK;
 
   for (i = 0; i < MASKEDIT_TOOL__COUNT; i++)
+    if (event->data.icon.icon == me->tool_icons[i])
+      me->tool = (maskedit_tool_t) i; /* the click has latched it */
+
+  return result_OK;
+}
+
+static result_t maskedit_settings_icon(maskedit_t         *me,
+                                       const wuss_event_t *event)
+{
+  int value;
+
+  if (wuss_slider_row_event(me->settings, &me->size_row, event, &value))
+    me->brush = value;
+  else if (wuss_slider_row_event(me->settings, &me->level_row, event, &value))
+    me->level = value;
+
+  return result_OK;
+}
+
+static result_t maskedit_buttons_icon(maskedit_t         *me,
+                                      const wuss_event_t *event)
+{
+  int i;
+
+  if (event->data.icon.action != wuss_MOUSE_UP)
+    return result_OK;
+
+  if (event->data.icon.icon == me->icons[MASKEDIT_ICON_DONE])
   {
-    if (event->data.icon.icon == me->icons[MASKEDIT_ICON_TOOL + i])
-    {
-      me->tool = (maskedit_tool_t) i;
-      maskedit_pane_update(me); /* a second click must not untick it */
-      return result_OK;
-    }
+    maskedit_close(me); /* destroys the pane, and event's icon with it */
+    return result_OK;
   }
 
-  for (i = 0; i < (int) NELEMS(g_button_names); i++)
+  for (i = 0; i < MASKEDIT_ICON_DONE - MASKEDIT_ICON_NONE; i++)
     if (event->data.icon.icon == me->icons[MASKEDIT_ICON_NONE + i])
       return maskedit_command(me, i);
 
@@ -495,9 +651,7 @@ result_t maskedit_init(maskedit_t            *me,
 
 void maskedit_destroy(maskedit_t *me)
 {
-  if (me->pane != NULL)
-    wuss_window_destroy(me->pane);
-  me->pane = NULL;
+  maskedit_bars_destroy(me);
   wuss_saveas_destroy(me->saveas);
   me->saveas = NULL;
   maskedit_free(me);
@@ -519,25 +673,39 @@ const bitmap_t *maskedit_mask(const maskedit_t *me)
 
 int maskedit_editing(const maskedit_t *me)
 {
-  return me->pane != NULL;
+  return me->toolbox != NULL;
+}
+
+size2d_t maskedit_fit(maskedit_t *me, size2d_t size)
+{
+  me->view = size;
+  if (maskedit_editing(me))
+    size.w = MAX(size.w, me->panes_w);
+
+  return size;
 }
 
 result_t maskedit_toggle(maskedit_t *me, wuss_window_t *window)
 {
   result_t rc;
 
-  if (me->pane != NULL)
+  if (maskedit_editing(me))
   {
-    wuss_window_destroy(me->pane);
-    me->pane = NULL;
-    me->held = 0;
-    me->changed(me->opaque, 1);
+    maskedit_close(me);
     return result_OK;
   }
 
-  rc = maskedit_pane_create(me, window);
+  me->window = window;
+  rc = maskedit_toolbox_create(me, window);
+  if (rc == result_OK)
+    rc = maskedit_panes_create(me, window);
+  if (rc == result_OK)
+    rc = maskedit_make_room(me, window);
   if (rc != result_OK)
+  {
+    maskedit_unfit(me);
     return rc;
+  }
 
   me->changed(me->opaque, 1);
   return result_OK;
@@ -695,7 +863,8 @@ int maskedit_event(maskedit_t         *me,
                    const wuss_event_t *event,
                    result_t           *rc)
 {
-  if (me->pane == NULL || window != me->pane)
+  if (window == NULL || (window != me->toolbox && window != me->settings &&
+                         window != me->buttons))
     return 0;
 
   *rc = result_OK;
@@ -703,18 +872,22 @@ int maskedit_event(maskedit_t         *me,
   switch (event->kind)
   {
   case wuss_EVENT_ICON:
-    *rc = maskedit_pane_icon(me, event);
+    if (window == me->toolbox)
+      *rc = maskedit_toolbox_icon(me, event);
+    else if (window == me->settings)
+      *rc = maskedit_settings_icon(me, event);
+    else
+      *rc = maskedit_buttons_icon(me, event);
+    break;
+
+  case wuss_EVENT_OPEN: /* a resize of the image's window widens the pane */
+    if (window == me->buttons)
+      maskedit_buttons_layout(me);
     break;
 
   case wuss_EVENT_MESSAGE:
     *rc = taskapp_window_data_load(me->base->wuss, me->base->delegate, me,
                                    maskedit_load, event->data.message);
-    break;
-
-  case wuss_EVENT_CLOSE:
-    me->pane = NULL; /* closed by its close icon */
-    me->held = 0;
-    me->changed(me->opaque, 1);
     break;
 
   default:

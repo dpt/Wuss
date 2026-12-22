@@ -10,7 +10,7 @@ The sources are:
   files.
 - `apps/wuss/tasks/common/effectstack.c`: the effect stack window and its
   edit dialogues. Texturing's Effects nodes use it too.
-- `apps/wuss/tasks/common/maskedit.c`: the Mask pane. See
+- `apps/wuss/tasks/common/maskedit.c`: the mask toolbars. See
   [maskedit](maskedit.md).
 - `apps/wuss/tasks/common/histview.c`: the Histogram window.
 
@@ -77,7 +77,7 @@ drag only blends, so it stays quick on a long stack.
 
 A new image resets the mask, as a mask belongs to one image.
 
-Closing the image window closes the stack, histogram and mask windows too,
+Closing the image window closes the stack and histogram windows and the mask toolbars too,
 so the task frees the instance.
 
 Every Effecting window shares one Scale view dialogue. The window that last

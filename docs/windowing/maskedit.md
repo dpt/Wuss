@@ -1,7 +1,7 @@
 # [Wuss](https://github.com/dpt/Wuss) > maskedit
 
-`maskedit` (`apps/wuss/tasks/common/maskedit.{c,h}`) is a "Mask" pane of tools
-that paint a mask over a task's image. A mask is a `pixelfmt_y8` bitmap of the
+`maskedit` (`apps/wuss/tasks/common/maskedit.{c,h}`) is a set of three
+toolbars that paint a mask over a task's image. A mask is a `pixelfmt_y8` bitmap of the
 image's size: 255 lets the task's change through, 0 keeps the image as it
 was. Effecting uses it to limit its effect stack. Dithering uses it to pick
 the area that a computed palette is built from (see
@@ -12,21 +12,29 @@ the area that a computed palette is built from (see
 
 In Effecting, Menu > Mask has:
 
-- **Edit mask** opens the Mask pane, or closes it. It is ticked while the
-  pane is open.
+- **Edit mask** attaches the mask toolbars to the image window, or removes
+  them. It is ticked while they are up.
 - **Save mask ⇒** saves the mask as a greyscale PNG.
 - **Clear mask** drops the mask, so that the effects reach every pixel.
 
 Save mask and Clear mask are shaded while there is no mask. A new image drops
 the mask. Apply and Reset keep it.
 
-While the pane is open, the image shows a red tint where the mask is below
+The tools are in one column, outside the left edge of the window. The Size and
+Level sliders are in a pane at the top of the window, and the buttons are in a
+pane at the bottom. The window grows to make room for the panes, and to at
+least their width. It shrinks again when the edit ends. The window keeps its
+place in the window stack. It moves only if that is necessary to fit it and
+the tools on the screen, and stays there afterwards. A window that is too big
+for that shrinks.
+
+During the edit, the image shows a red tint where the mask is below
 255, and the pointer paints the mask on the image. SELECT no longer toggles
 the original. SELECT paints the **Level** (0 to 100%) and ADJUST paints 0.
 The eraser does the opposite. There is no mask until the first edit, which
 makes one of all 255.
 
-The tools:
+The tools, from the top:
 
 - **Brush** and **Eraser** paint round strokes of the **Size** (1 to 64).
 - **Rectangle** and **Ellipse** fill the dragged box. They show the shape
@@ -43,8 +51,9 @@ The buttons:
 - **Feather** blurs the mask by the Size.
 - **Undo** puts back the mask as it was before the last stroke or button.
   Press it again to redo.
+- **Done** ends the edit, as Edit mask does. The mask stays.
 
-To load a mask, drop a PNG or JPEG on the pane. Its luma becomes the mask,
+To load a mask, drop a PNG or JPEG on a toolbar. Its luma becomes the mask,
 resized to the image if the sizes differ.
 
 ## Using it from a task
@@ -56,15 +65,23 @@ again.
 
 - Call `maskedit_reset` with the image's size whenever the image changes.
   This drops the mask.
+- Create the image window with `wuss_NO_BACKDROP`. Pass the size of the image
+  as shown through `maskedit_fit` each time you fit the window to it. During
+  an edit this keeps the window as wide as the panes.
 - `maskedit_mask` gives the mask, or NULL if there is none. Pass it to
   `effectstack_run`, or blend with `effects_blend_mask`.
 - In the image window's redraw, call `maskedit_draw` after drawing the image,
   at the same origin and scale, while `maskedit_editing` is true.
 - Route the image window's `wuss_EVENT_MOUSE` to `maskedit_mouse` while
-  editing, and every event to `maskedit_event` first. It handles the pane's
-  icons, drops and close.
+  editing, and every event to `maskedit_event` first. It handles the
+  toolbars' icons and drops.
+- Call `maskedit_destroy` on the image window's `wuss_EVENT_CLOSE`. Wuss closes
+  the toolbars with their parent and sends no event for them.
 - `maskedit_saveas` gives the Save As handle, to bind a menu row with
   `wuss_saveas_attach`.
+
+The tools' images are `mask-*.png` in the Wuss-wide icon pool,
+`resources/wuss/iconpool`.
 
 Painting does not use `maskedit`. Its own tools draw on its soft selection's
 mask during a mask edit (see [painting.md](painting.md)).

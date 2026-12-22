@@ -71,7 +71,7 @@ covers the whole image.
 
 **Palette ⇒ Computed ⇒ Mask ⇒** has:
 
-- **Edit mask** (`T`): opens or closes the Mask pane. While the pane is open,
+- **Edit mask** (`T`): shows or removes the mask toolbars. While they are up,
   the pointer paints the mask on the image, and a red tint shows the area left
   out. A click does not show the original, and the Compare split stays still.
 - **Save mask ⇒**: saves the mask as a greyscale PNG.
@@ -104,7 +104,7 @@ degree bands, and by luma within each band. The Target palette window and the
 saved PNG show this order.
 
 For a masked palette, the task copies the pixels that count into a one-row
-bitmap and gives that to the quantiser. Opening or closing the Mask pane keeps
+bitmap and gives that to the quantiser. Starting or ending a mask edit keeps
 the palette and its edits.
 
 The Current palette sends no event when the screen mode or its palette

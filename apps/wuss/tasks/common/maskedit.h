@@ -14,7 +14,7 @@
 
 #include "taskapp.h"
 
-/* the pane's tools: each paints the Level with SELECT and black (nothing
+/* the toolbox's tools: each paints the Level with SELECT and black (nothing
  * masked in) with ADJUST, the eraser the other way round */
 typedef enum maskedit_tool
 {
@@ -32,11 +32,10 @@ typedef enum maskedit_tool
 }
 maskedit_tool_t;
 
-/* the pane's icons: the tools' radios, two slider rows, then buttons */
+/* the panes' icons: the settings' two slider rows, then the buttons */
 enum
 {
-  MASKEDIT_ICON_TOOL,
-  MASKEDIT_ICON_SIZE_LABEL = MASKEDIT_ICON_TOOL + MASKEDIT_TOOL__COUNT,
+  MASKEDIT_ICON_SIZE_LABEL,
   MASKEDIT_ICON_SIZE_SLIDER,
   MASKEDIT_ICON_SIZE_VALUE,
   MASKEDIT_ICON_LEVEL_LABEL,
@@ -47,23 +46,29 @@ enum
   MASKEDIT_ICON_INVERT,
   MASKEDIT_ICON_FEATHER,
   MASKEDIT_ICON_UNDO,
+  MASKEDIT_ICON_DONE,
   MASKEDIT_ICON__COUNT
 };
 
 /* The mask changed: the owner redraws its image, so that the tint follows.
  * done is non-zero once an edit is complete (not mid-drag), when the owner
- * also reapplies the mask; and when the pane closes. */
+ * also reapplies the mask; and when editing starts or ends. */
 typedef void (maskedit_changed_fn_t)(void *opaque, int done);
 
-/* An 8bpp (pixelfmt_y8) mask over an owner's image, and the "Mask" pane of
- * tools that paint it: 255 lets the owner's work through, 0 keeps the image
- * as it was. There is no mask until the first edit, which makes one of all
- * 255. While the pane is open the owner draws the mask as a red tint over
- * its image (maskedit_draw) and routes its image window's pointer here
- * (maskedit_mouse). Dropping a PNG or JPEG on the pane loads it as the mask:
- * its luma, resized to the image. Each stroke or command is one Undo step;
- * Undo again redoes. Embed one in the task and route events through
- * maskedit_event. */
+/* An 8bpp (pixelfmt_y8) mask over an owner's image, and the toolbars that
+ * paint it, attached to the image's window while editing: the tools outside
+ * its left edge, the settings and buttons in panes at its top and bottom. 255
+ * lets the owner's work through, 0 keeps the image as it was. There is no
+ * mask until
+ * the first edit, which makes one of all 255. While editing the owner draws
+ * the mask as a red tint over its image (maskedit_draw) and routes its image
+ * window's pointer here (maskedit_mouse). Dropping a PNG or JPEG on a toolbar
+ * loads it as the mask: its luma, resized to the image. Each stroke or
+ * command is one Undo step; Undo again redoes. Embed one in the task and
+ * route events through maskedit_event.
+ *
+ * Wuss closes the toolbars with the image's window, without an event: call
+ * maskedit_destroy on that window's wuss_EVENT_CLOSE. */
 typedef struct maskedit
 {
   taskapp_instance_t    *base;
@@ -90,22 +95,29 @@ typedef struct maskedit
   int                    nlasso;
   int                    alasso;
 
-  wuss_window_t         *pane;  /* NULL while not editing */
-  wuss_icon_t           *icons[MASKEDIT_ICON__COUNT];
+  wuss_window_t         *window;   /* the image's, while editing */
+  size2d_t               view;     /* of the image as shown: see
+                                    * maskedit_fit */
+  int                    panes_w;  /* the width that the panes need */
+  wuss_window_t         *toolbox;  /* the tools; NULL while not editing */
+  wuss_window_t         *settings; /* top pane; NULL while not editing */
+  wuss_window_t         *buttons;  /* bottom pane; NULL while not editing */
+  wuss_icon_t           *tool_icons[MASKEDIT_TOOL__COUNT];
+  wuss_icon_t           *icons[MASKEDIT_ICON__COUNT]; /* on the panes */
   wuss_slider_row_t      size_row;
   wuss_slider_row_t      level_row;
   wuss_saveas_t         *saveas; /* "Save mask" */
 }
 maskedit_t;
 
-/* Make the editor, with no mask and the pane shut. opaque is passed to
+/* Make the editor, with no mask and not editing. opaque is passed to
  * changed. */
 result_t maskedit_init(maskedit_t            *me,
                        taskapp_instance_t    *base,
                        maskedit_changed_fn_t *changed,
                        void                  *opaque);
 
-/* Free the mask, its pane and its Save As. */
+/* Free the mask, its toolbars and its Save As. */
 void maskedit_destroy(maskedit_t *me);
 
 /* The owner's image is now size: drop any mask and its undo. */
@@ -114,10 +126,18 @@ void maskedit_reset(maskedit_t *me, size2d_t size);
 /* The mask, or NULL if there is none. */
 const bitmap_t *maskedit_mask(const maskedit_t *me);
 
-/* Non-zero while the pane is open. */
+/* Non-zero while the toolbars are up. */
 int maskedit_editing(const maskedit_t *me);
 
-/* Open the pane beside window, or close it if open. */
+/* The size to fit the image's window to when it shows the image at size:
+ * while editing, at least as wide as the panes. Call it for every fit, editing
+ * or not, as the size is kept for when editing starts or ends. */
+size2d_t maskedit_fit(maskedit_t *me, size2d_t size);
+
+/* Start editing, attaching the toolbars to window, or stop if editing. The
+ * window grows by the panes' room and shrinks again after. It must have
+ * wuss_NO_BACKDROP: it gets a background only while editing, for any content
+ * beside a narrow image. */
 result_t maskedit_toggle(maskedit_t *me, wuss_window_t *window);
 
 /* The Save As handle, for a menu leaf (see wuss_saveas_attach). */
@@ -137,8 +157,8 @@ result_t maskedit_mouse(maskedit_t         *me,
                         const wuss_event_t *event,
                         int                 percent);
 
-/* Handle event for the pane. Return non-zero when it was the editor's, with
- * *rc set. */
+/* Handle event for the toolbars. Return non-zero when it was the editor's,
+ * with *rc set. */
 int maskedit_event(maskedit_t         *me,
                    wuss_window_t      *window,
                    const wuss_event_t *event,

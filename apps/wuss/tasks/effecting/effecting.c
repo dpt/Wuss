@@ -127,7 +127,9 @@ static result_t effecting_fit(effecting_task_t *ec)
   return task_window_fit(ec->base.delegate, &ec->base.window, "Effecting",
                          wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
                          wuss_NO_BACKDROP, /* the image covers it all */
-                         displaymenu_scaled_size(ec->source.size, ec->scale),
+                         maskedit_fit(&ec->mask,
+                                      displaymenu_scaled_size(ec->source.size,
+                                                              ec->scale)),
                          SIZE2D(32, 32));
 }
 

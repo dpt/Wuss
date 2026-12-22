@@ -155,7 +155,7 @@ typedef struct dithering_task
   wuss_colourpicker_t *picker; /* made on first edit; else NULL */
   maskedit_t         mask;     /* the pixels a computed palette is built
                                 * from */
-  int                mask_open; /* the Mask pane was open when mask last
+  int                mask_open; /* the mask was being edited when mask last
                                  * reported a change */
 
   dither_method_t    method;
@@ -578,7 +578,7 @@ static int  dithering_computed_row(const dithering_task_t *dt);
 static void dithering_menu_refresh(dithering_task_t *dt);
 
 /* maskedit_changed_fn_t: a finished edit builds a computed palette afresh.
- * Mid-stroke, or when the pane only opened or closed, just the tint changes,
+ * Mid-stroke, or when editing only started or ended, just the tint changes,
  * so the palette and any edits to it stay. opaque is the dithering_task_t */
 static void dithering_mask_changed(void *opaque, int done)
 {
@@ -629,7 +629,9 @@ static result_t dithering_fit(dithering_task_t *dt)
   return task_window_fit(dt->base.delegate, &dt->base.window, "Dithering",
                          wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
                          wuss_NO_BACKDROP, /* the image covers it all */
-                         displaymenu_scaled_size(dt->source.size, dt->scale),
+                         maskedit_fit(&dt->mask,
+                                      displaymenu_scaled_size(dt->source.size,
+                                                              dt->scale)),
                          SIZE2D(0, 0));
 }
 
@@ -1593,7 +1595,7 @@ static result_t dithering_handle(wuss_window_t      *window,
     return dithering_redraw(dt, window, event);
 
   case wuss_EVENT_MOUSE:
-    /* the pointer paints the mask while its pane is open, so the original's
+    /* the pointer paints the mask while it is being edited, so the original's
      * toggle and Compare's split stay put; MENU still opens the menu */
     if (window == dt->base.window && maskedit_editing(&dt->mask) &&
         !(event->data.mouse.action == wuss_MOUSE_DOWN &&

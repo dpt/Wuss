@@ -32,7 +32,7 @@ The region stays. Painting has two selection modes: Hard, a region, and
 Soft, a region plus a mask. The region is the mask's pixels at 128 and over,
 so moves, transforms and the ants keep working on it.
 
-Wuss gains `apps/wuss/tasks/common/maskedit.{c,h}`, a "Mask" pane of tools
+Wuss gains `apps/wuss/tasks/common/maskedit.{c,h}`, a set of toolbars
 that paint a mask over a task's image. Effecting uses it. Painting does not:
 its own tools already draw on the mask during a mask edit.
 

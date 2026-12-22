@@ -172,7 +172,7 @@ Direct keys:
 | configuring                         | Return              | Apply the Timing settings (Mousing window)              |
 | curving                             | Left / Right        | Previous / next curve kind                              |
 | curving                             | Up / Down           | More / fewer segments, as the wheel                     |
-| dithering                           | T                   | Edit mask (toggles the Mask pane)                       |
+| dithering                           | T                   | Edit mask (toggles the mask toolbars)                   |
 | dithering                           | `+` `=` / `-`       | Zoom in / out                                           |
 | dithering                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | doughnut                            | Arrows              | Rotate (a / b)                                          |
@@ -182,7 +182,7 @@ Direct keys:
 | effecting                           | Delete              | Delete effect (list window)                             |
 | effecting                           | Return              | Apply the effects (stack window)                        |
 | effecting                           | Escape              | Reset the effects (stack window)                        |
-| effecting                           | T                   | Edit mask (toggles the Mask pane)                       |
+| effecting                           | T                   | Edit mask (toggles the mask toolbars)                   |
 | effecting                           | `+` `=` / `-`       | Zoom in / out                                           |
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
