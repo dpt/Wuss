@@ -218,14 +218,7 @@ static result_t saveas_action_save(wuss_button_t button, void *opaque)
                                "display.",
                                wuss_ERROR_KIND_INFO, wuss_ERROR_BUTTONS_OK,
                                NULL, NULL);
-    /* the host separator, not pathf, which damages a leaf holding a '.' */
-#ifdef __riscos
-    if (snprintf(joined, sizeof(joined), "%s.%s", sa->dir, path) >=
-        (int) sizeof(joined))
-#else
-    if (snprintf(joined, sizeof(joined), "%s/%s", sa->dir, path) >=
-        (int) sizeof(joined))
-#endif
+    if (!path_join(sa->dir, path, joined, sizeof(joined)))
       return result_BAD_ARG;
     path = joined;
   }

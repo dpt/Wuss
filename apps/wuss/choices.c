@@ -104,18 +104,9 @@ const char *choices_file_path(const char *leaf)
   static char path[DPTLIB_MAXPATH];
 
   char        dir[DPTLIB_MAXPATH];
-  int         n;
 
-  if (!choices_use_file || !path_user_config("Wuss", dir, sizeof(dir)))
-    return NULL;
-
-  /* dir is already in host form, so join with the host separator */
-#ifdef __riscos
-  n = snprintf(path, sizeof(path), "%s.%s", dir, leaf);
-#else
-  n = snprintf(path, sizeof(path), "%s/%s", dir, leaf);
-#endif
-  if (n < 0 || (size_t) n >= sizeof(path))
+  if (!choices_use_file || !path_user_config("Wuss", dir, sizeof(dir)) ||
+      !path_join(dir, leaf, path, sizeof(path)))
     return NULL;
 
   return path;

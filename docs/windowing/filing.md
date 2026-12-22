@@ -185,5 +185,4 @@ The name box, the Info box and Copy's Save As box live on a task of their
 own, made when the menu first opens. A dialogue cannot live on a task that
 has other windows to hide.
 
-Paths join with the host separator (`filing_join`), not `pathf`, as a leaf
-can contain `.`.
+Paths join with DPTLib's `path_join`, not `pathf`, as a leaf can contain `.`.
