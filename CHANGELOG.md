@@ -22,9 +22,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   on desktop builds. Viewing shows flashing cells flashing.
 - Pinboard: pinned files and directories are saved, with their positions, and
   restored at the next start.
+- Ctrl-wheel zooms at the pointer in Viewing, Dithering, Effecting, Painting
+  and Lettering, and switches the Spectrum games between single and double
+  size. Shift-wheel scrolls any window sideways. `wuss_EVENT_SCROLL` carries
+  the modifier keys.
+- Dithering and Effecting: `+` and `-` zoom. Lettering: `+` and `-` step the
+  glyph grid's scale.
+- Dithering: Palette > Computed > Mask limits the pixels that Octree and Wu
+  build a palette from.
+- Resizing: Scale > Other takes any percentage from 1 to 9999. Fit to screen
+  and Fit to window join the Scale submenu.
+- Lettering: the Symbols font can be opened and edited. Other callers can list
+  system fonts in a font menu with `wuss_FONTMENU_SYSTEM`.
+- Fonts: a non-ASCII character missing from the text font is drawn from the
+  symbol font, not as a hollow box.
+- Shortcuts: lists mouse actions as well as keys.
+- `wuss_shortcut_draw` draws a shortcut label in a keycap, as menus do.
 
 ### Changed
 
+- **Breaking:** `wuss_scaleview_choice_t` is removed and
+  `wuss_scaleview_choice_fn_t` takes `(int percent, void *opaque)`. Fit to
+  screen and Fit to window move from the Scale view dialogue to the Display
+  menu.
+- Wuss needs DPTLib 0.15.0, for `bmfont_set_fallback` and
+  `bmfontcache_set_fallback`.
+- Effecting: toolbars on the image window replace the Mask window. The window
+  grows to make room for them and shrinks when the edit ends.
+- Painting, Viewing, Dithering and Effecting: `+` and `-` step through the same
+  scales, from 25% to 6400%. Zooming keeps the point under the pointer in
+  place, or the centre if the pointer is elsewhere.
+- Dithering: computed palettes are sorted, greys first, then by hue and from
+  dark to light.
+- Shortcuts: keys are drawn in keycaps, and a wider window shows more columns.
+- Window titles separate the file and app names with a diamond, not a colon.
 - Lettering: Characters moves from the Glyph menu to the Edit menu, so it also
   works on a single glyph selected in the grid.
 
@@ -32,6 +63,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Viewing, Painting, Resizing, Effecting and Dithering: Quit from the icon bar
   menu no longer crashes when two or more windows are open.
+- Save As: quitting the app that first used the shared dialogue no longer frees
+  the dialogue while other apps still use it.
+- Painting: Scale view accepts any percentage from 1 to 9999. It used to round
+  to a multiple of 100%.
+- Resizing: transparent pixels show a checkerboard, not stale screen content.
+- Lettering: a selected glyph that no codepoint maps to now shows its
+  selection.
 
 ## [0.30.0] - 2026-12-17
 
