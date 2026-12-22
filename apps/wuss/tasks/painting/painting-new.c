@@ -190,12 +190,7 @@ static int paintingnew_read_size(const paintingnew_t *pn, int which)
  * of */
 static void paintingnew_dismiss(paintingnew_t *pn)
 {
-  if (pn->menu_handle != NULL)
-    wuss_menu_close(pn->menu_handle);
-  else
-    wuss_menu_dismiss(pn->leaf_handle);
-  pn->menu_handle = NULL;
-  pn->leaf_handle = NULL;
+  wuss_menu_dismiss_window(&pn->menu_handle, &pn->leaf_handle);
 }
 
 static result_t paintingnew_action_cancel(wuss_button_t button, void *opaque)

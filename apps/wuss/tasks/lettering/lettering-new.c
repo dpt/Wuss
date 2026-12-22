@@ -222,12 +222,7 @@ static void letteringnew_notes(const letteringnew_t *ln)
  * of */
 static void letteringnew_dismiss(letteringnew_t *ln)
 {
-  if (ln->menu_handle != NULL)
-    wuss_menu_close(ln->menu_handle);
-  else
-    wuss_menu_dismiss(ln->leaf_handle);
-  ln->menu_handle = NULL;
-  ln->leaf_handle = NULL;
+  wuss_menu_dismiss_window(&ln->menu_handle, &ln->leaf_handle);
 }
 
 static result_t letteringnew_action_cancel(wuss_button_t button,

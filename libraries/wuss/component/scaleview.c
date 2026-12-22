@@ -169,12 +169,7 @@ result_t wuss_scaleview_set_percent(wuss_scaleview_t *sv, int percent)
  * of, telling that chain's owner so it drops its handle */
 static void sv_dismiss(wuss_scaleview_t *sv)
 {
-  if (sv->menu_handle != NULL)
-    wuss_menu_close(sv->menu_handle);
-  else
-    wuss_menu_dismiss(sv->leaf_handle);
-  sv->menu_handle = NULL;
-  sv->leaf_handle = NULL;
+  wuss_menu_dismiss_window(&sv->menu_handle, &sv->leaf_handle);
 }
 
 /* dismiss the dialogue and report the choice. The callback comes last: it

@@ -107,12 +107,7 @@ static promptbox_box_t *g_box;
 /* close whichever chain shows the box: its own, or the one it is a leaf of */
 static void promptbox_dismiss(promptbox_box_t *box)
 {
-  if (box->menu_handle != NULL)
-    wuss_menu_close(box->menu_handle);
-  else
-    wuss_menu_dismiss(box->leaf_handle);
-  box->menu_handle = NULL;
-  box->leaf_handle = NULL;
+  wuss_menu_dismiss_window(&box->menu_handle, &box->leaf_handle);
 }
 
 static result_t promptbox_cancel(wuss_button_t button, void *opaque)

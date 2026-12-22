@@ -291,6 +291,13 @@ void wuss_menu_close(wuss_menu_handle_t handle);
  *  NULL. */
 void wuss_menu_dismiss(wuss_menu_handle_t handle);
 
+/** Close whichever chain shows a dialogue: its own (\p own, from
+ *  wuss_menu_open_window) by wuss_menu_close, or else the one it is a leaf of
+ *  (\p leaf, from wuss_EVENT_PRE_SHOW) by wuss_menu_dismiss. Then sets both
+ *  handles to NULL. Either handle can be NULL. */
+void wuss_menu_dismiss_window(wuss_menu_handle_t *own,
+                              wuss_menu_handle_t *leaf);
+
 /** Non-zero while \p handle refers to a currently open chain; zero for
  *  NULL. Like every call taking a handle, it must not be passed one dropped
  *  on wuss_EVENT_MENU_CLOSED. */
