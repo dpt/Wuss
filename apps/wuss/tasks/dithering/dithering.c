@@ -16,6 +16,7 @@
 #include "base/utils.h"
 #include "framebuf/bitmap.h"
 #include "framebuf/bmfont.h"
+#include "framebuf/colourspace.h"
 #include "framebuf/dither.h"
 #include "framebuf/octree.h"
 #include "framebuf/pixelfmt.h"
@@ -43,6 +44,7 @@
 #define DITHERING_SWATCHES_W   128 /* Show palette window's initial side */
 #define DITHERING_COLOURS_STEPS 8 /* Colours slider positions per doubling */
 #define DITHERING_STRENGTH_STEP 1 /* strength animation: percent per tick */
+#define DITHERING_GREY_CHROMA  0.06 /* palette sort: less (0..1) is a grey */
 /* ponytail: largest per-channel miss (0..255) a screen palette may make on a
  * target colour before the dither is flagged as unshowable. A plain RGB
  * distance; a perceptual one if the warning proves too eager or lax. */
@@ -370,8 +372,53 @@ static result_t dithering_mask_area(const dithering_task_t *dt,
   return result_OK;
 }
 
+typedef struct dithering_sortee
+{
+  int      key;
+  colour_t colour;
+}
+dithering_sortee_t;
+
+static int dithering_sortee_cmp(const void *a, const void *b)
+{
+  return ((const dithering_sortee_t *) a)->key -
+         ((const dithering_sortee_t *) b)->key;
+}
+
+/* Sort a palette by hue then luma, greys first. Hues are taken in 30 degree
+ * bands, the first centred on red: exact hues rarely tie, so luma would never
+ * get a say. */
+static void dithering_sort_palette(colour_t *palette, int ncolours)
+{
+  dithering_sortee_t sortees[256];
+  int                i;
+  colourspace_rgb_t  rgb;
+  colourspace_hsv_t  hsv;
+  int                band;
+
+  for (i = 0; i < ncolours; i++)
+  {
+    colourspace_from_colour(palette[i], &rgb);
+    colourspace_rgb_to_hsv(&rgb, &hsv);
+    /* s * v is the chroma: too little of it and the hue is not visible */
+    if (hsv.s * hsv.v < DITHERING_GREY_CHROMA)
+      band = 0;
+    else
+      band = 1 + (int) ((hsv.h + 15.0) / 30.0) % 12;
+
+    sortees[i].key    = band * 256 + (int) colour_get_luma(&palette[i]);
+    sortees[i].colour = palette[i];
+  }
+
+  qsort(sortees, (size_t) ncolours, sizeof(*sortees), dithering_sortee_cmp);
+
+  for (i = 0; i < ncolours; i++)
+    palette[i] = sortees[i].colour;
+}
+
 /* Compute an Octree or Wu palette from the pixels the mask lets through, or
- * from the whole image if there is no mask or it lets none through. */
+ * from the whole image if there is no mask or it lets none through. Sort it,
+ * as the quantisers' own orders mean nothing to the eye. */
 static result_t dithering_compute_palette(const dithering_task_t *dt,
                                           colour_t               *palette,
                                           int                    *ncolours)
@@ -397,6 +444,8 @@ static result_t dithering_compute_palette(const dithering_task_t *dt,
     rc = octree_make_palette(NULL, src, max, palette, ncolours);
   else
     rc = wu_make_palette(NULL, src, max, palette, ncolours);
+  if (rc == result_OK)
+    dithering_sort_palette(palette, *ncolours);
 
   free(area.base);
   return rc;

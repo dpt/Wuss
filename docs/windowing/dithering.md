@@ -97,6 +97,10 @@ result with `dither_bitmap_into`, with no new allocation. A change of
 palette builds a new one and dithers with `dither_bitmap`. The hourglass
 shows during a dither, but not during the strength animation's dithers.
 
+The task sorts a computed palette before use: greys first, then by hue in 30
+degree bands, and by luma within each band. The Target palette window and the
+saved PNG show this order.
+
 For a masked palette, the task copies the pixels that count into a one-row
 bitmap and gives that to the quantiser. Opening or closing the Mask pane keeps
 the palette and its edits.
