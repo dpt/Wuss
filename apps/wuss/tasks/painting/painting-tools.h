@@ -5,6 +5,8 @@
 
 #ifdef WUSS_APP
 
+#include <stdint.h>
+
 #include "base/utils.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
@@ -34,20 +36,20 @@ int painting_lasso_add(painting_task_t *pt, point_t p);
  * ceil(c * scale / 100), matching screen_copy_bitmap_scaled's scale_map */
 static inline int painting_to_view(int c, int scale)
 {
-  int n;
+  int64_t n;
 
-  n = -(c * scale);
-  return -FLOOR_DIV(n, 100);
+  n = -((int64_t) c * scale);
+  return (int) (-FLOOR_DIV(n, 100));
 }
 
 /* the canvas pixel sampled at window offset d at scale percent:
  * floor(d * 100 / scale), matching screen_copy_bitmap_scaled's scale_map */
 static inline int painting_from_view(int d, int scale)
 {
-  int n;
+  int64_t n;
 
-  n = d * 100;
-  return FLOOR_DIV(n, scale);
+  n = (int64_t) d * 100;
+  return (int) FLOOR_DIV(n, scale);
 }
 
 /* the window span [p0, p1) covering canvas pixel c at scale percent. below

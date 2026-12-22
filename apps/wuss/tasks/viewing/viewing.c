@@ -623,9 +623,9 @@ static int viewing_fit_percent(const viewing_task_t *ic, size2d_t avail)
 static result_t viewing_fit_view(viewing_task_t *ic, int to_screen)
 {
   result_t rc;
-  size2d_t avail;
   box_t    visible;
   box_t    content;
+  size2d_t avail;
 
   if (ic->tile)
     return result_OK;

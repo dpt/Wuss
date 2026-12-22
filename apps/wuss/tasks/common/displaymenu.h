@@ -3,6 +3,9 @@
 #ifndef TASKS_DISPLAYMENU_H
 #define TASKS_DISPLAYMENU_H
 
+#include <limits.h>
+#include <stdint.h>
+
 #include "base/utils.h"
 #include "framebuf/screen.h"
 #include "geom/size.h"
@@ -145,8 +148,13 @@ static inline screen_dither_t displaymenu_select(displaymenu_t     *dm,
  * extent */
 static inline size2d_t displaymenu_scaled_size(size2d_t size, int percent)
 {
-  return SIZE2D(DIVIDE_ROUNDING_UP(size.w * percent, 100),
-                DIVIDE_ROUNDING_UP(size.h * percent, 100));
+  int64_t w, h;
+
+  w = ((int64_t) size.w * percent + 99) / 100;
+  h = ((int64_t) size.h * percent + 99) / 100;
+
+  return SIZE2D((int) MIN(w, (int64_t) INT_MAX),
+                (int) MIN(h, (int64_t) INT_MAX));
 }
 
 /* blit bm at percent with its top left at (x, y) */
@@ -188,8 +196,8 @@ static inline int displaymenu_fit_percent(wuss_window_t *window,
   box_t    visible;
   box_t    content;
   size2d_t avail;
-  int      pw, ph;
-  int      percent;
+  int64_t  pw, ph;
+  int64_t  percent;
 
   if (to_screen)
   {
@@ -205,11 +213,12 @@ static inline int displaymenu_fit_percent(wuss_window_t *window,
     avail = SIZE2D(content.x1 - content.x0, content.y1 - content.y0);
   }
 
-  pw      = avail.w * 100 / size.w;
-  ph      = avail.h * 100 / size.h;
+  pw      = ((int64_t) avail.w * 100) / size.w;
+  ph      = ((int64_t) avail.h * 100) / size.h;
   percent = MIN(pw, ph);
 
-  return CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
+  return (int) CLAMP(percent, (int64_t) wuss_SCALEVIEW_MIN,
+                     (int64_t) wuss_SCALEVIEW_MAX);
 }
 
 #endif /* TASKS_DISPLAYMENU_H */

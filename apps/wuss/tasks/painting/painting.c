@@ -2,7 +2,9 @@
 
 #ifdef WUSS_APP
 
+#include <limits.h>
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -32,6 +34,73 @@
 #define PAINTING_ANTS_IDLES 6 /* idles between steps of the marching ants */
 #define PAINTING_GRID_ZOOM  6 /* least zoom showing the pixel grid */
 
+/* one "Scale view" dialogue for every instance */
+static displaymenu_scale_t painting_scaleview;
+
+static void painting_title(painting_task_t *pt);
+
+/* the greatest scale in percent whose scaled stage and blitter offsets stay
+ * within int range: each tile keeps off * 100 inside INT_MAX for
+ * screen_copy_bitmap_scaled, and up to 3x3 tiles plus stage furniture fit
+ * inside INT_MAX */
+static int painting_max_scale(const painting_task_t *pt)
+{
+  const bitmap_t *bm;
+  int             fixed_w, fixed_h;
+  int             lim_w, lim_h;
+  int64_t         max_w, max_h;
+  int64_t         s;
+
+  bm = paintingdoc_bitmap(pt->doc);
+  stage_get_fixed(&pt->stagecfg, &fixed_w, &fixed_h);
+  lim_w = MIN(INT_MAX / 100, (INT_MAX - fixed_w) / 3);
+  lim_h = MIN(INT_MAX / 100, (INT_MAX - fixed_h) / 3);
+  max_w = ((int64_t) lim_w * 100) / bm->size.w;
+  max_h = ((int64_t) lim_h * 100) / bm->size.h;
+  s     = MIN(max_w, max_h);
+
+  return (int) CLAMP(s, (int64_t) wuss_SCALEVIEW_MIN,
+                     (int64_t) wuss_SCALEVIEW_MAX);
+}
+
+/* lay out the stage around the canvas at scale into boxes, without mutating
+ * pt. Rejects dimensions whose scaled tiles or stage would overflow int. */
+static result_t painting_stage_layout(const painting_task_t *pt,
+                                      int                    scale,
+                                      stagebox_t            *boxes,
+                                      size_t                *nboxes,
+                                      point_t               *page,
+                                      size2d_t              *out)
+{
+  const bitmap_t *bm;
+  int             fixed_w, fixed_h;
+  int             n;
+  int64_t         tw, th;
+  int64_t         cw, ch;
+  size2d_t        sz;
+
+  /* tiled, the content is the canvas with a copy on every side */
+  bm = paintingdoc_bitmap(pt->doc);
+  stage_get_fixed(&pt->stagecfg, &fixed_w, &fixed_h);
+  n  = (pt->symmetry & (1u << PAINTING_SYM_TILED)) ? 3 : 1;
+  tw = ((int64_t) bm->size.w * scale + 99) / 100;
+  th = ((int64_t) bm->size.h * scale + 99) / 100;
+  cw = tw * n;
+  ch = th * n;
+  if (tw > INT_MAX / 100 || th > INT_MAX / 100 ||
+      cw > INT_MAX - fixed_w || ch > INT_MAX - fixed_h)
+    return result_BAD_ARG;
+
+  stage_generate(&pt->stagecfg, 0, 0, (int) cw, (int) ch,
+                 &sz.w, &sz.h, boxes, nboxes);
+  if (page != NULL)
+    *page = POINT(boxes[0].box.x0 + (int) tw * (n / 2),
+                  sz.h - boxes[0].box.y1 + (int) th * (n / 2)); /* content */
+  *out = sz;
+
+  return result_OK;
+}
+
 /* lay out the stage around the canvas, at its smallest, into boxes, noting
  * where the canvas lands. The stage lays out with y up, so flip it. Returns
  * the stage's size, the window's document */
@@ -39,19 +108,14 @@ static size2d_t painting_stage(painting_task_t *pt,
                                stagebox_t      *boxes,
                                size_t          *nboxes)
 {
-  const bitmap_t *bm;
-  int             n;
-  size2d_t        tile;
-  size2d_t        sz;
+  size2d_t sz;
 
-  /* tiled, the content is the canvas with a copy on every side */
-  bm   = paintingdoc_bitmap(pt->doc);
-  n    = (pt->symmetry & (1u << PAINTING_SYM_TILED)) ? 3 : 1;
-  tile = displaymenu_scaled_size(bm->size, pt->scale);
-  stage_generate(&pt->stagecfg, 0, 0, tile.w * n, tile.h * n,
-                 &sz.w, &sz.h, boxes, nboxes);
-  pt->page = POINT(boxes[0].box.x0 + tile.w * (n / 2),
-                   sz.h - boxes[0].box.y1 + tile.h * (n / 2)); /* content */
+  sz      = SIZE2D(1, 1);
+  *nboxes = 0;
+  if (painting_stage_layout(pt, pt->scale, boxes, nboxes, &pt->page,
+                            &sz) != result_OK)
+    (void) painting_stage_layout(pt, painting_max_scale(pt), boxes,
+                                 nboxes, &pt->page, &sz);
 
   return sz;
 }
@@ -70,8 +134,18 @@ static size2d_t painting_stage_size(painting_task_t *pt)
 static result_t painting_fit(painting_task_t *pt)
 {
   result_t rc;
+  int      max_scale;
   size2d_t size;
   int      w, h;
+
+  max_scale = painting_max_scale(pt);
+  if (pt->scale > max_scale)
+  {
+    pt->scale = max_scale;
+    painting_title(pt);
+    if (pt == painting_scaleview.owner)
+      (void) wuss_scaleview_set_percent(pt->scaleview, pt->scale);
+  }
 
   size = painting_stage_size(pt);
 
@@ -172,9 +246,6 @@ static wuss_scaleview_choice_fn_t painting_scaleview_choice;
 static paintingnew_accept_fn_t    painting_resize_accept;
 static promptbox_fill_fn_t        painting_feather_fill;
 static promptbox_accept_fn_t      painting_feather_accept;
-
-/* one "Scale view" dialogue for every instance */
-static displaymenu_scale_t        painting_scaleview;
 
 /* the Transform submenu's rows, in orient_t order */
 static const char *const painting_xform_names[orient__LIMIT] =
@@ -1311,40 +1382,39 @@ static result_t painting_resize_accept(const paintingnew_params_t *params,
  * old scale's canvas. */
 static result_t painting_set_scale(painting_task_t *pt, int scale)
 {
-  result_t rc;
-  box_t    content;
-  int      vw, vh;
-  point_t  scroll;
-  point_t  old_page;
-  int      old_scale;
-  double   cx, cy;
-  size2d_t size;
-  int      nw, nh;
-  point_t  cur;
-  point_t  desired;
+  result_t   rc;
+  box_t      content;
+  int        vw, vh;
+  point_t    scroll;
+  size2d_t   old_doc;
+  stagebox_t boxes[stage_MAX_BOXES];
+  size_t     nboxes;
+  point_t    new_page;
+  size2d_t   size;
+  int        nw, nh;
+  point_t    cur;
+  double     cx, cy;
+  point_t    desired;
 
-  scale = CLAMP(scale, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
-  if (pt == painting_scaleview.owner)
-    (void) wuss_scaleview_set_percent(pt->scaleview, scale);
+  scale = CLAMP(scale, wuss_SCALEVIEW_MIN, painting_max_scale(pt));
   if (scale == pt->scale)
+  {
+    if (pt == painting_scaleview.owner)
+      (void) wuss_scaleview_set_percent(pt->scaleview, scale);
     return result_OK;
+  }
 
   wuss_window_get_content_bounds(pt->base.window, &content);
-  vw        = content.x1 - content.x0;
-  vh        = content.y1 - content.y0;
+  vw = content.x1 - content.x0;
+  vh = content.y1 - content.y0;
   wuss_window_get_scroll(pt->base.window, &scroll);
-  old_page  = pt->page;
-  old_scale = pt->scale;
+  wuss_window_get_doc(pt->base.window, &old_doc);
 
-  cx = (double) (scroll.x + vw / 2 - old_page.x) * 100.0 / old_scale;
-  cy = (double) (scroll.y + vh / 2 - old_page.y) * 100.0 / old_scale;
+  rc = painting_stage_layout(pt, scale, boxes, &nboxes, &new_page, &size);
+  if (rc != result_OK)
+    return rc;
 
-  pt->held  = 0;
-  pt->scale = scale;
-  painting_title(pt);
-
-  size = painting_stage_size(pt);
-  rc   = wuss_window_set_doc(pt->base.window, size);
+  rc = wuss_window_set_doc(pt->base.window, size);
   if (rc != result_OK)
     return rc;
 
@@ -1354,7 +1424,23 @@ static result_t painting_set_scale(painting_task_t *pt, int scale)
   nh = MIN(size.h, nh);
   rc = wuss_window_resize(pt->base.window, SIZE2D(nw, nh));
   if (rc != result_OK)
+  {
+    (void) wuss_window_set_doc(pt->base.window, old_doc);
+    wuss_window_get_scroll(pt->base.window, &cur);
+    wuss_window_scroll_by(pt->base.window,
+                          POINT(scroll.x - cur.x, scroll.y - cur.y));
     return rc;
+  }
+
+  cx = (double) (scroll.x + vw / 2 - pt->page.x) * 100.0 / pt->scale;
+  cy = (double) (scroll.y + vh / 2 - pt->page.y) * 100.0 / pt->scale;
+
+  pt->held  = 0;
+  pt->scale = scale;
+  pt->page  = new_page;
+  painting_title(pt);
+  if (pt == painting_scaleview.owner)
+    (void) wuss_scaleview_set_percent(pt->scaleview, scale);
 
   wuss_window_get_content_bounds(pt->base.window, &content);
   vw = content.x1 - content.x0;
