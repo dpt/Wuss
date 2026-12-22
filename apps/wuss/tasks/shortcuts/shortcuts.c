@@ -158,6 +158,7 @@ shortcuts[] =
   { "Dithering",      NULL                  },
   { "F3",             "Save"                },
   { "Space",          "Pause"               },
+  { "T",              "Edit mask"           },
   { "1-9",            "Zoom 100% to 900%"   },
   { "Doughnut",       NULL                  },
   { "Space",          "Pause"               },

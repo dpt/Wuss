@@ -172,6 +172,7 @@ Direct keys:
 | configuring                         | Return              | Apply the Timing settings (Mousing window)              |
 | curving                             | Left / Right        | Previous / next curve kind                              |
 | curving                             | Up / Down           | Scroll (wheel equivalent)                               |
+| dithering                           | T                   | Edit mask (toggles the Mask pane)                       |
 | dithering                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | doughnut                            | Arrows              | Rotate (a / b)                                          |
 | doughnut                            | `[` `]`             | Major density down / up                                 |

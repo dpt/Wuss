@@ -35,7 +35,8 @@ colours. Then "(Screen mode can't show this palette)" shows over the image.
 - **Palette ⇒**:
   - **Computed ⇒**: **Octree** or **Wu**, built from the image. **Colours**
     sets their size, from 2 to 256. Each doubling gets the same slider
-    travel.
+    travel. **Mask ⇒** limits the area they are built from (see
+    [Palette mask](#palette-mask)).
   - **Fixed ⇒**: **Desktop** (the desktop palette), **Current** (the screen
     mode's own palette) and one submenu per palette size, from the `*.hex`
     files in `resources/palettes`.
@@ -53,12 +54,32 @@ colours. Then "(Screen mode can't show this palette)" shows over the image.
   strength bounces between 0% and 100%, one step each idle tick. Pause is on
   at first.
 
-The menu shades **Colours** unless Octree or Wu is in use. It shades
+The menu shades **Colours** and **Mask** unless Octree or Wu is in use. It shades
 **Current** in a direct-colour mode. It shades **Serpentine** for the
 ordered methods and Riemersma, which do not work in rows.
 
 A palette's tick shows on its own row and on each row that leads to it. A
 method's tick shows on its row and on its family's row.
+
+### Palette mask
+
+A mask picks the area of the image that Octree and Wu consider. Use it to
+spend the palette on the part that matters, such as a face. The dither still
+covers the whole image.
+
+**Palette ⇒ Computed ⇒ Mask ⇒** has:
+
+- **Edit mask** (`T`): opens or closes the Mask pane. While the pane is open,
+  the pointer paints the mask on the image, and a red tint shows the area left
+  out. A click does not show the original, and the Compare split stays still.
+- **Save mask ⇒**: saves the mask as a greyscale PNG.
+- **Clear mask**: drops the mask, so that the whole image counts.
+
+There is no mask until the first edit, which starts from the whole image. To
+pick out a small area, click **None** in the pane, then paint the area. The
+palette is built again when each edit ends. A pixel counts if its level is at
+least half. If no pixel counts, the whole image does. A new image drops the
+mask. See [maskedit.md](maskedit.md) for the tools.
 
 ### Target palette
 
@@ -75,6 +96,10 @@ palette. When the image size is the same, the dither goes into the last
 result with `dither_bitmap_into`, with no new allocation. A change of
 palette builds a new one and dithers with `dither_bitmap`. The hourglass
 shows during a dither, but not during the strength animation's dithers.
+
+For a masked palette, the task copies the pixels that count into a one-row
+bitmap and gives that to the quantiser. Opening or closing the Mask pane keeps
+the palette and its edits.
 
 The Current palette sends no event when the screen mode or its palette
 changes. So on each idle tick the task compares its palette with the
