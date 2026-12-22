@@ -23,10 +23,15 @@ the mask. Apply and Reset keep it.
 The tools are in one column, outside the left edge of the window. The Size and
 Level sliders are in a pane at the top of the window, and the buttons are in a
 pane at the bottom. The window grows to make room for the panes, and to at
-least their width. It shrinks again when the edit ends. The window keeps its
-place in the window stack. It moves only if that is necessary to fit it and
-the tools on the screen, and stays there afterwards. A window that is too big
-for that shrinks.
+least their width. It returns to its size when the edit ends. The window keeps
+its place on the screen and in the window stack:
+
+- Where the screen has no room for the window to grow, less of the image shows
+  during the edit.
+- If the tools fit only at the right edge of the window, they go there. If
+  they fit at neither edge, they cover part of the left of the window.
+- The window moves up only if it is too near the bottom of the screen to show
+  the panes and a little of the image.
 
 During the edit, the image shows a red tint where the mask is below
 255, and the pointer paints the mask on the image. SELECT no longer toggles

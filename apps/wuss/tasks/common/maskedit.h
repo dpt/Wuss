@@ -57,10 +57,10 @@ typedef void (maskedit_changed_fn_t)(void *opaque, int done);
 
 /* An 8bpp (pixelfmt_y8) mask over an owner's image, and the toolbars that
  * paint it, attached to the image's window while editing: the tools outside
- * its left edge, the settings and buttons in panes at its top and bottom. 255
- * lets the owner's work through, 0 keeps the image as it was. There is no
- * mask until
- * the first edit, which makes one of all 255. While editing the owner draws
+ * its left edge (or its right, if only that has room), the settings and
+ * buttons in panes at its top and bottom. 255 lets the owner's work through,
+ * 0 keeps the image as it was. There is no mask until the first edit, which
+ * makes one of all 255. While editing the owner draws
  * the mask as a red tint over its image (maskedit_draw) and routes its image
  * window's pointer here (maskedit_mouse). Dropping a PNG or JPEG on a toolbar
  * loads it as the mask: its luma, resized to the image. Each stroke or
@@ -98,6 +98,8 @@ typedef struct maskedit
   wuss_window_t         *window;   /* the image's, while editing */
   size2d_t               view;     /* of the image as shown: see
                                     * maskedit_fit */
+  size2d_t               lost;     /* content size that the panes cost the
+                                    * window, for want of screen */
   int                    panes_w;  /* the width that the panes need */
   wuss_window_t         *toolbox;  /* the tools; NULL while not editing */
   wuss_window_t         *settings; /* top pane; NULL while not editing */

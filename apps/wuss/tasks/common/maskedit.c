@@ -24,6 +24,7 @@
 #define MASKEDIT_SLIDER_W 100
 #define MASKEDIT_BRUSH_MAX 64
 #define MASKEDIT_DONE_SPACER (4 * wuss_STD_GAP) /* least gap before Done */
+#define MASKEDIT_MIN_VIEW 64 /* least height of image to keep in view */
 
 /* Toolbox layout: one column of tool buttons */
 #define MASKEDIT_TB_MARGIN 2
@@ -279,7 +280,8 @@ static void maskedit_bars_destroy(maskedit_t *me)
   me->held     = 0;
 }
 
-/* Remove the toolbars and take their room back off the window. */
+/* Remove the toolbars and take their room back off the window, giving it back
+ * any size it lost to them. */
 static void maskedit_unfit(maskedit_t *me)
 {
   wuss_window_t *window;
@@ -288,7 +290,10 @@ static void maskedit_unfit(maskedit_t *me)
 
   window = me->window;
   wuss_window_get_content_bounds(window, &content);
-  size   = box_size(&content);
+  size     = box_size(&content);
+  size.w  += me->lost.w;
+  size.h  += me->lost.h;
+  me->lost = SIZE2D(0, 0);
 
   maskedit_bars_destroy(me);
 
@@ -322,7 +327,7 @@ static result_t maskedit_bar_create(maskedit_t         *me,
                                SIZE2D(0, 0), bar);
 }
 
-/* The tools, down the left of window. */
+/* The tools, to go down a side of window. */
 static result_t maskedit_toolbox_create(maskedit_t    *me,
                                         wuss_window_t *window)
 {
@@ -335,9 +340,6 @@ static result_t maskedit_toolbox_create(maskedit_t    *me,
                 2 * MASKEDIT_TB_MARGIN +
                 MASKEDIT_TOOL__COUNT * MASKEDIT_TB_CELL);
   rc = maskedit_bar_create(me, window, size, 0, &me->toolbox);
-  if (rc == result_OK)
-    rc = wuss_window_attach(me->toolbox, window, wuss_EDGE_LEFT,
-                            wuss_ALIGN_TOP, 0);
   if (rc != result_OK)
     return rc;
 
@@ -472,16 +474,19 @@ static result_t maskedit_panes_create(maskedit_t *me, wuss_window_t *window)
 }
 
 /* Grow window by the panes' room, so that the image keeps its own, and attach
- * them. First move window if that is needed to keep it and the toolbox on the
- * screen. A window too big for that is shrunk. */
+ * them and the toolbox. The window stays where it is: growth stops at the
+ * edge of the screen, and the toolbox goes wherever there is room for it.
+ * Only a window too low to show the panes and some image moves, up. */
 static result_t maskedit_make_room(maskedit_t *me, wuss_window_t *window)
 {
-  result_t rc;
-  size2d_t scr;
-  box_t    win, content, toolbox, settings, buttons;
-  size2d_t size, grown;
-  int      width, height;
-  int      x, y;
+  result_t     rc;
+  size2d_t     scr;
+  box_t        win, content, toolbox, settings, buttons;
+  size2d_t     size, grown;
+  int          height;
+  int          y;
+  wuss_edge_t  edge;
+  wuss_align_t align;
 
   wuss_get_screen_size(me->base->wuss, &scr);
   wuss_window_get_visible_bounds(window, &win);
@@ -495,15 +500,12 @@ static result_t maskedit_make_room(maskedit_t *me, wuss_window_t *window)
                  size.h + box_size(&settings).h + box_size(&buttons).h +
                  2); /* the dividers */
 
-  /* the room taken right of and below the window's top left */
-  width  = win.x1 - win.x0 + grown.w - size.w;
-  height = MAX(win.y1 + grown.h - size.h, toolbox.y1) - win.y0;
-
-  x = MAX(MIN(win.x0, scr.w - width), box_size(&toolbox).w);
-  y = MAX(MIN(win.y0, scr.h - height), 0);
-  if (x != win.x0 || y != win.y0)
-    wuss_window_move(window, POINT(content.x0 + x - win.x0,
-                                   content.y0 + y - win.y0));
+  /* the least height that will do: the furniture, the panes and some image */
+  height = win.y1 - win.y0 + grown.h - size.h -
+           MAX(size.h - MASKEDIT_MIN_VIEW, 0);
+  y      = MIN(win.y0, MAX(scr.h - height, 0));
+  if (y != win.y0)
+    wuss_window_move(window, POINT(content.x0, content.y0 + y - win.y0));
 
   rc = wuss_window_set_doc(window, maskedit_fit(me, me->view));
   if (rc == result_OK)
@@ -512,6 +514,23 @@ static result_t maskedit_make_room(maskedit_t *me, wuss_window_t *window)
     rc = wuss_window_attach_pane(me->settings, window, wuss_EDGE_TOP);
   if (rc == result_OK)
     rc = wuss_window_attach_pane(me->buttons, window, wuss_EDGE_BOTTOM);
+  if (rc != result_OK)
+    return rc;
+
+  wuss_window_get_visible_bounds(window, &win);
+  wuss_window_get_content_bounds(window, &content);
+  me->lost = SIZE2D(MAX(grown.w - box_size(&content).w, 0),
+                    MAX(size.h - box_size(&content).h, 0));
+
+  /* left if it fits there, or if it fits on neither side */
+  edge  = (win.x0 < box_size(&toolbox).w &&
+           win.x1 + box_size(&toolbox).w <= scr.w) ? wuss_EDGE_RIGHT
+                                                   : wuss_EDGE_LEFT;
+  /* the top pane is where the toolbox's top would go */
+  wuss_window_get_visible_bounds(me->settings, &settings);
+  align = (settings.y0 + box_size(&toolbox).h > scr.h) ? wuss_ALIGN_BOTTOM
+                                                       : wuss_ALIGN_TOP;
+  rc = wuss_window_attach(me->toolbox, window, edge, align, 0);
   if (rc != result_OK)
     return rc;
 
@@ -679,6 +698,7 @@ int maskedit_editing(const maskedit_t *me)
 size2d_t maskedit_fit(maskedit_t *me, size2d_t size)
 {
   me->view = size;
+  me->lost = SIZE2D(0, 0); /* the window is about to be refitted */
   if (maskedit_editing(me))
     size.w = MAX(size.w, me->panes_w);
 
