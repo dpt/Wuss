@@ -27,7 +27,6 @@
 
 #define RESIZING_MAX_NAME_LEN 64
 #define RESIZING_NSCALES      8  /* preset rows in the Scale submenu */
-#define RESIZING_SCALE_OTHER  RESIZING_NSCALES /* the row after them */
 #define RESIZING_MAX_SIDE     16384 /* longest side to enlarge to: keeps the
                                      * result within 1GB */
 
@@ -40,6 +39,15 @@ enum
   RESIZING_MENU_SCALE,
   RESIZING_MENU_LINEAR,
   RESIZING_MENU__LIMIT
+};
+
+/* Scale submenu rows after the presets */
+enum
+{
+  RESIZING_SCALE_OTHER = RESIZING_NSCALES,
+  RESIZING_SCALE_FIT_SCREEN,
+  RESIZING_SCALE_FIT_WINDOW,
+  RESIZING_SCALE__LIMIT
 };
 
 /* window's task: a PNG or JPEG dropped on its icon or window (DataLoad)
@@ -68,7 +76,7 @@ typedef struct resizing_task
 
   wuss_menu_item_t   method_items[bitmap_resample__LIMIT];
   wuss_menu_t        method_menu;
-  wuss_menu_item_t   scale_items[RESIZING_NSCALES + 1];
+  wuss_menu_item_t   scale_items[RESIZING_SCALE__LIMIT];
   wuss_menu_t        scale_menu;
   wuss_scaleview_t  *scaleview; /* borrowed: resizing_scaleview, the Scale
                                  * submenu's "Other" leaf */
@@ -184,26 +192,34 @@ static result_t resizing_apply(resizing_task_t *rt)
   return result_OK;
 }
 
+/* Resize the image to fit the screen (to_screen non-zero) or the window as
+ * it is now. */
+static result_t resizing_fit(resizing_task_t *rt, int to_screen)
+{
+  result_t rc;
+
+  rt->scale = displaymenu_fit_percent(rt->base.window, to_screen,
+                                      rt->source.size);
+  rc = resizing_apply(rt);
+  if (rc == result_OK && to_screen)
+    (void) wuss_window_place(rt->base.window, &displaymenu_fit_place);
+
+  return rc;
+}
+
 /* wuss_scaleview_choice_fn_t: opaque is the displaymenu_scale_t. Resizes
  * the image itself, where other tasks scale only their view of it. */
-static result_t resizing_scaleview_choice(wuss_scaleview_choice_t choice,
-                                          int                     percent,
-                                          void                   *opaque)
+static result_t resizing_scaleview_choice(int percent, void *opaque)
 {
-  result_t         rc;
   resizing_task_t *rt;
 
   rt = ((displaymenu_scale_t *) opaque)->owner;
   if (rt == NULL || rt->base.window == NULL)
     return result_OK; /* its instance has closed */
 
-  rt->scale = displaymenu_scale_percent(rt->base.window, choice, percent,
-                                        rt->source.size);
-  rc = resizing_apply(rt);
-  if (rc == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
-    (void) wuss_window_place(rt->base.window, &displaymenu_fit_place);
+  rt->scale = percent;
 
-  return rc;
+  return resizing_apply(rt);
 }
 
 /* wuss_saveas_save_fn_t: opaque is the resizing_task_t */
@@ -327,6 +343,10 @@ static result_t resizing_init(resizing_task_t *task)
   WUSS_MENU_ITEM_WINDOW(task->scale_items, RESIZING_SCALE_OTHER, "Other",
                         wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
                         dialogue);
+  WUSS_MENU_ITEM(task->scale_items, RESIZING_SCALE_FIT_SCREEN,
+                 "Fit to screen", wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM(task->scale_items, RESIZING_SCALE_FIT_WINDOW,
+                 "Fit to window", wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->scale_menu, "Scale", task->scale_items,
                   NELEMS(task->scale_items));
 
@@ -402,6 +422,10 @@ static result_t resizing_menu_select(resizing_task_t    *rt,
     rt->method = (bitmap_resample_t) index;
   else if (menu == &rt->scale_menu && index < RESIZING_NSCALES)
     rt->scale = resizing_scales[index];
+  else if (menu == &rt->scale_menu && index == RESIZING_SCALE_FIT_SCREEN)
+    return resizing_fit(rt, 1);
+  else if (menu == &rt->scale_menu && index == RESIZING_SCALE_FIT_WINDOW)
+    return resizing_fit(rt, 0);
   else if (menu == &rt->base.menu && index == RESIZING_MENU_LINEAR)
     rt->linear = !rt->linear;
   else

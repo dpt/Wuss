@@ -31,8 +31,9 @@ once. If a resample fails, the window shows the original image.
   Mitchell, Catmull-Rom, Lanczos2 or Lanczos3. Lanczos3 is the default.
 - **Scale ⇒**: 25%, 50%, 75%, 100%, 150%, 200%, 300% or 400%. 100% is the
   default. **Other ⇒** opens a dialogue that takes any whole percentage from
-  1% to 9999%, or fits the image to the screen or to its window. **Other** is
-  ticked when the scale is not one of the listed ones.
+  1% to 9999%. **Other** is ticked when the scale is not one of the listed
+  ones. **Fit to screen** and **Fit to window** resize the image to fit the
+  screen, or its window as it is now.
 - **Linear light**: blends the colours in linear light, not as stored sRGB.
   This stops edges going dark when the image shrinks. Nearest ignores it.
   It is on at first.
