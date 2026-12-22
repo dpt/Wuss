@@ -45,8 +45,8 @@ Reading has no keys.
 - **Alignment ⇒**: Left, Centre or Right, for each line. Left is the
   default.
 - **Colours ⇒**: **Foreground** and **Background** open the shared colour
-  menu. Background also offers None, which draws the text straight onto the
-  window's background. Black on None is the default.
+  menu. Background fills the whole window. It also offers None, which uses
+  the standard window colour. Black on white is the default.
 - **Reset**: puts the font, spacing, alignment and colours back as a new
   window has them.
 

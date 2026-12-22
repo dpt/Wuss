@@ -80,7 +80,7 @@ void textstyle_reset(textstyle_t *ts)
   ts->spacing = 0;
   ts->align   = mdtext_ALIGN_LEFT;
   ts->fg      = wuss_COLOUR_BLACK;
-  ts->bg      = ts->with_none ? wuss_NO_BACKGROUND : wuss_COLOUR_WHITE;
+  ts->bg      = wuss_COLOUR_WHITE;
 }
 
 /* The palette index for c. The defaults are symbolic, so that they follow a

@@ -42,8 +42,8 @@ textstyle_t;
  * colour menu cannot be built. The struct must not move after this */
 result_t textstyle_init(textstyle_t *ts, wuss_t *wuss, int with_none);
 
-/* back to the defaults: Normal spacing, Left alignment, black on white, or
- * on None with with_none. Does not tick: call textstyle_ticks */
+/* back to the defaults: Normal spacing, Left alignment, black on white. Does
+ * not tick: call textstyle_ticks */
 void textstyle_reset(textstyle_t *ts);
 
 /* tick the Spacing and Alignment rows, in the menus and, if open, on screen

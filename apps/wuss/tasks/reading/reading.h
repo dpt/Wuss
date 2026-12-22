@@ -28,9 +28,8 @@
  * "Spacing" (swaps the letter/word spacing), "Alignment" (Left, Centre or
  * Right per line) and "Colours" (a submenu of "Foreground"/"Background",
  * each retargeting the wuss's shared wuss_colourmenu on hover) -- whose
- * "Background" row also offers a "None" chip that unsets the paragraph's
- * background colour so glyphs blend straight onto whatever is already
- * behind the window's content. */
+ * "Background" row fills the whole window, white by default, and also offers
+ * a "None" chip that puts back the standard window colour. */
 typedef struct reading_task
 {
   taskapp_instance_t  base;

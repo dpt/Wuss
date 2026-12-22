@@ -165,6 +165,19 @@ static result_t reading_drop(reading_task_t *task, const char *path)
   return rc;
 }
 
+/* the whole window's fill: the picked Background, or for None the standard
+ * window colour */
+static wuss_backdrop_t reading_backdrop(const reading_task_t *task)
+{
+  wuss_colour_t bg;
+
+  bg = task->style.bg;
+  if (bg == wuss_NO_BACKGROUND)
+    bg = wuss_COLOUR_WINDOW;
+
+  return wuss_BACKDROP_COLOUR(bg);
+}
+
 /* Reset: every setting back to how a window opens, the font included */
 static void reading_reset(reading_task_t *task)
 {
@@ -172,6 +185,8 @@ static void reading_reset(reading_task_t *task)
   textstyle_reset(&task->style);
   textstyle_ticks(&task->style, task->base.menu_handle);
   textstyle_apply(&task->style, &task->md);
+  (void) wuss_window_set_background(task->base.window,
+                                    reading_backdrop(task));
   wuss_window_invalidate_visible(task->base.window);
 }
 
@@ -222,7 +237,7 @@ static result_t reading_init(reading_task_t *task)
 
   task->md.leading = LEADING;
 
-  /* Background offers None: blend onto the window backdrop, the default */
+  /* Background offers None: the standard window colour */
   rc = textstyle_init(&task->style, wuss, 1);
   if (rc != result_OK)
     return rc;
@@ -259,7 +274,7 @@ static result_t reading_init(reading_task_t *task)
                                sz,
                                "Reading",
                                (wuss_WINDOW_DEFAULT & ~wuss_WINDOW_HSCROLL) | wuss_WINDOW_NO_RESIZE_BLIT, /* paragraph reflows across the whole window, so a resize must redraw all of it, not just the newly (un)covered edge */
-                               wuss_BACKDROP_COLOUR(wuss_COLOUR_WINDOW),
+                               reading_backdrop(task),
                                SIZE2D(sz.w, 220 * 4),
                                SIZE2D(0, 0),
                                &task->base.window);
@@ -439,6 +454,8 @@ static result_t reading_handle(wuss_window_t      *window,
       if (textstyle_select(&tcx->style, tcx->base.menu_handle, event))
       {
         textstyle_apply(&tcx->style, &tcx->md);
+        (void) wuss_window_set_background(tcx->base.window,
+                                          reading_backdrop(tcx));
         wuss_window_invalidate_visible(tcx->base.window);
       }
     }
