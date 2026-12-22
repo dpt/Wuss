@@ -30,11 +30,12 @@
 #define MASKEDIT_TB_MARGIN 2
 #define MASKEDIT_TB_CELL   24 /* a button, including its bevel */
 
-/* the tools' images, in the Wuss-wide icon pool as several tasks use them */
+/* the tools' images, in the Wuss-wide icon pool's painting section, which
+ * Painting's toolbox uses too */
 static const char *const g_tool_names[MASKEDIT_TOOL__COUNT] =
 {
-  "mask-brush", "mask-eraser", "mask-rectangle", "mask-ellipse", "mask-lasso",
-  "mask-linear", "mask-radial", "mask-fill"
+  "brush", "erase", "rectangle-fill", "ellipse-fill", "lasso",
+  "gradient", "gradient-radial", "fill"
 };
 
 /* in the order of MASKEDIT_ICON_NONE onwards */

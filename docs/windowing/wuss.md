@@ -419,6 +419,18 @@ A writable can have a **validation rule**. The rule limits the characters that t
 - `wuss_iconpool_count(wuss)`.
 - `wuss_iconpool_frame(wuss, index, frame)` → one frame of the entry, or `NULL` out of range (so past the last frame).
 
+**Sections.** Each subdirectory of the pool's directory is a section. Sections only group the files: an icon's name does not include its section, so `files/file_dir.png` is `file_dir`. Names must be unique across the pool. Sections do not nest. The sections of `resources/wuss/iconpool` are:
+
+- `apps`: the apps' own icons (`app_*`) and the Apps icon.
+- `buttons`: option and radio icons, and the pop-up and scale arrows. Pressed forms end in `-p`.
+- `effects`: the effect stack's glyphs (`effect_*`), for Effecting and Texturing.
+- `files`: filetype and directory icons (`file_*`).
+- `painting`: tool images that Painting and the mask editor share.
+- `pointers`: the pointer shapes (`ptr_*`) and the hourglass.
+- `reports`: the error, warning, information and question icons.
+
+The backdrop image, `wuss.png`, is at the top level. Put an icon that only one task uses in that task's private pool. Put an icon that two tasks use in a section here.
+
 **Sprite sheets.** A leafname that ends `_<w>x<h>` (decimal, no leading zero, both at least 1), e.g. `duck_24x24.png`, is a sprite sheet: a uniform grid of `w`×`h` cells.
 
 - It loads as one entry, named without the suffix (`duck`), and split into frames. Wuss RLE-compresses each frame.
@@ -451,7 +463,7 @@ Both replace the task's pool, and load in the same way as the shared pool.
 
 **Icon sets.** The default icons are drawn for the PICO-8 palette. A theme can bring its own icons as an icon set in `resources/icons/<set>/`:
 
-- Shared icons go at the top level of the set. Task icons go in a subdirectory named after the task in lower case, e.g. `resources/icons/RISC-OS/painting/`.
+- Shared icons go at the top level of the set, not in sections. Task icons go in a subdirectory named after the task in lower case, e.g. `resources/icons/RISC-OS/painting/`.
 - `wuss_set_icon_set(wuss, set)` records the set and reloads the shared pool. `NULL` or `""` means the default icons only.
 - `wuss_iconpool_load_resource` and `wuss_task_iconpool_load_resource` load the set's directory first, then the default directory. An icon in the set overrides the default icon of the same name. Any icon that the set does not have falls back to the default one. A missing set directory gives the default icons.
 - Choose the set at startup, before any icon or task borrows from the pool. The `wuss` app does this from the theme's `icons` key. A theme change in Configuring does not swap the icons until the next start.

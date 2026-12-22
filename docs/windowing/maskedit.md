@@ -85,8 +85,8 @@ again.
 - `maskedit_saveas` gives the Save As handle, to bind a menu row with
   `wuss_saveas_attach`.
 
-The tools' images are `mask-*.png` in the Wuss-wide icon pool,
-`resources/wuss/iconpool`.
+The tools' images are in the `painting` section of the Wuss-wide icon pool,
+`resources/wuss/iconpool/painting`. Painting's toolbox uses them too.
 
 Painting does not use `maskedit`. Its own tools draw on its soft selection's
 mask during a mask edit (see [painting.md](painting.md)).

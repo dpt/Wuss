@@ -17,8 +17,9 @@
 #include "painting-bars.h"
 #include "../common/common.h"
 
-/* the tools' images, in the task's icon pool under
- * resources/wuss-tasks/painting/iconpool */
+/* the tools' images: in the task's icon pool under
+ * resources/wuss-tasks/painting/iconpool or, for those the mask editor uses
+ * too, the Wuss-wide pool's painting section */
 static const char *painting_tool_names[painting_TOOL__COUNT] =
 {
   "draw",

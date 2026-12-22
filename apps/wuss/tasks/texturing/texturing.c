@@ -1552,14 +1552,6 @@ static result_t texturing_init(texturing_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  /* Effects nodes' stacks show Effecting's effect_* glyphs */
-  rc = wuss_task_iconpool_load(task->base.delegate,
-                               pathf("%s/resources/wuss-tasks/%s",
-                                     wuss_get_resources(task->base.wuss),
-                                     "effecting/iconpool"));
-  if (rc != result_OK)
-    return rc;
-
   rc = nodegraph_create(NULL, &task->graph);
   if (rc != result_OK)
     return rc;

@@ -34,11 +34,16 @@
  * default set it falls back to. */
 #define ICONS_DIRS_MAX 2
 
-/* A collected leaf and the index of the directory it came from. */
+/* Longest section (subdirectory) name, terminator included. */
+#define ICONS_SECTION_MAX 32
+
+/* A collected leaf, the index of the directory it came from and the section
+ * of that directory it is in, "" for the directory itself. */
 typedef struct icons_leaf
 {
   char leaf[ICONS_LEAF_MAX];
   int  dir;
+  char section[ICONS_SECTION_MAX];
 }
 icons_leaf_t;
 
@@ -58,6 +63,7 @@ typedef struct icons_load
                                         * copies; see above. Earlier wins. */
   int                         dir;      /* directory being scanned or loaded */
   int                         dir_first; /* first entry loaded from dir */
+  char                        section[ICONS_SECTION_MAX]; /* being scanned */
   icons_leaf_t               *leaves;   /* owned */
   int                         nleaves;
   int                         leafcap;
@@ -144,20 +150,46 @@ static result_t icons_collect(const char *leaf, void *opaque)
 
   strcpy(st->leaves[st->nleaves].leaf, leaf);
   st->leaves[st->nleaves].dir = st->dir;
+  strcpy(st->leaves[st->nleaves].section, st->section);
   st->nleaves++;
   return result_OK;
 }
 
-/* Directory order, then strcmp order within a directory. */
+/* dirscan callback: collect the leaves of one section. */
+static result_t icons_collect_section(const char *leaf, void *opaque)
+{
+  result_t      rc;
+  icons_load_t *st = opaque;
+
+  if (strlen(leaf) >= sizeof(st->section))
+  {
+    logf_warning("iconpool: section name %s is too long; skipped", leaf);
+    return result_OK;
+  }
+
+  strcpy(st->section, leaf);
+  rc = dirscan_walk(pathf("%s/%s", st->dirs[st->dir], leaf), icons_collect,
+                    st);
+  st->section[0] = '\0';
+  if (rc != result_OK)
+    return rc;
+
+  return (st->rc == result_OK) ? result_OK : result_STOP_WALK;
+}
+
+/* Directory order, then strcmp order within a directory, whatever the
+ * section; the section only separates equal leaves. */
 static int icons_leaf_compare(const void *a, const void *b)
 {
   const icons_leaf_t *la = a;
   const icons_leaf_t *lb = b;
+  int                 c;
 
   if (la->dir != lb->dir)
     return (la->dir < lb->dir) ? -1 : 1;
 
-  return strcmp(la->leaf, lb->leaf);
+  c = strcmp(la->leaf, lb->leaf);
+  return (c != 0) ? c : strcmp(la->section, lb->section);
 }
 
 /* Parse a cell dimension at *p: decimal, no leading zero, at most
@@ -293,10 +325,11 @@ static result_t icons_load_leaf(icons_load_t *st, const icons_leaf_t *il)
   char        name[ICONS_LEAF_MAX];
   size2d_t    cell;
   int         sheet;
+  atom_t      atom;
+  int         i;
+  const char *path;
   bitmap_t    bm;
   struct wuss_iconpool_entry e;
-  atom_t atom;
-  int    i;
 
   leaf = il->leaf;
   (void) path_leaf_strip_ext(leaf, ".png", name, sizeof(name)); /* checked */
@@ -321,8 +354,11 @@ static result_t icons_load_leaf(icons_load_t *st, const icons_leaf_t *il)
     return result_OK;
   }
 
-  rc = bitmap_load_png(&st->wuss->alloc, &bm,
-                       pathf("%s/%s", st->dirs[il->dir], leaf));
+  if (il->section[0] != '\0')
+    path = pathf("%s/%s/%s", st->dirs[il->dir], il->section, leaf);
+  else
+    path = pathf("%s/%s", st->dirs[il->dir], leaf);
+  rc = bitmap_load_png(&st->wuss->alloc, &bm, path);
   if (rc != result_OK)
     return rc;
 
@@ -480,7 +516,9 @@ static void icons_sort(struct atom_set            *names,
 
 /* Build "pool" from every "*.png" in the ndirs directories dirs, replacing
  * any previous contents. Of two icons sharing a name, the one from the
- * earlier directory wins. */
+ * earlier directory wins. The last directory's subdirectories are sections:
+ * their icons load too, named as if they were in the directory itself. An
+ * earlier directory is an icon set, whose subdirectories hold task icons. */
 static result_t icons_load(wuss_t               *wuss,
                            struct wuss_iconpool *pool,
                            const char           *dirs[],
@@ -501,6 +539,7 @@ static result_t icons_load(wuss_t               *wuss,
   st.wuss      = wuss;
   st.dir       = 0;
   st.dir_first = 0;
+  st.section[0] = '\0';
   st.leaves    = NULL;
   st.nleaves   = 0;
   st.leafcap   = 0;
@@ -522,6 +561,8 @@ static result_t icons_load(wuss_t               *wuss,
   for (st.dir = 0; st.dir < ndirs && rc == result_OK; st.dir++)
   {
     rc = dirscan_walk(st.dirs[st.dir], icons_collect, &st);
+    if (rc == result_OK && st.rc == result_OK && st.dir == ndirs - 1)
+      rc = dirscan_walk_dirs(st.dirs[st.dir], icons_collect_section, &st);
 
     /* A missing directory just yields no entries. */
     if (rc == result_FILE_NOT_FOUND)

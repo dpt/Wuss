@@ -233,7 +233,7 @@ Because of the priority rule, the whole handshake completes within the
 
   It ignores the drop point. Files always land in the window's own directory.
 - Glyphs are one PNG per glyph (`file_unk.png`, `file_dir.png`,
-  `file_b60.png`) in `resources/wuss/iconpool/`. Each loads as its own
+  `file_b60.png`) in `resources/wuss/iconpool/files/`. Each loads as its own
   `bitmap_t`, since bitmap icons have no sub-rect support. A missing glyph
   logs a warning but is not an error: the cell shows its label only.
 

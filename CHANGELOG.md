@@ -47,6 +47,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   menu.
 - Wuss needs DPTLib 0.15.0, for `bmfont_set_fallback` and
   `bmfontcache_set_fallback`.
+- The icon pool is split into sections, one subdirectory each: `apps`,
+  `buttons`, `effects`, `files`, `painting`, `pointers` and `reports`. `wuss_iconpool_load` and `wuss_task_iconpool_load` load the
+  subdirectories of their directory too. Icon names do not change with the
+  section.
+- **Breaking:** the mask editor shares Painting's tool icons, so the `mask-*`
+  icons are gone: use `brush`, `erase`, `rectangle-fill`, `ellipse-fill`,
+  `lasso`, `gradient`, `gradient-radial` and `fill`. The `effect_*` icons move
+  from Effecting's pool to the shared one. An icon set that overrides any of
+  these must rename or move its copies.
 - Effecting: toolbars on the image window replace the Mask window. The window
   grows to make room for them and shrinks when the edit ends.
 - Painting, Viewing, Dithering and Effecting: `+` and `-` step through the same
