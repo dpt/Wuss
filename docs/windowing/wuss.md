@@ -57,7 +57,7 @@ Wuss copies the descriptors in. It does not own the fonts. Slot use:
 
 - **slot `wuss_FONT_SLOT_REGULAR` (0)** — the system font: titlebar labels, menu rows, and any icon that does not select another weight. `wuss_get_font` also reads it back, for a task that wants to draw its own content in the same face.
 - **slot `wuss_FONT_SLOT_BOLD` (1)** — the bold weight, if supplied. Window and menu titles draw from it, and fall back to `wuss_FONT_SLOT_REGULAR`.
-- **slot `wuss_FONT_SLOT_SYMBOL` (2)** — an optional symbol font. Wuss draws the menu tick and submenu arrow from it as glyphs. Without it, Wuss draws them as vector strokes.
+- **slot `wuss_FONT_SLOT_SYMBOL` (2)** — an optional symbol font. Wuss draws the menu tick and submenu arrow from it as glyphs. Without it, Wuss draws them as vector strokes. It is also the fallback for text: a non-ASCII character missing from a font in another slot, or from a font in the font cache, is drawn from it. ASCII never falls back, because Symbols keys pictograms on ASCII codes. A character missing from both fonts draws as the box.
 - **slot `wuss_FONT_SLOT_ITALIC` (3)** — the italic face, if supplied. Wuss does not draw in it. Reading and Jottings draw Markdown `*italic*` spans in it.
 - **slot `wuss_FONT_SLOT_BOLD_ITALIC` (4)** — the bold italic face, if supplied. Wuss does not draw in it, and an icon cannot select it. Reading and Jottings draw Markdown `***bold italic***` spans in it.
 

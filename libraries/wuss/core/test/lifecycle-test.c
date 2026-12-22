@@ -731,6 +731,81 @@ BackdropOK: ;
     bmfont_destroy(small);
   }
 
+  /* the symbol slot supplies characters missing from the other fonts, cached
+   * ones included, until the slot is refilled or wuss is destroyed */
+  {
+    static const char tick[] = "\xE2\x9C\x93"; /* U+2713 */
+
+    wuss_font_desc_t fbdesc[wuss_FONT_SLOT_SYMBOL + 1];
+    wuss_font_desc_t plain;
+    wuss_t          *fbw;
+    bmfont_t        *text;
+    bmfont_t        *symbols;
+    bmfont_t        *cached;
+    char             path[256];
+    int              box_w;
+    int              tick_w;
+    int              slot_w;
+    int              cached_w;
+    int              refilled_w;
+    int              destroyed_w;
+
+    snprintf(path, sizeof(path), "%s",
+             pathf("%s/resources/bmfonts/Symbols/Regular.png", resources));
+    if (bmfont_create(NULL, path, &symbols) != result_OK)
+      goto Failure;
+    snprintf(path, sizeof(path), "%s",
+             pathf("%s/resources/bmfonts/Tiny/Regular.png", resources));
+    if (bmfont_create(NULL, path, &text) != result_OK)
+    {
+      bmfont_destroy(symbols);
+      goto Failure;
+    }
+
+    box_w  = bmfont_caret_x(text, tick, 3, NULL);
+    tick_w = bmfont_caret_x(symbols, tick, 3, NULL);
+
+    memset(fbdesc, 0, sizeof(fbdesc));
+    fbdesc[wuss_FONT_SLOT_REGULAR].font = text;
+    fbdesc[wuss_FONT_SLOT_SYMBOL].font  = symbols;
+    if (wuss_create(&fixture.scr, fbdesc, NELEMS(fbdesc), NULL, 0, NULL, NULL,
+                    NULL, &fbw) != result_OK)
+    {
+      bmfont_destroy(text);
+      bmfont_destroy(symbols);
+      goto Failure;
+    }
+
+    slot_w   = bmfont_caret_x(text, tick, 3, NULL);
+    cached_w = -1;
+    if (bmfontcache_acquire(wuss_get_font_cache(fbw), path, &cached) ==
+        result_OK)
+      cached_w = bmfont_caret_x(cached, tick, 3, NULL);
+
+    /* no symbols in the symbol slot: back to the box */
+    memset(&plain, 0, sizeof(plain));
+    plain.font = text;
+    wuss_set_font_n(fbw, wuss_FONT_SLOT_SYMBOL, &plain);
+    refilled_w = bmfont_caret_x(text, tick, 3, NULL);
+
+    wuss_set_font_n(fbw, wuss_FONT_SLOT_SYMBOL,
+                    &fbdesc[wuss_FONT_SLOT_SYMBOL]);
+    wuss_destroy(fbw);
+    destroyed_w = bmfont_caret_x(text, tick, 3, NULL);
+
+    bmfont_destroy(text);
+    bmfont_destroy(symbols);
+
+    if (box_w == tick_w || slot_w != tick_w || cached_w != tick_w ||
+        refilled_w != box_w || destroyed_w != box_w)
+    {
+      printf("  fallback: box %d, tick %d, slot %d, cached %d, refilled %d, "
+             "destroyed %d\n",
+             box_w, tick_w, slot_w, cached_w, refilled_w, destroyed_w);
+      goto Failure;
+    }
+  }
+
   wuss_fixture_close(&fixture);
 
   return result_TEST_PASSED;

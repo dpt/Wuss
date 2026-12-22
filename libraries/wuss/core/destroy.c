@@ -17,6 +17,10 @@ void wuss_destroy(wuss_t *doomed)
   if (doomed == NULL)
     return;
 
+  /* the caller's fonts outlive us, so leave none pointing at another. Done
+   * first, as a QUIT handler can release a font that is in a slot. */
+  wuss__fontset_set_fallback(&doomed->fonts, doomed->font_cache, NULL);
+
 #ifdef WUSS_ICONBAR
   iconbar_task = doomed->iconbar.task;
 #else

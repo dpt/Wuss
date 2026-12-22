@@ -211,6 +211,9 @@ result_t wuss_create(screen_t               *scr,
     return result_OOM;
   }
 
+  wuss__fontset_set_fallback(&w->fonts, w->font_cache,
+                             w->fonts.fonts[wuss_FONT_SLOT_SYMBOL]);
+
   *out = w;
 
   return result_OK;

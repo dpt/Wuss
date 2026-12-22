@@ -99,7 +99,12 @@ result_t wuss_set_font_n(wuss_t                 *wuss,
   auto_height = wuss__titlebar_height_auto(wuss);
 #endif
 
+  /* unlink the outgoing font too, as its owner may now free it or the symbol
+   * font */
+  wuss__fontset_set_fallback(&wuss->fonts, wuss->font_cache, NULL);
   wuss__fontset_set(&wuss->fonts, index, desc);
+  wuss__fontset_set_fallback(&wuss->fonts, wuss->font_cache,
+                             wuss->fonts.fonts[wuss_FONT_SLOT_SYMBOL]);
 
   /* the icon bar's height follows the system font */
   for (win = wuss__z_first(wuss); win != NULL; win = wuss__z_below(win))

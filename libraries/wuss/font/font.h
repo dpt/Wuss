@@ -45,6 +45,13 @@ void wuss__fontset_set(struct wuss_fontset    *set,
                        int                     slot,
                        const wuss_font_desc_t *desc);
 
+/* Make "fallback" supply the glyphs missing from every font in "set" and
+ * "cache", or clear that if NULL. The fonts borrow "fallback": clear it before
+ * any of them can be freed by its owner. */
+void wuss__fontset_set_fallback(struct wuss_fontset *set,
+                                bmfontcache_t       *cache,
+                                bmfont_t            *fallback);
+
 /* Pixel height of the font in "slot", or 0 if that slot is empty or out of
  * range. Used by wuss_create to size the titlebar to the tallest of the
  * regular and bold faces. */

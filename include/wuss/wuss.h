@@ -695,6 +695,10 @@ wuss_config_t;
  * instead. A font in this slot is expected to carry a checkmark glyph at
  * codepoint WUSS_GLYPH_TICK and an arrowhead at WUSS_GLYPH_SUBMENU; a font
  * lacking either gets the vector strokes.
+ *
+ * The font also supplies any non-ASCII character missing from the font that
+ * text is drawn in, for the fonts in the other slots and those from
+ * wuss_get_font_cache().
  */
 #define wuss_FONT_SLOT_SYMBOL 2
 
