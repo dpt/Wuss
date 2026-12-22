@@ -2999,13 +2999,15 @@ static void lettering_menu_update(lettering_t *lt)
 }
 
 /* taskapp_desc_t::open_menu: the icon bar menu's "Open face" submenu,
- * fetched each time as the fontmenu may have been rebuilt elsewhere */
+ * fetched each time as the fontmenu may have been rebuilt elsewhere. The
+ * symbol font is no text font but is as editable as any */
 static const wuss_menu_t *lettering_fontmenu(wuss_t *wuss)
 {
   return wuss_fontmenu_menu(wuss,
                             pathf("%s/resources/bmfonts",
                                   wuss_get_resources(wuss)),
-                            "Face", wuss_FONTMENU_NESTED);
+                            "Face",
+                            wuss_FONTMENU_NESTED | wuss_FONTMENU_SYSTEM);
 }
 
 /* taskapp_desc_t::open_select: open the face picked from the fontmenu */

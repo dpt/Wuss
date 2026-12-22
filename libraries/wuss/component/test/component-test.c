@@ -544,6 +544,17 @@ DialogueOK: ;
           break;
       if (sysok && i == fmm->nitems)
         sysok = 0;
+
+      /* wuss_FONTMENU_SYSTEM keeps the SYSTEM-class font */
+      dir = pathf("%s/resources/bmfonts", resources);
+      fmm = wuss_fontmenu_menu(syswuss, dir, "Font", wuss_FONTMENU_SYSTEM);
+      if (fmm == NULL)
+        sysok = 0;
+      for (i = 0; sysok && i < fmm->nitems; i++)
+        if (strcmp(fmm->items[i].text, "Symbols Regular") == 0)
+          break;
+      if (sysok && i == fmm->nitems)
+        sysok = 0;
       wuss_destroy(syswuss);
       bmfont_destroy(sysfont);
       if (!sysok)                                         goto FontMenuFail;

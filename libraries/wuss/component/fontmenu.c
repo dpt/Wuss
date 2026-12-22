@@ -417,7 +417,8 @@ oom:
   return result_OOM;
 }
 
-/* (Re)build fm from dir's fonts, less any wuss's SYSTEM-class ones. */
+/* (Re)build fm from dir's fonts, less any wuss's SYSTEM-class ones unless
+ * flags has wuss_FONTMENU_SYSTEM. */
 static result_t fontmenu_build(struct wuss__fontmenu *fm,
                                const char            *dir,
                                const char            *title,
@@ -446,7 +447,7 @@ static result_t fontmenu_build(struct wuss__fontmenu *fm,
 
   memset(&nl, 0, sizeof(nl));
   nl.alloc    = alloc;
-  nl.wuss     = wuss;
+  nl.wuss     = (flags & wuss_FONTMENU_SYSTEM) != 0 ? NULL : wuss;
   nl.families = !nested && (flags & wuss_FONTMENU_FAMILIES) != 0;
 
   rc = bmfont_enumerate(dir, collect_name, &nl);

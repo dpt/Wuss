@@ -18,7 +18,8 @@ Run `wuss -t Lettering` (or pick Lettering from the Apps folder). Its icon bar
 menu has:
 
 - **New face...**: opens the New face dialogue.
-- **Open face**: a submenu of the installed bitmap fonts, by family. Picking a
+- **Open face**: a submenu of the installed bitmap fonts, by family. It
+  includes the symbol font (Symbols), which text font menus leave out. Picking a
   face opens it. A face is open only once: opening it again brings the open
   copy to the front.
 
