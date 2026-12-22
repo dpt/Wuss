@@ -498,7 +498,7 @@ static bool lettering_modified(void *instance)
   return lt->font != NULL && (lt->pos != lt->saved_pos || lt->untracked);
 }
 
-/* title the grid "LEAF: Lettering", starred while modified */
+/* title the grid for its font, starred while modified */
 static void lettering_title(lettering_t *lt)
 {
   if (lt->base.window == NULL)

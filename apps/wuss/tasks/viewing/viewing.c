@@ -335,7 +335,7 @@ static result_t viewing_redraw(const wuss_event_t *event, void *task_data)
   return result_OK;
 }
 
-/* title the window "LEAF at N%: Viewing"; tiling draws 1:1 */
+/* title the window with its leaf and scale; tiling draws 1:1 */
 static void viewing_title(viewing_task_t *ic)
 {
   task_set_doc_title(ic->base.window, path_leaf(ic->path), "Viewing", 0,

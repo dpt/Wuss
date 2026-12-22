@@ -160,7 +160,7 @@ static result_t painting_fit(painting_task_t *pt)
 
 /* ----------------------------------------------------------------------- */
 
-/* title the canvas window "LEAF at N%: Painting", starred while edited */
+/* title the canvas window with its leaf and scale, starred while edited */
 static void painting_title(painting_task_t *pt)
 {
   if (pt->base.window == NULL)
@@ -622,7 +622,7 @@ static result_t painting_build(painting_task_t            *task,
   WUSS_MENU_TITLE(task->base.menu, "Painting", task->menu_items,
                   NELEMS(task->menu_items));
 
-  painting_title(task); /* "<Untitled>: Painting" */
+  painting_title(task); /* as "<Untitled>" */
 
   return result_OK;
 }

@@ -458,7 +458,7 @@ static void texturing_unbind_all(texturing_task_t *task)
     task->confs[k].config = task->scratch;
 }
 
-/* "*LEAF: Texturing" when modified */
+/* title the window for its document, starred while modified */
 static void texturing_title(texturing_task_t *task)
 {
   if (task->base.window == NULL)
