@@ -23,13 +23,19 @@
 #define SHORTCUTS_LABEL_CHARS 20 /* label column width */
 #define SHORTCUTS_COLUMNS      2 /* keys, then action */
 #define SHORTCUTS_ROWS        24 /* window opens at most this many tall */
+#define SHORTCUTS_MAX_PAIRS   16 /* most pairs of columns side by side */
 
-/* shows every keyboard shortcut and mouse action as a two-column grid: the
- * keys or buttons, then what they do */
+/* shows every keyboard shortcut and mouse action as pairs of grid columns: the
+ * keys or buttons, then what they do. The list runs down each pair in turn,
+ * with as many pairs as the window has room for */
 typedef struct shortcuts_task
 {
   taskapp_instance_t base;
   wuss_gridview_t   *gv;
+  int                columns; /* the grid's, when last flowed */
+  int                starts[SHORTCUTS_MAX_PAIRS + 1]; /* first row of
+                                                       * shortcuts[] in each
+                                                       * pair, then the end */
 }
 shortcuts_task_t;
 
@@ -615,8 +621,98 @@ shortcuts[] =
   { "SELECT-drag",    "Pan image or tiles"  }
 };
 
-/* wuss_gridview_item_fn_t: even cells are keys, odd cells actions; used
- * only to measure the cell, since shortcuts_draw_cell does the drawing */
+/* Share the groups out between pairs of columns at most rows tall, keeping
+ * each group whole. Fills in starts. Returns zero if they do not fit. */
+static int shortcuts_pack(int pairs, int rows, int *starts)
+{
+  const int nshortcuts = (int) NELEMS(shortcuts);
+  int       pair;
+  int       group, end;
+
+  pair      = 0;
+  starts[0] = 0;
+  for (group = 0; group < nshortcuts; group = end)
+  {
+    for (end = group + 1; end < nshortcuts; end++)
+      if (shortcuts[end].action == NULL)
+        break;
+
+    while (end - starts[pair] > rows)
+    {
+      if (starts[pair] == group || pair + 1 == pairs)
+        return 0;
+      starts[++pair] = group;
+    }
+  }
+
+  while (pair < pairs)
+    starts[++pair] = nshortcuts;
+
+  return 1;
+}
+
+/* If the grid's column count has changed, share the list out again. The grid
+ * fills row by row, so give it enough cells for the tallest pair. */
+static result_t shortcuts_flow(shortcuts_task_t *task)
+{
+  const int nshortcuts = (int) NELEMS(shortcuts);
+  int       columns;
+  int       pairs;
+  int       rows;
+
+  columns = wuss_gridview_get_columns(task->gv);
+  if (columns == task->columns)
+    return result_OK;
+
+  task->columns = columns;
+
+  pairs = columns / SHORTCUTS_COLUMNS;
+  if (pairs == 0) /* too narrow for a pair: each action goes below its keys */
+    return wuss_gridview_set_count(task->gv, nshortcuts * SHORTCUTS_COLUMNS);
+
+  rows = DIVIDE_ROUNDING_UP(nshortcuts, pairs);
+  while (!shortcuts_pack(pairs, rows, task->starts))
+    rows++;
+
+  return wuss_gridview_set_count(task->gv, rows * columns);
+}
+
+/* The text for a cell of the grid, and whether it is a group heading. NULL if
+ * the cell is blank. */
+static const char *shortcuts_cell_text(const shortcuts_task_t *task,
+                                       int                     index,
+                                       int                    *heading)
+{
+  int column;
+  int pair;
+  int i;
+
+  column = index % SHORTCUTS_COLUMNS;
+  i      = index / SHORTCUTS_COLUMNS;
+  if (task->columns >= SHORTCUTS_COLUMNS)
+  {
+    column = index % task->columns;
+    pair   = column / SHORTCUTS_COLUMNS;
+    if (pair >= task->columns / SHORTCUTS_COLUMNS)
+      return NULL; /* an odd column left over */
+
+    column %= SHORTCUTS_COLUMNS;
+    i       = task->starts[pair] + index / task->columns;
+    if (i >= task->starts[pair + 1])
+      return NULL;
+  }
+  else if (i >= (int) NELEMS(shortcuts))
+  {
+    return NULL; /* spare cells, if the count could not be cut */
+  }
+
+  *heading = (shortcuts[i].action == NULL);
+  return (column == 0) ? shortcuts[i].keys : shortcuts[i].action;
+}
+
+/* wuss_gridview_item_fn_t: even cells are keys, odd cells actions, then blanks;
+ * used only to measure the cell, so the order does not matter:
+ * shortcuts_draw_cell does the drawing */
 static void shortcuts_item(wuss_gridview_t      *gridview,
                            int                   index,
                            wuss_gridview_item_t *out,
@@ -625,7 +721,9 @@ static void shortcuts_item(wuss_gridview_t      *gridview,
   NOT_USED(gridview);
   NOT_USED(opaque);
 
-  out->glyph = NULL;
+  if (index / 2 >= (int) NELEMS(shortcuts))
+    return;
+
   out->label = (index & 1) ? shortcuts[index / 2].action
                            : shortcuts[index / 2].keys;
 }
@@ -651,6 +749,7 @@ static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
 {
   shortcuts_task_t *task;
   const char       *text;
+  int               heading;
   int               slot;
   int               height, ascent;
   point_t           pos;
@@ -658,12 +757,11 @@ static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
   NOT_USED(gv);
 
   task = opaque;
-  text = (index & 1) ? shortcuts[index / 2].action
-                     : shortcuts[index / 2].keys;
+  text = shortcuts_cell_text(task, index, &heading);
   if (text == NULL)
     return result_OK;
 
-  slot = (shortcuts[index / 2].action == NULL &&
+  slot = (heading &&
           wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_BOLD) != NULL)
        ? wuss_FONT_SLOT_BOLD
        : wuss_FONT_SLOT_REGULAR;
@@ -691,8 +789,8 @@ static result_t shortcuts_init(shortcuts_task_t *task)
   if (rc != result_OK)
     return rc;
 
-  /* one or two columns, so each pair keeps to a row when there is room */
-  wuss_gridview_set_layout(task->gv, SHORTCUTS_COLUMNS, 1, 0);
+  wuss_gridview_set_layout(task->gv, SHORTCUTS_MAX_PAIRS * SHORTCUTS_COLUMNS,
+                           0, 0);
   /* text only, so no glyph spacing and little between the lines */
   wuss_gridview_set_padding(task->gv, wuss_STD_GAP * 2, 1, wuss_STD_GAP);
   wuss_gridview_set_draw(task->gv, shortcuts_draw_cell, 0);
@@ -701,7 +799,7 @@ static result_t shortcuts_init(shortcuts_task_t *task)
   wuss_gridview_fit_window(task->gv, SHORTCUTS_COLUMNS, SHORTCUTS_ROWS,
                            &task_place);
 
-  return result_OK;
+  return shortcuts_flow(task);
 }
 
 static result_t shortcuts_handle(wuss_window_t      *window,
@@ -727,15 +825,21 @@ static result_t shortcuts_handle(wuss_window_t      *window,
     {
       wuss_gridview_set_background(st->gv,
                                    shortcuts_colour(st, 0xFF, 0xFF, 0xFF));
-      (void) wuss_gridview_handle_event(st->gv, event, &rc);
     }
-    return rc;
+    break;
 
   default:
-    if (st->gv != NULL)
-      (void) wuss_gridview_handle_event(st->gv, event, &rc);
-    return rc;
+    break;
   }
+
+  if (st->gv != NULL)
+  {
+    (void) wuss_gridview_handle_event(st->gv, event, &rc);
+    if (rc == result_OK)
+      rc = shortcuts_flow(st);
+  }
+
+  return rc;
 }
 
 result_t shortcuts_app_create(wuss_t *wuss)
