@@ -2,6 +2,7 @@
 
 #ifdef WUSS_APP
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,6 +14,7 @@
 #include "framebuf/bmfont.h"
 #include "wuss/gadget/gridview.h"
 #include "wuss/icon.h"
+#include "wuss/menu.h"
 #include "wuss/task.h"
 #include "wuss/window.h"
 
@@ -22,7 +24,7 @@
 
 #define SHORTCUTS_LABEL_CHARS 20 /* label column width */
 #define SHORTCUTS_COLUMNS      2 /* keys, then action */
-#define SHORTCUTS_ROWS        24 /* window opens at most this many tall */
+#define SHORTCUTS_ROWS        21 /* window opens at most this many tall */
 #define SHORTCUTS_MAX_PAIRS   16 /* most pairs of columns side by side */
 
 /* shows every keyboard shortcut and mouse action as pairs of grid columns: the
@@ -677,11 +679,12 @@ static result_t shortcuts_flow(shortcuts_task_t *task)
   return wuss_gridview_set_count(task->gv, rows * columns);
 }
 
-/* The text for a cell of the grid, and whether it is a group heading. NULL if
- * the cell is blank. */
+/* The text for a cell of the grid, and whether it is a group heading or keys.
+ * NULL if the cell is blank. */
 static const char *shortcuts_cell_text(const shortcuts_task_t *task,
                                        int                     index,
-                                       int                    *heading)
+                                       int                    *heading,
+                                       int                    *keys)
 {
   int column;
   int pair;
@@ -707,6 +710,7 @@ static const char *shortcuts_cell_text(const shortcuts_task_t *task,
   }
 
   *heading = (shortcuts[i].action == NULL);
+  *keys    = (column == 0 && !*heading);
   return (column == 0) ? shortcuts[i].keys : shortcuts[i].action;
 }
 
@@ -738,9 +742,58 @@ static colour_t shortcuts_colour(const shortcuts_task_t *task,
                                                                 r, g, b)];
 }
 
-/* wuss_gridview_draw_fn_t: the cell's text left-aligned, a group heading in
- * the bold weight (wuss_FONT_SLOT_BOLD) when one was supplied. The gridview
- * has already filled the background. */
+/* Rewrite a shortcuts[] key as a menu shortcut label (see
+ * wuss_menu_item_t.shortcut): '^' for Ctrl, WUSS_MENU_SHIFT for Shift, then
+ * the key in UPPERCASE, shortened where menus shorten it */
+static void shortcuts_label(const char *keys, char *label, size_t size)
+{
+  static const struct
+  {
+    const char *name;
+    const char *label;
+  }
+  names[] =
+  {
+    { "Backspace", "BKSP" },
+    { "Delete",    "DEL"  },
+    { "Escape",    "ESC"  },
+    { "Insert",    "INS"  },
+    { "Page Down", "PGDN" },
+    { "Page Up",   "PGUP" }
+  };
+
+  const char *ctrl;
+  const char *shift;
+  size_t      i;
+
+  ctrl = "";
+  if (strncmp(keys, "Ctrl-", 5) == 0)
+  {
+    ctrl  = "^";
+    keys += 5;
+  }
+
+  shift = "";
+  if (strncmp(keys, "Shift-", 6) == 0)
+  {
+    shift = WUSS_MENU_SHIFT;
+    keys += 6;
+  }
+
+  for (i = 0; i < NELEMS(names); i++)
+    if (strcmp(keys, names[i].name) == 0)
+      keys = names[i].label;
+
+  (void) snprintf(label, size, "%s%s%s", ctrl, shift, keys);
+  for (; *label != '\0'; label++)
+    if (*label >= 'a' && *label <= 'z')
+      *label += 'A' - 'a';
+}
+
+/* wuss_gridview_draw_fn_t: the cell's text left-aligned: keys in a keycap, as
+ * menus show them, and a group heading in the bold weight
+ * (wuss_FONT_SLOT_BOLD) when one was supplied. The gridview has already filled
+ * the background. */
 static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
                                     const wuss_event_t *event,
                                     int                 index,
@@ -750,14 +803,16 @@ static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
   shortcuts_task_t *task;
   const char       *text;
   int               heading;
+  int               keys;
   int               slot;
-  int               height, ascent;
+  int               ascent;
   point_t           pos;
+  char              label[32];
 
   NOT_USED(gv);
 
   task = opaque;
-  text = shortcuts_cell_text(task, index, &heading);
+  text = shortcuts_cell_text(task, index, &heading, &keys);
   if (text == NULL)
     return result_OK;
 
@@ -765,11 +820,21 @@ static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
           wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_BOLD) != NULL)
        ? wuss_FONT_SLOT_BOLD
        : wuss_FONT_SLOT_REGULAR;
-  bmfont_get_info(wuss_get_font_n(task->base.wuss, slot), NULL, &height, &ascent,
+  bmfont_get_info(wuss_get_font_n(task->base.wuss, slot), NULL, NULL, &ascent,
                   NULL);
   pos.x = screen_box->x0 + wuss_STD_GAP;
-  pos.y = screen_box->y0 + (screen_box->y1 - screen_box->y0 - height) / 2 +
+  /* centre the ascent alone, as menu rows do */
+  pos.y = screen_box->y0 + (screen_box->y1 - screen_box->y0 - ascent) / 2 +
           ascent;
+  if (keys)
+  {
+    shortcuts_label(text, label, sizeof(label));
+    wuss_shortcut_draw(task->base.wuss, event->data.redraw.scr, label,
+                       shortcuts_colour(task, 0xFF, 0xFF, 0xFF), pos.x,
+                       screen_box->y0, screen_box->y1, pos.y);
+    return result_OK;
+  }
+
   return wuss_text_draw(task->base.wuss, slot, event->data.redraw.scr, text,
                         (int) strlen(text),
                         shortcuts_colour(task, 0x00, 0x00, 0x00),
@@ -791,8 +856,8 @@ static result_t shortcuts_init(shortcuts_task_t *task)
 
   wuss_gridview_set_layout(task->gv, SHORTCUTS_MAX_PAIRS * SHORTCUTS_COLUMNS,
                            0, 0);
-  /* text only, so no glyph spacing and little between the lines */
-  wuss_gridview_set_padding(task->gv, wuss_STD_GAP * 2, 1, wuss_STD_GAP);
+  /* text only, so no glyph spacing; lines as tall as a menu's rows */
+  wuss_gridview_set_padding(task->gv, wuss_STD_GAP * 2, 2, wuss_STD_GAP);
   wuss_gridview_set_draw(task->gv, shortcuts_draw_cell, 0);
   wuss_gridview_set_background(task->gv,
                                shortcuts_colour(task, 0xFF, 0xFF, 0xFF));

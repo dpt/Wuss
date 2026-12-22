@@ -254,7 +254,7 @@ Tasks with no key handling (all keys unclaimed): palette icons display reading p
 
 ## Mouse actions
 
-The Shortcuts app lists these with the keys. SELECT, MENU and ADJUST are the left, middle and right buttons.
+The Shortcuts app lists these with the keys. It draws both in keycaps, with the same symbols and abbreviations as menu shortcut labels. SELECT, MENU and ADJUST are the left, middle and right buttons.
 
 ### System mouse actions
 

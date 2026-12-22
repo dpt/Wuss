@@ -590,6 +590,29 @@ result_t wuss_menu_dispatch_shortcut(wuss_task_t        *task,
                                      const wuss_menu_t  *menu,
                                      const wuss_event_t *key);
 
+/**
+ * Draw a shortcut label as a menu row does: in the bold weight, knocked out
+ * of a solid rounded keycap. The keycap is as wide as the label needs and
+ * stops one pixel short of the row's top and bottom.
+ *
+ * \param[in] wuss     Window manager.
+ * \param[in] scr      Screen to draw to.
+ * \param[in] label    Label, written as wuss_menu_item_t.shortcut.
+ * \param[in] ground   The row's background colour, which the label takes.
+ * \param[in] x        Left edge of the keycap.
+ * \param[in] y0       Top of the row.
+ * \param[in] y1       Bottom of the row, exclusive.
+ * \param[in] baseline Baseline of the label.
+ */
+void wuss_shortcut_draw(const wuss_t *wuss,
+                        screen_t     *scr,
+                        const char   *label,
+                        colour_t      ground,
+                        int           x,
+                        int           y0,
+                        int           y1,
+                        int           baseline);
+
 /* ----------------------------------------------------------------------- */
 
 /* Building a wuss_menu_t tree from a compact descriptor string, and freeing
