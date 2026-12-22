@@ -80,7 +80,8 @@ The grid's menu:
   - **Find** (`F4`): selects the glyph of the character that you type.
     Write characters as for the Characters box.
 - **Preview**: opens the preview window.
-- **Scale**: the size of the grid's cells.
+- **Scale**: the size of the grid's cells. On the grid, `1` to `4` set it and
+  `+` (or `=`) and `-` step it.
 - **Face**:
   - **Add row**: adds a row of 32 blank glyphs.
   - **Populate**: gives each character in a Unicode range a box glyph to draw

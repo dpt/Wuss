@@ -1498,31 +1498,6 @@ static result_t painting_toggle_tiled(painting_task_t *pt)
   return result_OK;
 }
 
-/* Step the scale to the next entry in zooms beyond pt->scale in direction
- * step (+1 or -1), preserving pt->scale if already beyond the table ends */
-static result_t painting_zoom(painting_task_t *pt, int step)
-{
-  static const int zooms[] =
-  {
-    25, 33, 50, 67, 100, 150, 200, 300, 400, 600,
-    800, 1200, 1600, 2400, 3200, 4800, 6400
-  };
-
-  int n;
-  int i;
-
-  n = (int) NELEMS(zooms);
-  for (i = 0; i < n; i++)
-  {
-    if (step > 0 && zooms[i] > pt->scale)
-      return painting_set_scale(pt, zooms[i]);
-    if (step < 0 && zooms[n - 1 - i] < pt->scale)
-      return painting_set_scale(pt, zooms[n - 1 - i]);
-  }
-
-  return result_OK;
-}
-
 /* The greatest scale in percent at which the stage fits avail */
 static int painting_fit_scale(const painting_task_t *pt, size2d_t avail)
 {
@@ -1640,8 +1615,8 @@ static result_t painting_nudge(painting_task_t *pt, int code, int mods)
 }
 
 /* B, H, E, L, R, X, C, D, N, M, F, G, P, S, O, W and I pick the matching
- * tool, T starts or ends a mask edit, [ and ] step the size down and up, + and
- * - zoom, 1 to 9 set the zoom to that many times actual size, Space held lets a drag pan, Return commits moved pixels,
+ * tool, T starts or ends a mask edit, [ and ] step the size down and up, +, -
+ * and 1 to 9 zoom, Space held lets a drag pan, Return commits moved pixels,
  * Escape puts them back or else drops the selection and the arrow keys
  * nudge it. Anything else is passed back unclaimed */
 static result_t painting_selection_op(painting_task_t *pt, int op);
@@ -1651,6 +1626,11 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
   painting_tool_t tool;
   box_t           box;
   point_t         d;
+  int             percent;
+
+  percent = displaymenu_zoom_key(code, mods, pt->scale);
+  if (percent > 0)
+    return painting_set_scale(pt, percent);
 
   switch (code)
   {
@@ -1678,10 +1658,6 @@ static result_t painting_key(painting_task_t *pt, int code, int mods)
     return painting_selection_op(pt, PAINTING_SEL_EDIT_MASK);
   case '[':           painting_step_size(pt, -1);        return result_OK;
   case ']':           painting_step_size(pt, +1);        return result_OK;
-  case '=': case '+': return painting_zoom(pt, +1);
-  case '-':           return painting_zoom(pt, -1);
-  case '1': case '2': case '3': case '4': case '5': case '6': case '7':
-  case '8': case '9': return painting_set_scale(pt, (code - '0') * 100);
   case wuss_KEY_RETURN:
     paintingdoc_commit(pt->doc);
     return result_OK;

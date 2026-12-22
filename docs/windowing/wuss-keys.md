@@ -173,6 +173,7 @@ Direct keys:
 | curving                             | Left / Right        | Previous / next curve kind                              |
 | curving                             | Up / Down           | Scroll (wheel equivalent)                               |
 | dithering                           | T                   | Edit mask (toggles the Mask pane)                       |
+| dithering                           | `+` `=` / `-`       | Zoom in / out                                           |
 | dithering                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | doughnut                            | Arrows              | Rotate (a / b)                                          |
 | doughnut                            | `[` `]`             | Major density down / up                                 |
@@ -182,6 +183,7 @@ Direct keys:
 | effecting                           | Return              | Apply the effects (stack window)                        |
 | effecting                           | Escape              | Reset the effects (stack window)                        |
 | effecting                           | T                   | Edit mask (toggles the Mask pane)                       |
+| effecting                           | `+` `=` / `-`       | Zoom in / out                                           |
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
 | greebling                           | Left / Right        | Previous / next palette (Right = ADJUST)                |
@@ -196,7 +198,7 @@ Direct keys:
 | hexing                              | 0-9 A-F             | Type a nibble, high first (hex)                         |
 | hexing                              | Printable           | Type a byte (characters)                                |
 | lettering                           | Arrows              | Nudge glyph (editor), move cursor (grid)                |
-| lettering                           | `+` `=` / `-`       | Zoom in / out (editor)                                  |
+| lettering                           | `+` `=` / `-`       | Zoom in / out (editor), scale up / down (grid)          |
 | lettering                           | `1`-`9`             | Zoom 1x to 9x (editor)                                  |
 | lettering                           | `1`-`4`             | Scale 1x to 4x (grid)                                   |
 | lettering                           | F3                  | Save the preview as a PNG (preview)                     |

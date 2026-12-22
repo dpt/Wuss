@@ -83,12 +83,6 @@ typedef struct viewing_task
 }
 viewing_task_t;
 
-/* Percentages + and - step through, smallest first */
-static const int viewing_zooms[] =
-{
-  25, 33, 50, 67, 100, 150, 200, 300, 400, 600, 800
-};
-
 #define VIEWING_BORDERSZ 8 /* solid band drawn around the image */
 #define VIEWING_MARGINSZ VIEWING_BORDERSZ
 #define VIEWING_EMPTYSZ  64 /* image area before the first DataLoad */
@@ -582,25 +576,6 @@ static result_t viewing_zoom(viewing_task_t *ic, int percent)
   return viewing_fit(ic);
 }
 
-/* The next of viewing_zooms beyond the current scale in direction step (+1
- * or -1), or the current scale if there is none */
-static int viewing_zoom_step(const viewing_task_t *ic, int step)
-{
-  int n;
-  int i;
-
-  n = (int) NELEMS(viewing_zooms);
-  for (i = 0; i < n; i++)
-  {
-    if (step > 0 && viewing_zooms[i] > ic->scale)
-      return viewing_zooms[i];
-    if (step < 0 && viewing_zooms[n - 1 - i] < ic->scale)
-      return viewing_zooms[n - 1 - i];
-  }
-
-  return ic->scale;
-}
-
 /* The scale at which the window's furniture and the image fit avail */
 static int viewing_fit_percent(const viewing_task_t *ic, size2d_t avail)
 {
@@ -671,9 +646,15 @@ static result_t viewing_key(viewing_task_t *ic, const wuss_event_t *event)
 {
   box_t content;
   int   page;
+  int   percent;
 
   if (event->data.key.modifiers & (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT))
     return result_WUSS_KEY_UNCLAIMED;
+
+  percent = displaymenu_zoom_key(event->data.key.code,
+                                 event->data.key.modifiers, ic->scale);
+  if (percent > 0)
+    return viewing_zoom(ic, percent);
 
   wuss_window_get_content_bounds(ic->base.window, &content);
   page = MAX(content.y1 - content.y0 - VIEWING_SCROLL_STEP, 1);
@@ -683,17 +664,6 @@ static result_t viewing_key(viewing_task_t *ic, const wuss_event_t *event)
   case ' ':
     return viewing_page(ic,
              (event->data.key.modifiers & wuss_KEY_MOD_SHIFT) ? -1 : 1);
-
-  case '=':
-  case '+':
-    return viewing_zoom(ic, viewing_zoom_step(ic, 1));
-
-  case '-':
-    return viewing_zoom(ic, viewing_zoom_step(ic, -1));
-
-  case '1': case '2': case '3': case '4': case '5': case '6': case '7':
-  case '8': case '9':
-    return viewing_zoom(ic, (event->data.key.code - '0') * 100);
 
   case wuss_KEY_UP:
     wuss_window_scroll_by(ic->base.window, POINT(0, -VIEWING_SCROLL_STEP));

@@ -500,15 +500,17 @@ static result_t effecting_handle(wuss_window_t      *window,
                              event);
 
   case wuss_EVENT_KEY:
-    /* 1 to 9 scale the view to 100% to 900% */
-    if (event->data.key.code >= '1' && event->data.key.code <= '9' &&
-        (event->data.key.modifiers &
-         (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
-    {
-      return effecting_scale(ec, (event->data.key.code - '0') * 100);
-    }
+  {
+    int percent;
+
+    percent = displaymenu_zoom_key(event->data.key.code,
+                                   event->data.key.modifiers, ec->scale);
+    if (percent > 0)
+      return effecting_scale(ec, percent);
+
     return wuss_menu_dispatch_shortcut(ec->base.delegate, &ec->base.menu,
                                        event);
+  }
 
   default:
     return result_OK;

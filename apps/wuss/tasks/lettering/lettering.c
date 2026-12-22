@@ -3538,6 +3538,7 @@ static result_t lettering_key(lettering_t        *lt,
 {
   result_t rc;
   int      e;
+  int      scale;
 
   if (window != NULL && window == lt->preview)
     return wuss_menu_dispatch_shortcut(lt->base.delegate, &lt->pv_menu, event);
@@ -3560,12 +3561,23 @@ static result_t lettering_key(lettering_t        *lt,
   if (e >= 0)
     return lettering_editor_key(lt, e, event);
 
-  /* 1 to 4 set the grid's scale */
-  if (window == lt->base.window && event->data.key.code >= '1' &&
-      event->data.key.code < '1' + LT_SCALES)
+  /* 1 to 4 set the grid's scale; + and - step it */
+  if (window == lt->base.window)
   {
-    lettering_set_grid_scale(lt, event->data.key.code - '0');
-    return result_OK;
+    scale = 0;
+    if (event->data.key.code >= '1' && event->data.key.code < '1' + LT_SCALES)
+      scale = event->data.key.code - '0';
+    else if (event->data.key.code == '+' || event->data.key.code == '=')
+      scale = MIN(lt->grid_scale + 1, LT_SCALES);
+    else if (event->data.key.code == '-')
+      scale = MAX(lt->grid_scale - 1, 1);
+
+    if (scale > 0)
+    {
+      if (scale != lt->grid_scale)
+        lettering_set_grid_scale(lt, scale);
+      return result_OK;
+    }
   }
 
   if (window == lt->base.window &&

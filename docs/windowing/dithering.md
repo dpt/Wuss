@@ -19,7 +19,8 @@ The window starts with Floyd-Steinberg, serpentine, at full strength, to a
 
 - Click the image to show the original. Click again to show the dither.
   "(Dither disabled)" shows over the original.
-- `1` to `9` scale the view from 100% to 900%.
+- `+` or `=` zooms in and `-` zooms out, through 25% to 6400%. `1` to `9` set
+  the zoom to 100% to 900%.
 
 In a paletted screen mode the screen may not be able to show the dither's
 colours. Then "(Screen mode can't show this palette)" shows over the image.

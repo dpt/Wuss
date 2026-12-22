@@ -1713,15 +1713,17 @@ static result_t dithering_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_KEY:
-    /* 1 to 9 scale the view to 100% to 900% */
-    if (event->data.key.code >= '1' && event->data.key.code <= '9' &&
-        (event->data.key.modifiers &
-         (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
-    {
-      return dithering_scale(dt, (event->data.key.code - '0') * 100);
-    }
+  {
+    int percent;
+
+    percent = displaymenu_zoom_key(event->data.key.code,
+                                   event->data.key.modifiers, dt->scale);
+    if (percent > 0)
+      return dithering_scale(dt, percent);
+
     return wuss_menu_dispatch_shortcut(dt->base.delegate, &dt->base.menu,
                                        event);
+  }
 
   default:
     return result_OK;

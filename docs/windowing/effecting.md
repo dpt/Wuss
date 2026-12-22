@@ -64,7 +64,8 @@ Level, Reset and Apply are shaded while the stack is empty.
 - **Mask ⇒**: **Edit mask** (`T`), **Save mask ⇒** and **Clear mask**. See
   [maskedit](maskedit.md).
 
-`1` to `9` set the zoom to 100% to 900%.
+`+` or `=` zooms in and `-` zooms out, through 25% to 6400%. `1` to `9` set
+the zoom to 100% to 900%.
 
 ## Internals
 

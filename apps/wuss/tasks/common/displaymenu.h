@@ -157,6 +157,43 @@ static inline size2d_t displaymenu_scaled_size(size2d_t size, int percent)
                 (int) MIN(h, (int64_t) INT_MAX));
 }
 
+/* the percent a key press zooms a view at percent to, or 0 if it is not a
+ * zoom key: + (or =) and - step through the usual zooms, staying put past
+ * either end, and 1 to 9 give 100% to 900% */
+static inline int displaymenu_zoom_key(int                  code,
+                                       wuss_key_modifiers_t modifiers,
+                                       int                  percent)
+{
+  static const int zooms[] =
+  {
+    25, 33, 50, 67, 100, 150, 200, 300, 400, 600,
+    800, 1200, 1600, 2400, 3200, 4800, 6400
+  };
+
+  int n;
+  int i;
+
+  if (modifiers & (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT))
+    return 0;
+
+  if (code >= '1' && code <= '9')
+    return (code - '0') * 100;
+
+  if (code != '+' && code != '=' && code != '-')
+    return 0;
+
+  n = (int) NELEMS(zooms);
+  for (i = 0; i < n; i++)
+  {
+    if (code != '-' && zooms[i] > percent)
+      return zooms[i];
+    if (code == '-' && zooms[n - 1 - i] < percent)
+      return zooms[n - 1 - i];
+  }
+
+  return percent;
+}
+
 /* blit bm at percent with its top left at (x, y) */
 static inline result_t displaymenu_draw(screen_t       *scr,
                                         int             x,

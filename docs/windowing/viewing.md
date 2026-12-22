@@ -23,7 +23,7 @@ scroll the window.
 | Key                     | Does                                              |
 |-------------------------|---------------------------------------------------|
 | `Space` / `Shift-Space` | Shows the next or previous image in the directory |
-| `+` or `=` / `-`        | Zooms in or out, through 25% to 800%              |
+| `+` or `=` / `-`        | Zooms in or out, through 25% to 6400%             |
 | `1`-`9`                 | Zooms to 100% to 900%                             |
 | Arrows                  | Scroll by 20 pixels                               |
 | `Page Up` / `Page Down` | Scroll by a window                                |
