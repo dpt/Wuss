@@ -362,6 +362,33 @@ enum
 
 #define VIEWING_INFO_VALUE 32 /* bytes of each value but the name */
 
+/* Bytes held by the image shown: its pixels, plus a screenshot's other flash
+ * phase or an animation's frames and store */
+static unsigned long long viewing_memory(const viewing_task_t *ic)
+{
+  unsigned long long canvas;
+  unsigned long long total;
+  int                i;
+  const bitmap_t    *delta;
+
+  canvas = (unsigned long long) ic->bitmap.rowbytes * ic->bitmap.size.h;
+  total  = canvas;
+  if (ic->flash != NULL)
+    total += canvas;
+  if (ic->anim.save != NULL)
+    total += canvas;
+
+  for (i = 0; i < ic->anim.nframes; i++)
+  {
+    delta  = &ic->anim.frames[i].delta;
+    total += sizeof(ic->anim.frames[i]);
+    total += (unsigned long long) delta->rowbytes * delta->size.h;
+    total += 256 * sizeof(*delta->palette); /* deltas are p8 */
+  }
+
+  return total;
+}
+
 /* Refill the Info box for the image shown. The format and file size come
  * from the file, so a RAM transfer, which has none, shows them as unknown. */
 static result_t viewing_info_update(viewing_task_t *ic)
@@ -425,9 +452,7 @@ static result_t viewing_info_update(viewing_task_t *ic)
     snprintf(values[VIEWING_INFO_FILE_SIZE], VIEWING_INFO_VALUE, "%s bytes",
              numfmt_grouped((unsigned long long) size, n));
   snprintf(values[VIEWING_INFO_MEMORY], VIEWING_INFO_VALUE, "%s bytes",
-           numfmt_grouped((unsigned long long) ic->bitmap.rowbytes *
-                          (unsigned long long) ic->bitmap.size.h *
-                          (ic->flash != NULL ? 2 : 1), n));
+           numfmt_grouped(viewing_memory(ic), n));
 
   for (i = 0; i < VIEWING_INFO__LIMIT; i++)
   {
