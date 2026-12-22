@@ -34,9 +34,10 @@
 #include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
+#include "../common/zxscreen.h"
 
-/* window's task: a loaded PNG, JPEG or GIF (animated GIFs play, looping),
- * alpha-tested against the window
+/* window's task: a loaded PNG, JPEG, GIF (animated GIFs play, looping) or ZX
+ * Spectrum screenshot, alpha-tested against the window
  * background (this test screen is paletted, so fully-transparent source
  * pixels are skipped and everything else is drawn at full strength). The
  * window starts empty; a wuss_MESSAGE_DATA_LOAD sent to it, whose payload is
@@ -393,6 +394,8 @@ static result_t viewing_info_update(viewing_task_t *ic)
     else if (magic[0] == 'G' && magic[1] == 'I' && magic[2] == 'F' &&
              ic->anim.nframes == 0)
       format = "GIF";
+    else if (ic->anim.nframes == 0)
+      format = "ZX Spectrum screen"; /* no signature, yet it loaded */
 
     if (fseek(f, 0, SEEK_END) == 0)
       size = ftell(f);
@@ -474,8 +477,9 @@ static result_t viewing_take(viewing_task_t      *ic,
   return viewing_info_update(ic);
 }
 
-/* Load the PNG, JPEG or GIF at path and show it, resizing the window to fit.
- * On failure the current image stays and the error is returned. */
+/* Load the PNG, JPEG, GIF or ZX Spectrum screenshot at path and show it,
+ * resizing the window to fit. On failure the current image stays and the
+ * error is returned. */
 static result_t viewing_show(viewing_task_t *ic, const char *path)
 {
   result_t      rc;
@@ -491,6 +495,9 @@ static result_t viewing_show(viewing_task_t *ic, const char *path)
   }
 
   rc = bitmap_load_deep(NULL, &next, path, pixelfmt_rgba8888);
+  /* last, as only its length identifies a screenshot */
+  if (rc != result_OK && zxscreen_load(&next, path) == result_OK)
+    rc = result_OK;
   if (rc != result_OK)
   {
     logf_warning("viewing: cannot load \"%s\" (rc=0x%X)", path, rc);
@@ -510,7 +517,7 @@ static result_t viewing_show_bitmap(void       *instance,
   return result_OK;
 }
 
-/* Show the PNG, JPEG or GIF 'step' places (+1 or -1) from the current one in its
+/* Show the image 'step' places (+1 or -1) from the current one in its
  * directory, in leafname order and wrapping at either end. Files that fail
  * to load are skipped. */
 static result_t viewing_page(viewing_task_t *ic, int step)
@@ -547,7 +554,8 @@ static result_t viewing_page(viewing_task_t *ic, int step)
     if (idx == cur)
       break; /* back round to the current file */
     entry = dirlist_get(list, idx);
-    if (entry->is_dir || !bitmap_loads_filetype(entry->type.riscos))
+    if (entry->is_dir || (!bitmap_loads_filetype(entry->type.riscos) &&
+                          !zxscreen_named(entry->leaf)))
       continue;
     if (dirlen + strlen(entry->leaf) >= sizeof(next))
       continue;

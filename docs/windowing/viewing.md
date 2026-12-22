@@ -1,8 +1,9 @@
 # [Wuss](https://github.com/dpt/Wuss) > viewing
 
-Viewing shows PNG, JPEG and GIF images in the `wuss` app. Animated GIFs
-play and loop. An image can sit on a stage (a page with a border and a
-shadow), or it can tile the window edge to edge.
+Viewing shows PNG, JPEG and GIF images, and ZX Spectrum screenshots
+(`.scr`), in the `wuss` app. Animated GIFs play and loop. An image can sit
+on a stage (a page with a border and a shadow), or it can tile the window
+edge to edge.
 
 The source is `apps/wuss/tasks/viewing/viewing.c`. DPTLib's `geom/stage.h`
 lays out the stage.
@@ -14,6 +15,9 @@ the only task that opens image files, so a double-click on an image in
 Filing opens it here. The window fits the image. Drop another image on the
 window to show that one in its place. Viewing does not acknowledge a file
 that does not load.
+
+A ZX Spectrum screenshot has no registered file type, so a double-click does
+not open it. Drop it on the icon or on a window.
 
 Images with transparent pixels show over a checkerboard. Drag the image to
 scroll the window.
@@ -60,6 +64,12 @@ window** while the image is tiled, and **Reset origin** while it is not.
 An animated GIF loads through `bitmap_anim_load_gif`. Each idle tick steps
 it on once its frame's delay is up. Any other image loads with
 `bitmap_load_deep` as `rgba8888`.
+
+A file that none of these load, but that is exactly 6912 bytes long, loads as
+a ZX Spectrum screenshot through `zxscreen_load`
+(`apps/wuss/tasks/common/zxscreen.c`), which Painting shares. This works only
+in builds that fetch ZXGame (see [painting](painting.md)). `Space` tries only
+the screenshots named `.scr`.
 
 The menu is built from a descriptor string on each open, with its ticks and
 shading. Its **Display** and **Colours** rows then point at submenus that

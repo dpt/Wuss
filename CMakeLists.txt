@@ -510,6 +510,8 @@ if(BUILD_TESTS)
         apps/wuss/tasks/filing/filing-test.c
         apps/wuss/choices-test.c
         apps/wuss/tasks/common/textstyle-test.c
+        apps/wuss/tasks/common/zxscreen.c
+        apps/wuss/tasks/common/zxscreen.h
         libraries/wuss/test/wuss-test.c)
 
     # choices-test.c includes choices.c, to test its static parser
@@ -669,6 +671,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/textstyle.h
         apps/wuss/tasks/common/toneedit.c
         apps/wuss/tasks/common/toneedit.h
+        apps/wuss/tasks/common/zxscreen.c
+        apps/wuss/tasks/common/zxscreen.h
         apps/wuss/tasks/common/zxtask.c)
 
     if(TARGET_RISCOS)
@@ -819,9 +823,9 @@ if(BUILD_APPS)
         # third-party code: its warnings are policed by its own build
         target_compile_options(ZXSpectrum PRIVATE -w)
 
-        # Painting loads Spectrum screenshots through ZXGame. The test program
-        # builds Painting's document too, so give it the loader to test. The
-        # app gets ZXSpectrum through the ports below.
+        # Painting and Viewing load Spectrum screenshots through ZXGame. The
+        # test program builds Painting's document too, so give it the loader
+        # to test. The app gets ZXSpectrum through the ports below.
         target_compile_definitions(wuss PRIVATE WUSS_ZXGAME)
         if(TARGET WussTest)
             target_link_libraries(WussTest ZXSpectrum Threads::Threads)

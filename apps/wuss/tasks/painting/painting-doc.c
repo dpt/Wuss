@@ -1,7 +1,6 @@
 /* wuss/tasks/painting/painting-doc.c -- paint canvas, drawing and undo */
 
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -19,10 +18,7 @@
 #include "framebuf/screen.h"
 #include "geom/region.h"
 
-#ifdef WUSS_ZXGAME
-#include "ZXSpectrum/Spectrum.h"
-#endif
-
+#include "../common/zxscreen.h"
 #include "painting-doc.h"
 
 /* ----------------------------------------------------------------------- */
@@ -370,75 +366,6 @@ static void bitmap_discard(bitmap_t *bm)
   free(bm->palette);
 }
 
-#ifdef WUSS_ZXGAME
-
-/* zxconfig_t::draw: the virtual Spectrum always calls it, but there is
- * nothing to update */
-static void zxscreen_drawn(const zxbox_t *dirty, void *opaque)
-{
-  NOT_USED(dirty);
-  NOT_USED(opaque);
-}
-
-/* load the ZX Spectrum screenshot at path: a dump of the screen memory,
- * bitmap then attributes. The format has no signature, so any file of exactly
- * that length is taken for one. result_BAD_ARG for any other length */
-static result_t zxscreen_load(bitmap_t *bm, const char *path)
-{
-  result_t          rc;
-  zxconfig_t        config;
-  zxspectrum_t     *zx;
-  FILE             *fp;
-  zxscreen_t       *screen;
-  const zx_frame_t *frame;
-
-  memset(&config, 0, sizeof(config));
-  config.width        = SCREEN_WIDTH;
-  config.height       = SCREEN_HEIGHT;
-  config.draw         = zxscreen_drawn;
-  config.pixel_format = ZX_PIXEL_ABGR8888;
-
-  zx = zxspectrum_create(&config);
-  if (zx == NULL)
-    return result_OOM;
-
-  fp = fopen(path, "rb");
-  if (fp == NULL)
-  {
-    rc = result_FILE_NOT_FOUND;
-    goto cleanup;
-  }
-
-  screen = &zx->screen;
-  if (fread(screen->pixels, SCREEN_BITMAP_LENGTH, 1, fp) != 1 ||
-      fread(screen->attributes, SCREEN_ATTRIBUTES_LENGTH, 1, fp) != 1 ||
-      getc(fp) != EOF)
-  {
-    rc = result_BAD_ARG;
-    goto cleanup;
-  }
-
-  zx->draw(zx, NULL);
-
-  /* ABGR8888 names the bits from the top down: red is the lowest byte */
-  rc = bitmap_create(NULL, bm, SIZE2D(SCREEN_WIDTH, SCREEN_HEIGHT),
-                     pixelfmt_rgbx8888, NULL);
-  if (rc != result_OK)
-    goto cleanup;
-
-  frame = zxspectrum_claim_screen(zx);
-  memcpy(bm->base, frame->pixels, (size_t) frame->stride * frame->height);
-  zxspectrum_release_screen(zx);
-
-cleanup:
-  if (fp != NULL)
-    fclose(fp);
-  zxspectrum_destroy(zx);
-  return rc;
-}
-
-#endif /* WUSS_ZXGAME */
-
 result_t paintingdoc_load(paintingdoc_t *doc, const char *path)
 {
   result_t rc;
@@ -447,11 +374,9 @@ result_t paintingdoc_load(paintingdoc_t *doc, const char *path)
   screen_t scr;
 
   rc = bitmap_load(NULL, &src, path);
-#ifdef WUSS_ZXGAME
   /* last, as only its length identifies a screenshot */
   if (rc != result_OK && zxscreen_load(&src, path) == result_OK)
     rc = result_OK;
-#endif
   if (rc != result_OK)
     return rc;
 
