@@ -15,6 +15,7 @@
 #include "framebuf/bitmap.h"
 #include "io/path.h"
 #include "wuss/component/saveas.h"
+#include "wuss/component/scaleview.h"
 #include "wuss/menu.h"
 #include "wuss/window.h"
 
@@ -25,7 +26,10 @@
 #include "../common/taskapp.h"
 
 #define RESIZING_MAX_NAME_LEN 64
-#define RESIZING_NSCALES      8  /* rows in the Scale submenu */
+#define RESIZING_NSCALES      8  /* preset rows in the Scale submenu */
+#define RESIZING_SCALE_OTHER  RESIZING_NSCALES /* the row after them */
+#define RESIZING_MAX_SIDE     16384 /* longest side to enlarge to: keeps the
+                                     * result within 1GB */
 
 /* Main menu rows */
 enum
@@ -48,10 +52,12 @@ typedef struct resizing_task
   taskapp_instance_t base;
   bitmap_t           source;  /* owned base: rgbx8888 or rgba8888; NULL
                                * base until the first DataLoad */
+  int                alpha;   /* nonzero: source has transparent pixels, so
+                               * needs a checkerboard behind it */
   bitmap_t          *resized; /* owned; NULL if the last resize failed */
 
   bitmap_resample_t  method;
-  int                scale;   /* index into the Scale rows */
+  int                scale;   /* percent */
   int                linear;  /* blend in linear light */
   screen_dither_t    dithering; /* how the image is blitted to the screen */
 
@@ -62,8 +68,10 @@ typedef struct resizing_task
 
   wuss_menu_item_t   method_items[bitmap_resample__LIMIT];
   wuss_menu_t        method_menu;
-  wuss_menu_item_t   scale_items[RESIZING_NSCALES];
+  wuss_menu_item_t   scale_items[RESIZING_NSCALES + 1];
   wuss_menu_t        scale_menu;
+  wuss_scaleview_t  *scaleview; /* borrowed: resizing_scaleview, the Scale
+                                 * submenu's "Other" leaf */
   displaymenu_t       display; /* "Display" submenu */
   wuss_menu_item_t   menu_items[RESIZING_MENU__LIMIT];
 }
@@ -103,21 +111,54 @@ static void resizing_free_resized(resizing_task_t *rt)
   rt->resized = NULL;
 }
 
-/* Resample the source to the chosen scale and fit the window to it. On
- * failure the window shows the original instead. */
+/* one scale dialogue for every instance */
+static displaymenu_scale_t resizing_scaleview;
+
+/* Tick the current settings, whether or not the menu is open, and put the
+ * scale in the dialogue if it acts on rt. */
+static void resizing_menu_update(resizing_task_t *rt)
+{
+  wuss_menu_handle_t handle;
+  int                i;
+
+  handle = rt->base.menu_handle;
+
+  for (i = 0; i < RESIZING_NSCALES; i++)
+    if (resizing_scales[i] == rt->scale)
+      break;
+
+  /* no preset matches: i is RESIZING_SCALE_OTHER */
+  wuss_menu_tick_exclusive_live(handle, &rt->scale_menu, i);
+  wuss_menu_tick_exclusive_live(handle, &rt->method_menu, (int) rt->method);
+  wuss_menu_tick_item_live(handle, &rt->base.menu, RESIZING_MENU_LINEAR,
+                           rt->linear);
+
+  if (resizing_scaleview.owner == rt)
+    (void) wuss_scaleview_set_percent(rt->scaleview, rt->scale);
+}
+
+/* Resample the source to the chosen scale, first reducing the scale if the
+ * result would be too big, and fit the window to it. On failure the window
+ * shows the original instead. */
 static result_t resizing_apply(resizing_task_t *rt)
 {
   result_t  rc;
+  int       limit;
   size2d_t  size;
   bitmap_t *out;
-  int       percent;
 
   if (rt->source.base == NULL)
     return result_OK;
 
-  percent = resizing_scales[rt->scale];
-  size.w  = MAX(1, rt->source.size.w * percent / 100);
-  size.h  = MAX(1, rt->source.size.h * percent / 100);
+  /* never forces a source that is itself over the limit below 100% */
+  limit     = RESIZING_MAX_SIDE * 100 /
+              MAX(rt->source.size.w, rt->source.size.h);
+  limit     = MAX(limit, 100);
+  rt->scale = MIN(rt->scale, limit);
+  resizing_menu_update(rt);
+
+  size.w = MAX(1, rt->source.size.w * rt->scale / 100);
+  size.h = MAX(1, rt->source.size.h * rt->scale / 100);
 
   wuss_hourglass_on(rt->base.wuss);
   rc = bitmap_resize(NULL, &rt->source, size, rt->method, rt->linear, &out);
@@ -141,6 +182,28 @@ static result_t resizing_apply(resizing_task_t *rt)
   wuss_window_invalidate_visible(rt->base.window);
 
   return result_OK;
+}
+
+/* wuss_scaleview_choice_fn_t: opaque is the displaymenu_scale_t. Resizes
+ * the image itself, where other tasks scale only their view of it. */
+static result_t resizing_scaleview_choice(wuss_scaleview_choice_t choice,
+                                          int                     percent,
+                                          void                   *opaque)
+{
+  result_t         rc;
+  resizing_task_t *rt;
+
+  rt = ((displaymenu_scale_t *) opaque)->owner;
+  if (rt == NULL || rt->base.window == NULL)
+    return result_OK; /* its instance has closed */
+
+  rt->scale = displaymenu_scale_percent(rt->base.window, choice, percent,
+                                        rt->source.size);
+  rc = resizing_apply(rt);
+  if (rc == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
+    (void) wuss_window_place(rt->base.window, &displaymenu_fit_place);
+
+  return rc;
 }
 
 /* wuss_saveas_save_fn_t: opaque is the resizing_task_t */
@@ -175,6 +238,7 @@ static result_t resizing_take(resizing_task_t *rt,
 
   free(rt->source.base);
   rt->source = *next;
+  rt->alpha  = bitmap_has_transparency(&rt->source);
   strcpy(rt->name, name);
   resizing_saveas_name(rt);
 
@@ -234,12 +298,22 @@ static result_t resizing_saveas_bitmap(bitmap_t **out, void *opaque)
 /* The window opens with the first image. */
 static result_t resizing_init(resizing_task_t *task)
 {
-  int i;
+  result_t       rc;
+  wuss_window_t *dialogue;
+  int            i;
 
   task->method    = bitmap_resample_LANCZOS3;
-  task->scale     = 3; /* 100% */
+  task->scale     = 100;
   task->linear    = 1;
   task->dithering = screen_DITHER_BLUE_NOISE;
+
+  rc = displaymenu_scale_get(&resizing_scaleview, task->base.wuss,
+                             resizing_scaleview_choice, &task->scaleview);
+  if (rc != result_OK)
+    return rc;
+
+  dialogue = wuss_scaleview_window(task->scaleview);
+  wuss_window_set_title(dialogue, "Scale image");
 
   for (i = 0; i < bitmap_resample__LIMIT; i++)
     WUSS_MENU_ITEM(task->method_items, i, resizing_method_names[i],
@@ -250,8 +324,11 @@ static result_t resizing_init(resizing_task_t *task)
   for (i = 0; i < RESIZING_NSCALES; i++)
     WUSS_MENU_ITEM(task->scale_items, i, resizing_scale_names[i],
                    wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_WINDOW(task->scale_items, RESIZING_SCALE_OTHER, "Other",
+                        wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
+                        dialogue);
   WUSS_MENU_TITLE(task->scale_menu, "Scale", task->scale_items,
-                  RESIZING_NSCALES);
+                  NELEMS(task->scale_items));
 
   displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, RESIZING_MENU_DISPLAY, "Display",
@@ -276,31 +353,31 @@ static result_t resizing_redraw(resizing_task_t    *rt,
                                 const wuss_event_t *event)
 {
   const box_t    *bounds;
+  point_t         origin;
   const bitmap_t *bm;
 
   bounds = event->data.redraw.bounds;
   if (rt->source.base == NULL)
     return result_OK; /* unreachable: the window opens with the first image */
 
+  origin = POINT(bounds->x0 - event->data.redraw.scroll.x,
+                 bounds->y0 - event->data.redraw.scroll.y);
+  if (rt->alpha)
+    task_draw_checks(event->data.redraw.scr, bounds, origin);
+
   bm = rt->resized != NULL ? rt->resized : &rt->source;
 
-  return screen_copy_bitmap_dithered(event->data.redraw.scr,
-                                     bounds->x0 - event->data.redraw.scroll.x,
-                                     bounds->y0 - event->data.redraw.scroll.y,
-                                     bm, rt->dithering);
+  return screen_copy_bitmap_dithered(event->data.redraw.scr, origin.x,
+                                     origin.y, bm, rt->dithering);
 }
 
 static result_t resizing_menu_open(resizing_task_t *rt)
 {
-  point_t at;
+  resizing_scaleview.owner = rt;
+  resizing_menu_update(rt);
 
-  wuss_menu_tick_exclusive(&rt->method_menu, (int) rt->method);
-  wuss_menu_tick_exclusive(&rt->scale_menu, rt->scale);
-
-  wuss_get_pointer(rt->base.wuss, &at);
-  return wuss_menu_open_ticked(rt->base.delegate, &rt->base.menu,
-                               rt->linear ? 1u << RESIZING_MENU_LINEAR : 0,
-                               at, &rt->base.menu_handle);
+  return wuss_menu_open_at_pointer(rt->base.delegate, &rt->base.menu,
+                                   &rt->base.menu_handle);
 }
 
 static result_t resizing_menu_select(resizing_task_t    *rt,
@@ -323,19 +400,14 @@ static result_t resizing_menu_select(resizing_task_t    *rt,
 
   if (menu == &rt->method_menu)
     rt->method = (bitmap_resample_t) index;
-  else if (menu == &rt->scale_menu)
-    rt->scale = index;
+  else if (menu == &rt->scale_menu && index < RESIZING_NSCALES)
+    rt->scale = resizing_scales[index];
   else if (menu == &rt->base.menu && index == RESIZING_MENU_LINEAR)
     rt->linear = !rt->linear;
   else
     return result_OK;
 
-  if (menu == &rt->base.menu)
-    wuss_menu_tick_item_live(rt->base.menu_handle, menu, index, rt->linear);
-  else
-    wuss_menu_tick_exclusive_live(rt->base.menu_handle, menu, index);
-
-  return resizing_apply(rt);
+  return resizing_apply(rt); /* updates the ticks */
 }
 
 static result_t resizing_handle(wuss_window_t      *window,
@@ -377,6 +449,7 @@ static result_t resizing_handle(wuss_window_t      *window,
                              event);
 
   case wuss_EVENT_QUIT:
+    displaymenu_scale_put(&resizing_scaleview, rt, &rt->scaleview);
     resizing_free_resized(rt);
     free(rt->source.base);
     return result_OK;

@@ -13,7 +13,8 @@ Drop an image on the Resizing icon to open it. The window fits the resized
 image. Drop another image on the window to resize that one instead. The
 method and scale stay.
 
-Drag the image to scroll the window.
+Images with transparent pixels show over a checkerboard. The checkerboard is
+not part of the saved image. Drag the image to scroll the window.
 
 Every change to the method, scale or linear light resamples the image at
 once. If a resample fails, the window shows the original image.
@@ -29,7 +30,9 @@ once. If a resample fails, the window shows the original image.
 - **Method ⇒**: Nearest, Bilinear, Box, B-spline, Gaussian, Hermite,
   Mitchell, Catmull-Rom, Lanczos2 or Lanczos3. Lanczos3 is the default.
 - **Scale ⇒**: 25%, 50%, 75%, 100%, 150%, 200%, 300% or 400%. 100% is the
-  default.
+  default. **Other ⇒** opens a dialogue that takes any whole percentage from
+  1% to 9999%, or fits the image to the screen or to its window. **Other** is
+  ticked when the scale is not one of the listed ones.
 - **Linear light**: blends the colours in linear light, not as stored sRGB.
   This stops edges going dark when the image shrinks. Nearest ignores it.
   It is on at first.
@@ -40,3 +43,8 @@ The task keeps the loaded image as its source and resamples from it each
 time. Repeated changes do not add up errors.
 
 The new size is the source size times the scale, at least 1 pixel each way.
+The scale is reduced, but never below 100%, if the longest side would exceed
+16384 pixels. The dialogue then shows the scale used.
+
+The dialogue is the `wuss_scaleview` component, titled "Scale image". All
+Resizing windows share one.
