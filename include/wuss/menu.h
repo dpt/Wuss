@@ -203,7 +203,8 @@ typedef struct wuss__menu *wuss_menu_handle_t;
  * Open \p menu as a pop-up at \p at (screen space), nudged to stay on
  * screen. Any menu chain already open is closed first. The chain lives until
  * a leaf is SELECT-picked, a click lands outside every menu window, or
- * wuss_menu_close is called.
+ * wuss_menu_close is called. The click outside also goes to whatever it
+ * landed on.
  *
  * When a leaf item is released over, a wuss_EVENT_MENU_SELECT event is
  * delivered to \p task's handle (with window == NULL); its data.menu_select

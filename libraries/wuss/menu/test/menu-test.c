@@ -72,7 +72,8 @@ typedef struct menu_task
   wuss_task_t       *self;
   const wuss_menu_t *menu;
   int                menu_press_count;
-  wuss_menu_handle_t menu_handle;      /* last chain this task opened */
+  int                select_press_count;
+  wuss_menu_handle_t menu_handle;     /* last chain this task opened */
   int                menu_closed_count; /* wuss_EVENT_MENU_CLOSED deliveries */
   int                close_chain_on_quit; /* mimic image.c: close a still-open
                                            * chain from the QUIT handler */
@@ -97,6 +98,11 @@ static result_t menu_open_handle(wuss_window_t      *window,
     return wuss_menu_open(mt->self, mt->menu,
                           event->data.mouse.point, &mt->menu_handle);
   }
+
+  if (event->kind == wuss_EVENT_MOUSE             &&
+      event->data.mouse.action == wuss_MOUSE_DOWN &&
+      (event->data.mouse.button & wuss_BUTTON_SELECT))
+    mt->select_press_count++;
 
   if (event->kind == wuss_EVENT_MENU_CLOSED)
   {
@@ -1049,6 +1055,23 @@ ScFail:
       if (wuss__menu_chain(mwuss) != NULL)          goto MoveCheckFail;
       if (mta.menu_closed_count != 3)         goto MoveCheckFail;
       if (mta.menu_handle != NULL)            goto MoveCheckFail;
+
+      /* a SELECT press on window B closes menu A and still reaches B.
+       * Regression: the dismissal spent the press */
+      wuss_mouse_click(mwuss, POINT(20, 20), wuss_BUTTON_MENU,
+                       wuss_MOUSE_DOWN, NULL);
+      wuss_mouse_click(mwuss, POINT(20, 20), wuss_BUTTON_MENU,
+                       wuss_MOUSE_UP, NULL);
+      if (mta.menu_handle == NULL)            goto MoveCheckFail;
+      if (mtb.select_press_count != 0)        goto MoveCheckFail;
+
+      wuss_mouse_click(mwuss, POINT(160, 160), wuss_BUTTON_SELECT,
+                       wuss_MOUSE_DOWN, NULL);
+      wuss_mouse_click(mwuss, POINT(160, 160), wuss_BUTTON_SELECT,
+                       wuss_MOUSE_UP, NULL);
+      if (wuss__menu_chain(mwuss) != NULL)    goto MoveCheckFail;
+      if (mta.menu_closed_count != 4)         goto MoveCheckFail;
+      if (mtb.select_press_count != 1)        goto MoveCheckFail;
     }
 
     rc = result_OK;

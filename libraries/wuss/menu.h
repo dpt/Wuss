@@ -112,13 +112,13 @@ int wuss__menu_is_task(const wuss_t *wuss, const wuss_task_t *task);
 /* Head of the open chain, NULL when none. */
 struct wuss__menu *wuss__menu_chain(const wuss_t *wuss);
 
-/* Called from wuss_mouse_click for every press/release before the window
- * hit-test. Returns 1 if the event is spent -- the tail of the press that
- * opened the chain, or a MOUSE_DOWN outside every chain window (which closes
- * the chain, unless it is a MENU press landing on another window) -- else 0. */
+/* Called from wuss_mouse_click for every press/release before it is delivered.
+ * Returns 1 if the event is spent, as the tail of the press that opened the
+ * chain, else 0. A MOUSE_DOWN outside every chain window closes the chain but
+ * is not spent. Closing runs the owner's handler, which can destroy `hit`:
+ * look the window up again afterwards. */
 int wuss__menu_press(wuss_t              *wuss,
                      wuss_mouse_action_t  action,
-                     wuss_button_t        button,
                      const wuss_window_t *hit);
 
 /* Called from wuss_key_press: Escape dismisses an open chain. Returns 1 if the
@@ -198,12 +198,10 @@ static inline int wuss__menu_is_task(const wuss_t      *wuss,
 
 static inline int wuss__menu_press(wuss_t              *wuss,
                                    wuss_mouse_action_t  action,
-                                   wuss_button_t        button,
                                    const wuss_window_t *hit)
 {
   NOT_USED(wuss);
   NOT_USED(action);
-  NOT_USED(button);
   NOT_USED(hit);
   return 0;
 }
