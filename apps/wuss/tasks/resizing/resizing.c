@@ -25,7 +25,7 @@
 #include "../apps.h"
 #include "../common/taskapp.h"
 
-#define RESIZING_MAX_NAME_LEN 64
+#define RESIZING_MAX_NAME_LEN TASKAPP_IMAGE_NAME_MAX
 #define RESIZING_NSCALES      8  /* preset rows in the Scale submenu */
 #define RESIZING_MAX_SIDE     16384 /* longest side to enlarge to: keeps the
                                      * result within 1GB */
@@ -207,16 +207,10 @@ static result_t resizing_fit(resizing_task_t *rt, int to_screen)
   return rc;
 }
 
-/* wuss_scaleview_choice_fn_t: opaque is the displaymenu_scale_t. Resizes
- * the image itself, where other tasks scale only their view of it. */
-static result_t resizing_scaleview_choice(int percent, void *opaque)
+/* The scale dialogue's choice. Resizes the image itself, where other tasks
+ * scale only their view of it. */
+static result_t resizing_scale(resizing_task_t *rt, int percent)
 {
-  resizing_task_t *rt;
-
-  rt = ((displaymenu_scale_t *) opaque)->owner;
-  if (rt == NULL || rt->base.window == NULL)
-    return result_OK; /* its instance has closed */
-
   rt->scale = percent;
 
   return resizing_apply(rt);
@@ -282,31 +276,10 @@ static result_t resizing_show(resizing_task_t *rt, const char *path)
   return resizing_take(rt, &next, path, name);
 }
 
-/* taskapp_data_load_bitmap_fn_t: resize a RAM transfer, named leafname */
-static result_t resizing_show_bitmap(void       *instance,
-                                     bitmap_t   *bm,
-                                     const char *leafname)
+/* taskapp_desc_t::bitmap: instance is the resizing_task_t */
+static const bitmap_t *resizing_bitmap(void *instance)
 {
-  char name[RESIZING_MAX_NAME_LEN];
-
-  if (!task_image_name(leafname, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  (void) resizing_take(instance, bm, leafname, name);
-  free(bm); /* its pixels are taken */
-  return result_OK;
-}
-
-/* wuss_saveas_bitmap_fn_t: opaque is the resizing_task_t */
-static result_t resizing_saveas_bitmap(bitmap_t **out, void *opaque)
-{
-  resizing_task_t *rt;
-
-  rt = opaque;
-  if (rt->resized == NULL)
-    return result_BAD_ARG;
-
-  return bitmap_convert(NULL, rt->resized, pixelfmt_rgba8888, out);
+  return ((resizing_task_t *) instance)->resized;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -324,7 +297,8 @@ static result_t resizing_init(resizing_task_t *task)
   task->dithering = screen_DITHER_BLUE_NOISE;
 
   rc = displaymenu_scale_get(&resizing_scaleview, task->base.wuss,
-                             resizing_scaleview_choice, &task->scaleview);
+                             (displaymenu_scale_fn_t) resizing_scale,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -496,8 +470,9 @@ const taskapp_desc_t resizing_desc =
   .init          = (taskapp_init_fn_t) resizing_init,
   .handle        = resizing_handle,
   .save          = resizing_saveas_save,
-  .save_bitmap   = resizing_saveas_bitmap,
-  .data_load_bitmap = resizing_show_bitmap,
+  .bitmap        = resizing_bitmap,
+  .data_load_bitmap = taskapp_take_bitmap,
+  .take_image    = (taskapp_take_image_fn_t) resizing_take,
   .edits         = taskapp_image_types
 };
 

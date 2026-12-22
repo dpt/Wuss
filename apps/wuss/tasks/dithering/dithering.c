@@ -39,7 +39,7 @@
 #include "../tasks.h"
 #include "../common/taskapp.h"
 
-#define DITHERING_MAX_NAME_LEN 64
+#define DITHERING_MAX_NAME_LEN TASKAPP_IMAGE_NAME_MAX
 #define DITHERING_SLIDER_W     128 /* slider dialogues' slider */
 #define DITHERING_SWATCHES_W   128 /* Show palette window's initial side */
 #define DITHERING_COLOURS_STEPS 8 /* Colours slider positions per doubling */
@@ -676,31 +676,10 @@ static result_t dithering_show(dithering_task_t *dt, const char *path)
   return dithering_take(dt, &next, path, name);
 }
 
-/* taskapp_data_load_bitmap_fn_t: dither a RAM transfer, named leafname */
-static result_t dithering_show_bitmap(void       *instance,
-                                      bitmap_t   *bm,
-                                      const char *leafname)
+/* taskapp_desc_t::bitmap: instance is the dithering_task_t */
+static const bitmap_t *dithering_bitmap(void *instance)
 {
-  char name[DITHERING_MAX_NAME_LEN];
-
-  if (!task_image_name(leafname, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  (void) dithering_take(instance, bm, leafname, name);
-  free(bm); /* its pixels are taken */
-  return result_OK;
-}
-
-/* wuss_saveas_bitmap_fn_t: opaque is the dithering_task_t */
-static result_t dithering_saveas_bitmap(bitmap_t **out, void *opaque)
-{
-  dithering_task_t *dt;
-
-  dt = opaque;
-  if (dt->dithered == NULL)
-    return result_BAD_ARG;
-
-  return bitmap_convert(NULL, dt->dithered, pixelfmt_rgba8888, out);
+  return ((dithering_task_t *) instance)->dithered;
 }
 
 /* ----- slider dialogues ----- */
@@ -923,18 +902,6 @@ static result_t dithering_fit_view(dithering_task_t *dt, int to_screen)
   return rc;
 }
 
-/* The "Scale view" dialogue's choice */
-static result_t dithering_scaleview_choice(int percent, void *opaque)
-{
-  dithering_task_t *dt;
-
-  dt = ((displaymenu_scale_t *) opaque)->owner;
-  if (dt != NULL)
-    return dithering_scale(dt, percent);
-
-  return result_OK;
-}
-
 /* The window opens with the first image. */
 static result_t dithering_init(dithering_task_t *task)
 {
@@ -954,7 +921,8 @@ static result_t dithering_init(dithering_task_t *task)
   task->scale      = 100;
 
   rc = displaymenu_scale_get(&dithering_scaleview, task->base.wuss,
-                             dithering_scaleview_choice, &task->scaleview);
+                             (displaymenu_scale_fn_t) dithering_scale,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -1769,8 +1737,9 @@ const taskapp_desc_t dithering_desc =
   .init          = (taskapp_init_fn_t) dithering_init,
   .handle        = dithering_handle,
   .save          = dithering_saveas_save,
-  .save_bitmap   = dithering_saveas_bitmap,
-  .data_load_bitmap = dithering_show_bitmap,
+  .bitmap        = dithering_bitmap,
+  .data_load_bitmap = taskapp_take_bitmap,
+  .take_image    = (taskapp_take_image_fn_t) dithering_take,
   .edits         = taskapp_image_types
 };
 

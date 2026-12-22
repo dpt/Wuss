@@ -118,7 +118,7 @@ as encoded bytes:
 
 The saver keeps its leafname, as for a scrap file. In the `wuss` app, `taskapp`
 sets the bitmap function for every snapshot-saved task and for tasks with
-`save_bitmap`. Viewing, Dithering, Effecting and Resizing take bitmaps through
+`bitmap` or `save_bitmap`. Viewing, Dithering, Effecting and Resizing take bitmaps through
 `data_load_bitmap`.
 
 Because of the priority rule, the whole handshake completes within the

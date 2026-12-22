@@ -156,10 +156,10 @@ static result_t viewing_fit(viewing_task_t *ic)
                          viewing_size(ic), SIZE2D(32, 32));
 }
 
-static wuss_scaleview_choice_fn_t viewing_scaleview_choice;
+static result_t viewing_zoom(viewing_task_t *ic, int percent);
 
 /* one "Scale view" dialogue for every instance */
-static displaymenu_scale_t        viewing_scaleview;
+static displaymenu_scale_t viewing_scaleview;
 
 static result_t viewing_init(viewing_task_t *task)
 {
@@ -192,7 +192,8 @@ static result_t viewing_init(viewing_task_t *task)
                        colour_names);
 
   rc = displaymenu_scale_get(&viewing_scaleview, task->base.wuss,
-                             viewing_scaleview_choice, &task->scaleview);
+                             (displaymenu_scale_fn_t) viewing_zoom,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -680,18 +681,6 @@ static result_t viewing_fit_view(viewing_task_t *ic, int to_screen)
   avail = SIZE2D(content.x1 - content.x0, content.y1 - content.y0);
 
   return viewing_zoom(ic, viewing_fit_percent(ic, avail));
-}
-
-/* The "Scale view" dialogue's choice */
-static result_t viewing_scaleview_choice(int percent, void *opaque)
-{
-  viewing_task_t *ic;
-
-  ic = ((displaymenu_scale_t *) opaque)->owner;
-  if (ic == NULL)
-    return result_OK; /* its viewer has closed */
-
-  return viewing_zoom(ic, percent);
 }
 
 /* Arrows, Page Up/Down and Home/End scroll the image; Space shows the next

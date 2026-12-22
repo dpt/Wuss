@@ -122,6 +122,21 @@ static void app_load_bitmap(wuss_t               *wuss,
     (void) wuss_acknowledge(delegate, msg);
 }
 
+result_t taskapp_take_bitmap(void       *instance,
+                             bitmap_t   *bm,
+                             const char *leafname)
+{
+  char name[TASKAPP_IMAGE_NAME_MAX];
+
+  if (!task_image_name(leafname, name, sizeof(name)))
+    return result_BAD_ARG;
+
+  (void) ((taskapp_instance_t *) instance)->desc->take_image(instance, bm,
+                                                             leafname, name);
+  free(bm); /* its pixels are taken */
+  return result_OK;
+}
+
 result_t taskapp_window_data_load(wuss_t                *wuss,
                                   wuss_task_t           *delegate,
                                   void                  *instance,
@@ -358,12 +373,23 @@ static result_t instance_save(const char *path, void *opaque)
   return rc;
 }
 
-/* wuss_saveas_bitmap_fn_t: opaque is the taskapp_instance_t */
+/* wuss_saveas_bitmap_fn_t: opaque is the taskapp_instance_t. Copies
+ * desc->bitmap's bitmap, else a snapshot of the main window. */
 static result_t instance_bitmap(bitmap_t **out, void *opaque)
 {
   taskapp_instance_t *instance;
+  const bitmap_t     *bm;
 
   instance = opaque;
+
+  if (instance->desc->bitmap != NULL)
+  {
+    bm = instance->desc->bitmap(instance);
+    if (bm == NULL)
+      return result_BAD_ARG;
+
+    return bitmap_convert(NULL, bm, pixelfmt_rgba8888, out);
+  }
 
   return snapshot_bitmap(instance->window, instance->desc->handle, instance,
                          out);
@@ -435,8 +461,9 @@ result_t taskapp_instance_create(wuss_t               *wuss,
     if (rc != result_OK)
       goto failure;
     wuss_saveas_set_bitmap_fn(instance->saveas,
-                              desc->save != NULL ? desc->save_bitmap
-                                                 : instance_bitmap);
+                              desc->save != NULL && desc->bitmap == NULL
+                                ? desc->save_bitmap
+                                : instance_bitmap);
   }
 
   if (desc->init != NULL)
@@ -1054,6 +1081,15 @@ const bitmap_t *taskapp_glyph(const wuss_task_t *task, const char *name)
   if (bm == NULL)
     bm = wuss_task_iconpool_find(task, "file_app");
   return bm;
+}
+
+void taskapp_report(wuss_t *wuss, const char *name, const char *message)
+{
+  char glyph[TASKAPP_GLYPH_NAME_MAX];
+
+  taskapp_glyph_name(name, glyph);
+  (void) wuss_error_report(wuss, glyph, name, message, wuss_ERROR_KIND_ERROR,
+                           wuss_ERROR_BUTTONS_OK, NULL, NULL);
 }
 
 result_t taskapp_install(wuss_t *wuss, const taskapp_desc_t *desc)

@@ -24,7 +24,6 @@
 #include "text/mdtext.h"
 #include "text/numfmt.h"
 #include "text/utf8.h"
-#include "wuss/component/error.h"
 #include "wuss/component/fontmenu.h"
 #include "wuss/component/info.h"
 #include "wuss/component/saveas.h"
@@ -480,12 +479,7 @@ static const taskapp_desc_t lettering_desc =
 
 static void lettering_report(wuss_t *wuss, const char *message)
 {
-  char glyph[TASKAPP_GLYPH_NAME_MAX];
-
-  taskapp_glyph_name("Lettering", glyph);
-  (void) wuss_error_report(wuss, glyph, "Lettering", message,
-                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
-                           NULL, NULL);
+  taskapp_report(wuss, "Lettering", message);
 }
 
 /* taskapp_desc_t::modified: instance is the lettering_t */

@@ -197,16 +197,11 @@ static result_t painting_saveas_save(const char *path, void *opaque)
   return result_OK;
 }
 
-/* wuss_saveas_bitmap_fn_t: opaque is the painting_task_t; a copy for another
- * task, so the document stays unsaved */
-static result_t painting_saveas_bitmap(bitmap_t **out, void *opaque)
+/* taskapp_desc_t::bitmap: instance is the painting_task_t; a copy goes to
+ * another task, so the document stays unsaved */
+static const bitmap_t *painting_bitmap(void *instance)
 {
-  painting_task_t *pt;
-
-  pt = opaque;
-
-  return bitmap_convert(NULL, paintingdoc_bitmap(pt->doc), pixelfmt_rgba8888,
-                        out);
+  return paintingdoc_bitmap(((painting_task_t *) instance)->doc);
 }
 
 /* taskapp_desc_t::modified: instance is the painting_task_t */
@@ -242,10 +237,11 @@ static result_t painting_load(painting_task_t *pt, const char *path)
   return painting_fit(pt);
 }
 
-static wuss_scaleview_choice_fn_t painting_scaleview_choice;
-static paintingnew_accept_fn_t    painting_resize_accept;
-static promptbox_fill_fn_t        painting_feather_fill;
-static promptbox_accept_fn_t      painting_feather_accept;
+static result_t painting_set_scale(painting_task_t *pt, int scale);
+
+static paintingnew_accept_fn_t painting_resize_accept;
+static promptbox_fill_fn_t     painting_feather_fill;
+static promptbox_accept_fn_t   painting_feather_accept;
 
 /* the Transform submenu's rows, in orient_t order */
 static const char *const painting_xform_names[orient__LIMIT] =
@@ -472,7 +468,8 @@ static result_t painting_build(painting_task_t            *task,
   painting_layers_changed(task);
 
   rc = displaymenu_scale_get(&painting_scaleview, task->base.wuss,
-                             painting_scaleview_choice, &task->scaleview);
+                             (displaymenu_scale_fn_t) painting_set_scale,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -652,7 +649,7 @@ const taskapp_desc_t painting_desc =
                                                    * clicks too */
   .save_name     = "painting.png",
   .save          = painting_saveas_save,
-  .save_bitmap   = painting_saveas_bitmap,
+  .bitmap        = painting_bitmap,
   .modified      = painting_modified,
   .edits         = taskapp_image_types
 };
@@ -1565,18 +1562,6 @@ static result_t painting_fit_view(painting_task_t *pt, int to_screen)
   avail = SIZE2D(content.x1 - content.x0, content.y1 - content.y0);
 
   return painting_set_scale(pt, painting_fit_scale(pt, avail));
-}
-
-/* The "Scale view" dialogue's choice */
-static result_t painting_scaleview_choice(int percent, void *opaque)
-{
-  painting_task_t *pt;
-
-  pt = ((displaymenu_scale_t *) opaque)->owner;
-  if (pt == NULL || pt->base.window == NULL)
-    return result_OK;
-
-  return painting_set_scale(pt, percent);
 }
 
 /* move the selection's pixels one pixel in the arrow key's direction, or

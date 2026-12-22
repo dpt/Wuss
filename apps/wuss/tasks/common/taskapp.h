@@ -93,6 +93,18 @@ typedef result_t (*taskapp_data_load_bitmap_fn_t)(void       *instance,
                                                   bitmap_t   *bm,
                                                   const char *leafname);
 
+/* Size of the buffers for an image's name, as task_image_name gives */
+#define TASKAPP_IMAGE_NAME_MAX 64
+
+/* Show next, a pixelfmt_rgba8888 bitmap whose pixels it takes, even on
+ * failure. path names the document and name is its leafname without the
+ * extension, shorter than TASKAPP_IMAGE_NAME_MAX. The first parameter is the
+ * task's own block type, whose first member is a taskapp_instance_t. */
+typedef result_t (*taskapp_take_image_fn_t)(void           *instance,
+                                            const bitmap_t *next,
+                                            const char     *path,
+                                            const char     *name);
+
 /* Open the app's "new instance" dialogue. Optional in a taskapp_desc: with
  * one, SELECT on the icon of the app with no windows and the "New..." row in
  * its menu call it in place of create. The dialogue opens an instance
@@ -171,12 +183,18 @@ struct taskapp_desc
   wuss_saveas_save_fn_t *save;       /* optional: writes the file, its opaque
                                       * the block; if NULL, a snapshot of the
                                       * main window through handle */
-  wuss_saveas_bitmap_fn_t *save_bitmap; /* optional, with save: the document
-                                      * as a bitmap for a RAM transfer; a
-                                      * snapshot is always offered */
+  const bitmap_t    *(*bitmap)(void *instance); /* optional, with save: the
+                                      * document's own bitmap, or NULL if there
+                                      * is none now, which taskapp copies for a
+                                      * RAM transfer; a snapshot is always
+                                      * offered */
+  wuss_saveas_bitmap_fn_t *save_bitmap; /* optional, with save: as bitmap, for
+                                      * a document that must be rendered */
   taskapp_data_load_bitmap_fn_t data_load_bitmap; /* optional, with
                                       * data_load: takes a RAM transfer in
                                       * place of a scrap file */
+  taskapp_take_image_fn_t take_image; /* for data_load_bitmap of
+                                      * taskapp_take_bitmap */
   bool               (*modified)(void *instance); /* optional, with save:
                                       * whether the document has unsaved
                                       * changes; see taskapp_instance_create
@@ -299,6 +317,13 @@ result_t taskapp_window_data_load(wuss_t                *wuss,
                                   taskapp_data_load_fn_t load,
                                   const wuss_message_t  *msg);
 
+/* A taskapp_data_load_bitmap_fn_t for a task that shows one image: passes the
+ * bitmap to the instance's desc->take_image. result_BAD_ARG if leafname has no
+ * image extension. */
+result_t taskapp_take_bitmap(void       *instance,
+                             bitmap_t   *bm,
+                             const char *leafname);
+
 /* Size of the buffer taskapp_glyph_name fills. */
 #define TASKAPP_GLYPH_NAME_MAX 32
 
@@ -312,6 +337,10 @@ void taskapp_glyph_name(const char *name, char leaf[TASKAPP_GLYPH_NAME_MAX]);
  * generic "file_app". Looked up through task's pools; NULL if neither is
  * there. Icon bar builds only. */
 const bitmap_t *taskapp_glyph(const wuss_task_t *task, const char *name);
+
+/* Show message in an error box with an OK button, titled name and drawn with
+ * the glyph of the app called name. */
+void taskapp_report(wuss_t *wuss, const char *name, const char *message);
 
 /* Quit the app that task belongs to, as its menu's Quit row does: when any of
  * its instances is modified (see taskapp_desc_t::modified), ask first. A task

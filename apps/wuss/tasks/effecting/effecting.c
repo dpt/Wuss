@@ -178,18 +178,6 @@ static result_t effecting_fit_view(effecting_task_t *ec, int to_screen)
   return rc;
 }
 
-/* The "Scale view" dialogue's choice */
-static result_t effecting_scaleview_choice(int percent, void *opaque)
-{
-  effecting_task_t *ec;
-
-  ec = ((displaymenu_scale_t *) opaque)->owner;
-  if (ec != NULL)
-    return effecting_scale(ec, percent);
-
-  return result_OK;
-}
-
 /* Re-apply to next, an rgba8888 bitmap whose pixels it takes, named path and
  * name, resizing the window to fit. The image and list windows open with the
  * first image, sized and placed for it. */
@@ -244,32 +232,14 @@ static result_t effecting_show(effecting_task_t *ec, const char *path)
   return effecting_take(ec, &next, path, name);
 }
 
-/* taskapp_data_load_bitmap_fn_t: re-apply to a RAM transfer, named
- * leafname */
-static result_t effecting_show_bitmap(void       *instance,
-                                      bitmap_t   *bm,
-                                      const char *leafname)
-{
-  char name[EFFECTING_MAX_NAME_LEN];
-
-  if (!task_image_name(leafname, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  (void) effecting_take(instance, bm, leafname, name);
-  free(bm); /* its pixels are taken */
-  return result_OK;
-}
-
-/* wuss_saveas_bitmap_fn_t: opaque is the effecting_task_t */
-static result_t effecting_saveas_bitmap(bitmap_t **out, void *opaque)
+/* taskapp_desc_t::bitmap: instance is the effecting_task_t */
+static const bitmap_t *effecting_bitmap(void *instance)
 {
   effecting_task_t *ec;
 
-  ec = opaque;
-  if (ec->stack.result.base == NULL)
-    return result_BAD_ARG;
+  ec = instance;
 
-  return bitmap_convert(NULL, &ec->stack.result, pixelfmt_rgba8888, out);
+  return ec->stack.result.base != NULL ? &ec->stack.result : NULL;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -324,7 +294,8 @@ static result_t effecting_init(effecting_task_t *task)
     return rc;
 
   rc = displaymenu_scale_get(&effecting_scaleview, wuss,
-                             effecting_scaleview_choice, &task->scaleview);
+                             (displaymenu_scale_fn_t) effecting_scale,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -543,8 +514,9 @@ const taskapp_desc_t effecting_desc =
   .init          = (taskapp_init_fn_t) effecting_init,
   .handle        = effecting_handle,
   .save          = effecting_saveas_save,
-  .save_bitmap   = effecting_saveas_bitmap,
-  .data_load_bitmap = effecting_show_bitmap,
+  .bitmap        = effecting_bitmap,
+  .data_load_bitmap = taskapp_take_bitmap,
+  .take_image    = (taskapp_take_image_fn_t) effecting_take,
   .edits         = taskapp_image_types
 };
 

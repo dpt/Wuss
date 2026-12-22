@@ -18,6 +18,8 @@
 #include "wuss/window.h"
 #include "wuss/wuss.h"
 
+#include "taskapp.h"
+
 /* a "Display" submenu whose one row opens a "Dithering" submenu with one row
  * per screen_dither_t, for a task to embed and hang off the top row of its
  * main menu. displaymenu_add_scale adds "Scale view", then "Fit to screen"
@@ -87,27 +89,48 @@ static inline void displaymenu_disable_scale(displaymenu_t     *dm,
 /* ----- one "Scale view" dialogue shared by every instance of a task ----- */
 
 /* A task keeps one of these, zeroed, as a static. The dialogue acts on owner:
- * set it to the instance whose menu opens. The choice function gets the
- * displaymenu_scale_t as its opaque. */
+ * set it to the instance whose menu opens. */
+
+/* Set instance's scale to percent. The parameter is the task's own block
+ * type, whose first member is a taskapp_instance_t. */
+typedef result_t (*displaymenu_scale_fn_t)(void *instance, int percent);
+
 typedef struct displaymenu_scale
 {
-  wuss_scaleview_t *scaleview; /* owned; NULL until first used */
-  int               refs;      /* instances holding scaleview */
-  void             *owner;     /* instance the dialogue acts on, or NULL */
+  wuss_scaleview_t      *scaleview; /* owned; NULL until first used */
+  int                    refs;      /* instances holding scaleview */
+  void                  *owner;     /* instance the dialogue acts on, or
+                                     * NULL */
+  displaymenu_scale_fn_t apply;     /* takes the user's choice to owner */
 }
 displaymenu_scale_t;
 
-/* take a reference to ss's dialogue in *out, creating it on first use */
-static inline result_t displaymenu_scale_get(displaymenu_scale_t        *ss,
-                                             wuss_t                     *wuss,
-                                             wuss_scaleview_choice_fn_t *fn,
-                                             wuss_scaleview_t          **out)
+/* wuss_scaleview_choice_fn_t: opaque is the displaymenu_scale_t */
+static inline result_t displaymenu_scale_choice(int percent, void *opaque)
+{
+  displaymenu_scale_t *ss;
+
+  ss = opaque;
+  if (ss->owner == NULL || ((taskapp_instance_t *) ss->owner)->window == NULL)
+    return result_OK; /* its instance has closed */
+
+  return ss->apply(ss->owner, percent);
+}
+
+/* take a reference to ss's dialogue in *out, creating it on first use. A
+ * choice in it calls apply on the owner, if that still has its window */
+static inline result_t displaymenu_scale_get(displaymenu_scale_t   *ss,
+                                             wuss_t                *wuss,
+                                             displaymenu_scale_fn_t apply,
+                                             wuss_scaleview_t     **out)
 {
   result_t rc;
 
   if (ss->scaleview == NULL)
   {
-    rc = wuss_scaleview_create(wuss, fn, ss, &ss->scaleview);
+    ss->apply = apply;
+    rc = wuss_scaleview_create(wuss, displaymenu_scale_choice, ss,
+                               &ss->scaleview);
     if (rc != result_OK)
       return rc;
   }

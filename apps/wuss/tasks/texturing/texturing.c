@@ -1524,14 +1524,10 @@ static bool texturing_modified(void *instance)
   return ((texturing_task_t *) instance)->modified;
 }
 
-/* wuss_saveas_bitmap_fn_t: opaque is the texturing_task_t; sends one tile */
-static result_t texturing_saveas_bitmap(bitmap_t **out, void *opaque)
+/* taskapp_desc_t::bitmap: instance is the texturing_task_t; sends one tile */
+static const bitmap_t *texturing_bitmap(void *instance)
 {
-  texturing_task_t *task;
-
-  task = opaque;
-
-  return bitmap_convert(NULL, &task->bm, pixelfmt_rgba8888, out);
+  return &((texturing_task_t *) instance)->bm;
 }
 
 static result_t texturing_init(texturing_task_t *task)
@@ -1675,7 +1671,7 @@ result_t texturing_app_create(wuss_t *wuss)
                                                      * clicks and keys too */
     .save_name     = "texture.png",
     .save          = texturing_saveas_save,
-    .save_bitmap   = texturing_saveas_bitmap,
+    .bitmap        = texturing_bitmap,
     .modified      = texturing_modified
   };
 
