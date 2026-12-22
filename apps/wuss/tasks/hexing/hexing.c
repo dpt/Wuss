@@ -473,9 +473,11 @@ static result_t hexing_revert(hexing_t *hx)
 
   if (hx->revert == NULL)
   {
+    wuss_set_task_parent(hx->base.wuss, wuss_task_get_root(hx->base.delegate));
     rc = wuss_dcs_create(hx->base.wuss, wuss_DCS_KIND_QUIT, "Hexing",
                          "Discard every change since the file was saved?",
                          hexing_revert_choice, hx, &hx->revert);
+    wuss_set_task_parent(hx->base.wuss, NULL);
     if (rc != result_OK)
       return rc;
   }

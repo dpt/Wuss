@@ -124,15 +124,18 @@ static int taskmanager_safe_width(const wuss_window_t *window)
   return CLAMP(max.w - 2 * TASKMANAGER_SAFE_INSET, 1, TASKMANAGER_MAX_WIDTH);
 }
 
-/* Whether root task 'task' is one wuss starts for itself.
- * ponytail: matches the names main.c and the library start for themselves,
- * so keep the lists in step; a flag on the task desc if they drift */
+/* Whether root task 'task' is part of wuss, not an app: one of tasks.c's
+ * System category, one of main.c's own, or a dialogue that all apps share. A dialogue that one app owns must be a child of that app
+ * (wuss_set_task_parent), or it is listed here as an app.
+ * ponytail: matches names, so keep the lists in step; a flag on the task desc
+ * if they drift */
 static int taskmanager_is_system(const wuss_task_t *task)
 {
   static const char *const names[] =
   {
-    "Menu", "Pinboard", "Jottings", "Filing", "AppsFiler", "TaskManager",
-    "Display", "Palette", "Error reserve", "Wuss:Iconbar", "Wuss:Menu"
+    "Menu", "Pinboard", "Filing", "AppsFiler", "TaskManager", "Display",
+    "Palette", "Error", "Error reserve", "SaveAs", "Prompt", "Wuss:Iconbar",
+    "Wuss:Menu"
   };
 
   const char *name;

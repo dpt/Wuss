@@ -637,8 +637,10 @@ static result_t painting_pick_chip(painting_task_t *pt, colour_t *colour)
 
   if (pt->picker == NULL)
   {
+    wuss_set_task_parent(pt->base.wuss, wuss_task_get_root(pt->base.delegate));
     rc = wuss_colourpicker_create(pt->base.wuss, NULL,
                                   painting_picker_changed, pt, &pt->picker);
+    wuss_set_task_parent(pt->base.wuss, NULL);
     if (rc != result_OK)
       return rc;
   }
@@ -685,8 +687,10 @@ static result_t painting_ramp_edit(painting_task_t *pt)
 
   if (pt->ramp_editor == NULL)
   {
+    wuss_set_task_parent(pt->base.wuss, wuss_task_get_root(pt->base.delegate));
     rc = wuss_colourramp_create(pt->base.wuss, NULL, painting_ramp_changed,
                                 pt, &pt->ramp_editor);
+    wuss_set_task_parent(pt->base.wuss, NULL);
     if (rc != result_OK)
       return rc;
   }

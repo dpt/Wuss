@@ -677,8 +677,11 @@ static result_t texturing_ramp_open(texturing_task_t *task,
 
   if (task->ramp == NULL)
   {
+    wuss_set_task_parent(task->base.wuss,
+                         wuss_task_get_root(task->base.delegate));
     rc = wuss_colourramp_create(task->base.wuss, "Ramp",
                                 texturing_ramp_changed, task, &task->ramp);
+    wuss_set_task_parent(task->base.wuss, NULL);
     if (rc != result_OK)
       return rc;
   }

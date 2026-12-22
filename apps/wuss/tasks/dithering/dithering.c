@@ -1175,8 +1175,10 @@ static result_t dithering_swatch_click(dithering_task_t   *dt,
 
   if (dt->picker == NULL)
   {
+    wuss_set_task_parent(dt->base.wuss, wuss_task_get_root(dt->base.delegate));
     rc = wuss_colourpicker_create(dt->base.wuss, "Target colour",
                                   dithering_picker_changed, dt, &dt->picker);
+    wuss_set_task_parent(dt->base.wuss, NULL);
     if (rc != result_OK)
       return rc;
   }

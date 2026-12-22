@@ -2090,7 +2090,9 @@ static result_t filing_prompt_create(filing_task_t *task)
   desc.handle    = filing_prompt_handle;
   desc.task_data = task;
   desc.name      = "Filing-Name";
+  wuss_set_task_parent(task->wuss, task->delegate);
   rc = wuss_task_create(task->wuss, &desc, &task->prompt_task);
+  wuss_set_task_parent(task->wuss, NULL);
   if (rc != result_OK)
     return rc;
 

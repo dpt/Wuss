@@ -70,6 +70,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Task manager: Jottings is listed under Apps, and the shared Error, Save As
+  and Prompt dialogues under System. Filing's name box, colour pickers, ramp editors and
+  unsaved-changes prompts are listed under the app that owns them, which is
+  also charged for their memory.
 - Viewing, Painting, Resizing, Effecting and Dithering: Quit from the icon bar
   menu no longer crashes when two or more windows are open.
 - Save As: quitting the app that first used the shared dialogue no longer frees

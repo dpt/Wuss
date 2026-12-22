@@ -35,9 +35,10 @@ in `apps/wuss/tasks/tasks.c`.
 
 The Apps window lists every task by name, in two groups:
 
-- **System**: the tasks that the app starts for itself, then a "Screen" row
-  for the framebuffer and the frontend.
-- **Apps**: the tasks that the user started.
+- **System**: the tasks that are part of Wuss, and the dialogues that all apps
+  share (Error, Save As and Prompt). A "Screen" row for the framebuffer and the
+  frontend comes last.
+- **Apps**: all other tasks. Jottings is here, although it starts with Wuss.
 
 A child task shows indented under its parent. Each top-level task shows its
 memory in K and a bar. The memory of a child is in its parent's figure. Each
@@ -76,5 +77,10 @@ highest values start from the counts at startup. It takes the counts once
 each frame, so it does not see a window that opens and closes in the same
 frame. When the counts change, it redraws the open windows.
 
-The list of system tasks is a fixed list of names in `taskmanager.c`. Keep
-it the same as the names that `main.c` and the library start.
+The list of system tasks is a fixed list of names in `taskmanager.c`. When you
+add a system task or a shared dialogue, add its name to the list.
+
+A dialogue that belongs to one app must be a child of that app. If the app
+creates the dialogue from an event handler, it must call
+`wuss_set_task_parent` before and after. If not, the Task Manager lists the
+dialogue as an app.

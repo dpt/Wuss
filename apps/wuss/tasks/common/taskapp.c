@@ -224,10 +224,13 @@ static result_t instance_ask(taskapp_instance_t *instance)
 
   if (instance->dcs == NULL)
   {
+    wuss_set_task_parent(instance->wuss,
+                         wuss_task_get_root(instance->delegate));
     rc = wuss_dcs_create(instance->wuss, wuss_DCS_KIND_DCS,
                          instance->desc->name,
                          "This document has unsaved changes",
                          instance_chosen, instance, &instance->dcs);
+    wuss_set_task_parent(instance->wuss, NULL);
     if (rc != result_OK)
       return rc;
   }
@@ -862,10 +865,16 @@ static result_t app_ask_quit(app_t *app, int n, bool shutdown)
              n);
 
   if (app->dcs == NULL)
+  {
+    wuss_set_task_parent(app->wuss, app->task);
     rc = wuss_dcs_create(app->wuss, wuss_DCS_KIND_QUIT, app->desc->name,
                          message, app_quit_chosen, app, &app->dcs);
+    wuss_set_task_parent(app->wuss, NULL);
+  }
   else
+  {
     rc = wuss_dcs_set_message(app->dcs, message);
+  }
   if (rc != result_OK)
     return rc;
 
