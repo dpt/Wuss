@@ -819,6 +819,15 @@ if(BUILD_APPS)
         # third-party code: its warnings are policed by its own build
         target_compile_options(ZXSpectrum PRIVATE -w)
 
+        # Painting loads Spectrum screenshots through ZXGame. The test program
+        # builds Painting's document too, so give it the loader to test. The
+        # app gets ZXSpectrum through the ports below.
+        target_compile_definitions(wuss PRIVATE WUSS_ZXGAME)
+        if(TARGET WussTest)
+            target_link_libraries(WussTest ZXSpectrum Threads::Threads)
+            target_compile_definitions(WussTest PRIVATE WUSS_ZXGAME)
+        endif()
+
         # https://github.com/dpt/ChaseHQ
         set(CHQ_DIR "${chasehq_SOURCE_DIR}/C")
         set(CHQ "${CHQ_DIR}/libraries")

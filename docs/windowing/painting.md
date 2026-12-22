@@ -166,7 +166,8 @@ makes an instance of its own.
   and layers bar. Menu > View > Display picks the dithering and the zoom.
 - Menu > Save (`F3`) opens the Save As dialogue. The PNG holds the layers
   flattened.
-- Drop a PNG on the canvas window or on the Painting icon to load it.
+- Drop a PNG, JPEG, GIF or ZX Spectrum screenshot (`.scr`) on the canvas
+  window or on the Painting icon to load it.
 
 ## The canvas
 
@@ -210,6 +211,12 @@ the image. It drops the undo steps, as a saved step cannot apply to a canvas
 of another size. It composites an image with an alpha channel over white. It
 converts a paletted image to `bgrx8888`, which loses any palette
 transparency. On failure the canvas stays as it was.
+
+A file that is no PNG, JPEG or GIF but is exactly 6912 bytes long loads as a
+ZX Spectrum screenshot: a 256 x 192 dump of the screen memory, bitmap then
+attributes. The format has no signature, so the length is the only test. ZXGame's
+virtual Spectrum converts it, so this works only in builds that fetch ZXGame
+(not RISC OS, WebAssembly or MSVC). Flashing cells show their unflashed state.
 
 Painting tries a dropped file that is not an image as a `.hex` palette, with
 `palettes_load_hex`. The contents decide, not the name, as RISC OS has no

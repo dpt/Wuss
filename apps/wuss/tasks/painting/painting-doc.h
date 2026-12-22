@@ -63,11 +63,11 @@ void paintingdoc_set_oom(paintingdoc_t        *doc,
                          paintingdoc_oom_fn_t *fn,
                          void                 *opaque);
 
-/* replace the canvas, every layer, with one layer holding the PNG or JPEG at
- * path, resized to match it,
- * keeping any transparency it has. discards the undo history, as it could
- * not be applied to a canvas of another size. on any failure the canvas and
- * its history are left as they were */
+/* replace the canvas, every layer, with one layer holding the PNG, JPEG, GIF
+ * or (where built with WUSS_ZXGAME) 6912-byte ZX Spectrum screenshot at
+ * path, resized to match it, keeping any transparency it has. discards the
+ * undo history, as it could not be applied to a canvas of another size. on
+ * any failure the canvas and its history are left as they were */
 result_t paintingdoc_load(paintingdoc_t *doc, const char *path);
 
 /* non-zero if the canvas has changed (drawn on or undone) since it was

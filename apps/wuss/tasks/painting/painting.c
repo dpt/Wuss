@@ -219,10 +219,10 @@ static bool painting_modified(void *instance)
   return pt->doc != NULL && paintingdoc_is_edited(pt->doc);
 }
 
-/* load the PNG or JPEG at path as the canvas, shrinking the window to the
- * image's stage if that is smaller than the usual view. A file that is no
- * image is tried as a .hex palette. A failure keeps the current canvas and
- * palette */
+/* load the image at path (see paintingdoc_load) as the canvas, shrinking the
+ * window to the image's stage if that is smaller than the usual view. A file
+ * that is no image is tried as a .hex palette. A failure keeps the current
+ * canvas and palette */
 static result_t painting_load(painting_task_t *pt, const char *path)
 {
   result_t rc;
