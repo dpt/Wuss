@@ -28,6 +28,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Lettering: Characters moves from the Glyph menu to the Edit menu, so it also
   works on a single glyph selected in the grid.
 
+### Fixed
+
+- Viewing, Painting, Resizing, Effecting and Dithering: Quit from the icon bar
+  menu no longer crashes when two or more windows are open.
+
 ## [0.30.0] - 2026-12-17
 
 ### Added

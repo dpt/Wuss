@@ -87,6 +87,27 @@ static result_t sv_test_click(wuss_t *wuss, const char *text)
   return wuss_mouse_click(wuss, p, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
 }
 
+/* A task that owns a scaleview and destroys it on QUIT, as the last instance
+ * of an app does */
+static result_t sv_test_owner_handle(wuss_window_t      *window,
+                                     const wuss_event_t *event,
+                                     void               *task_data)
+{
+  wuss_scaleview_t **sv;
+
+  NOT_USED(window);
+
+  sv = task_data;
+
+  if (event->kind == wuss_EVENT_QUIT)
+  {
+    wuss_scaleview_destroy(*sv);
+    *sv = NULL;
+  }
+
+  return result_OK;
+}
+
 /* ----------------------------------------------------------------------- */
 
 result_t scaleview_test(const char *resources)
@@ -230,6 +251,47 @@ result_t scaleview_test(const char *resources)
 
   wuss_scaleview_destroy(sv);
   sv = NULL;
+
+  printf("test: an app's QUIT may take the task before or after the owner\n");
+  {
+    wuss_task_desc_t desc;
+    wuss_task_t     *app;
+    wuss_task_t     *owner;
+
+    desc.handle    = NULL;
+    desc.task_data = NULL;
+    desc.name      = "App";
+    rc = wuss_task_create(wuss, &desc, &app);
+    if (rc != result_OK)
+      goto Failure;
+
+    /* children go in creation order: the scaleview's task, then its owner */
+    desc.handle    = sv_test_owner_handle;
+    desc.task_data = &sv;
+    desc.name      = "Owner";
+    wuss_set_task_parent(wuss, app);
+    rc = wuss_scaleview_create(wuss, sv_test_choice, &state, &sv);
+    if (rc == result_OK)
+      rc = wuss_task_create(wuss, &desc, &owner);
+    wuss_set_task_parent(wuss, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    wuss_task_destroy(app);
+    if (sv != NULL)
+      goto Failure;
+
+    /* the owner first, left for wuss_destroy to QUIT */
+    rc = wuss_task_create(wuss, &desc, &owner);
+    if (rc == result_OK)
+      rc = wuss_scaleview_create(wuss, sv_test_choice, &state, &sv);
+    if (rc != result_OK)
+      goto Failure;
+    wuss_destroy(wuss);
+    wuss = NULL;
+    if (sv != NULL)
+      goto Failure;
+  }
+
   goto Cleanup;
 
 Failure:

@@ -466,6 +466,14 @@ static result_t sv_task_handle(wuss_window_t      *window,
     return sv_build_icons(sv, wuss_icon_get_text(sv->icons[SV_ICON_FIELD]),
                           boxes);
 
+  case wuss_EVENT_QUIT:
+    /* the task is going before wuss_scaleview_destroy, with a parent app:
+     * leave that nothing but the struct to free */
+    wuss_dialogue_destroy(sv->dialogue);
+    sv->dialogue = NULL;
+    sv->task     = NULL;
+    return result_OK;
+
   default:
     return result_OK;
   }
@@ -538,6 +546,9 @@ void wuss_scaleview_destroy(wuss_scaleview_t *doomed)
   alloc = doomed->alloc;
 
   wuss_menu_close(doomed->menu_handle);
+  /* wuss_destroy QUITs the task after we return, when `doomed` has gone */
+  if (doomed->task != NULL)
+    doomed->task->handle = NULL;
   wuss_dialogue_destroy(doomed->dialogue); /* frees the window and its icons */
   wuss_task_destroy(doomed->task);
   alloc.free(doomed);
