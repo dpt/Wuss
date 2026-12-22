@@ -5,15 +5,13 @@
  *
  * A wuss component: the standard "Scale view" dialogue, as AppEngine's
  * ScaleView. It shows a percentage in a writable field with down and up
- * adjusters, buttons for 25%, 50%, 100% and 200%, buttons to fit the view to
- * the screen or to its window, and Cancel and Scale. Built on top of
- * wuss_dialogue, as with wuss_dcs.
+ * adjusters, buttons for 25%, 50%, 100% and 200%, and Cancel and Scale.
+ * Built on top of wuss_dialogue, as with wuss_dcs.
  *
  * The preset buttons and the adjusters change the field only. SELECT on an
  * adjuster steps by wuss_SCALEVIEW_STEP towards larger scales, ADJUST
  * towards smaller ones, as in RISC OS. Scale (or RETURN) reports the field's
- * percentage, clamped to [wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX]; the Fit
- * buttons report a fit and leave the caller to work out the percentage.
+ * percentage, clamped to [wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX].
  *
  * The dialogue runs on a task of its own, so callers forward nothing.
  * wuss_scaleview_open shows it as a menu of its own, centred on the pointer,
@@ -56,32 +54,19 @@ extern "C"
 /** Opaque handle: owns the dialogue, its icons and its task. */
 typedef struct wuss_scaleview wuss_scaleview_t;
 
-/** The user's choice. */
-typedef enum
-{
-  wuss_SCALEVIEW_SCALE,      /**< Scale to the reported percentage. */
-  wuss_SCALEVIEW_FIT_SCREEN, /**< Scale so the whole view fits the screen. */
-  wuss_SCALEVIEW_FIT_WINDOW  /**< Scale so the whole view fits its window. */
-}
-wuss_scaleview_choice_t;
-
 /**
  * Choice callback: the user has chosen. Called after the dialogue has been
- * dismissed, except for an ADJUST click on Scale, a preset or a fit, which
- * leaves it open: then call wuss_scaleview_set_percent from here so the
- * field shows the new scale. The dialogue may be destroyed from here, or
- * reopened.
+ * dismissed, except for an ADJUST click on Scale or a preset, which leaves
+ * it open: then call wuss_scaleview_set_percent from here so the field shows
+ * the new scale. The dialogue may be destroyed from here, or reopened.
  *
- * \param[in] choice  What the user chose.
- * \param[in] percent The scale for wuss_SCALEVIEW_SCALE; 0 otherwise.
+ * \param[in] percent The chosen scale, clamped to [wuss_SCALEVIEW_MIN,
+ *                    wuss_SCALEVIEW_MAX].
  * \param[in] opaque  As passed to wuss_scaleview_create.
  * \return \ref result_OK, or a failure, which the dialogue's window handler
  *         returns.
  */
-typedef result_t
-(wuss_scaleview_choice_fn_t)(wuss_scaleview_choice_t choice,
-                             int                     percent,
-                             void                   *opaque);
+typedef result_t (wuss_scaleview_choice_fn_t)(int percent, void *opaque);
 
 /* ----------------------------------------------------------------------- */
 

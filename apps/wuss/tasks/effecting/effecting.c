@@ -134,34 +134,48 @@ static result_t effecting_fit(effecting_task_t *ec)
 /* one "Scale view" dialogue for every instance */
 static displaymenu_scale_t effecting_scaleview;
 
-/* Scale the view as a "Scale view" choice asks. */
-static void effecting_scale(effecting_task_t       *ec,
-                            wuss_scaleview_choice_t choice,
-                            int                     percent)
+/* Set the view's scale to percent, clamped, refitting the window. */
+static result_t effecting_scale(effecting_task_t *ec, int percent)
 {
   if (ec->base.window == NULL)
-    return;
+    return result_OK;
 
-  ec->scale = displaymenu_scale_percent(ec->base.window, choice, percent,
-                                        ec->source.size);
+  ec->scale = CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
   task_set_doc_title(ec->base.window, path_leaf(ec->path), "Effecting", 0,
                      ec->scale);
-  (void) wuss_scaleview_set_percent(ec->scaleview, ec->scale);
+  if (ec == effecting_scaleview.owner)
+    (void) wuss_scaleview_set_percent(ec->scaleview, ec->scale);
   wuss_window_invalidate_visible(ec->base.window);
-  if (effecting_fit(ec) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
+
+  return effecting_fit(ec);
+}
+
+/* Fit the view to the screen (to_screen non-zero) or to the window. */
+static result_t effecting_fit_view(effecting_task_t *ec, int to_screen)
+{
+  result_t rc;
+  int      percent;
+
+  if (ec->base.window == NULL)
+    return result_OK;
+
+  percent = displaymenu_fit_percent(ec->base.window, to_screen,
+                                    ec->source.size);
+  rc = effecting_scale(ec, percent);
+  if (rc == result_OK && to_screen)
     (void) wuss_window_place(ec->base.window, &displaymenu_fit_place);
+
+  return rc;
 }
 
 /* The "Scale view" dialogue's choice */
-static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
-                                           int                     percent,
-                                           void                   *opaque)
+static result_t effecting_scaleview_choice(int percent, void *opaque)
 {
   effecting_task_t *ec;
 
   ec = ((displaymenu_scale_t *) opaque)->owner;
   if (ec != NULL)
-    effecting_scale(ec, choice, percent);
+    return effecting_scale(ec, percent);
 
   return result_OK;
 }
@@ -384,6 +398,15 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
     return result_OK;
   }
 
+  if (menu == &ec->display.menu)
+  {
+    if (index == DISPLAYMENU_FIT_SCREEN)
+      return effecting_fit_view(ec, 1);
+    if (index == DISPLAYMENU_FIT_WINDOW)
+      return effecting_fit_view(ec, 0);
+    return result_OK;
+  }
+
   if (menu == &ec->base.menu && index == EFFECTING_MENU_HISTOGRAM &&
       ec->base.window != NULL)
     return histview_open(&ec->histogram, ec->base.window, &ec->stack.result);
@@ -482,9 +505,7 @@ static result_t effecting_handle(wuss_window_t      *window,
         (event->data.key.modifiers &
          (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
     {
-      effecting_scale(ec, wuss_SCALEVIEW_SCALE,
-                      (event->data.key.code - '0') * 100);
-      return result_OK;
+      return effecting_scale(ec, (event->data.key.code - '0') * 100);
     }
     return wuss_menu_dispatch_shortcut(ec->base.delegate, &ec->base.menu,
                                        event);

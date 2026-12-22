@@ -38,21 +38,17 @@
 typedef struct sv_test_state
 {
   int calls;
-  int choice;
   int percent;
 }
 sv_test_state_t;
 
-static result_t sv_test_choice(wuss_scaleview_choice_t choice,
-                               int                     percent,
-                               void                   *opaque)
+static result_t sv_test_choice(int percent, void *opaque)
 {
   sv_test_state_t *state;
 
   state = opaque;
 
   state->calls++;
-  state->choice  = (int) choice;
   state->percent = percent;
 
   return result_OK;
@@ -163,8 +159,7 @@ result_t scaleview_test(const char *resources)
   rc = wuss_key(wuss, wuss_KEY_RETURN, wuss_KEY_MOD_NONE, &claimed);
   if (rc != result_OK || !claimed)
     goto Failure;
-  if (state.calls != 1 || state.choice != wuss_SCALEVIEW_SCALE ||
-      state.percent != 150)
+  if (state.calls != 1 || state.percent != 150)
     goto Failure;
 
   printf("test: a preset fills the field and Scale reports it\n");
@@ -176,16 +171,7 @@ result_t scaleview_test(const char *resources)
   rc = sv_test_click(wuss, "Scale");
   if (rc != result_OK)
     goto Failure;
-  if (state.calls != 2 || state.choice != wuss_SCALEVIEW_SCALE ||
-      state.percent != 200)
-    goto Failure;
-
-  printf("test: Fit window reports a fit\n");
-  rc = wuss_scaleview_open(sv, 100);
-  if (rc == result_OK)
-    rc = sv_test_click(wuss, "Fit window");
-  if (rc != result_OK || state.calls != 3 ||
-      state.choice != wuss_SCALEVIEW_FIT_WINDOW || state.percent != 0)
+  if (state.calls != 2 || state.percent != 200)
     goto Failure;
 
   printf("test: Cancel reports nothing; the scale is clamped\n");
@@ -195,7 +181,7 @@ result_t scaleview_test(const char *resources)
   if (rc != result_OK)
     goto Failure; /* the field shows the clamped value */
   rc = sv_test_click(wuss, "Cancel");
-  if (rc != result_OK || state.calls != 3)
+  if (rc != result_OK || state.calls != 2)
     goto Failure;
 
   printf("test: as a PRE_OPEN menu leaf it opens itself and a choice closes "
@@ -236,8 +222,7 @@ result_t scaleview_test(const char *resources)
     rc = wuss_key(wuss, wuss_KEY_RETURN, wuss_KEY_MOD_NONE, &claimed);
     if (rc != result_OK || !claimed)
       goto Failure;
-    if (state.calls != 4 || state.choice != wuss_SCALEVIEW_SCALE ||
-        state.percent != wuss_SCALEVIEW_MIN)
+    if (state.calls != 3 || state.percent != wuss_SCALEVIEW_MIN)
       goto Failure;
     if (wuss__menu_chain(wuss) != NULL)
       goto Failure; /* the whole chain closed, not just the leaf */

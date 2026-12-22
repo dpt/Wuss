@@ -58,7 +58,9 @@ Level, Reset and Apply are shaded while the stack is empty.
 - **Histogram**: opens a histogram of the result. It shows Luma, Red, Green
   or Blue, and can be cumulative.
 - **Display ⇒**: **Dithering** picks Nearest, Bayer or Blue noise for a
-  paletted screen. Blue noise is the default. **Scale view** sets the zoom.
+  paletted screen. Blue noise is the default. **Scale view** sets the zoom,
+  and **Fit to screen** and **Fit to window** fit the image to the screen or
+  its window.
 - **Mask ⇒**: **Edit mask** (`T`), **Save mask ⇒** and **Clear mask**. See
   [maskedit](maskedit.md).
 

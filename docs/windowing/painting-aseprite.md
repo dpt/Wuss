@@ -30,8 +30,8 @@ on any item.
   canvas (add, edit, remove, `.hex` load and save) and the colour picker
   (ADJUST on a chip).
 - **View:** zoom from 1% to 9999% (`+`/`-` steps from 25% to 6400%, `1`–`9`,
-  or the Scale view dialogue, which can also fit the window or screen), a
-  pixel grid from 600%, and a user grid of 8, 16 or 32 pixels
+  Menu > View > Display > Scale view, or Fit to screen / Fit to window in
+  Display), a pixel grid from 600%, and a user grid of 8, 16 or 32 pixels
   (Menu > View > Grid).
 - **History:** 20 undo steps, with redo.
 - **Drawing aids:** horizontal, vertical and diagonal symmetry, and a tiled

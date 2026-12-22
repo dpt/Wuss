@@ -12,20 +12,22 @@
 
 /* a "Display" submenu whose one row opens a "Dithering" submenu with one row
  * per screen_dither_t, for a task to embed and hang off the top row of its
- * main menu. displaymenu_add_scale adds a second row holding a "Scale view"
- * dialogue */
+ * main menu. displaymenu_add_scale adds "Scale view", then "Fit to screen"
+ * and "Fit to window" beneath a divider */
 typedef struct displaymenu
 {
   wuss_menu_item_t dithering_items[3]; /* indexed by screen_dither_t */
   wuss_menu_t      dithering;          /* "Dithering" */
-  wuss_menu_item_t items[2];
+  wuss_menu_item_t items[4];
   wuss_menu_t      menu;               /* "Display": the main menu's
                                         * submenu */
 }
 displaymenu_t;
 
-/* row of the "Display" submenu that displaymenu_add_scale adds */
-#define DISPLAYMENU_SCALE 1
+/* rows of the "Display" submenu that displaymenu_add_scale adds */
+#define DISPLAYMENU_SCALE      1
+#define DISPLAYMENU_FIT_SCREEN 2
+#define DISPLAYMENU_FIT_WINDOW 3
 
 /* build dm's rows and tick the one for dithering */
 static inline void displaymenu_init(displaymenu_t  *dm,
@@ -46,14 +48,32 @@ static inline void displaymenu_init(displaymenu_t  *dm,
   WUSS_MENU_TITLE(dm->menu, "Display", dm->items, 1);
 }
 
-/* after displaymenu_init: add a "Scale view" row to the "Display" submenu
- * opening scaleview's dialogue (from wuss_scaleview_window) as its leaf */
+/* after displaymenu_init: add "Scale view" (opening scaleview's dialogue,
+ * from wuss_scaleview_window, as its leaf), then "Fit to screen" and
+ * "Fit to window" to the "Display" submenu */
 static inline void displaymenu_add_scale(displaymenu_t *dm,
                                          wuss_window_t *scaleview)
 {
   WUSS_MENU_ITEM_WINDOW(dm->items, DISPLAYMENU_SCALE, "Scale view",
                         wuss_MENU_ITEM_PRE_OPEN, scaleview);
+  WUSS_MENU_ITEM(dm->items, DISPLAYMENU_FIT_SCREEN, "Fit to screen",
+                 wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM(dm->items, DISPLAYMENU_FIT_WINDOW, "Fit to window",
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(dm->menu, "Display", dm->items, NELEMS(dm->items));
+}
+
+/* shade or unshade the scaling rows ("Scale view", "Fit to screen" and
+ * "Fit to window") in dm and in the open chain handle */
+static inline void displaymenu_disable_scale(displaymenu_t     *dm,
+                                             wuss_menu_handle_t handle,
+                                             int                disable)
+{
+  wuss_menu_disable_item_live(handle, &dm->menu, DISPLAYMENU_SCALE, disable);
+  wuss_menu_disable_item_live(handle, &dm->menu, DISPLAYMENU_FIT_SCREEN,
+                              disable);
+  wuss_menu_disable_item_live(handle, &dm->menu, DISPLAYMENU_FIT_WINDOW,
+                              disable);
 }
 
 /* ----- one "Scale view" dialogue shared by every instance of a task ----- */
@@ -157,20 +177,21 @@ static const wuss_place_t displaymenu_fit_place =
   { 0, 0, 0, 0 }
 };
 
-/* the percent a "Scale view" choice asks of window, whose content is an
- * image of size at 1:1. Fit screen first moves window to the screen's top
- * left, as a resize stops at the screen's edge: place it with
+/* the percent that fits an image of size at 1:1 into the screen (to_screen
+ * non-zero) or window. Fitting to the screen first moves window to the
+ * screen's top left, as a resize stops at the screen's edge: place it with
  * displaymenu_fit_place after resizing */
-static inline int displaymenu_scale_percent(wuss_window_t          *window,
-                                            wuss_scaleview_choice_t choice,
-                                            int                     percent,
-                                            size2d_t                size)
+static inline int displaymenu_fit_percent(wuss_window_t *window,
+                                          int            to_screen,
+                                          size2d_t       size)
 {
   box_t    visible;
   box_t    content;
   size2d_t avail;
+  int      pw, ph;
+  int      percent;
 
-  if (choice == wuss_SCALEVIEW_FIT_SCREEN)
+  if (to_screen)
   {
     wuss_window_get_visible_bounds(window, &visible);
     wuss_window_get_content_bounds(window, &content);
@@ -178,17 +199,16 @@ static inline int displaymenu_scale_percent(wuss_window_t          *window,
                                    content.y0 - visible.y0));
     wuss_window_get_max_content(window, &avail);
   }
-  else if (choice == wuss_SCALEVIEW_FIT_WINDOW)
+  else
   {
     wuss_window_get_content_bounds(window, &content);
     avail = SIZE2D(content.x1 - content.x0, content.y1 - content.y0);
   }
-  else
-  {
-    return percent;
-  }
 
-  percent = MIN(avail.w * 100 / size.w, avail.h * 100 / size.h);
+  pw      = avail.w * 100 / size.w;
+  ph      = avail.h * 100 / size.h;
+  percent = MIN(pw, ph);
+
   return CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
 }
 

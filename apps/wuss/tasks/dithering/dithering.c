@@ -711,34 +711,48 @@ static int dithering_fixed_row(const dithering_task_t *dt)
 /* one "Scale view" dialogue for every instance */
 static displaymenu_scale_t dithering_scaleview;
 
-/* Scale the view as a "Scale view" choice asks. */
-static void dithering_scale(dithering_task_t       *dt,
-                            wuss_scaleview_choice_t choice,
-                            int                     percent)
+/* Set the view's scale to percent, clamped, refitting the window. */
+static result_t dithering_scale(dithering_task_t *dt, int percent)
 {
   if (dt->base.window == NULL)
-    return;
+    return result_OK;
 
-  dt->scale = displaymenu_scale_percent(dt->base.window, choice, percent,
-                                        dt->source.size);
+  dt->scale = CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
   task_set_doc_title(dt->base.window, path_leaf(dt->path), "Dithering", 0,
                      dt->scale);
-  (void) wuss_scaleview_set_percent(dt->scaleview, dt->scale);
+  if (dt == dithering_scaleview.owner)
+    (void) wuss_scaleview_set_percent(dt->scaleview, dt->scale);
   wuss_window_invalidate_visible(dt->base.window);
-  if (dithering_fit(dt) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
+
+  return dithering_fit(dt);
+}
+
+/* Fit the view to the screen (to_screen non-zero) or to the window. */
+static result_t dithering_fit_view(dithering_task_t *dt, int to_screen)
+{
+  result_t rc;
+  int      percent;
+
+  if (dt->base.window == NULL)
+    return result_OK;
+
+  percent = displaymenu_fit_percent(dt->base.window, to_screen,
+                                    dt->source.size);
+  rc = dithering_scale(dt, percent);
+  if (rc == result_OK && to_screen)
     (void) wuss_window_place(dt->base.window, &displaymenu_fit_place);
+
+  return rc;
 }
 
 /* The "Scale view" dialogue's choice */
-static result_t dithering_scaleview_choice(wuss_scaleview_choice_t choice,
-                                           int                     percent,
-                                           void                   *opaque)
+static result_t dithering_scaleview_choice(int percent, void *opaque)
 {
   dithering_task_t *dt;
 
   dt = ((displaymenu_scale_t *) opaque)->owner;
   if (dt != NULL)
-    dithering_scale(dt, choice, percent);
+    return dithering_scale(dt, percent);
 
   return result_OK;
 }
@@ -1247,6 +1261,15 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     return result_OK;
   }
 
+  if (menu == &dt->display.menu)
+  {
+    if (index == DISPLAYMENU_FIT_SCREEN)
+      return dithering_fit_view(dt, 1);
+    if (index == DISPLAYMENU_FIT_WINDOW)
+      return dithering_fit_view(dt, 0);
+    return result_OK;
+  }
+
   group = palette_groups_find(&dt->pals, menu);
 
   if (menu == &dt->method_menu && index == DITHERING_METHOD_NEAREST)
@@ -1480,9 +1503,7 @@ static result_t dithering_handle(wuss_window_t      *window,
         (event->data.key.modifiers &
          (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
     {
-      dithering_scale(dt, wuss_SCALEVIEW_SCALE,
-                      (event->data.key.code - '0') * 100);
-      return result_OK;
+      return dithering_scale(dt, (event->data.key.code - '0') * 100);
     }
     return wuss_menu_dispatch_shortcut(dt->base.delegate, &dt->base.menu,
                                        event);

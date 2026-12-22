@@ -1461,24 +1461,17 @@ static int painting_fit_scale(const painting_task_t *pt, size2d_t avail)
   return CLAMP(s, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
 }
 
-/* The "Scale view" dialogue's choice */
-static result_t painting_scaleview_choice(wuss_scaleview_choice_t choice,
-                                          int                     percent,
-                                          void                   *opaque)
+/* Fit the view to the screen (to_screen non-zero) or to the window */
+static result_t painting_fit_view(painting_task_t *pt, int to_screen)
 {
-  result_t         rc;
-  painting_task_t *pt;
-  wuss_place_t     place;
-  size2d_t         avail;
-  box_t            visible;
-  box_t            content;
-  point_t          cur;
+  result_t     rc;
+  wuss_place_t place;
+  size2d_t     avail;
+  box_t        visible;
+  box_t        content;
+  point_t      cur;
 
-  pt = ((displaymenu_scale_t *) opaque)->owner;
-  if (pt == NULL || pt->base.window == NULL)
-    return result_OK;
-
-  if (choice == wuss_SCALEVIEW_FIT_SCREEN)
+  if (to_screen)
   {
     place = displaymenu_fit_place;
     if (pt->toolbox != NULL &&
@@ -1518,12 +1511,20 @@ static result_t painting_scaleview_choice(wuss_scaleview_choice_t choice,
     return result_OK;
   }
 
-  if (choice == wuss_SCALEVIEW_FIT_WINDOW)
-  {
-    wuss_window_get_content_bounds(pt->base.window, &content);
-    avail   = SIZE2D(content.x1 - content.x0, content.y1 - content.y0);
-    percent = painting_fit_scale(pt, avail);
-  }
+  wuss_window_get_content_bounds(pt->base.window, &content);
+  avail = SIZE2D(content.x1 - content.x0, content.y1 - content.y0);
+
+  return painting_set_scale(pt, painting_fit_scale(pt, avail));
+}
+
+/* The "Scale view" dialogue's choice */
+static result_t painting_scaleview_choice(int percent, void *opaque)
+{
+  painting_task_t *pt;
+
+  pt = ((displaymenu_scale_t *) opaque)->owner;
+  if (pt == NULL || pt->base.window == NULL)
+    return result_OK;
 
   return painting_set_scale(pt, percent);
 }
@@ -2002,6 +2003,14 @@ static result_t painting_handle(wuss_window_t      *window,
       pt->dithering = displaymenu_select(&pt->display, pt->base.menu_handle,
                                          event->data.menu_select.index);
       wuss_window_invalidate_visible(pt->base.window);
+      return result_OK;
+    }
+    if (event->data.menu_select.menu == &pt->display.menu)
+    {
+      if (event->data.menu_select.index == DISPLAYMENU_FIT_SCREEN)
+        return painting_fit_view(pt, 1);
+      if (event->data.menu_select.index == DISPLAYMENU_FIT_WINDOW)
+        return painting_fit_view(pt, 0);
       return result_OK;
     }
     if (event->data.menu_select.menu == &pt->view_menu &&
