@@ -110,7 +110,7 @@ Menu shortcuts (fire when the task has the focus):
 
 | Key           | Action          | Tasks                                                                                                                                                                 |
 | ------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks gradient greebling hexing lettering oscillating orbing painting resizing saturn sofa texturing |
+| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks gradient greebling hexing lettering oscillating orbing painting placing resizing saturn sofa texturing |
 | Ctrl-R        | Randomise       | checker doughnut fern gradient greebling orbing oscillating saturn sofa texturing                                                                                     |
 | R             | Reset           | checker curving doughnut fern gradient orbing oscillating saturn sofa                                                                                                 |
 | Space         | Pause           | ball dithering doughnut fern fireworks oscillating saturn sofa                                                                                                        |
@@ -140,11 +140,13 @@ Menu shortcuts (fire when the task has the focus):
 | F6            | Sort by name    | tagging                                                                                                                                                               |
 | Ctrl-F3       | Selected first  | tagging                                                                                                                                                               |
 | Ctrl-R K N    | Rename, Delete, New tag | tagging                                                                                                                                                       |
-| Ctrl-A Z      | Select all, Clear selection | filing                                                                                                                                                    |
+| Ctrl-A Z      | Select all, Clear selection | filing placing                                                                                                                                            |
 | Insert / Ctrl-D | New directory | filing                                                                                                                                                                |
 | Ctrl-B        | Open parent     | appsfiler filing                                                                                                                                                      |
 | Ctrl-C R N I F T S | Copy, Rename, Count, Info, Find, Set type, Stamp | filing                                                                                                                   |
 | Delete / Ctrl-X | Delete        | filing                                                                                                                                                                |
+| Delete        | Delete          | placing                                                                                                                                                               |
+| Ctrl-F B      | Bring to front, Send to back | placing                                                                                                                                                  |
 | F1 / Backspace | Help           | filing                                                                                                                                                                |
 | F2 F3 F4      | Large icons, Small icons, Full info | appsfiler filing                                                                                                                                  |
 | Shift-F1..F4  | Sort by name, type, size, date | filing                                                                                                                                                 |
@@ -161,10 +163,10 @@ Direct keys:
 | ----------------------------------- | ------------------- | ------------------------------------------------------- |
 | appsfiler filing                    | Arrows              | Move cursor                                             |
 | appsfiler filing                    | Return              | Open item                                               |
-| appsfiler filing                    | Home / End          | Scroll to top / bottom                                  |
-| appsfiler filing                    | Page Up / Page Down | Scroll a page                                           |
-| appsfiler filing                    | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
-| appsfiler filing                    | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
+| appsfiler filing placing            | Home / End          | Scroll to top / bottom                                  |
+| appsfiler filing placing            | Page Up / Page Down | Scroll a page                                           |
+| appsfiler filing placing            | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
+| appsfiler filing placing            | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
 | ball chars clock fireworks          | menu shortcuts only | as above                                                |
 | checker                             | Left / Right        | Previous / next pattern                                 |
 | checker                             | Up / Down           | Wider / narrower bands                                  |
@@ -347,6 +349,9 @@ Notes:
 | pinboard                             | SELECT / ADJUST               | Select / toggle a pin                                             |
 | pinboard                             | Double SELECT / SELECT-drag   | Open / move a pin                                                 |
 | pinboard                             | Shift and drop                | Set the image as the backdrop                                     |
+| placing                              | SELECT / ADJUST               | Select / toggle an image                                          |
+| placing                              | SELECT-drag                   | Move the selected images                                          |
+| placing                              | SELECT-drag / ADJUST-drag     | On the background: select in a box / add a box to the selection   |
 | resizing viewing                     | SELECT-drag                   | Pan the image (viewing tiled: move the tiles)                     |
 | sofa                                 | SELECT / ADJUST               | Pause / next model                                                |
 | sudoku                               | SELECT / ADJUST               | Move the cursor, then next / previous digit                       |

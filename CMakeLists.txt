@@ -512,6 +512,7 @@ if(BUILD_TESTS)
         apps/wuss/tasks/filing/filing-test.c
         apps/wuss/choices-test.c
         apps/wuss/tasks/common/textstyle-test.c
+        apps/wuss/tasks/placing/placing-arrange-test.c
         apps/wuss/tasks/common/zxscreen.c
         apps/wuss/tasks/common/zxscreen.h
         libraries/wuss/test/wuss-test.c)
@@ -529,6 +530,15 @@ if(BUILD_TESTS)
         set_source_files_properties(
             apps/wuss/tasks/common/textstyle.c
             apps/wuss/tasks/common/textstyle-test.c
+            PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
+
+        # Placing's Arrange dialogue, built as in the app, for its test
+        list(APPEND TEST_SOURCES
+            apps/wuss/tasks/placing/placing-arrange.c
+            apps/wuss/tasks/placing/placing-arrange.h)
+        set_source_files_properties(
+            apps/wuss/tasks/placing/placing-arrange.c
+            apps/wuss/tasks/placing/placing-arrange-test.c
             PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
     endif()
 
@@ -635,6 +645,9 @@ if(BUILD_APPS)
         apps/wuss/tasks/palette/palette.c
         apps/wuss/tasks/fireworks/fireworks.c
         apps/wuss/tasks/pinboard/pinboard.c
+        apps/wuss/tasks/placing/placing-arrange.c
+        apps/wuss/tasks/placing/placing-arrange.h
+        apps/wuss/tasks/placing/placing.c
         apps/wuss/tasks/hexing/hexing.c
         apps/wuss/tasks/hexing/hexing-doc.c
         apps/wuss/tasks/hexing/hexing-doc.h

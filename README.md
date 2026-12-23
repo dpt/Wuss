@@ -66,6 +66,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Gradient — gradient fills
   - [Orbing](https://github.com/dpt/Wuss/blob/main/docs/windowing/orbing.md) — lit sphere designer
   - [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md) — bitmap painting
+  - Placing — arrange images on a page
   - [Resizing](https://github.com/dpt/Wuss/blob/main/docs/windowing/resizing.md) — image resizing
   - [Texturing](https://github.com/dpt/Wuss/blob/main/docs/windowing/texturing.md) — tileable procedural textures
   - [Viewing](https://github.com/dpt/Wuss/blob/main/docs/windowing/viewing.md) — bitmap viewer

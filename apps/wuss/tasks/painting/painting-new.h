@@ -57,6 +57,11 @@ result_t paintingnew_open(paintingnew_t *pn);
 /* put size in the width and height fields */
 void paintingnew_set_size(paintingnew_t *pn, size2d_t size);
 
+/* offer the desktop palette and transparent as backgrounds, rather than black,
+ * white and transparent, with bg selected. Call it again before each show, as
+ * the palette can change */
+result_t paintingnew_offer_palette(paintingnew_t *pn, colour_t bg);
+
 /* the dialogue's window, to hang as a menu leaf */
 wuss_window_t *paintingnew_window(const paintingnew_t *pn);
 

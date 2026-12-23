@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Placing: a new app to arrange images on a page. Drop image files on it, then
+  select, move, delete or restack them. Set the page's size and background
+  colour, choose the dithering and save the page as a PNG. Object > Arrange
+  aligns the selected images with the page, packs them or spaces them out.
 - Lettering: C1 Controls and Latin-1 Supplement preview samples.
 - Lettering: a Languages submenu of preview samples, with a pangram in each
   language that Latin-1 covers.

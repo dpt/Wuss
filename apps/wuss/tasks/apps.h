@@ -35,6 +35,7 @@ result_t minesweeping_app_create(wuss_t *wuss);
 result_t orbing_app_create(wuss_t *wuss);
 result_t oscillating_app_create(wuss_t *wuss);
 result_t pinboard_app_create(wuss_t *wuss);
+result_t placing_app_create(wuss_t *wuss);
 result_t pooling_app_create(wuss_t *wuss);
 result_t resizing_app_create(wuss_t *wuss);
 result_t saturn_app_create(wuss_t *wuss);
@@ -50,6 +51,7 @@ result_t viewing_app_create(wuss_t *wuss);
 extern const taskapp_desc_t dithering_desc;
 extern const taskapp_desc_t hexing_desc;
 extern const taskapp_desc_t jottings_desc;
+extern const taskapp_desc_t placing_desc;
 extern const taskapp_desc_t resizing_desc;
 extern const taskapp_desc_t viewing_desc;
 
