@@ -25,6 +25,7 @@
 #include "wuss/gadget/rubberband.h"
 #include "wuss/gadget/swatches.h"
 #include "wuss/gadget/tagcloud.h"
+#include "wuss/gadget/treeview.h"
 
 #include "wuss/test/all-tests.h"
 
@@ -1332,6 +1333,174 @@ TagCloudFail:
     printf("wuss_test: tagcloud check failed\n");
     return result_TEST_FAILED;
 TagCloudOK: ;
+  }
+
+  printf("test: wuss_treeview wraps, collapses and draws\n");
+  {
+    /* depth-first; the root's label must not show */
+    static const struct
+    {
+      int   parent;
+      char *label;
+    }
+    tvlabels[] =
+    {
+      { -1, "root"         },
+      {  0, "Camera"       },
+      {  1, "Make"         },
+      {  2, "Acorn"        },
+      {  0, "one\r\ntwo\n" },
+      {  0, NULL           }
+    };
+
+    const char      *tvfontfile;
+    bmfont_t        *tvfont;
+    screen_t         tvscr;
+    bitmap_t         tvbm;
+    void            *tvpixels;
+    unsigned int    *px;
+    wuss_t          *tvwuss;
+    wuss_font_desc_t tvfdesc;
+    test_task_t      tvtc;
+    wuss_task_t     *tvowner;
+    wuss_window_t   *tvwin;
+    wuss_treeview_t *tv;
+    ntree_t         *tvnodes[NELEMS(tvlabels)];
+    wuss_event_t     ev;
+    box_t            tvcontent;
+    int              cell, base, i, x, y;
+
+    tvfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
+    rc = bmfont_create(NULL, tvfontfile, &tvfont);
+    if (rc != result_OK) goto TreeViewFail;
+
+    tvpixels = calloc(200, (size_t) rowbytes);
+    if (tvpixels == NULL) { rc = result_OOM; goto TreeViewFail; }
+    rc = bitmap_init(NULL, &tvbm, SIZE2D(200, 200), pixelfmt_bgrx8888, rowbytes,
+                     NULL, tvpixels);
+    if (rc != result_OK) goto TreeViewFail;
+    screen_for_bitmap(&tvscr, &tvbm);
+
+    tvfdesc.font       = tvfont;
+    tvfdesc.font_class = wuss_FONT_CLASS_NONE;
+    tvfdesc.name       = NULL;
+    rc = wuss_create(&tvscr, &tvfdesc, 1, NULL, 0, NULL, NULL, resources,
+                     &tvwuss);
+    if (rc != result_OK) goto TreeViewFail;
+
+    memset(&tvtc, 0, sizeof(tvtc));
+    tvowner = mk_task(tvwuss, test_handle, &tvtc);
+    if (tvowner == NULL) { rc = result_OOM; goto TreeViewFail; }
+
+    tvcontent = (box_t) BOX_POS_SIZE(10, 30, 150, 120);
+    rc = wuss_window_create(tvowner, &tvcontent, "TV", wuss_WINDOW_DEFAULT,
+                            wuss_NO_BACKDROP, SIZE2D(150, 120), SIZE2D(0, 0),
+                            &tvwin);
+    if (rc != result_OK) goto TreeViewFail;
+
+    rc = wuss_treeview_create(tvwin, &tv);
+    if (rc != result_OK) goto TreeViewFail;
+
+    for (i = 0; i < (int) NELEMS(tvlabels); i++)
+    {
+      rc = ntree_new(NULL, &tvnodes[i]);
+      if (rc != result_OK) goto TreeViewFail;
+      ntree_set_data(tvnodes[i], tvlabels[i].label);
+      if (tvlabels[i].parent >= 0)
+      {
+        rc = ntree_append(tvnodes[tvlabels[i].parent], tvnodes[i]);
+        if (rc != result_OK) goto TreeViewFail;
+      }
+    }
+    rc = wuss_treeview_set_tree(tv, tvnodes[0]);
+    if (rc != result_OK) goto TreeViewFail;
+    ntree_delete(tvnodes[0]); /* the gadget has its own copy */
+
+    /* six rows: one each, bar two for the label with a newline in it. The
+     * trailing newline adds none, and the blank label still has its row. */
+    cell = wuss__system_font_height(tvwuss) + wuss_STD_GAP;
+    base = wuss_STD_GAP * 2;
+    if (tvwin->doc.h != 2 * base + 6 * cell) goto TreeViewFail;
+
+    /* drawing marks the first expander's cell, and at the far left of the
+     * third row only the line from Camera down to its next sibling */
+    wuss_window_get_content_bounds(tvwin, &tvcontent);
+    tvscr.clip = tvcontent;
+    memset(&ev, 0, sizeof(ev));
+    ev.kind                = wuss_EVENT_REDRAW;
+    ev.data.redraw.scr     = &tvscr;
+    ev.data.redraw.bounds  = &tvcontent;
+    ev.data.redraw.content = &tvcontent;
+    ev.data.redraw.scroll  = POINT(0, 0);
+    wuss_treeview_set_highlight(tv, wuss_COLOUR_YELLOW);
+    if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+    px = tvpixels;
+    x  = tvcontent.x0 + base + cell / 2;
+    y  = tvcontent.y0 + base + 2 * cell + cell / 2;
+    if (px[y * 200 + x] == px[y * 200 + x - 1]) goto TreeViewFail;
+    if (px[y * 200 + x + 1] != px[y * 200 + x - 1]) goto TreeViewFail;
+
+    /* a click on a label or a leaf's connector does nothing */
+    memset(&ev, 0, sizeof(ev));
+    ev.kind              = wuss_EVENT_MOUSE;
+    ev.data.mouse.action = wuss_MOUSE_DOWN;
+    ev.data.mouse.button = wuss_BUTTON_SELECT;
+    ev.data.mouse.point  = POINT(base + cell + 1, base + 1);
+    if (wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+    ev.data.mouse.point  = POINT(base + 1, base + 3 * cell + 1);
+    if (wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+
+    /* collapsing Make hides Acorn; collapsing Camera hides Make too, and
+     * expanding Camera again leaves Make collapsed */
+    ev.data.mouse.point = POINT(base + cell + 1, base + cell + 1);
+    if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+    if (tvwin->doc.h != 2 * base + 5 * cell) goto TreeViewFail;
+    ev.data.mouse.point = POINT(base + 1, base + 1);
+    if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+    if (tvwin->doc.h != 2 * base + 4 * cell) goto TreeViewFail;
+    if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+    if (tvwin->doc.h != 2 * base + 5 * cell) goto TreeViewFail;
+
+    wuss_treeview_expand_all(tv, 1);
+    if (tvwin->doc.h != 2 * base + 6 * cell) goto TreeViewFail;
+    wuss_treeview_expand_all(tv, 0);
+    if (tvwin->doc.h != 2 * base + 4 * cell) goto TreeViewFail;
+
+    /* a long label wraps, and unwraps when the window widens */
+    rc = ntree_new(NULL, &tvnodes[0]);
+    if (rc != result_OK) goto TreeViewFail;
+    rc = ntree_new(NULL, &tvnodes[1]);
+    if (rc != result_OK) goto TreeViewFail;
+    ntree_set_data(tvnodes[1], "the quick brown fox jumps over");
+    rc = ntree_append(tvnodes[0], tvnodes[1]);
+    if (rc != result_OK) goto TreeViewFail;
+    rc = wuss_window_resize(tvwin, SIZE2D(80, 100));
+    if (rc != result_OK) goto TreeViewFail;
+    rc = wuss_treeview_set_tree(tv, tvnodes[0]);
+    if (rc != result_OK) goto TreeViewFail;
+    ntree_delete(tvnodes[0]);
+    if (tvwin->doc.h <= 2 * base + cell) goto TreeViewFail;
+    rc = wuss_window_resize(tvwin, SIZE2D(180, 100));
+    if (rc != result_OK) goto TreeViewFail;
+    ev.kind = wuss_EVENT_OPEN;
+    (void) wuss_treeview_handle_event(tv, &ev);
+    if (tvwin->doc.h != 2 * base + cell) goto TreeViewFail;
+
+    rc = wuss_treeview_set_tree(tv, NULL);
+    if (rc != result_OK) goto TreeViewFail;
+
+    wuss_treeview_destroy(tv);
+
+    reap_test_tasks();
+    wuss_destroy(tvwuss);
+    free(tvpixels);
+    bmfont_destroy(tvfont);
+    goto TreeViewOK;
+
+TreeViewFail:
+    printf("wuss_test: treeview check failed\n");
+    return result_TEST_FAILED;
+TreeViewOK: ;
   }
 
   printf("test: wuss_resize relays out a gridview window\n");

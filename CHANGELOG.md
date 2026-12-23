@@ -41,6 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `wuss_shortcut_draw` draws a shortcut label in a keycap, as menus do.
 - Reading and Jottings: Markdown headings show in larger or bold faces, by
   level, and code in a monospaced face. They used to show only in a tint.
+- `wuss_treeview` gadget: a collapsible tree of wrapped text labels, ported from
+  PrivateEye.
 
 ### Changed
 

@@ -37,6 +37,7 @@ Wuss began as part of [DPTLib](https://github.com/dpt/DPTLib). It still uses DPT
   - [`wuss/gadget/stringset.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/gadget/stringset.h) — field with a pop-up menu of fixed strings
   - [`wuss/gadget/swatches.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/gadget/swatches.h) — grid of colour swatches
   - [`wuss/gadget/tagcloud.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/gadget/tagcloud.h) — cloud or list of tags
+  - [`wuss/gadget/treeview.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/gadget/treeview.h) — collapsible tree of text
   - [`wuss/component/dialogue.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/component/dialogue.h) — interactive dialogue base class
   - [`wuss/component/saveas.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/component/saveas.h) — RISC OS-style drag-and-drop Save As dialogue
   - [`wuss/component/dcs.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/component/dcs.h) — Discard/Cancel/Save dialogue

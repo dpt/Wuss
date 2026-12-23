@@ -152,6 +152,7 @@ if(WUSS_GADGETS OR WUSS_COMPONENTS)
     list(APPEND PUBLIC_HEADERS include/wuss/gadget/rubberband.h)
     list(APPEND PUBLIC_HEADERS include/wuss/gadget/swatches.h)
     list(APPEND PUBLIC_HEADERS include/wuss/gadget/tagcloud.h)
+    list(APPEND PUBLIC_HEADERS include/wuss/gadget/treeview.h)
 endif()
 if(WUSS_COMPONENTS)
     list(APPEND PUBLIC_HEADERS include/wuss/component/fontmenu.h)
@@ -357,7 +358,8 @@ set(WUSS_GADGET_SOURCES
     libraries/wuss/gadget/nodeview.c
     libraries/wuss/gadget/rubberband.c
     libraries/wuss/gadget/swatches.c
-    libraries/wuss/gadget/tagcloud.c)
+    libraries/wuss/gadget/tagcloud.c
+    libraries/wuss/gadget/treeview.c)
 
 set(WUSS_COMPONENT_SOURCES
     libraries/wuss/component/fontmenu.c
