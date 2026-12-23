@@ -20,11 +20,12 @@ In Effecting, Menu > Mask has:
 Save mask and Clear mask are shaded while there is no mask. A new image drops
 the mask. Apply and Reset keep it.
 
-The tools are in one column, outside the left edge of the window. The Size and
-Level sliders are in a pane at the top of the window, and the buttons are in a
-pane at the bottom. The window grows to make room for the panes, and to at
-least their width. It returns to its size when the edit ends. The window keeps
-its place on the screen and in the window stack:
+The tools are in one column, outside the left edge of the window. The Level and
+Size sliders are in a pane at the top of the window, and the buttons are in a
+pane at the bottom, with Feather's slider. Size shows only for the Brush and
+the Eraser. The window grows to make room for the panes, and to at least their
+width. It returns to its size when the edit ends. The window keeps its place
+on the screen and in the window stack:
 
 - Where the screen has no room for the window to grow, less of the image shows
   during the edit.
@@ -53,7 +54,7 @@ The buttons:
 
 - **None** sets the whole mask to 0, and **All** to 255.
 - **Invert** takes each level from 255.
-- **Feather** blurs the mask by the Size.
+- **Feather** blurs the mask by the radius on the slider beside it (2 to 48).
 - **Undo** puts back the mask as it was before the last stroke or button.
   Press it again to redo.
 - **Done** ends the edit, as Edit mask does. The mask stays.

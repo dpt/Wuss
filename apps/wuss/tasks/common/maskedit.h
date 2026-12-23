@@ -32,7 +32,8 @@ typedef enum maskedit_tool
 }
 maskedit_tool_t;
 
-/* the panes' icons: the settings' two slider rows, then the buttons */
+/* the panes' icons: the settings' two slider rows, then the buttons and
+ * Feather's radius, which is beside its button */
 enum
 {
   MASKEDIT_ICON_SIZE_LABEL,
@@ -47,6 +48,8 @@ enum
   MASKEDIT_ICON_FEATHER,
   MASKEDIT_ICON_UNDO,
   MASKEDIT_ICON_DONE,
+  MASKEDIT_ICON_FEATHER_SLIDER,
+  MASKEDIT_ICON_FEATHER_VALUE,
   MASKEDIT_ICON__COUNT
 };
 
@@ -84,8 +87,9 @@ typedef struct maskedit
   screen_t               scr;   /* on mask */
 
   maskedit_tool_t        tool;
-  int                    brush; /* size in pixels; also Feather's radius */
+  int                    brush; /* size in pixels */
   int                    level; /* percent painted with SELECT */
+  int                    feather; /* Feather's blur radius in pixels */
 
   int                    held;  /* the button pressing, or 0 */
   int                    paint; /* the grey the press paints, 0..255 */
@@ -108,6 +112,7 @@ typedef struct maskedit
   wuss_icon_t           *icons[MASKEDIT_ICON__COUNT]; /* on the panes */
   wuss_slider_row_t      size_row;
   wuss_slider_row_t      level_row;
+  wuss_slider_row_t      feather_row;
   wuss_saveas_t         *saveas; /* "Save mask" */
 }
 maskedit_t;

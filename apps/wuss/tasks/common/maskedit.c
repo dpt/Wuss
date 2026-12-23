@@ -22,6 +22,7 @@
 #include "maskedit.h"
 
 #define MASKEDIT_SLIDER_W 100
+#define MASKEDIT_FEATHER_W 60 /* Feather's slider */
 #define MASKEDIT_BRUSH_MAX 64
 #define MASKEDIT_DONE_SPACER (4 * wuss_STD_GAP) /* least gap before Done */
 #define MASKEDIT_MIN_VIEW 64 /* least height of image to keep in view */
@@ -197,8 +198,7 @@ static result_t maskedit_command(maskedit_t *me, int command)
 
   case 3:
     rc = effects_blur_apply(NULL, &me->mask, &me->mask, effects_blur_GAUSSIAN,
-                            CLAMP(me->brush, effects_blur_MIN_AMOUNT,
-                                  effects_blur_MAX_AMOUNT));
+                            me->feather);
     break;
 
   default:
@@ -385,28 +385,47 @@ static void maskedit_buttons_layout(maskedit_t *me)
   wuss_icon_set_bbox(me->buttons, me->icons[MASKEDIT_ICON_DONE], &done);
 }
 
-/* The settings and buttons, to go in panes of window: the sliders side by
- * side in one, the buttons in the other. */
+/* Show the Size row only for the tools that use it. It is the last row, so
+ * hiding it leaves no gap. Every tool uses the Level. */
+static void maskedit_settings_update(maskedit_t *me)
+{
+  int hidden;
+  int i;
+
+  hidden = me->tool != MASKEDIT_TOOL_BRUSH && me->tool != MASKEDIT_TOOL_ERASER;
+  for (i = MASKEDIT_ICON_SIZE_LABEL; i <= MASKEDIT_ICON_SIZE_VALUE; i++)
+    wuss_icon_set_hidden(me->settings, me->icons[i], hidden);
+}
+
+/* The settings and buttons, to go in panes of window: the tools' sliders side
+ * by side in one, the buttons and Feather's slider in the other. */
 static result_t maskedit_panes_create(maskedit_t *me, wuss_window_t *window)
 {
   result_t         rc;
   wuss_t          *wuss;
-  int              size_w, level_w, value_w, slider_h, button_h, buttons_w;
+  int              size_w, level_w, value_w, radius_w;
+  int              slider_h, button_h, buttons_w;
   int              bw[NELEMS(g_button_names)];
-  int              x;
+  int              x, y;
   int              i;
   wuss_icon_spec_t specs[MASKEDIT_ICON__COUNT];
-  char             size_buf[WUSS_SLIDER_ROW_BUF];
   char             level_buf[WUSS_SLIDER_ROW_BUF];
+  char             size_buf[WUSS_SLIDER_ROW_BUF];
+  char             feather_buf[WUSS_SLIDER_ROW_BUF];
 
   wuss = me->base->wuss;
 
-  size_w    = task_text_width(wuss, "Size");
-  level_w   = task_text_width(wuss, "Level");
+  /* a label's text is inset from its box's right edge, so pad the box to have
+   * all the text cleared when the row is hidden */
+  size_w    = task_text_width(wuss, "Size") + 2;
+  level_w   = task_text_width(wuss, "Level") + 2;
   value_w   = wuss_slider_row_value_width(wuss, "%d%%", 0, 100);
+  radius_w  = wuss_slider_row_value_width(wuss, "%d", effects_blur_MIN_AMOUNT,
+                                          effects_blur_MAX_AMOUNT);
   slider_h  = wuss_std_height(wuss, wuss_STD_SLIDER);
   button_h  = wuss_std_height(wuss, wuss_STD_SECONDARY_BUTTON);
-  buttons_w = MASKEDIT_DONE_SPACER - wuss_STD_GAP;
+  buttons_w = MASKEDIT_DONE_SPACER + MASKEDIT_FEATHER_W + radius_w +
+              wuss_STD_GAP;
   for (i = 0; i < (int) NELEMS(g_button_names); i++)
   {
     bw[i]      = task_button_width(wuss, g_button_names[i],
@@ -431,19 +450,20 @@ static result_t maskedit_panes_create(maskedit_t *me, wuss_window_t *window)
     return rc;
 
   x  = wuss_STD_INSET;
-  task_slider_row_specs(wuss, &specs[MASKEDIT_ICON_SIZE_LABEL],
-                        &specs[MASKEDIT_ICON_SIZE_SLIDER],
-                        &specs[MASKEDIT_ICON_SIZE_VALUE], x, wuss_STD_INSET,
-                        size_w, MASKEDIT_SLIDER_W, value_w, "Size", 1,
-                        MASKEDIT_BRUSH_MAX, me->brush, "%d", size_buf);
-  x += size_w + MASKEDIT_SLIDER_W + value_w + 4 * wuss_STD_GAP;
   task_slider_row_specs(wuss, &specs[MASKEDIT_ICON_LEVEL_LABEL],
                         &specs[MASKEDIT_ICON_LEVEL_SLIDER],
                         &specs[MASKEDIT_ICON_LEVEL_VALUE], x, wuss_STD_INSET,
                         level_w, MASKEDIT_SLIDER_W, value_w, "Level", 0, 100,
                         me->level, "%d%%", level_buf);
+  x += level_w + MASKEDIT_SLIDER_W + value_w + 4 * wuss_STD_GAP;
+  task_slider_row_specs(wuss, &specs[MASKEDIT_ICON_SIZE_LABEL],
+                        &specs[MASKEDIT_ICON_SIZE_SLIDER],
+                        &specs[MASKEDIT_ICON_SIZE_VALUE], x, wuss_STD_INSET,
+                        size_w, MASKEDIT_SLIDER_W, value_w, "Size", 1,
+                        MASKEDIT_BRUSH_MAX, me->brush, "%d", size_buf);
 
   x  = wuss_STD_INSET;
+  y  = wuss_STD_INSET + (button_h - slider_h) / 2; /* centred on the buttons */
   for (i = 0; i < (int) NELEMS(g_button_names); i++)
   {
     wuss_icon_spec_action(&specs[MASKEDIT_ICON_NONE + i],
@@ -451,6 +471,22 @@ static result_t maskedit_panes_create(maskedit_t *me, wuss_window_t *window)
                                                button_h),
                           g_button_names[i], 0);
     x += bw[i] + wuss_STD_GAP;
+
+    if (MASKEDIT_ICON_NONE + i == MASKEDIT_ICON_FEATHER)
+    {
+      wuss_icon_spec_slider_row(&specs[MASKEDIT_ICON_FEATHER_SLIDER],
+                                &specs[MASKEDIT_ICON_FEATHER_VALUE],
+                                (box_t) BOX_POS_SIZE(x, y, MASKEDIT_FEATHER_W,
+                                                     slider_h),
+                                (box_t) BOX_POS_SIZE(x + MASKEDIT_FEATHER_W +
+                                                     wuss_STD_GAP, y,
+                                                     radius_w, slider_h),
+                                wuss_SLIDER_HORIZONTAL,
+                                effects_blur_MIN_AMOUNT,
+                                effects_blur_MAX_AMOUNT, me->feather, "%d", 0,
+                                feather_buf, sizeof(feather_buf));
+      x += MASKEDIT_FEATHER_W + radius_w + 2 * wuss_STD_GAP;
+    }
   }
 
   rc = wuss_icon_create_array(me->settings, specs, MASKEDIT_ICON_NONE,
@@ -463,6 +499,7 @@ static result_t maskedit_panes_create(maskedit_t *me, wuss_window_t *window)
     return rc;
 
   maskedit_buttons_layout(me);
+  maskedit_settings_update(me);
 
   wuss_slider_row_bind(&me->size_row, me->icons[MASKEDIT_ICON_SIZE_SLIDER],
                        me->icons[MASKEDIT_ICON_SIZE_VALUE], "%d", 1,
@@ -470,6 +507,10 @@ static result_t maskedit_panes_create(maskedit_t *me, wuss_window_t *window)
   wuss_slider_row_bind(&me->level_row, me->icons[MASKEDIT_ICON_LEVEL_SLIDER],
                        me->icons[MASKEDIT_ICON_LEVEL_VALUE], "%d%%", 0, 100,
                        0);
+  wuss_slider_row_bind(&me->feather_row,
+                       me->icons[MASKEDIT_ICON_FEATHER_SLIDER],
+                       me->icons[MASKEDIT_ICON_FEATHER_VALUE], "%d",
+                       effects_blur_MIN_AMOUNT, effects_blur_MAX_AMOUNT, 0);
 
   return result_OK;
 }
@@ -551,6 +592,8 @@ static result_t maskedit_toolbox_icon(maskedit_t         *me,
     if (event->data.icon.icon == me->tool_icons[i])
       me->tool = (maskedit_tool_t) i; /* the click has latched it */
 
+  maskedit_settings_update(me);
+
   return result_OK;
 }
 
@@ -570,7 +613,14 @@ static result_t maskedit_settings_icon(maskedit_t         *me,
 static result_t maskedit_buttons_icon(maskedit_t         *me,
                                       const wuss_event_t *event)
 {
+  int value;
   int i;
+
+  if (wuss_slider_row_event(me->buttons, &me->feather_row, event, &value))
+  {
+    me->feather = value;
+    return result_OK;
+  }
 
   if (event->data.icon.action != wuss_MOUSE_UP)
     return result_OK;
@@ -663,6 +713,7 @@ result_t maskedit_init(maskedit_t            *me,
   me->tool    = MASKEDIT_TOOL_BRUSH;
   me->brush   = 16;
   me->level   = 100;
+  me->feather = 16;
 
   png = filetype_from_riscos(filetype_RISCOS_PNG);
   return wuss_saveas_create(base->wuss, &png, "mask.png", maskedit_save, me,
