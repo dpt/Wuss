@@ -204,7 +204,8 @@ static int framing_nselected(const framing_task_t *task)
   return n;
 }
 
-/* Shade the menu's rows for the items and selection */
+/* Shade the menu's rows, and Save As's Selection, for the items and
+ * selection */
 static void framing_menu_update(framing_task_t *task)
 {
   wuss_menu_handle_t h;
@@ -230,6 +231,7 @@ static void framing_menu_update(framing_task_t *task)
                               n == 0);
   wuss_menu_tick_exclusive_live(h, &task->display.dithering,
                                 (int) task->dithering);
+  wuss_saveas_set_option_disabled(task->base.saveas, n == 0);
 }
 
 /* Refill the Info box for the page and its images */
@@ -569,21 +571,50 @@ static void framing_draw_items(const framing_task_t *task,
   }
 }
 
-/* Render the page alone, less what overhangs it. The caller frees bm->base,
- * set even on failure. */
+/* The area of the page to save: around the selected images if Save As's
+ * Selection is on and there are any, else all of it */
+static box_t framing_save_area(const framing_task_t *task)
+{
+  box_t page = BOX_POS_SIZE(0, 0, task->doc.page.w, task->doc.page.h);
+  box_t area;
+  int   i;
+  box_t box;
+
+  if (!wuss_saveas_get_option(task->base.saveas) ||
+      framing_nselected(task) == 0)
+    return page;
+
+  box_reset(&area);
+  for (i = 0; i < task->doc.nitems; i++)
+  {
+    if (!task->doc.items[i].selected)
+      continue;
+    box = framing_item_box(&task->doc.items[i], POINT(0, 0));
+    box_union(&area, &box, &area);
+  }
+
+  /* never empty: framing_limit keeps some of each image on the page */
+  (void) box_intersection(&area, &page, &area);
+  return area;
+}
+
+/* Render the area to save, less what overhangs the page. The caller frees
+ * bm->base, set even on failure. */
 static result_t framing_render(const framing_task_t *task, bitmap_t *bm)
 {
   result_t rc;
+  box_t    area;
   screen_t scr;
 
+  area     = framing_save_area(task);
   bm->base = NULL;
-  rc       = bitmap_create(NULL, bm, task->doc.page, pixelfmt_bgra8888, NULL);
+  rc       = bitmap_create(NULL, bm, box_size(&area), pixelfmt_bgra8888, NULL);
   if (rc != result_OK)
     return rc;
 
   bitmap_clear(bm, task->doc.paper);
   screen_for_bitmap(&scr, bm);
-  framing_draw_items(task, &scr, POINT(0, 0));
+  framing_draw_items(task, &scr, POINT(-area.x0, -area.y0));
   return result_OK;
 }
 
@@ -728,6 +759,10 @@ static result_t framing_init(framing_task_t *task)
 
   rc = framing_arrangedlg_create(&task->arrange, &task->base,
                                  framing_arrange);
+  if (rc != result_OK)
+    return rc;
+
+  rc = wuss_saveas_set_option(task->base.saveas, "Selection");
   if (rc != result_OK)
     return rc;
 

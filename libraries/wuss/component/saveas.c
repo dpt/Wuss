@@ -138,6 +138,7 @@ struct wuss_saveas
   char                     save_text[16];
   char                     option[32]; /* "" for none */
   int                      option_on;  /* while not current */
+  int                      option_disabled;
 };
 
 /* ----------------------------------------------------------------------- */
@@ -425,6 +426,7 @@ static result_t saveas_show_option(saveas_box_t *box, wuss_saveas_t *sa)
     if (rc != result_OK)
       return rc;
     wuss_icon_set_selected(window, box->option_icon, sa->option_on);
+    wuss_icon_set_disabled(window, box->option_icon, sa->option_disabled);
   }
 
   return saveas_relayout(box);
@@ -756,6 +758,17 @@ result_t wuss_saveas_set_option(wuss_saveas_t *saveas, const char *label)
   saveas->option_on = box->option_icon != NULL &&
                       wuss_icon_get_selected(box->option_icon);
   return saveas_show_option(box, saveas);
+}
+
+void wuss_saveas_set_option_disabled(wuss_saveas_t *saveas, int disabled)
+{
+  saveas_box_t *box;
+
+  box = saveas->box;
+  saveas->option_disabled = disabled;
+  if (box->current == saveas && box->option_icon != NULL)
+    wuss_icon_set_disabled(wuss_dialogue_window(box->dialogue),
+                           box->option_icon, disabled);
 }
 
 int wuss_saveas_get_option(const wuss_saveas_t *saveas)

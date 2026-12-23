@@ -1655,10 +1655,19 @@ ColourSetOK: ;
       if (strcmp(wuss_saveas_get_path(sa), "Back") != 0) goto SaveAsFail;
       if (strcmp(wuss_icon_get_text(sa_leaf), "Other") != 0) goto SaveAsFail;
 
+      /* an option shaded while another handle shows is shaded on return, and
+       * keeps its state */
+      wuss_saveas_set_option_disabled(sa, 1);
+
       rc = wuss_saveas_open(sa);
       if (rc != result_OK) goto SaveAsFail;
       if (strcmp(wuss_icon_get_text(sa_leaf), "Back") != 0) goto SaveAsFail;
       if (sawin->nicons != 5 || !wuss_saveas_get_option(sa)) goto SaveAsFail;
+      if (!(sawin->icons[4]->spec.flags & wuss_ICON_FLAGS_DISABLED))
+        goto SaveAsFail;
+      wuss_saveas_set_option_disabled(sa, 0);
+      if (sawin->icons[4]->spec.flags & wuss_ICON_FLAGS_DISABLED)
+        goto SaveAsFail;
 
       wuss_saveas_destroy(sa2);
       if (sawuss->saveas == NULL) goto SaveAsFail;

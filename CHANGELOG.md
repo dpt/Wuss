@@ -12,9 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Framing: a new app to arrange images on a page. Drop image files on it, then
   select, move, delete or restack them. Set the page's size and background
-  colour, choose the dithering and save the page as a PNG. Object > Arrange
-  aligns the selected images with the page, packs them or spaces them out.
-  Undo and redo up to 32 steps.
+  colour, choose the dithering and save the page, or only the area around the
+  selected images, as a PNG. Object > Arrange aligns the selected images with
+  the page, packs them or spaces them out. Undo and redo up to 32 steps.
 - Lettering: C1 Controls and Latin-1 Supplement preview samples.
 - Lettering: a Languages submenu of preview samples, with a pangram in each
   language that Latin-1 covers.
@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   symbol font, not as a hollow box.
 - Shortcuts: lists mouse actions as well as keys.
 - `wuss_shortcut_draw` draws a shortcut label in a keycap, as menus do.
+- `wuss_saveas_set_option_disabled` shades a Save As dialogue's option button.
 - Reading and Jottings: Markdown headings show in larger or bold faces, by
   level, and code in a monospaced face. They used to show only in a tint.
 - `wuss_treeview` gadget: a collapsible tree of wrapped text labels, ported from

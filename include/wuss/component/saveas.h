@@ -201,7 +201,17 @@ void wuss_saveas_set_bitmap_fn(wuss_saveas_t           *saveas,
 result_t wuss_saveas_set_option(wuss_saveas_t *saveas, const char *label);
 
 /**
- * Whether the option button is on.
+ * Shade or unshade the option button, e.g. while it does not apply. Can be
+ * called while the dialogue is open. A shaded option ignores clicks but
+ * keeps its state, which wuss_saveas_get_option still returns.
+ *
+ * \param[in] saveas   Handle.
+ * \param[in] disabled Non-zero to shade the option, zero to unshade it.
+ */
+void wuss_saveas_set_option_disabled(wuss_saveas_t *saveas, int disabled);
+
+/**
+ * Whether the option button is on, shaded or not.
  *
  * \param[in] saveas Handle.
  * \return Non-zero if on; zero if off or if there is no option.
