@@ -24,6 +24,7 @@ result_t doughnut_app_create(wuss_t *wuss);
 result_t duckling_app_create(wuss_t *wuss);
 result_t fern_app_create(wuss_t *wuss);
 result_t fireworks_app_create(wuss_t *wuss);
+result_t framing_app_create(wuss_t *wuss);
 result_t gradient_app_create(wuss_t *wuss);
 result_t greatescape_app_create(wuss_t *wuss);
 result_t greebling_app_create(wuss_t *wuss);
@@ -35,7 +36,6 @@ result_t minesweeping_app_create(wuss_t *wuss);
 result_t orbing_app_create(wuss_t *wuss);
 result_t oscillating_app_create(wuss_t *wuss);
 result_t pinboard_app_create(wuss_t *wuss);
-result_t placing_app_create(wuss_t *wuss);
 result_t pooling_app_create(wuss_t *wuss);
 result_t resizing_app_create(wuss_t *wuss);
 result_t saturn_app_create(wuss_t *wuss);
@@ -49,9 +49,9 @@ result_t viewing_app_create(wuss_t *wuss);
 /* The app descriptions of the tasks that load files, for a Filer's "Open
  * with" to list before the apps are installed */
 extern const taskapp_desc_t dithering_desc;
+extern const taskapp_desc_t framing_desc;
 extern const taskapp_desc_t hexing_desc;
 extern const taskapp_desc_t jottings_desc;
-extern const taskapp_desc_t placing_desc;
 extern const taskapp_desc_t resizing_desc;
 extern const taskapp_desc_t viewing_desc;
 

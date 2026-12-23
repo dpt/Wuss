@@ -1,4 +1,4 @@
-/* wuss/tasks/placing/placing-arrange.c -- Placing's Arrange dialogue */
+/* wuss/tasks/framing/framing-arrange.c -- Framing's Arrange dialogue */
 
 #ifdef WUSS_APP
 
@@ -18,7 +18,7 @@
 #include "wuss/menu.h"
 
 #include "../common/common.h"
-#include "placing-arrange.h"
+#include "framing-arrange.h"
 
 /* ----------------------------------------------------------------------- */
 
@@ -28,8 +28,8 @@
 enum
 {
   PA_ICON_LABEL,
-  PA_ICON_RADIO, /* placing_ARRANGE__LIMIT of them */
-  PA_ICON_SPACING_LABEL = PA_ICON_RADIO + placing_ARRANGE__LIMIT,
+  PA_ICON_RADIO, /* framing_ARRANGE__LIMIT of them */
+  PA_ICON_SPACING_LABEL = PA_ICON_RADIO + framing_ARRANGE__LIMIT,
   PA_ICON_SPACING,
   PA_ICON__ROW, /* icons in a row */
   PA_ICON_CANCEL = 2 * PA_ICON__ROW,
@@ -59,15 +59,15 @@ static const char *const g_arrange_names[2][PA_ICON__ROW] =
 
 /* ----------------------------------------------------------------------- */
 
-void placing_arrange_spans(const placing_axis_t *axis,
+void framing_arrange_spans(const framing_axis_t *axis,
                            int                   page,
-                           placing_span_t       *spans,
+                           framing_span_t       *spans,
                            int                   n)
 {
   int             first;
   int             room;
   int             i;
-  placing_span_t *s;
+  framing_span_t *s;
   int             before; /* the sizes of the spans before this one */
   int             rank;   /* and their count */
   int             j;
@@ -85,19 +85,19 @@ void placing_arrange_spans(const placing_axis_t *axis,
     s = &spans[i];
     switch (axis->arrange)
     {
-    case placing_ARRANGE_START:
+    case framing_ARRANGE_START:
       s->to = 0;
       break;
 
-    case placing_ARRANGE_END:
+    case framing_ARRANGE_END:
       s->to = page - s->size;
       break;
 
-    case placing_ARRANGE_CENTRE:
+    case framing_ARRANGE_CENTRE:
       s->to = (page - s->size) / 2;
       break;
 
-    case placing_ARRANGE_SPREAD:
+    case framing_ARRANGE_SPREAD:
       /* ponytail: O(n^2) in the images selected; sort if they reach
        * thousands */
       before = 0;
@@ -109,7 +109,7 @@ void placing_arrange_spans(const placing_axis_t *axis,
           rank++;
         }
 
-      if (axis->spacing != placing_SPACING_EVEN)
+      if (axis->spacing != framing_SPACING_EVEN)
         s->to = first + before + rank * axis->spacing;
       else if (n > 1)
         s->to = before + room * rank / (n - 1);
@@ -208,7 +208,7 @@ static result_t arrangedlg_layout(const wuss_t *wuss,
   return result_OK;
 }
 
-static result_t arrangedlg_relayout(placing_arrangedlg_t *dlg)
+static result_t arrangedlg_relayout(framing_arrangedlg_t *dlg)
 {
   result_t       rc;
   size2d_t       size;
@@ -238,10 +238,10 @@ static result_t arrangedlg_relayout(placing_arrangedlg_t *dlg)
 static result_t arrangedlg_fillout(void *opaque)
 {
   result_t              rc;
-  placing_arrangedlg_t *dlg;
+  framing_arrangedlg_t *dlg;
   wuss_window_t        *window;
   int                   row;
-  const placing_axis_t *axis;
+  const framing_axis_t *axis;
   wuss_icon_t         **icons;
   char                  text[PA_DIGITS + 2];
 
@@ -256,7 +256,7 @@ static result_t arrangedlg_fillout(void *opaque)
     wuss_icon_set_selected(window, icons[PA_ICON_RADIO + axis->arrange], 1);
 
     text[0] = '\0';
-    if (axis->spacing != placing_SPACING_EVEN)
+    if (axis->spacing != framing_SPACING_EVEN)
       snprintf(text, sizeof(text), "%d", axis->spacing);
     rc = wuss_icon_set_text(window, icons[PA_ICON_SPACING], text);
     if (rc != result_OK)
@@ -267,7 +267,7 @@ static result_t arrangedlg_fillout(void *opaque)
 }
 
 /* close the menu that shows the dialogue, telling the task */
-static void arrangedlg_dismiss(placing_arrangedlg_t *dlg)
+static void arrangedlg_dismiss(framing_arrangedlg_t *dlg)
 {
   wuss_menu_dismiss(dlg->instance->menu_handle);
 }
@@ -285,9 +285,9 @@ static result_t arrangedlg_cancel(wuss_button_t button, void *opaque)
 static result_t arrangedlg_apply(wuss_button_t button, void *opaque)
 {
   result_t              rc;
-  placing_arrangedlg_t *dlg;
+  framing_arrangedlg_t *dlg;
   int                   row;
-  placing_axis_t       *axis;
+  framing_axis_t       *axis;
   wuss_icon_t         **icons;
   int                   i;
   const char           *text;
@@ -299,14 +299,14 @@ static result_t arrangedlg_apply(wuss_button_t button, void *opaque)
     axis  = &dlg->axes[row];
     icons = &dlg->icons[row * PA_ICON__ROW];
 
-    axis->arrange = placing_ARRANGE_NONE;
-    for (i = 0; i < placing_ARRANGE__LIMIT; i++)
+    axis->arrange = framing_ARRANGE_NONE;
+    for (i = 0; i < framing_ARRANGE__LIMIT; i++)
       if (wuss_icon_get_selected(icons[PA_ICON_RADIO + i]))
-        axis->arrange = (placing_arrange_t) i;
+        axis->arrange = (framing_arrange_t) i;
 
     /* the field takes only digits, and few enough to fit an int */
     text          = wuss_icon_get_text(icons[PA_ICON_SPACING]);
-    axis->spacing = (text[0] == '\0') ? placing_SPACING_EVEN : atoi(text);
+    axis->spacing = (text[0] == '\0') ? framing_SPACING_EVEN : atoi(text);
   }
 
   /* before the menu closes, as that can clear the selection */
@@ -320,9 +320,9 @@ static result_t arrangedlg_apply(wuss_button_t button, void *opaque)
 
 /* ----------------------------------------------------------------------- */
 
-result_t placing_arrangedlg_create(placing_arrangedlg_t *dlg,
+result_t framing_arrangedlg_create(framing_arrangedlg_t *dlg,
                                    taskapp_instance_t   *instance,
-                                   placing_arrange_fn_t *apply)
+                                   framing_arrange_fn_t *apply)
 {
   result_t               rc;
   size2d_t               size;
@@ -386,13 +386,13 @@ result_t placing_arrangedlg_create(placing_arrangedlg_t *dlg,
   return wuss_dialogue_set_actions(dlg->dialogue, actions, 2);
 }
 
-void placing_arrangedlg_destroy(placing_arrangedlg_t *dlg)
+void framing_arrangedlg_destroy(framing_arrangedlg_t *dlg)
 {
   wuss_dialogue_destroy(dlg->dialogue);
   dlg->dialogue = NULL;
 }
 
-result_t placing_arrangedlg_event(placing_arrangedlg_t *dlg,
+result_t framing_arrangedlg_event(framing_arrangedlg_t *dlg,
                                   const wuss_event_t   *event)
 {
   result_t rc;

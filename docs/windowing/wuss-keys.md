@@ -110,7 +110,7 @@ Menu shortcuts (fire when the task has the focus):
 
 | Key           | Action          | Tasks                                                                                                                                                                 |
 | ------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks gradient greebling hexing lettering oscillating orbing painting placing resizing saturn sofa texturing |
+| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa texturing |
 | Ctrl-R        | Randomise       | checker doughnut fern gradient greebling orbing oscillating saturn sofa texturing                                                                                     |
 | R             | Reset           | checker curving doughnut fern gradient orbing oscillating saturn sofa                                                                                                 |
 | Space         | Pause           | ball dithering doughnut fern fireworks oscillating saturn sofa                                                                                                        |
@@ -123,8 +123,8 @@ Menu shortcuts (fire when the task has the focus):
 | 1-4           | Choose light    | orbing                                                                                                                                                                |
 | C             | Light colour    | orbing                                                                                                                                                                |
 | M             | Mutate          | orbing texturing                                                                                                                                                      |
-| F8            | Undo            | hexing lettering painting placing                                                                                                                                     |
-| F9            | Redo            | hexing lettering painting placing                                                                                                                                     |
+| F8            | Undo            | framing hexing lettering painting                                                                                                                                     |
+| F9            | Redo            | framing hexing lettering painting                                                                                                                                     |
 | Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
 | Delete        | Clear (glyph)   | lettering                                                                                                                                                             |
 | F4            | Find (character) | lettering                                                                                                                                                            |
@@ -140,13 +140,13 @@ Menu shortcuts (fire when the task has the focus):
 | F6            | Sort by name    | tagging                                                                                                                                                               |
 | Ctrl-F3       | Selected first  | tagging                                                                                                                                                               |
 | Ctrl-R K N    | Rename, Delete, New tag | tagging                                                                                                                                                       |
-| Ctrl-A Z      | Select all, Clear selection | filing placing                                                                                                                                            |
+| Ctrl-A Z      | Select all, Clear selection | filing framing                                                                                                                                            |
 | Insert / Ctrl-D | New directory | filing                                                                                                                                                                |
 | Ctrl-B        | Open parent     | appsfiler filing                                                                                                                                                      |
 | Ctrl-C R N I F T S | Copy, Rename, Count, Info, Find, Set type, Stamp | filing                                                                                                                   |
 | Delete / Ctrl-X | Delete        | filing                                                                                                                                                                |
-| Delete        | Delete          | placing                                                                                                                                                               |
-| Ctrl-F B      | Bring to front, Send to back | placing                                                                                                                                                  |
+| Delete        | Delete          | framing                                                                                                                                                               |
+| Ctrl-F B      | Bring to front, Send to back | framing                                                                                                                                                  |
 | F1 / Backspace | Help           | filing                                                                                                                                                                |
 | F2 F3 F4      | Large icons, Small icons, Full info | appsfiler filing                                                                                                                                  |
 | Shift-F1..F4  | Sort by name, type, size, date | filing                                                                                                                                                 |
@@ -163,10 +163,10 @@ Direct keys:
 | ----------------------------------- | ------------------- | ------------------------------------------------------- |
 | appsfiler filing                    | Arrows              | Move cursor                                             |
 | appsfiler filing                    | Return              | Open item                                               |
-| appsfiler filing placing            | Home / End          | Scroll to top / bottom                                  |
-| appsfiler filing placing            | Page Up / Page Down | Scroll a page                                           |
-| appsfiler filing placing            | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
-| appsfiler filing placing            | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
+| appsfiler filing framing            | Home / End          | Scroll to top / bottom                                  |
+| appsfiler filing framing            | Page Up / Page Down | Scroll a page                                           |
+| appsfiler filing framing            | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
+| appsfiler filing framing            | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
 | ball chars clock fireworks          | menu shortcuts only | as above                                                |
 | checker                             | Left / Right        | Previous / next pattern                                 |
 | checker                             | Up / Down           | Wider / narrower bands                                  |
@@ -323,6 +323,9 @@ Notes:
 | effecting texturing                  | SELECT-drag                   | Reorder the effects (list window)                                 |
 | fern saturn                          | SELECT / ADJUST               | Next / previous seed                                              |
 | fireworks                            | SELECT / ADJUST               | Explosion / fleck explosion                                       |
+| framing                              | SELECT / ADJUST               | Select / toggle an image                                          |
+| framing                              | SELECT-drag                   | Move the selected images                                          |
+| framing                              | SELECT-drag / ADJUST-drag     | On the background: select in a box / add a box to the selection   |
 | gradient                             | SELECT / ADJUST               | Next / previous dither matrix                                     |
 | gradient                             | ADJUST-drag                   | Saturation (across), brightness (up and down)                     |
 | greebling                            | SELECT / ADJUST               | Reseed / next palette                                             |
@@ -349,9 +352,6 @@ Notes:
 | pinboard                             | SELECT / ADJUST               | Select / toggle a pin                                             |
 | pinboard                             | Double SELECT / SELECT-drag   | Open / move a pin                                                 |
 | pinboard                             | Shift and drop                | Set the image as the backdrop                                     |
-| placing                              | SELECT / ADJUST               | Select / toggle an image                                          |
-| placing                              | SELECT-drag                   | Move the selected images                                          |
-| placing                              | SELECT-drag / ADJUST-drag     | On the background: select in a box / add a box to the selection   |
 | resizing viewing                     | SELECT-drag                   | Pan the image (viewing tiled: move the tiles)                     |
 | sofa                                 | SELECT / ADJUST               | Pause / next model                                                |
 | sudoku                               | SELECT / ADJUST               | Move the cursor, then next / previous digit                       |

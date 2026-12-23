@@ -1,4 +1,4 @@
-/* wuss/tasks/placing/placing-history.c -- Placing's undo history */
+/* wuss/tasks/framing/framing-history.c -- Framing's undo history */
 
 #include <stdlib.h>
 #include <string.h>
@@ -10,11 +10,11 @@
 #include "base/utils.h"
 #include "utils/array.h"
 
-#include "placing-history.h"
+#include "framing-history.h"
 
 /* ----------------------------------------------------------------------- */
 
-static int doc_holds(const placing_doc_t *doc, const void *base)
+static int doc_holds(const framing_doc_t *doc, const void *base)
 {
   int i;
 
@@ -27,9 +27,9 @@ static int doc_holds(const placing_doc_t *doc, const void *base)
 
 /* Free a document that is no longer in the history, and the pixels that
  * nothing else holds. live can be NULL. */
-static void doc_free(const placing_history_t *h,
-                     const placing_doc_t     *live,
-                     placing_doc_t           *doc)
+static void doc_free(const framing_history_t *h,
+                     const framing_doc_t     *live,
+                     framing_doc_t           *doc)
 {
   int   i;
   void *base;
@@ -51,7 +51,7 @@ static void doc_free(const placing_history_t *h,
 }
 
 /* Whether two documents match, whatever is selected */
-static int doc_same(const placing_doc_t *a, const placing_doc_t *b)
+static int doc_same(const framing_doc_t *a, const framing_doc_t *b)
 {
   int i;
 
@@ -71,10 +71,10 @@ static int doc_same(const placing_doc_t *a, const placing_doc_t *b)
 
 /* ----------------------------------------------------------------------- */
 
-result_t placing_history_begin(placing_history_t   *h,
-                               const placing_doc_t *live)
+result_t framing_history_begin(framing_history_t   *h,
+                               const framing_doc_t *live)
 {
-  placing_doc_t copy;
+  framing_doc_t copy;
 
   copy           = *live;
   copy.items     = NULL;
@@ -91,9 +91,9 @@ result_t placing_history_begin(placing_history_t   *h,
   return result_OK;
 }
 
-void placing_history_end(placing_history_t *h, const placing_doc_t *live)
+void framing_history_end(framing_history_t *h, const framing_doc_t *live)
 {
-  placing_doc_t doc;
+  framing_doc_t doc;
 
   if (doc_same(&h->before, live))
   {
@@ -109,7 +109,7 @@ void placing_history_end(placing_history_t *h, const placing_doc_t *live)
     doc = h->steps[--h->nsteps];
     doc_free(h, live, &doc);
   }
-  if (h->nsteps == PLACING_UNDO_MAX)
+  if (h->nsteps == FRAMING_UNDO_MAX)
   {
     doc = h->steps[0];
     array_delete_element(h->steps, sizeof(*h->steps), h->nsteps, 0);
@@ -122,7 +122,7 @@ void placing_history_end(placing_history_t *h, const placing_doc_t *live)
   memset(&h->before, 0, sizeof(h->before));
 }
 
-int placing_history_step(placing_history_t *h, placing_doc_t *live, int redo)
+int framing_history_step(framing_history_t *h, framing_doc_t *live, int redo)
 {
   int i;
 
@@ -136,9 +136,9 @@ int placing_history_step(placing_history_t *h, placing_doc_t *live, int redo)
   return 1;
 }
 
-void placing_history_free(placing_history_t *h, placing_doc_t *live)
+void framing_history_free(framing_history_t *h, framing_doc_t *live)
 {
-  placing_doc_t doc;
+  framing_doc_t doc;
 
   doc = h->before;
   memset(&h->before, 0, sizeof(h->before));

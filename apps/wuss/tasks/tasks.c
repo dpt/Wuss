@@ -111,10 +111,10 @@ g_image_tasks[] =
 {
   { "Dithering", dithering_app_create },
   { "Effecting", effecting_app_create },
+  { "Framing", framing_app_create },
   { "Gradient", gradient_app_create },
   { "Orbing", orbing_app_create },
   { "Painting", painting_app_create },
-  { "Placing", placing_app_create },
   { "Resizing", resizing_app_create },
   { "Texturing", texturing_app_create },
   { "Viewing", viewing_app_create }
@@ -652,10 +652,10 @@ static const taskapp_desc_t *const g_editors[] =
 {
   &dithering_desc,
   &effecting_desc,
+  &framing_desc,
   &hexing_desc,
   &jottings_desc,
   &painting_desc,
-  &placing_desc,
   &reading_desc,
   &resizing_desc,
   &viewing_desc
