@@ -632,19 +632,6 @@ static result_t placing_fit(placing_task_t *task)
                          SIZE2D(32, 32));
 }
 
-/* Show the document after a change to its page */
-static result_t placing_page_changed(placing_task_t *task)
-{
-  result_t rc;
-
-  rc = placing_fit(task);
-  wuss_window_invalidate_visible(task->base.window);
-  if (rc != result_OK)
-    return rc;
-
-  return placing_info_update(task);
-}
-
 /* Set the Canvas dialogue for the page */
 static result_t placing_canvas_update(placing_task_t *task)
 {
@@ -653,10 +640,12 @@ static result_t placing_canvas_update(placing_task_t *task)
 }
 
 /* Undo, or redo the last step undone. The selection changes to what it was
- * then. */
+ * then. The window keeps its size, even if the page's changes. */
 static result_t placing_undo(placing_task_t *task, int redo)
 {
-  result_t rc;
+  result_t   rc;
+  stagebox_t boxes[stage_MAX_BOXES];
+  size_t     nboxes;
 
   placing_drag_end(task);
   if (task->menu_selected)
@@ -670,7 +659,13 @@ static result_t placing_undo(placing_task_t *task, int redo)
   if (rc != result_OK)
     return rc;
 
-  return placing_page_changed(task);
+  /* also redraws the whole window */
+  rc = wuss_window_set_doc(task->base.window,
+                           placing_stage(task, SIZE2D(0, 0), boxes, &nboxes));
+  if (rc != result_OK)
+    return rc;
+
+  return placing_info_update(task);
 }
 
 /* paintingnew_accept_fn_t: opaque is the placing_task_t. Images keep their
@@ -703,7 +698,12 @@ static result_t placing_canvas_accept(const paintingnew_params_t *params,
   }
   placing_end(task);
 
-  return placing_page_changed(task);
+  rc = placing_fit(task);
+  wuss_window_invalidate_visible(task->base.window);
+  if (rc != result_OK)
+    return rc;
+
+  return placing_info_update(task);
 }
 
 static result_t placing_init(placing_task_t *task)
