@@ -66,7 +66,8 @@ struct wuss_treeview
   int              avail;   /* content width laid out to */
   wuss_colour_t    background;
   wuss_colour_t    highlight;
-  int              full_extent; /* document fits every node, shown or not */
+  int              full_width; /* document is as wide as every node needs,
+                                * shown or not */
 
   wuss_treeview_leaf_fn_t *leaf_fn; /* draws the leaves, or NULL */
   int                      leaf_width;
@@ -106,7 +107,7 @@ static int treeview_min_text_width(const wuss_treeview_t *tv)
 static int treeview_text_width(const wuss_treeview_t *tv,
                                const treeview_node_t *node)
 {
-  if (tv->full_extent)
+  if (tv->full_width)
     return INT_MAX; /* wrapping would vary the extent with the window */
 
   return MAX(tv->avail - treeview_node_x(tv, node) - tv->cell -
@@ -212,7 +213,7 @@ static void treeview_reflow(wuss_treeview_t *tv)
   wuss_t          *wuss;
   treeview_node_t *node;
   size2d_t         max;
-  int              pad, y, bottom, widest, shown, i;
+  int              pad, y, widest, shown, i;
 
   wuss      = tv->window->task->wuss;
   pad       = TREEVIEW_MARGIN;
@@ -220,19 +221,17 @@ static void treeview_reflow(wuss_treeview_t *tv)
   tv->avail = treeview_content_width(tv);
 
   y      = pad;
-  bottom = pad;
   widest = 0;
   shown  = 0; /* the next visible node */
   for (i = 0; i < tv->nnodes; i++)
   {
-    if (i != shown && !tv->full_extent)
+    if (i != shown && !tv->full_width)
       continue;
 
     node = &tv->nodes[i];
     treeview_measure(tv, i);
-    bottom += node->nlines * tv->cell;
-    widest  = MAX(widest, treeview_node_x(tv, node) + tv->cell +
-                          MAX(node->width, treeview_min_text_width(tv)));
+    widest = MAX(widest, treeview_node_x(tv, node) + tv->cell +
+                         MAX(node->width, treeview_min_text_width(tv)));
     if (i == shown)
     {
       node->y = y;
@@ -249,9 +248,9 @@ static void treeview_reflow(wuss_treeview_t *tv)
                                   SIZE2D(MIN(widest, max.w),
                                          tv->cell + 2 * pad));
   (void) wuss_window_set_doc(tv->window,
-                             SIZE2D(tv->full_extent ? widest
-                                                    : MAX(max.w, widest),
-                                    MAX(bottom, pad + tv->cell) + pad));
+                             SIZE2D(tv->full_width ? widest
+                                                   : MAX(max.w, widest),
+                                    MAX(y, pad + tv->cell) + pad));
   wuss_window_invalidate_visible(tv->window);
 }
 
@@ -486,7 +485,7 @@ result_t wuss_treeview_create(wuss_window_t *window, wuss_treeview_t **out)
   tv->nnodes      = 0;
   tv->background  = wuss_COLOUR_WINDOW;
   tv->highlight   = wuss_NO_BACKGROUND;
-  tv->full_extent = 0;
+  tv->full_width  = 0;
 
   tv->leaf_fn     = NULL;
   tv->leaf_width  = 0;
@@ -544,9 +543,9 @@ void wuss_treeview_set_background(wuss_treeview_t *tv, wuss_colour_t colour)
   wuss_window_invalidate_visible(tv->window);
 }
 
-void wuss_treeview_set_full_extent(wuss_treeview_t *tv, int full)
+void wuss_treeview_set_full_width(wuss_treeview_t *tv, int full)
 {
-  tv->full_extent = full != 0;
+  tv->full_width = full != 0;
   treeview_reflow(tv);
 }
 

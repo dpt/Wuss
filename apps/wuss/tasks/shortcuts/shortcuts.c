@@ -842,7 +842,7 @@ static result_t shortcuts_init(shortcuts_task_t *task)
   wuss_treeview_expand_all(task->tv, 0);
   wuss_treeview_expand(task->tv, 0, 1); /* the first category */
   wuss_treeview_expand(task->tv, 1, 1); /* and its first group */
-  wuss_treeview_set_full_extent(task->tv, 1);
+  wuss_treeview_set_full_width(task->tv, 1);
 
   WUSS_MENU_ITEM(task->menu_items, SHORTCUTS_MENU_EXPAND_ALL, "Expand all",
                  wuss_MENU_ITEM_NONE);
@@ -857,10 +857,6 @@ static result_t shortcuts_init(shortcuts_task_t *task)
 static void shortcuts_menu_select(shortcuts_task_t *task, int index)
 {
   wuss_treeview_expand_all(task->tv, index == SHORTCUTS_MENU_EXPAND_ALL);
-
-  /* the extent stays tall, so go back to where the collapsed tree is */
-  if (index == SHORTCUTS_MENU_COLLAPSE_ALL)
-    wuss_window_set_scroll(task->base.window, POINT(0, 0));
 }
 
 static result_t shortcuts_handle(wuss_window_t      *window,

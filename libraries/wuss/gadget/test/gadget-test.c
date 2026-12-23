@@ -1516,14 +1516,14 @@ TagCloudOK: ;
     wuss_treeview_expand(tv, 0, 1);
     if (tvwin->doc.h != 2 * base + 5 * cell) goto TreeViewFail;
 
-    /* a full extent counts the collapsed nodes */
-    wuss_treeview_set_full_extent(tv, 1);
-    if (tvwin->doc.h != 2 * base + 6 * cell) goto TreeViewFail;
+    /* a full width counts the collapsed nodes, but the height does not */
+    wuss_treeview_set_full_width(tv, 1);
+    if (tvwin->doc.h != 2 * base + 5 * cell) goto TreeViewFail;
     i = tvwin->doc.w;
     wuss_treeview_expand_all(tv, 1);
     if (tvwin->doc.h != 2 * base + 6 * cell) goto TreeViewFail;
     if (tvwin->doc.w != i) goto TreeViewFail;
-    wuss_treeview_set_full_extent(tv, 0);
+    wuss_treeview_set_full_width(tv, 0);
 
     /* a new background repaints the content's corner */
     i = (int) px[tvcontent.y0 * 200 + tvcontent.x0];

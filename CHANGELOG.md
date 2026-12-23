@@ -44,7 +44,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `wuss_treeview` gadget: a collapsible tree of wrapped text labels, ported from
   PrivateEye. `wuss_treeview_set_leaf_draw` lets the task draw the leaves.
   `wuss_treeview_set_background` sets its background, and
-  `wuss_treeview_set_full_extent` sizes the document for the expanded tree.
+  `wuss_treeview_set_full_width` makes the document as wide as the expanded
+  tree.
 
 ### Changed
 

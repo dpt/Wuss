@@ -14,8 +14,8 @@
  * The gadget owns no icons and draws the tree itself, so the task must
  * forward wuss_EVENT_REDRAW, wuss_EVENT_MOUSE, wuss_EVENT_OPEN and
  * wuss_EVENT_RELAYOUT to \ref wuss_treeview_handle_event. The gadget sets
- * the window's document extent to match the visible nodes, or the whole tree
- * (see \ref wuss_treeview_set_full_extent).
+ * the window's document extent to match the visible nodes. Its width can
+ * cover the whole tree instead (see \ref wuss_treeview_set_full_width).
  *
  * Built only when WUSS_GADGETS is defined.
  */
@@ -110,15 +110,16 @@ void wuss_treeview_set_background(wuss_treeview_t *treeview,
                                   wuss_colour_t    colour);
 
 /**
- * Choose what the window's document extent covers. Reflows and redraws.
+ * Choose what the width of the window's document extent covers. The height
+ * always fits the visible nodes. Reflows and redraws.
  *
  * \param[in] treeview Handle.
- * \param[in] full     Non-zero to fix the extent at the size of the whole
- *                     tree when expanded, whichever nodes are collapsed.
- *                     Labels then do not wrap to the window. Zero (the
- *                     default) to fit the visible nodes.
+ * \param[in] full     Non-zero to fix the width at that of the whole tree
+ *                     when expanded, whichever nodes are collapsed. Labels
+ *                     then do not wrap to the window. Zero (the default) to
+ *                     wrap labels to the window.
  */
-void wuss_treeview_set_full_extent(wuss_treeview_t *treeview, int full);
+void wuss_treeview_set_full_width(wuss_treeview_t *treeview, int full);
 
 /**
  * Set the colour drawn behind the labels of nodes with no children. Redraws.
