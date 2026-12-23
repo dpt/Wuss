@@ -191,7 +191,7 @@ Direct keys:
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
 | framing                             | Arrows              | Nudge selection (Shift = 8 pixels)                      |
-| framing                             | Tab / Shift-Tab     | Select the next / previous image                        |
+| framing                             | Tab / Shift-Tab     | Select the next / previous image and scroll to it       |
 | framing                             | Escape              | Cancel a drag, putting the images back                  |
 | greebling                           | Left / Right        | Previous / next palette (Right = ADJUST)                |
 | greebling                           | Space               | Reseed (SELECT)                                         |

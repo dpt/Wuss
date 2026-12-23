@@ -1712,8 +1712,31 @@ static result_t framing_cancel(framing_task_t *task)
   return result_OK;
 }
 
+/* Scroll by the least that shows all of an item, or the top left of one that
+ * is too big to fit */
+static void framing_scroll_to(framing_task_t       *task,
+                              const framing_item_t *item)
+{
+  box_t    content;
+  size2d_t view;
+  point_t  scroll;
+  box_t    box;
+
+  wuss_window_get_content_bounds(task->base.window, &content);
+  view = box_size(&content);
+  wuss_window_get_scroll(task->base.window, &scroll);
+
+  box = framing_item_box(item, framing_origin(task));
+  box_grow(&box, 1); /* its selection outline */
+  box_translated(&box, -scroll.x, -scroll.y, &box);
+
+  wuss_window_scroll_by(task->base.window,
+                        POINT(MIN(MAX(box.x1 - view.w, 0), box.x0),
+                              MIN(MAX(box.y1 - view.h, 0), box.y0)));
+}
+
 /* Select only the next image in front of the selection, or behind it if back,
- * wrapping round. This reaches images that others cover. */
+ * wrapping round, and scroll to it. This reaches images that others cover. */
 static result_t framing_select_next(framing_task_t *task, int back)
 {
   int n;
@@ -1734,6 +1757,7 @@ static result_t framing_select_next(framing_task_t *task, int back)
   framing_drag_end(task);
   framing_select_all(task, 0);
   framing_select(task, i, 1);
+  framing_scroll_to(task, &task->doc.items[i]);
   return result_OK;
 }
 
