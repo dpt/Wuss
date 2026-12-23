@@ -64,6 +64,7 @@ enum
 {
   FRAMING_EDIT_UNDO,
   FRAMING_EDIT_REDO,
+  FRAMING_EDIT_DUPLICATE,
   FRAMING_EDIT_DELETE,
   FRAMING_EDIT_SELECT_ALL,
   FRAMING_EDIT_CLEAR_SELECTION,
@@ -187,9 +188,12 @@ typedef struct framing_task
   int                  lead;     /* and which image: the one a locked drag
                                   * keeps on the grid */
   point_t              dragged;  /* how far the selection has moved since */
+  int                  nudging;  /* the last change was a nudge, so another
+                                  * joins its undo step */
   int                  grid;     /* spacing, in pixels */
   int                  grid_shown;
-  int                  grid_locked; /* a drag moves from line to line */
+  int                  grid_locked; /* a drag or nudge moves from line to
+                                     * line */
   int                  menu_selected; /* the selection is an image that MENU
                                        * selected, for as long as its menu is
                                        * open */
@@ -489,6 +493,8 @@ static void framing_menu_update(framing_task_t *task)
                               task->history.nundo == 0);
   wuss_menu_disable_item_live(h, &task->edit_menu, FRAMING_EDIT_REDO,
                               task->history.nundo == task->history.nsteps);
+  wuss_menu_disable_item_live(h, &task->edit_menu, FRAMING_EDIT_DUPLICATE,
+                              n == 0);
   wuss_menu_disable_item_live(h, &task->edit_menu, FRAMING_EDIT_DELETE,
                               n == 0);
   wuss_menu_disable_item_live(h, &task->edit_menu, FRAMING_EDIT_SELECT_ALL,
@@ -526,13 +532,18 @@ static result_t framing_info_update(framing_task_t *task)
   unsigned long long bytes;
   int                i;
   const bitmap_t    *bm;
+  int                j;
   char               n[numfmt_GROUPED_MAX];
 
   bytes = 0;
   for (i = 0; i < task->doc.nitems; i++)
   {
-    bm     = &task->doc.items[i].bitmap;
-    bytes += (unsigned long long) bm->rowbytes * bm->size.h;
+    bm = &task->doc.items[i].bitmap;
+    for (j = 0; j < i; j++)
+      if (task->doc.items[j].bitmap.base == bm->base)
+        break;
+    if (j == i) /* else a duplicate, which shares its pixels */
+      bytes += (unsigned long long) bm->rowbytes * bm->size.h;
   }
 
   snprintf(page, sizeof(page), "%d x %d pixels", task->doc.page.w,
@@ -576,6 +587,7 @@ static void framing_drag_end(framing_task_t *task)
  * failure do not make the change. */
 static result_t framing_begin(framing_task_t *task)
 {
+  task->nudging = 0;
   framing_drag_end(task);
   return framing_history_begin(&task->history, &task->doc);
 }
@@ -586,6 +598,7 @@ static void framing_select(framing_task_t *task, int i, int selected)
   if (task->doc.items[i].selected == selected)
     return;
 
+  task->nudging               = 0;
   task->doc.items[i].selected = selected;
   framing_invalidate(task, &task->doc.items[i]);
   framing_menu_update(task);
@@ -1123,6 +1136,7 @@ static result_t framing_undo(framing_task_t *task, int redo)
   stagebox_t boxes[stage_MAX_BOXES];
   size_t     nboxes;
 
+  task->nudging = 0;
   framing_drag_end(task);
   if (task->menu_selected)
     framing_select_all(task, 0); /* MENU's selection is not to be kept */
@@ -1357,8 +1371,10 @@ static result_t framing_init(framing_task_t *task)
                           wuss_MENU_ITEM_NONE, "F8");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, FRAMING_EDIT_REDO, "Redo",
                           wuss_MENU_ITEM_NONE, "F9");
+  WUSS_MENU_ITEM_SHORTCUT(task->edit_items, FRAMING_EDIT_DUPLICATE,
+                          "Duplicate", wuss_MENU_ITEM_DASHED, "^D");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, FRAMING_EDIT_DELETE, "Delete",
-                          wuss_MENU_ITEM_DASHED, "DEL");
+                          wuss_MENU_ITEM_NONE, "DEL");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, FRAMING_EDIT_SELECT_ALL,
                           "Select all", wuss_MENU_ITEM_NONE, "^A");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, FRAMING_EDIT_CLEAR_SELECTION,
@@ -1367,10 +1383,10 @@ static result_t framing_init(framing_task_t *task)
                   NELEMS(task->edit_items));
 
   framing_choices_init(task);
-  WUSS_MENU_ITEM(task->view_items, FRAMING_VIEW_SHOW_GRID, "Show grid",
-                 wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->view_items, FRAMING_VIEW_LOCK_GRID, "Lock to grid",
-                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_SHORTCUT(task->view_items, FRAMING_VIEW_SHOW_GRID,
+                          "Show grid", wuss_MENU_ITEM_NONE, "G");
+  WUSS_MENU_ITEM_SHORTCUT(task->view_items, FRAMING_VIEW_LOCK_GRID,
+                          "Lock to grid", wuss_MENU_ITEM_NONE, "L");
   WUSS_MENU_ITEM_MENU(task->view_items, FRAMING_VIEW_GRID_SPACING,
                       "Grid spacing", wuss_MENU_ITEM_NONE,
                       &task->choices[FRAMING_CHOICE_GRID].menu);
@@ -1385,8 +1401,8 @@ static result_t framing_init(framing_task_t *task)
                           "Bring to front", wuss_MENU_ITEM_NONE, "^F");
   WUSS_MENU_ITEM_SHORTCUT(task->image_items, FRAMING_IMAGE_BACK,
                           "Send to back", wuss_MENU_ITEM_NONE, "^B");
-  WUSS_MENU_ITEM(task->image_items, FRAMING_IMAGE_SNAP, "Snap to grid",
-                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_SHORTCUT(task->image_items, FRAMING_IMAGE_SNAP,
+                          "Snap to grid", wuss_MENU_ITEM_NONE, "S");
   WUSS_MENU_ITEM_WINDOW(task->image_items, FRAMING_IMAGE_ARRANGE, "Arrange",
                         wuss_MENU_ITEM_PRE_OPEN,
                         wuss_dialogue_window(task->arrange.dialogue));
@@ -1508,16 +1524,100 @@ static result_t framing_redraw(framing_task_t     *task,
 
 /* ----------------------------------------------------------------------- */
 
-/* Move the selection with the pointer, now at p, as one: all of it stops when
- * any image reaches its limit. If locked to the grid, the image pressed on
- * stays on it and the others keep their places around that one. */
-static result_t framing_drag(framing_task_t *task, point_t p)
+/* The furthest that the selection can move as one: all of it stops when any
+ * image reaches its limit */
+static void framing_reach(const framing_task_t *task,
+                          point_t              *lo,
+                          point_t              *hi)
+{
+  int                   i;
+  const framing_item_t *item;
+
+  *lo = POINT(INT_MIN, INT_MIN);
+  *hi = POINT(INT_MAX, INT_MAX);
+  for (i = 0; i < task->doc.nitems; i++)
+  {
+    item = &task->doc.items[i];
+    if (!item->selected)
+      continue;
+    *lo = framing_limit(task, item, *lo);
+    *hi = framing_limit(task, item, *hi);
+  }
+}
+
+/* Copy the selected images to in front of the others, a little down and right:
+ * a grid space if locked to the grid. The copies become the selection. */
+static result_t framing_duplicate(framing_task_t *task)
 {
   result_t        rc;
-  point_t         delta;
+  int             nitems;
+  int             offset;
   point_t         lo, hi;
   int             i;
   framing_item_t *item;
+  framing_item_t *copy;
+
+  nitems = task->doc.nitems;
+  if (array_grow((void **) &task->doc.items, sizeof(*task->doc.items), nitems,
+                 &task->doc.allocated, framing_nselected(task), 8))
+    return result_OOM;
+
+  rc = framing_begin(task);
+  if (rc != result_OK)
+    return rc;
+
+  offset = task->grid_locked ? task->grid : FRAMING_CASCADE;
+  framing_reach(task, &lo, &hi);
+  for (i = 0; i < nitems; i++)
+  {
+    item = &task->doc.items[i];
+    if (!item->selected)
+      continue;
+
+    copy           = &task->doc.items[task->doc.nitems++];
+    *copy          = *item; /* and shares its pixels */
+    copy->pos.x   += MIN(offset, hi.x);
+    copy->pos.y   += MIN(offset, hi.y);
+    item->selected = 0;
+    framing_invalidate(task, item);
+    framing_invalidate(task, copy);
+  }
+
+  task->menu_selected = 0;
+  framing_end(task);
+  return framing_info_update(task);
+}
+
+/* Move the selection as one by delta, limited to lo to hi. If locked to the
+ * grid, image lead stays on it and the others keep their places around that
+ * one. Returns the move made. */
+static point_t framing_move_selected(framing_task_t *task,
+                                     int             lead,
+                                     point_t         delta,
+                                     point_t         lo,
+                                     point_t         hi)
+{
+  int i;
+
+  if (task->grid_locked)
+    delta = framing_snap_move(task, &task->doc.items[lead], delta, lo, hi);
+  else
+    delta = POINT(CLAMP(delta.x, lo.x, hi.x), CLAMP(delta.y, lo.y, hi.y));
+
+  for (i = 0; i < task->doc.nitems; i++)
+    if (task->doc.items[i].selected)
+      framing_move(task, &task->doc.items[i], delta);
+
+  return delta;
+}
+
+/* Move the selection with the pointer, now at p. If locked to the grid, it is
+ * the image pressed on that stays on it. */
+static result_t framing_drag(framing_task_t *task, point_t p)
+{
+  result_t rc;
+  point_t  delta;
+  point_t  lo, hi;
 
   if (!task->dragging)
   {
@@ -1532,31 +1632,131 @@ static result_t framing_drag(framing_task_t *task, point_t p)
 
   delta = POINT(p.x - task->press.x - task->dragged.x,
                 p.y - task->press.y - task->dragged.y);
-  lo    = POINT(INT_MIN, INT_MIN);
-  hi    = POINT(INT_MAX, INT_MAX);
-  for (i = 0; i < task->doc.nitems; i++)
-  {
-    item = &task->doc.items[i];
-    if (!item->selected)
-      continue;
-    lo = framing_limit(task, item, lo);
-    hi = framing_limit(task, item, hi);
-  }
-
-  if (task->grid_locked)
-    delta = framing_snap_move(task, &task->doc.items[task->lead], delta, lo,
-                              hi);
-  else
-    delta = POINT(CLAMP(delta.x, lo.x, hi.x), CLAMP(delta.y, lo.y, hi.y));
-  if (delta.x == 0 && delta.y == 0)
-    return result_OK;
-
-  for (i = 0; i < task->doc.nitems; i++)
-    if (task->doc.items[i].selected)
-      framing_move(task, &task->doc.items[i], delta);
+  framing_reach(task, &lo, &hi);
+  delta = framing_move_selected(task, task->lead, delta, lo, hi);
   task->dragged.x += delta.x;
   task->dragged.y += delta.y;
   return result_OK;
+}
+
+/* Move the selection one pixel in the arrow key's direction, or eight with
+ * Shift. If locked to the grid, move it at least to the next line. A run of
+ * nudges is one undo step. */
+static result_t framing_nudge(framing_task_t *task, int code, int mods)
+{
+  result_t rc;
+  int      lead;
+  int      step;
+  point_t  delta;
+  point_t  lo, hi;
+
+  for (lead = task->doc.nitems - 1; lead >= 0; lead--)
+    if (task->doc.items[lead].selected)
+      break;
+  if (lead < 0)
+    return result_WUSS_KEY_UNCLAIMED;
+
+  step    = (mods & wuss_KEY_MOD_SHIFT) ? 8 : 1;
+  delta.x = (code == wuss_KEY_LEFT) ? -step : (code == wuss_KEY_RIGHT) ? step
+                                                                       : 0;
+  delta.y = (code == wuss_KEY_UP)   ? -step : (code == wuss_KEY_DOWN)  ? step
+                                                                       : 0;
+
+  /* a snap must neither stay put nor go another way */
+  framing_reach(task, &lo, &hi);
+  if (delta.x >= 0)
+    lo.x = MIN(delta.x, 1);
+  if (delta.x <= 0)
+    hi.x = MAX(delta.x, -1);
+  if (delta.y >= 0)
+    lo.y = MIN(delta.y, 1);
+  if (delta.y <= 0)
+    hi.y = MAX(delta.y, -1);
+  if (lo.x > hi.x || lo.y > hi.y)
+    return result_OK; /* at its limit */
+
+  if (!task->nudging)
+  {
+    rc = framing_begin(task);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  (void) framing_move_selected(task, lead, delta, lo, hi);
+  task->menu_selected = 0;
+  if (task->nudging)
+    framing_menu_update(task);
+  else
+    framing_end(task);
+  task->nudging = 1;
+  return result_OK;
+}
+
+/* Cancel a drag, putting the images back, or a rubber band */
+static result_t framing_cancel(framing_task_t *task)
+{
+  if (!task->pressed && !task->band.active)
+    return result_WUSS_KEY_UNCLAIMED;
+
+  wuss_autoscroll_stop(task->base.wuss);
+  wuss_rubberband_end(&task->band, task->base.window);
+  task->pressed = 0;
+  if (task->dragging)
+  {
+    task->dragging = 0;
+    framing_history_cancel(&task->history, &task->doc);
+    framing_menu_update(task);
+    wuss_window_invalidate_visible(task->base.window);
+  }
+
+  return result_OK;
+}
+
+/* Select only the next image in front of the selection, or behind it if back,
+ * wrapping round. This reaches images that others cover. */
+static result_t framing_select_next(framing_task_t *task, int back)
+{
+  int n;
+  int step;
+  int i;
+
+  n = task->doc.nitems;
+  if (n == 0)
+    return result_WUSS_KEY_UNCLAIMED;
+
+  /* from the selected image nearest the way to go, else from off the end */
+  step = back ? -1 : 1;
+  for (i = back ? 0 : n - 1; i >= 0 && i < n; i -= step)
+    if (task->doc.items[i].selected)
+      break;
+  i = (i + step + n) % n;
+
+  framing_drag_end(task);
+  framing_select_all(task, 0);
+  framing_select(task, i, 1);
+  return result_OK;
+}
+
+/* Handle a key that is not a menu shortcut and has neither Ctrl nor Alt */
+static result_t framing_key(framing_task_t *task, int code, int mods)
+{
+  switch (code)
+  {
+  case wuss_KEY_ESCAPE:
+    return framing_cancel(task);
+
+  case wuss_KEY_TAB:
+    return framing_select_next(task, mods & wuss_KEY_MOD_SHIFT);
+
+  case wuss_KEY_LEFT:
+  case wuss_KEY_RIGHT:
+  case wuss_KEY_UP:
+  case wuss_KEY_DOWN:
+    return framing_nudge(task, code, mods);
+
+  default:
+    return result_WUSS_KEY_UNCLAIMED;
+  }
 }
 
 /* End the rubber band, adding the images it touches to the selection */
@@ -1708,8 +1908,8 @@ static result_t framing_handle(wuss_window_t      *window,
   case wuss_EVENT_KEY:
     if (window != task->base.window)
       return result_WUSS_KEY_UNCLAIMED;
-    rc = wuss_menu_dispatch_shortcut(task->base.delegate, &task->base.menu,
-                                     event);
+    if (task_key_is_plain(task->base.delegate, &task->base.menu, event, &rc))
+      rc = framing_key(task, event->data.key.code, event->data.key.modifiers);
     if (rc == result_WUSS_KEY_UNCLAIMED &&
         task_scroll_key(task->base.window, event))
       return result_OK;
@@ -1730,6 +1930,11 @@ static result_t framing_handle(wuss_window_t      *window,
     else if (wuss_menu_select_is(event, &task->edit_menu, FRAMING_EDIT_REDO))
     {
       return framing_undo(task, 1);
+    }
+    else if (wuss_menu_select_is(event, &task->edit_menu,
+                                 FRAMING_EDIT_DUPLICATE))
+    {
+      return framing_duplicate(task);
     }
     else if (wuss_menu_select_is(event, &task->edit_menu,
                                  FRAMING_EDIT_DELETE))

@@ -147,6 +147,8 @@ Menu shortcuts (fire when the task has the focus):
 | Delete / Ctrl-X | Delete        | filing                                                                                                                                                                |
 | Delete        | Delete          | framing                                                                                                                                                               |
 | Ctrl-F B      | Bring to front, Send to back | framing                                                                                                                                                  |
+| Ctrl-D        | Duplicate       | framing                                                                                                                                                               |
+| G L S         | Show grid, Lock to grid, Snap to grid | framing                                                                                                                                         |
 | F1 / Backspace | Help           | filing                                                                                                                                                                |
 | F2 F3 F4      | Large icons, Small icons, Full info | appsfiler filing                                                                                                                                  |
 | Shift-F1..F4  | Sort by name, type, size, date | filing                                                                                                                                                 |
@@ -188,6 +190,9 @@ Direct keys:
 | effecting                           | `+` `=` / `-`       | Zoom in / out                                           |
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
+| framing                             | Arrows              | Nudge selection (Shift = 8 pixels)                      |
+| framing                             | Tab / Shift-Tab     | Select the next / previous image                        |
+| framing                             | Escape              | Cancel a drag, putting the images back                  |
 | greebling                           | Left / Right        | Previous / next palette (Right = ADJUST)                |
 | greebling                           | Space               | Reseed (SELECT)                                         |
 | gradient                            | S                   | Next shape                                              |
@@ -449,7 +454,7 @@ Used only where the guide is silent.
 | Ctrl-[ / Ctrl-] | Back / forward         |                                                                                                           |
 | Ctrl-Shift-Up   | Parent directory       | Filer only. Done, as the Open parent row.                                                                 |
 | Ctrl-Shift-N    | New directory          | Filer only.                                                                                               |
-| Ctrl-D          | Duplicate              | Text editors use Ctrl-D for Insert date instead.                                                          |
+| Ctrl-D          | Duplicate              | Text editors use Ctrl-D for Insert date instead. Done in framing.                                         |
 | Ctrl-I          | Get info               | Text editors use Ctrl-I for Italic instead.                                                               |
 | Ctrl-Shift-F    | Toggle maximise        | Done.                                                                                                     |
 | Ctrl-Shift-3    | Save framebuffer PNG   | Done: writes wuss-N.png to the current directory. Not on Emscripten.                                      |
@@ -461,7 +466,7 @@ Deferred, because no task has a function for them yet:
 - Ctrl-, (opening Configuring only installs its icon)
 - Ctrl-[ and Ctrl-]
 - Ctrl-Shift-N (the filer has no make directory)
-- Ctrl-D and Ctrl-I (the filer has Info only on the icon bar menu).
+- Ctrl-I (the filer has Info only on the icon bar menu).
 
 Dropped, because the guide already covers them:
 

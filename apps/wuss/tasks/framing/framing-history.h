@@ -14,8 +14,8 @@
 /* an image on the page */
 typedef struct framing_item
 {
-  bitmap_t        bitmap; /* base is owned by every document that holds it:
-                           * see below */
+  bitmap_t        bitmap; /* base is owned by every document that holds it,
+                           * and shared by duplicates: see below */
   point_t         pos;    /* top left, less any frame, relative to the
                            * page's */
   framing_frame_t frame;
@@ -57,6 +57,10 @@ result_t framing_history_begin(framing_history_t   *h,
 /* End the change, adding an undo step and forgetting any redo steps. Adds
  * nothing if only the selection differs. */
 void framing_history_end(framing_history_t *h, const framing_doc_t *live);
+
+/* Abandon the change, in place of ending it: the live document goes back to
+ * what framing_history_begin noted, selection too */
+void framing_history_cancel(framing_history_t *h, framing_doc_t *live);
 
 /* Undo a step, or redo one. Returns zero if there is none. */
 int framing_history_step(framing_history_t *h,

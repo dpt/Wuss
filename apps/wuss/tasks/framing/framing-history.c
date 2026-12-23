@@ -43,6 +43,8 @@ static void doc_free(const framing_history_t *h,
            doc_holds(&h->before, base);
     for (j = 0; j < h->nsteps && !held; j++)
       held = doc_holds(&h->steps[j], base);
+    for (j = i + 1; j < doc->nitems && !held; j++)
+      held = doc->items[j].bitmap.base == base; /* a duplicate */
     if (!held)
       free(base);
   }
@@ -121,6 +123,16 @@ void framing_history_end(framing_history_t *h, const framing_doc_t *live)
   h->steps[h->nsteps++] = h->before;
   h->nundo              = h->nsteps;
   memset(&h->before, 0, sizeof(h->before));
+}
+
+void framing_history_cancel(framing_history_t *h, framing_doc_t *live)
+{
+  framing_doc_t doc;
+
+  doc   = *live;
+  *live = h->before;
+  memset(&h->before, 0, sizeof(h->before));
+  doc_free(h, live, &doc);
 }
 
 int framing_history_step(framing_history_t *h, framing_doc_t *live, int redo)

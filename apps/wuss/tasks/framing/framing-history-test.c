@@ -10,6 +10,7 @@
 
 #include "base/result.h"
 #include "base/utils.h"
+#include "utils/array.h"
 
 #include "wuss/test/all-tests.h"
 
@@ -100,6 +101,14 @@ result_t framinghistory_test(const char *resources)
   CHECK(framing_history_step(&h, &doc, 0));
   CHECK(doc.items[0].frame.width == 0);
 
+  /* an abandoned change is not a step, and keeps the redo steps */
+  CHECK(framing_history_begin(&h, &doc) == result_OK);
+  doc.items[0].pos.x = 99;
+  framing_history_cancel(&h, &doc);
+  CHECK(doc.nitems == 1 && doc.items[0].pos.x == 1);
+  CHECK(h.nundo == 2 && h.nsteps == 3);
+  *(char *) doc.items[0].bitmap.base = 1; /* still there */
+
   /* the oldest steps go when it is full */
   for (i = 2; i < FRAMING_UNDO_MAX + 5; i++)
   {
@@ -111,6 +120,21 @@ result_t framinghistory_test(const char *resources)
   while (framing_history_step(&h, &doc, 0))
     ;
   CHECK(doc.items[0].pos.x == 4);
+
+  /* a duplicate shares its original's pixels, and outlives it */
+  CHECK(framing_history_begin(&h, &doc) == result_OK);
+  CHECK(array_grow((void **) &doc.items, sizeof(*doc.items), doc.nitems,
+                   &doc.allocated, 2, 2) == 0);
+  doc.items[1] = doc.items[0];
+  doc.items[2] = doc.items[0];
+  doc.nitems   = 3;
+  framing_history_end(&h, &doc);
+  CHECK(framing_history_begin(&h, &doc) == result_OK);
+  doc.items[0] = doc.items[2];
+  doc.nitems   = 2;
+  framing_history_end(&h, &doc);
+  CHECK(h.nundo == 2);
+  *(char *) doc.items[1].bitmap.base = 1; /* still there */
 
   framing_history_free(&h, &doc);
   return result_TEST_PASSED;
