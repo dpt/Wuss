@@ -31,6 +31,7 @@
 #include "../common/displaymenu.h"
 #include "../painting/painting-new.h"
 #include "placing-arrange.h"
+#include "placing-history.h"
 
 /* ----------------------------------------------------------------------- */
 
@@ -55,6 +56,8 @@ enum
 /* rows of the Edit submenu */
 enum
 {
+  PLACING_EDIT_UNDO,
+  PLACING_EDIT_REDO,
   PLACING_EDIT_DELETE,
   PLACING_EDIT_SELECT_ALL,
   PLACING_EDIT_CLEAR_SELECTION,
@@ -70,27 +73,15 @@ enum
   PLACING_OBJECT__LIMIT
 };
 
-/* an image on the page */
-typedef struct placing_item
-{
-  bitmap_t bitmap; /* owned: base freed with the item */
-  point_t  pos;    /* top left, relative to the page's */
-  int      selected;
-}
-placing_item_t;
-
 /* window's task: a page on a stage, holding images dropped on it at their
  * native size. An image can overhang the page's edges. */
 typedef struct placing_task
 {
   taskapp_instance_t   base;
   stageconfig_t        stagecfg;
-  size2d_t             page;
-  colour_t             paper; /* the page's colour; can be transparent */
+  placing_doc_t        doc;
+  placing_history_t    history;
   screen_dither_t      dithering;
-  placing_item_t      *items; /* owned; back to front */
-  int                  nitems;
-  int                  allocated;
   wuss_rubberband_t    band;
   int                  pressed;  /* a selected image is held: moves drag it */
   int                  dragging; /* that press has passed the drag threshold */
@@ -122,8 +113,8 @@ static size2d_t placing_stage(const placing_task_t *task,
 {
   size2d_t sz;
 
-  stage_generate(&task->stagecfg, area.w, area.h, task->page.w, task->page.h,
-                 &sz.w, &sz.h, boxes, nboxes);
+  stage_generate(&task->stagecfg, area.w, area.h, task->doc.page.w,
+                 task->doc.page.h, &sz.w, &sz.h, boxes, nboxes);
   return sz;
 }
 
@@ -171,9 +162,9 @@ static int placing_hit(const placing_task_t *task, point_t p)
   box_t   box;
 
   origin = placing_origin(task);
-  for (i = task->nitems - 1; i >= 0; i--)
+  for (i = task->doc.nitems - 1; i >= 0; i--)
   {
-    box = placing_item_box(&task->items[i], origin);
+    box = placing_item_box(&task->doc.items[i], origin);
     if (box_contains_point(&box, p.x, p.y))
       break;
   }
@@ -189,12 +180,12 @@ static point_t placing_limit(const placing_task_t *task,
 {
   int keep_w, keep_h;
 
-  keep_w  = MIN(PLACING_KEEP, MIN(item->bitmap.size.w, task->page.w));
-  keep_h  = MIN(PLACING_KEEP, MIN(item->bitmap.size.h, task->page.h));
+  keep_w  = MIN(PLACING_KEEP, MIN(item->bitmap.size.w, task->doc.page.w));
+  keep_h  = MIN(PLACING_KEEP, MIN(item->bitmap.size.h, task->doc.page.h));
   delta.x = CLAMP(delta.x, keep_w - item->bitmap.size.w - item->pos.x,
-                  task->page.w - keep_w - item->pos.x);
+                  task->doc.page.w - keep_w - item->pos.x);
   delta.y = CLAMP(delta.y, keep_h - item->bitmap.size.h - item->pos.y,
-                  task->page.h - keep_h - item->pos.y);
+                  task->doc.page.h - keep_h - item->pos.y);
 
   return delta;
 }
@@ -207,8 +198,8 @@ static int placing_nselected(const placing_task_t *task)
   int i;
 
   n = 0;
-  for (i = 0; i < task->nitems; i++)
-    n += task->items[i].selected;
+  for (i = 0; i < task->doc.nitems; i++)
+    n += task->doc.items[i].selected;
 
   return n;
 }
@@ -221,10 +212,14 @@ static void placing_menu_update(placing_task_t *task)
 
   h = task->base.menu_handle;
   n = placing_nselected(task);
+  wuss_menu_disable_item_live(h, &task->edit_menu, PLACING_EDIT_UNDO,
+                              task->history.nundo == 0);
+  wuss_menu_disable_item_live(h, &task->edit_menu, PLACING_EDIT_REDO,
+                              task->history.nundo == task->history.nsteps);
   wuss_menu_disable_item_live(h, &task->edit_menu, PLACING_EDIT_DELETE,
                               n == 0);
   wuss_menu_disable_item_live(h, &task->edit_menu, PLACING_EDIT_SELECT_ALL,
-                              n == task->nitems);
+                              n == task->doc.nitems);
   wuss_menu_disable_item_live(h, &task->edit_menu,
                               PLACING_EDIT_CLEAR_SELECTION, n == 0);
   wuss_menu_disable_item_live(h, &task->object_menu, PLACING_OBJECT_FRONT,
@@ -250,19 +245,21 @@ static result_t placing_info_update(placing_task_t *task)
   char               n[numfmt_GROUPED_MAX];
 
   bytes = 0;
-  for (i = 0; i < task->nitems; i++)
+  for (i = 0; i < task->doc.nitems; i++)
   {
-    bm     = &task->items[i].bitmap;
+    bm     = &task->doc.items[i].bitmap;
     bytes += (unsigned long long) bm->rowbytes * bm->size.h;
   }
 
-  snprintf(page, sizeof(page), "%d x %d pixels", task->page.w, task->page.h);
+  snprintf(page, sizeof(page), "%d x %d pixels", task->doc.page.w,
+           task->doc.page.h);
   snprintf(memory, sizeof(memory), "%s bytes", numfmt_grouped(bytes, n));
 
   rows[0].label = "Dimensions";
   rows[0].value = page;
   rows[1].label = "Images";
-  rows[1].value = numfmt_grouped((unsigned long long) task->nitems, images);
+  rows[1].value = numfmt_grouped((unsigned long long) task->doc.nitems,
+                                 images);
   rows[2].label = "Memory";
   rows[2].value = memory;
 
@@ -273,14 +270,40 @@ static result_t placing_info_update(placing_task_t *task)
   return wuss_info_set_rows(task->info, rows, NELEMS(rows));
 }
 
+/* End a change that placing_begin started */
+static void placing_end(placing_task_t *task)
+{
+  placing_history_end(&task->history, &task->doc);
+  placing_menu_update(task);
+}
+
+/* Let go of the images, making a drag of them one undo step */
+static void placing_drag_end(placing_task_t *task)
+{
+  task->pressed = 0;
+  if (!task->dragging)
+    return;
+
+  task->dragging = 0;
+  placing_end(task);
+}
+
+/* Start a change to the document, for placing_end to make an undo step. On
+ * failure do not make the change. */
+static result_t placing_begin(placing_task_t *task)
+{
+  placing_drag_end(task);
+  return placing_history_begin(&task->history, &task->doc);
+}
+
 static void placing_select(placing_task_t *task, int i, int selected)
 {
   task->menu_selected = 0;
-  if (task->items[i].selected == selected)
+  if (task->doc.items[i].selected == selected)
     return;
 
-  task->items[i].selected = selected;
-  placing_invalidate(task, &task->items[i]);
+  task->doc.items[i].selected = selected;
+  placing_invalidate(task, &task->doc.items[i]);
   placing_menu_update(task);
 }
 
@@ -288,54 +311,66 @@ static void placing_select_all(placing_task_t *task, int selected)
 {
   int i;
 
-  for (i = 0; i < task->nitems; i++)
+  for (i = 0; i < task->doc.nitems; i++)
     placing_select(task, i, selected);
 }
 
 static result_t placing_delete_selected(placing_task_t *task)
 {
-  int i;
+  result_t rc;
+  int      i;
 
-  for (i = task->nitems - 1; i >= 0; i--)
+  rc = placing_begin(task);
+  if (rc != result_OK)
+    return rc;
+
+  for (i = task->doc.nitems - 1; i >= 0; i--)
   {
-    if (!task->items[i].selected)
+    if (!task->doc.items[i].selected)
       continue;
 
-    placing_invalidate(task, &task->items[i]);
-    free(task->items[i].bitmap.base);
-    array_delete_element(task->items, sizeof(*task->items), task->nitems, i);
-    task->nitems--;
+    /* the undo step keeps its pixels */
+    placing_invalidate(task, &task->doc.items[i]);
+    array_delete_element(task->doc.items, sizeof(*task->doc.items),
+                         task->doc.nitems, i);
+    task->doc.nitems--;
   }
 
   task->menu_selected = 0;
-  task->pressed       = 0;
-  placing_menu_update(task);
+  placing_end(task);
   return placing_info_update(task);
 }
 
 /* Move the selection in front of the other images, or behind them. The images
  * on each side keep their order. */
-static void placing_restack(placing_task_t *task, int front)
+static result_t placing_restack(placing_task_t *task, int front)
 {
+  result_t       rc;
   int            nback;
   int            i;
   placing_item_t item;
 
+  rc = placing_begin(task);
+  if (rc != result_OK)
+    return rc;
+
   nback = 0;
-  for (i = 0; i < task->nitems; i++)
+  for (i = 0; i < task->doc.nitems; i++)
   {
-    item = task->items[i];
+    item = task->doc.items[i];
     if (item.selected)
       placing_invalidate(task, &item);
     if (item.selected == front)
       continue;
 
-    memmove(&task->items[nback + 1], &task->items[nback],
-            (i - nback) * sizeof(*task->items));
-    task->items[nback++] = item;
+    memmove(&task->doc.items[nback + 1], &task->doc.items[nback],
+            (i - nback) * sizeof(*task->doc.items));
+    task->doc.items[nback++] = item;
   }
 
   task->menu_selected = 0;
+  placing_end(task);
+  return result_OK;
 }
 
 /* placing_arrange_fn_t: arrange the selection on the page. An image that would
@@ -344,6 +379,7 @@ static result_t placing_arrange(void                 *instance,
                                 const placing_axis_t *horizontal,
                                 const placing_axis_t *vertical)
 {
+  result_t        rc;
   placing_task_t *task;
   int             n;
   placing_span_t *xs, *ys;
@@ -361,10 +397,17 @@ static result_t placing_arrange(void                 *instance,
     return result_OOM;
   ys = xs + n;
 
-  n = 0;
-  for (i = 0; i < task->nitems; i++)
+  rc = placing_begin(task);
+  if (rc != result_OK)
   {
-    item = &task->items[i];
+    free(xs);
+    return rc;
+  }
+
+  n = 0;
+  for (i = 0; i < task->doc.nitems; i++)
+  {
+    item = &task->doc.items[i];
     if (!item->selected)
       continue;
     xs[n].pos  = item->pos.x;
@@ -374,13 +417,13 @@ static result_t placing_arrange(void                 *instance,
     n++;
   }
 
-  placing_arrange_spans(horizontal, task->page.w, xs, n);
-  placing_arrange_spans(vertical, task->page.h, ys, n);
+  placing_arrange_spans(horizontal, task->doc.page.w, xs, n);
+  placing_arrange_spans(vertical, task->doc.page.h, ys, n);
 
   n = 0;
-  for (i = 0; i < task->nitems; i++)
+  for (i = 0; i < task->doc.nitems; i++)
   {
-    item = &task->items[i];
+    item = &task->doc.items[i];
     if (!item->selected)
       continue;
     delta = placing_limit(task, item, POINT(xs[n].to - item->pos.x,
@@ -394,6 +437,7 @@ static result_t placing_arrange(void                 *instance,
 
   free(xs);
   task->menu_selected = 0;
+  placing_end(task);
   return result_OK;
 }
 
@@ -423,13 +467,13 @@ static point_t placing_centre(const placing_task_t *task)
   }
   else
   {
-    p = POINT(task->page.w / 2, task->page.h / 2);
+    p = POINT(task->doc.page.w / 2, task->doc.page.h / 2);
   }
 
-  for (i = 0; i < task->nitems; i++)
+  for (i = 0; i < task->doc.nitems; i++)
   {
-    pos = task->items[i].pos;
-    sz  = task->items[i].bitmap.size;
+    pos = task->doc.items[i].pos;
+    sz  = task->doc.items[i].bitmap.size;
     if (pos.x + sz.w / 2 == p.x && pos.y + sz.h / 2 == p.y)
     {
       p.x += PLACING_CASCADE;
@@ -444,16 +488,21 @@ static point_t placing_centre(const placing_task_t *task)
 /* Place bm in front of the other images, taking its pixels if successful */
 static result_t placing_add(placing_task_t *task, const bitmap_t *bm)
 {
+  result_t        rc;
   point_t         centre;
   placing_item_t *item;
   point_t         delta;
 
-  if (array_grow((void **) &task->items, sizeof(*task->items), task->nitems,
-                 &task->allocated, 1, 8))
+  if (array_grow((void **) &task->doc.items, sizeof(*task->doc.items),
+                 task->doc.nitems, &task->doc.allocated, 1, 8))
     return result_OOM;
 
+  rc = placing_begin(task);
+  if (rc != result_OK)
+    return rc;
+
   centre         = placing_centre(task);
-  item           = &task->items[task->nitems++];
+  item           = &task->doc.items[task->doc.nitems++];
   item->bitmap   = *bm;
   item->pos      = POINT(centre.x - bm->size.w / 2, centre.y - bm->size.h / 2);
   item->selected = 0;
@@ -462,7 +511,7 @@ static result_t placing_add(placing_task_t *task, const bitmap_t *bm)
   item->pos.y   += delta.y;
 
   placing_invalidate(task, item);
-  placing_menu_update(task);
+  placing_end(task);
   /* the image is placed, and its pixels taken, even if this fails */
   (void) placing_info_update(task);
   return result_OK;
@@ -512,11 +561,11 @@ static void placing_draw_items(const placing_task_t *task,
   int   i;
   box_t box;
 
-  for (i = 0; i < task->nitems; i++)
+  for (i = 0; i < task->doc.nitems; i++)
   {
-    box = placing_item_box(&task->items[i], origin);
-    screen_copy_bitmap_dithered(scr, box.x0, box.y0, &task->items[i].bitmap,
-                                task->dithering);
+    box = placing_item_box(&task->doc.items[i], origin);
+    screen_copy_bitmap_dithered(scr, box.x0, box.y0,
+                                &task->doc.items[i].bitmap, task->dithering);
   }
 }
 
@@ -528,11 +577,11 @@ static result_t placing_render(const placing_task_t *task, bitmap_t *bm)
   screen_t scr;
 
   bm->base = NULL;
-  rc       = bitmap_create(NULL, bm, task->page, pixelfmt_bgra8888, NULL);
+  rc       = bitmap_create(NULL, bm, task->doc.page, pixelfmt_bgra8888, NULL);
   if (rc != result_OK)
     return rc;
 
-  bitmap_clear(bm, task->paper);
+  bitmap_clear(bm, task->doc.paper);
   screen_for_bitmap(&scr, bm);
   placing_draw_items(task, &scr, POINT(0, 0));
   return result_OK;
@@ -583,6 +632,47 @@ static result_t placing_fit(placing_task_t *task)
                          SIZE2D(32, 32));
 }
 
+/* Show the document after a change to its page */
+static result_t placing_page_changed(placing_task_t *task)
+{
+  result_t rc;
+
+  rc = placing_fit(task);
+  wuss_window_invalidate_visible(task->base.window);
+  if (rc != result_OK)
+    return rc;
+
+  return placing_info_update(task);
+}
+
+/* Set the Canvas dialogue for the page */
+static result_t placing_canvas_update(placing_task_t *task)
+{
+  paintingnew_set_size(task->canvas, task->doc.page);
+  return paintingnew_offer_palette(task->canvas, task->doc.paper);
+}
+
+/* Undo, or redo the last step undone. The selection changes to what it was
+ * then. */
+static result_t placing_undo(placing_task_t *task, int redo)
+{
+  result_t rc;
+
+  placing_drag_end(task);
+  if (task->menu_selected)
+    placing_select_all(task, 0); /* MENU's selection is not to be kept */
+
+  if (!placing_history_step(&task->history, &task->doc, redo))
+    return result_OK;
+
+  placing_menu_update(task);
+  rc = placing_canvas_update(task); /* the menu can stay open */
+  if (rc != result_OK)
+    return rc;
+
+  return placing_page_changed(task);
+}
+
 /* paintingnew_accept_fn_t: opaque is the placing_task_t. Images keep their
  * place from the page's top left, unless that is now out of reach. */
 static result_t placing_canvas_accept(const paintingnew_params_t *params,
@@ -598,22 +688,22 @@ static result_t placing_canvas_accept(const paintingnew_params_t *params,
   if (task->base.window == NULL)
     return result_OK;
 
-  task->page  = params->size;
-  task->paper = params->bg;
-  for (i = 0; i < task->nitems; i++)
+  rc = placing_begin(task);
+  if (rc != result_OK)
+    return rc;
+
+  task->doc.page  = params->size;
+  task->doc.paper = params->bg;
+  for (i = 0; i < task->doc.nitems; i++)
   {
-    item         = &task->items[i];
+    item         = &task->doc.items[i];
     delta        = placing_limit(task, item, POINT(0, 0));
     item->pos.x += delta.x;
     item->pos.y += delta.y;
   }
+  placing_end(task);
 
-  rc = placing_fit(task);
-  wuss_window_invalidate_visible(task->base.window);
-  if (rc != result_OK)
-    return rc;
-
-  return placing_info_update(task);
+  return placing_page_changed(task);
 }
 
 static result_t placing_init(placing_task_t *task)
@@ -623,8 +713,8 @@ static result_t placing_init(placing_task_t *task)
   stageconfig_init(&task->stagecfg);
   task->stagecfg.pasteboard_min = PLACING_PASTEBOARD;
   task->stagecfg.margin         = 0; /* images run to the page's edges */
-  task->page                    = SIZE2D(PLACING_PAGE_W, PLACING_PAGE_H);
-  task->paper                   = colour_rgb(255, 255, 255);
+  task->doc.page                = SIZE2D(PLACING_PAGE_W, PLACING_PAGE_H);
+  task->doc.paper               = colour_rgb(255, 255, 255);
   task->dithering               = screen_DITHER_BLUE_NOISE;
 
   rc = paintingnew_create(&task->canvas, task->base.wuss, "Canvas", "Apply", 0,
@@ -643,8 +733,12 @@ static result_t placing_init(placing_task_t *task)
 
   displaymenu_init(&task->display, task->dithering);
 
+  WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PLACING_EDIT_UNDO, "Undo",
+                          wuss_MENU_ITEM_NONE, "F8");
+  WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PLACING_EDIT_REDO, "Redo",
+                          wuss_MENU_ITEM_NONE, "F9");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PLACING_EDIT_DELETE, "Delete",
-                          wuss_MENU_ITEM_NONE, "DEL");
+                          wuss_MENU_ITEM_DASHED, "DEL");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PLACING_EDIT_SELECT_ALL,
                           "Select all", wuss_MENU_ITEM_NONE, "^A");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PLACING_EDIT_CLEAR_SELECTION,
@@ -714,7 +808,7 @@ static result_t placing_redraw(const placing_task_t *task,
     case stageboxkind_STROKE: colour = colour_rgb(0, 0, 0);       break;
     case stageboxkind_SHADOW: colour = colour_rgb(96, 96, 96);    break;
     case stageboxkind_CONTENT:
-    case stageboxkind_MARGIN: colour = task->paper;               break;
+    case stageboxkind_MARGIN: colour = task->doc.paper;           break;
     default:                  colour = colour_rgb(192, 192, 192); break;
     }
 
@@ -728,9 +822,9 @@ static result_t placing_redraw(const placing_task_t *task,
   placing_draw_items(task, scr, origin);
 
   /* over every image, so that a covered one's selection shows */
-  for (j = 0; j < task->nitems; j++)
+  for (j = 0; j < task->doc.nitems; j++)
   {
-    item = &task->items[j];
+    item = &task->doc.items[j];
     if (!item->selected)
       continue;
     box = placing_item_box(item, origin);
@@ -748,8 +842,9 @@ static result_t placing_redraw(const placing_task_t *task,
 
 /* Move the selection with the pointer, now at p, as one: all of it stops when
  * any image reaches its limit */
-static void placing_drag(placing_task_t *task, point_t p)
+static result_t placing_drag(placing_task_t *task, point_t p)
 {
+  result_t        rc;
   point_t         delta;
   int             i;
   placing_item_t *item;
@@ -757,21 +852,25 @@ static void placing_drag(placing_task_t *task, point_t p)
   if (!task->dragging)
   {
     if (!wuss_drag_past_threshold(task->base.wuss, task->press, p))
-      return;
+      return result_OK;
+    rc = placing_begin(task); /* and lets go of the images */
+    if (rc != result_OK)
+      return rc;
+    task->pressed  = 1;
     task->dragging = 1;
   }
 
   delta = POINT(p.x - task->press.x - task->dragged.x,
                 p.y - task->press.y - task->dragged.y);
-  for (i = 0; i < task->nitems; i++)
-    if (task->items[i].selected)
-      delta = placing_limit(task, &task->items[i], delta);
+  for (i = 0; i < task->doc.nitems; i++)
+    if (task->doc.items[i].selected)
+      delta = placing_limit(task, &task->doc.items[i], delta);
   if (delta.x == 0 && delta.y == 0)
-    return;
+    return result_OK;
 
-  for (i = 0; i < task->nitems; i++)
+  for (i = 0; i < task->doc.nitems; i++)
   {
-    item = &task->items[i];
+    item = &task->doc.items[i];
     if (!item->selected)
       continue;
     placing_invalidate(task, item);
@@ -781,6 +880,7 @@ static void placing_drag(placing_task_t *task, point_t p)
   }
   task->dragged.x += delta.x;
   task->dragged.y += delta.y;
+  return result_OK;
 }
 
 /* End the rubber band, adding the images it touches to the selection */
@@ -793,9 +893,9 @@ static void placing_band_end(placing_task_t *task)
   wuss_rubberband_end(&task->band, task->base.window);
 
   origin = placing_origin(task);
-  for (i = 0; i < task->nitems; i++)
+  for (i = 0; i < task->doc.nitems; i++)
   {
-    box = placing_item_box(&task->items[i], origin);
+    box = placing_item_box(&task->doc.items[i], origin);
     if (box_intersects(&box, &task->band.box))
       placing_select(task, i, 1);
   }
@@ -826,8 +926,7 @@ static result_t placing_press(placing_task_t     *task,
       task->menu_selected = 1;
     }
     placing_menu_update(task);
-    paintingnew_set_size(task->canvas, task->page);
-    rc = paintingnew_offer_palette(task->canvas, task->paper);
+    rc = placing_canvas_update(task);
     if (rc != result_OK)
       return rc;
     return wuss_menu_open_at_pointer(task->base.delegate, &task->base.menu,
@@ -837,6 +936,7 @@ static result_t placing_press(placing_task_t     *task,
   if (!(button & (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
     return result_OK;
 
+  placing_drag_end(task);
   if (i < 0)
   {
     if (button & wuss_BUTTON_SELECT)
@@ -847,17 +947,16 @@ static result_t placing_press(placing_task_t     *task,
   {
     if (button & wuss_BUTTON_ADJUST)
     {
-      placing_select(task, i, !task->items[i].selected);
+      placing_select(task, i, !task->doc.items[i].selected);
     }
-    else if (!task->items[i].selected)
+    else if (!task->doc.items[i].selected)
     {
       placing_select_all(task, 0);
       placing_select(task, i, 1);
     }
-    task->pressed  = task->items[i].selected;
-    task->dragging = 0;
-    task->press    = p;
-    task->dragged  = POINT(0, 0);
+    task->pressed = task->doc.items[i].selected;
+    task->press   = p;
+    task->dragged = POINT(0, 0);
   }
 
   /* scroll at once when dragged past an edge */
@@ -882,17 +981,17 @@ static result_t placing_mouse(placing_task_t     *task,
   case wuss_MOUSE_MOVE:
     /* hover moves carry no button state: only a captured move is a drag */
     if (!wuss_is_capturing(task->base.wuss))
-      task->pressed = 0;
+      placing_drag_end(task);
     else if (task->band.active)
       wuss_rubberband_to(&task->band, task->base.window, p);
     else if (task->pressed)
-      placing_drag(task, p);
+      return placing_drag(task, p);
     return result_OK;
 
   case wuss_MOUSE_UP:
     if (task->band.active)
       placing_band_end(task);
-    task->pressed = 0;
+    placing_drag_end(task);
     return result_OK;
 
   default:
@@ -906,7 +1005,6 @@ static result_t placing_handle(wuss_window_t      *window,
 {
   result_t        rc;
   placing_task_t *task;
-  int             i;
 
   task = task_data;
 
@@ -945,6 +1043,14 @@ static result_t placing_handle(wuss_window_t      *window,
                                            event->data.menu_select.index);
       wuss_window_invalidate_visible(task->base.window);
     }
+    else if (wuss_menu_select_is(event, &task->edit_menu, PLACING_EDIT_UNDO))
+    {
+      return placing_undo(task, 0);
+    }
+    else if (wuss_menu_select_is(event, &task->edit_menu, PLACING_EDIT_REDO))
+    {
+      return placing_undo(task, 1);
+    }
     else if (wuss_menu_select_is(event, &task->edit_menu,
                                  PLACING_EDIT_DELETE))
     {
@@ -963,12 +1069,12 @@ static result_t placing_handle(wuss_window_t      *window,
     else if (wuss_menu_select_is(event, &task->object_menu,
                                  PLACING_OBJECT_FRONT))
     {
-      placing_restack(task, 1);
+      return placing_restack(task, 1);
     }
     else if (wuss_menu_select_is(event, &task->object_menu,
                                  PLACING_OBJECT_BACK))
     {
-      placing_restack(task, 0);
+      return placing_restack(task, 0);
     }
     return result_OK;
 
@@ -1003,9 +1109,7 @@ static result_t placing_handle(wuss_window_t      *window,
     paintingnew_destroy(task->canvas);
     wuss_info_destroy(task->info);
     placing_arrangedlg_destroy(&task->arrange);
-    for (i = 0; i < task->nitems; i++)
-      free(task->items[i].bitmap.base);
-    free(task->items);
+    placing_history_free(&task->history, &task->doc);
     return result_OK;
 
   default:

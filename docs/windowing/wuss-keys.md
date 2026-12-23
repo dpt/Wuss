@@ -123,8 +123,8 @@ Menu shortcuts (fire when the task has the focus):
 | 1-4           | Choose light    | orbing                                                                                                                                                                |
 | C             | Light colour    | orbing                                                                                                                                                                |
 | M             | Mutate          | orbing texturing                                                                                                                                                      |
-| F8            | Undo            | hexing lettering painting                                                                                                                                             |
-| F9            | Redo            | hexing lettering painting                                                                                                                                             |
+| F8            | Undo            | hexing lettering painting placing                                                                                                                                     |
+| F9            | Redo            | hexing lettering painting placing                                                                                                                                     |
 | Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
 | Delete        | Clear (glyph)   | lettering                                                                                                                                                             |
 | F4            | Find (character) | lettering                                                                                                                                                            |

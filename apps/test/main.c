@@ -38,6 +38,7 @@ static const test_t tests[] =
   { "letteringface", letteringface_test },
   { "paintingdoc",   paintingdoc_test   },
   { "placingarrange", placingarrange_test },
+  { "placinghistory", placinghistory_test },
   { "textstyle",     textstyle_test     },
   { "texturinggen",  texturinggen_test  },
   { "wuss",       wuss_test       },

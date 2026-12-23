@@ -513,6 +513,9 @@ if(BUILD_TESTS)
         apps/wuss/choices-test.c
         apps/wuss/tasks/common/textstyle-test.c
         apps/wuss/tasks/placing/placing-arrange-test.c
+        apps/wuss/tasks/placing/placing-history.c
+        apps/wuss/tasks/placing/placing-history.h
+        apps/wuss/tasks/placing/placing-history-test.c
         apps/wuss/tasks/common/zxscreen.c
         apps/wuss/tasks/common/zxscreen.h
         libraries/wuss/test/wuss-test.c)
@@ -647,6 +650,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/pinboard/pinboard.c
         apps/wuss/tasks/placing/placing-arrange.c
         apps/wuss/tasks/placing/placing-arrange.h
+        apps/wuss/tasks/placing/placing-history.c
+        apps/wuss/tasks/placing/placing-history.h
         apps/wuss/tasks/placing/placing.c
         apps/wuss/tasks/hexing/hexing.c
         apps/wuss/tasks/hexing/hexing-doc.c

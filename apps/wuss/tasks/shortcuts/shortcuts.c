@@ -549,6 +549,8 @@ shortcuts[] =
   { "Shift-drop",     "Set backdrop image"  },
   { "Placing",        NULL                  },
   { "F3",             "Save"                },
+  { "F8",             "Undo"                },
+  { "F9",             "Redo"                },
   { "Delete",         "Delete"              },
   { "Ctrl-A",         "Select all"          },
   { "Ctrl-Z",         "Clear selection"     },
