@@ -48,7 +48,9 @@ extern "C"
 typedef struct wuss_treeview wuss_treeview_t;
 
 /**
- * Draw a node with no children in place of its label.
+ * Draw a node with no children in place of its label. What it draws must not
+ * depend on where \p box is, as expanding or collapsing a node moves the
+ * pixels of the rows below it without drawing them again.
  *
  * \param[in] treeview Handle.
  * \param[in] scr      Screen to draw to.
@@ -152,7 +154,7 @@ void wuss_treeview_set_leaf_draw(wuss_treeview_t         *treeview,
                                  void                    *opaque);
 
 /**
- * Expand or collapse one node. Reflows and redraws.
+ * Expand or collapse one node. Reflows and redraws the rows that change.
  *
  * \param[in] treeview Handle.
  * \param[in] index    The node's position, as for \ref
@@ -164,7 +166,7 @@ void wuss_treeview_expand(wuss_treeview_t *treeview,
                           int              expanded);
 
 /**
- * Expand or collapse every node. Reflows and redraws.
+ * Expand or collapse every node. Reflows and redraws the rows that change.
  *
  * \param[in] treeview Handle.
  * \param[in] expanded Non-zero to expand, zero to collapse.

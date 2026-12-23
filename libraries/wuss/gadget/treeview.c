@@ -26,6 +26,7 @@
 
 #include "../core/types.h"
 #include "../core/geometry.h"
+#include "../core/invalidate.h"
 #include "../core/palette.h"
 #include "../font/font.h"
 #include "../icon.h"
@@ -51,6 +52,7 @@ typedef struct treeview_node
   int         end;    /* index after the node's last descendant */
   int         last;   /* has no next sibling */
   int         open;   /* children are shown; ignored for leaves */
+  int         drawn;  /* value of "open" that the last layout used */
   int         y;      /* document coordinates, set by layout if visible */
   int         nlines; /* label lines, at least 1, set by layout likewise */
   int         width;  /* of the widest label line, set by layout likewise */
@@ -207,9 +209,9 @@ static int treeview_content_width(const wuss_treeview_t *tv)
   return content.x1 - content.x0;
 }
 
-/* Lay the visible nodes out to the window's visible width, set the document
- * extent to match and redraw. */
-static void treeview_reflow(wuss_treeview_t *tv)
+/* Lay the visible nodes out to the window's visible width and set its minimum
+ * size to match. Returns the document extent they need. */
+static size2d_t treeview_layout(wuss_treeview_t *tv)
 {
   wuss_t          *wuss;
   treeview_node_t *node;
@@ -226,10 +228,11 @@ static void treeview_reflow(wuss_treeview_t *tv)
   shown  = 0; /* the next visible node */
   for (i = 0; i < tv->nnodes; i++)
   {
+    node        = &tv->nodes[i];
+    node->drawn = node->open;
     if (i != shown && !tv->full_width)
       continue;
 
-    node = &tv->nodes[i];
     treeview_measure(tv, i);
     widest = MAX(widest, treeview_node_x(tv, node) + tv->cell +
                          MAX(node->width, treeview_min_text_width(tv)));
@@ -248,11 +251,106 @@ static void treeview_reflow(wuss_treeview_t *tv)
   (void) wuss_window_set_min_size(tv->window,
                                   SIZE2D(MIN(widest, max.w),
                                          tv->cell + 2 * pad));
-  (void) wuss_window_set_doc(tv->window,
-                             SIZE2D(tv->full_width ? widest
-                                                   : MAX(max.w, widest),
-                                    MAX(y, pad + tv->cell) + pad));
-  wuss_window_invalidate_visible(tv->window);
+
+  return SIZE2D(tv->full_width ? widest : MAX(max.w, widest),
+                MAX(y, pad + tv->cell) + pad);
+}
+
+/* Lay out afresh and redraw everything. */
+static void treeview_reflow(wuss_treeview_t *tv)
+{
+  /* cannot fail: both sizes are positive */
+  (void) wuss_window_set_doc(tv->window, treeview_layout(tv));
+}
+
+/* Whether rows can be slid over the background. A tiled or dithered one is
+ * phased to the document, so sliding would break its pattern. */
+static int treeview_can_slide(const wuss_treeview_t *tv)
+{
+  const wuss_t *wuss;
+  colour_t      ground;
+  wuss_colour_t highlight;
+
+  wuss   = tv->window->task->wuss;
+  ground = wuss__text_ground(wuss, treeview_background(tv));
+  if (colour_get_alpha(&ground) == 0)
+    return 0;
+
+  highlight = wuss__resolve_colour(wuss, tv->highlight);
+  if (highlight == wuss_NO_BACKGROUND)
+    return 1;
+
+  ground = wuss__text_ground(wuss, wuss->palette[highlight]);
+  return colour_get_alpha(&ground) != 0;
+}
+
+/* Lay out after nodes' "open" flags change, and redraw only what differs. The
+ * rows above the first changed node stay put, and those after the last one's
+ * descendants all move by the same distance, so their pixels are slid. */
+static void treeview_update(wuss_treeview_t *tv)
+{
+  wuss_window_t         *window;
+  const treeview_node_t *node;
+  int                    first, tail, i;
+  int                    old_y, new_y;
+  size2d_t               old_doc, doc;
+  box_t                  content, changed, area;
+
+  window = tv->window;
+
+  /* a resize whose wuss_EVENT_OPEN is still to come can move every row */
+  if (treeview_content_width(tv) != tv->avail)
+  {
+    treeview_reflow(tv);
+    return;
+  }
+
+  /* walk the nodes that are on show now, not those that will be */
+  first = -1;
+  tail  = 0;
+  for (i = 0; i < tv->nnodes; i = node->drawn ? i + 1 : node->end)
+  {
+    node = &tv->nodes[i];
+    if (node->open != node->drawn && treeview_is_branch(tv, i))
+    {
+      if (first < 0)
+        first = i;
+      tail = MAX(tail, node->end);
+    }
+  }
+
+  /* "tail" is on show both before and after. Without one, the blank space
+   * below the last row moves instead. */
+  old_doc = window->doc;
+  old_y   = tail < tv->nnodes ? tv->nodes[tail].y : old_doc.h - TREEVIEW_MARGIN;
+  doc     = treeview_layout(tv);
+  if (first < 0)
+    return; /* only hidden nodes changed, if any */
+  new_y   = tail < tv->nnodes ? tv->nodes[tail].y : doc.h - TREEVIEW_MARGIN;
+
+  wuss_window_get_content_bounds(window, &content);
+
+  /* slide first: invalidated pixels cannot be slid */
+  changed = (box_t) { window->scroll.x, tv->nodes[first].y,
+                      window->scroll.x + tv->avail, new_y };
+  if (!treeview_can_slide(tv))
+  {
+    changed.y1 = window->scroll.y + content.y1 - content.y0;
+  }
+  else if (new_y != old_y)
+  {
+    area    = content;
+    area.y0 = MAX(area.y0, content.y0 - window->scroll.y + MIN(old_y, new_y));
+    if (!box_is_empty(&area))
+      wuss__slide_content(window, &area, 0, new_y - old_y);
+  }
+  if (!box_is_empty(&changed))
+    wuss_window_invalidate(window, &changed);
+
+  /* not wuss_window_set_doc, which invalidates the whole content */
+  window->doc = doc;
+  wuss__chrome_repaint_scroll(window, doc.w - old_doc.w, doc.h - old_doc.h);
+  wuss_window_set_scroll(window, wuss__scroll_clamp(window, window->scroll));
 }
 
 /* ----------------------------------------------------------------------- */
@@ -465,7 +563,7 @@ static void treeview_click(wuss_treeview_t     *tv,
 
   wuss_window_get_scroll(tv->window, &scroll);
   scroll.y -= node->y;
-  treeview_reflow(tv);
+  treeview_update(tv);
   scroll.y += node->y;
   wuss_window_set_scroll(tv->window, wuss__scroll_clamp(tv->window, scroll));
 }
@@ -513,6 +611,7 @@ static int treeview_flatten(ntree_t         *parent,
     node->depth  = depth;
     node->last   = ntree_next_sibling(t) == NULL;
     node->open   = 1;
+    node->drawn  = 1;
     node->y      = 0;
     node->nlines = 1;
     node->width  = 0;
@@ -635,7 +734,7 @@ void wuss_treeview_expand(wuss_treeview_t *tv, int index, int expanded)
     return;
 
   tv->nodes[index].open = expanded != 0;
-  treeview_reflow(tv);
+  treeview_update(tv);
 }
 
 void wuss_treeview_expand_all(wuss_treeview_t *tv, int expanded)
@@ -645,7 +744,7 @@ void wuss_treeview_expand_all(wuss_treeview_t *tv, int expanded)
   for (i = 0; i < tv->nnodes; i++)
     tv->nodes[i].open = expanded != 0;
 
-  treeview_reflow(tv);
+  treeview_update(tv);
 }
 
 int wuss_treeview_handle_event(wuss_treeview_t    *tv,
