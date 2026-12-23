@@ -33,6 +33,7 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 #include "../common/displaymenu.h"
+#include "../common/stagecolours.h"
 #include "../painting/painting-new.h"
 #include "framing-arrange.h"
 #include "framing-frame.h"
@@ -76,6 +77,7 @@ enum
   FRAMING_VIEW_LOCK_GRID,
   FRAMING_VIEW_GRID_SPACING,
   FRAMING_VIEW_DITHERING,
+  FRAMING_VIEW_COLOURS,
   FRAMING_VIEW__LIMIT
 };
 
@@ -174,6 +176,7 @@ typedef struct framing_task
 {
   taskapp_instance_t   base;
   stageconfig_t        stagecfg;
+  stagecolours_t       stage_colours; /* its paper is doc's */
   framing_doc_t        doc;
   framing_history_t    history;
   screen_dither_t      dithering;
@@ -815,11 +818,12 @@ static result_t framing_set_frame(framing_task_t *task,
   return result_OK;
 }
 
-/* Open the colour menu for the row that asks, ticking the colour of the first
- * selected image that has one */
+/* Open the colour menu for the row that asks, ticking the stage's colour or
+ * that of the first selected image that has one */
 static result_t framing_open_colours(framing_task_t     *task,
                                      const wuss_event_t *event)
 {
+  result_t               rc;
   wuss_menu_handle_t     h;
   int                    index;
   const char            *title;
@@ -828,6 +832,11 @@ static result_t framing_open_colours(framing_task_t     *task,
   const framing_item_t  *item;
   colour_t               colour;
   const wuss_menu_t     *menu;
+
+  if (wuss_colourlist_pre_open(&task->stage_colours.list, task->base.wuss,
+                               event, &rc))
+    return rc;
+  task->stage_colours.list.target = NULL; /* the next pick is a frame's */
 
   h     = event->data.pre_submenu_open.handle;
   index = event->data.pre_submenu_open.index;
@@ -1135,6 +1144,25 @@ static result_t framing_undo(framing_task_t *task, int redo)
   return framing_info_update(task);
 }
 
+/* Take a pick of a stage colour. The paper is the document's, so changing it
+ * can be undone. */
+static result_t framing_set_stage_colour(framing_task_t     *task,
+                                         const wuss_event_t *event)
+{
+  result_t rc;
+
+  rc = framing_begin(task);
+  if (rc != result_OK)
+    return rc;
+
+  (void) wuss_colourlist_selected(&task->stage_colours.list, task->base.wuss,
+                                  event);
+  framing_end(task);
+  wuss_window_invalidate_visible(task->base.window);
+
+  return framing_canvas_update(task); /* the menu can stay open */
+}
+
 /* paintingnew_accept_fn_t: opaque is the framing_task_t. Images keep their
  * place from the page's top left, unless that is now out of reach. */
 static result_t framing_canvas_accept(const paintingnew_params_t *params,
@@ -1287,9 +1315,11 @@ static result_t framing_init(framing_task_t *task)
 
   stageconfig_init(&task->stagecfg);
   task->stagecfg.pasteboard_min = FRAMING_PASTEBOARD;
-  task->stagecfg.margin         = 0; /* images run to the page's edges */
+  /* the stage draws its border within the margin: with room for only that,
+   * images run to the page's edges and the border covers none of the page */
+  task->stagecfg.margin         = task->stagecfg.stroke;
   task->doc.page                = SIZE2D(FRAMING_PAGE_W, FRAMING_PAGE_H);
-  task->doc.paper               = colour_rgb(255, 255, 255);
+  stagecolours_init(&task->stage_colours, task->base.wuss, &task->doc.paper);
   task->dithering               = screen_DITHER_BLUE_NOISE;
   task->grid                    = 16;
   task->defaults.kind           = framing_FRAME_PLAIN;
@@ -1346,6 +1376,8 @@ static result_t framing_init(framing_task_t *task)
                       &task->choices[FRAMING_CHOICE_GRID].menu);
   WUSS_MENU_ITEM_MENU(task->view_items, FRAMING_VIEW_DITHERING, "Dithering",
                       wuss_MENU_ITEM_NONE, &task->display.dithering);
+  WUSS_MENU_ITEM_MENU(task->view_items, FRAMING_VIEW_COLOURS, "Colours",
+                      wuss_MENU_ITEM_NONE, &task->stage_colours.list.menu);
   WUSS_MENU_TITLE(task->view_menu, "View", task->view_items,
                   NELEMS(task->view_items));
 
@@ -1384,23 +1416,33 @@ static result_t framing_init(framing_task_t *task)
   return framing_fit(task);
 }
 
-/* Draw the grid's lines over the page */
+/* Draw the grid's lines over the page: only those in the area being redrawn,
+ * and matching their colour to the palette only once */
 static void framing_draw_grid(const framing_task_t *task,
                               screen_t             *scr,
                               const box_t          *page)
 {
-  colour_t colour;
-  int      x, y;
-  box_t    line;
+  box_t          clip;
+  pixelfmt_any_t pxl;
+  int            x, y;
 
-  colour = colour_rgb(192, 192, 224);
-  for (x = page->x0 + task->grid; x < page->x1; x += task->grid)
-  {
-    line = (box_t) { x, page->y0, x + 1, page->y1 };
-    screen_fill_rects(scr, &line, 1, colour);
-  }
-  for (y = page->y0 + task->grid; y < page->y1; y += task->grid)
-    screen_fill_hline(scr, page->x0, y, page->x1 - page->x0, colour);
+  if (screen_get_clip(scr, &clip) || box_intersection(&clip, page, &clip))
+    return;
+
+  pxl = screen_colour_to_pixel(scr, colour_rgb(192, 192, 224));
+
+  /* start from the first line in clip, but not along the page's own edge */
+  x = page->x0 + MAX(DIVIDE_ROUNDING_UP(clip.x0 - page->x0, task->grid), 1) *
+                 task->grid;
+  for (; x < clip.x1; x += task->grid)
+    screen_fill_rect_value(scr, x, clip.y0, SIZE2D(1, clip.y1 - clip.y0),
+                           pxl);
+
+  y = page->y0 + MAX(DIVIDE_ROUNDING_UP(clip.y0 - page->y0, task->grid), 1) *
+                 task->grid;
+  for (; y < clip.y1; y += task->grid)
+    screen_fill_rect_value(scr, clip.x0, y, SIZE2D(clip.x1 - clip.x0, 1),
+                           pxl);
 }
 
 static result_t framing_redraw(framing_task_t     *task,
@@ -1431,15 +1473,7 @@ static result_t framing_redraw(framing_task_t     *task,
     box = (box_t) { ox + boxes[i].box.x0, oy + sz.h - boxes[i].box.y1,
                     ox + boxes[i].box.x1, oy + sz.h - boxes[i].box.y0 };
 
-    switch (boxes[i].kind)
-    {
-    case stageboxkind_STROKE: colour = colour_rgb(0, 0, 0);       break;
-    case stageboxkind_SHADOW: colour = colour_rgb(96, 96, 96);    break;
-    case stageboxkind_CONTENT:
-    case stageboxkind_MARGIN: colour = task->doc.paper;           break;
-    default:                  colour = colour_rgb(192, 192, 192); break;
-    }
-
+    colour = stagecolours_get(&task->stage_colours, boxes[i].kind);
     if (colour_get_alpha(&colour) == 0)
       task_draw_checks(scr, &box, POINT(box.x0, box.y0));
     else
@@ -1762,6 +1796,9 @@ static result_t framing_handle(wuss_window_t      *window,
     }
     else if (wuss_colourmenu_selected(task->base.wuss, event, &picked))
     {
+      if (task->stage_colours.list.target != NULL)
+        return framing_set_stage_colour(task, event);
+
       if (picked == wuss_NO_BACKGROUND)
         colour = colour_rgba(0, 0, 0, 0);
       else
