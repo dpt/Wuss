@@ -212,6 +212,39 @@ static result_t gridview_forward(wuss_window_t      *window,
 }
 #endif /* WUSS_GADGETS */
 
+/* What treeview_test_leaf was asked to draw. */
+typedef struct tree_leaves
+{
+  int   count;
+  int   first; /* index of the first leaf drawn */
+  box_t box;   /* and its box */
+}
+tree_leaves_t;
+
+/* Record the call; "opaque" is a tree_leaves_t. */
+static void treeview_test_leaf(wuss_treeview_t *treeview,
+                               screen_t        *scr,
+                               int              index,
+                               const box_t     *box,
+                               colour_t         fg,
+                               colour_t         bg,
+                               void            *opaque)
+{
+  tree_leaves_t *leaves;
+
+  NOT_USED(treeview);
+  NOT_USED(scr);
+  NOT_USED(fg);
+  NOT_USED(bg);
+
+  leaves = opaque;
+  if (leaves->count++ == 0)
+  {
+    leaves->first = index;
+    leaves->box   = *box;
+  }
+}
+
 /* ----------------------------------------------------------------------- */
 
 result_t wuss_gadget_test(const char *resources)
@@ -1369,6 +1402,7 @@ TagCloudOK: ;
     wuss_event_t     ev;
     box_t            tvcontent;
     int              cell, base, i, x, y;
+    tree_leaves_t    tvleaves;
 
     tvfontfile = pathf("%s/resources/bmfonts/Tiny/Regular.png", resources);
     rc = bmfont_create(NULL, tvfontfile, &tvfont);
@@ -1419,7 +1453,7 @@ TagCloudOK: ;
     /* six rows: one each, bar two for the label with a newline in it. The
      * trailing newline adds none, and the blank label still has its row. */
     cell = wuss__system_font_height(tvwuss) + wuss_STD_GAP;
-    base = wuss_STD_GAP * 2;
+    base = wuss_STD_GAP;
     if (tvwin->doc.h != 2 * base + 6 * cell) goto TreeViewFail;
 
     /* drawing marks the first expander's cell, and at the far left of the
@@ -1439,6 +1473,18 @@ TagCloudOK: ;
     y  = tvcontent.y0 + base + 2 * cell + cell / 2;
     if (px[y * 200 + x] == px[y * 200 + x - 1]) goto TreeViewFail;
     if (px[y * 200 + x + 1] != px[y * 200 + x - 1]) goto TreeViewFail;
+
+    /* the task draws the three leaves, "Acorn" first, each one row tall */
+    memset(&tvleaves, 0, sizeof(tvleaves));
+    wuss_treeview_set_leaf_draw(tv, treeview_test_leaf, 40, &tvleaves);
+    if (tvwin->doc.h != 2 * base + 5 * cell) goto TreeViewFail;
+    if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+    if (tvleaves.count != 3 || tvleaves.first != 2) goto TreeViewFail;
+    if (tvleaves.box.x0 != tvcontent.x0 + base + 3 * cell ||
+        tvleaves.box.x1 != tvleaves.box.x0 + 40 ||
+        tvleaves.box.y0 != tvcontent.y0 + base + 2 * cell ||
+        tvleaves.box.y1 != tvleaves.box.y0 + cell) goto TreeViewFail;
+    wuss_treeview_set_leaf_draw(tv, NULL, 0, NULL);
 
     /* a click on a label or a leaf's connector does nothing */
     memset(&ev, 0, sizeof(ev));
@@ -1465,6 +1511,30 @@ TagCloudOK: ;
     if (tvwin->doc.h != 2 * base + 6 * cell) goto TreeViewFail;
     wuss_treeview_expand_all(tv, 0);
     if (tvwin->doc.h != 2 * base + 4 * cell) goto TreeViewFail;
+
+    /* expanding only Camera shows Make, still collapsed */
+    wuss_treeview_expand(tv, 0, 1);
+    if (tvwin->doc.h != 2 * base + 5 * cell) goto TreeViewFail;
+
+    /* a full extent counts the collapsed nodes */
+    wuss_treeview_set_full_extent(tv, 1);
+    if (tvwin->doc.h != 2 * base + 6 * cell) goto TreeViewFail;
+    i = tvwin->doc.w;
+    wuss_treeview_expand_all(tv, 1);
+    if (tvwin->doc.h != 2 * base + 6 * cell) goto TreeViewFail;
+    if (tvwin->doc.w != i) goto TreeViewFail;
+    wuss_treeview_set_full_extent(tv, 0);
+
+    /* a new background repaints the content's corner */
+    i = (int) px[tvcontent.y0 * 200 + tvcontent.x0];
+    wuss_treeview_set_background(tv, wuss_COLOUR_RED);
+    memset(&ev, 0, sizeof(ev));
+    ev.kind                = wuss_EVENT_REDRAW;
+    ev.data.redraw.scr     = &tvscr;
+    ev.data.redraw.bounds  = &tvcontent;
+    ev.data.redraw.content = &tvcontent;
+    if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+    if ((int) px[tvcontent.y0 * 200 + tvcontent.x0] == i) goto TreeViewFail;
 
     /* a long label wraps, and unwraps when the window widens */
     rc = ntree_new(NULL, &tvnodes[0]);

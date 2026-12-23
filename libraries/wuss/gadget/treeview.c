@@ -31,6 +31,9 @@
 
 /* ----------------------------------------------------------------------- */
 
+/* space between the tree and the edges of the document */
+#define TREEVIEW_MARGIN wuss_STD_GAP
+
 /* labels never wrap narrower than this many line heights, however deep */
 #define TREEVIEW_MIN_TEXT_LINES 8
 
@@ -61,7 +64,13 @@ struct wuss_treeview
   int              nnodes;
   int              cell;    /* row height and indent per level */
   int              avail;   /* content width laid out to */
+  wuss_colour_t    background;
   wuss_colour_t    highlight;
+  int              full_extent; /* document fits every node, shown or not */
+
+  wuss_treeview_leaf_fn_t *leaf_fn; /* draws the leaves, or NULL */
+  int                      leaf_width;
+  void                    *leaf_opaque;
 };
 
 /* ----------------------------------------------------------------------- */
@@ -86,7 +95,7 @@ static int treeview_next(const wuss_treeview_t *tv, int index)
 static int treeview_node_x(const wuss_treeview_t *tv,
                            const treeview_node_t *node)
 {
-  return wuss_STD_GAP * 2 + node->depth * tv->cell;
+  return TREEVIEW_MARGIN + node->depth * tv->cell;
 }
 
 static int treeview_min_text_width(const wuss_treeview_t *tv)
@@ -97,8 +106,11 @@ static int treeview_min_text_width(const wuss_treeview_t *tv)
 static int treeview_text_width(const wuss_treeview_t *tv,
                                const treeview_node_t *node)
 {
+  if (tv->full_extent)
+    return INT_MAX; /* wrapping would vary the extent with the window */
+
   return MAX(tv->avail - treeview_node_x(tv, node) - tv->cell -
-             wuss_STD_GAP * 2,
+             TREEVIEW_MARGIN,
              treeview_min_text_width(tv));
 }
 
@@ -138,18 +150,26 @@ static int treeview_next_line(bmfont_t      *font,
   return 1;
 }
 
-/* Set the node's line count and width by wrapping its label. */
-static void treeview_measure(const wuss_treeview_t *tv,
-                             treeview_node_t       *node)
+/* Set the node's line count and width by wrapping its label, unless the task
+ * draws it. */
+static void treeview_measure(const wuss_treeview_t *tv, int index)
 {
-  bmfont_t      *font;
-  const char    *pos;
-  bmtext_line_t  line;
-  int            nlines;
-  bmfont_width_t w;
+  treeview_node_t *node;
+  bmfont_t        *font;
+  const char      *pos;
+  bmtext_line_t    line;
+  int              nlines;
+  bmfont_width_t   w;
 
+  node         = &tv->nodes[index];
   node->nlines = 1;
   node->width  = 0;
+
+  if (tv->leaf_fn != NULL && !treeview_is_branch(tv, index))
+  {
+    node->width = tv->leaf_width;
+    return;
+  }
 
   font = treeview_font(tv);
   if (font == NULL)
@@ -168,6 +188,15 @@ static void treeview_measure(const wuss_treeview_t *tv,
   node->nlines = MAX(nlines, 1);
 }
 
+/* The desktop colour the tree is drawn on. */
+static colour_t treeview_background(const wuss_treeview_t *tv)
+{
+  const wuss_t *wuss;
+
+  wuss = tv->window->task->wuss;
+  return wuss->palette[wuss__resolve_colour(wuss, tv->background)];
+}
+
 static int treeview_content_width(const wuss_treeview_t *tv)
 {
   box_t content;
@@ -183,23 +212,33 @@ static void treeview_reflow(wuss_treeview_t *tv)
   wuss_t          *wuss;
   treeview_node_t *node;
   size2d_t         max;
-  int              pad, y, widest, i;
+  int              pad, y, bottom, widest, shown, i;
 
   wuss      = tv->window->task->wuss;
-  pad       = wuss_STD_GAP * 2;
+  pad       = TREEVIEW_MARGIN;
   tv->cell  = wuss__system_font_height(wuss) + wuss_STD_GAP;
   tv->avail = treeview_content_width(tv);
 
   y      = pad;
+  bottom = pad;
   widest = 0;
-  for (i = 0; i < tv->nnodes; i = treeview_next(tv, i))
+  shown  = 0; /* the next visible node */
+  for (i = 0; i < tv->nnodes; i++)
   {
-    node    = &tv->nodes[i];
-    node->y = y;
-    treeview_measure(tv, node);
-    y      += node->nlines * tv->cell;
+    if (i != shown && !tv->full_extent)
+      continue;
+
+    node = &tv->nodes[i];
+    treeview_measure(tv, i);
+    bottom += node->nlines * tv->cell;
     widest  = MAX(widest, treeview_node_x(tv, node) + tv->cell +
                           MAX(node->width, treeview_min_text_width(tv)));
+    if (i == shown)
+    {
+      node->y = y;
+      y      += node->nlines * tv->cell;
+      shown   = treeview_next(tv, i);
+    }
   }
   widest += pad;
 
@@ -210,8 +249,9 @@ static void treeview_reflow(wuss_treeview_t *tv)
                                   SIZE2D(MIN(widest, max.w),
                                          tv->cell + 2 * pad));
   (void) wuss_window_set_doc(tv->window,
-                             SIZE2D(MAX(max.w, widest),
-                                    MAX(y, pad + tv->cell) + pad));
+                             SIZE2D(tv->full_extent ? widest
+                                                    : MAX(max.w, widest),
+                                    MAX(bottom, pad + tv->cell) + pad));
   wuss_window_invalidate_visible(tv->window);
 }
 
@@ -250,18 +290,17 @@ static void treeview_draw_connector(const wuss_treeview_t *tv,
 
   half = MAX(tv->cell / 2, TREEVIEW_MIN_EXPANDER) / 2;
   size = half * 2 + 1;
-  screen_fill_square(scr, cx - half, cy - half, size,
-                     wuss->palette[wuss->body.window]);
+  screen_fill_square(scr, cx - half, cy - half, size, treeview_background(tv));
   screen_draw_rect(scr, cx - half, cy - half, SIZE2D(size, size), rule);
   screen_fill_hline(scr, cx - half + 2, cy, size - 4, fg);
   if (!node->open)
     screen_fill_rect(scr, cx, cy - half + 2, SIZE2D(1, size - 4), fg);
 }
 
-static void treeview_draw_label(const wuss_treeview_t *tv,
-                                screen_t              *scr,
-                                int                    index,
-                                point_t                origin)
+static void treeview_draw_label(wuss_treeview_t *tv,
+                                screen_t        *scr,
+                                int              index,
+                                point_t          origin)
 {
   const wuss_t          *wuss;
   const treeview_node_t *node;
@@ -289,12 +328,21 @@ static void treeview_draw_label(const wuss_treeview_t *tv,
   if (box_intersection(&scr->clip, &box, &clip))
     return;
 
-  bg        = wuss->palette[wuss->body.window];
+  bg        = treeview_background(tv);
   highlight = wuss__resolve_colour(wuss, tv->highlight);
   if (highlight != wuss_NO_BACKGROUND && !treeview_is_branch(tv, index))
   {
     bg = wuss->palette[highlight];
     wuss__fill_colour(wuss, scr, &clip, bg, origin);
+  }
+
+  if (tv->leaf_fn != NULL && !treeview_is_branch(tv, index))
+  {
+    box.x0 += wuss_STD_GAP / 2;
+    box.x1  = box.x0 + node->width;
+    tv->leaf_fn(tv, scr, index, &box, wuss->palette[wuss->button.fg], bg,
+                tv->leaf_opaque);
+    return;
   }
 
   bmfont_get_info(font, NULL, NULL, &ascent, NULL);
@@ -310,19 +358,23 @@ static void treeview_draw_label(const wuss_treeview_t *tv,
   }
 }
 
-static void treeview_draw(const wuss_treeview_t *tv,
-                          const wuss_event_t    *event)
+static void treeview_draw(wuss_treeview_t *tv, const wuss_event_t *event)
 {
-  screen_t *scr;
-  point_t   origin;
-  int       i;
+  const wuss_t *wuss;
+  screen_t     *scr;
+  point_t       origin;
+  int           i;
 
+  wuss   = tv->window->task->wuss;
   scr    = event->data.redraw.scr;
   origin = POINT(event->data.redraw.bounds->x0 - event->data.redraw.scroll.x,
                  event->data.redraw.bounds->y0 - event->data.redraw.scroll.y);
 
-  wuss__fill_window_body(tv->window->task->wuss, scr,
-                         event->data.redraw.content, origin);
+  if (wuss__resolve_colour(wuss, tv->background) == wuss->body.window)
+    wuss__fill_window_body(wuss, scr, event->data.redraw.content, origin);
+  else
+    wuss__fill_colour(wuss, scr, event->data.redraw.content,
+                      treeview_background(tv), origin);
 
   /* a node above the clip can still have a line running down through it, so
    * only nodes below are skipped */
@@ -428,11 +480,17 @@ result_t wuss_treeview_create(wuss_window_t *window, wuss_treeview_t **out)
   if (tv == NULL)
     return result_OOM;
 
-  tv->alloc     = wuss->alloc;
-  tv->window    = window;
-  tv->nodes     = NULL;
-  tv->nnodes    = 0;
-  tv->highlight = wuss_NO_BACKGROUND;
+  tv->alloc       = wuss->alloc;
+  tv->window      = window;
+  tv->nodes       = NULL;
+  tv->nnodes      = 0;
+  tv->background  = wuss_COLOUR_WINDOW;
+  tv->highlight   = wuss_NO_BACKGROUND;
+  tv->full_extent = 0;
+
+  tv->leaf_fn     = NULL;
+  tv->leaf_width  = 0;
+  tv->leaf_opaque = NULL;
 
   treeview_reflow(tv);
 
@@ -480,10 +538,43 @@ result_t wuss_treeview_set_tree(wuss_treeview_t *tv, ntree_t *tree)
   return result_OK;
 }
 
+void wuss_treeview_set_background(wuss_treeview_t *tv, wuss_colour_t colour)
+{
+  tv->background = colour;
+  wuss_window_invalidate_visible(tv->window);
+}
+
+void wuss_treeview_set_full_extent(wuss_treeview_t *tv, int full)
+{
+  tv->full_extent = full != 0;
+  treeview_reflow(tv);
+}
+
 void wuss_treeview_set_highlight(wuss_treeview_t *tv, wuss_colour_t colour)
 {
   tv->highlight = colour;
   wuss_window_invalidate_visible(tv->window);
+}
+
+void wuss_treeview_set_leaf_draw(wuss_treeview_t         *tv,
+                                 wuss_treeview_leaf_fn_t *fn,
+                                 int                      width,
+                                 void                    *opaque)
+{
+  tv->leaf_fn     = fn;
+  tv->leaf_width  = width;
+  tv->leaf_opaque = opaque;
+
+  treeview_reflow(tv);
+}
+
+void wuss_treeview_expand(wuss_treeview_t *tv, int index, int expanded)
+{
+  if (index < 0 || index >= tv->nnodes)
+    return;
+
+  tv->nodes[index].open = expanded != 0;
+  treeview_reflow(tv);
 }
 
 void wuss_treeview_expand_all(wuss_treeview_t *tv, int expanded)

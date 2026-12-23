@@ -14,7 +14,8 @@
  * The gadget owns no icons and draws the tree itself, so the task must
  * forward wuss_EVENT_REDRAW, wuss_EVENT_MOUSE, wuss_EVENT_OPEN and
  * wuss_EVENT_RELAYOUT to \ref wuss_treeview_handle_event. The gadget sets
- * the window's document extent to match the visible nodes.
+ * the window's document extent to match the visible nodes, or the whole tree
+ * (see \ref wuss_treeview_set_full_extent).
  *
  * Built only when WUSS_GADGETS is defined.
  */
@@ -29,6 +30,9 @@ extern "C"
 
 #include "base/result.h"
 #include "datastruct/ntree.h"
+#include "framebuf/colour.h"
+#include "framebuf/screen.h"
+#include "geom/box.h"
 
 #include "wuss/window.h"
 #include "wuss/wuss.h"
@@ -37,6 +41,28 @@ extern "C"
 
 /** Opaque handle: the gadget's nodes and layout. */
 typedef struct wuss_treeview wuss_treeview_t;
+
+/**
+ * Draw a node with no children in place of its label.
+ *
+ * \param[in] treeview Handle.
+ * \param[in] scr      Screen to draw to.
+ * \param[in] index    The node's position in a depth-first walk of the tree
+ *                     given to \ref wuss_treeview_set_tree, counting from 0
+ *                     at the first node after the root.
+ * \param[in] box      Where to draw, in screen coordinates: one row tall and
+ *                     as wide as was asked for.
+ * \param[in] fg       Text colour.
+ * \param[in] bg       Background colour, which is already filled in.
+ * \param[in] opaque   As passed to \ref wuss_treeview_set_leaf_draw.
+ */
+typedef void (wuss_treeview_leaf_fn_t)(wuss_treeview_t *treeview,
+                                       screen_t        *scr,
+                                       int              index,
+                                       const box_t     *box,
+                                       colour_t         fg,
+                                       colour_t         bg,
+                                       void            *opaque);
 
 /* ----------------------------------------------------------------------- */
 
@@ -74,6 +100,27 @@ void wuss_treeview_destroy(wuss_treeview_t *doomed);
 result_t wuss_treeview_set_tree(wuss_treeview_t *treeview, ntree_t *tree);
 
 /**
+ * Set the colour the tree is drawn on. Redraws.
+ *
+ * \param[in] treeview Handle.
+ * \param[in] colour   Background colour. The default is \ref
+ *                     wuss_COLOUR_WINDOW.
+ */
+void wuss_treeview_set_background(wuss_treeview_t *treeview,
+                                  wuss_colour_t    colour);
+
+/**
+ * Choose what the window's document extent covers. Reflows and redraws.
+ *
+ * \param[in] treeview Handle.
+ * \param[in] full     Non-zero to fix the extent at the size of the whole
+ *                     tree when expanded, whichever nodes are collapsed.
+ *                     Labels then do not wrap to the window. Zero (the
+ *                     default) to fit the visible nodes.
+ */
+void wuss_treeview_set_full_extent(wuss_treeview_t *treeview, int full);
+
+/**
  * Set the colour drawn behind the labels of nodes with no children. Redraws.
  *
  * \param[in] treeview Handle.
@@ -82,6 +129,33 @@ result_t wuss_treeview_set_tree(wuss_treeview_t *treeview, ntree_t *tree);
  */
 void wuss_treeview_set_highlight(wuss_treeview_t *treeview,
                                  wuss_colour_t    colour);
+
+/**
+ * Have the task draw the nodes with no children, each one row tall. Reflows
+ * and redraws. If \p width depends on the font, call this again on
+ * wuss_EVENT_RELAYOUT.
+ *
+ * \param[in] treeview Handle.
+ * \param[in] fn       Draws one node, or NULL (the default) to draw labels.
+ * \param[in] width    Width of every such node in pixels.
+ * \param[in] opaque   Passed to \p fn.
+ */
+void wuss_treeview_set_leaf_draw(wuss_treeview_t         *treeview,
+                                 wuss_treeview_leaf_fn_t *fn,
+                                 int                      width,
+                                 void                    *opaque);
+
+/**
+ * Expand or collapse one node. Reflows and redraws.
+ *
+ * \param[in] treeview Handle.
+ * \param[in] index    The node's position, as for \ref
+ *                     wuss_treeview_leaf_fn_t. Ignored if out of range.
+ * \param[in] expanded Non-zero to expand, zero to collapse.
+ */
+void wuss_treeview_expand(wuss_treeview_t *treeview,
+                          int              index,
+                          int              expanded);
 
 /**
  * Expand or collapse every node. Reflows and redraws.
