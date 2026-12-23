@@ -279,7 +279,8 @@ The Shortcuts app lists these with the keys, in a tree with a branch for each gr
 | Save dialogue        | SELECT-drag / ADJUST-drag | Save to a window / and keep the dialogue open              |
 | List item            | SELECT / ADJUST           | Select only this / toggle this                             |
 | List background      | SELECT-drag / ADJUST-drag | Select in a box / add a box to the selection               |
-| Tree expander box    | SELECT or ADJUST          | Expand or collapse the branch                              |
+| Tree branch          | SELECT / Shift-SELECT     | Expand or collapse it / it and everything under it         |
+| Tree branch          | ADJUST / Shift-ADJUST     | Same, collapsing its siblings / every branch at its level  |
 | Colour ramp          | SELECT / SELECT-drag      | Add or pick a stop / move a stop                           |
 | Colour ramp          | Double SELECT / ADJUST    | Edit a stop's colour / delete a stop                       |
 | Mask editing         | SELECT-drag / ADJUST-drag | Paint / erase the mask                                     |

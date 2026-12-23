@@ -25,6 +25,7 @@
 #include "wuss/gadget/treeview.h"
 
 #include "../core/types.h"
+#include "../core/geometry.h"
 #include "../core/palette.h"
 #include "../font/font.h"
 #include "../icon.h"
@@ -388,24 +389,85 @@ static void treeview_draw(wuss_treeview_t *tv, const wuss_event_t *event)
 
 /* ----------------------------------------------------------------------- */
 
-/* Index of the branch whose expander cell holds "point", or -1. */
-static int treeview_hit_expander(const wuss_treeview_t *tv, point_t point)
+/* Index of the branch whose expander cell or label holds "point", or -1. */
+static int treeview_hit_branch(const wuss_treeview_t *tv, point_t point)
 {
-  box_t box;
-  int   i;
+  const treeview_node_t *node;
+  box_t                  box;
+  int                    i;
 
   for (i = 0; i < tv->nnodes; i = treeview_next(tv, i))
   {
     if (!treeview_is_branch(tv, i))
       continue;
 
-    box = (box_t) BOX_POS_SIZE(treeview_node_x(tv, &tv->nodes[i]),
-                               tv->nodes[i].y, tv->cell, tv->cell);
+    node = &tv->nodes[i];
+    box  = (box_t) BOX_POS_SIZE(treeview_node_x(tv, node), node->y,
+                                tv->cell + node->width,
+                                tv->cell * node->nlines);
     if (box_contains_point(&box, point.x, point.y))
       return i;
   }
 
   return -1;
+}
+
+/* Collapse the node and its siblings. */
+static void treeview_collapse_siblings(wuss_treeview_t *tv, int index)
+{
+  int depth;
+  int i;
+
+  /* back to the first sibling */
+  depth = tv->nodes[index].depth;
+  for (i = index; i > 0 && tv->nodes[i - 1].depth >= depth; i--)
+    ;
+
+  for (; i < tv->nnodes && tv->nodes[i].depth == depth; i = tv->nodes[i].end)
+    tv->nodes[i].open = 0;
+}
+
+/* Expand or collapse the clicked branch, and others with it as the button and
+ * modifiers ask, keeping its row where it is on screen if possible. */
+static void treeview_click(wuss_treeview_t     *tv,
+                           int                  index,
+                           wuss_button_t        button,
+                           wuss_key_modifiers_t modifiers)
+{
+  treeview_node_t *node;
+  int              open;
+  int              i;
+  point_t          scroll;
+
+  node = &tv->nodes[index];
+  open = !node->open;
+
+  if (modifiers & wuss_KEY_MOD_SHIFT)
+  {
+    if (button & wuss_BUTTON_ADJUST)
+    {
+      for (i = 0; i < tv->nnodes; i++)
+        if (tv->nodes[i].depth == node->depth)
+          tv->nodes[i].open = open;
+    }
+    else
+    {
+      for (i = index; i < node->end; i++)
+        tv->nodes[i].open = open;
+    }
+  }
+  else
+  {
+    if (button & wuss_BUTTON_ADJUST)
+      treeview_collapse_siblings(tv, index);
+    node->open = open;
+  }
+
+  wuss_window_get_scroll(tv->window, &scroll);
+  scroll.y -= node->y;
+  treeview_reflow(tv);
+  scroll.y += node->y;
+  wuss_window_set_scroll(tv->window, wuss__scroll_clamp(tv->window, scroll));
 }
 
 /* ----------------------------------------------------------------------- */
@@ -612,12 +674,12 @@ int wuss_treeview_handle_event(wuss_treeview_t    *tv,
         !(event->data.mouse.button & WUSS_BUTTON_CLICK))
       return 0;
 
-    index = treeview_hit_expander(tv, event->data.mouse.point);
+    index = treeview_hit_branch(tv, event->data.mouse.point);
     if (index < 0)
       return 0;
 
-    tv->nodes[index].open = !tv->nodes[index].open;
-    treeview_reflow(tv);
+    treeview_click(tv, index, event->data.mouse.button,
+                   event->data.mouse.modifiers);
     return 1;
 
   default:

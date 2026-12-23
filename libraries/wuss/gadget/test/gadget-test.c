@@ -1386,6 +1386,29 @@ TagCloudOK: ;
       {  0, NULL           }
     };
 
+    static const int tvparents[] = { -1, 0, 1, 2, 0, 4 };
+
+    /* clicks on labels, and the number of rows each leaves */
+    static const struct
+    {
+      int                  row;
+      wuss_button_t        button;
+      wuss_key_modifiers_t modifiers;
+      int                  nrows;
+    }
+    tvclicks[] =
+    {
+      { 0, wuss_BUTTON_SELECT, wuss_KEY_MOD_SHIFT, 3 }, /* A C c */
+      { 0, wuss_BUTTON_SELECT, wuss_KEY_MOD_NONE,  4 }, /* A B C c */
+      { 0, wuss_BUTTON_SELECT, wuss_KEY_MOD_NONE,  3 }, /* A C c */
+      { 0, wuss_BUTTON_SELECT, wuss_KEY_MOD_SHIFT, 5 }, /* A B b C c */
+      { 3, wuss_BUTTON_ADJUST, wuss_KEY_MOD_NONE,  2 }, /* A C */
+      { 0, wuss_BUTTON_ADJUST, wuss_KEY_MOD_NONE,  4 }, /* A B b C */
+      { 3, wuss_BUTTON_ADJUST, wuss_KEY_MOD_NONE,  3 }, /* A C c */
+      { 0, wuss_BUTTON_ADJUST, wuss_KEY_MOD_SHIFT, 5 }, /* A B b C c */
+      { 0, wuss_BUTTON_ADJUST, wuss_KEY_MOD_SHIFT, 2 }  /* A C */
+    };
+
     const char      *tvfontfile;
     bmfont_t        *tvfont;
     screen_t         tvscr;
@@ -1486,12 +1509,12 @@ TagCloudOK: ;
         tvleaves.box.y1 != tvleaves.box.y0 + cell) goto TreeViewFail;
     wuss_treeview_set_leaf_draw(tv, NULL, 0, NULL);
 
-    /* a click on a label or a leaf's connector does nothing */
+    /* a click on a leaf's label or connector does nothing */
     memset(&ev, 0, sizeof(ev));
     ev.kind              = wuss_EVENT_MOUSE;
     ev.data.mouse.action = wuss_MOUSE_DOWN;
     ev.data.mouse.button = wuss_BUTTON_SELECT;
-    ev.data.mouse.point  = POINT(base + cell + 1, base + 1);
+    ev.data.mouse.point  = POINT(base + 3 * cell + 1, base + 2 * cell + 1);
     if (wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
     ev.data.mouse.point  = POINT(base + 1, base + 3 * cell + 1);
     if (wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
@@ -1535,6 +1558,49 @@ TagCloudOK: ;
     ev.data.redraw.content = &tvcontent;
     if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
     if ((int) px[tvcontent.y0 * 200 + tvcontent.x0] == i) goto TreeViewFail;
+
+    /* a tree of A (B (b)) and C (c), for clicks that change several nodes */
+    for (i = 0; i < (int) NELEMS(tvparents); i++)
+    {
+      rc = ntree_new(NULL, &tvnodes[i]);
+      if (rc != result_OK) goto TreeViewFail;
+      ntree_set_data(tvnodes[i], "label");
+      if (tvparents[i] >= 0)
+      {
+        rc = ntree_append(tvnodes[tvparents[i]], tvnodes[i]);
+        if (rc != result_OK) goto TreeViewFail;
+      }
+    }
+    rc = wuss_treeview_set_tree(tv, tvnodes[0]);
+    if (rc != result_OK) goto TreeViewFail;
+    ntree_delete(tvnodes[0]);
+
+    memset(&ev, 0, sizeof(ev));
+    ev.kind              = wuss_EVENT_MOUSE;
+    ev.data.mouse.action = wuss_MOUSE_DOWN;
+    for (i = 0; i < (int) NELEMS(tvclicks); i++)
+    {
+      ev.data.mouse.button    = tvclicks[i].button;
+      ev.data.mouse.modifiers = tvclicks[i].modifiers;
+      ev.data.mouse.point     = POINT(base + cell + 1,
+                                      base + tvclicks[i].row * cell + 1);
+      if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+      if (tvwin->doc.h != 2 * base + tvclicks[i].nrows * cell)
+        goto TreeViewFail;
+    }
+
+    /* in a window one row tall, C stays in view as A collapses above it */
+    wuss_treeview_expand_all(tv, 1);
+    wuss_treeview_expand(tv, 3, 0);
+    rc = wuss_window_resize(tvwin, SIZE2D(150, 2 * base + cell));
+    if (rc != result_OK) goto TreeViewFail;
+    wuss_window_set_scroll(tvwin, POINT(0, 3 * cell));
+    ev.data.mouse.button    = wuss_BUTTON_ADJUST;
+    ev.data.mouse.modifiers = wuss_KEY_MOD_NONE;
+    ev.data.mouse.point     = POINT(base + 1, base + 3 * cell + 1);
+    if (!wuss_treeview_handle_event(tv, &ev)) goto TreeViewFail;
+    if (tvwin->doc.h != 2 * base + 3 * cell) goto TreeViewFail;
+    if (tvwin->scroll.y != cell) goto TreeViewFail;
 
     /* a long label wraps, and unwraps when the window widens */
     rc = ntree_new(NULL, &tvnodes[0]);

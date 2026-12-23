@@ -45,7 +45,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   PrivateEye. `wuss_treeview_set_leaf_draw` lets the task draw the leaves.
   `wuss_treeview_set_background` sets its background, and
   `wuss_treeview_set_full_width` makes the document as wide as the expanded
-  tree.
+  tree. SELECT on a branch's box or label expands or collapses it, and
+  Shift-SELECT includes everything under it. ADJUST also collapses its
+  siblings, and Shift-ADJUST acts on every branch at its level.
 
 ### Changed
 

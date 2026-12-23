@@ -7,9 +7,14 @@
  * below another, with connecting lines. Ported from PrivateEye's AppEngine
  * treeview gadget.
  *
- * A node with children has an expander box. A SELECT or ADJUST click on it
- * collapses or expands the node. Labels wrap to the window's visible width
- * and may contain newlines.
+ * A node with children has an expander box. A click on the box or the label
+ * expands or collapses the node. SELECT acts on that node only, and its
+ * descendants keep their own state. Shift-SELECT includes all its
+ * descendants. ADJUST also collapses the node's siblings. Shift-ADJUST acts
+ * on every node at the same depth in the tree. The clicked row stays where
+ * it is on screen if the extent allows.
+ *
+ * Labels wrap to the window's visible width and may contain newlines.
  *
  * The gadget owns no icons and draws the tree itself, so the task must
  * forward wuss_EVENT_REDRAW, wuss_EVENT_MOUSE, wuss_EVENT_OPEN and
@@ -172,7 +177,8 @@ void wuss_treeview_expand_all(wuss_treeview_t *treeview, int expanded);
  * \param[in] treeview Handle.
  * \param[in] event    The event, of any kind.
  * \return 1 if the event was consumed, else 0. A REDRAW is consumed; a
- *         SELECT or ADJUST MOUSE DOWN is consumed when it hits an expander.
+ *         SELECT or ADJUST MOUSE DOWN is consumed when it hits the expander
+ *         or label of a node with children.
  */
 int wuss_treeview_handle_event(wuss_treeview_t    *treeview,
                                const wuss_event_t *event);
