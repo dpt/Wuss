@@ -900,6 +900,9 @@ static result_t shortcuts_handle(wuss_window_t      *window,
                                        &st->base.menu_handle);
     break;
 
+  case wuss_EVENT_KEY: /* leave it to the launcher's shortcuts */
+    return result_WUSS_KEY_UNCLAIMED;
+
   default:
     break;
   }

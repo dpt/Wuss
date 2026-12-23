@@ -83,10 +83,11 @@ static result_t pooling_handle(wuss_window_t      *window,
     return result_OK;
 
   default:
-    rc = result_OK;
-    if (pt->gv != NULL)
-      (void) wuss_gridview_handle_event(pt->gv, event, &rc);
-    return rc;
+    if (pt->gv != NULL && wuss_gridview_handle_event(pt->gv, event, &rc))
+      return rc;
+    /* leave keys the grid does not use to the launcher's shortcuts */
+    return event->kind == wuss_EVENT_KEY ? result_WUSS_KEY_UNCLAIMED
+                                         : result_OK;
   }
 }
 
