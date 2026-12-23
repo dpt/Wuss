@@ -51,6 +51,10 @@ void framing_arrange_spans(const framing_axis_t *axis,
                            framing_span_t       *spans,
                            int                   n);
 
+/* The multiple of grid nearest to pos that is in lo to hi inclusive, or pos
+ * limited to that range if it holds none */
+int framing_snap(int pos, int grid, int lo, int hi);
+
 /* Called on Apply, before the menu closes. The parameter is the task's own
  * block type. */
 typedef result_t (framing_arrange_fn_t)(void                 *instance,

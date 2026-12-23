@@ -2,6 +2,8 @@
 
 #ifdef WUSS_APP
 
+#include <limits.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,7 +52,7 @@ enum
   FRAMING_MENU_INFO,
   FRAMING_MENU_SAVE,
   FRAMING_MENU_EDIT,
-  FRAMING_MENU_DITHERING,
+  FRAMING_MENU_VIEW,
   FRAMING_MENU_CANVAS,
   FRAMING_MENU_IMAGE,
   FRAMING_MENU__LIMIT
@@ -67,11 +69,22 @@ enum
   FRAMING_EDIT__LIMIT
 };
 
+/* rows of the View submenu */
+enum
+{
+  FRAMING_VIEW_SHOW_GRID,
+  FRAMING_VIEW_LOCK_GRID,
+  FRAMING_VIEW_GRID_SPACING,
+  FRAMING_VIEW_DITHERING,
+  FRAMING_VIEW__LIMIT
+};
+
 /* rows of the Image submenu */
 enum
 {
   FRAMING_IMAGE_FRONT,
   FRAMING_IMAGE_BACK,
+  FRAMING_IMAGE_SNAP,
   FRAMING_IMAGE_ARRANGE,
   FRAMING_IMAGE_FRAME,
   FRAMING_IMAGE__LIMIT
@@ -82,25 +95,78 @@ enum
 enum
 {
   FRAMING_FRAME_WIDTH = framing_FRAME_BITMAP + 1,
-  FRAMING_FRAME_COLOUR,
+  FRAMING_FRAME_OFFSET,
+  FRAMING_FRAME_RADIUS,
+  FRAMING_FRAME_COLOURS,
+  FRAMING_FRAME_SHADOW,
   FRAMING_FRAME__LIMIT
 };
 
-/* rows of the Width submenu */
+/* rows of the Frame submenu's Colours submenu */
+enum
+{
+  FRAMING_COLOURS_INTERIOR,
+  FRAMING_COLOURS_EXTERIOR,
+  FRAMING_COLOURS__LIMIT
+};
+
+/* rows of the Shadow submenu */
+enum
+{
+  FRAMING_SHADOW_ON,
+  FRAMING_SHADOW_OFFSET,
+  FRAMING_SHADOW_BLUR,
+  FRAMING_SHADOW_OPACITY,
+  FRAMING_SHADOW_COLOUR,
+  FRAMING_SHADOW__LIMIT
+};
+
+/* A frame's setting, by where it is in a framing_frame_t. Settings from shadow
+ * on are the shadow's; those before are the frame's own. */
+#define FRAMING_FIELD(member) offsetof(framing_frame_t, member)
+
+/* submenus that each offer some values for one setting: from FRAMING_CHOICE_
+ * WIDTH on, a frame's */
+enum
+{
+  FRAMING_CHOICE_GRID,
+  FRAMING_CHOICE_WIDTH,
+  FRAMING_CHOICE_OFFSET,
+  FRAMING_CHOICE_RADIUS,
+  FRAMING_CHOICE_SHADOW_OFFSET,
+  FRAMING_CHOICE_SHADOW_BLUR,
+  FRAMING_CHOICE_SHADOW_OPACITY,
+  FRAMING_CHOICE__LIMIT
+};
+
+#define FRAMING_CHOICE_ROWS 7 /* at most */
+
 static const struct
 {
-  int         width;
-  const char *text;
+  const char *title;
+  size_t      field; /* a FRAMING_FIELD, but for the grid */
+  int         percent;
+  int         n;
+  int         values[FRAMING_CHOICE_ROWS];
 }
-framing_widths[] =
+framing_choices[FRAMING_CHOICE__LIMIT] =
 {
-  { 1,  "1 pixel"   },
-  { 2,  "2 pixels"  },
-  { 4,  "4 pixels"  },
-  { 8,  "8 pixels"  },
-  { 16, "16 pixels" },
-  { 32, "32 pixels" }
+  { "Grid spacing", 0, 0, 6, { 4, 8, 16, 24, 32, 64 } },
+  { "Width",   FRAMING_FIELD(width),  0, 6, { 1, 2, 4, 8, 16, 32 }      },
+  { "Offset",  FRAMING_FIELD(offset), 0, 7, { 0, 1, 2, 4, 8, 16, 32 }   },
+  { "Radius",  FRAMING_FIELD(radius), 0, 7, { 0, 4, 8, 16, 24, 32, 64 } },
+  { "Offset",  FRAMING_FIELD(shadow_offset),  0, 5, { 0, 2, 4, 8, 16 }     },
+  { "Blur",    FRAMING_FIELD(shadow_blur),    0, 6, { 0, 2, 4, 8, 16, 32 } },
+  { "Opacity", FRAMING_FIELD(shadow_opacity), 1, 4, { 25, 50, 75, 100 }    }
 };
+
+typedef struct framing_choice
+{
+  wuss_menu_t      menu;
+  wuss_menu_item_t items[FRAMING_CHOICE_ROWS];
+  char             text[FRAMING_CHOICE_ROWS][12];
+}
+framing_choice_t;
 
 /* window's task: a page on a stage, holding images dropped on it at their
  * native size. An image can overhang the page's edges. */
@@ -115,26 +181,37 @@ typedef struct framing_task
   int                  pressed;  /* a selected image is held: moves drag it */
   int                  dragging; /* that press has passed the drag threshold */
   point_t              press;    /* where, in the work area */
+  int                  lead;     /* and which image: the one a locked drag
+                                  * keeps on the grid */
   point_t              dragged;  /* how far the selection has moved since */
+  int                  grid;     /* spacing, in pixels */
+  int                  grid_shown;
+  int                  grid_locked; /* a drag moves from line to line */
   int                  menu_selected; /* the selection is an image that MENU
                                        * selected, for as long as its menu is
                                        * open */
   paintingnew_t       *canvas; /* owned: the Canvas dialogue */
   wuss_info_t         *info;   /* owned: the Info box */
   framing_arrangedlg_t arrange;
-  framing_frame_t      plain;     /* what Frame > Plain gives */
-  bitmap_t             frame_art; /* 9-patch; base is owned, or NULL if it did
-                                   * not load */
+  framing_frame_t      defaults; /* what Plain and Drop shadow give */
+  framing_art_t        art;      /* owned; frame.base is NULL if it did not
+                                  * load */
+  size_t               colour_field; /* what the open colour menu sets */
   displaymenu_t        display;
   wuss_menu_item_t     menu_items[FRAMING_MENU__LIMIT];
   wuss_menu_t          edit_menu;
   wuss_menu_item_t     edit_items[FRAMING_EDIT__LIMIT];
+  wuss_menu_t          view_menu;
+  wuss_menu_item_t     view_items[FRAMING_VIEW__LIMIT];
   wuss_menu_t          image_menu;
   wuss_menu_item_t     image_items[FRAMING_IMAGE__LIMIT];
   wuss_menu_t          frame_menu;
   wuss_menu_item_t     frame_items[FRAMING_FRAME__LIMIT];
-  wuss_menu_t          width_menu;
-  wuss_menu_item_t     width_items[NELEMS(framing_widths)];
+  wuss_menu_t          colours_menu;
+  wuss_menu_item_t     colours_items[FRAMING_COLOURS__LIMIT];
+  wuss_menu_t          shadow_menu;
+  wuss_menu_item_t     shadow_items[FRAMING_SHADOW__LIMIT];
+  framing_choice_t    choices[FRAMING_CHOICE__LIMIT];
 }
 framing_task_t;
 
@@ -179,23 +256,24 @@ static box_t framing_image_box(const framing_item_t *item, point_t origin)
   return box;
 }
 
-/* As framing_image_box, but with the item's frame */
+/* As framing_image_box, but with the item's frame. Not with its shadow, which
+ * is only for show. */
 static box_t framing_item_box(const framing_item_t *item, point_t origin)
 {
   box_t box;
 
   box = framing_image_box(item, origin);
-  box_grow(&box, item->frame.width);
-  return box;
+  return framing_frame_outer(&item->frame, &box);
 }
 
-/* Redraw an item and its selection outline */
+/* Redraw an item, its shadow and its selection outline */
 static void framing_invalidate(const framing_task_t *task,
                                const framing_item_t *item)
 {
   box_t box;
 
-  box = framing_item_box(item, framing_origin(task));
+  box = framing_image_box(item, framing_origin(task));
+  box = framing_frame_bounds(&item->frame, &box);
   box_grow(&box, 1);
   wuss_window_invalidate(task->base.window, &box);
 }
@@ -236,6 +314,46 @@ static point_t framing_limit(const framing_task_t *task,
   return delta;
 }
 
+/* Move an item, redrawing it */
+static void framing_move(const framing_task_t *task,
+                         framing_item_t       *item,
+                         point_t               delta)
+{
+  if (delta.x == 0 && delta.y == 0)
+    return;
+
+  framing_invalidate(task, item);
+  item->pos.x += delta.x;
+  item->pos.y += delta.y;
+  framing_invalidate(task, item);
+}
+
+/* The move nearest to delta, from lo to hi, that puts item's top left, with
+ * its frame, on the grid */
+static point_t framing_snap_move(const framing_task_t *task,
+                                 const framing_item_t *item,
+                                 point_t               delta,
+                                 point_t               lo,
+                                 point_t               hi)
+{
+  box_t box;
+
+  box = framing_item_box(item, POINT(0, 0));
+  return POINT(framing_snap(box.x0 + delta.x, task->grid, box.x0 + lo.x,
+                            box.x0 + hi.x) - box.x0,
+               framing_snap(box.y0 + delta.y, task->grid, box.y0 + lo.y,
+                            box.y0 + hi.y) - box.y0);
+}
+
+/* The move that snaps item to the grid from where it is */
+static point_t framing_snap_item(const framing_task_t *task,
+                                 const framing_item_t *item)
+{
+  return framing_snap_move(task, item, POINT(0, 0),
+                           framing_limit(task, item, POINT(INT_MIN, INT_MIN)),
+                           framing_limit(task, item, POINT(INT_MAX, INT_MAX)));
+}
+
 /* ----------------------------------------------------------------------- */
 
 static int framing_nselected(const framing_task_t *task)
@@ -250,42 +368,109 @@ static int framing_nselected(const framing_task_t *task)
   return n;
 }
 
-/* Tick the Frame submenu's rows for what the selected images' frames share */
-static void framing_frame_menu_update(framing_task_t *task)
+/* Tick the row for value in a choice's submenu, or none if it has no such
+ * row */
+static void framing_choice_update(framing_task_t *task,
+                                  int             choice,
+                                  int             value)
 {
-  int                    kind;
-  int                    width;
-  int                    first;
-  int                    i;
-  const framing_frame_t *frame;
+  int i;
 
-  kind  = -1;
-  width = -1;
-  first = 1;
+  for (i = 0; i < framing_choices[choice].n; i++)
+    wuss_menu_tick_item_live(task->base.menu_handle,
+                             &task->choices[choice].menu, i,
+                             framing_choices[choice].values[i] == value);
+}
+
+/* The value of a setting, other than a colour, in frame */
+static int framing_field(const framing_frame_t *frame, size_t field)
+{
+  int value;
+
+  memcpy(&value, (const char *) frame + field, sizeof(value));
+  return value;
+}
+
+/* The value of a setting that all the selected images' frames share, or -1 if
+ * they differ or none is selected */
+static int framing_shared(const framing_task_t *task, size_t field)
+{
+  int first;
+  int shared;
+  int i;
+  int value;
+
+  first  = 1;
+  shared = -1;
   for (i = 0; i < task->doc.nitems; i++)
   {
     if (!task->doc.items[i].selected)
       continue;
-    frame = &task->doc.items[i].frame;
-    if (first)
-    {
-      kind  = (int) frame->kind;
-      width = frame->width;
-      first = 0;
-    }
-    if ((int) frame->kind != kind)
-      kind = -1;
-    if (frame->width != width)
-      width = -1;
+    value = framing_field(&task->doc.items[i].frame, field);
+    if (!first && value != shared)
+      return -1;
+    first  = 0;
+    shared = value;
   }
 
+  return shared;
+}
+
+/* Tick the Frame submenu's rows for what the selected images' frames share */
+static void framing_frame_menu_update(framing_task_t *task)
+{
+  int    kind;
+  int    shadow;
+  int    i;
+  size_t field;
+  int    on;
+
+  kind   = framing_shared(task, FRAMING_FIELD(kind));
+  shadow = framing_shared(task, FRAMING_FIELD(shadow)) == 1;
   for (i = 0; i < FRAMING_FRAME_WIDTH; i++)
     wuss_menu_tick_item_live(task->base.menu_handle, &task->frame_menu, i,
                              i == kind);
-  for (i = 0; i < (int) NELEMS(framing_widths); i++)
-    wuss_menu_tick_item_live(task->base.menu_handle, &task->width_menu, i,
-                             kind == framing_FRAME_PLAIN &&
-                             framing_widths[i].width == width);
+  wuss_menu_tick_item_live(task->base.menu_handle, &task->shadow_menu,
+                           FRAMING_SHADOW_ON, shadow);
+
+  for (i = FRAMING_CHOICE_WIDTH; i < FRAMING_CHOICE__LIMIT; i++)
+  {
+    field = framing_choices[i].field;
+    on    = (field < FRAMING_FIELD(shadow)) ? kind == framing_FRAME_PLAIN
+                                            : shadow;
+    framing_choice_update(task, i, on ? framing_shared(task, field) : -1);
+  }
+}
+
+/* Whether framing_restack would change the images' order */
+static int framing_can_restack(const framing_task_t *task, int front)
+{
+  int i;
+
+  for (i = 1; i < task->doc.nitems; i++)
+    if (task->doc.items[i - 1].selected == front &&
+        task->doc.items[i].selected != front)
+      return 1;
+
+  return 0;
+}
+
+/* Whether any selected image is off the grid, and can move onto it */
+static int framing_can_snap(const framing_task_t *task)
+{
+  int     i;
+  point_t delta;
+
+  for (i = 0; i < task->doc.nitems; i++)
+  {
+    if (!task->doc.items[i].selected)
+      continue;
+    delta = framing_snap_item(task, &task->doc.items[i]);
+    if (delta.x != 0 || delta.y != 0)
+      return 1;
+  }
+
+  return 0;
 }
 
 /* Shade and tick the menu's rows, and shade Save As's Selection, for the items
@@ -308,14 +493,21 @@ static void framing_menu_update(framing_task_t *task)
   wuss_menu_disable_item_live(h, &task->edit_menu,
                               FRAMING_EDIT_CLEAR_SELECTION, n == 0);
   wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_FRONT,
-                              n == 0);
+                              !framing_can_restack(task, 1));
   wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_BACK,
-                              n == 0);
+                              !framing_can_restack(task, 0));
+  wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_SNAP,
+                              !framing_can_snap(task));
   wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_ARRANGE,
                               n == 0);
   wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_FRAME,
                               n == 0);
   framing_frame_menu_update(task);
+  wuss_menu_tick_item_live(h, &task->view_menu, FRAMING_VIEW_SHOW_GRID,
+                           task->grid_shown);
+  wuss_menu_tick_item_live(h, &task->view_menu, FRAMING_VIEW_LOCK_GRID,
+                           task->grid_locked);
+  framing_choice_update(task, FRAMING_CHOICE_GRID, task->grid);
   wuss_menu_tick_exclusive_live(h, &task->display.dithering,
                                 (int) task->dithering);
   wuss_saveas_set_option_disabled(task->base.saveas, n == 0);
@@ -519,10 +711,7 @@ static result_t framing_arrange(void                 *instance,
       continue;
     delta = framing_limit(task, item, POINT(xs[n].to - xs[n].pos,
                                             ys[n].to - ys[n].pos));
-    framing_invalidate(task, item);
-    item->pos.x += delta.x;
-    item->pos.y += delta.y;
-    framing_invalidate(task, item);
+    framing_move(task, item, delta);
     n++;
   }
 
@@ -532,16 +721,10 @@ static result_t framing_arrange(void                 *instance,
   return result_OK;
 }
 
-/* Put a frame around each selected image. One that is plain already keeps its
- * settings, except for a width (if not zero) or colour (if not NULL) given.
- * Those also become the settings for the next plain frame. */
-static result_t framing_set_frame(framing_task_t      *task,
-                                  framing_frame_kind_t kind,
-                                  int                  width,
-                                  const colour_t      *colour)
+/* Move each selected image to the nearest place on the grid */
+static result_t framing_snap_selected(framing_task_t *task)
 {
   result_t        rc;
-  framing_frame_t frame;
   int             i;
   framing_item_t *item;
 
@@ -549,21 +732,72 @@ static result_t framing_set_frame(framing_task_t      *task,
   if (rc != result_OK)
     return rc;
 
-  if (width != 0)
-    task->plain.width = width;
-  if (colour != NULL)
-    task->plain.colour = *colour;
+  for (i = 0; i < task->doc.nitems; i++)
+  {
+    item = &task->doc.items[i];
+    if (item->selected)
+      framing_move(task, item, framing_snap_item(task, item));
+  }
 
-  memset(&frame, 0, sizeof(frame));
-  if (kind == framing_FRAME_PLAIN)
-  {
-    frame = task->plain;
-  }
-  else if (kind == framing_FRAME_BITMAP)
-  {
-    frame.kind  = kind;
-    frame.width = task->frame_art.size.w / 3;
-  }
+  task->menu_selected = 0;
+  framing_end(task);
+  return result_OK;
+}
+
+/* Whether frame has the settings that field is one of: it is plain, or has a
+ * shadow */
+static int framing_has_field(const framing_frame_t *frame, size_t field)
+{
+  return (field < FRAMING_FIELD(shadow)) ? frame->kind == framing_FRAME_PLAIN
+                                         : frame->shadow;
+}
+
+/* Set one setting of frame. A setting of a plain frame makes the frame plain,
+ * and one of a shadow turns the shadow on. The rest then come from the
+ * defaults. */
+static void framing_set_field(const framing_task_t *task,
+                              framing_frame_t      *frame,
+                              size_t                field,
+                              const void           *value,
+                              size_t                size)
+{
+  int    had;
+  size_t start, end;
+
+  had   = framing_has_field(frame, field);
+  start = (field < FRAMING_FIELD(shadow)) ? 0 : FRAMING_FIELD(shadow);
+  end   = (start == 0) ? FRAMING_FIELD(shadow) : sizeof(*frame);
+
+  if (!had)
+    memcpy((char *) frame + start, (const char *) &task->defaults + start,
+           end - start);
+  memcpy((char *) frame + field, value, size);
+  if (framing_has_field(frame, field))
+    return;
+
+  /* now has no plain frame, or no shadow: clear all but the kind */
+  memset((char *) frame + start + sizeof(int), 0, end - start - sizeof(int));
+  if (frame->kind == framing_FRAME_BITMAP)
+    frame->width = task->art.frame.size.w / 3;
+}
+
+/* Set one setting of each selected image's frame. It also becomes the default,
+ * unless it turns the frame or shadow on or off. */
+static result_t framing_set_frame(framing_task_t *task,
+                                  size_t          field,
+                                  const void     *value,
+                                  size_t          size)
+{
+  result_t        rc;
+  int             i;
+  framing_item_t *item;
+
+  rc = framing_begin(task);
+  if (rc != result_OK)
+    return rc;
+
+  if (field != FRAMING_FIELD(kind) && field != FRAMING_FIELD(shadow))
+    memcpy((char *) &task->defaults + field, value, size);
 
   for (i = 0; i < task->doc.nitems; i++)
   {
@@ -572,12 +806,7 @@ static result_t framing_set_frame(framing_task_t      *task,
       continue;
 
     framing_invalidate(task, item);
-    if (kind != framing_FRAME_PLAIN || item->frame.kind != kind)
-      item->frame = frame;
-    if (width != 0)
-      item->frame.width = width;
-    if (colour != NULL)
-      item->frame.colour = *colour;
+    framing_set_field(task, &item->frame, field, value, size);
     framing_invalidate(task, item);
   }
 
@@ -586,27 +815,60 @@ static result_t framing_set_frame(framing_task_t      *task,
   return result_OK;
 }
 
-/* Open the colour menu for the Frame submenu's Colours row, ticking the first
- * selected plain frame's */
-static result_t framing_open_colours(const framing_task_t *task,
-                                     const wuss_event_t   *event)
+/* Open the colour menu for the row that asks, ticking the colour of the first
+ * selected image that has one */
+static result_t framing_open_colours(framing_task_t     *task,
+                                     const wuss_event_t *event)
 {
-  colour_t              colour;
-  int                   i;
-  const framing_item_t *item;
+  wuss_menu_handle_t     h;
+  int                    index;
+  const char            *title;
+  const framing_frame_t *frame;
+  int                    i;
+  const framing_item_t  *item;
+  colour_t               colour;
+  const wuss_menu_t     *menu;
 
-  colour = task->plain.colour;
+  h     = event->data.pre_submenu_open.handle;
+  index = event->data.pre_submenu_open.index;
+  if (wuss_menu_handle_menu(h) == &task->shadow_menu)
+  {
+    task->colour_field = FRAMING_FIELD(shadow_colour);
+    title              = "Colours";
+  }
+  else if (index == FRAMING_COLOURS_INTERIOR)
+  {
+    task->colour_field = FRAMING_FIELD(interior);
+    title              = "Interior";
+  }
+  else
+  {
+    task->colour_field = FRAMING_FIELD(exterior);
+    title              = "Exterior";
+  }
+
+  frame = &task->defaults;
   for (i = 0; i < task->doc.nitems; i++)
   {
     item = &task->doc.items[i];
-    if (item->selected && item->frame.kind == framing_FRAME_PLAIN)
+    if (item->selected && framing_has_field(&item->frame, task->colour_field))
     {
-      colour = item->frame.colour;
+      frame = &item->frame;
       break;
     }
   }
+  memcpy(&colour, (const char *) frame + task->colour_field, sizeof(colour));
 
-  return wuss_colourmenu_open_rgb(task->base.wuss, event, "Colours", colour);
+  /* only an interior can be None */
+  menu = wuss_colourmenu_prepare(task->base.wuss, title,
+                                 task->colour_field == FRAMING_FIELD(interior),
+                                 wuss_NO_BACKGROUND);
+  if (menu == NULL)
+    return result_OOM;
+  if (colour_get_alpha(&colour) != 0)
+    wuss_colourmenu_set_ticked_rgb(task->base.wuss, colour);
+
+  return wuss_menu_open_submenu_now(h, index, menu);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -723,9 +985,9 @@ static result_t framing_load_bitmap(void       *instance,
 /* ----------------------------------------------------------------------- */
 
 /* Draw the images and their frames on a page whose top left is at origin */
-static result_t framing_draw_items(const framing_task_t *task,
-                                   screen_t             *scr,
-                                   point_t               origin)
+static result_t framing_draw_items(framing_task_t *task,
+                                   screen_t       *scr,
+                                   point_t         origin)
 {
   result_t              rc;
   int                   i;
@@ -736,9 +998,8 @@ static result_t framing_draw_items(const framing_task_t *task,
   {
     item = &task->doc.items[i];
     box  = framing_image_box(item, origin);
-    screen_copy_bitmap_dithered(scr, box.x0, box.y0, &item->bitmap,
-                                task->dithering);
-    rc = framing_frame_draw(scr, &box, &item->frame, &task->frame_art);
+    rc   = framing_frame_draw(scr, &box, &item->bitmap, task->dithering,
+                              &item->frame, &task->art);
     if (rc != result_OK)
       return rc;
   }
@@ -764,7 +1025,8 @@ static box_t framing_save_area(const framing_task_t *task)
   {
     if (!task->doc.items[i].selected)
       continue;
-    box = framing_item_box(&task->doc.items[i], POINT(0, 0));
+    box = framing_image_box(&task->doc.items[i], POINT(0, 0));
+    box = framing_frame_bounds(&task->doc.items[i].frame, &box);
     box_union(&area, &box, &area);
   }
 
@@ -775,7 +1037,7 @@ static box_t framing_save_area(const framing_task_t *task)
 
 /* Render the area to save, less what overhangs the page. The caller frees
  * bm->base, set even on failure. */
-static result_t framing_render(const framing_task_t *task, bitmap_t *bm)
+static result_t framing_render(framing_task_t *task, bitmap_t *bm)
 {
   result_t rc;
   box_t    area;
@@ -920,33 +1182,79 @@ static void framing_load_art(framing_task_t *task)
 
   path = pathf("%s/resources/wuss-tasks/framing/frame.png",
                wuss_get_resources(task->base.wuss));
-  rc   = bitmap_load_deep(NULL, &task->frame_art, path, pixelfmt_rgba8888);
+  rc   = bitmap_load_deep(NULL, &task->art.frame, path, pixelfmt_rgba8888);
   if (rc != result_OK)
   {
     logf_warning("framing: cannot load \"%s\" (rc=0x%X)", path, rc);
-    task->frame_art.base = NULL;
+    task->art.frame.base = NULL;
     return;
   }
 
-  size = task->frame_art.size;
+  size = task->art.frame.size;
   if (size.w != size.h || size.w % 3 != 0)
   {
     logf_warning("framing: \"%s\" is not a 3x3 grid of square cells", path);
-    free(task->frame_art.base);
-    task->frame_art.base = NULL;
+    free(task->art.frame.base);
+    task->art.frame.base = NULL;
   }
 }
 
-/* Build the Frame submenu and its Width submenu */
+/* Build the submenus that offer values */
+static void framing_choices_init(framing_task_t *task)
+{
+  int               i;
+  framing_choice_t *choice;
+  int               j;
+  int               value;
+
+  for (i = 0; i < FRAMING_CHOICE__LIMIT; i++)
+  {
+    choice = &task->choices[i];
+    for (j = 0; j < framing_choices[i].n; j++)
+    {
+      value = framing_choices[i].values[j];
+      if (value == 0)
+        strcpy(choice->text[j], "None");
+      else if (framing_choices[i].percent)
+        snprintf(choice->text[j], sizeof(choice->text[j]), "%d%%", value);
+      else
+        snprintf(choice->text[j], sizeof(choice->text[j]),
+                 (value == 1) ? "%d pixel" : "%d pixels", value);
+      WUSS_MENU_ITEM(choice->items, j, choice->text[j], wuss_MENU_ITEM_NONE);
+    }
+    WUSS_MENU_TITLE(choice->menu, framing_choices[i].title, choice->items,
+                    framing_choices[i].n);
+  }
+}
+
+/* Build the Frame submenu and its Colours and Shadow submenus */
 static void framing_frame_menu_init(framing_task_t *task)
 {
-  int i;
+  const wuss_menu_t *colourmenu;
 
-  for (i = 0; i < (int) NELEMS(framing_widths); i++)
-    WUSS_MENU_ITEM(task->width_items, i, framing_widths[i].text,
-                   wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(task->width_menu, "Width", task->width_items,
-                  NELEMS(task->width_items));
+  colourmenu = wuss_colourmenu_menu(task->base.wuss);
+  WUSS_MENU_ITEM_MENU(task->colours_items, FRAMING_COLOURS_INTERIOR,
+                      "Interior", wuss_MENU_ITEM_PRE_OPEN, colourmenu);
+  WUSS_MENU_ITEM_MENU(task->colours_items, FRAMING_COLOURS_EXTERIOR,
+                      "Exterior", wuss_MENU_ITEM_PRE_OPEN, colourmenu);
+  WUSS_MENU_TITLE(task->colours_menu, "Colours", task->colours_items,
+                  NELEMS(task->colours_items));
+
+  WUSS_MENU_ITEM(task->shadow_items, FRAMING_SHADOW_ON, "Drop shadow",
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_MENU(task->shadow_items, FRAMING_SHADOW_OFFSET, "Offset",
+                      wuss_MENU_ITEM_DASHED,
+                      &task->choices[FRAMING_CHOICE_SHADOW_OFFSET].menu);
+  WUSS_MENU_ITEM_MENU(task->shadow_items, FRAMING_SHADOW_BLUR, "Blur",
+                      wuss_MENU_ITEM_NONE,
+                      &task->choices[FRAMING_CHOICE_SHADOW_BLUR].menu);
+  WUSS_MENU_ITEM_MENU(task->shadow_items, FRAMING_SHADOW_OPACITY, "Opacity",
+                      wuss_MENU_ITEM_NONE,
+                      &task->choices[FRAMING_CHOICE_SHADOW_OPACITY].menu);
+  WUSS_MENU_ITEM_MENU(task->shadow_items, FRAMING_SHADOW_COLOUR, "Colours",
+                      wuss_MENU_ITEM_PRE_OPEN, colourmenu);
+  WUSS_MENU_TITLE(task->shadow_menu, "Shadow", task->shadow_items,
+                  NELEMS(task->shadow_items));
 
   WUSS_MENU_ITEM(task->frame_items, framing_FRAME_NONE, "None",
                  wuss_MENU_ITEM_NONE);
@@ -955,14 +1263,22 @@ static void framing_frame_menu_init(framing_task_t *task)
   WUSS_MENU_ITEM(task->frame_items, framing_FRAME_BITMAP, "Bitmap",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_WIDTH, "Width",
-                      wuss_MENU_ITEM_DASHED, &task->width_menu);
-  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_COLOUR, "Colours",
-                      wuss_MENU_ITEM_PRE_OPEN,
-                      wuss_colourmenu_menu(task->base.wuss));
+                      wuss_MENU_ITEM_DASHED,
+                      &task->choices[FRAMING_CHOICE_WIDTH].menu);
+  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_OFFSET, "Offset",
+                      wuss_MENU_ITEM_NONE,
+                      &task->choices[FRAMING_CHOICE_OFFSET].menu);
+  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_RADIUS, "Radius",
+                      wuss_MENU_ITEM_NONE,
+                      &task->choices[FRAMING_CHOICE_RADIUS].menu);
+  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_COLOURS, "Colours",
+                      wuss_MENU_ITEM_NONE, &task->colours_menu);
+  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_SHADOW, "Shadow",
+                      wuss_MENU_ITEM_NONE, &task->shadow_menu);
   WUSS_MENU_TITLE(task->frame_menu, "Frame", task->frame_items,
                   NELEMS(task->frame_items));
   wuss_menu_disable_item_live(NULL, &task->frame_menu, framing_FRAME_BITMAP,
-                              task->frame_art.base == NULL);
+                              task->art.frame.base == NULL);
 }
 
 static result_t framing_init(framing_task_t *task)
@@ -975,9 +1291,16 @@ static result_t framing_init(framing_task_t *task)
   task->doc.page                = SIZE2D(FRAMING_PAGE_W, FRAMING_PAGE_H);
   task->doc.paper               = colour_rgb(255, 255, 255);
   task->dithering               = screen_DITHER_BLUE_NOISE;
-  task->plain.kind              = framing_FRAME_PLAIN;
-  task->plain.width             = 8;
-  task->plain.colour            = colour_rgb(0, 0, 0);
+  task->grid                    = 16;
+  task->defaults.kind           = framing_FRAME_PLAIN;
+  task->defaults.width          = 8;
+  task->defaults.radius         = 24;
+  task->defaults.exterior       = colour_rgb(0, 0, 0);
+  task->defaults.shadow         = 1;
+  task->defaults.shadow_offset  = 4;
+  task->defaults.shadow_blur    = 8;
+  task->defaults.shadow_opacity = 50;
+  task->defaults.shadow_colour  = colour_rgb(0, 0, 0);
   framing_load_art(task);
 
   rc = paintingnew_create(&task->canvas, task->base.wuss, "Canvas", "Apply", 0,
@@ -1013,10 +1336,25 @@ static result_t framing_init(framing_task_t *task)
   WUSS_MENU_TITLE(task->edit_menu, "Edit", task->edit_items,
                   NELEMS(task->edit_items));
 
+  framing_choices_init(task);
+  WUSS_MENU_ITEM(task->view_items, FRAMING_VIEW_SHOW_GRID, "Show grid",
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(task->view_items, FRAMING_VIEW_LOCK_GRID, "Lock to grid",
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_MENU(task->view_items, FRAMING_VIEW_GRID_SPACING,
+                      "Grid spacing", wuss_MENU_ITEM_NONE,
+                      &task->choices[FRAMING_CHOICE_GRID].menu);
+  WUSS_MENU_ITEM_MENU(task->view_items, FRAMING_VIEW_DITHERING, "Dithering",
+                      wuss_MENU_ITEM_NONE, &task->display.dithering);
+  WUSS_MENU_TITLE(task->view_menu, "View", task->view_items,
+                  NELEMS(task->view_items));
+
   WUSS_MENU_ITEM_SHORTCUT(task->image_items, FRAMING_IMAGE_FRONT,
                           "Bring to front", wuss_MENU_ITEM_NONE, "^F");
   WUSS_MENU_ITEM_SHORTCUT(task->image_items, FRAMING_IMAGE_BACK,
                           "Send to back", wuss_MENU_ITEM_NONE, "^B");
+  WUSS_MENU_ITEM(task->image_items, FRAMING_IMAGE_SNAP, "Snap to grid",
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_WINDOW(task->image_items, FRAMING_IMAGE_ARRANGE, "Arrange",
                         wuss_MENU_ITEM_PRE_OPEN,
                         wuss_dialogue_window(task->arrange.dialogue));
@@ -1032,8 +1370,8 @@ static result_t framing_init(framing_task_t *task)
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, FRAMING_MENU_EDIT, "Edit",
                       wuss_MENU_ITEM_NONE, &task->edit_menu);
-  WUSS_MENU_ITEM_MENU(task->menu_items, FRAMING_MENU_DITHERING, "Dithering",
-                      wuss_MENU_ITEM_NONE, &task->display.dithering);
+  WUSS_MENU_ITEM_MENU(task->menu_items, FRAMING_MENU_VIEW, "View",
+                      wuss_MENU_ITEM_NONE, &task->view_menu);
   WUSS_MENU_ITEM_WINDOW(task->menu_items, FRAMING_MENU_CANVAS, "Canvas",
                         wuss_MENU_ITEM_PRE_OPEN,
                         paintingnew_window(task->canvas));
@@ -1046,8 +1384,27 @@ static result_t framing_init(framing_task_t *task)
   return framing_fit(task);
 }
 
-static result_t framing_redraw(const framing_task_t *task,
-                               const wuss_event_t   *event)
+/* Draw the grid's lines over the page */
+static void framing_draw_grid(const framing_task_t *task,
+                              screen_t             *scr,
+                              const box_t          *page)
+{
+  colour_t colour;
+  int      x, y;
+  box_t    line;
+
+  colour = colour_rgb(192, 192, 224);
+  for (x = page->x0 + task->grid; x < page->x1; x += task->grid)
+  {
+    line = (box_t) { x, page->y0, x + 1, page->y1 };
+    screen_fill_rects(scr, &line, 1, colour);
+  }
+  for (y = page->y0 + task->grid; y < page->y1; y += task->grid)
+    screen_fill_hline(scr, page->x0, y, page->x1 - page->x0, colour);
+}
+
+static result_t framing_redraw(framing_task_t     *task,
+                               const wuss_event_t *event)
 {
   result_t              rc;
   screen_t             *scr;
@@ -1090,7 +1447,13 @@ static result_t framing_redraw(const framing_task_t *task,
   }
 
   origin = POINT(ox + boxes[0].box.x0, oy + sz.h - boxes[0].box.y1);
-  rc     = framing_draw_items(task, scr, origin);
+  if (task->grid_shown)
+  {
+    box = (box_t) BOX_POS_SIZE(origin.x, origin.y, task->doc.page.w,
+                               task->doc.page.h);
+    framing_draw_grid(task, scr, &box);
+  }
+  rc = framing_draw_items(task, scr, origin);
 
   /* over every image, so that a covered one's selection shows */
   for (j = 0; j < task->doc.nitems; j++)
@@ -1112,11 +1475,13 @@ static result_t framing_redraw(const framing_task_t *task,
 /* ----------------------------------------------------------------------- */
 
 /* Move the selection with the pointer, now at p, as one: all of it stops when
- * any image reaches its limit */
+ * any image reaches its limit. If locked to the grid, the image pressed on
+ * stays on it and the others keep their places around that one. */
 static result_t framing_drag(framing_task_t *task, point_t p)
 {
   result_t        rc;
   point_t         delta;
+  point_t         lo, hi;
   int             i;
   framing_item_t *item;
 
@@ -1133,22 +1498,28 @@ static result_t framing_drag(framing_task_t *task, point_t p)
 
   delta = POINT(p.x - task->press.x - task->dragged.x,
                 p.y - task->press.y - task->dragged.y);
-  for (i = 0; i < task->doc.nitems; i++)
-    if (task->doc.items[i].selected)
-      delta = framing_limit(task, &task->doc.items[i], delta);
-  if (delta.x == 0 && delta.y == 0)
-    return result_OK;
-
+  lo    = POINT(INT_MIN, INT_MIN);
+  hi    = POINT(INT_MAX, INT_MAX);
   for (i = 0; i < task->doc.nitems; i++)
   {
     item = &task->doc.items[i];
     if (!item->selected)
       continue;
-    framing_invalidate(task, item);
-    item->pos.x += delta.x;
-    item->pos.y += delta.y;
-    framing_invalidate(task, item);
+    lo = framing_limit(task, item, lo);
+    hi = framing_limit(task, item, hi);
   }
+
+  if (task->grid_locked)
+    delta = framing_snap_move(task, &task->doc.items[task->lead], delta, lo,
+                              hi);
+  else
+    delta = POINT(CLAMP(delta.x, lo.x, hi.x), CLAMP(delta.y, lo.y, hi.y));
+  if (delta.x == 0 && delta.y == 0)
+    return result_OK;
+
+  for (i = 0; i < task->doc.nitems; i++)
+    if (task->doc.items[i].selected)
+      framing_move(task, &task->doc.items[i], delta);
   task->dragged.x += delta.x;
   task->dragged.y += delta.y;
   return result_OK;
@@ -1226,6 +1597,7 @@ static result_t framing_press(framing_task_t     *task,
       framing_select(task, i, 1);
     }
     task->pressed = task->doc.items[i].selected;
+    task->lead    = i;
     task->press   = p;
     task->dragged = POINT(0, 0);
   }
@@ -1276,6 +1648,8 @@ static result_t framing_handle(wuss_window_t      *window,
 {
   result_t        rc;
   framing_task_t *task;
+  int             i;
+  wuss_colour_t   picked;
   colour_t        colour;
 
   task = task_data;
@@ -1348,28 +1722,63 @@ static result_t framing_handle(wuss_window_t      *window,
     {
       return framing_restack(task, 0);
     }
+    else if (wuss_menu_select_is(event, &task->image_menu,
+                                 FRAMING_IMAGE_SNAP))
+    {
+      return framing_snap_selected(task);
+    }
+    else if (wuss_menu_select_is(event, &task->view_menu,
+                                 FRAMING_VIEW_SHOW_GRID))
+    {
+      task->grid_shown = !task->grid_shown;
+      framing_menu_update(task);
+      wuss_window_invalidate_visible(task->base.window);
+    }
+    else if (wuss_menu_select_is(event, &task->view_menu,
+                                 FRAMING_VIEW_LOCK_GRID))
+    {
+      task->grid_locked = !task->grid_locked;
+      framing_menu_update(task);
+    }
+    else if (event->data.menu_select.menu ==
+             &task->choices[FRAMING_CHOICE_GRID].menu)
+    {
+      i          = event->data.menu_select.index;
+      task->grid = framing_choices[FRAMING_CHOICE_GRID].values[i];
+      framing_menu_update(task);
+      if (task->grid_shown)
+        wuss_window_invalidate_visible(task->base.window);
+    }
     else if (event->data.menu_select.menu == &task->frame_menu &&
              event->data.menu_select.index < FRAMING_FRAME_WIDTH)
     {
-      return framing_set_frame(task,
-                               (framing_frame_kind_t)
-                               event->data.menu_select.index,
-                               0, NULL);
+      i = event->data.menu_select.index; /* a framing_frame_kind_t */
+      return framing_set_frame(task, FRAMING_FIELD(kind), &i, sizeof(i));
     }
-    else if (event->data.menu_select.menu == &task->width_menu)
+    else if (wuss_menu_select_is(event, &task->shadow_menu, FRAMING_SHADOW_ON))
     {
-      return framing_set_frame(task, framing_FRAME_PLAIN,
-                               framing_widths[event->data.menu_select.index].width,
-                               NULL);
+      i = framing_shared(task, FRAMING_FIELD(shadow)) != 1;
+      return framing_set_frame(task, FRAMING_FIELD(shadow), &i, sizeof(i));
     }
-    else if (wuss_colourmenu_selected_rgb(task->base.wuss, event, &colour))
+    else if (wuss_colourmenu_selected(task->base.wuss, event, &picked))
     {
-      return framing_set_frame(task, framing_FRAME_PLAIN, 0, &colour);
+      if (picked == wuss_NO_BACKGROUND)
+        colour = colour_rgba(0, 0, 0, 0);
+      else
+        colour = wuss_get_palette(task->base.wuss, NULL)[picked];
+      return framing_set_frame(task, task->colour_field, &colour,
+                               sizeof(colour));
     }
+    for (i = FRAMING_CHOICE_WIDTH; i < FRAMING_CHOICE__LIMIT; i++)
+      if (event->data.menu_select.menu == &task->choices[i].menu)
+        return framing_set_frame(task, framing_choices[i].field,
+                                 &framing_choices[i].values
+                                 [event->data.menu_select.index],
+                                 sizeof(int));
     return result_OK;
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    /* only the Frame submenu's Colours row asks */
+    /* only the rows for a colour ask */
     return framing_open_colours(task, event);
 
   case wuss_EVENT_MENU_CLOSED:
@@ -1403,7 +1812,8 @@ static result_t framing_handle(wuss_window_t      *window,
     paintingnew_destroy(task->canvas);
     wuss_info_destroy(task->info);
     framing_arrangedlg_destroy(&task->arrange);
-    free(task->frame_art.base);
+    free(task->art.frame.base);
+    free(task->art.shadow.base);
     framing_history_free(&task->history, &task->doc);
     return result_OK;
 

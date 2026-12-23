@@ -12,28 +12,58 @@
 typedef enum framing_frame_kind
 {
   framing_FRAME_NONE,
-  framing_FRAME_PLAIN, /* a rounded rectangle of one colour */
+  framing_FRAME_PLAIN, /* a rounded rectangle */
   framing_FRAME_BITMAP /* 9-patch artwork */
 }
 framing_frame_kind_t;
 
-/* a frame around an image, outside its edges. All zero for none */
+/* a frame around an image, outside its edges, and a shadow that either casts.
+ * All zero for neither. Distances are in pixels. */
 typedef struct framing_frame
 {
   framing_frame_kind_t kind;
-  int                  width;  /* pixels; for a bitmap, its cell size */
-  colour_t             colour; /* for framing_FRAME_PLAIN, else zero */
+  int                  width;    /* for a bitmap, its cell size */
+
+  /* for framing_FRAME_PLAIN, else zero */
+  int                  offset;   /* gap between the image and the frame */
+  int                  radius;   /* of the outer corners */
+  colour_t             interior; /* fills the gap; can be transparent */
+  colour_t             exterior; /* the frame itself */
+
+  /* zero if there is no shadow */
+  int                  shadow;
+  int                  shadow_offset; /* down and to the right */
+  int                  shadow_blur;
+  int                  shadow_opacity; /* percent */
+  colour_t             shadow_colour;
 }
 framing_frame_t;
 
+/* what frames are drawn with. Free both bases when done */
+typedef struct framing_art
+{
+  bitmap_t        frame;      /* 9-patch for framing_FRAME_BITMAP, with square
+                               * cells */
+  bitmap_t        shadow;     /* 9-patch, kept from the last shadow drawn */
+  framing_frame_t shadow_for; /* the settings it was made for */
+  int             stippled;   /* the shadow has no partial alpha */
+}
+framing_art_t;
+
 int framing_frame_same(const framing_frame_t *a, const framing_frame_t *b);
 
-/* Draw frame around image, the box of the image it goes on. Draw it after the
- * image, as it covers the image's corners. art is the 9-patch for
- * framing_FRAME_BITMAP, with square cells. */
+/* The box of an image with its frame */
+box_t framing_frame_outer(const framing_frame_t *frame, const box_t *image);
+
+/* As framing_frame_outer, but with the shadow too */
+box_t framing_frame_bounds(const framing_frame_t *frame, const box_t *image);
+
+/* Draw bm at image, its box, with its frame and shadow */
 result_t framing_frame_draw(screen_t              *scr,
                             const box_t           *image,
+                            const bitmap_t        *bm,
+                            screen_dither_t        dithering,
                             const framing_frame_t *frame,
-                            const bitmap_t        *art);
+                            framing_art_t         *art);
 
 #endif /* TASKS_FRAMING_FRAME_H */

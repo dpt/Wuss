@@ -44,10 +44,41 @@ result_t framingarrange_test(const char *resources)
     { { framing_ARRANGE_SPREAD, 4                    }, PAGE, 0, { 0 } }
   };
 
+  /* positions to snap */
+  static const struct
+  {
+    int pos, grid, lo, hi;
+    int to;
+  }
+  snaps[] =
+  {
+    { 7,   16, -100, 100, 0   },
+    { 8,   16, -100, 100, 16  },
+    { 32,  16, -100, 100, 32  },
+    { -7,  16, -100, 100, 0   },
+    { -9,  16, -100, 100, -16 },
+    { 99,  16, -100, 100, 96  }, /* 96 is nearest */
+    { 95,  16, -100, 94,  80  }, /* 96 is out of range */
+    { -95, 16, -94,  100, -80 },
+    { 5,   16, 2,    10,  5   }, /* none in range */
+    { 12,  16, 2,    10,  10  }
+  };
+
   size_t c;
   int    i;
 
   NOT_USED(resources);
+
+  for (c = 0; c < NELEMS(snaps); c++)
+  {
+    i = framing_snap(snaps[c].pos, snaps[c].grid, snaps[c].lo, snaps[c].hi);
+    if (i != snaps[c].to)
+    {
+      printf("framingarrange: %d snapped to %d, not %d\n", snaps[c].pos, i,
+             snaps[c].to);
+      return result_TEST_FAILED;
+    }
+  }
 
   for (c = 0; c < NELEMS(cases); c++)
   {
