@@ -50,9 +50,9 @@ enum
   FRAMING_MENU_INFO,
   FRAMING_MENU_SAVE,
   FRAMING_MENU_EDIT,
-  FRAMING_MENU_DISPLAY,
+  FRAMING_MENU_DITHERING,
   FRAMING_MENU_CANVAS,
-  FRAMING_MENU_OBJECT,
+  FRAMING_MENU_IMAGE,
   FRAMING_MENU__LIMIT
 };
 
@@ -67,14 +67,14 @@ enum
   FRAMING_EDIT__LIMIT
 };
 
-/* rows of the Object submenu */
+/* rows of the Image submenu */
 enum
 {
-  FRAMING_OBJECT_FRONT,
-  FRAMING_OBJECT_BACK,
-  FRAMING_OBJECT_ARRANGE,
-  FRAMING_OBJECT_FRAME,
-  FRAMING_OBJECT__LIMIT
+  FRAMING_IMAGE_FRONT,
+  FRAMING_IMAGE_BACK,
+  FRAMING_IMAGE_ARRANGE,
+  FRAMING_IMAGE_FRAME,
+  FRAMING_IMAGE__LIMIT
 };
 
 /* rows of the Frame submenu: a framing_frame_kind_t each, then a plain
@@ -129,8 +129,8 @@ typedef struct framing_task
   wuss_menu_item_t     menu_items[FRAMING_MENU__LIMIT];
   wuss_menu_t          edit_menu;
   wuss_menu_item_t     edit_items[FRAMING_EDIT__LIMIT];
-  wuss_menu_t          object_menu;
-  wuss_menu_item_t     object_items[FRAMING_OBJECT__LIMIT];
+  wuss_menu_t          image_menu;
+  wuss_menu_item_t     image_items[FRAMING_IMAGE__LIMIT];
   wuss_menu_t          frame_menu;
   wuss_menu_item_t     frame_items[FRAMING_FRAME__LIMIT];
   wuss_menu_t          width_menu;
@@ -307,13 +307,13 @@ static void framing_menu_update(framing_task_t *task)
                               n == task->doc.nitems);
   wuss_menu_disable_item_live(h, &task->edit_menu,
                               FRAMING_EDIT_CLEAR_SELECTION, n == 0);
-  wuss_menu_disable_item_live(h, &task->object_menu, FRAMING_OBJECT_FRONT,
+  wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_FRONT,
                               n == 0);
-  wuss_menu_disable_item_live(h, &task->object_menu, FRAMING_OBJECT_BACK,
+  wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_BACK,
                               n == 0);
-  wuss_menu_disable_item_live(h, &task->object_menu, FRAMING_OBJECT_ARRANGE,
+  wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_ARRANGE,
                               n == 0);
-  wuss_menu_disable_item_live(h, &task->object_menu, FRAMING_OBJECT_FRAME,
+  wuss_menu_disable_item_live(h, &task->image_menu, FRAMING_IMAGE_FRAME,
                               n == 0);
   framing_frame_menu_update(task);
   wuss_menu_tick_exclusive_live(h, &task->display.dithering,
@@ -586,7 +586,7 @@ static result_t framing_set_frame(framing_task_t      *task,
   return result_OK;
 }
 
-/* Open the colour menu for the Frame submenu's Colour row, ticking the first
+/* Open the colour menu for the Frame submenu's Colours row, ticking the first
  * selected plain frame's */
 static result_t framing_open_colours(const framing_task_t *task,
                                      const wuss_event_t   *event)
@@ -606,7 +606,7 @@ static result_t framing_open_colours(const framing_task_t *task,
     }
   }
 
-  return wuss_colourmenu_open_rgb(task->base.wuss, event, "Colour", colour);
+  return wuss_colourmenu_open_rgb(task->base.wuss, event, "Colours", colour);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -956,7 +956,7 @@ static void framing_frame_menu_init(framing_task_t *task)
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_WIDTH, "Width",
                       wuss_MENU_ITEM_DASHED, &task->width_menu);
-  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_COLOUR, "Colour",
+  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_COLOUR, "Colours",
                       wuss_MENU_ITEM_PRE_OPEN,
                       wuss_colourmenu_menu(task->base.wuss));
   WUSS_MENU_TITLE(task->frame_menu, "Frame", task->frame_items,
@@ -1013,18 +1013,18 @@ static result_t framing_init(framing_task_t *task)
   WUSS_MENU_TITLE(task->edit_menu, "Edit", task->edit_items,
                   NELEMS(task->edit_items));
 
-  WUSS_MENU_ITEM_SHORTCUT(task->object_items, FRAMING_OBJECT_FRONT,
+  WUSS_MENU_ITEM_SHORTCUT(task->image_items, FRAMING_IMAGE_FRONT,
                           "Bring to front", wuss_MENU_ITEM_NONE, "^F");
-  WUSS_MENU_ITEM_SHORTCUT(task->object_items, FRAMING_OBJECT_BACK,
+  WUSS_MENU_ITEM_SHORTCUT(task->image_items, FRAMING_IMAGE_BACK,
                           "Send to back", wuss_MENU_ITEM_NONE, "^B");
-  WUSS_MENU_ITEM_WINDOW(task->object_items, FRAMING_OBJECT_ARRANGE, "Arrange",
+  WUSS_MENU_ITEM_WINDOW(task->image_items, FRAMING_IMAGE_ARRANGE, "Arrange",
                         wuss_MENU_ITEM_PRE_OPEN,
                         wuss_dialogue_window(task->arrange.dialogue));
   framing_frame_menu_init(task);
-  WUSS_MENU_ITEM_MENU(task->object_items, FRAMING_OBJECT_FRAME, "Frame",
+  WUSS_MENU_ITEM_MENU(task->image_items, FRAMING_IMAGE_FRAME, "Frame",
                       wuss_MENU_ITEM_NONE, &task->frame_menu);
-  WUSS_MENU_TITLE(task->object_menu, "Object", task->object_items,
-                  NELEMS(task->object_items));
+  WUSS_MENU_TITLE(task->image_menu, "Image", task->image_items,
+                  NELEMS(task->image_items));
 
   WUSS_MENU_ITEM_WINDOW(task->menu_items, FRAMING_MENU_INFO, "Info",
                         wuss_MENU_ITEM_NONE, wuss_info_window(task->info));
@@ -1032,13 +1032,13 @@ static result_t framing_init(framing_task_t *task)
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, FRAMING_MENU_EDIT, "Edit",
                       wuss_MENU_ITEM_NONE, &task->edit_menu);
-  WUSS_MENU_ITEM_MENU(task->menu_items, FRAMING_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &task->display.menu);
+  WUSS_MENU_ITEM_MENU(task->menu_items, FRAMING_MENU_DITHERING, "Dithering",
+                      wuss_MENU_ITEM_NONE, &task->display.dithering);
   WUSS_MENU_ITEM_WINDOW(task->menu_items, FRAMING_MENU_CANVAS, "Canvas",
                         wuss_MENU_ITEM_PRE_OPEN,
                         paintingnew_window(task->canvas));
-  WUSS_MENU_ITEM_MENU(task->menu_items, FRAMING_MENU_OBJECT, "Object",
-                      wuss_MENU_ITEM_NONE, &task->object_menu);
+  WUSS_MENU_ITEM_MENU(task->menu_items, FRAMING_MENU_IMAGE, "Image",
+                      wuss_MENU_ITEM_NONE, &task->image_menu);
   WUSS_MENU_TITLE(task->base.menu, "Framing", task->menu_items,
                   NELEMS(task->menu_items));
   framing_menu_update(task);
@@ -1338,13 +1338,13 @@ static result_t framing_handle(wuss_window_t      *window,
     {
       framing_select_all(task, 0);
     }
-    else if (wuss_menu_select_is(event, &task->object_menu,
-                                 FRAMING_OBJECT_FRONT))
+    else if (wuss_menu_select_is(event, &task->image_menu,
+                                 FRAMING_IMAGE_FRONT))
     {
       return framing_restack(task, 1);
     }
-    else if (wuss_menu_select_is(event, &task->object_menu,
-                                 FRAMING_OBJECT_BACK))
+    else if (wuss_menu_select_is(event, &task->image_menu,
+                                 FRAMING_IMAGE_BACK))
     {
       return framing_restack(task, 0);
     }
@@ -1369,7 +1369,7 @@ static result_t framing_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
-    /* only the Frame submenu's Colour row asks */
+    /* only the Frame submenu's Colours row asks */
     return framing_open_colours(task, event);
 
   case wuss_EVENT_MENU_CLOSED:
