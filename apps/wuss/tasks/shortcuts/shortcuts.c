@@ -2,8 +2,8 @@
 
 #ifdef WUSS_APP
 
+#include <limits.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #ifdef FORTIFY
@@ -11,8 +11,9 @@
 #endif
 
 #include "base/utils.h"
+#include "datastruct/ntree.h"
 #include "framebuf/bmfont.h"
-#include "wuss/gadget/gridview.h"
+#include "wuss/gadget/treeview.h"
 #include "wuss/icon.h"
 #include "wuss/menu.h"
 #include "wuss/task.h"
@@ -22,24 +23,29 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 
-#define SHORTCUTS_LABEL_CHARS 20 /* label column width */
-#define SHORTCUTS_COLUMNS      2 /* keys, then action */
-#define SHORTCUTS_ROWS        21 /* window opens at most this many tall */
-#define SHORTCUTS_MAX_PAIRS   16 /* most pairs of columns side by side */
+#define SHORTCUTS_ROWS 21 /* window opens this many rows tall */
 
-/* shows every keyboard shortcut and mouse action as pairs of grid columns: the
- * keys or buttons, then what they do. The list runs down each pair in turn,
- * with as many pairs as the window has room for */
+enum
+{
+  SHORTCUTS_MENU_EXPAND_ALL,
+  SHORTCUTS_MENU_COLLAPSE_ALL,
+  SHORTCUTS_MENU__LIMIT
+};
+
+/* shows every keyboard shortcut and mouse action in a tree, a branch for each
+ * group: the keys or buttons, then what they do. The groups are in two
+ * categories, for the system and the apps. */
 typedef struct shortcuts_task
 {
   taskapp_instance_t base;
-  wuss_gridview_t   *gv;
-  int                columns; /* the grid's, when last flowed */
-  int                starts[SHORTCUTS_MAX_PAIRS + 1]; /* first row of
-                                                       * shortcuts[] in each
-                                                       * pair, then the end */
+  wuss_treeview_t   *tv;
+  int                keys_width; /* of the keys column */
+  wuss_menu_item_t   menu_items[SHORTCUTS_MENU__LIMIT];
 }
 shortcuts_task_t;
+
+/* the action of a shortcuts[] row that starts a category */
+#define SHORTCUTS_CATEGORY ""
 
 /* First the chords handled ahead of any window's task: tasks_system_key, the
  * main loop's key case and tasks_launcher_key in apps/wuss, the core's drag and
@@ -48,7 +54,8 @@ shortcuts_task_t;
  * task's key, so a shortcut it shadows is left out. Mouse actions follow the
  * keys in each group; MENU opens a menu nearly everywhere, so only the system
  * group lists it. Keep in step with those. A row with no action is a group
- * heading. */
+ * heading, and one with SHORTCUTS_CATEGORY is the heading of a category of
+ * groups. */
 static const struct
 {
   const char *keys;
@@ -56,6 +63,7 @@ static const struct
 }
 shortcuts[] =
 {
+  { "System",         SHORTCUTS_CATEGORY    },
   { "Windows",        NULL                  },
   { "F7",             "Next window"         },
   { "Shift-F7",       "Previous window"     },
@@ -106,6 +114,8 @@ shortcuts[] =
   { "ADJUST",         "Toggle item"         },
   { "SELECT-drag",    "Select in box"       },
   { "ADJUST-drag",    "Add box to selection" },
+  { "Trees",          NULL                  },
+  { "SELECT",         "Expand or collapse"  },
   { "Colour ramps",   NULL                  },
   { "SELECT",         "Add or pick stop"    },
   { "SELECT-drag",    "Move stop"           },
@@ -164,6 +174,7 @@ shortcuts[] =
   { "Shift-F1",       "Redraw"              },
   { "Ctrl-Shift-F1",  "Garbage"             },
   { "Shift-F3",       "Pixel stress"        },
+  { "Apps",           SHORTCUTS_CATEGORY    },
   { "Apps folder",    NULL                  },
   { "Arrows",         "Move cursor"         },
   { "Return",         "Open item"           },
@@ -623,123 +634,14 @@ shortcuts[] =
   { "SELECT-drag",    "Pan image or tiles"  }
 };
 
-/* Share the groups out between pairs of columns at most rows tall, keeping
- * each group whole. Fills in starts. Returns zero if they do not fit. */
-static int shortcuts_pack(int pairs, int rows, int *starts)
+/* Depth in the tree of a shortcuts[] row: 0 for a category, 1 for a group, 2
+ * for a shortcut. */
+static int shortcuts_depth(size_t row)
 {
-  const int nshortcuts = (int) NELEMS(shortcuts);
-  int       pair;
-  int       group, end;
+  if (shortcuts[row].action == NULL)
+    return 1;
 
-  pair      = 0;
-  starts[0] = 0;
-  for (group = 0; group < nshortcuts; group = end)
-  {
-    for (end = group + 1; end < nshortcuts; end++)
-      if (shortcuts[end].action == NULL)
-        break;
-
-    while (end - starts[pair] > rows)
-    {
-      if (starts[pair] == group || pair + 1 == pairs)
-        return 0;
-      starts[++pair] = group;
-    }
-  }
-
-  while (pair < pairs)
-    starts[++pair] = nshortcuts;
-
-  return 1;
-}
-
-/* If the grid's column count has changed, share the list out again. The grid
- * fills row by row, so give it enough cells for the tallest pair. */
-static result_t shortcuts_flow(shortcuts_task_t *task)
-{
-  const int nshortcuts = (int) NELEMS(shortcuts);
-  int       columns;
-  int       pairs;
-  int       rows;
-
-  columns = wuss_gridview_get_columns(task->gv);
-  if (columns == task->columns)
-    return result_OK;
-
-  task->columns = columns;
-
-  pairs = columns / SHORTCUTS_COLUMNS;
-  if (pairs == 0) /* too narrow for a pair: each action goes below its keys */
-    return wuss_gridview_set_count(task->gv, nshortcuts * SHORTCUTS_COLUMNS);
-
-  rows = DIVIDE_ROUNDING_UP(nshortcuts, pairs);
-  while (!shortcuts_pack(pairs, rows, task->starts))
-    rows++;
-
-  return wuss_gridview_set_count(task->gv, rows * columns);
-}
-
-/* The text for a cell of the grid, and whether it is a group heading or keys.
- * NULL if the cell is blank. */
-static const char *shortcuts_cell_text(const shortcuts_task_t *task,
-                                       int                     index,
-                                       int                    *heading,
-                                       int                    *keys)
-{
-  int column;
-  int pair;
-  int i;
-
-  column = index % SHORTCUTS_COLUMNS;
-  i      = index / SHORTCUTS_COLUMNS;
-  if (task->columns >= SHORTCUTS_COLUMNS)
-  {
-    column = index % task->columns;
-    pair   = column / SHORTCUTS_COLUMNS;
-    if (pair >= task->columns / SHORTCUTS_COLUMNS)
-      return NULL; /* an odd column left over */
-
-    column %= SHORTCUTS_COLUMNS;
-    i       = task->starts[pair] + index / task->columns;
-    if (i >= task->starts[pair + 1])
-      return NULL;
-  }
-  else if (i >= (int) NELEMS(shortcuts))
-  {
-    return NULL; /* spare cells, if the count could not be cut */
-  }
-
-  *heading = (shortcuts[i].action == NULL);
-  *keys    = (column == 0 && !*heading);
-  return (column == 0) ? shortcuts[i].keys : shortcuts[i].action;
-}
-
-/* wuss_gridview_item_fn_t: even cells are keys, odd cells actions, then blanks;
- * used only to measure the cell, so the order does not matter:
- * shortcuts_draw_cell does the drawing */
-static void shortcuts_item(wuss_gridview_t      *gridview,
-                           int                   index,
-                           wuss_gridview_item_t *out,
-                           void                 *opaque)
-{
-  NOT_USED(gridview);
-  NOT_USED(opaque);
-
-  if (index / 2 >= (int) NELEMS(shortcuts))
-    return;
-
-  out->label = (index & 1) ? shortcuts[index / 2].action
-                           : shortcuts[index / 2].keys;
-}
-
-/* the system palette's nearest entry to an RGB value */
-static colour_t shortcuts_colour(const shortcuts_task_t *task,
-                                 int                     r,
-                                 int                     g,
-                                 int                     b)
-{
-  return wuss_get_palette(task->base.wuss, NULL)[wuss_nearest_colour(task->base.wuss,
-                                                                r, g, b)];
+  return shortcuts[row].action[0] == '\0' ? 0 : 2;
 }
 
 /* Rewrite a shortcuts[] key as a menu shortcut label (see
@@ -790,121 +692,221 @@ static void shortcuts_label(const char *keys, char *label, size_t size)
       *label += 'A' - 'a';
 }
 
-/* wuss_gridview_draw_fn_t: the cell's text left-aligned: keys in a keycap, as
- * menus show them, and a group heading in the bold weight
- * (wuss_FONT_SLOT_BOLD) when one was supplied. The gridview has already filled
- * the background. */
-static result_t shortcuts_draw_cell(wuss_gridview_t    *gv,
-                                    const wuss_event_t *event,
-                                    int                 index,
-                                    const box_t        *screen_box,
-                                    void               *opaque)
+/* Size the keys column to the widest keycap. Returns the width of a whole
+ * row. */
+static int shortcuts_measure(shortcuts_task_t *task)
 {
-  shortcuts_task_t *task;
-  const char       *text;
-  int               heading;
-  int               keys;
-  int               slot;
-  int               ascent;
-  point_t           pos;
-  char              label[32];
+  const wuss_t  *wuss;
+  int            slot;
+  int            keys_width, action_width;
+  size_t         i;
+  char           label[32];
+  bmfont_width_t width;
 
-  NOT_USED(gv);
-
-  task = opaque;
-  text = shortcuts_cell_text(task, index, &heading, &keys);
-  if (text == NULL)
-    return result_OK;
-
-  slot = (heading &&
-          wuss_get_font_n(task->base.wuss, wuss_FONT_SLOT_BOLD) != NULL)
+  wuss = task->base.wuss;
+  slot = wuss_get_font_n(wuss, wuss_FONT_SLOT_BOLD) != NULL
        ? wuss_FONT_SLOT_BOLD
        : wuss_FONT_SLOT_REGULAR;
-  bmfont_get_info(wuss_get_font_n(task->base.wuss, slot), NULL, NULL, &ascent,
-                  NULL);
-  pos.x = screen_box->x0 + wuss_STD_GAP;
-  /* centre the ascent alone, as menu rows do */
-  pos.y = screen_box->y0 + (screen_box->y1 - screen_box->y0 - ascent) / 2 +
-          ascent;
-  if (keys)
+
+  keys_width   = 0;
+  action_width = 0;
+  for (i = 0; i < NELEMS(shortcuts); i++)
   {
-    shortcuts_label(text, label, sizeof(label));
-    wuss_shortcut_draw(task->base.wuss, event->data.redraw.scr, label,
-                       shortcuts_colour(task, 0xFF, 0xFF, 0xFF), pos.x,
-                       screen_box->y0, screen_box->y1, pos.y);
-    return result_OK;
+    if (shortcuts_depth(i) < 2)
+      continue;
+
+    shortcuts_label(shortcuts[i].keys, label, sizeof(label));
+    width = 0;
+    (void) wuss_text_measure(wuss, slot, label, (int) strlen(label), INT_MAX,
+                             NULL, &width);
+    keys_width   = MAX(keys_width, (int) width);
+    width        = task_text_width(wuss, shortcuts[i].action);
+    action_width = MAX(action_width, (int) width);
   }
 
-  return wuss_text_draw(task->base.wuss, slot, event->data.redraw.scr, text,
-                        (int) strlen(text),
-                        shortcuts_colour(task, 0x00, 0x00, 0x00),
-                        shortcuts_colour(task, 0xFF, 0xFF, 0xFF), &pos, NULL);
+  /* room for the keycap's own padding, then a gap */
+  task->keys_width = keys_width + wuss_STD_GAP * 4;
+  return task->keys_width + action_width;
+}
+
+/* wuss_treeview_leaf_fn_t: the keys in a keycap, as menus show them, then the
+ * action */
+static void shortcuts_draw_leaf(wuss_treeview_t *tv,
+                                screen_t        *scr,
+                                int              index,
+                                const box_t     *box,
+                                colour_t         fg,
+                                colour_t         bg,
+                                void            *opaque)
+{
+  const shortcuts_task_t *task;
+  const char             *action;
+  int                     ascent;
+  point_t                 pos;
+  char                    label[32];
+
+  NOT_USED(tv);
+
+  task   = opaque;
+  action = shortcuts[index].action;
+
+  bmfont_get_info(wuss_get_font(task->base.wuss), NULL, NULL, &ascent, NULL);
+  /* centre the ascent alone, as menu rows do */
+  pos.x = box->x0 + task->keys_width;
+  pos.y = box->y0 + (box->y1 - box->y0 - ascent) / 2 + ascent;
+
+  shortcuts_label(shortcuts[index].keys, label, sizeof(label));
+  wuss_shortcut_draw(task->base.wuss, scr, label, bg, box->x0, box->y0,
+                     box->y1, pos.y);
+  (void) wuss_text_draw(task->base.wuss, wuss_FONT_SLOT_REGULAR, scr, action,
+                        (int) strlen(action), fg, bg, &pos, NULL);
+}
+
+/* Give the treeview the categories and groups as branches and the shortcuts as
+ * leaves. A node's depth-first index is then its row in shortcuts[]. */
+static result_t shortcuts_fill(shortcuts_task_t *task)
+{
+  result_t rc;
+  ntree_t *root;
+  ntree_t *parents[3]; /* for a node of each depth */
+  size_t   i;
+  ntree_t *node;
+  int      depth;
+
+  rc = ntree_new(NULL, &root);
+  if (rc != result_OK)
+    return rc;
+
+  parents[0] = parents[1] = parents[2] = root;
+  for (i = 0; i < NELEMS(shortcuts); i++)
+  {
+    rc = ntree_new(NULL, &node);
+    if (rc != result_OK)
+      goto exit;
+
+    ntree_set_data(node, (void *) shortcuts[i].keys);
+    depth = shortcuts_depth(i);
+    rc    = ntree_append(parents[depth], node);
+    if (rc != result_OK)
+    {
+      ntree_delete(node);
+      goto exit;
+    }
+
+    if (depth < 2)
+      parents[depth + 1] = node;
+  }
+
+  rc = wuss_treeview_set_tree(task->tv, root);
+
+exit:
+  ntree_delete(root);
+  return rc;
 }
 
 static result_t shortcuts_init(shortcuts_task_t *task)
 {
   result_t rc;
+  int      row_width;
+  int      cell;
+  size2d_t size;
 
-  rc = wuss_gridview_window_create(task->base.delegate, &task_place,
-                                   "Shortcuts",
-                                   (int) NELEMS(shortcuts) * 2,
-                                   shortcuts_item, SHORTCUTS_LABEL_CHARS,
-                                   NULL, task, 0, &task->gv,
-                                   &task->base.window);
+  row_width = shortcuts_measure(task);
+
+  /* the treeview's margins and three levels of indent, then the row */
+  cell = wuss_std_height(task->base.wuss, wuss_STD_LABEL) + wuss_STD_GAP;
+  size = SIZE2D(wuss_STD_GAP * 2 + cell * 3 + row_width,
+                wuss_STD_GAP * 2 + cell * SHORTCUTS_ROWS);
+
+  /* no horizontal scrollbar: the treeview keeps the window wide enough */
+  rc = wuss_window_create_at(task->base.delegate, &task_place, size,
+                             "Shortcuts",
+                             (wuss_WINDOW_DEFAULT & ~wuss_WINDOW_HSCROLL) |
+                             wuss_WINDOW_FOCUSABLE,
+                             wuss_NO_BACKDROP, size, SIZE2D(0, 0),
+                             &task->base.window);
   if (rc != result_OK)
     return rc;
 
-  wuss_gridview_set_layout(task->gv, SHORTCUTS_MAX_PAIRS * SHORTCUTS_COLUMNS,
-                           0, 0);
-  /* text only, so no glyph spacing; lines as tall as a menu's rows */
-  wuss_gridview_set_padding(task->gv, wuss_STD_GAP * 2, 2, wuss_STD_GAP);
-  wuss_gridview_set_draw(task->gv, shortcuts_draw_cell, 0);
-  wuss_gridview_set_background(task->gv,
-                               shortcuts_colour(task, 0xFF, 0xFF, 0xFF));
-  wuss_gridview_fit_window(task->gv, SHORTCUTS_COLUMNS, SHORTCUTS_ROWS,
-                           &task_place);
+  rc = wuss_treeview_create(task->base.window, &task->tv);
+  if (rc != result_OK)
+    return rc;
 
-  return shortcuts_flow(task);
+  wuss_treeview_set_background(task->tv, wuss_COLOUR_WHITE);
+  wuss_treeview_set_leaf_draw(task->tv, shortcuts_draw_leaf, row_width, task);
+
+  rc = shortcuts_fill(task);
+  if (rc != result_OK)
+    return rc;
+
+  wuss_treeview_expand_all(task->tv, 0);
+  wuss_treeview_expand(task->tv, 0, 1); /* the first category */
+  wuss_treeview_expand(task->tv, 1, 1); /* and its first group */
+  wuss_treeview_set_full_extent(task->tv, 1);
+
+  WUSS_MENU_ITEM(task->menu_items, SHORTCUTS_MENU_EXPAND_ALL, "Expand all",
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(task->menu_items, SHORTCUTS_MENU_COLLAPSE_ALL,
+                 "Collapse all", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(task->base.menu, "Shortcuts", task->menu_items,
+                 NELEMS(task->menu_items));
+
+  return result_OK;
+}
+
+static void shortcuts_menu_select(shortcuts_task_t *task, int index)
+{
+  wuss_treeview_expand_all(task->tv, index == SHORTCUTS_MENU_EXPAND_ALL);
+
+  /* the extent stays tall, so go back to where the collapsed tree is */
+  if (index == SHORTCUTS_MENU_COLLAPSE_ALL)
+    wuss_window_set_scroll(task->base.window, POINT(0, 0));
 }
 
 static result_t shortcuts_handle(wuss_window_t      *window,
                                  const wuss_event_t *event,
                                  void               *task_data)
 {
-  result_t          rc;
   shortcuts_task_t *st;
 
   NOT_USED(window);
 
-  rc = result_OK;
   st = task_data;
+
+  if (event->kind == wuss_EVENT_QUIT)
+  {
+    wuss_treeview_destroy(st->tv);
+    return result_OK;
+  }
+
+  if (st->tv == NULL)
+    return result_OK;
 
   switch (event->kind)
   {
-  case wuss_EVENT_QUIT:
-    wuss_gridview_destroy(st->gv);
+  case wuss_EVENT_RELAYOUT: /* the font may have changed */
+    wuss_treeview_set_leaf_draw(st->tv, shortcuts_draw_leaf,
+                                shortcuts_measure(st), st);
     return result_OK;
 
-  case wuss_EVENT_PALETTE:
-    if (st->gv != NULL)
-    {
-      wuss_gridview_set_background(st->gv,
-                                   shortcuts_colour(st, 0xFF, 0xFF, 0xFF));
-    }
+  case wuss_EVENT_MENU_SELECT:
+    if (event->data.menu_select.menu == &st->base.menu)
+      shortcuts_menu_select(st, event->data.menu_select.index);
+    return result_OK;
+
+  case wuss_EVENT_MOUSE:
+    if (event->data.mouse.action == wuss_MOUSE_DOWN &&
+        (event->data.mouse.button & wuss_BUTTON_MENU))
+      return wuss_menu_open_at_pointer(st->base.delegate, &st->base.menu,
+                                       &st->base.menu_handle);
     break;
 
   default:
     break;
   }
 
-  if (st->gv != NULL)
-  {
-    (void) wuss_gridview_handle_event(st->gv, event, &rc);
-    if (rc == result_OK)
-      rc = shortcuts_flow(st);
-  }
-
-  return rc;
+  (void) wuss_treeview_handle_event(st->tv, event);
+  return result_OK;
 }
 
 result_t shortcuts_app_create(wuss_t *wuss)

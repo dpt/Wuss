@@ -250,11 +250,11 @@ Direct keys:
 
 `zxtask` is the Spectrum games, Chase H.Q. and The Great Escape.
 
-Tasks with no key handling (all keys unclaimed): palette icons display reading pinboard pooling taskmanager. `keys` is the key-test task and records everything but the function keys.
+Tasks with no key handling (all keys unclaimed): palette icons display reading pinboard pooling shortcuts taskmanager. `keys` is the key-test task and records everything but the function keys.
 
 ## Mouse actions
 
-The Shortcuts app lists these with the keys. It draws both in keycaps, with the same symbols and abbreviations as menu shortcut labels. SELECT, MENU and ADJUST are the left, middle and right buttons.
+The Shortcuts app lists these with the keys, in a tree with a branch for each group, under System or Apps. It draws both in keycaps, with the same symbols and abbreviations as menu shortcut labels. SELECT, MENU and ADJUST are the left, middle and right buttons.
 
 ### System mouse actions
 
@@ -279,6 +279,7 @@ The Shortcuts app lists these with the keys. It draws both in keycaps, with the 
 | Save dialogue        | SELECT-drag / ADJUST-drag | Save to a window / and keep the dialogue open              |
 | List item            | SELECT / ADJUST           | Select only this / toggle this                             |
 | List background      | SELECT-drag / ADJUST-drag | Select in a box / add a box to the selection               |
+| Tree expander box    | SELECT or ADJUST          | Expand or collapse the branch                              |
 | Colour ramp          | SELECT / SELECT-drag      | Add or pick a stop / move a stop                           |
 | Colour ramp          | Double SELECT / ADJUST    | Edit a stop's colour / delete a stop                       |
 | Mask editing         | SELECT-drag / ADJUST-drag | Paint / erase the mask                                     |

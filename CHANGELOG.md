@@ -42,10 +42,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Reading and Jottings: Markdown headings show in larger or bold faces, by
   level, and code in a monospaced face. They used to show only in a tint.
 - `wuss_treeview` gadget: a collapsible tree of wrapped text labels, ported from
-  PrivateEye.
+  PrivateEye. `wuss_treeview_set_leaf_draw` lets the task draw the leaves.
+  `wuss_treeview_set_background` sets its background, and
+  `wuss_treeview_set_full_extent` sizes the document for the expanded tree.
 
 ### Changed
 
+- Shortcuts: the groups are sections of a tree that expand and collapse, under
+  System and Apps. Only the first group starts expanded. The menu has Expand
+  all and Collapse all. The background is white.
 - **Breaking:** `wuss_scaleview_choice_t` is removed and
   `wuss_scaleview_choice_fn_t` takes `(int percent, void *opaque)`. Fit to
   screen and Fit to window move from the Scale view dialogue to the Display
