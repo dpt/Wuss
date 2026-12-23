@@ -357,6 +357,7 @@ enum
   VIEWING_INFO_TRANSPARENCY,
   VIEWING_INFO_FILE_SIZE,
   VIEWING_INFO_MEMORY,
+  VIEWING_INFO_FRAME_RATE, /* last: left out for a still image */
   VIEWING_INFO__LIMIT
 };
 
@@ -389,13 +390,27 @@ static unsigned long long viewing_memory(const viewing_task_t *ic)
   return total;
 }
 
+/* An animation's mean frames per second, as each frame has its own delay */
+static double viewing_frame_rate(const bitmap_anim_t *anim)
+{
+  double total_ms;
+  int    i;
+
+  total_ms = 0.0;
+  for (i = 0; i < anim->nframes; i++)
+    total_ms += anim->frames[i].delay_ms;
+
+  return total_ms > 0.0 ? anim->nframes * 1000.0 / total_ms : 0.0;
+}
+
 /* Refill the Info box for the image shown. The format and file size come
  * from the file, so a RAM transfer, which has none, shows them as unknown. */
 static result_t viewing_info_update(viewing_task_t *ic)
 {
   static const char *const labels[VIEWING_INFO__LIMIT] =
   {
-    "Name", "Format", "Dimensions", "Transparency", "File size", "Memory"
+    "Name", "Format", "Dimensions", "Transparency", "File size", "Memory",
+    "Frame rate"
   };
 
   wuss_info_row_t rows[VIEWING_INFO__LIMIT];
@@ -407,6 +422,7 @@ static result_t viewing_info_update(viewing_task_t *ic)
   char            w[numfmt_GROUPED_MAX];
   char            h[numfmt_GROUPED_MAX];
   char            n[numfmt_GROUPED_MAX];
+  int             nrows;
   int             i;
 
   format = ic->anim.nframes > 0 ? "Animated GIF" : "Unknown";
@@ -454,14 +470,22 @@ static result_t viewing_info_update(viewing_task_t *ic)
   snprintf(values[VIEWING_INFO_MEMORY], VIEWING_INFO_VALUE, "%s bytes",
            numfmt_grouped(viewing_memory(ic), n));
 
-  for (i = 0; i < VIEWING_INFO__LIMIT; i++)
+  nrows = VIEWING_INFO_FRAME_RATE;
+  if (ic->anim.nframes > 0)
+  {
+    snprintf(values[VIEWING_INFO_FRAME_RATE], VIEWING_INFO_VALUE, "%.3g fps",
+             viewing_frame_rate(&ic->anim));
+    nrows++;
+  }
+
+  for (i = 0; i < nrows; i++)
   {
     rows[i].label = labels[i];
     rows[i].value = values[i];
   }
   rows[VIEWING_INFO_NAME].value = path_leaf(ic->path);
 
-  return wuss_info_set_rows(ic->info, rows, VIEWING_INFO__LIMIT);
+  return wuss_info_set_rows(ic->info, rows, nrows);
 }
 
 /* Free the image shown */
