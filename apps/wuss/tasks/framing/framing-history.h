@@ -9,13 +9,17 @@
 #include "geom/point.h"
 #include "geom/size.h"
 
+#include "framing-frame.h"
+
 /* an image on the page */
 typedef struct framing_item
 {
-  bitmap_t bitmap; /* base is owned by every document that holds it: see
-                    * below */
-  point_t  pos;    /* top left, relative to the page's */
-  int      selected;
+  bitmap_t        bitmap; /* base is owned by every document that holds it:
+                           * see below */
+  point_t         pos;    /* top left, less any frame, relative to the
+                           * page's */
+  framing_frame_t frame;
+  int             selected;
 }
 framing_item_t;
 

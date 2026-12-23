@@ -10,6 +10,7 @@ typedef result_t (testfn_t)(const char *resources);
 extern testfn_t choices_test,
                 filing_test,
                 framingarrange_test,
+                framingframe_test,
                 framinghistory_test,
                 gridview_bench_test,
                 hexingdoc_test,

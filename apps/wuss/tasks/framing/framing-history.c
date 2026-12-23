@@ -63,7 +63,8 @@ static int doc_same(const framing_doc_t *a, const framing_doc_t *b)
   for (i = 0; i < a->nitems; i++)
     if (a->items[i].bitmap.base != b->items[i].bitmap.base ||
         a->items[i].pos.x != b->items[i].pos.x ||
-        a->items[i].pos.y != b->items[i].pos.y)
+        a->items[i].pos.y != b->items[i].pos.y ||
+        !framing_frame_same(&a->items[i].frame, &b->items[i].frame))
       return 0;
 
   return 1;

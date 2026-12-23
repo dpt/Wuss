@@ -92,6 +92,14 @@ result_t framinghistory_test(const char *resources)
   framing_history_end(&h, &doc);
   CHECK(h.nundo == 2 && h.nsteps == 2);
 
+  /* a frame alone is a step */
+  CHECK(framing_history_begin(&h, &doc) == result_OK);
+  doc.items[0].frame.width = 1;
+  framing_history_end(&h, &doc);
+  CHECK(h.nundo == 3);
+  CHECK(framing_history_step(&h, &doc, 0));
+  CHECK(doc.items[0].frame.width == 0);
+
   /* the oldest steps go when it is full */
   for (i = 2; i < FRAMING_UNDO_MAX + 5; i++)
   {

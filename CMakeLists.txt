@@ -513,6 +513,9 @@ if(BUILD_TESTS)
         apps/wuss/choices-test.c
         apps/wuss/tasks/common/textstyle-test.c
         apps/wuss/tasks/framing/framing-arrange-test.c
+        apps/wuss/tasks/framing/framing-frame.c
+        apps/wuss/tasks/framing/framing-frame.h
+        apps/wuss/tasks/framing/framing-frame-test.c
         apps/wuss/tasks/framing/framing-history.c
         apps/wuss/tasks/framing/framing-history.h
         apps/wuss/tasks/framing/framing-history-test.c
@@ -650,6 +653,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/pinboard/pinboard.c
         apps/wuss/tasks/framing/framing-arrange.c
         apps/wuss/tasks/framing/framing-arrange.h
+        apps/wuss/tasks/framing/framing-frame.c
+        apps/wuss/tasks/framing/framing-frame.h
         apps/wuss/tasks/framing/framing-history.c
         apps/wuss/tasks/framing/framing-history.h
         apps/wuss/tasks/framing/framing.c

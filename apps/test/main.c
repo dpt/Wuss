@@ -34,6 +34,7 @@ static const test_t tests[] =
   { "choices",       choices_test       },
   { "filing",        filing_test        },
   { "framingarrange", framingarrange_test },
+  { "framingframe",  framingframe_test  },
   { "framinghistory", framinghistory_test },
   { "gridview-bench", gridview_bench_test },
   { "hexingdoc",     hexingdoc_test     },

@@ -18,7 +18,9 @@
 #include "geom/inset.h"
 #include "geom/stage.h"
 #include "text/numfmt.h"
+#include "io/path.h"
 #include "utils/array.h"
+#include "wuss/component/colourmenu.h"
 #include "wuss/component/info.h"
 #include "wuss/gadget/rubberband.h"
 #include "wuss/menu.h"
@@ -31,6 +33,7 @@
 #include "../common/displaymenu.h"
 #include "../painting/painting-new.h"
 #include "framing-arrange.h"
+#include "framing-frame.h"
 #include "framing-history.h"
 
 /* ----------------------------------------------------------------------- */
@@ -70,7 +73,33 @@ enum
   FRAMING_OBJECT_FRONT,
   FRAMING_OBJECT_BACK,
   FRAMING_OBJECT_ARRANGE,
+  FRAMING_OBJECT_FRAME,
   FRAMING_OBJECT__LIMIT
+};
+
+/* rows of the Frame submenu: a framing_frame_kind_t each, then a plain
+ * frame's settings */
+enum
+{
+  FRAMING_FRAME_WIDTH = framing_FRAME_BITMAP + 1,
+  FRAMING_FRAME_COLOUR,
+  FRAMING_FRAME__LIMIT
+};
+
+/* rows of the Width submenu */
+static const struct
+{
+  int         width;
+  const char *text;
+}
+framing_widths[] =
+{
+  { 1,  "1 pixel"   },
+  { 2,  "2 pixels"  },
+  { 4,  "4 pixels"  },
+  { 8,  "8 pixels"  },
+  { 16, "16 pixels" },
+  { 32, "32 pixels" }
 };
 
 /* window's task: a page on a stage, holding images dropped on it at their
@@ -93,12 +122,19 @@ typedef struct framing_task
   paintingnew_t       *canvas; /* owned: the Canvas dialogue */
   wuss_info_t         *info;   /* owned: the Info box */
   framing_arrangedlg_t arrange;
+  framing_frame_t      plain;     /* what Frame > Plain gives */
+  bitmap_t             frame_art; /* 9-patch; base is owned, or NULL if it did
+                                   * not load */
   displaymenu_t        display;
   wuss_menu_item_t     menu_items[FRAMING_MENU__LIMIT];
   wuss_menu_t          edit_menu;
   wuss_menu_item_t     edit_items[FRAMING_EDIT__LIMIT];
   wuss_menu_t          object_menu;
   wuss_menu_item_t     object_items[FRAMING_OBJECT__LIMIT];
+  wuss_menu_t          frame_menu;
+  wuss_menu_item_t     frame_items[FRAMING_FRAME__LIMIT];
+  wuss_menu_t          width_menu;
+  wuss_menu_item_t     width_items[NELEMS(framing_widths)];
 }
 framing_task_t;
 
@@ -134,12 +170,22 @@ static point_t framing_origin(const framing_task_t *task)
   return POINT(boxes[0].box.x0, sz.h - boxes[0].box.y1);
 }
 
-/* An item's box, for a page whose top left is at origin */
-static box_t framing_item_box(const framing_item_t *item, point_t origin)
+/* The box of an item's image, for a page whose top left is at origin */
+static box_t framing_image_box(const framing_item_t *item, point_t origin)
 {
   box_t box = BOX_POS_SIZE(origin.x + item->pos.x, origin.y + item->pos.y,
                            item->bitmap.size.w, item->bitmap.size.h);
 
+  return box;
+}
+
+/* As framing_image_box, but with the item's frame */
+static box_t framing_item_box(const framing_item_t *item, point_t origin)
+{
+  box_t box;
+
+  box = framing_image_box(item, origin);
+  box_grow(&box, item->frame.width);
   return box;
 }
 
@@ -204,8 +250,46 @@ static int framing_nselected(const framing_task_t *task)
   return n;
 }
 
-/* Shade the menu's rows, and Save As's Selection, for the items and
- * selection */
+/* Tick the Frame submenu's rows for what the selected images' frames share */
+static void framing_frame_menu_update(framing_task_t *task)
+{
+  int                    kind;
+  int                    width;
+  int                    first;
+  int                    i;
+  const framing_frame_t *frame;
+
+  kind  = -1;
+  width = -1;
+  first = 1;
+  for (i = 0; i < task->doc.nitems; i++)
+  {
+    if (!task->doc.items[i].selected)
+      continue;
+    frame = &task->doc.items[i].frame;
+    if (first)
+    {
+      kind  = (int) frame->kind;
+      width = frame->width;
+      first = 0;
+    }
+    if ((int) frame->kind != kind)
+      kind = -1;
+    if (frame->width != width)
+      width = -1;
+  }
+
+  for (i = 0; i < FRAMING_FRAME_WIDTH; i++)
+    wuss_menu_tick_item_live(task->base.menu_handle, &task->frame_menu, i,
+                             i == kind);
+  for (i = 0; i < (int) NELEMS(framing_widths); i++)
+    wuss_menu_tick_item_live(task->base.menu_handle, &task->width_menu, i,
+                             kind == framing_FRAME_PLAIN &&
+                             framing_widths[i].width == width);
+}
+
+/* Shade and tick the menu's rows, and shade Save As's Selection, for the items
+ * and selection */
 static void framing_menu_update(framing_task_t *task)
 {
   wuss_menu_handle_t h;
@@ -229,6 +313,9 @@ static void framing_menu_update(framing_task_t *task)
                               n == 0);
   wuss_menu_disable_item_live(h, &task->object_menu, FRAMING_OBJECT_ARRANGE,
                               n == 0);
+  wuss_menu_disable_item_live(h, &task->object_menu, FRAMING_OBJECT_FRAME,
+                              n == 0);
+  framing_frame_menu_update(task);
   wuss_menu_tick_exclusive_live(h, &task->display.dithering,
                                 (int) task->dithering);
   wuss_saveas_set_option_disabled(task->base.saveas, n == 0);
@@ -387,6 +474,7 @@ static result_t framing_arrange(void                 *instance,
   framing_span_t *xs, *ys;
   int             i;
   framing_item_t *item;
+  box_t           box;
   point_t         delta;
 
   task = instance;
@@ -412,10 +500,11 @@ static result_t framing_arrange(void                 *instance,
     item = &task->doc.items[i];
     if (!item->selected)
       continue;
-    xs[n].pos  = item->pos.x;
-    xs[n].size = item->bitmap.size.w;
-    ys[n].pos  = item->pos.y;
-    ys[n].size = item->bitmap.size.h;
+    box        = framing_item_box(item, POINT(0, 0));
+    xs[n].pos  = box.x0;
+    xs[n].size = box.x1 - box.x0;
+    ys[n].pos  = box.y0;
+    ys[n].size = box.y1 - box.y0;
     n++;
   }
 
@@ -428,8 +517,8 @@ static result_t framing_arrange(void                 *instance,
     item = &task->doc.items[i];
     if (!item->selected)
       continue;
-    delta = framing_limit(task, item, POINT(xs[n].to - item->pos.x,
-                                            ys[n].to - item->pos.y));
+    delta = framing_limit(task, item, POINT(xs[n].to - xs[n].pos,
+                                            ys[n].to - ys[n].pos));
     framing_invalidate(task, item);
     item->pos.x += delta.x;
     item->pos.y += delta.y;
@@ -441,6 +530,83 @@ static result_t framing_arrange(void                 *instance,
   task->menu_selected = 0;
   framing_end(task);
   return result_OK;
+}
+
+/* Put a frame around each selected image. One that is plain already keeps its
+ * settings, except for a width (if not zero) or colour (if not NULL) given.
+ * Those also become the settings for the next plain frame. */
+static result_t framing_set_frame(framing_task_t      *task,
+                                  framing_frame_kind_t kind,
+                                  int                  width,
+                                  const colour_t      *colour)
+{
+  result_t        rc;
+  framing_frame_t frame;
+  int             i;
+  framing_item_t *item;
+
+  rc = framing_begin(task);
+  if (rc != result_OK)
+    return rc;
+
+  if (width != 0)
+    task->plain.width = width;
+  if (colour != NULL)
+    task->plain.colour = *colour;
+
+  memset(&frame, 0, sizeof(frame));
+  if (kind == framing_FRAME_PLAIN)
+  {
+    frame = task->plain;
+  }
+  else if (kind == framing_FRAME_BITMAP)
+  {
+    frame.kind  = kind;
+    frame.width = task->frame_art.size.w / 3;
+  }
+
+  for (i = 0; i < task->doc.nitems; i++)
+  {
+    item = &task->doc.items[i];
+    if (!item->selected)
+      continue;
+
+    framing_invalidate(task, item);
+    if (kind != framing_FRAME_PLAIN || item->frame.kind != kind)
+      item->frame = frame;
+    if (width != 0)
+      item->frame.width = width;
+    if (colour != NULL)
+      item->frame.colour = *colour;
+    framing_invalidate(task, item);
+  }
+
+  task->menu_selected = 0;
+  framing_end(task);
+  return result_OK;
+}
+
+/* Open the colour menu for the Frame submenu's Colour row, ticking the first
+ * selected plain frame's */
+static result_t framing_open_colours(const framing_task_t *task,
+                                     const wuss_event_t   *event)
+{
+  colour_t              colour;
+  int                   i;
+  const framing_item_t *item;
+
+  colour = task->plain.colour;
+  for (i = 0; i < task->doc.nitems; i++)
+  {
+    item = &task->doc.items[i];
+    if (item->selected && item->frame.kind == framing_FRAME_PLAIN)
+    {
+      colour = item->frame.colour;
+      break;
+    }
+  }
+
+  return wuss_colourmenu_open_rgb(task->base.wuss, event, "Colour", colour);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -508,7 +674,8 @@ static result_t framing_add(framing_task_t *task, const bitmap_t *bm)
   item->bitmap   = *bm;
   item->pos      = POINT(centre.x - bm->size.w / 2, centre.y - bm->size.h / 2);
   item->selected = 0;
-  delta          = framing_limit(task, item, POINT(0, 0));
+  memset(&item->frame, 0, sizeof(item->frame));
+  delta         = framing_limit(task, item, POINT(0, 0));
   item->pos.x   += delta.x;
   item->pos.y   += delta.y;
 
@@ -555,20 +722,28 @@ static result_t framing_load_bitmap(void       *instance,
 
 /* ----------------------------------------------------------------------- */
 
-/* Draw the images on a page whose top left is at origin */
-static void framing_draw_items(const framing_task_t *task,
-                               screen_t             *scr,
-                               point_t               origin)
+/* Draw the images and their frames on a page whose top left is at origin */
+static result_t framing_draw_items(const framing_task_t *task,
+                                   screen_t             *scr,
+                                   point_t               origin)
 {
-  int   i;
-  box_t box;
+  result_t              rc;
+  int                   i;
+  const framing_item_t *item;
+  box_t                 box;
 
   for (i = 0; i < task->doc.nitems; i++)
   {
-    box = framing_item_box(&task->doc.items[i], origin);
-    screen_copy_bitmap_dithered(scr, box.x0, box.y0,
-                                &task->doc.items[i].bitmap, task->dithering);
+    item = &task->doc.items[i];
+    box  = framing_image_box(item, origin);
+    screen_copy_bitmap_dithered(scr, box.x0, box.y0, &item->bitmap,
+                                task->dithering);
+    rc = framing_frame_draw(scr, &box, &item->frame, &task->frame_art);
+    if (rc != result_OK)
+      return rc;
   }
+
+  return result_OK;
 }
 
 /* The area of the page to save: around the selected images if Save As's
@@ -614,8 +789,7 @@ static result_t framing_render(const framing_task_t *task, bitmap_t *bm)
 
   bitmap_clear(bm, task->doc.paper);
   screen_for_bitmap(&scr, bm);
-  framing_draw_items(task, &scr, POINT(-area.x0, -area.y0));
-  return result_OK;
+  return framing_draw_items(task, &scr, POINT(-area.x0, -area.y0));
 }
 
 /* wuss_saveas_save_fn_t: opaque is the framing_task_t */
@@ -737,6 +911,60 @@ static result_t framing_canvas_accept(const paintingnew_params_t *params,
   return framing_info_update(task);
 }
 
+/* Load the artwork for bitmap frames. Without it their row is shaded. */
+static void framing_load_art(framing_task_t *task)
+{
+  result_t    rc;
+  const char *path;
+  size2d_t    size;
+
+  path = pathf("%s/resources/wuss-tasks/framing/frame.png",
+               wuss_get_resources(task->base.wuss));
+  rc   = bitmap_load_deep(NULL, &task->frame_art, path, pixelfmt_rgba8888);
+  if (rc != result_OK)
+  {
+    logf_warning("framing: cannot load \"%s\" (rc=0x%X)", path, rc);
+    task->frame_art.base = NULL;
+    return;
+  }
+
+  size = task->frame_art.size;
+  if (size.w != size.h || size.w % 3 != 0)
+  {
+    logf_warning("framing: \"%s\" is not a 3x3 grid of square cells", path);
+    free(task->frame_art.base);
+    task->frame_art.base = NULL;
+  }
+}
+
+/* Build the Frame submenu and its Width submenu */
+static void framing_frame_menu_init(framing_task_t *task)
+{
+  int i;
+
+  for (i = 0; i < (int) NELEMS(framing_widths); i++)
+    WUSS_MENU_ITEM(task->width_items, i, framing_widths[i].text,
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(task->width_menu, "Width", task->width_items,
+                  NELEMS(task->width_items));
+
+  WUSS_MENU_ITEM(task->frame_items, framing_FRAME_NONE, "None",
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(task->frame_items, framing_FRAME_PLAIN, "Plain",
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(task->frame_items, framing_FRAME_BITMAP, "Bitmap",
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_WIDTH, "Width",
+                      wuss_MENU_ITEM_DASHED, &task->width_menu);
+  WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_COLOUR, "Colour",
+                      wuss_MENU_ITEM_PRE_OPEN,
+                      wuss_colourmenu_menu(task->base.wuss));
+  WUSS_MENU_TITLE(task->frame_menu, "Frame", task->frame_items,
+                  NELEMS(task->frame_items));
+  wuss_menu_disable_item_live(NULL, &task->frame_menu, framing_FRAME_BITMAP,
+                              task->frame_art.base == NULL);
+}
+
 static result_t framing_init(framing_task_t *task)
 {
   result_t rc;
@@ -747,6 +975,10 @@ static result_t framing_init(framing_task_t *task)
   task->doc.page                = SIZE2D(FRAMING_PAGE_W, FRAMING_PAGE_H);
   task->doc.paper               = colour_rgb(255, 255, 255);
   task->dithering               = screen_DITHER_BLUE_NOISE;
+  task->plain.kind              = framing_FRAME_PLAIN;
+  task->plain.width             = 8;
+  task->plain.colour            = colour_rgb(0, 0, 0);
+  framing_load_art(task);
 
   rc = paintingnew_create(&task->canvas, task->base.wuss, "Canvas", "Apply", 0,
                           framing_canvas_accept, task);
@@ -788,6 +1020,9 @@ static result_t framing_init(framing_task_t *task)
   WUSS_MENU_ITEM_WINDOW(task->object_items, FRAMING_OBJECT_ARRANGE, "Arrange",
                         wuss_MENU_ITEM_PRE_OPEN,
                         wuss_dialogue_window(task->arrange.dialogue));
+  framing_frame_menu_init(task);
+  WUSS_MENU_ITEM_MENU(task->object_items, FRAMING_OBJECT_FRAME, "Frame",
+                      wuss_MENU_ITEM_NONE, &task->frame_menu);
   WUSS_MENU_TITLE(task->object_menu, "Object", task->object_items,
                   NELEMS(task->object_items));
 
@@ -814,6 +1049,7 @@ static result_t framing_init(framing_task_t *task)
 static result_t framing_redraw(const framing_task_t *task,
                                const wuss_event_t   *event)
 {
+  result_t              rc;
   screen_t             *scr;
   const box_t          *bounds;
   int                   ox, oy;
@@ -854,7 +1090,7 @@ static result_t framing_redraw(const framing_task_t *task,
   }
 
   origin = POINT(ox + boxes[0].box.x0, oy + sz.h - boxes[0].box.y1);
-  framing_draw_items(task, scr, origin);
+  rc     = framing_draw_items(task, scr, origin);
 
   /* over every image, so that a covered one's selection shows */
   for (j = 0; j < task->doc.nitems; j++)
@@ -870,7 +1106,7 @@ static result_t framing_redraw(const framing_task_t *task,
 
   wuss_rubberband_draw(&task->band, event, colour_rgb(0, 0, 0));
 
-  return result_OK;
+  return rc;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -1040,6 +1276,7 @@ static result_t framing_handle(wuss_window_t      *window,
 {
   result_t        rc;
   framing_task_t *task;
+  colour_t        colour;
 
   task = task_data;
 
@@ -1111,7 +1348,29 @@ static result_t framing_handle(wuss_window_t      *window,
     {
       return framing_restack(task, 0);
     }
+    else if (event->data.menu_select.menu == &task->frame_menu &&
+             event->data.menu_select.index < FRAMING_FRAME_WIDTH)
+    {
+      return framing_set_frame(task,
+                               (framing_frame_kind_t)
+                               event->data.menu_select.index,
+                               0, NULL);
+    }
+    else if (event->data.menu_select.menu == &task->width_menu)
+    {
+      return framing_set_frame(task, framing_FRAME_PLAIN,
+                               framing_widths[event->data.menu_select.index].width,
+                               NULL);
+    }
+    else if (wuss_colourmenu_selected_rgb(task->base.wuss, event, &colour))
+    {
+      return framing_set_frame(task, framing_FRAME_PLAIN, 0, &colour);
+    }
     return result_OK;
+
+  case wuss_EVENT_PRE_SUBMENU_OPEN:
+    /* only the Frame submenu's Colour row asks */
+    return framing_open_colours(task, event);
 
   case wuss_EVENT_MENU_CLOSED:
     /* a pick acts on the image that MENU selected, and settles the selection
@@ -1144,6 +1403,7 @@ static result_t framing_handle(wuss_window_t      *window,
     paintingnew_destroy(task->canvas);
     wuss_info_destroy(task->info);
     framing_arrangedlg_destroy(&task->arrange);
+    free(task->frame_art.base);
     framing_history_free(&task->history, &task->doc);
     return result_OK;
 
