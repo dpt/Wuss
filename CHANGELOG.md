@@ -11,12 +11,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Framing: a new app to arrange images on a page. Drop image files on it, then
-  select, move, delete or restack them. Set the page's size and background
-  colour, choose the dithering and save the page, or only the area around the
-  selected images, as a PNG. Object > Arrange aligns the selected images with
-  the page, packs them or spaces them out. Object > Frame puts a rounded frame
-  around each selected image: plain, of any width and colour offered, or bitmap
-  artwork. Undo and redo up to 32 steps.
+  select, move, duplicate, delete or restack them. Set the page's size and
+  colours, choose the dithering and save the page, or only the area around the
+  selected images, as a PNG. Image > Arrange aligns the selected images with
+  the page, packs them or spaces them out. Image > Frame puts a frame around
+  each selected image: plain, with a choice of width, offset, corner radius and
+  colours, or bitmap artwork. It also gives images drop shadows. View > Show
+  grid and Lock to grid keep images on a grid. The arrow keys nudge the
+  selection, Tab steps through the images and Escape cancels a drag. Undo and
+  redo up to 32 steps.
 - Lettering: C1 Controls and Latin-1 Supplement preview samples.
 - Lettering: a Languages submenu of preview samples, with a pangram in each
   language that Latin-1 covers.

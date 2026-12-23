@@ -63,7 +63,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
 - **Image**
   - [Dithering](https://github.com/dpt/Wuss/blob/main/docs/windowing/dithering.md) — error-diffusion dithering
   - [Effecting](https://github.com/dpt/Wuss/blob/main/docs/windowing/effecting.md) — bitmap effects
-  - Framing — arrange images on a page
+  - [Framing](https://github.com/dpt/Wuss/blob/main/docs/windowing/framing.md) — arrange images on a page
   - Gradient — gradient fills
   - [Orbing](https://github.com/dpt/Wuss/blob/main/docs/windowing/orbing.md) — lit sphere designer
   - [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md) — bitmap painting
