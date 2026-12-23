@@ -32,6 +32,7 @@
 
 #include "../apps.h"
 #include "../common/displaymenu.h"
+#include "../common/stagecolours.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
 #include "../common/zxscreen.h"
@@ -65,12 +66,9 @@ typedef struct viewing_task
                               * freed at QUIT */
   displaymenu_t   display;    /* "Display" submenu, borrowed by menu */
   screen_dither_t dithering; /* method for paletted screens */
-  colour_t       colour_pasteboard; /* stage: outside the page */
-  colour_t       colour_paper;      /* page; the band behind the image when
-                                     * the stage is off */
-  colour_t       colour_shadow;
-  colour_t       colour_border;
-  wuss_colourlist_t colours; /* "Colours" submenu over the four above */
+  colour_t       colour_paper; /* page; the band behind the image when the
+                                * stage is off */
+  stagecolours_t colours;   /* the stage's, and the "Colours" submenu */
   int            stage;     /* nonzero: draw a stage (page, border, shadow)
                              * behind the image instead of a plain band */
   stageconfig_t  stagecfg;
@@ -163,13 +161,7 @@ static displaymenu_scale_t viewing_scaleview;
 
 static result_t viewing_init(viewing_task_t *task)
 {
-  static const char *const colour_names[4] =
-  {
-    "Pasteboard", "Paper", "Shadow", "Border"
-  };
-
   result_t        rc;
-  colour_t       *colour_fields[4];
   wuss_info_row_t row;
 
   /* The window opens with the first image, sized and placed for it. Closing
@@ -180,16 +172,7 @@ static result_t viewing_init(viewing_task_t *task)
   task->scale       = 100;
   stageconfig_init(&task->stagecfg);
 
-  task->colour_pasteboard = colour_rgb(192, 192, 192); /* light grey */
-  task->colour_paper      = colour_rgb(255, 255, 255);
-  task->colour_shadow     = colour_rgb(96, 96, 96); /* dark grey */
-  task->colour_border     = colour_rgb(0, 0, 0);
-  colour_fields[0] = &task->colour_pasteboard;
-  colour_fields[1] = &task->colour_paper;
-  colour_fields[2] = &task->colour_shadow;
-  colour_fields[3] = &task->colour_border;
-  wuss_colourlist_init(&task->colours, task->base.wuss, 4, colour_fields,
-                       colour_names);
+  stagecolours_init(&task->colours, task->base.wuss, &task->colour_paper);
 
   rc = displaymenu_scale_get(&viewing_scaleview, task->base.wuss,
                              (displaymenu_scale_fn_t) viewing_zoom,
@@ -248,7 +231,6 @@ static void viewing_redraw_stage(viewing_task_t *ic,
   size_t     i;
   int        w, h;
   box_t      b;
-  colour_t   colour;
 
   img = viewing_scaled_size(ic);
   stage_generate(&ic->stagecfg,
@@ -260,30 +242,11 @@ static void viewing_redraw_stage(viewing_task_t *ic,
     b = (box_t) { ox + boxes[i].box.x0, oy + h - boxes[i].box.y1,
                   ox + boxes[i].box.x1, oy + h - boxes[i].box.y0 };
 
-    switch (boxes[i].kind)
-    {
-    case stageboxkind_CONTENT:
+    if (boxes[i].kind == stageboxkind_CONTENT)
       viewing_draw_image(ic, scr, b.x0, b.y0);
-      continue;
-
-    case stageboxkind_STROKE:
-      colour = ic->colour_border;
-      break;
-
-    case stageboxkind_SHADOW:
-      colour = ic->colour_shadow;
-      break;
-
-    case stageboxkind_MARGIN:
-      colour = ic->colour_paper;
-      break;
-
-    default:
-      colour = ic->colour_pasteboard;
-      break;
-    }
-
-    screen_fill_rects(scr, &b, 1, colour);
+    else
+      screen_fill_rects(scr, &b, 1,
+                        stagecolours_get(&ic->colours, boxes[i].kind));
   }
 }
 
@@ -853,7 +816,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
     if (strcmp(it->text, "Display") == 0)
       it->submenu = &ic->display.menu;
     else if (strcmp(it->text, "Colours") == 0)
-      it->submenu = &ic->colours.menu;
+      it->submenu = &ic->colours.list.menu;
     else
       continue;
 
@@ -988,7 +951,7 @@ static result_t viewing_handle(wuss_window_t      *window,
     return viewing_mouse(ic, event);
 
   case wuss_EVENT_MENU_SELECT:
-    if (wuss_colourlist_selected(&ic->colours, ic->base.wuss, event))
+    if (wuss_colourlist_selected(&ic->colours.list, ic->base.wuss, event))
     {
       wuss_window_invalidate_visible(ic->base.window);
       return result_OK;
@@ -1029,7 +992,8 @@ static result_t viewing_handle(wuss_window_t      *window,
     {
       result_t rc;
 
-      if (wuss_colourlist_pre_open(&ic->colours, ic->base.wuss, event, &rc))
+      if (wuss_colourlist_pre_open(&ic->colours.list, ic->base.wuss, event,
+                                   &rc))
         return rc;
 
       return result_OK;
