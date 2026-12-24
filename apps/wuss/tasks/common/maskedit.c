@@ -795,8 +795,9 @@ result_t maskedit_draw(maskedit_t *me,
                        int         percent)
 {
   result_t       rc;
-  box_t          box;
   screen_scale_t scale;
+  size2d_t       size;
+  box_t          box;
 
   if (me->mask.base == NULL)
     return result_OK;
@@ -808,10 +809,10 @@ result_t maskedit_draw(maskedit_t *me,
       return rc;
   }
 
-  box        = (box_t) BOX_POS_SIZE(x, y, me->size.w * percent / 100,
-                                    me->size.h * percent / 100);
   scale.xmul = scale.ymul = percent;
   scale.xdiv = scale.ydiv = 100;
+  size       = screen_scaled_size(me->size, &scale); /* the image's size */
+  box        = (box_t) BOX_POS_SIZE(x, y, size.w, size.h);
 
   return screen_copy_bitmap_scaled(scr, &box, &me->tint, &scale);
 }
