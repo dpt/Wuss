@@ -83,10 +83,11 @@ diffuse  = max(0, N.L) * light colour * sphere colour
 specular = smoothstep(max(0, N.H) ^ e) * light colour, H = |L + V|
 ```
 
-The highlight size picks the exponent e. The sharpness narrows the
-smoothstep around 0.5. Glow adds (1 - N.V)^3 of the sphere colour. The sum
-is clamped, then blended over the background by the pixel's disc coverage.
-This anti-aliases the edge.
+The highlight size picks the exponent e. The sharpness narrows the smoothstep
+around 0.5. `orbing_make_spec` tabulates each light's highlight once per
+redraw, so that no pixel needs a `pow`. Glow adds (1 - N.V)^3 of the sphere
+colour. The sum is clamped, then blended over the background by the pixel's
+disc coverage. This anti-aliases the edge.
 
 A texture bends N before the lighting sums. Its heights come from the
 Texturing task's generators (`texturing_reference`), as a 256 by 256 tile that

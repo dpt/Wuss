@@ -180,6 +180,8 @@ orbing_task_t;
 
 #define ORBING_MAX_BLUR 8 /* texels; only a tiny sphere wants more */
 
+#define ORBING_SPEC_STEPS 128 /* highlight table's; it is lerped between */
+
 #define ORBING_MUTATE_SLIDER 15   /* max slider nudge, % of its range */
 #define ORBING_MUTATE_LIGHT  0.35 /* max direction nudge, ~sin(20 deg) */
 #define ORBING_MUTATE_HUE    0.2  /* max hue turn, radians */
@@ -427,15 +429,20 @@ static box_t orbing_colour_line(const wuss_t *wuss,
 /* per-redraw constants, worked out once rather than per pixel */
 typedef struct orbing_frame
 {
+  double r;             /* sphere's radius, pixels */
+  double inv_r;
+  double inner2;        /* square of the radius the disc wholly covers */
+  double outer2;        /* square of the radius the disc stops touching */
   double sphere[3];     /* surface colour, 0..1 */
   double background[3]; /* 0..1 */
   int    nlights;       /* only the lights that are on */
   double l[ORBING_NLIGHTS][3]; /* light direction */
   double h[ORBING_NLIGHTS][3]; /* Blinn half-vector, |L + V| */
   double c[ORBING_NLIGHTS][3]; /* colour * intensity, 0..2 */
-  double exponent[ORBING_NLIGHTS];
-  double lo[ORBING_NLIGHTS], hi[ORBING_NLIGHTS]; /* specular smoothstep
-                                                      * edges */
+  double d[ORBING_NLIGHTS][3]; /* c * surface colour */
+  double spec_min[ORBING_NLIGHTS];   /* N.H where the highlight starts */
+  double spec_scale[ORBING_NLIGHTS]; /* from N.H past there to table steps */
+  float  spec[ORBING_NLIGHTS][ORBING_SPEC_STEPS + 1]; /* highlight, 0..1 */
   double ambient;
   double glow;
   double bump;   /* multiplies slopes; 0 for a smooth sphere */
@@ -675,6 +682,34 @@ cleanup:
   return rc;
 }
 
+/* tabulate light n's highlight, smoothstep(N.H ^ e), over the span of N.H in
+ * which it rises from (invisibly near) 0 to 1, so that no pixel needs a pow */
+static void orbing_make_spec(orbing_frame_t *f,
+                             int             n,
+                             int             size,
+                             int             sharpness)
+{
+  double e, w, lo, start, end, t;
+  int    i;
+
+  e  = 2.0 * pow(100.0, (100 - size) / 100.0); /* 200..2 */
+  w  = 1.0 - sharpness * 0.0098;               /* 1..0.02 */
+  lo = 0.5 - w / 2.0;
+
+  start = pow(lo + 0.01 * w, 1.0 / e);
+  end   = pow(lo + w, 1.0 / e);
+
+  f->spec_min[n]   = start;
+  f->spec_scale[n] = ORBING_SPEC_STEPS / (end - start);
+
+  for (i = 0; i <= ORBING_SPEC_STEPS; i++)
+  {
+    t = pow(start + (end - start) * i / ORBING_SPEC_STEPS, e);
+    t = CLAMP((t - lo) / w, 0.0, 1.0);
+    f->spec[n][i] = (float) (t * t * (3.0 - 2.0 * t));
+  }
+}
+
 /* work out the constants for a sphere of radius r pixels */
 static result_t orbing_prepare(orbing_task_t  *task,
                                double          r,
@@ -683,8 +718,14 @@ static result_t orbing_prepare(orbing_task_t  *task,
   result_t              rc;
   int                   blur;
   const orbing_light_t *light;
-  double                len, w;
-  int                   i, n;
+  double                len;
+  int                   i, k, n;
+
+  /* a window too small for a sphere can make r zero or less */
+  f->r      = r;
+  f->inv_r  = r > 0.0 ? 1.0 / r : 0.0;
+  f->inner2 = r > 0.5 ? (r - 0.5) * (r - 0.5) : -1.0;
+  f->outer2 = r > -0.5 ? (r + 0.5) * (r + 0.5) : 0.0;
 
   orbing_rgb(task->sphere, 1.0, f->sphere);
   orbing_rgb(task->background, 1.0, f->background);
@@ -709,13 +750,10 @@ static result_t orbing_prepare(orbing_task_t  *task,
     f->h[n][2] = (light->z + 1.0) / len;
 
     orbing_rgb(light->colour, light->intensity / 100.0, f->c[n]);
+    for (k = 0; k < 3; k++)
+      f->d[n][k] = f->c[n][k] * f->sphere[k];
 
-    /* 200..2 */
-    f->exponent[n] = 2.0 * pow(100.0, (100 - light->size) / 100.0);
-
-    w        = 1.0 - light->sharpness * 0.0098; /* 1..0.02 */
-    f->lo[n] = 0.5 - w / 2.0;
-    f->hi[n] = 0.5 + w / 2.0;
+    orbing_make_spec(f, n, light->size, light->sharpness);
     n++;
   }
   f->nlights = n;
@@ -875,13 +913,14 @@ static void orbing_draw_marker(screen_t             *scr,
 /* bend the sphere's normal n (n[2] >= 0) by the texture's slope there */
 static void orbing_bend(const orbing_frame_t *f, double n[3])
 {
-  double       k, u, v, c, dot, len;
+  double       k2, k, u, v, c, dot, len;
   int          x, y, m, i;
   const float *a, *b, *p, *q;
   double       s[2], g[3];
 
   /* the texture plane point (u, v) = k * (n[0], n[1]) */
-  k = sqrt(2.0 / (1.0 + n[2]));
+  k2 = 2.0 / (1.0 + n[2]);
+  k  = sqrt(k2);
   u = k * n[0] * f->texels;
   v = k * n[1] * f->texels;
 
@@ -901,7 +940,7 @@ static void orbing_bend(const orbing_frame_t *f, double n[3])
 
   /* the height's gradient in space, by the chain rule through u and v, less
    * its part along n: the gradient on the surface */
-  c    = -k / (2.0 * (1.0 + n[2]));
+  c    = k * k2 * -0.25; /* dk/dn[2] */
   g[0] = k * s[0];
   g[1] = k * s[1];
   g[2] = c * (n[0] * s[0] + n[1] * s[1]);
@@ -910,24 +949,26 @@ static void orbing_bend(const orbing_frame_t *f, double n[3])
   for (i = 0; i < 3; i++)
     n[i] -= f->bump * (g[i] - dot * n[i]);
 
-  /* n has only gained a part at right angles to it, so len >= 1 */
-  len = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+  /* n has only gained a part at right angles to it, so is no shorter than 1 */
+  len = 1.0 / sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
   for (i = 0; i < 3; i++)
-    n[i] /= len;
+    n[i] *= len;
 }
 
 /* shade the surface point with normal n into rgb (0..1, clamped). A texture
  * bends n first */
 static void orbing_shade(const orbing_frame_t *f, double n[3], double rgb[3])
 {
-  double ndl, ndh, spec, t, rim;
-  int    i, k;
+  double       rim, ndl, t, spec;
+  int          i, k, step;
+  const float *table;
 
   if (f->bump > 0.0)
     orbing_bend(f, n);
 
   /* a bent normal can face away from the viewer */
-  rim = pow(1.0 - MAX(n[2], 0.0), 3.0) * f->glow;
+  rim = 1.0 - MAX(n[2], 0.0);
+  rim = rim * rim * rim * f->glow;
   for (k = 0; k < 3; k++)
     rgb[k] = f->sphere[k] * (f->ambient + rim);
 
@@ -937,13 +978,24 @@ static void orbing_shade(const orbing_frame_t *f, double n[3], double rgb[3])
     if (ndl <= 0.0)
       continue;
 
-    ndh  = n[0] * f->h[i][0] + n[1] * f->h[i][1] + n[2] * f->h[i][2];
-    spec = ndh > 0.0 ? pow(ndh, f->exponent[i]) : 0.0;
-    t    = CLAMP((spec - f->lo[i]) / (f->hi[i] - f->lo[i]), 0.0, 1.0);
-    spec = t * t * (3.0 - 2.0 * t);
+    for (k = 0; k < 3; k++)
+      rgb[k] += f->d[i][k] * ndl;
+
+    t = n[0] * f->h[i][0] + n[1] * f->h[i][1] + n[2] * f->h[i][2];
+    t = (t - f->spec_min[i]) * f->spec_scale[i];
+    if (t <= 0.0)
+      continue; /* outside the highlight */
+
+    spec = 1.0;
+    if (t < ORBING_SPEC_STEPS)
+    {
+      step  = (int) t;
+      table = &f->spec[i][step];
+      spec  = table[0] + (table[1] - table[0]) * (t - step);
+    }
 
     for (k = 0; k < 3; k++)
-      rgb[k] += f->c[i][k] * (ndl * f->sphere[k] + spec);
+      rgb[k] += f->c[i][k] * spec;
   }
 
   for (k = 0; k < 3; k++)
@@ -953,18 +1005,26 @@ static void orbing_shade(const orbing_frame_t *f, double n[3], double rgb[3])
 /* the disc coverage and surface normal of the pixel whose centre is (dx, dy)
  * from the sphere's centre; the normal is only set when the coverage is
  * non-zero */
-static double orbing_normal(double dx, double dy, double r, double n[3])
+static double orbing_normal(const orbing_frame_t *f,
+                            double                dx,
+                            double                dy,
+                            double                n[3])
 {
-  double cov, n2, len;
+  double d2, cov, n2, len;
 
-  cov = CLAMP(r - sqrt(dx * dx + dy * dy) + 0.5, 0.0, 1.0);
-  if (cov == 0.0)
-    return cov;
+  d2 = dx * dx + dy * dy;
+  if (d2 >= f->outer2)
+    return 0.0;
+
+  /* only an edge pixel needs its distance */
+  cov = 1.0;
+  if (d2 > f->inner2)
+    cov = CLAMP(f->r - sqrt(d2) + 0.5, 0.0, 1.0);
 
   /* screen y runs down, the model's runs up; an edge pixel whose centre lies
    * just outside the disc is pulled back onto the rim */
-  n[0] =  dx / r;
-  n[1] = -dy / r;
+  n[0] =  dx * f->inv_r;
+  n[1] = -dy * f->inv_r;
   n2   = n[0] * n[0] + n[1] * n[1];
   if (n2 > 1.0)
   {
@@ -1313,13 +1373,14 @@ static result_t orbing_paint(orbing_task_t        *task,
                              const box_t          *bounds,
                              const orbing_frame_t *f,
                              double                cx,
-                             double                cy,
-                             double                r)
+                             double                cy)
 {
   result_t      rc;
   int           ox, oy, w, h;
   unsigned int *pixels;
-  int           x, y, k;
+  unsigned int  background;
+  int           y, x, k;
+  unsigned int *row;
   double        cov;
   double        n[3], rgb[3];
   bitmap_t      bm;
@@ -1338,23 +1399,27 @@ static result_t orbing_paint(orbing_task_t        *task,
     return result_OOM;
   pixels = task->pixels;
 
+  background = orbing_pack(1.0, f->background);
+
   for (y = content->y0; y < content->y1; y++)
   {
+    row = pixels + (y - oy) * w;
     for (x = content->x0; x < content->x1; x++)
     {
-      cov = orbing_normal(x + 0.5 - cx, y + 0.5 - cy, r, n);
+      cov = orbing_normal(f, x + 0.5 - cx, y + 0.5 - cy, n);
       if (cov == 0.0)
       {
-        pixels[(y - oy) * w + (x - ox)] = orbing_pack(1.0, f->background);
+        row[x - ox] = background;
         continue;
       }
 
       orbing_shade(f, n, rgb);
 
-      for (k = 0; k < 3; k++)
-        rgb[k] = rgb[k] * cov + f->background[k] * (1.0 - cov);
+      if (cov < 1.0)
+        for (k = 0; k < 3; k++)
+          rgb[k] = rgb[k] * cov + f->background[k] * (1.0 - cov);
 
-      pixels[(y - oy) * w + (x - ox)] = orbing_pack(1.0, rgb);
+      row[x - ox] = orbing_pack(1.0, rgb);
     }
   }
 
@@ -1396,7 +1461,7 @@ static result_t orbing_redraw(const wuss_event_t *event,
   if (rc != result_OK)
     return rc;
 
-  rc = orbing_paint(task, scr, content, bounds, &f, cx, cy, r);
+  rc = orbing_paint(task, scr, content, bounds, &f, cx, cy);
   if (rc != result_OK)
     return rc;
 
@@ -1632,7 +1697,7 @@ static result_t orbing_render(orbing_task_t *task, bitmap_t *bm)
   {
     for (x = 0; x < d; x++)
     {
-      cov = orbing_normal(x + 0.5 - d / 2.0, y + 0.5 - d / 2.0, r, n);
+      cov = orbing_normal(&f, x + 0.5 - d / 2.0, y + 0.5 - d / 2.0, n);
       if (cov == 0.0)
         continue; /* bitmap_create left it transparent */
 
