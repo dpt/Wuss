@@ -4,7 +4,7 @@ Guidance for work on the `wuss` app and its tasks. The root `AGENTS.md` still ap
 
 ## Painting task
 
-Run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --script FILE`. To open a canvas, use `click select 447 450`, `wait 5`, `click select 578 411`, `wait 10`. The canvas window's content is 123,130–523,430. The size bar pane is 123,99–523,129. Coordinates move when the layout changes: take a `dump` to check them. Slider end caps ignore clicks, so click inside the trough. Crop and zoom screenshots with `sips` (no PIL).
+Run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --script FILE`. To open a canvas, use `click select 447 450`, `wait 5`, `click select 550 419`, `wait 10`. The canvas window's content is 122,128–522,428. The size bar pane is 122,97–522,127. Coordinates move when the layout changes: take a `dump` to check them. Slider end caps ignore clicks, so click inside the trough. Crop and zoom screenshots with `sips` (no PIL).
 
 ## Shared task helpers
 
