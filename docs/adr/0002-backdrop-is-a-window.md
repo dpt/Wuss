@@ -8,7 +8,7 @@ The desktop backdrop is paint only: a `wuss_backdrop_t` fill and image. A
 click on empty desktop goes nowhere: `libraries/wuss/core/mouse-click.c`
 discards it (`if (win == NULL) return`). We want a backdrop with a menu, pinned files, a
 look that can change at run time and room for notes (see
-[backdrop.md](../windowing/backdrop.md)).
+[backdrop.md](../core/backdrop.md)).
 
 We considered two models:
 

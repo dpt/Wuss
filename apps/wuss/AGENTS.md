@@ -10,11 +10,11 @@ Run `SDL_VIDEODRIVER=dummy build-sdl/wuss --tasks Painting --script FILE`. To op
 
 Before you write layout or window code in a task, read `apps/wuss/tasks/common/common.h`. It has helpers for window creation and fit, placement, document titles, ADJUST close, button and field widths, slider rows, pop-up arrows (`task_arrow_width`, `task_arrow_box`, `task_arrow_spec`), image loading and checkerboards. Use them, and move a helper that two tasks need into `common.h`.
 
-For a task that edits a mask over its image, reuse the mask editor toolbars in `apps/wuss/tasks/common/maskedit.c` (see `docs/windowing/maskedit.md`), as Effecting does.
+For a task that edits a mask over its image, reuse the mask editor toolbars in `apps/wuss/tasks/common/maskedit.c` (see `docs/tasks/maskedit.md`), as Effecting does.
 
 ## Menus
 
-Agents get menus wrong in the same ways again and again. Before you build or change any task menu, read `docs/windowing/menu-standard.md` and check each point below.
+Agents get menus wrong in the same ways again and again. Before you build or change any task menu, read `docs/core/menu-standard.md` and check each point below.
 
 Structure:
 

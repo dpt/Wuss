@@ -45,8 +45,8 @@ All tasks share one process and one message bus (`include/wuss/message.h`), so a
 - `apps/wuss/tasks/common/taskapp.{c,h}`: DATA_SAVE reply, link list, `taskapp_changed`, idle push and bounce teardown.
 - `libraries/wuss/component/saveas.{c,h}`: carry the link request (Shift or option) to the callback. Report the final target window and path on LOAD_ACK.
 - `apps/wuss/tasks/painting/painting.c` (first adopter): call `taskapp_changed` after edits. Make sure `painting_load` does not call it.
-- `docs/windowing/drag-save-plan.md`: mark task-to-task transfer done and point here.
-- `docs/windowing/wuss-keys.md` and `apps/wuss/tasks/shortcuts/shortcuts.c`: Shift-drop, if that is the chosen gesture.
+- `docs/core/drag-save-plan.md`: mark task-to-task transfer done and point here.
+- `docs/core/wuss-keys.md` and `apps/wuss/tasks/shortcuts/shortcuts.c`: Shift-drop, if that is the chosen gesture.
 
 ## Reuse
 

@@ -104,7 +104,7 @@ To drive the real `wuss` app headless:
 
 **Debug and logging.** DPTLib's `base/debug.h` supplies `logf_info/warning/error/fatal/abort`. It also supplies `check(err)` (log, then `goto failure`) and `sentinel` (unreachable-code marker). When `NDEBUG` is set, the compiler removes `check` and `sentinel` entirely. Do not rely on their side effects in release builds.
 
-**Docs.** `docs/windowing/` (start at `wuss.md`), `docs/adr/` for decisions, `CONTEXT.md` for the domain glossary.
+**Docs.** `docs/core/` for the window manager and app-wide standards (start at `wuss.md`), `docs/tasks/` for one doc per task, `docs/adr/` for decisions, `CONTEXT.md` for the domain glossary.
 
 **RISC OS.** The toolchain file sets `TARGET_RISCOS`. That makes DPTLib fetch and build zlib, libpng and libjpeg-turbo from source. It also links OSLib from `$GCCSDK_INSTALL_ENV` and applies `riscos_set_flags()`. The `wuss` app uses `apps/wuss/frontend-riscos.c` instead of SDL.
 
@@ -148,19 +148,19 @@ A new helper that does not depend on wuss belongs in DPTLib. Put it in the match
 A change can add, remove, rebind or rename a key or a mouse action. The key can be a system chord, a writable field key, a task's menu shortcut or a direct key. In the same change, update these two places, so that the Shortcuts app stays accurate:
 
 - the `shortcuts[]` table in `apps/wuss/tasks/shortcuts/shortcuts.c`
-- `docs/windowing/wuss-keys.md`.
+- `docs/core/wuss-keys.md`.
 
 A new task with keys gets its own group in the table. Leave out a task's key when a system chord shadows it. That key never reaches the task.
 
 ## Menus
 
-Before you build or change any task menu, read `apps/wuss/AGENTS.md` and `docs/windowing/menu-standard.md`.
+Before you build or change any task menu, read `apps/wuss/AGENTS.md` and `docs/core/menu-standard.md`.
 
 ## Input focus
 
 A transient dialogue that takes the input focus borrows it with `wuss__window_borrow_focus` (`libraries/wuss/core/windows.h`). This records the old focus owner as the dialogue's focus lender. Hiding the dialogue gives the focus back. Do not save and restore the focus yourself. Do not add a closing hook to clear a saved pointer: `wuss_window_destroy` already forgets a lender that closes.
 
-A window that a menu shows (an item's `window` field, or `wuss_menu_open_window`) already borrows the focus if it has a writable. Do not borrow again in its task. See "Input focus" in `docs/windowing/wuss.md`.
+A window that a menu shows (an item's `window` field, or `wuss_menu_open_window`) already borrows the focus if it has a writable. Do not borrow again in its task. See "Input focus" in `docs/core/wuss.md`.
 
 ## Commit messages
 

@@ -10,7 +10,7 @@ icon and no window frame. To use it, click the empty desktop.
 The source is `apps/wuss/tasks/pinboard/pinboard.c`. The "Display" submenu
 comes from `apps/wuss/tasks/common/displaymenu.h`.
 
-[Backdrop](backdrop.md) gives the full behaviour and the messages.
+[Backdrop](../core/backdrop.md) gives the full behaviour and the messages.
 
 ## Using it
 
@@ -81,7 +81,7 @@ Other tasks talk to the Pinboard with messages:
 When a task closes, the Pinboard removes that task's actors.
 
 The Pinboard saves the pins after each change and restores them at the next
-start. The file is `Pins`, beside the [choices file](choices.md). Each line
+start. The file is `Pins`, beside the [choices file](../core/choices.md). Each line
 is `column,row = path`, in pinning order:
 
 - A pin keeps its cell when the screen is too small to show it. **Tidy**

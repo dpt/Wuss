@@ -86,7 +86,7 @@ enum
  * The first row has the image and the message and, at its right end, the
  * application's icon. The buttons are pushed to the right, with Cancel before
  * OK. A report without Cancel or an application icon leaves those items out:
- * see error_solve. See docs/windowing/wuss-layout.md */
+ * see error_solve. See docs/core/wuss-layout.md */
 enum
 {
   ERROR_ST_ROOT,

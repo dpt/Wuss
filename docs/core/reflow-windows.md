@@ -72,7 +72,7 @@ scrollbar, a window narrower than the layout would lose content. So the
 layout wraps instead.
 
 Core caps a resize-drag at the document extent (`doc`, see
-`docs/windowing/wuss.md` "Windows"). So that the user can drag a window
+`docs/core/wuss.md` "Windows"). So that the user can drag a window
 wider than its current layout, `doc.w` must be the *largest layout width*,
 not the current one. That width is the smaller of two limits, because the
 window can never use more columns than either:

@@ -94,5 +94,5 @@ next start, when the frontend picks its own.
 ## Not kept
 
 Start-up tasks and window positions are not choices. Pinned icons are not
-choices either: the [Pinboard](pinboard.md) saves them in its own file, `Pins`,
+choices either: the [Pinboard](../tasks/pinboard.md) saves them in its own file, `Pins`,
 in the same directory. **Defaults** leaves that file alone.

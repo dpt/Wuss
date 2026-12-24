@@ -66,7 +66,7 @@ enum
   PN_ICON__COUNT
 };
 
-/* layout items, in creation order. See docs/windowing/wuss-layout.md */
+/* layout items, in creation order. See docs/core/wuss-layout.md */
 enum
 {
   PN_ST_ROOT,

@@ -10,9 +10,9 @@ version 0.32.0
 
 At its core Wuss is a window manager library, written in portable C99. It handles window creation, z-ordering, mouse routing and dirty-region redraw, and it hands the drawing of window contents to its clients, which it calls tasks. On top of that core sit optional layers: window furniture, icons, a RISC OS-style icon bar, pop-up menus, gadgets and shared dialogues such as Save As and the colour picker.
 
-On top of the library we have built the interactive `wuss` app (`apps/wuss/`): a small desktop that hosts more than 40 tasks. Image tasks include [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md), [Effecting](https://github.com/dpt/Wuss/blob/main/docs/windowing/effecting.md), [Dithering](https://github.com/dpt/Wuss/blob/main/docs/windowing/dithering.md), [Texturing](https://github.com/dpt/Wuss/blob/main/docs/windowing/texturing.md) and [Viewing](https://github.com/dpt/Wuss/blob/main/docs/windowing/viewing.md). Text tasks include [Lettering](https://github.com/dpt/Wuss/blob/main/docs/windowing/lettering.md) (a bitmap font editor), [Jottings](https://github.com/dpt/Wuss/blob/main/docs/windowing/jottings.md) (Markdown notes), [Reading](https://github.com/dpt/Wuss/blob/main/docs/windowing/reading.md) and [Tagging](https://github.com/dpt/Wuss/blob/main/docs/windowing/tagging.md). [Filing](https://github.com/dpt/Wuss/blob/main/docs/windowing/filing.md), the [Pinboard](https://github.com/dpt/Wuss/blob/main/docs/windowing/pinboard.md), [Configuring](https://github.com/dpt/Wuss/blob/main/docs/windowing/configuring.md), [Hexing](https://github.com/dpt/Wuss/blob/main/docs/windowing/hexing.md) and the [Task Manager](https://github.com/dpt/Wuss/blob/main/docs/windowing/taskmanager.md) make up the system and utilities, and there are games and toys besides.
+On top of the library we have built the interactive `wuss` app (`apps/wuss/`): a small desktop that hosts more than 40 tasks. Image tasks include [Painting](https://github.com/dpt/Wuss/blob/main/docs/tasks/painting.md), [Effecting](https://github.com/dpt/Wuss/blob/main/docs/tasks/effecting.md), [Dithering](https://github.com/dpt/Wuss/blob/main/docs/tasks/dithering.md), [Texturing](https://github.com/dpt/Wuss/blob/main/docs/tasks/texturing.md) and [Viewing](https://github.com/dpt/Wuss/blob/main/docs/tasks/viewing.md). Text tasks include [Lettering](https://github.com/dpt/Wuss/blob/main/docs/tasks/lettering.md) (a bitmap font editor), [Jottings](https://github.com/dpt/Wuss/blob/main/docs/tasks/jottings.md) (Markdown notes), [Reading](https://github.com/dpt/Wuss/blob/main/docs/tasks/reading.md) and [Tagging](https://github.com/dpt/Wuss/blob/main/docs/tasks/tagging.md). [Filing](https://github.com/dpt/Wuss/blob/main/docs/tasks/filing.md), the [Pinboard](https://github.com/dpt/Wuss/blob/main/docs/tasks/pinboard.md), [Configuring](https://github.com/dpt/Wuss/blob/main/docs/tasks/configuring.md), [Hexing](https://github.com/dpt/Wuss/blob/main/docs/tasks/hexing.md) and the [Task Manager](https://github.com/dpt/Wuss/blob/main/docs/tasks/taskmanager.md) make up the system and utilities, and there are games and toys besides.
 
-The app runs on macOS, Linux and Windows through SDL3, natively on RISC OS and in a web browser through WebAssembly. [Try it in your browser](https://dpt.github.io/Wuss/). Themes change its look, and an optional CRT effect gives it the feel of an old monitor. The keys are in [`wuss-keys.md`](https://github.com/dpt/Wuss/blob/main/docs/windowing/wuss-keys.md). More notes are in [`docs/windowing/`](https://github.com/dpt/Wuss/tree/main/docs/windowing).
+The app runs on macOS, Linux and Windows through SDL3, natively on RISC OS and in a web browser through WebAssembly. [Try it in your browser](https://dpt.github.io/Wuss/). Themes change its look, and an optional CRT effect gives it the feel of an old monitor. The keys are in [`wuss-keys.md`](https://github.com/dpt/Wuss/blob/main/docs/core/wuss-keys.md). More notes are in [`docs/core/`](https://github.com/dpt/Wuss/tree/main/docs/core) and [`docs/tasks/`](https://github.com/dpt/Wuss/tree/main/docs/tasks).
 
 Wuss began as part of [DPTLib](https://github.com/dpt/DPTLib). It still uses DPTLib for bitmaps, fonts, geometry and the other basics. CMake fetches DPTLib automatically.
 
@@ -20,7 +20,7 @@ Wuss began as part of [DPTLib](https://github.com/dpt/DPTLib). It still uses DPT
 
 ## Modules
 
-- [`wuss/wuss.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/wuss.h) — minimal window manager {[docs](https://github.com/dpt/Wuss/blob/main/docs/windowing/wuss.md)}
+- [`wuss/wuss.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/wuss.h) — minimal window manager {[docs](https://github.com/dpt/Wuss/blob/main/docs/core/wuss.md)}
   - [`wuss/window.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/window.h) — window creation, positioning, sizing and client delegation
   - [`wuss/task.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/task.h) — tasks: the clients of windows
   - [`wuss/message.h`](https://github.com/dpt/Wuss/blob/main/include/wuss/message.h) — inter-task messaging
@@ -58,32 +58,32 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Ball — bouncing ball
   - Chase H.Q. — the [ZX Spectrum game port](https://github.com/dpt/ChaseHQ) (desktop only)
   - The Great Escape — the [ZX Spectrum game port](https://github.com/dpt/The-Great-Escape-in-C) (desktop only)
-  - [Minesweeping](https://github.com/dpt/Wuss/blob/main/docs/windowing/minesweeping.md) — minesweeper
+  - [Minesweeping](https://github.com/dpt/Wuss/blob/main/docs/tasks/minesweeping.md) — minesweeper
   - Sudoku — sudoku
 - **Image**
-  - [Dithering](https://github.com/dpt/Wuss/blob/main/docs/windowing/dithering.md) — error-diffusion dithering
-  - [Effecting](https://github.com/dpt/Wuss/blob/main/docs/windowing/effecting.md) — bitmap effects
-  - [Framing](https://github.com/dpt/Wuss/blob/main/docs/windowing/framing.md) — arrange images on a page
+  - [Dithering](https://github.com/dpt/Wuss/blob/main/docs/tasks/dithering.md) — error-diffusion dithering
+  - [Effecting](https://github.com/dpt/Wuss/blob/main/docs/tasks/effecting.md) — bitmap effects
+  - [Framing](https://github.com/dpt/Wuss/blob/main/docs/tasks/framing.md) — arrange images on a page
   - Gradient — gradient fills
-  - [Orbing](https://github.com/dpt/Wuss/blob/main/docs/windowing/orbing.md) — lit sphere designer
-  - [Painting](https://github.com/dpt/Wuss/blob/main/docs/windowing/painting.md) — bitmap painting
-  - [Resizing](https://github.com/dpt/Wuss/blob/main/docs/windowing/resizing.md) — image resizing
-  - [Texturing](https://github.com/dpt/Wuss/blob/main/docs/windowing/texturing.md) — tileable procedural textures
-  - [Viewing](https://github.com/dpt/Wuss/blob/main/docs/windowing/viewing.md) — bitmap viewer
+  - [Orbing](https://github.com/dpt/Wuss/blob/main/docs/tasks/orbing.md) — lit sphere designer
+  - [Painting](https://github.com/dpt/Wuss/blob/main/docs/tasks/painting.md) — bitmap painting
+  - [Resizing](https://github.com/dpt/Wuss/blob/main/docs/tasks/resizing.md) — image resizing
+  - [Texturing](https://github.com/dpt/Wuss/blob/main/docs/tasks/texturing.md) — tileable procedural textures
+  - [Viewing](https://github.com/dpt/Wuss/blob/main/docs/tasks/viewing.md) — bitmap viewer
 - **Tests**
   - Icons — work-area icons
   - Keys — key input
   - Compositing — Porter-Duff compositing
 - **Text**
-  - [Chars](https://github.com/dpt/Wuss/blob/main/docs/windowing/chars.md) — bitmap font glyph grid with a font picker
-  - [Jottings](https://github.com/dpt/Wuss/blob/main/docs/windowing/jottings.md) — sticky notes in Markdown
-  - [Lettering](https://github.com/dpt/Wuss/blob/main/docs/windowing/lettering.md) — bitmap font editor
-  - [Reading](https://github.com/dpt/Wuss/blob/main/docs/windowing/reading.md) — Markdown and text file reader
-  - [Tagging](https://github.com/dpt/Wuss/blob/main/docs/windowing/tagging.md) — tag cloud
+  - [Chars](https://github.com/dpt/Wuss/blob/main/docs/tasks/chars.md) — bitmap font glyph grid with a font picker
+  - [Jottings](https://github.com/dpt/Wuss/blob/main/docs/tasks/jottings.md) — sticky notes in Markdown
+  - [Lettering](https://github.com/dpt/Wuss/blob/main/docs/tasks/lettering.md) — bitmap font editor
+  - [Reading](https://github.com/dpt/Wuss/blob/main/docs/tasks/reading.md) — Markdown and text file reader
+  - [Tagging](https://github.com/dpt/Wuss/blob/main/docs/tasks/tagging.md) — tag cloud
 - **Utilities**
   - Clock — analogue clock
-  - [Configuring](https://github.com/dpt/Wuss/blob/main/docs/windowing/configuring.md) — startup settings
-  - [Hexing](https://github.com/dpt/Wuss/blob/main/docs/windowing/hexing.md) — hex editor
+  - [Configuring](https://github.com/dpt/Wuss/blob/main/docs/tasks/configuring.md) — startup settings
+  - [Hexing](https://github.com/dpt/Wuss/blob/main/docs/tasks/hexing.md) — hex editor
   - Pooling — system sprite pool viewer
   - Shortcuts — keyboard and mouse shortcut list
 - **Toys**
@@ -100,11 +100,11 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
 - **System**
   - Display — display mode picker
   - Palette — desktop palette swatch grid
-  - [Pinboard](https://github.com/dpt/Wuss/blob/main/docs/windowing/pinboard.md) — backdrop window of pinned files
-  - [Filing](https://github.com/dpt/Wuss/blob/main/docs/windowing/filing.md) — directory display and drag-save target
+  - [Pinboard](https://github.com/dpt/Wuss/blob/main/docs/tasks/pinboard.md) — backdrop window of pinned files
+  - [Filing](https://github.com/dpt/Wuss/blob/main/docs/tasks/filing.md) — directory display and drag-save target
 - **Icon bar**
   - Apps — folder that lists the launchable tasks
-  - [Task Manager](https://github.com/dpt/Wuss/blob/main/docs/windowing/taskmanager.md) — "Tasks" icon that owns the Wuss menu
+  - [Task Manager](https://github.com/dpt/Wuss/blob/main/docs/tasks/taskmanager.md) — "Tasks" icon that owns the Wuss menu
 
 ## Building
 

@@ -56,7 +56,7 @@ enum
 };
 
 /* name box layout items, sized from the font in filing_prompt_solve. See
- * docs/windowing/wuss-layout.md */
+ * docs/core/wuss-layout.md */
 enum
 {
   FILING_ST_ROOT,

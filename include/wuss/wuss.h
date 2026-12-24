@@ -394,7 +394,7 @@ typedef enum wuss_window_flags
    * leave it where it is. Its content is filled with the desktop backdrop
    * (wuss_set_backdrop), not its own background, before its redraw. At most
    * one exists; a second fails with \ref result_WUSS_BACKDROP_EXISTS. See
-   * docs/windowing/backdrop.md.
+   * docs/core/backdrop.md.
    */
   wuss_WINDOW_BACKDROP       = 1 << 15,
 

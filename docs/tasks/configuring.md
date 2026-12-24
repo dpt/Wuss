@@ -3,7 +3,7 @@
 Configuring holds the desktop settings of the `wuss` app: the mouse, the
 system font, the backdrop, the theme and window snapping. Each change takes
 effect at once and goes straight into the choices file (see
-[Choices](choices.md)). There is no Save button.
+[Choices](../core/choices.md)). There is no Save button.
 
 The sources are in `apps/wuss/tasks/configuring/`:
 
@@ -66,7 +66,7 @@ The **Backdrop** frame has three rows of swatches:
   from empty to solid.
 
 Click a swatch to pick it. A larger swatch shows the result. **Set
-backdrop** fills the backdrop with it. See [Backdrop](backdrop.md) for the
+backdrop** fills the backdrop with it. See [Backdrop](../core/backdrop.md) for the
 backdrop itself.
 
 ### Theming

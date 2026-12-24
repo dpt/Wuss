@@ -10,7 +10,7 @@
 #include "base/result.h"
 
 /* The user's choices, as kept in the choices file (see
- * docs/windowing/choices.md). The file holds only the members that differ
+ * docs/core/choices.md). The file holds only the members that differ
  * from choices_defaults. A task that changes a setting sets its member (or
  * flags bit) and calls choices_save. A command-line option changes the live setting only,
  * never these, so it is never written back. */

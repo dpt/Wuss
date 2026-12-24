@@ -41,7 +41,7 @@ enum
  * buttons, Discard at the left and Cancel and Save pushed right. The
  * message's size and the buttons' sizes are filled in from the font. Save
  * comes last so the Quit variant, which has none, uses a prefix of both this
- * and the icon list. See docs/windowing/wuss-layout.md */
+ * and the icon list. See docs/core/wuss-layout.md */
 enum
 {
   DCS_ST_ROOT,

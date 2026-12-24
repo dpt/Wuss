@@ -121,7 +121,7 @@ wuss_window_fn_t tagging_handle;
 #define TAGGING_INITIAL_TAGS 100
 
 /* name dialogue layout items, in creation order; sizes come from the font in
- * tagging_name_solve. See docs/windowing/wuss-layout.md */
+ * tagging_name_solve. See docs/core/wuss-layout.md */
 enum
 {
   TAGGING_ST_ROOT,

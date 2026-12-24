@@ -9,7 +9,7 @@ renders the Markdown, as it does for Reading. `apps/wuss/tasks/common/mdfamily.c
 supplies the shared font menu.
 
 For how notes meet the Pinboard, see "Jottings notes" in
-[Backdrop](backdrop.md).
+[Backdrop](../core/backdrop.md).
 
 ## Using it
 
@@ -43,7 +43,7 @@ marks. Click to move the caret. `Escape` stops editing.
 
 The caret is red while the note has the input focus and grey when it does
 not. The editing keys are in "Text editing (Jottings)" in
-[wuss-keys](wuss-keys.md). There is no selection and no clipboard.
+[wuss-keys](../core/wuss-keys.md). There is no selection and no clipboard.
 
 ### Files
 
