@@ -20,8 +20,10 @@ scales with the window.
 The strip has three frames:
 
 - **Background**: the colour outside the sphere.
-- **Sphere**: **Ambient**, **Glow** and the surface colour. Ambient adds a
-  flat share of the surface colour. Glow adds the surface colour at the rim.
+- **Sphere**: **Ambient**, **Glow**, **Bump**, **Scale** and the surface
+  colour. Ambient adds a flat share of the surface colour. Glow adds the
+  surface colour at the rim. Bump sets the depth of the texture and Scale
+  sets its size. They do nothing when the texture is None.
 - **Light _n_**: the current light. **Size** and **Sharp** set the size and
   edge hardness of its highlight. **Level** sets its intensity, from 0% to
   200%. **On** switches it on or off. The frame also holds its colour.
@@ -51,19 +53,25 @@ by 8 pixels.
 | **Display ⇒**   |          | **Dithering**: Nearest, Bayer or Blue noise       |
 | **Light ⇒**     | `1`-`4`  | Picks the current light                           |
 | **Light colour...** | `C`  | Opens the picker on the current light's colour    |
-| **Presets ⇒**   |          | Default, Chrome, Eclipse, Pearl, Planet, Plastic  |
+| **Texture ⇒**   |          | Picks the bump texture, or None                   |
+| **Presets ⇒**   |          | Default, Chrome, Eclipse, Golf ball, Pearl, Planet, Plastic |
 | **Mutate**      | `M`      | Nudges the settings a little                      |
 | **Randomise**   | `Ctrl-R` | Picks every setting afresh                        |
 | **Reset**       | `R`      | Goes back to the Default preset                   |
 
 `O` switches the current light on or off, as its **On** option does.
 
+The textures are Bricked, Cobbled, Dimpled, Hammered, Rippled, Rocky and
+Wrinkled. A texture changes how the surface catches the light. It does not
+change the sphere's colour or its outline.
+
 Dithering sets how the preview shows on a paletted screen. It does not
 change the saved PNG.
 
 Mutate nudges the sliders, the lit lights' directions and the hues of the
 lights and the sphere. It leaves the lights that are off alone. Randomise
-also picks which lights are on, and keeps at least one on.
+also picks which lights are on, and keeps at least one on. Randomise picks a
+texture and a new variation of it. Mutate keeps the texture.
 
 ## Internals
 
@@ -79,6 +87,15 @@ The highlight size picks the exponent e. The sharpness narrows the
 smoothstep around 0.5. Glow adds (1 - N.V)^3 of the sphere colour. The sum
 is clamped, then blended over the background by the pixel's disc coverage.
 This anti-aliases the edge.
+
+A texture bends N before the lighting sums. Its heights come from the
+Texturing task's generators (`texturing_reference`), as a 256 by 256 tile that
+wraps. `orbing_make_slopes` blurs the heights to suit the sphere's size, so
+that a small sphere does not alias. It then takes their slopes and scales them
+to an RMS of 1, so that Bump has a similar strength for every texture. The
+slopes are cached until the texture, its variation or the blur changes. The
+Lambert azimuthal equal-area projection maps the tile onto the visible half of
+the sphere. This has no seam and no pole.
 
 The wrap band is `ORBING_WRAP` (0.25) radii wide. In it, z falls from 0 at
 the rim to -1 at the band's outer edge. Markers use the inverse, so a back
