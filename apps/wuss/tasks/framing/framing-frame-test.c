@@ -140,6 +140,58 @@ static int test_parts(screen_t       *scr,
          pixel_at(bm, image->x1 - 1, SIZE / 2) == 0x0000FF;
 }
 
+/* Artwork that divides by 5 is a 17-patch, with a middle cell on each edge */
+static int test_seventeen(screen_t       *scr,
+                          bitmap_t       *bm,
+                          const box_t    *image,
+                          const bitmap_t *picture)
+{
+  result_t             rc;
+  framing_art_t        art;
+  pixelfmt_rgba8888_t *pixels;
+  int                  x, y;
+  framing_frame_t      frame;
+
+  if (framing_art_cells(SIZE2D(48, 48)) != 3 ||
+      framing_art_cells(SIZE2D(80, 80)) != 5 ||
+      framing_art_cells(SIZE2D(49, 49)) != 0 ||
+      framing_art_cells(SIZE2D(80, 40)) != 0)
+    return 0;
+
+  memset(&art, 0, sizeof(art));
+  rc = bitmap_create(NULL, &art.frame, SIZE2D(20, 20), pixelfmt_rgba8888,
+                     NULL);
+  if (rc != result_OK)
+    return 0;
+
+  /* red, but for green in the middle column and row of cells */
+  for (y = 0; y < 20; y++)
+  {
+    pixels = (pixelfmt_rgba8888_t *) ((char *) art.frame.base +
+                                      y * art.frame.rowbytes);
+    for (x = 0; x < 20; x++)
+      pixels[x] = ((x / 4 == 2 || y / 4 == 2) ? colour_rgb(0, 255, 0)
+                                              : colour_rgb(255, 0, 0)).primary;
+  }
+
+  memset(&frame, 0, sizeof(frame));
+  frame.kind  = framing_FRAME_BITMAP;
+  frame.width = 4;
+  bitmap_clear(bm, colour_rgb(255, 255, 255));
+  rc = framing_frame_draw(scr, image, picture, screen_DITHER_NEAREST, &frame,
+                          &art);
+  free(art.frame.base);
+
+  return rc == result_OK &&
+         pixel_at(bm, EDGE - 4, EDGE - 4) == 0xFF0000 &&
+         pixel_at(bm, SIZE / 2 - 3, EDGE - 1) == 0xFF0000 &&
+         pixel_at(bm, SIZE / 2 - 2, EDGE - 1) == 0x00FF00 &&
+         pixel_at(bm, SIZE / 2 + 1, EDGE - 1) == 0x00FF00 &&
+         pixel_at(bm, SIZE / 2 + 2, EDGE - 1) == 0xFF0000 &&
+         pixel_at(bm, image->x1, SIZE / 2) == 0x00FF00 &&
+         pixel_at(bm, SIZE / 2, SIZE / 2) == 0x0000FF;
+}
+
 result_t framingframe_test(const char *resources)
 {
   static const int widths[] = { 1, 2, 4, 8, 16 };
@@ -209,6 +261,7 @@ result_t framingframe_test(const char *resources)
   bitmap_clear(&picture, colour_rgb(0, 0, 255));
   rc = result_TEST_PASSED;
   if (!test_parts(&scr, &bm, &image, &picture, &art) ||
+      !test_seventeen(&scr, &bm, &image, &picture) ||
       !test_stipple(&image, &picture, &art))
   {
     printf("framingframe: wrong parts\n");

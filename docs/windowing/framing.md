@@ -148,9 +148,20 @@ selection adds no step, but undo and redo restore the selection.
 `framing_history_cancel` abandons it. A drag stays between the two calls until
 the button comes up, which is how `Escape` puts the images back.
 
-Bitmap frames use `resources/wuss-tasks/framing/frame.png`, a 3x3 grid of
-square cells. If it does not load, the menu shades **Bitmap**. The task keeps
-the last shadow that it made and makes a new one only when the settings
-change. A paletted screen cannot blend, so its shadows are stippled.
+Bitmap frames use `resources/wuss-tasks/framing/frame.png`, a grid of square
+cells. If it does not load, the menu shades **Bitmap**. The size of the artwork
+sets its layout:
+
+- A multiple of 5 is a 17-patch, a 5x5 grid. The middle cell of each edge is
+  drawn once, centred on that side of the frame. The cells beside it repeat to
+  fill the gaps to the corners.
+- Any other multiple of 3 is a 9-patch, a 3x3 grid. The middle cell of each
+  edge repeats from corner to corner.
+
+A multiple of 15 thus counts as a 17-patch. Frames do not draw the centre of
+the artwork, because the image is there.
+
+The task keeps the last shadow that it made and makes a new one only when the
+settings change. A paletted screen cannot blend, so its shadows are stippled.
 
 The tests are `framingarrange`, `framingframe` and `framinghistory`.

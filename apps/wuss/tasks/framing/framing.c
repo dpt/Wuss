@@ -794,7 +794,8 @@ static void framing_set_field(const framing_task_t *task,
   /* now has no plain frame, or no shadow: clear all but the kind */
   memset((char *) frame + start + sizeof(int), 0, end - start - sizeof(int));
   if (frame->kind == framing_FRAME_BITMAP)
-    frame->width = task->art.frame.size.w / 3;
+    frame->width = task->art.frame.size.w /
+                   framing_art_cells(task->art.frame.size);
 }
 
 /* Set one setting of each selected image's frame. It also becomes the default,
@@ -1220,7 +1221,6 @@ static void framing_load_art(framing_task_t *task)
 {
   result_t    rc;
   const char *path;
-  size2d_t    size;
 
   path = pathf("%s/resources/wuss-tasks/framing/frame.png",
                wuss_get_resources(task->base.wuss));
@@ -1232,10 +1232,10 @@ static void framing_load_art(framing_task_t *task)
     return;
   }
 
-  size = task->art.frame.size;
-  if (size.w != size.h || size.w % 3 != 0)
+  if (framing_art_cells(task->art.frame.size) == 0)
   {
-    logf_warning("framing: \"%s\" is not a 3x3 grid of square cells", path);
+    logf_warning("framing: \"%s\" is not a 3x3 or 5x5 grid of square cells",
+                 path);
     free(task->art.frame.base);
     task->art.frame.base = NULL;
   }

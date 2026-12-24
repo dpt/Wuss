@@ -24,6 +24,14 @@ int framing_frame_same(const framing_frame_t *a, const framing_frame_t *b)
   return memcmp(a, b, sizeof(*a)) == 0;
 }
 
+int framing_art_cells(size2d_t size)
+{
+  if (size.w != size.h)
+    return 0;
+
+  return (size.w % 5 == 0) ? 5 : (size.w % 3 == 0) ? 3 : 0;
+}
+
 box_t framing_frame_outer(const framing_frame_t *frame, const box_t *image)
 {
   return box_grown(image, frame->offset + frame->width);
@@ -337,13 +345,14 @@ result_t framing_frame_draw(screen_t              *scr,
                             const framing_frame_t *frame,
                             framing_art_t         *art)
 {
-  result_t rc;
-  box_t    clip;
-  box_t    outer;
-  box_t    hole;
-  int      radius;
-  int      hole_radius;
-  int      bitmap;
+  result_t     rc;
+  box_t        clip;
+  box_t        outer;
+  box_t        hole;
+  int          radius;
+  int          hole_radius;
+  int          bitmap;
+  unsigned int flags;
 
   if (screen_get_clip(scr, &clip))
     return result_OK;
@@ -369,8 +378,12 @@ result_t framing_frame_draw(screen_t              *scr,
 
   rc = draw_image(scr, image, bm, dithering, &hole, hole_radius, &clip);
   if (rc == result_OK && frame->kind == framing_FRAME_BITMAP)
-    rc = screen_copy_ninepatch(scr, &outer, &art->frame,
-                               screen_NINEPATCH_NO_CENTRE);
+  {
+    flags = screen_NINEPATCH_NO_CENTRE;
+    if (framing_art_cells(art->frame.size) == 5)
+      flags |= screen_NINEPATCH_17;
+    rc = screen_copy_ninepatch(scr, &outer, &art->frame, flags);
+  }
 
   return rc;
 }

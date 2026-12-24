@@ -8,12 +8,13 @@
 #include "framebuf/colour.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
+#include "geom/size.h"
 
 typedef enum framing_frame_kind
 {
   framing_FRAME_NONE,
   framing_FRAME_PLAIN, /* a rounded rectangle */
-  framing_FRAME_BITMAP /* 9-patch artwork */
+  framing_FRAME_BITMAP /* 9- or 17-patch artwork */
 }
 framing_frame_kind_t;
 
@@ -42,8 +43,8 @@ framing_frame_t;
 /* what frames are drawn with. Free both bases when done */
 typedef struct framing_art
 {
-  bitmap_t        frame;      /* 9-patch for framing_FRAME_BITMAP, with square
-                               * cells */
+  bitmap_t        frame;      /* 9- or 17-patch for framing_FRAME_BITMAP, with
+                               * square cells */
   bitmap_t        shadow;     /* 9-patch, kept from the last shadow drawn */
   framing_frame_t shadow_for; /* the settings it was made for */
   int             stippled;   /* the shadow has no partial alpha */
@@ -51,6 +52,11 @@ typedef struct framing_art
 framing_art_t;
 
 int framing_frame_same(const framing_frame_t *a, const framing_frame_t *b);
+
+/* How many cells along each side of frame artwork of this size: 5 (a 17-patch)
+ * if it divides by 5, else 3 (a 9-patch). Zero if it is neither, or if its
+ * cells are not square. */
+int framing_art_cells(size2d_t size);
 
 /* The box of an image with its frame */
 box_t framing_frame_outer(const framing_frame_t *frame, const box_t *image);
