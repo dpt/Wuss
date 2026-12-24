@@ -16,10 +16,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   selected images, as a PNG. Image > Arrange aligns the selected images with
   the page, packs them or spaces them out. Image > Frame puts a frame around
   each selected image: plain, with a choice of width, offset, corner radius and
-  colours, or 9- or 17-patch artwork. It also gives images drop shadows.
-  View > Show grid and Lock to grid keep images on a grid. The arrow keys nudge
-  the selection, Tab steps through the images and Escape cancels a drag. Undo
-  and redo up to 32 steps.
+  colours, or a choice of stock 9- and 17-patch artwork. To add artwork, put a
+  PNG or JPEG in `resources/wuss-tasks/framing`. Image > Frame also gives images
+  drop shadows. View > Show grid shows a grid, Lock to grid keeps moves on it
+  and Image > Snap to grid moves images to it. The arrow keys nudge the
+  selection, Tab steps through the images and Escape cancels a drag. Undo and
+  redo up to 32 steps.
 - Lettering: C1 Controls and Latin-1 Supplement preview samples.
 - Lettering: a Languages submenu of preview samples, with a pangram in each
   language that Latin-1 covers.
@@ -59,6 +61,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tree. SELECT on a branch's box or label expands or collapses it, and
   Shift-SELECT includes everything under it. ADJUST also collapses its
   siblings, and Shift-ADJUST acts on every branch at its level.
+- Viewing: Info shows an animation's mean frame rate.
+- `wuss_menu_dismiss_window` closes whichever menu chain shows a dialogue.
 
 ### Changed
 
@@ -70,24 +74,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   screen and Fit to window move from the Scale view dialogue to the Display
   menu.
 - Wuss needs DPTLib 0.15.0, for `bmfont_set_fallback`,
-  `bmfontcache_set_fallback` and `mdtext_t`'s `faces`.
+  `bmfontcache_set_fallback`, `mdtext_t`'s `faces` and `screen_NINEPATCH_17`,
+  among others.
 - The icon pool is split into sections, one subdirectory each: `apps`,
-  `buttons`, `effects`, `files`, `painting`, `pointers` and `reports`. `wuss_iconpool_load` and `wuss_task_iconpool_load` load the
-  subdirectories of their directory too. Icon names do not change with the
-  section.
+  `buttons`, `effects`, `files`, `painting`, `pointers` and `reports`.
+  `wuss_iconpool_load` and `wuss_task_iconpool_load` load the subdirectories of
+  their directory too. Icon names do not change with the section.
 - **Breaking:** the mask editor shares Painting's tool icons, so the `mask-*`
   icons are gone: use `brush`, `erase`, `rectangle-fill`, `ellipse-fill`,
   `lasso`, `gradient`, `gradient-radial` and `fill`. The `effect_*` icons move
   from Effecting's pool to the shared one. An icon set that overrides any of
   these must rename or move its copies.
 - Effecting: toolbars on the image window replace the Mask window. The window
-  grows to make room for them and shrinks when the edit ends.
+  grows to make room for them and shrinks when the edit ends. Size shows only
+  for the brush and eraser, and Feather has a radius slider of its own.
+- Menus: a SELECT or ADJUST click outside an open menu closes the menu and also
+  acts on whatever is under it. It used only to close the menu.
+- Reading: Colours > Background fills the whole window, not only the cells
+  behind the text. It is white at first, and None uses the standard window
+  colour.
+- `wuss_set_task_parent` returns the parent that it replaces.
 - Painting, Viewing, Dithering and Effecting: `+` and `-` step through the same
   scales, from 25% to 6400%. Zooming keeps the point under the pointer in
   place, or the centre if the pointer is elsewhere.
 - Dithering: computed palettes are sorted, greys first, then by hue and from
   dark to light.
-- Shortcuts: keys are drawn in keycaps, and a wider window shows more columns.
+- Shortcuts: keys are drawn in keycaps.
 - Window titles separate the file and app names with a diamond, not a colon.
 - Lettering: Characters moves from the Glyph menu to the Edit menu, so it also
   works on a single glyph selected in the grid.
@@ -95,9 +107,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Task manager: Jottings is listed under Apps, and the shared Error, Save As
-  and Prompt dialogues under System. Filing's name box, colour pickers, ramp editors and
-  unsaved-changes prompts are listed under the app that owns them, which is
-  also charged for their memory.
+  and Prompt dialogues under System. Filing's name box, colour pickers, ramp
+  editors and unsaved-changes prompts are listed under the app that owns them,
+  which is also charged for their memory.
 - Viewing, Painting, Resizing, Effecting and Dithering: Quit from the icon bar
   menu no longer crashes when two or more windows are open.
 - Save As: quitting the app that first used the shared dialogue no longer frees
@@ -113,6 +125,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Resizing: transparent pixels show a checkerboard, not stale screen content.
 - Lettering: a selected glyph that no codepoint maps to now shows its
   selection.
+- Viewing: Info's Memory row counts every frame of an animation, not only the
+  canvas.
+- Effecting: the mask's tint covers the last row and column of the image at
+  fractional zooms, such as 67%.
+- Shortcuts and Pooling: system shortcuts, such as zoom and the Debug keys, work
+  while either has the input focus.
 
 ## [0.30.0] - 2026-12-17
 
