@@ -46,7 +46,8 @@ selected selects that icon.
     neither.
   - **Clear**: puts back the theme's backdrop. It is shaded while there is no
     image.
-- **Selection ⇒**
+- **File 'name' ⇒**, **Dir. 'name' ⇒** or **Selection ⇒**: acts on the
+  selection. The label names the pin when one is selected.
   - **Open**: opens each selected icon.
   - **Reveal**: opens a Filer window on the directory that holds each
     selected icon.
@@ -55,7 +56,7 @@ selected selects that icon.
 - **Clear selection**
 - **Tidy**: moves every icon onto the grid, packed from the top left.
 
-**Selection ⇒** and **Clear selection** are shaded when nothing is selected.
+The selection row and **Clear selection** are shaded when nothing is selected.
 **Select all** and **Tidy** are shaded when there are no pins.
 
 ## Internals

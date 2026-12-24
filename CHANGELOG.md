@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Pinboard: the menu's Selection row names the pin when only one is selected,
+  as Filing's does.
+
 ## [0.31.0] - 2026-12-24
 
 ### Added

@@ -174,6 +174,7 @@ typedef struct pinboard
   wuss_menu_t        bd_menu;
   wuss_menu_item_t   sel_items[PINBOARD_SEL__LIMIT];
   wuss_menu_t        sel_menu;
+  char               sel_text[64]; /* PINBOARD_MENU_SELECTION's label */
   wuss_menu_item_t   menu_items[PINBOARD_MENU__LIMIT];
   wuss_menu_t        menu;
   wuss_menu_handle_t menu_handle;
@@ -1160,20 +1161,45 @@ static int pinboard_selected_image(const pinboard_t *pb)
   return -1;
 }
 
-/* shade and tick the rows to match the Pinboard, in the descriptions for the
- * next open and in place on any level now open, as an ADJUST pick leaves
- * the menu open */
+/* label the selection row for what is selected, as Filing does: "File 'leaf'"
+ * or "Dir. 'leaf'" for a single pin, else "Selection" */
+static void pinboard_label_selection(pinboard_t *pb, int nselected)
+{
+  const pin_t *pin;
+  int          i;
+
+  pin = NULL;
+  if (nselected == 1)
+    for (i = 0; pin == NULL && i < pb->npins; i++)
+      if (pb->pins[i].selected)
+        pin = &pb->pins[i];
+
+  if (pin != NULL)
+    snprintf(pb->sel_text, sizeof(pb->sel_text), "%s '%s'",
+             pin->is_dir ? "Dir." : "File", path_leaf(pin->path));
+  else
+    snprintf(pb->sel_text, sizeof(pb->sel_text), "Selection");
+
+  wuss_menu_set_item_text_live(pb->menu_handle, &pb->menu,
+                               PINBOARD_MENU_SELECTION, pb->sel_text);
+}
+
+/* label, shade and tick the rows to match the Pinboard, in the descriptions
+ * for the next open and in place on any level now open, as an ADJUST pick
+ * leaves the menu open */
 static void pinboard_menu_update(pinboard_t *pb)
 {
   wuss_menu_handle_t h;
-  int                i, set, no_image;
+  int                i, set, nselected, no_image;
 
   h   = pb->menu_handle;
   set = pb->npins == 0;
   wuss_menu_disable_item_live(h, &pb->menu, PINBOARD_MENU_SELECT_ALL, set);
   wuss_menu_disable_item_live(h, &pb->menu, PINBOARD_MENU_TIDY, set);
 
-  set = pinboard_nselected(pb) == 0;
+  nselected = pinboard_nselected(pb);
+  pinboard_label_selection(pb, nselected);
+  set = nselected == 0;
   wuss_menu_disable_item_live(h, &pb->menu, PINBOARD_MENU_SELECTION, set);
   wuss_menu_disable_item_live(h, &pb->menu, PINBOARD_MENU_CLEAR_SELECTION,
                               set);
@@ -1629,7 +1655,7 @@ static void pinboard_menus(pinboard_t *pb)
                       wuss_MENU_ITEM_NONE, &pb->display.menu);
   WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_BACKDROP, "Backdrop",
                       wuss_MENU_ITEM_NONE, &pb->bd_menu);
-  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_SELECTION, "Selection",
+  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_SELECTION, pb->sel_text,
                       wuss_MENU_ITEM_NONE, &pb->sel_menu);
   WUSS_MENU_ITEM(pb->menu_items, PINBOARD_MENU_SELECT_ALL, "Select all",
                  wuss_MENU_ITEM_NONE);
