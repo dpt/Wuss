@@ -203,7 +203,8 @@ typedef struct wuss__menu *wuss_menu_handle_t;
  * Open \p menu as a pop-up at \p at (screen space), nudged to stay on
  * screen. Any menu chain already open is closed first. The chain lives until
  * a leaf is SELECT-picked, a click lands outside every menu window, or
- * wuss_menu_close is called.
+ * wuss_menu_close is called. The click outside also goes to whatever it
+ * landed on.
  *
  * When a leaf item is released over, a wuss_EVENT_MENU_SELECT event is
  * delivered to \p task's handle (with window == NULL); its data.menu_select
@@ -290,6 +291,13 @@ void wuss_menu_close(wuss_menu_handle_t handle);
  *  zero), as when wuss closes it, so that it drops its handle. Safe to pass
  *  NULL. */
 void wuss_menu_dismiss(wuss_menu_handle_t handle);
+
+/** Close whichever chain shows a dialogue: its own (\p own, from
+ *  wuss_menu_open_window) by wuss_menu_close, or else the one it is a leaf of
+ *  (\p leaf, from wuss_EVENT_PRE_SHOW) by wuss_menu_dismiss. Then sets both
+ *  handles to NULL. Either handle can be NULL. */
+void wuss_menu_dismiss_window(wuss_menu_handle_t *own,
+                              wuss_menu_handle_t *leaf);
 
 /** Non-zero while \p handle refers to a currently open chain; zero for
  *  NULL. Like every call taking a handle, it must not be passed one dropped
@@ -589,6 +597,29 @@ void wuss_menu_set_title_live(wuss_menu_handle_t handle,
 result_t wuss_menu_dispatch_shortcut(wuss_task_t        *task,
                                      const wuss_menu_t  *menu,
                                      const wuss_event_t *key);
+
+/**
+ * Draw a shortcut label as a menu row does: in the bold weight, knocked out
+ * of a solid rounded keycap. The keycap is as wide as the label needs and
+ * stops one pixel short of the row's top and bottom.
+ *
+ * \param[in] wuss     Window manager.
+ * \param[in] scr      Screen to draw to.
+ * \param[in] label    Label, written as wuss_menu_item_t.shortcut.
+ * \param[in] ground   The row's background colour, which the label takes.
+ * \param[in] x        Left edge of the keycap.
+ * \param[in] y0       Top of the row.
+ * \param[in] y1       Bottom of the row, exclusive.
+ * \param[in] baseline Baseline of the label.
+ */
+void wuss_shortcut_draw(const wuss_t *wuss,
+                        screen_t     *scr,
+                        const char   *label,
+                        colour_t      ground,
+                        int           x,
+                        int           y0,
+                        int           y1,
+                        int           baseline);
 
 /* ----------------------------------------------------------------------- */
 

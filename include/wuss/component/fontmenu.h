@@ -55,7 +55,13 @@ typedef enum wuss_fontmenu_flags
    * "Bold". wuss_fontmenu_selected still returns the whole "Family Style"
    * label. Overrides \ref wuss_FONTMENU_FAMILIES.
    */
-  wuss_FONTMENU_NESTED   = 1 << 1
+  wuss_FONTMENU_NESTED   = 1 << 1,
+
+  /**
+   * List the \ref wuss_FONT_CLASS_SYSTEM fonts too, for a caller that edits
+   * fonts rather than picks one for text.
+   */
+  wuss_FONTMENU_SYSTEM   = 1 << 2
 }
 wuss_fontmenu_flags_t;
 
@@ -77,7 +83,7 @@ wuss_fontmenu_flags_t;
  *                  matches a scanned label or its family name is skipped --
  *                  e.g. the symbol font wuss itself draws menu ticks and
  *                  submenu arrows from, which is not meant to be picked as a
- *                  text font.
+ *                  text font. \ref wuss_FONTMENU_SYSTEM keeps them.
  * \param[in] dir   Directory to scan for fonts.
  * \param[in] title Menu caption, borrowed and copied; NULL for "Font".
  * \param[in] flags A set of wuss_FONTMENU_* values.

@@ -59,4 +59,20 @@ int letteringface_trim_edges(bmfont_t *font, int edges[4]);
  * empties. Return -1 if map is not NULL and there is no memory to sort */
 int letteringface_compacts(bmfont_t *font, int *map);
 
+/* where Populate puts a glyph for each of the length codepoints from base:
+ * gids[i] is the glyph ID for base + i, or -1 to leave it alone, as it has a
+ * glyph with ink or a space character, or is a surrogate. A codepoint mapped
+ * to an empty glyph keeps that glyph. The others take the cells after the
+ * last one that has ink or a codepoint. Return the glyph count the face then
+ * needs, which can be more than it has. Changes nothing */
+int letteringface_populate_plan(bmfont_t     *font,
+                                unsigned long base,
+                                int           length,
+                                int          *gids);
+
+/* make glyph gid the placeholder for codepoint cp: map cp to it, if cp has
+ * no glyph, and draw a hollow box on the baseline, as bmfont draws for an
+ * unmapped codepoint. A space character stays blank */
+result_t letteringface_populate(bmfont_t *font, int gid, unsigned long cp);
+
 #endif /* TASKS_LETTERING_FACE_H */

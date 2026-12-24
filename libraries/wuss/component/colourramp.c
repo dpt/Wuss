@@ -291,8 +291,11 @@ static result_t cr_edit(wuss_colourramp_t *ramp, int i)
 
   if (ramp->picker == NULL)
   {
+    /* the picker belongs to the same app as the ramp */
+    wuss_set_task_parent(ramp->wuss, wuss_task_get_root(ramp->task));
     rc = wuss_colourpicker_create(ramp->wuss, "Stop colour", cr_picked, ramp,
                                   &ramp->picker);
+    wuss_set_task_parent(ramp->wuss, NULL);
     if (rc != result_OK)
       return rc;
   }

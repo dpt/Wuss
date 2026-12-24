@@ -11,6 +11,7 @@ static result_t mouse_click(wuss_t             *wuss,
   result_t       rc;
   wuss_window_t *win;
   wuss_window_t *held;
+  int            spent;
   wuss_window_t *taker;
   wuss_event_t   event;
 
@@ -69,6 +70,10 @@ static result_t mouse_click(wuss_t             *wuss,
     return result_OK;
   }
 
+  /* First, as closing a menu can close other windows too: look the window up
+   * only once that has settled. */
+  spent = wuss__menu_press(wuss, action, wuss__window_at(wuss, p));
+
   win = wuss__window_at(wuss, p);
   if (hit != NULL)
     *hit = win;
@@ -77,10 +82,7 @@ static result_t mouse_click(wuss_t             *wuss,
    * (window opened under it, or a synthetic tap); keep enter/exit balanced. */
   wuss__pointer_set_window(wuss, win);
 
-  if (wuss__menu_press(wuss, action, button, win))
-    return result_OK;
-
-  if (win == NULL)
+  if (spent || win == NULL)
     return result_OK;
 
   if (wuss__furniture_click(win, p, button, action, &rc))

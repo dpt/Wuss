@@ -451,10 +451,12 @@ static result_t palette_edit(palette_task_t *pc)
 
   if (pc->picker == NULL)
   {
+    wuss_set_task_parent(pc->base.wuss, wuss_task_get_root(pc->base.delegate));
     rc = wuss_colourpicker_create(pc->base.wuss,
                                   pc->base.window!= NULL ? "Desktop colour" :
                                   "Screen colour",
                                   palette_picker_changed, pc, &pc->picker);
+    wuss_set_task_parent(pc->base.wuss, NULL);
     if (rc != result_OK)
       return rc;
   }

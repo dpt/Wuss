@@ -273,6 +273,7 @@ static void wuss_frame(void *arg)
       break;
 
     case wuss_INPUT_WHEEL:
+      wuss_set_modifiers(c->wuss, ev.mods);
       frame_check(c->wuss, wuss_scroll(c->wuss, ev.pos, ev.wheel, NULL));
       break;
 

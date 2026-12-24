@@ -1,6 +1,6 @@
 # [Wuss](https://github.com/dpt/Wuss) > key reference
 
-Survey of every key the `wuss` app (`apps/wuss`) and its libraries react to. It splits them into two kinds:
+Survey of every key and mouse action that the `wuss` app (`apps/wuss`) and its libraries react to. It splits them into two kinds:
 
 - **system** keys, which wuss or the launcher handles, whatever has the focus
 - **application** keys, which one task handles when its window has the focus.
@@ -110,7 +110,7 @@ Menu shortcuts (fire when the task has the focus):
 
 | Key           | Action          | Tasks                                                                                                                                                                 |
 | ------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks gradient greebling hexing lettering oscillating orbing painting resizing saturn sofa texturing |
+| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa texturing |
 | Ctrl-R        | Randomise       | checker doughnut fern gradient greebling orbing oscillating saturn sofa texturing                                                                                     |
 | R             | Reset           | checker curving doughnut fern gradient orbing oscillating saturn sofa                                                                                                 |
 | Space         | Pause           | ball dithering doughnut fern fireworks oscillating saturn sofa                                                                                                        |
@@ -123,8 +123,8 @@ Menu shortcuts (fire when the task has the focus):
 | 1-4           | Choose light    | orbing                                                                                                                                                                |
 | C             | Light colour    | orbing                                                                                                                                                                |
 | M             | Mutate          | orbing texturing                                                                                                                                                      |
-| F8            | Undo            | hexing lettering painting                                                                                                                                             |
-| F9            | Redo            | hexing lettering painting                                                                                                                                             |
+| F8            | Undo            | framing hexing lettering painting                                                                                                                                     |
+| F9            | Redo            | framing hexing lettering painting                                                                                                                                     |
 | Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
 | Delete        | Clear (glyph)   | lettering                                                                                                                                                             |
 | F4            | Find (character) | lettering                                                                                                                                                            |
@@ -140,11 +140,15 @@ Menu shortcuts (fire when the task has the focus):
 | F6            | Sort by name    | tagging                                                                                                                                                               |
 | Ctrl-F3       | Selected first  | tagging                                                                                                                                                               |
 | Ctrl-R K N    | Rename, Delete, New tag | tagging                                                                                                                                                       |
-| Ctrl-A Z      | Select all, Clear selection | filing                                                                                                                                                    |
+| Ctrl-A Z      | Select all, Clear selection | filing framing                                                                                                                                            |
 | Insert / Ctrl-D | New directory | filing                                                                                                                                                                |
 | Ctrl-B        | Open parent     | appsfiler filing                                                                                                                                                      |
 | Ctrl-C R N I F T S | Copy, Rename, Count, Info, Find, Set type, Stamp | filing                                                                                                                   |
 | Delete / Ctrl-X | Delete        | filing                                                                                                                                                                |
+| Delete        | Delete          | framing                                                                                                                                                               |
+| Ctrl-F B      | Bring to front, Send to back | framing                                                                                                                                                  |
+| Ctrl-D        | Duplicate       | framing                                                                                                                                                               |
+| G L S         | Show grid, Lock to grid, Snap to grid | framing                                                                                                                                         |
 | F1 / Backspace | Help           | filing                                                                                                                                                                |
 | F2 F3 F4      | Large icons, Small icons, Full info | appsfiler filing                                                                                                                                  |
 | Shift-F1..F4  | Sort by name, type, size, date | filing                                                                                                                                                 |
@@ -161,17 +165,19 @@ Direct keys:
 | ----------------------------------- | ------------------- | ------------------------------------------------------- |
 | appsfiler filing                    | Arrows              | Move cursor                                             |
 | appsfiler filing                    | Return              | Open item                                               |
-| appsfiler filing                    | Home / End          | Scroll to top / bottom                                  |
-| appsfiler filing                    | Page Up / Page Down | Scroll a page                                           |
-| appsfiler filing                    | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
-| appsfiler filing                    | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
+| appsfiler filing framing            | Home / End          | Scroll to top / bottom                                  |
+| appsfiler filing framing            | Page Up / Page Down | Scroll a page                                           |
+| appsfiler filing framing            | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
+| appsfiler filing framing            | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
 | ball chars clock fireworks          | menu shortcuts only | as above                                                |
 | checker                             | Left / Right        | Previous / next pattern                                 |
 | checker                             | Up / Down           | Wider / narrower bands                                  |
 | compositing                         | Left / Right        | Previous / next operator                                |
 | configuring                         | Return              | Apply the Timing settings (Mousing window)              |
 | curving                             | Left / Right        | Previous / next curve kind                              |
-| curving                             | Up / Down           | Scroll (wheel equivalent)                               |
+| curving                             | Up / Down           | More / fewer segments, as the wheel                     |
+| dithering                           | T                   | Edit mask (toggles the mask toolbars)                   |
+| dithering                           | `+` `=` / `-`       | Zoom in / out                                           |
 | dithering                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | doughnut                            | Arrows              | Rotate (a / b)                                          |
 | doughnut                            | `[` `]`             | Major density down / up                                 |
@@ -180,9 +186,13 @@ Direct keys:
 | effecting                           | Delete              | Delete effect (list window)                             |
 | effecting                           | Return              | Apply the effects (stack window)                        |
 | effecting                           | Escape              | Reset the effects (stack window)                        |
-| effecting                           | T                   | Edit mask (toggles the Mask pane)                       |
+| effecting                           | T                   | Edit mask (toggles the mask toolbars)                   |
+| effecting                           | `+` `=` / `-`       | Zoom in / out                                           |
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
+| framing                             | Arrows              | Nudge selection (Shift = 8 pixels)                      |
+| framing                             | Tab / Shift-Tab     | Select the next / previous image and scroll to it       |
+| framing                             | Escape              | Cancel a drag, putting the images back                  |
 | greebling                           | Left / Right        | Previous / next palette (Right = ADJUST)                |
 | greebling                           | Space               | Reseed (SELECT)                                         |
 | gradient                            | S                   | Next shape                                              |
@@ -195,7 +205,7 @@ Direct keys:
 | hexing                              | 0-9 A-F             | Type a nibble, high first (hex)                         |
 | hexing                              | Printable           | Type a byte (characters)                                |
 | lettering                           | Arrows              | Nudge glyph (editor), move cursor (grid)                |
-| lettering                           | `+` `=` / `-`       | Zoom in / out (editor)                                  |
+| lettering                           | `+` `=` / `-`       | Zoom in / out (editor), scale up / down (grid)          |
 | lettering                           | `1`-`9`             | Zoom 1x to 9x (editor)                                  |
 | lettering                           | `1`-`4`             | Scale 1x to 4x (grid)                                   |
 | lettering                           | F3                  | Save the preview as a PNG (preview)                     |
@@ -247,7 +257,114 @@ Direct keys:
 
 `zxtask` is the Spectrum games, Chase H.Q. and The Great Escape.
 
-Tasks with no key handling (all keys unclaimed): palette icons display reading pinboard pooling taskmanager. `keys` is the key-test task and records everything but the function keys.
+Tasks with no key handling (all keys unclaimed): palette icons display reading pinboard pooling shortcuts taskmanager. `keys` is the key-test task and records everything but the function keys.
+
+## Mouse actions
+
+The Shortcuts app lists these with the keys, in a tree with a branch for each group, under System or Apps. It draws both in keycaps, with the same symbols and abbreviations as menu shortcut labels. SELECT, MENU and ADJUST are the left, middle and right buttons.
+
+### System mouse actions
+
+| Where                | Action                    | Does                                                       |
+| -------------------- | ------------------------- | ---------------------------------------------------------- |
+| Window content       | MENU                      | Open the task's menu                                       |
+| Window content       | Alt-MENU-drag             | Pan a window that scrolls                                  |
+| Window content       | Wheel                     | Scroll up or down                                          |
+| Window content       | Shift-Wheel               | Scroll sideways                                            |
+| Window content       | Ctrl-Wheel                | Left to the task: zoom, where it has a zoom                |
+| Titlebar             | SELECT-drag / ADJUST-drag | Move, raising the window / keeping its depth               |
+| Close icon           | SELECT                    | Close the window                                           |
+| Close icon           | ADJUST / Shift-ADJUST     | Close and open the parent directory / open the parent only |
+| Back icon            | SELECT / ADJUST           | Send to back / bring to front                              |
+| Toggle size icon     | SELECT or ADJUST          | Toggle full size (Shift = keep clear of the icon bar)      |
+| Resize icon          | SELECT-drag / ADJUST-drag | Resize, raising the window / keeping its depth             |
+| Scroll arrow or well | SELECT / ADJUST           | Step or page / the opposite way                            |
+| Scroll sausage       | SELECT-drag / ADJUST-drag | Scroll one axis / both axes                                |
+| Icon bar             | SELECT / MENU             | Open the app or its window / its menu                      |
+| Menu row             | SELECT / ADJUST           | Choose and close / choose and keep the menu open           |
+| Dialogue button      | SELECT / ADJUST           | Act and close / act and keep the dialogue open             |
+| Save dialogue        | SELECT-drag / ADJUST-drag | Save to a window / and keep the dialogue open              |
+| List item            | SELECT / ADJUST           | Select only this / toggle this                             |
+| List background      | SELECT-drag / ADJUST-drag | Select in a box / add a box to the selection               |
+| Tree branch          | SELECT / Shift-SELECT     | Expand or collapse it / it and everything under it         |
+| Tree branch          | ADJUST / Shift-ADJUST     | Same, collapsing its siblings / every branch at its level  |
+| Colour ramp          | SELECT / SELECT-drag      | Add or pick a stop / move a stop                           |
+| Colour ramp          | Double SELECT / ADJUST    | Edit a stop's colour / delete a stop                       |
+| Mask editing         | SELECT-drag / ADJUST-drag | Paint / erase the mask                                     |
+
+Notes:
+
+- `wuss_scroll` does the plain and Shift-Wheel scrolling. It leaves Ctrl-Wheel to the task and passes the modifiers in `wuss_EVENT_SCROLL`.
+- A Ctrl-Wheel zoom keeps the point under the pointer in place. A key or menu zoom does so too while the pointer is over the view, and otherwise keeps the centre in place.
+- On macOS Cmd-Wheel also works, which helps when the system's own Ctrl-scroll zoom is on.
+- The RISC OS frontend has no wheel input.
+
+### Application mouse actions
+
+| Task                                 | Action                        | Does                                                              |
+| ------------------------------------ | ----------------------------- | ----------------------------------------------------------------- |
+| appsfiler filing                     | Double SELECT / Double ADJUST | Open item / and close this viewer                                 |
+| appsfiler filing                     | Shift-double-click            | Close the item's viewer if it is open                             |
+| filing                               | SELECT-drag / ADJUST-drag     | Copy to a viewer or load into an app / and close this viewer      |
+| filing                               | Shift-drag                    | Move to a viewer                                                  |
+| ball                                 | SELECT-drag / ADJUST          | Throw a ball / remove a ball                                      |
+| chars                                | SELECT on a glyph             | Zoom the glyph                                                    |
+| chars                                | SELECT / ADJUST elsewhere     | Next / previous page                                              |
+| checker                              | SELECT / ADJUST               | Next / previous pattern                                           |
+| checker                              | Wheel                         | Band width                                                        |
+| clock                                | SELECT / ADJUST               | Seconds / digital                                                 |
+| compositing                          | SELECT / ADJUST               | Next / previous operator                                          |
+| configuring                          | SELECT                        | Open a section                                                    |
+| configuring                          | Double SELECT / SELECT-drag   | Test the double-click / drag settings on the dog (Mousing window) |
+| curving                              | SELECT-drag / ADJUST          | Move a point / next curve kind                                    |
+| curving                              | Wheel                         | Number of segments                                                |
+| dithering effecting                  | SELECT                        | Show or hide the original                                         |
+| dithering effecting painting viewing | Ctrl-Wheel                    | Zoom at the pointer (viewing: not while tiled)                    |
+| dithering                            | Pointer move                  | Move the split (Compare)                                          |
+| dithering palette                    | Double SELECT                 | Edit a palette colour                                             |
+| doughnut                             | SELECT / ADJUST-drag          | Pause / rotate                                                    |
+| doughnut fern saturn sofa            | Wheel                         | Zoom                                                              |
+| duckling                             | SELECT / SELECT-drag          | Poke / move a duckling                                            |
+| effecting texturing                  | SELECT-drag                   | Reorder the effects (list window)                                 |
+| fern saturn                          | SELECT / ADJUST               | Next / previous seed                                              |
+| fireworks                            | SELECT / ADJUST               | Explosion / fleck explosion                                       |
+| framing                              | SELECT / ADJUST               | Select / toggle an image                                          |
+| framing                              | SELECT-drag                   | Move the selected images                                          |
+| framing                              | SELECT-drag / ADJUST-drag     | On the background: select in a box / add a box to the selection   |
+| gradient                             | SELECT / ADJUST               | Next / previous dither matrix                                     |
+| gradient                             | ADJUST-drag                   | Saturation (across), brightness (up and down)                     |
+| greebling                            | SELECT / ADJUST               | Reseed / next palette                                             |
+| hexing                               | SELECT                        | Place the cursor                                                  |
+| jottings                             | Double SELECT / SELECT        | Start editing / place the caret                                   |
+| lettering                            | Ctrl-Wheel                    | Zoom (editor), scale (grid, preview)                              |
+| lettering                            | Double SELECT                 | Edit the glyph (grid)                                             |
+| lettering                            | Shift-SELECT                  | Select a range (grid)                                             |
+| lettering                            | SELECT-drag / ADJUST-drag     | Move / copy a glyph (grid)                                        |
+| lettering                            | SELECT-drag / ADJUST-drag     | Toggle / clear ink (editor)                                       |
+| lettering                            | Drag in the strip             | Set the advance width (editor)                                    |
+| lettering                            | SELECT                        | Edit the glyph under the pointer (preview)                        |
+| minesweeping                         | SELECT / ADJUST               | Uncover, or clear round a number / flag                           |
+| orbing                               | SELECT / SELECT-drag          | Choose or aim a light / move it                                   |
+| oscillating                          | SELECT / ADJUST               | Next frequency pair / reverse the drift                           |
+| painting                             | SELECT / ADJUST               | Use the foreground / background colour                            |
+| painting                             | Space-drag                    | Pan the view                                                      |
+| painting                             | Shift-drag / Ctrl-drag        | Keep square or to 22.5 degree steps / draw from the centre        |
+| painting                             | Shift-drag / Alt-drag         | Add to / take from the selection (selection tools)                |
+| painting                             | SELECT-drag / ADJUST-drag     | Move / copy the selection (Move tool)                             |
+| painting                             | SELECT / ADJUST               | Set the foreground / background (swatches, Pick colour)           |
+| painting                             | ADJUST                        | Edit the colour (foreground and background chips)                 |
+| palette                              | SELECT                        | Choose a colour                                                   |
+| pinboard                             | SELECT / ADJUST               | Select / toggle a pin                                             |
+| pinboard                             | Double SELECT / SELECT-drag   | Open / move a pin                                                 |
+| pinboard                             | Shift and drop                | Set the image as the backdrop                                     |
+| resizing viewing                     | SELECT-drag                   | Pan the image (viewing tiled: move the tiles)                     |
+| sofa                                 | SELECT / ADJUST               | Pause / next model                                                |
+| sudoku                               | SELECT / ADJUST               | Move the cursor, then next / previous digit                       |
+| texturing                            | SELECT-drag / ADJUST          | Move the tile's origin / next colours                             |
+| texturing                            | SELECT-drag / Double SELECT   | Move a node or link / edit a node (graph window)                  |
+| zxtask                               | Ctrl-Wheel                    | Double size (up), single size (down)                              |
+
+`MENU` opens the task's menu, so the table leaves it out.
 
 ## Collisions to avoid
 
@@ -337,11 +454,11 @@ Used only where the guide is silent.
 | Ctrl-[ / Ctrl-] | Back / forward         |                                                                                                           |
 | Ctrl-Shift-Up   | Parent directory       | Filer only. Done, as the Open parent row.                                                                 |
 | Ctrl-Shift-N    | New directory          | Filer only.                                                                                               |
-| Ctrl-D          | Duplicate              | Text editors use Ctrl-D for Insert date instead.                                                          |
+| Ctrl-D          | Duplicate              | Text editors use Ctrl-D for Insert date instead. Done in framing.                                         |
 | Ctrl-I          | Get info               | Text editors use Ctrl-I for Italic instead.                                                               |
 | Ctrl-Shift-F    | Toggle maximise        | Done.                                                                                                     |
 | Ctrl-Shift-3    | Save framebuffer PNG   | Done: writes wuss-N.png to the current directory. Not on Emscripten.                                      |
-| Ctrl-Shift-Esc  | Kill the focused task  | No unsaved-data prompt. Done.                                                                             |
+| Ctrl-Shift-Esc  | Kill the focused task  | No unsaved-data prompt. On Save As or a prompt box, which apps share, it only closes the dialogue. Done.  |
 
 Deferred, because no task has a function for them yet:
 
@@ -349,7 +466,7 @@ Deferred, because no task has a function for them yet:
 - Ctrl-, (opening Configuring only installs its icon)
 - Ctrl-[ and Ctrl-]
 - Ctrl-Shift-N (the filer has no make directory)
-- Ctrl-D and Ctrl-I (the filer has Info only on the icon bar menu).
+- Ctrl-I (the filer has Info only on the icon bar menu).
 
 Dropped, because the guide already covers them:
 

@@ -52,6 +52,26 @@ void wuss__fontset_set(struct wuss_fontset    *set,
   set->nfonts = MAX(set->nfonts, slot + 1);
 }
 
+void wuss__fontset_set_fallback(struct wuss_fontset *set,
+                                bmfontcache_t       *cache,
+                                bmfont_t            *fallback)
+{
+  int       i;
+  bmfont_t *font;
+
+  assert(set != NULL);
+  assert(cache != NULL);
+
+  for (i = 0; i < set->nfonts; i++)
+  {
+    font = set->fonts[i];
+    if (font != NULL)
+      bmfont_set_fallback(font, (font == fallback) ? NULL : fallback);
+  }
+
+  bmfontcache_set_fallback(cache, fallback);
+}
+
 int wuss__fontset_height(const struct wuss_fontset *set, int slot)
 {
   int height;

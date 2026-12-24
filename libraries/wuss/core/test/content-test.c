@@ -50,6 +50,7 @@ result_t wuss_content_test(const char *resources)
     box_t              box_s, content_s;
     wuss_window_t     *win_s;
     point_t            scroll;
+    point_t            after;
 
     delegate_s = mk_task(wuss, test_handle, &tc_s);
     if (delegate_s == NULL) goto Failure;
@@ -104,6 +105,26 @@ result_t wuss_content_test(const char *resources)
       goto Failure;
     if (tc_s.last_scroll_x != 3 + scroll.x || tc_s.last_scroll_y != 4 + scroll.y)
       goto Failure;
+
+    printf("test: Shift scrolls sideways and Ctrl leaves the wheel to the "
+           "task\n");
+
+    wuss_window_get_scroll(win_s, &scroll);
+    wuss_set_modifiers(wuss, wuss_KEY_MOD_SHIFT);
+    wuss_scroll(wuss, POINT(content_s.x0 + 3, content_s.y0 + 4), 5, &hit);
+    wuss_window_get_scroll(win_s, &after);
+    if (after.x != scroll.x + 5 || after.y != scroll.y)
+      goto Failure;
+
+    tc_s.last_scroll_x = -1;
+    wuss_set_modifiers(wuss, wuss_KEY_MOD_CTRL);
+    wuss_scroll(wuss, POINT(content_s.x0 + 3, content_s.y0 + 4), 5, &hit);
+    wuss_set_modifiers(wuss, wuss_KEY_MOD_NONE);
+    wuss_window_get_scroll(win_s, &scroll);
+    if (scroll.x != after.x || scroll.y != after.y)
+      goto Failure;
+    if (tc_s.last_scroll_x != 3 + scroll.x)
+      goto Failure; /* still delivered */
 
     wuss_window_destroy(win_s);
   }

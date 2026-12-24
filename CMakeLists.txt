@@ -12,7 +12,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build, options are: Debug Release RelWithDebInfo MinSizeRel." FORCE)
 endif()
 
-project(Wuss VERSION 0.30.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
+project(Wuss VERSION 0.31.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
 
 # version string for proginfo windows
 add_compile_definitions("WUSS_VERSION=\"${PROJECT_VERSION}\"")
@@ -69,7 +69,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(dptlib
                      GIT_REPOSITORY https://github.com/dpt/DPTLib.git
-                     GIT_TAG 0.14.0)
+                     GIT_TAG 0.15.0)
 FetchContent_MakeAvailable(dptlib)
 
 # The pixel loops (framebuf) keep -O3 for speed. Source options come after
@@ -114,7 +114,7 @@ endif()
 add_library(WussLib)
 
 set_target_properties(WussLib PROPERTIES
-    VERSION 0.30.0
+    VERSION 0.31.0
     DESCRIPTION "Wuss window manager library"
     C_STANDARD 99
     PREFIX ""  # remove 'lib' prefix
@@ -152,6 +152,7 @@ if(WUSS_GADGETS OR WUSS_COMPONENTS)
     list(APPEND PUBLIC_HEADERS include/wuss/gadget/rubberband.h)
     list(APPEND PUBLIC_HEADERS include/wuss/gadget/swatches.h)
     list(APPEND PUBLIC_HEADERS include/wuss/gadget/tagcloud.h)
+    list(APPEND PUBLIC_HEADERS include/wuss/gadget/treeview.h)
 endif()
 if(WUSS_COMPONENTS)
     list(APPEND PUBLIC_HEADERS include/wuss/component/fontmenu.h)
@@ -357,7 +358,8 @@ set(WUSS_GADGET_SOURCES
     libraries/wuss/gadget/nodeview.c
     libraries/wuss/gadget/rubberband.c
     libraries/wuss/gadget/swatches.c
-    libraries/wuss/gadget/tagcloud.c)
+    libraries/wuss/gadget/tagcloud.c
+    libraries/wuss/gadget/treeview.c)
 
 set(WUSS_COMPONENT_SOURCES
     libraries/wuss/component/fontmenu.c
@@ -510,6 +512,15 @@ if(BUILD_TESTS)
         apps/wuss/tasks/filing/filing-test.c
         apps/wuss/choices-test.c
         apps/wuss/tasks/common/textstyle-test.c
+        apps/wuss/tasks/framing/framing-arrange-test.c
+        apps/wuss/tasks/framing/framing-frame.c
+        apps/wuss/tasks/framing/framing-frame.h
+        apps/wuss/tasks/framing/framing-frame-test.c
+        apps/wuss/tasks/framing/framing-history.c
+        apps/wuss/tasks/framing/framing-history.h
+        apps/wuss/tasks/framing/framing-history-test.c
+        apps/wuss/tasks/common/zxscreen.c
+        apps/wuss/tasks/common/zxscreen.h
         libraries/wuss/test/wuss-test.c)
 
     # choices-test.c includes choices.c, to test its static parser
@@ -525,6 +536,15 @@ if(BUILD_TESTS)
         set_source_files_properties(
             apps/wuss/tasks/common/textstyle.c
             apps/wuss/tasks/common/textstyle-test.c
+            PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
+
+        # Framing's Arrange dialogue, built as in the app, for its test
+        list(APPEND TEST_SOURCES
+            apps/wuss/tasks/framing/framing-arrange.c
+            apps/wuss/tasks/framing/framing-arrange.h)
+        set_source_files_properties(
+            apps/wuss/tasks/framing/framing-arrange.c
+            apps/wuss/tasks/framing/framing-arrange-test.c
             PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
     endif()
 
@@ -609,8 +629,6 @@ if(BUILD_APPS)
         apps/wuss/tasks/keys/keys.c
         apps/wuss/tasks/lettering/lettering-new.c
         apps/wuss/tasks/lettering/lettering-new.h
-        apps/wuss/tasks/lettering/lettering-prompt.c
-        apps/wuss/tasks/lettering/lettering-prompt.h
         apps/wuss/tasks/lettering/lettering-transform.c
         apps/wuss/tasks/lettering/lettering-transform.h
         apps/wuss/tasks/lettering/lettering-face.c
@@ -633,6 +651,13 @@ if(BUILD_APPS)
         apps/wuss/tasks/palette/palette.c
         apps/wuss/tasks/fireworks/fireworks.c
         apps/wuss/tasks/pinboard/pinboard.c
+        apps/wuss/tasks/framing/framing-arrange.c
+        apps/wuss/tasks/framing/framing-arrange.h
+        apps/wuss/tasks/framing/framing-frame.c
+        apps/wuss/tasks/framing/framing-frame.h
+        apps/wuss/tasks/framing/framing-history.c
+        apps/wuss/tasks/framing/framing-history.h
+        apps/wuss/tasks/framing/framing.c
         apps/wuss/tasks/hexing/hexing.c
         apps/wuss/tasks/hexing/hexing-doc.c
         apps/wuss/tasks/hexing/hexing-doc.h
@@ -663,12 +688,16 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/maskedit.h
         apps/wuss/tasks/common/mdfamily.c
         apps/wuss/tasks/common/mdfamily.h
+        apps/wuss/tasks/common/promptbox.c
+        apps/wuss/tasks/common/promptbox.h
         apps/wuss/tasks/common/taskapp.c
         apps/wuss/tasks/common/taskapp.h
         apps/wuss/tasks/common/textstyle.c
         apps/wuss/tasks/common/textstyle.h
         apps/wuss/tasks/common/toneedit.c
         apps/wuss/tasks/common/toneedit.h
+        apps/wuss/tasks/common/zxscreen.c
+        apps/wuss/tasks/common/zxscreen.h
         apps/wuss/tasks/common/zxtask.c)
 
     if(TARGET_RISCOS)
@@ -818,6 +847,15 @@ if(BUILD_APPS)
         find_package(Threads REQUIRED)
         # third-party code: its warnings are policed by its own build
         target_compile_options(ZXSpectrum PRIVATE -w)
+
+        # Painting and Viewing load Spectrum screenshots through ZXGame. The
+        # test program builds Painting's document too, so give it the loader
+        # to test. The app gets ZXSpectrum through the ports below.
+        target_compile_definitions(wuss PRIVATE WUSS_ZXGAME)
+        if(TARGET WussTest)
+            target_link_libraries(WussTest ZXSpectrum Threads::Threads)
+            target_compile_definitions(WussTest PRIVATE WUSS_ZXGAME)
+        endif()
 
         # https://github.com/dpt/ChaseHQ
         set(CHQ_DIR "${chasehq_SOURCE_DIR}/C")

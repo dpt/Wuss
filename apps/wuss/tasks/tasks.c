@@ -111,6 +111,7 @@ g_image_tasks[] =
 {
   { "Dithering", dithering_app_create },
   { "Effecting", effecting_app_create },
+  { "Framing", framing_app_create },
   { "Gradient", gradient_app_create },
   { "Orbing", orbing_app_create },
   { "Painting", painting_app_create },
@@ -352,6 +353,20 @@ result_t tasks_open_menu(void)
 }
 #endif
 
+/* Whether 'task' is a dialogue that every app shares, which must not be
+ * destroyed while apps hold it.
+ * ponytail: matches names, as taskmanager_is_system does; a flag on the task
+ * desc if they drift */
+static int tasks_is_shared_dialogue(const wuss_task_t *task)
+{
+  const char *name;
+
+  name = wuss_task_get_name(task);
+
+  return name != NULL &&
+         (strcmp(name, "SaveAs") == 0 || strcmp(name, "Prompt") == 0);
+}
+
 int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
 {
   wuss_window_t *focus;
@@ -427,11 +442,17 @@ int tasks_system_key(int code, wuss_key_modifiers_t modifiers)
     return 1;
   }
 
-  /* Ctrl-Shift-Esc: kill the focused app, without unsaved-data prompts */
+  /* Ctrl-Shift-Esc: kill the focused app, without unsaved-data prompts. Only
+   * close a shared dialogue: other apps still use it */
   if (code == wuss_KEY_ESCAPE && shift)
   {
     if (task != NULL)
-      wuss_task_destroy(wuss_task_get_root(task));
+    {
+      if (tasks_is_shared_dialogue(task))
+        (void) wuss_task_close_windows(task);
+      else
+        wuss_task_destroy(wuss_task_get_root(task));
+    }
     return 1;
   }
 
@@ -606,6 +627,9 @@ g_run_types[] =
   { filetype_RISCOS_PNG,      "Viewing" },
   { filetype_RISCOS_JPEG,     "Viewing" },
   { filetype_RISCOS_GIF,      "Viewing" },
+#ifdef WUSS_ZXGAME
+  { filetype_RISCOS_ZXSCREEN, "Viewing" },
+#endif
   { filetype_RISCOS_TEXT,     "Reading" },
   { filetype_RISCOS_MARKDOWN, "Reading" }
 };
@@ -628,6 +652,7 @@ static const taskapp_desc_t *const g_editors[] =
 {
   &dithering_desc,
   &effecting_desc,
+  &framing_desc,
   &hexing_desc,
   &jottings_desc,
   &painting_desc,

@@ -1,48 +1,54 @@
-# Wuss 0.30.0
+# Wuss 0.31.0
 
-Released 2026-12-17. Changes since 0.29.1; see `CHANGELOG.md` for the full
+Released 2026-12-24. Changes since 0.30.0; see `CHANGELOG.md` for the full
 list.
 
 ## Breaking
 
-- Wuss needs DPTLib 0.14.0.
-- `DPT-DigitsLg` is now `DPT-Digits/20`. Font families can come in sizes,
-  named `Family/Size`.
-- A theme's `icons` key names an icon set, not a directory.
+- Wuss needs DPTLib 0.15.0.
+- `wuss_scaleview_choice_t` is gone. The Scale view callback takes only a
+  percentage.
+- The mask editor's `mask-*` icons are gone, as it shares Painting's. The
+  `effect_*` icons move to the shared pool. Icon sets that override either must
+  rename or move their copies.
 
 ## Window manager
 
-- **Icon sets:** a theme names a set of icons that overrides the defaults
-  one by one. RISC-OS has its own set.
-- **Writable validation:** rules limit what a field accepts, and can hide
-  its text. Numeric fields take digits only.
-- **Focus:** a transient dialogue with a writable takes the input focus, and
-  gives it back when it hides.
-- **Save As:** one dialogue serves every Save As handle.
-- **Fonts:** italic and bold italic slots, and font menus with a submenu of
-  sizes.
-- **Text pointer:** the pointer becomes a caret over text windows.
-- **Ordered grids:** a drag moves the whole selection and shows where it
-  will land.
-- **Drags:** a dragged bitmap casts a shadow.
-- **Zoom keys:** keys 1 to 9 set the zoom in the image tasks.
+- **Wheel:** Shift-wheel scrolls sideways. Ctrl-wheel is left to the task, to
+  zoom with.
+- **Font fallback:** characters missing from the text font are drawn from the
+  symbol font.
+- **Scale view:** Fit to screen and Fit to window move to the Display menu.
+- **Grids:** a task can turn on range selection with Shift-click.
+- **Tree view:** the new `wuss_treeview` gadget shows a collapsible tree of
+  text.
+- **Menus:** a click outside an open menu closes it and also acts on whatever is
+  under it.
+- **Icon pool:** icons are grouped into sections, one subdirectory each.
+- **Shared dialogues:** quitting an app no longer crashes over Save As, Scale
+  view or the prompt box.
 
 ## Tasks
 
-- **Painting:** soft selections with a mask editor. Drawing goes through
-  DPTLib's paint operations. A new image's background can be black, white
-  or transparent.
-- **Effecting:** a mask limits where the effect stack applies.
-- **Texturing:** Stripes, Dots and Bricks generators, and eight more
-  presets.
-- **Orbing:** six presets.
-- **Lettering:** round and italic nibs, an Italic transform, and glyphs that
-  drag between faces.
-- **Jottings:** each note chooses its font family.
-- **Filing and AppsFiler:** the RISC OS Filer's keys, and a Shift
-  double-click closes an open viewer. AppsFiler gains Filing's window menu.
-- **Sofa:** Reversals, Easing and Move light.
-- **Task manager:** system tasks and apps under separate headings, and a
-  Screen row.
-- **Menus:** more tasks follow the menu standard.
-- **RISC-OS theme:** the RISC-OS-SystemTall font.
+- **Framing:** a new app to arrange images on a page, with frames, drop shadows,
+  a grid and undo. It saves the page as a PNG.
+- **Image tasks:** Ctrl-wheel zooms at the pointer, and `+` and `-` step
+  through the same scales everywhere.
+- **Mask editing:** toolbars on the image window replace the Mask window.
+  Feather has its own radius slider.
+- **Painting and Viewing:** load ZX Spectrum screenshots. Viewing flashes
+  their flashing cells, and opens the files from Filing.
+- **Viewing:** Info shows an animation's frame rate and its full memory use.
+- **Painting:** any view scale from 1% to 9999%.
+- **Dithering:** a mask limits the pixels that a computed palette comes from,
+  and computed palettes are sorted.
+- **Resizing:** scales to any percentage, or to fit the screen or window.
+- **Lettering:** Face > Populate, range selection, more preview samples with a
+  pangram per language, and editing of the Symbols font.
+- **Pinboard:** pinned files are kept between sessions.
+- **Reading and Jottings:** Markdown headings and code show in their own fonts.
+  Reading's background colour fills the window.
+- **Shortcuts:** groups the shortcuts in a collapsible tree, lists mouse actions
+  and draws keys in keycaps.
+- **Task manager:** dialogues are listed under the app that owns them.
+- **Titles:** a diamond separates the file and app names.

@@ -728,10 +728,18 @@ bool wuss_frontend_poll(wuss_frontend_t *fe, wuss_input_t *event)
         float wheel;
 
         sdl_pos_to_scr(fe, ev.wheel.mouse_x, ev.wheel.mouse_y, &x, &y);
-        wheel = ev.wheel.y;
+        event->mods = sdl_mods_to_wuss(SDL_GetModState());
+        wheel       = ev.wheel.y;
+        /* macOS and some browsers turn Shift and the wheel into a sideways
+         * wheel, whose x SDL counts the other way: put it back */
+        if (wheel == 0.0f && (event->mods & wuss_KEY_MOD_SHIFT))
+          wheel = -ev.wheel.x;
 #ifdef __EMSCRIPTEN__
         wheel *= 4; /* browser wheel steps are small; scale before truncating */
 #endif
+        if ((int) wheel == 0)
+          continue; /* sideways, or too small a step to act on */
+
         event->kind  = wuss_INPUT_WHEEL;
         event->pos   = POINT(x, y);
         event->wheel = (g_tasks.flags & tasks_FLAG_REVERSE_SCROLL) ?

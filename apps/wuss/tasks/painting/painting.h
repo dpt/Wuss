@@ -23,9 +23,9 @@
 #include "wuss/window.h"
 
 #include "../common/displaymenu.h"
+#include "../common/promptbox.h"
 #include "../common/taskapp.h"
 #include "../common/toneedit.h"
-#include "../lettering/lettering-prompt.h"
 #include "../palette/palette.h"
 
 #include "painting-doc.h"
@@ -244,7 +244,8 @@ typedef struct painting_task
   stageconfig_t      stagecfg;  /* the pasteboard, border and shadow around
                                  * the canvas */
   point_t            page;      /* the canvas's origin in the window */
-  int                zoom;      /* window pixels per canvas pixel */
+  int                scale;     /* view scale, percent
+                                 * (wuss_SCALEVIEW_MIN..wuss_SCALEVIEW_MAX) */
   colour_t           fg, bg;
   painting_tool_t    tool;
   paint_nozzle_t     nozzle;    /* the paintbrush and pencil's nozzle */
@@ -330,7 +331,7 @@ typedef struct painting_task
   wuss_menu_t        edit_menu;
   wuss_menu_item_t   sel_items[PAINTING_SEL__COUNT];
   wuss_menu_t        sel_menu;
-  letteringprompt_t *feather;   /* owned: Selection's "Feather" leaf */
+  promptbox_t       *feather;   /* owned: Selection's "Feather" leaf */
   int                feather_radius; /* the box's last radius */
   int                soft;      /* non-zero: Soft is ticked, so the selection
                                  * may keep a mask */

@@ -213,20 +213,6 @@ static const char *filing_default_root(void)
 #endif
 }
 
-/* native "dir<sep>leaf" (RISC OS joins with '.'). Returns the snprintf
- * length, so >= cap means truncated. */
-static int filing_join(char       *out,
-                       size_t      cap,
-                       const char *dir,
-                       const char *leaf)
-{
-#ifdef __riscos
-  return snprintf(out, cap, "%s.%s", dir, leaf);
-#else
-  return snprintf(out, cap, "%s/%s", dir, leaf);
-#endif
-}
-
 const char *filing_root(void)
 {
   return g.root[0] != '\0' ? g.root : filing_default_root();
@@ -574,8 +560,7 @@ static result_t filing_activate(wuss_gridview_t *gridview,
   if (entry == NULL)
     return result_OK;
 
-  if (filing_join(child, sizeof(child), fw->path, entry->leaf) >=
-      (int) sizeof(child))
+  if (!path_join(fw->path, entry->leaf, child, sizeof(child)))
     return result_OK;
 
   /* a Shift double-click on a directory open in a viewer closes that viewer
@@ -624,8 +609,8 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
   if (entry == NULL)
     return 0;
 
-  if (filing_join(fw->owner->drag_path, sizeof(fw->owner->drag_path),
-                 fw->path, entry->leaf) >= (int) sizeof(fw->owner->drag_path))
+  if (!path_join(fw->path, entry->leaf, fw->owner->drag_path,
+                 sizeof(fw->owner->drag_path)))
   {
     fw->owner->drag_path[0] = '\0';
     return 0;
@@ -662,8 +647,7 @@ static result_t filing_transfer_one(filing_task_t   *task,
   result_t rc;
   char     dst[DPTLIB_MAXPATH];
 
-  if (filing_join(dst, sizeof(dst), to->path, path_leaf(src)) >=
-      (int) sizeof(dst))
+  if (!path_join(to->path, path_leaf(src), dst, sizeof(dst)))
     return result_BAD_ARG;
 
   if (strcmp(src, dst) == 0) /* dropped back into its own directory */
@@ -743,8 +727,7 @@ static int filing_transfer(filing_task_t   *task,
     {
       entry = dirlist_get(from->listing, i);
       if (entry == NULL || !wuss_gridview_is_selected(from->gridview, i) ||
-          filing_join(src, sizeof(src), from->path, entry->leaf) >=
-          (int) sizeof(src))
+          !path_join(from->path, entry->leaf, src, sizeof(src)))
         continue;
 
       rc = filing_transfer_one(task, src, to, move);
@@ -891,8 +874,7 @@ static void filing_drop(filing_task_t      *task,
     {
       entry = dirlist_get(from->listing, i);
       if (entry == NULL || !wuss_gridview_is_selected(from->gridview, i) ||
-          filing_join(src, sizeof(src), from->path, entry->leaf) >=
-          (int) sizeof(src))
+          !path_join(from->path, entry->leaf, src, sizeof(src)))
         continue;
 
       filing_offer(task, &target, src, &ref);
@@ -1284,8 +1266,7 @@ static int filing_download_selection(const filing_window_t *fw, int download)
     if (!download)
       continue;
 
-    if (filing_join(path, sizeof(path), fw->path, entry->leaf) >=
-        (int) sizeof(path))
+    if (!path_join(fw->path, entry->leaf, path, sizeof(path)))
       continue;
 
     filing_web_download(path);
@@ -1406,8 +1387,8 @@ static void filing_selection_op(filing_task_t   *task,
   set   = 0;
   entry = filing_first_selected(fw);
   if (op == FILING_SEL_MENU_ACCESS && entry != NULL &&
-      filing_join(path, sizeof(path), fw->path, entry->leaf) <
-      (int) sizeof(path) && fileops_get_access(path, &access) == result_OK)
+      path_join(fw->path, entry->leaf, path, sizeof(path)) &&
+      fileops_get_access(path, &access) == result_OK)
     set = (access & bit) == 0;
 
   memset(&total, 0, sizeof(total));
@@ -1419,8 +1400,7 @@ static void filing_selection_op(filing_task_t   *task,
 
     entry = dirlist_get(fw->listing, i);
     if (entry == NULL ||
-        filing_join(path, sizeof(path), fw->path, entry->leaf) >=
-        (int) sizeof(path))
+        !path_join(fw->path, entry->leaf, path, sizeof(path)))
       continue;
 
     errno = 0;
@@ -1545,8 +1525,8 @@ static void filing_copy_fill(filing_task_t         *task,
                              const dirlist_entry_t *entry)
 {
   if (entry == NULL ||
-      filing_join(task->copy_src, sizeof(task->copy_src), fw->path,
-                  entry->leaf) >= (int) sizeof(task->copy_src))
+      !path_join(fw->path, entry->leaf, task->copy_src,
+                 sizeof(task->copy_src)))
     return;
 
   wuss_saveas_set_filetype(task->copy, &entry->type);
@@ -1580,8 +1560,7 @@ static result_t filing_info_fill(filing_task_t *task, filing_window_t *fw)
 
   entry = filing_first_selected(fw);
   if (entry == NULL ||
-      filing_join(path, sizeof(path), fw->path, entry->leaf) >=
-      (int) sizeof(path))
+      !path_join(fw->path, entry->leaf, path, sizeof(path)))
     return result_OK;
 
   if (fileops_get_access(path, &a) != result_OK)
@@ -1648,13 +1627,12 @@ static int filing_help_path(const filing_window_t *fw,
   size_t i;
 
   if (entry == NULL || !entry->is_dir ||
-      filing_join(dir, sizeof(dir), fw->path, entry->leaf) >=
-      (int) sizeof(dir))
+      !path_join(fw->path, entry->leaf, dir, sizeof(dir)))
     return 0;
 
   for (i = 0; i < NELEMS(helps); i++)
-    if (filing_join(path, DPTLIB_MAXPATH, dir, helps[i].leaf) <
-        DPTLIB_MAXPATH && path_exists(path))
+    if (path_join(dir, helps[i].leaf, path, DPTLIB_MAXPATH) &&
+        path_exists(path))
     {
       *type = filetype_from_riscos(helps[i].type);
       return 1;
@@ -1803,7 +1781,7 @@ static result_t filing_set_type(const filing_window_t *fw,
 
   if (snprintf(leaf, sizeof(leaf), "%s.%s", stem, type.ext) >=
       (int) sizeof(leaf) ||
-      filing_join(dst, cap, fw->path, leaf) >= (int) cap)
+      !path_join(fw->path, leaf, dst, cap))
     return result_BAD_ARG;
 
   if (strcmp(dst, src) == 0)
@@ -1875,8 +1853,7 @@ static void filing_prompt_run(filing_task_t *task, const char *text)
   if (fw == NULL || text == NULL || text[0] == '\0')
     return;
 
-  if (filing_join(src, sizeof(src), fw->path, task->prompt_leaf) >=
-      (int) sizeof(src))
+  if (!path_join(fw->path, task->prompt_leaf, src, sizeof(src)))
     return;
 
   if (task->prompt_row == FILING_SEL_MENU_FIND)
@@ -1889,7 +1866,7 @@ static void filing_prompt_run(filing_task_t *task, const char *text)
   /* a full path names the destination, else a leaf in this directory */
   if (path_is_full(text))
     snprintf(dst, sizeof(dst), "%s", text);
-  else if (filing_join(dst, sizeof(dst), fw->path, text) >= (int) sizeof(dst))
+  else if (!path_join(fw->path, text, dst, sizeof(dst)))
     return;
 
   errno = 0;
@@ -2090,7 +2067,9 @@ static result_t filing_prompt_create(filing_task_t *task)
   desc.handle    = filing_prompt_handle;
   desc.task_data = task;
   desc.name      = "Filing-Name";
+  wuss_set_task_parent(task->wuss, task->delegate);
   rc = wuss_task_create(task->wuss, &desc, &task->prompt_task);
+  wuss_set_task_parent(task->wuss, NULL);
   if (rc != result_OK)
     return rc;
 
@@ -2313,8 +2292,7 @@ static void filing_open_with(filing_task_t         *task,
 
     entry = dirlist_get(fw->listing, i);
     if (entry == NULL || entry->is_dir ||
-        filing_join(path, sizeof(path), fw->path, entry->leaf) >=
-        (int) sizeof(path))
+        !path_join(fw->path, entry->leaf, path, sizeof(path)))
       continue;
 
     (void) g.open_with(name, path);
@@ -2349,8 +2327,8 @@ static void filing_menu_update(filing_task_t *task)
   /* the Access ticks show the first selected item's bits */
   access = 0;
   if (first != NULL &&
-      filing_join(path, sizeof(path), fw->path, first->leaf) <
-      (int) sizeof(path) && fileops_get_access(path, &access) != result_OK)
+      path_join(fw->path, first->leaf, path, sizeof(path)) &&
+      fileops_get_access(path, &access) != result_OK)
     access = 0;
 
   filing_label_selection(task, fw, selected);
@@ -2529,7 +2507,7 @@ static result_t filing_build_save_path(const char *dir,
   if (!path_leaf_valid(leaf))
     return result_BAD_ARG;
 
-  if (filing_join(path, cap, dir, leaf) >= (int) cap)
+  if (!path_join(dir, leaf, path, cap))
     return result_BAD_ARG;
 
   return result_OK;

@@ -695,6 +695,10 @@ wuss_config_t;
  * instead. A font in this slot is expected to carry a checkmark glyph at
  * codepoint WUSS_GLYPH_TICK and an arrowhead at WUSS_GLYPH_SUBMENU; a font
  * lacking either gets the vector strokes.
+ *
+ * The font also supplies any non-ASCII character missing from the font that
+ * text is drawn in, for the fonts in the other slots and those from
+ * wuss_get_font_cache().
  */
 #define wuss_FONT_SLOT_SYMBOL 2
 
@@ -1293,9 +1297,9 @@ result_t wuss_mouse_click(wuss_t             *wuss,
 
 /**
  * Record the modifier keys held, for the mouse events that follow. A
- * frontend calls this before each wuss_mouse_click; wuss passes the value on
- * where an event needs it (see wuss_EVENT_CLOSE_ADJUST). Starts out as
- * wuss_KEY_MOD_NONE.
+ * frontend calls this before each wuss_mouse_click and wuss_scroll; wuss
+ * passes the value on where an event needs it (see wuss_EVENT_CLOSE_ADJUST).
+ * Starts out as wuss_KEY_MOD_NONE.
  *
  * \param[in] wuss      Window manager.
  * \param[in] modifiers Modifier keys held.
@@ -1330,9 +1334,12 @@ result_t wuss_mouse_move(wuss_t *wuss, point_t p, wuss_window_t **hit);
  * Deliver a scroll event. Hit-tests the topmost window at p as per
  * wuss_mouse_click, and delivers to the window's task in window-local
  * content coordinates; dropped if the hit window has no scroll callback, or
- * the pointer is over its titlebar. Anywhere over a wuss_ICON_TYPE_SLIDER
- * the window does not scroll: the slider's value moves by delta *
- * spec.u.slider.step towards max instead, raised as wuss_EVENT_ICON.
+ * the pointer is over its titlebar. The window scrolls vertically, or
+ * horizontally if wuss_set_modifiers last gave wuss_KEY_MOD_SHIFT. With
+ * wuss_KEY_MOD_CTRL it does not scroll, leaving the task to zoom on the
+ * event. Anywhere over a wuss_ICON_TYPE_SLIDER the window does not scroll:
+ * the slider's value moves by delta * spec.u.slider.step towards max
+ * instead, raised as wuss_EVENT_ICON.
  *
  * \param[in]  wuss  Window manager.
  * \param[in]  p     Screen coordinate.

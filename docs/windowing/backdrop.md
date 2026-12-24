@@ -145,6 +145,7 @@ Pinboard
   DataLoad for each selected icon, directories included.
 - **Remove.** `Selection > Remove` unpins the icon. It never deletes the
   file.
+- **Saved.** The pins last between sessions. See [Pinboard](pinboard.md).
 - **Missing files.** A pinned path that no longer exists remains pinned.
   Opening it bounces, as it would from the Filing task.
 - **Pin message.** Any task may pin a path without a drag. To do this it
@@ -158,7 +159,7 @@ Pinboard
 
 An actor is a bitmap that another task shows on the backdrop, such as the
 Duckling task's ducks. The Pinboard draws actors over the pinned icons and
-behind every window. It holds at most 16 at once.
+behind every window. It holds at most 24 at once.
 
 - **Set and remove.** The owner broadcasts `wuss_MESSAGE_PINBOARD_ACTOR` with
   a `wuss_pinboard_actor_t`: an operation, an id that is unique to the
@@ -198,8 +199,8 @@ through messages.
   opens the shared colourmenu.
 - The note text is Markdown, rendered with DPTLib's `text/mdtext`, which the
   Reading task also uses.
-- Menu: `New note`, `Colour >`, `Edit` (a toggle between editing the source
-  and showing the rendered text), `Pin to backdrop` and `Delete`. A
+- Menu: `New note`, `Colour >`, `Font >`, `Edit` (a toggle between editing
+  the source and showing the rendered text), `Pin to backdrop` and `Delete`. A
   double-click on a rendered note also starts editing. ESC stops it.
 - Editing happens at a movable caret. A click places it. A double-click on
   a rendered note places it near that point in the source. The arrow keys,
@@ -248,7 +249,8 @@ through messages.
   asks first and then deletes the file as well. A pinned icon for a deleted
   file stays, as for any missing file.
 - When it starts, the task opens one welcome note that explains the desktop
-  to new users. It opens again each time the task starts.
+  to new users. Once the user closes or deletes it, the choices file
+  records that, and it does not open again.
 
 ## Interaction summary
 

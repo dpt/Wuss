@@ -28,9 +28,8 @@
  * "Spacing" (swaps the letter/word spacing), "Alignment" (Left, Centre or
  * Right per line) and "Colours" (a submenu of "Foreground"/"Background",
  * each retargeting the wuss's shared wuss_colourmenu on hover) -- whose
- * "Background" row also offers a "None" chip that unsets the paragraph's
- * background colour so glyphs blend straight onto whatever is already
- * behind the window's content. */
+ * "Background" row fills the whole window, white by default, and also offers
+ * a "None" chip that puts back the standard window colour. */
 typedef struct reading_task
 {
   taskapp_instance_t  base;
@@ -38,10 +37,10 @@ typedef struct reading_task
                                    * alignment and cached layout; md.font is
                                    * the current family's Regular face
                                    * (acquired from the font cache) or the
-                                   * borrowed sysfont, md.bold, md.italic and
-                                   * md.bold_italic its Bold, Italic and Bold
-                                   * Italic faces (acquired) or NULL; md.text
-                                   * is NULL until the first DataLoad */
+                                   * borrowed sysfont, md.faces the Markdown
+                                   * styles' faces (likewise) or NULL;
+                                   * md.text is NULL until the first
+                                   * DataLoad */
   int                 doc_h;      /* document height last set */
   char               path[DPTLIB_MAXPATH]; /* file shown; "" until one
                                    * is loaded */

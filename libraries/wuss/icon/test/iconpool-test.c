@@ -138,13 +138,13 @@ result_t wuss_iconpool_test(const char *resources)
       if (rc != result_OK)
         goto Failure;
 
-      spec.u.bitmap.pressed_set = wuss_ICONPOOL_SET(99);
+      spec.u.bitmap.pressed_set = wuss_ICONPOOL_SET(count);
       if (wuss_icon_create(win_ic, &spec, &icon) != result_WUSS_BAD_INDEX)
         goto Failure;
       spec.u.bitmap.pressed_set = 0;
 
       /* a bogus index is rejected */
-      spec.u.bitmap.set = wuss_ICONPOOL_SET(99);
+      spec.u.bitmap.set = wuss_ICONPOOL_SET(count);
       if (wuss_icon_create(win_ic, &spec, &icon) != result_WUSS_BAD_INDEX)
         goto Failure;
 
@@ -512,8 +512,9 @@ result_t wuss_iconpool_test(const char *resources)
     wuss_task_t       *task_is;
     const bitmap_t    *bm;
 
-    /* a fake resources root: wuss/iconpool holds a (4x2) and b, the "Test"
-     * set holds a (2x1) and c; task "t" has x (4x2), the set's t/x is 2x1 */
+    /* a fake resources root: wuss/iconpool holds a (4x2) and, in the section
+     * "sect", b. the "Test" set holds a (2x1) and c; task "t" has x (4x2),
+     * the set's t/x is 2x1 and must stay out of the shared pool */
     snprintf(root, sizeof(root), "%s",
              pathf("%s/resources/test/iconset", resources));
 
@@ -524,7 +525,8 @@ result_t wuss_iconpool_test(const char *resources)
     rc = wuss_iconpool_load_resource(wuss, root);
     if (rc != result_OK || wuss_iconpool_count(wuss) != 3 ||
         wuss_iconpool_lookup(wuss, "b") < 0 ||
-        wuss_iconpool_lookup(wuss, "c") < 0)
+        wuss_iconpool_lookup(wuss, "c") < 0 ||
+        wuss_iconpool_lookup(wuss, "x") >= 0)
       goto Failure;
     bm = wuss_iconpool_bitmap(wuss, wuss_iconpool_lookup(wuss, "a"));
     if (bm == NULL || bm->size.w != 2)

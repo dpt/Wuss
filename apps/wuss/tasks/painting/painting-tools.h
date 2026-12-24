@@ -30,7 +30,7 @@ void painting_band_ends(const painting_task_t *pt, point_t *a, point_t *b);
 int painting_lasso_add(painting_task_t *pt, point_t p);
 
 /* the box covering a and b, with room for a line a few pixels wide */
-box_t painting_span_box(point_t a, point_t b);
+box_t painting_span_box(const painting_task_t *pt, point_t a, point_t b);
 
 /* redraw a box of the canvas */
 void painting_invalidate_box(painting_task_t *pt, const box_t *box);

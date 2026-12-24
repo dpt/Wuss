@@ -213,14 +213,16 @@ int painting_lasso_add(painting_task_t *pt, point_t p)
 }
 
 /* the box covering a and b, with room for a line a few pixels wide */
-box_t painting_span_box(point_t a, point_t b)
+box_t painting_span_box(const painting_task_t *pt, point_t a, point_t b)
 {
+  int   pad;
   box_t box;
 
-  box.x0 = MIN(a.x, b.x) - 2;
-  box.y0 = MIN(a.y, b.y) - 2;
-  box.x1 = MAX(a.x, b.x) + 3;
-  box.y1 = MAX(a.y, b.y) + 3;
+  pad    = pt->scale < 100 ? 2 * DIVIDE_ROUNDING_UP(100, pt->scale) : 2;
+  box.x0 = MIN(a.x, b.x) - pad;
+  box.y0 = MIN(a.y, b.y) - pad;
+  box.x1 = MAX(a.x, b.x) + pad + 1;
+  box.y1 = MAX(a.y, b.y) + pad + 1;
 
   return box;
 }
@@ -229,25 +231,35 @@ box_t painting_span_box(point_t a, point_t b)
 void painting_invalidate_box(painting_task_t *pt, const box_t *box)
 {
   const bitmap_t *bm;
-  int             t, dx, dy;
+  int             s;
+  size2d_t        tile;
+  int             nx0, ny0;
+  int             x0, y0, x1, y1;
+  int             t, tx, ty;
   box_t           b;
 
   if (box_is_empty(box))
     return;
 
   /* tiled, each of the nine copies of the canvas shown */
-  bm = paintingdoc_bitmap(pt->doc);
+  bm   = paintingdoc_bitmap(pt->doc);
+  s    = pt->scale;
+  tile = displaymenu_scaled_size(bm->size, s);
+  nx0  = box->x0 * s;
+  ny0  = box->y0 * s;
+  x0   = FLOOR_DIV(nx0, 100);
+  y0   = FLOOR_DIV(ny0, 100);
+  x1   = screen_scale_to_dst(box->x1, s, 100);
+  y1   = screen_scale_to_dst(box->y1, s, 100);
+
   for (t = 0; t < 9; t++)
   {
     if (t != 4 && !(pt->symmetry & (1u << PAINTING_SYM_TILED)))
       continue;
 
-    dx = (t % 3 - 1) * bm->size.w;
-    dy = (t / 3 - 1) * bm->size.h;
-    b  = (box_t) { (box->x0 + dx) * pt->zoom + pt->page.x,
-                   (box->y0 + dy) * pt->zoom + pt->page.y,
-                   (box->x1 + dx) * pt->zoom + pt->page.x,
-                   (box->y1 + dy) * pt->zoom + pt->page.y };
+    tx = pt->page.x + (t % 3 - 1) * tile.w;
+    ty = pt->page.y + (t / 3 - 1) * tile.h;
+    b  = (box_t) { x0 + tx, y0 + ty, x1 + tx, y1 + ty };
     wuss_window_invalidate(pt->base.window, &b);
   }
 
@@ -503,11 +515,13 @@ box_t painting_path_commit(painting_task_t *pt)
 /* the canvas box the rubber band at its current size may cover */
 box_t painting_band_box(const painting_task_t *pt)
 {
+  int     pad;
   int     r;
   point_t a, b;
   box_t   box;
 
-  r = pt->size / 2 + 1;
+  pad = pt->scale < 100 ? DIVIDE_ROUNDING_UP(100, pt->scale) : 1;
+  r   = pt->size / 2 + pad;
   painting_band_ends(pt, &a, &b);
 
   box.x0 = MIN(a.x, b.x) - r;
@@ -522,12 +536,12 @@ box_t painting_band_box(const painting_task_t *pt)
 box_t painting_points_box(const painting_task_t *pt)
 {
   box_t drag = BOX_INIT;
-  box_t box;
   int   i;
+  box_t box;
 
   for (i = 0; i < pt->nlasso; i++)
   {
-    box = painting_span_box(pt->lasso[i], pt->lasso[i]);
+    box = painting_span_box(pt, pt->lasso[i], pt->lasso[i]);
     box_union(&drag, &box, &drag);
   }
 
@@ -622,30 +636,39 @@ result_t painting_draw_mask(const painting_task_t *pt,
 {
   result_t        rc;
   const bitmap_t *mask;
-  int             z;
+  int             s;
   box_t           b;
   box_t           canvas;
+  int             step;
   size2d_t        size;
-  uint32_t       *pixels;
   bitmap_t        tint;
-  int             x, y;
+  uint32_t       *pixels;
+  int             y;
   const uint8_t  *m;
+  int             x;
   screen_scale_t  scale;
+  size2d_t        dst_sz;
   box_t           dst;
 
   mask = paintingdoc_mask(pt->doc);
-  if (mask == NULL)
+  if (mask == NULL || box_is_empty(&scr->clip))
     return result_OK;
 
   /* the canvas pixels under the clip */
-  z      = pt->zoom;
-  b.x0   = FLOOR_DIV(scr->clip.x0 - ox, z);
-  b.y0   = FLOOR_DIV(scr->clip.y0 - oy, z);
-  b.x1   = FLOOR_DIV(scr->clip.x1 - ox + z - 1, z);
-  b.y1   = FLOOR_DIV(scr->clip.y1 - oy + z - 1, z);
+  s      = pt->scale;
+  b.x0   = screen_scale_to_src(scr->clip.x0 - ox, s, 100);
+  b.y0   = screen_scale_to_src(scr->clip.y0 - oy, s, 100);
+  b.x1   = screen_scale_to_src(scr->clip.x1 - 1 - ox, s, 100) + 1;
+  b.y1   = screen_scale_to_src(scr->clip.y1 - 1 - oy, s, 100) + 1;
   canvas = (box_t) BOX_POS_SIZE(0, 0, mask->size.w, mask->size.h);
   if (box_intersection(&b, &canvas, &b))
     return result_OK;
+
+  /* align the origin down so b.x0 * s and b.y0 * s are exact multiples of
+   * 100 and the scaled blit stays in phase with the canvas */
+  step  = 100 / gcd(s, 100);
+  b.x0 -= b.x0 % step;
+  b.y0 -= b.y0 % step;
 
   /* ponytail: a tint bitmap per redraw; keep one if mask edits drag */
   size = SIZE2D(b.x1 - b.x0, b.y1 - b.y0);
@@ -664,10 +687,12 @@ result_t painting_draw_mask(const painting_task_t *pt,
                                         0x00FF0000u;
   }
 
-  scale.xmul = scale.ymul = z;
-  scale.xdiv = scale.ydiv = 1;
-  dst        = (box_t) BOX_POS_SIZE(ox + b.x0 * z, oy + b.y0 * z, size.w * z,
-                                    size.h * z);
+  scale.xmul = scale.ymul = s;
+  scale.xdiv = scale.ydiv = 100;
+  dst_sz     = displaymenu_scaled_size(size, s);
+  dst        = (box_t) BOX_POS_SIZE(ox + b.x0 * s / 100,
+                                    oy + b.y0 * s / 100,
+                                    dst_sz.w, dst_sz.h);
   rc         = screen_copy_bitmap_scaled(scr, &dst, &tint, &scale);
 
   free(pixels);
@@ -676,21 +701,27 @@ result_t painting_draw_mask(const painting_task_t *pt,
 
 /* the marching ants: a one canvas pixel outline of black and white dashes
  * round the selection, drawn over the canvas and shifted along by ants_phase.
- * Zoomed, each outline pixel is a block, the dashes phased in canvas
- * pixels */
+ * Zoomed in, each outline pixel is a block with dashes phased in canvas
+ * pixels; zoomed out, dashes are phased in window pixels so they stay crisp */
 void painting_draw_ants(const painting_task_t *pt,
                         screen_t              *scr,
                         int                    ox,
                         int                    oy)
 {
   const box_t   *spans;
+  int            n;
   pixelfmt_any_t black, white;
-  int            z;
-  int            n, lo, hi, mid, i;
-  int            wy, y0, y1;
-  int            cx, wx, x0, x1;
+  int            s;
+  int            lo, hi, mid;
+  int            wy0, wy1;
+  int            i;
+  int            py0, py1, y0, y1;
+  int            cx;
+  int            wx0, wx1;
+  int            px0, px1, x0, x1;
+  int            phase;
   pixelfmt_any_t ant;
-  int            x, y;
+  int            y, x;
 
   spans = paintingdoc_selection_outline(pt->doc, &n);
 
@@ -699,7 +730,7 @@ void painting_draw_ants(const painting_task_t *pt,
   black = screen_colour_to_pixel(scr, colour_rgb(0x00, 0x00, 0x00));
   white = screen_colour_to_pixel(scr, colour_rgb(0xFF, 0xFF, 0xFF));
 
-  z = pt->zoom;
+  s = pt->scale;
 
   /* the spans run down the rows, so skip straight to the first in the clip */
   lo = 0;
@@ -707,7 +738,8 @@ void painting_draw_ants(const painting_task_t *pt,
   while (lo < hi)
   {
     mid = (lo + hi) / 2;
-    if (oy + (spans[mid].y0 + 1) * z <= scr->clip.y0)
+    screen_scale_span(spans[mid].y0, s, 100, &wy0, &wy1);
+    if (oy + wy1 <= scr->clip.y0)
       lo = mid + 1;
     else
       hi = mid;
@@ -715,24 +747,29 @@ void painting_draw_ants(const painting_task_t *pt,
 
   for (i = lo; i < n; i++)
   {
-    wy = oy + spans[i].y0 * z;
-    if (wy >= scr->clip.y1)
+    screen_scale_span(spans[i].y0, s, 100, &wy0, &wy1);
+    py0 = oy + wy0;
+    if (py0 >= scr->clip.y1)
       break;
 
-    y0 = MAX(wy, scr->clip.y0);
-    y1 = MIN(wy + z, scr->clip.y1);
+    py1 = oy + wy1;
+    y0  = MAX(py0, scr->clip.y0);
+    y1  = MIN(py1, scr->clip.y1);
 
     /* ponytail: steps every canvas pixel of the span, clipped or not;
      * start from the clip's edge if wide zoomed selections crawl */
     for (cx = spans[i].x0; cx < spans[i].x1; cx++)
     {
-      wx = ox + cx * z;
-      x0 = MAX(wx, scr->clip.x0);
-      x1 = MIN(wx + z, scr->clip.x1);
+      screen_scale_span(cx, s, 100, &wx0, &wx1);
+      px0 = ox + wx0;
+      px1 = ox + wx1;
+      x0  = MAX(px0, scr->clip.x0);
+      x1  = MIN(px1, scr->clip.x1);
       if (x0 >= x1)
         continue;
 
-      ant = ((cx + spans[i].y0 - pt->ants_phase) & 7) < 4 ? black : white;
+      phase = s < 100 ? wx0 + wy0 : cx + spans[i].y0;
+      ant   = ((phase - pt->ants_phase) & 7) < 4 ? black : white;
       for (y = y0; y < y1; y++)
         for (x = x0; x < x1; x++)
           screen_set_pixel_value(scr, x, y, ant);

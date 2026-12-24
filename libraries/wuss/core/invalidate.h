@@ -195,4 +195,13 @@ int             wuss__blit_pieces(wuss_window_t *window,
                                   box_t         *copied,
                                   int           *ncopied);
 
+/* Slide the pixels of "area" (screen space, inside "window"'s content box) by
+ * (dx, dy), keeping within the area, and invalidate whatever part of it that
+ * leaves without correct pixels. Regions already dirty are not slid, so call
+ * this before invalidating anything else in the area. */
+void            wuss__slide_content(wuss_window_t *window,
+                                    const box_t   *area,
+                                    int            dx,
+                                    int            dy);
+
 #endif /* WUSS_CORE_INVALIDATE_H */

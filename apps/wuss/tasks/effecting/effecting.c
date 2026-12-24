@@ -127,43 +127,55 @@ static result_t effecting_fit(effecting_task_t *ec)
   return task_window_fit(ec->base.delegate, &ec->base.window, "Effecting",
                          wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
                          wuss_NO_BACKDROP, /* the image covers it all */
-                         displaymenu_scaled_size(ec->source.size, ec->scale),
+                         maskedit_fit(&ec->mask,
+                                      displaymenu_scaled_size(ec->source.size,
+                                                              ec->scale)),
                          SIZE2D(32, 32));
 }
 
 /* one "Scale view" dialogue for every instance */
 static displaymenu_scale_t effecting_scaleview;
 
-/* Scale the view as a "Scale view" choice asks. */
-static void effecting_scale(effecting_task_t       *ec,
-                            wuss_scaleview_choice_t choice,
-                            int                     percent)
+/* Set the view's scale to percent, clamped, refitting the window. */
+static result_t effecting_scale(effecting_task_t *ec, int percent)
 {
-  if (ec->base.window == NULL)
-    return;
+  result_t             rc;
+  displaymenu_anchor_t anchor;
 
-  ec->scale = displaymenu_scale_percent(ec->base.window, choice, percent,
-                                        ec->source.size);
+  if (ec->base.window == NULL)
+    return result_OK;
+
+  anchor    = displaymenu_anchor_get(ec->base.wuss, ec->base.window,
+                                     POINT(0, 0), ec->scale);
+  ec->scale = CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
   task_set_doc_title(ec->base.window, path_leaf(ec->path), "Effecting", 0,
                      ec->scale);
-  (void) wuss_scaleview_set_percent(ec->scaleview, ec->scale);
-  wuss_window_invalidate_visible(ec->base.window);
-  if (effecting_fit(ec) == result_OK && choice == wuss_SCALEVIEW_FIT_SCREEN)
-    (void) wuss_window_place(ec->base.window, &displaymenu_fit_place);
+  if (ec == effecting_scaleview.owner)
+    (void) wuss_scaleview_set_percent(ec->scaleview, ec->scale);
+
+  rc = effecting_fit(ec);
+  displaymenu_anchor_restore(&anchor, ec->base.window, POINT(0, 0),
+                             ec->scale);
+
+  return rc;
 }
 
-/* The "Scale view" dialogue's choice */
-static result_t effecting_scaleview_choice(wuss_scaleview_choice_t choice,
-                                           int                     percent,
-                                           void                   *opaque)
+/* Fit the view to the screen (to_screen non-zero) or to the window. */
+static result_t effecting_fit_view(effecting_task_t *ec, int to_screen)
 {
-  effecting_task_t *ec;
+  result_t rc;
+  int      percent;
 
-  ec = ((displaymenu_scale_t *) opaque)->owner;
-  if (ec != NULL)
-    effecting_scale(ec, choice, percent);
+  if (ec->base.window == NULL)
+    return result_OK;
 
-  return result_OK;
+  percent = displaymenu_fit_percent(ec->base.window, to_screen,
+                                    ec->source.size);
+  rc = effecting_scale(ec, percent);
+  if (rc == result_OK && to_screen)
+    (void) wuss_window_place(ec->base.window, &displaymenu_fit_place);
+
+  return rc;
 }
 
 /* Re-apply to next, an rgba8888 bitmap whose pixels it takes, named path and
@@ -220,32 +232,14 @@ static result_t effecting_show(effecting_task_t *ec, const char *path)
   return effecting_take(ec, &next, path, name);
 }
 
-/* taskapp_data_load_bitmap_fn_t: re-apply to a RAM transfer, named
- * leafname */
-static result_t effecting_show_bitmap(void       *instance,
-                                      bitmap_t   *bm,
-                                      const char *leafname)
-{
-  char name[EFFECTING_MAX_NAME_LEN];
-
-  if (!task_image_name(leafname, name, sizeof(name)))
-    return result_BAD_ARG;
-
-  (void) effecting_take(instance, bm, leafname, name);
-  free(bm); /* its pixels are taken */
-  return result_OK;
-}
-
-/* wuss_saveas_bitmap_fn_t: opaque is the effecting_task_t */
-static result_t effecting_saveas_bitmap(bitmap_t **out, void *opaque)
+/* taskapp_desc_t::bitmap: instance is the effecting_task_t */
+static const bitmap_t *effecting_bitmap(void *instance)
 {
   effecting_task_t *ec;
 
-  ec = opaque;
-  if (ec->stack.result.base == NULL)
-    return result_BAD_ARG;
+  ec = instance;
 
-  return bitmap_convert(NULL, &ec->stack.result, pixelfmt_rgba8888, out);
+  return ec->stack.result.base != NULL ? &ec->stack.result : NULL;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -280,20 +274,13 @@ static void effecting_build_menus(effecting_task_t *task)
 
 static result_t effecting_init(effecting_task_t *task)
 {
-  result_t     rc;
-  wuss_t      *wuss;
-  wuss_task_t *delegate;
+  result_t rc;
+  wuss_t  *wuss;
 
-  wuss     = task->base.wuss;
-  delegate = task->base.delegate;
+  wuss = task->base.wuss;
 
   task->dithering = screen_DITHER_BLUE_NOISE;
   task->scale     = 100;
-
-  /* the effect_* glyphs for the stack */
-  rc = wuss_task_iconpool_load_resource(delegate, wuss_get_resources(wuss));
-  if (rc != result_OK)
-    return rc;
 
   rc = effectstack_init(&task->stack, &task->base, effecting_changed,
                         effecting_apply, task);
@@ -307,7 +294,8 @@ static result_t effecting_init(effecting_task_t *task)
     return rc;
 
   rc = displaymenu_scale_get(&effecting_scaleview, wuss,
-                             effecting_scaleview_choice, &task->scaleview);
+                             (displaymenu_scale_fn_t) effecting_scale,
+                             &task->scaleview);
   if (rc != result_OK)
     return rc;
 
@@ -381,6 +369,15 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
     ec->dithering = displaymenu_select(&ec->display, ec->base.menu_handle,
                                        index);
     wuss_window_invalidate_visible(ec->base.window);
+    return result_OK;
+  }
+
+  if (menu == &ec->display.menu)
+  {
+    if (index == DISPLAYMENU_FIT_SCREEN)
+      return effecting_fit_view(ec, 1);
+    if (index == DISPLAYMENU_FIT_WINDOW)
+      return effecting_fit_view(ec, 0);
     return result_OK;
   }
 
@@ -476,18 +473,29 @@ static result_t effecting_handle(wuss_window_t      *window,
     return task_close_adjust(ec->base.wuss, ec->base.delegate, window, ec->path,
                              event);
 
-  case wuss_EVENT_KEY:
-    /* 1 to 9 scale the view to 100% to 900% */
-    if (event->data.key.code >= '1' && event->data.key.code <= '9' &&
-        (event->data.key.modifiers &
-         (wuss_KEY_MOD_CTRL | wuss_KEY_MOD_ALT)) == 0)
-    {
-      effecting_scale(ec, wuss_SCALEVIEW_SCALE,
-                      (event->data.key.code - '0') * 100);
+  case wuss_EVENT_SCROLL:
+  {
+    int percent;
+
+    if (window != ec->base.window)
       return result_OK;
-    }
+
+    percent = displaymenu_zoom_wheel(event, ec->scale);
+    return percent > 0 ? effecting_scale(ec, percent) : result_OK;
+  }
+
+  case wuss_EVENT_KEY:
+  {
+    int percent;
+
+    percent = displaymenu_zoom_key(event->data.key.code,
+                                   event->data.key.modifiers, ec->scale);
+    if (percent > 0)
+      return effecting_scale(ec, percent);
+
     return wuss_menu_dispatch_shortcut(ec->base.delegate, &ec->base.menu,
                                        event);
+  }
 
   default:
     return result_OK;
@@ -506,8 +514,9 @@ const taskapp_desc_t effecting_desc =
   .init          = (taskapp_init_fn_t) effecting_init,
   .handle        = effecting_handle,
   .save          = effecting_saveas_save,
-  .save_bitmap   = effecting_saveas_bitmap,
-  .data_load_bitmap = effecting_show_bitmap,
+  .bitmap        = effecting_bitmap,
+  .data_load_bitmap = taskapp_take_bitmap,
+  .take_image    = (taskapp_take_image_fn_t) effecting_take,
   .edits         = taskapp_image_types
 };
 

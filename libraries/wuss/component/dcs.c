@@ -257,6 +257,14 @@ static result_t dcs_task_handle(wuss_window_t      *window,
     return wuss_dcs_set_message(dcs,
                                 wuss_icon_get_text(dcs->icons[DCS_ICON_MESSAGE]));
 
+  case wuss_EVENT_QUIT:
+    /* the task is going before wuss_dcs_destroy, with a parent app: leave
+     * that nothing but the struct to free */
+    wuss_dialogue_destroy(dcs->dialogue);
+    dcs->dialogue = NULL;
+    dcs->task     = NULL;
+    return result_OK;
+
   default:
     return result_OK;
   }
@@ -333,6 +341,9 @@ void wuss_dcs_destroy(wuss_dcs_t *doomed)
 
   doomed->pending = 0; /* no choice is reported for a dialogue torn down */
   wuss_menu_close(doomed->menu_handle);
+  /* wuss_destroy QUITs the task after we return, when `doomed` has gone */
+  if (doomed->task != NULL)
+    doomed->task->handle = NULL;
   wuss_dialogue_destroy(doomed->dialogue); /* frees the window and its icons */
   wuss_task_destroy(doomed->task);
   alloc.free(doomed);

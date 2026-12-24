@@ -52,4 +52,4 @@ The menu layer (`libraries/wuss/menu/`) owns the menu session. Core reaches it o
 
 **Soft selection**: Painting's selection with a mask. Drawing blends through the mask. The selection's region, which the ants show and moves use, is the mask's pixels at 128 and over. Distinct from a **hard selection**, which is a region only. Selection > Hard and Soft pick the mode; Feather blurs the edge and makes the selection soft.
 
-**Mask edit**: a mode in which the pointer paints the mask instead of the image, shown as a red tint where the mask is below 255. In Painting (`T`) the canvas tools paint the mask in grey. In Effecting (Mask > Edit mask) the Mask pane's tools paint it. Escape ends a mask edit in Painting.
+**Mask edit**: a mode in which the pointer paints the mask instead of the image, shown as a red tint where the mask is below 255. In Painting (`T`) the canvas tools paint the mask in grey. In Effecting (Mask > Edit mask) the mask toolbars' tools paint it. Escape ends a mask edit in Painting.

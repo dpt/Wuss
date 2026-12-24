@@ -418,12 +418,6 @@ static void orbing_set_light(orbing_light_t *light,
   light->intensity = intensity;
 }
 
-/* a 0xRRGGBB value as a colour */
-static colour_t orbing_hex(unsigned int rgb)
-{
-  return colour_rgb((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
-}
-
 /* Presets: the sphere, background and every light. The first is the
  * defaults that Reset restores; the rest are sorted by name. Directions
  * need not be unit length. */
@@ -487,14 +481,14 @@ static void orbing_preset(orbing_task_t *task, int preset)
                      orbing_presets[preset].lights[i].x,
                      orbing_presets[preset].lights[i].y,
                      orbing_presets[preset].lights[i].z,
-                     orbing_hex(orbing_presets[preset].lights[i].colour),
+                     colour_hex(orbing_presets[preset].lights[i].colour),
                      orbing_presets[preset].lights[i].intensity);
     task->lights[i].size      = orbing_presets[preset].lights[i].size;
     task->lights[i].sharpness = orbing_presets[preset].lights[i].sharpness;
   }
 
-  task->sphere     = orbing_hex(orbing_presets[preset].sphere);
-  task->background = orbing_hex(orbing_presets[preset].background);
+  task->sphere     = colour_hex(orbing_presets[preset].sphere);
+  task->background = colour_hex(orbing_presets[preset].background);
   task->ambient    = orbing_presets[preset].ambient;
   task->glow       = orbing_presets[preset].glow;
 }

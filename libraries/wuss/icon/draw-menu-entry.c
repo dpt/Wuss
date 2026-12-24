@@ -11,6 +11,8 @@
 #include "framebuf/screen.h"
 #include "text/utf8.h"
 
+#include "wuss/menu.h"
+
 #include "../core/types.h"
 #include "../core/palette.h"
 
@@ -48,6 +50,44 @@ static int wuss__draw_symbol_glyph(const wuss_t *wuss,
   pos.y = centre.y - font_height / 2 + font_ascent;
   wuss__text_draw(wuss, font, scr, utf8, len, ink, ground, &pos, NULL);
   return 1;
+}
+
+/* ----------------------------------------------------------------------- */
+
+/* Fill a rounded keycap with its left edge at "x", a pixel inside the row
+ * "y0".."y1", and knock "label" out of it in "ink". */
+static void wuss__draw_keycap(const wuss_t *wuss,
+                              screen_t     *scr,
+                              const char   *label,
+                              colour_t      ink,
+                              colour_t      keycap,
+                              int           x,
+                              int           y0,
+                              int           y1,
+                              int           baseline)
+{
+  size2d_t size;
+  point_t  pos;
+
+  size = SIZE2D((int) wuss__shortcut_measure(wuss, label), y1 - y0 - 2);
+  screen_fill_rounded_rect(scr, x, y0 + 1, size, 2, keycap);
+
+  pos.x = x + WUSS_SHORTCUT_BOX_PAD;
+  pos.y = baseline;
+  wuss__shortcut_draw(wuss, scr, label, ink, keycap, &pos);
+}
+
+void wuss_shortcut_draw(const wuss_t *wuss,
+                        screen_t     *scr,
+                        const char   *label,
+                        colour_t      ground,
+                        int           x,
+                        int           y0,
+                        int           y1,
+                        int           baseline)
+{
+  wuss__draw_keycap(wuss, scr, label, ground, wuss->palette[wuss->bevel.dark],
+                    x, y0, y1, baseline);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -229,10 +269,8 @@ void wuss__icon_draw_menu_entry(const icon_draw_ctx_t *c)
       }
       else
       {
-        screen_fill_rounded_rect(c->scr, box_x0, b->y0 + 1, cap_size, 2,
-                                 keycap);
-        wuss__shortcut_draw(c->wuss, c->scr, shortcut, text_ground, keycap,
-                            &pos);
+        wuss__draw_keycap(c->wuss, c->scr, shortcut, text_ground, keycap,
+                          box_x0, b->y0, b->y1, pos.y);
       }
     }
   }

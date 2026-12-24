@@ -42,15 +42,13 @@ enum
   SV_ICON_P50,
   SV_ICON_P100,
   SV_ICON_P200,
-  SV_ICON_FIT_SCREEN,
-  SV_ICON_FIT_WINDOW,
   SV_ICON_CANCEL,
   SV_ICON_SCALE,
   SV_ICON__COUNT
 };
 
-/* layout items: a VBOX of four rows -- the field and its adjusters, the
- * presets, the fits, then Cancel and Scale together at the right. Sizes are filled in
+/* layout items: a VBOX of three rows -- the field and its adjusters, the
+ * presets, then Cancel and Scale together at the right. Sizes are filled in
  * from the font. Buttons in a row share a size group so they line up. See
  * docs/windowing/wuss-layout.md */
 enum
@@ -67,9 +65,6 @@ enum
   SV_ST_P50,
   SV_ST_P100,
   SV_ST_P200,
-  SV_ST_ROW_FITS,
-  SV_ST_FIT_SCREEN,
-  SV_ST_FIT_WINDOW,
   SV_ST_ROW_BUTTONS,
   SV_ST_SPACER,
   SV_ST_CANCEL,
@@ -79,8 +74,7 @@ enum
 
 enum
 {
-  SV_GROUP_PRESETS = 1,
-  SV_GROUP_FITS
+  SV_GROUP_PRESETS = 1
 };
 
 static const stack_item_t sv_layout[SV_ST__LIMIT] =
@@ -98,9 +92,6 @@ static const stack_item_t sv_layout[SV_ST__LIMIT] =
   [SV_ST_P50]         = STACK_LEAF_GROUP(SV_ST_ROW_PRESETS, 0, 0, stack_ALIGN_CENTRE, SV_GROUP_PRESETS),
   [SV_ST_P100]        = STACK_LEAF_GROUP(SV_ST_ROW_PRESETS, 0, 0, stack_ALIGN_CENTRE, SV_GROUP_PRESETS),
   [SV_ST_P200]        = STACK_LEAF_GROUP(SV_ST_ROW_PRESETS, 0, 0, stack_ALIGN_CENTRE, SV_GROUP_PRESETS),
-  [SV_ST_ROW_FITS]    = STACK_HBOX(SV_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_END),
-  [SV_ST_FIT_SCREEN]  = STACK_LEAF_GROUP(SV_ST_ROW_FITS, 0, 0, stack_ALIGN_CENTRE, SV_GROUP_FITS),
-  [SV_ST_FIT_WINDOW]  = STACK_LEAF_GROUP(SV_ST_ROW_FITS, 0, 0, stack_ALIGN_CENTRE, SV_GROUP_FITS),
   [SV_ST_ROW_BUTTONS] = STACK_HBOX(SV_ST_ROOT, 0, wuss_STD_GAP, stack_ALIGN_END),
   [SV_ST_SPACER]      = STACK_SPACER(SV_ST_ROW_BUTTONS, 1), /* push both right */
   [SV_ST_CANCEL]      = STACK_LEAF(SV_ST_ROW_BUTTONS, 0, 0, stack_ALIGN_CENTRE),
@@ -178,38 +169,29 @@ result_t wuss_scaleview_set_percent(wuss_scaleview_t *sv, int percent)
  * of, telling that chain's owner so it drops its handle */
 static void sv_dismiss(wuss_scaleview_t *sv)
 {
-  if (sv->menu_handle != NULL)
-    wuss_menu_close(sv->menu_handle);
-  else
-    wuss_menu_dismiss(sv->leaf_handle);
-  sv->menu_handle = NULL;
-  sv->leaf_handle = NULL;
+  wuss_menu_dismiss_window(&sv->menu_handle, &sv->leaf_handle);
 }
 
 /* dismiss the dialogue and report the choice. The callback comes last: it
  * may destroy or reopen the dialogue. Returns the callback's result. */
-static result_t sv_choose(wuss_scaleview_t       *sv,
-                          wuss_scaleview_choice_t choice,
-                          int                     percent)
+static result_t sv_choose(wuss_scaleview_t *sv, int percent)
 {
   sv_dismiss(sv);
 
-  return sv->fn(choice, percent, sv->opaque);
+  return sv->fn(percent, sv->opaque);
 }
 
 /* report the choice: ADJUST leaves the dialogue open, as in RISC OS */
-static result_t sv_act(wuss_scaleview_t       *sv,
-                       wuss_button_t           button,
-                       wuss_scaleview_choice_t choice,
-                       int                     percent)
+static result_t sv_act(wuss_scaleview_t *sv,
+                       wuss_button_t     button,
+                       int               percent)
 {
-  if (choice == wuss_SCALEVIEW_SCALE)
-    sv->percent = percent;
+  sv->percent = percent;
 
   if (button & wuss_BUTTON_ADJUST)
-    return sv->fn(choice, percent, sv->opaque);
+    return sv->fn(percent, sv->opaque);
 
-  return sv_choose(sv, choice, percent);
+  return sv_choose(sv, percent);
 }
 
 /* ADJUST puts the view's scale back in the field and leaves the dialogue
@@ -234,17 +216,7 @@ static result_t sv_action_scale(wuss_button_t button, void *opaque)
 
   sv = opaque;
 
-  return sv_act(sv, button, wuss_SCALEVIEW_SCALE, sv_get_percent(sv));
-}
-
-static result_t sv_action_fit_screen(wuss_button_t button, void *opaque)
-{
-  return sv_act(opaque, button, wuss_SCALEVIEW_FIT_SCREEN, 0);
-}
-
-static result_t sv_action_fit_window(wuss_button_t button, void *opaque)
-{
-  return sv_act(opaque, button, wuss_SCALEVIEW_FIT_WINDOW, 0);
+  return sv_act(sv, button, sv_get_percent(sv));
 }
 
 /* ----------------------------------------------------------------------- */
@@ -320,14 +292,6 @@ static result_t sv_solve(const wuss_t *wuss,
     items[SV_ST_P25 + i].cross_size = secondary;
   }
 
-  items[SV_ST_ROW_FITS].axis_size    = secondary;
-  items[SV_ST_FIT_SCREEN].axis_size  =
-    wuss__button_width(wuss, "Fit screen", wuss_STD_SECONDARY_BUTTON_BORDER);
-  items[SV_ST_FIT_SCREEN].cross_size = secondary;
-  items[SV_ST_FIT_WINDOW].axis_size  =
-    wuss__button_width(wuss, "Fit window", wuss_STD_SECONDARY_BUTTON_BORDER);
-  items[SV_ST_FIT_WINDOW].cross_size = secondary;
-
   items[SV_ST_ROW_BUTTONS].axis_size = primary;
   items[SV_ST_CANCEL].axis_size      =
     wuss__button_width(wuss, "Cancel", wuss_STD_SECONDARY_BUTTON_BORDER);
@@ -355,7 +319,7 @@ static result_t sv_build_icons(wuss_scaleview_t *sv,
   wuss_icon_spec_t       specs[SV_ICON__COUNT];
   wuss_icon_t           *icons[SV_ICON__COUNT];
   int                    i;
-  wuss_dialogue_action_t actions[4];
+  wuss_dialogue_action_t actions[2];
 
   wuss_icon_spec_label(&specs[SV_ICON_LABEL], boxes[SV_ST_LABEL], "Scale", 0);
   wuss_icon_spec_writable(&specs[SV_ICON_FIELD], boxes[SV_ST_FIELD], text,
@@ -367,10 +331,6 @@ static result_t sv_build_icons(wuss_scaleview_t *sv,
   for (i = 0; i < (int) NELEMS(sv_presets); i++)
     wuss_icon_spec_action(&specs[SV_ICON_P25 + i], boxes[SV_ST_P25 + i],
                           sv_presets[i].text, 0);
-  wuss_icon_spec_action(&specs[SV_ICON_FIT_SCREEN], boxes[SV_ST_FIT_SCREEN],
-                        "Fit screen", 0);
-  wuss_icon_spec_action(&specs[SV_ICON_FIT_WINDOW], boxes[SV_ST_FIT_WINDOW],
-                        "Fit window", 0);
   wuss_icon_spec_action(&specs[SV_ICON_CANCEL], boxes[SV_ST_CANCEL], "Cancel",
                         0);
   wuss_icon_spec_action(&specs[SV_ICON_SCALE], boxes[SV_ST_SCALE], "Scale", 1);
@@ -385,18 +345,14 @@ static result_t sv_build_icons(wuss_scaleview_t *sv,
   memcpy(sv->icons, icons, sizeof(icons));
   sv->nicons = SV_ICON__COUNT;
 
-  actions[0].icon = icons[SV_ICON_FIT_SCREEN];
-  actions[0].fn   = sv_action_fit_screen;
-  actions[1].icon = icons[SV_ICON_FIT_WINDOW];
-  actions[1].fn   = sv_action_fit_window;
-  actions[2].icon = icons[SV_ICON_CANCEL];
-  actions[2].fn   = sv_action_cancel;
-  actions[3].icon = icons[SV_ICON_SCALE];
-  actions[3].fn   = sv_action_scale;
+  actions[0].icon = icons[SV_ICON_CANCEL];
+  actions[0].fn   = sv_action_cancel;
+  actions[1].icon = icons[SV_ICON_SCALE];
+  actions[1].fn   = sv_action_scale;
 
   wuss_dialogue_set_cancel(sv->dialogue, icons[SV_ICON_CANCEL]);
 
-  return wuss_dialogue_set_actions(sv->dialogue, actions, 4);
+  return wuss_dialogue_set_actions(sv->dialogue, actions, 2);
 }
 
 /* a click on an adjuster or a preset: change the field. ADJUST on a preset
@@ -433,8 +389,7 @@ static int sv_handle_field_icon(wuss_scaleview_t   *sv,
     {
       *rc = sv_set_field(sv, sv_presets[i].percent);
       if (*rc == result_OK && (event->data.icon.button & wuss_BUTTON_ADJUST))
-        *rc = sv_act(sv, event->data.icon.button, wuss_SCALEVIEW_SCALE,
-                     sv_presets[i].percent);
+        *rc = sv_act(sv, event->data.icon.button, sv_presets[i].percent);
       return 1;
     }
   }
@@ -505,6 +460,14 @@ static result_t sv_task_handle(wuss_window_t      *window,
       return rc;
     return sv_build_icons(sv, wuss_icon_get_text(sv->icons[SV_ICON_FIELD]),
                           boxes);
+
+  case wuss_EVENT_QUIT:
+    /* the task is going before wuss_scaleview_destroy, with a parent app:
+     * leave that nothing but the struct to free */
+    wuss_dialogue_destroy(sv->dialogue);
+    sv->dialogue = NULL;
+    sv->task     = NULL;
+    return result_OK;
 
   default:
     return result_OK;
@@ -578,6 +541,9 @@ void wuss_scaleview_destroy(wuss_scaleview_t *doomed)
   alloc = doomed->alloc;
 
   wuss_menu_close(doomed->menu_handle);
+  /* wuss_destroy QUITs the task after we return, when `doomed` has gone */
+  if (doomed->task != NULL)
+    doomed->task->handle = NULL;
   wuss_dialogue_destroy(doomed->dialogue); /* frees the window and its icons */
   wuss_task_destroy(doomed->task);
   alloc.free(doomed);

@@ -553,6 +553,17 @@ void wuss_menu_dismiss(wuss_menu_handle_t handle)
     wuss__menu_abandon(root->wuss);
 }
 
+void wuss_menu_dismiss_window(wuss_menu_handle_t *own,
+                              wuss_menu_handle_t *leaf)
+{
+  if (*own != NULL)
+    wuss_menu_close(*own);
+  else
+    wuss_menu_dismiss(*leaf);
+  *own  = NULL;
+  *leaf = NULL;
+}
+
 int wuss_menu_is_open(wuss_menu_handle_t handle)
 {
   return wuss__menu_live_root(handle) != NULL;

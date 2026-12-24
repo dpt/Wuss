@@ -18,7 +18,7 @@
 #include "../common/maskedit.h"
 #include "../common/taskapp.h"
 
-#define EFFECTING_MAX_NAME_LEN 64
+#define EFFECTING_MAX_NAME_LEN TASKAPP_IMAGE_NAME_MAX
 
 /* menu rows: File reduces to Save, View to Histogram and Display; Mask is
  * the object */

@@ -118,7 +118,7 @@ as encoded bytes:
 
 The saver keeps its leafname, as for a scrap file. In the `wuss` app, `taskapp`
 sets the bitmap function for every snapshot-saved task and for tasks with
-`save_bitmap`. Viewing, Dithering, Effecting and Resizing take bitmaps through
+`bitmap` or `save_bitmap`. Viewing, Dithering, Effecting and Resizing take bitmaps through
 `data_load_bitmap`.
 
 Because of the priority rule, the whole handshake completes within the
@@ -233,7 +233,7 @@ Because of the priority rule, the whole handshake completes within the
 
   It ignores the drop point. Files always land in the window's own directory.
 - Glyphs are one PNG per glyph (`file_unk.png`, `file_dir.png`,
-  `file_b60.png`) in `resources/wuss/iconpool/`. Each loads as its own
+  `file_b60.png`) in `resources/wuss/iconpool/files/`. Each loads as its own
   `bitmap_t`, since bitmap icons have no sub-rect support. A missing glyph
   logs a warning but is not an error: the cell shows its label only.
 

@@ -544,6 +544,17 @@ DialogueOK: ;
           break;
       if (sysok && i == fmm->nitems)
         sysok = 0;
+
+      /* wuss_FONTMENU_SYSTEM keeps the SYSTEM-class font */
+      dir = pathf("%s/resources/bmfonts", resources);
+      fmm = wuss_fontmenu_menu(syswuss, dir, "Font", wuss_FONTMENU_SYSTEM);
+      if (fmm == NULL)
+        sysok = 0;
+      for (i = 0; sysok && i < fmm->nitems; i++)
+        if (strcmp(fmm->items[i].text, "Symbols Regular") == 0)
+          break;
+      if (sysok && i == fmm->nitems)
+        sysok = 0;
       wuss_destroy(syswuss);
       bmfont_destroy(sysfont);
       if (!sysok)                                         goto FontMenuFail;
@@ -1644,10 +1655,19 @@ ColourSetOK: ;
       if (strcmp(wuss_saveas_get_path(sa), "Back") != 0) goto SaveAsFail;
       if (strcmp(wuss_icon_get_text(sa_leaf), "Other") != 0) goto SaveAsFail;
 
+      /* an option shaded while another handle shows is shaded on return, and
+       * keeps its state */
+      wuss_saveas_set_option_disabled(sa, 1);
+
       rc = wuss_saveas_open(sa);
       if (rc != result_OK) goto SaveAsFail;
       if (strcmp(wuss_icon_get_text(sa_leaf), "Back") != 0) goto SaveAsFail;
       if (sawin->nicons != 5 || !wuss_saveas_get_option(sa)) goto SaveAsFail;
+      if (!(sawin->icons[4]->spec.flags & wuss_ICON_FLAGS_DISABLED))
+        goto SaveAsFail;
+      wuss_saveas_set_option_disabled(sa, 0);
+      if (sawin->icons[4]->spec.flags & wuss_ICON_FLAGS_DISABLED)
+        goto SaveAsFail;
 
       wuss_saveas_destroy(sa2);
       if (sawuss->saveas == NULL) goto SaveAsFail;

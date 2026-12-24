@@ -684,6 +684,18 @@ static result_t zxtask_handle(wuss_window_t      *window,
   case wuss_EVENT_MOUSE:
     return zxtask_mouse(task, window, event);
 
+  case wuss_EVENT_SCROLL:
+    /* Ctrl and the wheel: up for double size, down for single */
+    if (window == task->window &&
+        (event->data.scroll.modifiers & wuss_KEY_MOD_CTRL) &&
+        event->data.scroll.delta != 0 &&
+        (event->data.scroll.delta > 0) == (task->zoom == 1))
+    {
+      (void) zxtask_set_view(task, ZXTASK_MENU_ZOOM);
+      zxtask_sync_menu(task);
+    }
+    return result_OK;
+
   case wuss_EVENT_IDLE:
     pthread_mutex_lock(&task->lock);
     ndamage = task->ndamage;

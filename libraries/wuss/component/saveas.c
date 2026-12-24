@@ -138,6 +138,7 @@ struct wuss_saveas
   char                     save_text[16];
   char                     option[32]; /* "" for none */
   int                      option_on;  /* while not current */
+  int                      option_disabled;
 };
 
 /* ----------------------------------------------------------------------- */
@@ -218,14 +219,7 @@ static result_t saveas_action_save(wuss_button_t button, void *opaque)
                                "display.",
                                wuss_ERROR_KIND_INFO, wuss_ERROR_BUTTONS_OK,
                                NULL, NULL);
-    /* the host separator, not pathf, which damages a leaf holding a '.' */
-#ifdef __riscos
-    if (snprintf(joined, sizeof(joined), "%s.%s", sa->dir, path) >=
-        (int) sizeof(joined))
-#else
-    if (snprintf(joined, sizeof(joined), "%s/%s", sa->dir, path) >=
-        (int) sizeof(joined))
-#endif
+    if (!path_join(sa->dir, path, joined, sizeof(joined)))
       return result_BAD_ARG;
     path = joined;
   }
@@ -432,6 +426,7 @@ static result_t saveas_show_option(saveas_box_t *box, wuss_saveas_t *sa)
     if (rc != result_OK)
       return rc;
     wuss_icon_set_selected(window, box->option_icon, sa->option_on);
+    wuss_icon_set_disabled(window, box->option_icon, sa->option_disabled);
   }
 
   return saveas_relayout(box);
@@ -551,6 +546,7 @@ static result_t saveas_box_get(wuss_t *wuss, saveas_box_t **out)
   size2d_t         size;
   box_t            boxes[SA__LIMIT];
   wuss_task_desc_t desc;
+  wuss_task_t     *parent;
 
   if (wuss->saveas != NULL)
   {
@@ -573,7 +569,13 @@ static result_t saveas_box_get(wuss_t *wuss, saveas_box_t **out)
   desc.handle    = saveas_task_handle;
   desc.task_data = box;
   desc.name      = "SaveAs";
+  /* The box is shared by every app, so its task has no parent. Parented
+   * to the app that made it first, it would be reaped with that app while
+   * other apps' handles still point at its window. */
+  parent            = wuss->task_parent;
+  wuss->task_parent = NULL;
   rc = wuss_task_create(wuss, &desc, &box->task);
+  wuss->task_parent = parent;
   if (rc != result_OK)
     goto failure;
 
@@ -756,6 +758,17 @@ result_t wuss_saveas_set_option(wuss_saveas_t *saveas, const char *label)
   saveas->option_on = box->option_icon != NULL &&
                       wuss_icon_get_selected(box->option_icon);
   return saveas_show_option(box, saveas);
+}
+
+void wuss_saveas_set_option_disabled(wuss_saveas_t *saveas, int disabled)
+{
+  saveas_box_t *box;
+
+  box = saveas->box;
+  saveas->option_disabled = disabled;
+  if (box->current == saveas && box->option_icon != NULL)
+    wuss_icon_set_disabled(wuss_dialogue_window(box->dialogue),
+                           box->option_icon, disabled);
 }
 
 int wuss_saveas_get_option(const wuss_saveas_t *saveas)

@@ -458,7 +458,7 @@ static void texturing_unbind_all(texturing_task_t *task)
     task->confs[k].config = task->scratch;
 }
 
-/* "*LEAF: Texturing" when modified */
+/* title the window for its document, starred while modified */
 static void texturing_title(texturing_task_t *task)
 {
   if (task->base.window == NULL)
@@ -677,8 +677,11 @@ static result_t texturing_ramp_open(texturing_task_t *task,
 
   if (task->ramp == NULL)
   {
+    wuss_set_task_parent(task->base.wuss,
+                         wuss_task_get_root(task->base.delegate));
     rc = wuss_colourramp_create(task->base.wuss, "Ramp",
                                 texturing_ramp_changed, task, &task->ramp);
+    wuss_set_task_parent(task->base.wuss, NULL);
     if (rc != result_OK)
       return rc;
   }
@@ -1521,14 +1524,10 @@ static bool texturing_modified(void *instance)
   return ((texturing_task_t *) instance)->modified;
 }
 
-/* wuss_saveas_bitmap_fn_t: opaque is the texturing_task_t; sends one tile */
-static result_t texturing_saveas_bitmap(bitmap_t **out, void *opaque)
+/* taskapp_desc_t::bitmap: instance is the texturing_task_t; sends one tile */
+static const bitmap_t *texturing_bitmap(void *instance)
 {
-  texturing_task_t *task;
-
-  task = opaque;
-
-  return bitmap_convert(NULL, &task->bm, pixelfmt_rgba8888, out);
+  return &((texturing_task_t *) instance)->bm;
 }
 
 static result_t texturing_init(texturing_task_t *task)
@@ -1549,14 +1548,6 @@ static result_t texturing_init(texturing_task_t *task)
   rc = bitmap_init(NULL, &task->bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL,
                    task->pixels);
-  if (rc != result_OK)
-    return rc;
-
-  /* Effects nodes' stacks show Effecting's effect_* glyphs */
-  rc = wuss_task_iconpool_load(task->base.delegate,
-                               pathf("%s/resources/wuss-tasks/%s",
-                                     wuss_get_resources(task->base.wuss),
-                                     "effecting/iconpool"));
   if (rc != result_OK)
     return rc;
 
@@ -1680,7 +1671,7 @@ result_t texturing_app_create(wuss_t *wuss)
                                                      * clicks and keys too */
     .save_name     = "texture.png",
     .save          = texturing_saveas_save,
-    .save_bitmap   = texturing_saveas_bitmap,
+    .bitmap        = texturing_bitmap,
     .modified      = texturing_modified
   };
 

@@ -520,9 +520,7 @@ static int texturing_scheme_stops(int scheme, colour_stop_t stops[5])
   for (i = 0; i < nstops; i++)
   {
     stops[i].pos    = (unsigned int) MIN(i * 128, 255);
-    stops[i].colour = colour_rgb((rgb[i] >> 16) & 0xFF,
-                                 (rgb[i] >>  8) & 0xFF,
-                                  rgb[i]        & 0xFF);
+    stops[i].colour = colour_hex(rgb[i]);
   }
 
   return nstops;

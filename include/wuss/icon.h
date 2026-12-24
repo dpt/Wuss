@@ -833,11 +833,16 @@ result_t wuss_icon_set_caret(wuss_window_t *window,
  * cells are dropped. Of two leaves sharing a name, the first in strcmp order
  * wins.
  *
+ * Each subdirectory of \p dir is a section, which only groups files: its
+ * icons load too, and are named without the section ("files/file_dir.png" is
+ * "file_dir"). So names must be unique across sections. Sections do not
+ * nest.
+ *
  * Calling this again replaces the previous set (the old bitmaps and names
  * are freed). \ref wuss_destroy frees the set.
  *
  * \param[in] wuss Window manager.
- * \param[in] dir  Directory to scan for "*.png".
+ * \param[in] dir  Directory to scan, with its sections, for "*.png".
  * \return \ref result_OK on success (including an empty or missing
  *         directory, which yields a zero-length set), \ref result_OOM on
  *         allocation failure, or a code propagated from the PNG loader or
@@ -866,10 +871,10 @@ result_t wuss_iconpool_load_resource(wuss_t *wuss, const char *resources);
 /**
  * Choose the icon set overlaid on the default icons, then reload the
  * wuss-wide pool with \ref wuss_iconpool_load_resource. A set lives in
- * "<resources>/resources/icons/<set>": shared icons at its top level, a
- * task's icons in a subdirectory named after the task in lower case (see
- * \ref wuss_task_iconpool_load_resource). A missing set directory leaves the
- * default icons.
+ * "<resources>/resources/icons/<set>": shared icons at its top level (not in
+ * sections), a task's icons in a subdirectory named after the task in lower
+ * case (see \ref wuss_task_iconpool_load_resource). A missing set directory
+ * leaves the default icons.
  *
  * Icons and tasks keep pointers to the pool's bitmaps, so call this at
  * start-up, before anything borrows from the pool. Task pools loaded later

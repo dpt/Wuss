@@ -78,7 +78,7 @@ On success the binary prints `++ Tests completed in Ns: N of N tests passed.`
 
 To drive the real `wuss` app headless:
 
-1. Write a script. The commands are `move`, `click`, `key`, `wait N`, `dump`, `png FILE` and `quit`. See `apps/wuss/script.h`.
+1. Write a script. The commands are `move`, `click`, `wheel`, `key`, `wait N`, `dump`, `png FILE` and `quit`. See `apps/wuss/script.h`.
 2. From the repo root, run `SDL_VIDEODRIVER=dummy build-sdl/wuss --script FILE`.
 
 `png` dumps the framebuffer, not the desktop. For the Painting task, see `apps/wuss/AGENTS.md`.
@@ -138,14 +138,14 @@ Before you write your own code, grep DPTLib's `include/` (the fetched copy, or `
   - Build paths with `pathf` (`io/path.h`) from `/`-separated pieces. Never use a raw `snprintf("%s/%s")`. RISC OS needs `.` separators and no extension.
   - `pathf` returns one shared static buffer. Copy the result before the next call.
   - Use `path_leaf`, `path_leaf_valid`, `path_leaf_strip_ext` and `path_is_full`, not `strrchr(path, '/')`.
-  - A leaf can contain `.` (for example, an entry in a directory listing). `pathf` damages such a leaf. To join a directory and such a leaf, use the host separator (see `filing_join` in `filing.c`).
+  - A leaf can contain `.` (for example, an entry in a directory listing). `pathf` damages such a leaf. To join a directory and such a leaf, use `path_join`.
 - Errors: `result_t` codes and `check` / `sentinel` (`base/result.h`, `base/debug.h`).
 
 A new helper that does not depend on wuss belongs in DPTLib. Put it in the matching library area, with a test. Do not put it in Wuss, the `wuss` app or a task.
 
 ## Keyboard shortcuts
 
-A change can add, remove, rebind or rename a key. The key can be a system chord, a writable field key, a task's menu shortcut or a direct key. In the same change, update these two places, so that the Shortcuts app stays accurate:
+A change can add, remove, rebind or rename a key or a mouse action. The key can be a system chord, a writable field key, a task's menu shortcut or a direct key. In the same change, update these two places, so that the Shortcuts app stays accurate:
 
 - the `shortcuts[]` table in `apps/wuss/tasks/shortcuts/shortcuts.c`
 - `docs/windowing/wuss-keys.md`.

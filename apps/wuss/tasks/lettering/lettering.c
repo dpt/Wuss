@@ -24,7 +24,6 @@
 #include "text/mdtext.h"
 #include "text/numfmt.h"
 #include "text/utf8.h"
-#include "wuss/component/error.h"
 #include "wuss/component/fontmenu.h"
 #include "wuss/component/info.h"
 #include "wuss/component/saveas.h"
@@ -37,12 +36,13 @@
 
 #include "../common/taskapp.h"
 #include "../common/common.h"
+#include "../common/displaymenu.h"
+#include "../common/promptbox.h"
 #include "../common/snapshot.h"
 #include "../common/textstyle.h"
 #include "lettering.h"
 #include "lettering-face.h"
 #include "lettering-new.h"
-#include "lettering-prompt.h"
 #include "lettering-transform.h"
 
 /* Lettering edits one bitmap font face per instance. The face is a private
@@ -66,6 +66,7 @@
 #define LT_CUSTOM_MAX   1024 /* bytes of preview text */
 #define LT_SCALES       4   /* preview scales, 1x to 4x */
 #define LT_CHARS_MAX    256 /* codepoints the Characters box sets */
+#define LT_POPULATE_MAX 2048 /* codepoints Populate covers in one go */
 
 /* index i is (i + 1)x up to 9x, for the 1 to 9 keys */
 static const int lettering_zooms[] =
@@ -94,7 +95,6 @@ enum
   LT_GLYPH_INVERT,
   LT_GLYPH_FLIP_H,
   LT_GLYPH_FLIP_V,
-  LT_GLYPH_CHARACTERS,
   LT_GLYPH__COUNT
 };
 
@@ -129,6 +129,7 @@ enum
   LT_EDIT_PASTE,
   LT_EDIT_CLEAR,
   LT_EDIT_TRANSFORM,
+  LT_EDIT_CHARACTERS,
   LT_EDIT_SELECT_ALL,
   LT_EDIT_SELECT_NONE,
   LT_EDIT_FIND,
@@ -138,6 +139,7 @@ enum
 enum
 {
   LT_FACE_ADD_ROW,
+  LT_FACE_POPULATE,
   LT_FACE_CELL,
   LT_FACE_TRIM,
   LT_FACE_COMPACT,
@@ -210,10 +212,80 @@ lettering_samples[] =
   { NULL, "How vexingly quick daft zebras jump!" },
   { NULL, "THE FIVE BOXING WIZARDS JUMP QUICKLY." },
   { "Digits and symbols", "0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~" },
+  /* U+0080..U+009F, UTF-8 encoded, in rows of 16 */
+  { "C1 Controls",
+    "\xC2\x80\xC2\x81\xC2\x82\xC2\x83\xC2\x84\xC2\x85\xC2\x86\xC2\x87"
+    "\xC2\x88\xC2\x89\xC2\x8A\xC2\x8B\xC2\x8C\xC2\x8D\xC2\x8E\xC2\x8F "
+    "\xC2\x90\xC2\x91\xC2\x92\xC2\x93\xC2\x94\xC2\x95\xC2\x96\xC2\x97"
+    "\xC2\x98\xC2\x99\xC2\x9A\xC2\x9B\xC2\x9C\xC2\x9D\xC2\x9E\xC2\x9F" },
+  /* U+00A0..U+00FF, UTF-8 encoded, in rows of 16 */
+  { "Latin-1 Supplement",
+    "\xC2\xA0\xC2\xA1\xC2\xA2\xC2\xA3\xC2\xA4\xC2\xA5\xC2\xA6\xC2\xA7"
+    "\xC2\xA8\xC2\xA9\xC2\xAA\xC2\xAB\xC2\xAC\xC2\xAD\xC2\xAE\xC2\xAF "
+    "\xC2\xB0\xC2\xB1\xC2\xB2\xC2\xB3\xC2\xB4\xC2\xB5\xC2\xB6\xC2\xB7"
+    "\xC2\xB8\xC2\xB9\xC2\xBA\xC2\xBB\xC2\xBC\xC2\xBD\xC2\xBE\xC2\xBF "
+    "\xC3\x80\xC3\x81\xC3\x82\xC3\x83\xC3\x84\xC3\x85\xC3\x86\xC3\x87"
+    "\xC3\x88\xC3\x89\xC3\x8A\xC3\x8B\xC3\x8C\xC3\x8D\xC3\x8E\xC3\x8F "
+    "\xC3\x90\xC3\x91\xC3\x92\xC3\x93\xC3\x94\xC3\x95\xC3\x96\xC3\x97"
+    "\xC3\x98\xC3\x99\xC3\x9A\xC3\x9B\xC3\x9C\xC3\x9D\xC3\x9E\xC3\x9F "
+    "\xC3\xA0\xC3\xA1\xC3\xA2\xC3\xA3\xC3\xA4\xC3\xA5\xC3\xA6\xC3\xA7"
+    "\xC3\xA8\xC3\xA9\xC3\xAA\xC3\xAB\xC3\xAC\xC3\xAD\xC3\xAE\xC3\xAF "
+    "\xC3\xB0\xC3\xB1\xC3\xB2\xC3\xB3\xC3\xB4\xC3\xB5\xC3\xB6\xC3\xB7"
+    "\xC3\xB8\xC3\xB9\xC3\xBA\xC3\xBB\xC3\xBC\xC3\xBD\xC3\xBE\xC3\xBF" },
   { "Character set", NULL }
 };
 
 #define LT_SAMPLES ((int) NELEMS(lettering_samples))
+
+/* the languages submenu's rows: a pangram, or near one, for each language
+ * that Latin-1 covers, UTF-8 encoded */
+static const struct
+{
+  const char *name;
+  const char *text;
+}
+lettering_languages[] =
+{
+  { "Catalan",
+    "Jove xef, porti whisky amb quinze gla\xC3\xA7ons d'hidrogen, coi!" },
+  { "Danish",
+    "H\xC3\xB8j bly gom vandt fr\xC3\xA6k sexquiz p\xC3\xA5 wc." },
+  { "Dutch",
+    "Pa's wijze lynx bezag vroom het fikse aquaduct." },
+  { "Finnish",
+    "T\xC3\xB6rkylempij\xC3\xA4vongahdus." },
+  { "French",
+    "Voyez le brick g\xC3\xA9" "ant que j'examine pr\xC3\xA8s du wharf." },
+  { "German",
+    "Victor jagt zw\xC3\xB6lf Boxk\xC3\xA4mpfer quer \xC3\xBC" "ber "
+    "den gro\xC3\x9F" "en Sylter Deich." },
+  { "Icelandic",
+    "K\xC3\xA6mi n\xC3\xBD \xC3\xB6xi h\xC3\xA9r, ykist "
+    "\xC3\xBEj\xC3\xB3" "fum n\xC3\xBA b\xC3\xA6\xC3\xB0i v\xC3\xADl "
+    "og \xC3\xA1" "drepa." },
+  { "Irish",
+    "D'fhuascail \xC3\x8Dosa, \xC3\x9Armhac na h\xC3\x93ighe "
+    "Beannaithe, p\xC3\xB3r \xC3\x89" "ava agus \xC3\x81" "dhaimh." },
+  { "Italian",
+    "Quel vituperabile xenofobo zelante assaggia il whisky ed esclama: "
+    "alleluja!" },
+  { "Norwegian",
+    "V\xC3\xA5r s\xC3\xA6re Zulu fra bade\xC3\xB8ya spilte jo whist og "
+    "quickstep i min taxi." },
+  { "Portuguese",
+    "Lu\xC3\xADs arg\xC3\xBCia \xC3\xA0 J\xC3\xBAlia que "
+    "\xC2\xAB" "bra\xC3\xA7\xC3\xB5" "es, f\xC3\xA9, ch\xC3\xA1, "
+    "\xC3\xB3xido, p\xC3\xB4r, z\xC3\xA2ng\xC3\xA3o\xC2\xBB eram "
+    "palavras do portugu\xC3\xAAs." },
+  { "Spanish",
+    "El veloz murci\xC3\xA9lago hind\xC3\xBA com\xC3\xAD" "a feliz "
+    "cardillo y kiwi. La cig\xC3\xBC" "e\xC3\xB1" "a tocaba el "
+    "saxof\xC3\xB3n detr\xC3\xA1s del palenque de paja." },
+  { "Swedish",
+    "Yxskaftbud, ge v\xC3\xA5r WC-zonm\xC3\xB6 IQ-hj\xC3\xA4lp." }
+};
+
+#define LT_LANGUAGES ((int) NELEMS(lettering_languages))
 
 /* whole-glyph operations */
 enum
@@ -277,9 +349,10 @@ typedef struct lettering
   wuss_gridview_t    *gv;
   int                 drag_gid;  /* the glyph dragged in the grid, or -1 */
   wuss_info_t        *info;      /* the face's statistics, from the menu */
-  letteringprompt_t  *chars;     /* sets a glyph's codepoints */
+  promptbox_t        *chars;     /* sets a glyph's codepoints */
   int                 chars_gid; /* the glyph chars shows, or -1 */
-  letteringprompt_t  *find;      /* selects the glyph of a character */
+  promptbox_t        *find;      /* selects the glyph of a character */
+  promptbox_t        *populate;  /* adds box glyphs for a Unicode range */
   letteringtransform_t *transform; /* thickens or outlines the targets */
   wuss_saveas_t      *pv_saveas; /* saves the preview as a PNG */
   int                 grid_scale; /* 1..LT_SCALES */
@@ -339,7 +412,9 @@ typedef struct lettering
   wuss_menu_t         pv_menu;
   wuss_menu_item_t    pv_items[LT_PV__COUNT];
   wuss_menu_t         sample_menu;
-  wuss_menu_item_t    sample_items[LT_SAMPLES];
+  wuss_menu_item_t    sample_items[LT_SAMPLES + 1]; /* + Languages */
+  wuss_menu_t         language_menu;
+  wuss_menu_item_t    language_items[LT_LANGUAGES];
   wuss_menu_t         scale_menu;
   wuss_menu_item_t    scale_items[LT_SCALES];
   textstyle_t         style;     /* the preview's spacing, alignment and
@@ -404,12 +479,7 @@ static const taskapp_desc_t lettering_desc =
 
 static void lettering_report(wuss_t *wuss, const char *message)
 {
-  char glyph[TASKAPP_GLYPH_NAME_MAX];
-
-  taskapp_glyph_name("Lettering", glyph);
-  (void) wuss_error_report(wuss, glyph, "Lettering", message,
-                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
-                           NULL, NULL);
+  taskapp_report(wuss, "Lettering", message);
 }
 
 /* taskapp_desc_t::modified: instance is the lettering_t */
@@ -422,7 +492,7 @@ static bool lettering_modified(void *instance)
   return lt->font != NULL && (lt->pos != lt->saved_pos || lt->untracked);
 }
 
-/* title the grid "LEAF: Lettering", starred while modified */
+/* title the grid for its font, starred while modified */
 static void lettering_title(lettering_t *lt)
 {
   if (lt->base.window == NULL)
@@ -910,6 +980,18 @@ static int lettering_next_target(const lettering_t *lt, int *i)
   return -1;
 }
 
+/* the only glyph an operation acts on, or -1 for none or several */
+static int lettering_sole_target(const lettering_t *lt)
+{
+  int i;
+  int gid;
+
+  i   = 0;
+  gid = lettering_next_target(lt, &i);
+
+  return lettering_next_target(lt, &i) < 0 ? gid : -1;
+}
+
 /* the ink op gives pixel (x, y) of a glyph that was before */
 static int lettering_op_ink(const lettering_t   *lt,
                             int                  op,
@@ -1130,14 +1212,14 @@ static void lettering_move_baseline(lettering_t *lt, int delta)
   lettering_refresh(lt);
 }
 
-/* another row of 32 blank glyphs. Not undoable */
-static result_t lettering_add_row(lettering_t *lt)
+/* add rows of 32 blank glyphs. Not undoable */
+static result_t lettering_add_rows(lettering_t *lt, int rows)
 {
   result_t rc;
 
   lettering_end_stroke(lt);
 
-  rc = bmfont_add_rows(lt->font, 1);
+  rc = bmfont_add_rows(lt->font, rows);
   if (rc != result_OK)
     return rc;
 
@@ -1175,7 +1257,8 @@ static void lettering_item(wuss_gridview_t      *gridview,
 
 /* wuss_gridview_draw_fn_t: a glyph's first codepoint above its ink, with a
  * corner tick if it has more. A glyph no codepoint maps to is drawn in a
- * lighter grey, under the codepoint the implicit cmap would give it */
+ * lighter grey, under the codepoint the implicit cmap would give it, and
+ * its label turns white when selected */
 static result_t lettering_draw_cell(wuss_gridview_t    *gv,
                                     const wuss_event_t *event,
                                     int                 index,
@@ -1226,8 +1309,18 @@ static result_t lettering_draw_cell(wuss_gridview_t    *gv,
   snprintf(label, sizeof(label), "%04lX", cp);
   pos.x = screen_box->x0 + LT_PAD;
   pos.y = screen_box->y0 + LT_PAD + sys_ascent;
-  (void) bmfont_draw(sys, scr, label, (int) strlen(label), fg, bg, NULL, &pos,
-                     NULL);
+  if (ncps <= 0 && wuss_gridview_is_selected(gv, index))
+  {
+    /* selected and unallocated: a white label so the selection shows. In 16
+     * colours the selection tint snaps to the same grey as fg */
+    (void) bmfont_draw(sys, scr, label, (int) strlen(label),
+                       colour_rgb(0xFF, 0xFF, 0xFF), bg, NULL, &pos, NULL);
+  }
+  else
+  {
+    (void) bmfont_draw(sys, scr, label, (int) strlen(label), fg, bg, NULL,
+                       &pos, NULL);
+  }
 
   /* a triangle in the top right corner, inside the grid rule */
   if (ncps > 1)
@@ -1595,17 +1688,22 @@ static void lettering_editor_zoom(lettering_t        *lt,
                                   lettering_editor_t *ed,
                                   int                 zoom)
 {
-  size2d_t size;
+  displaymenu_anchor_t anchor;
+  size2d_t             size;
 
   zoom = CLAMP(zoom, 0, (int) NELEMS(lettering_zooms) - 1);
   if (zoom == ed->zoom)
     return;
 
+  anchor   = displaymenu_anchor_get(lt->base.wuss, ed->window,
+                                    POINT(LT_INSET, LT_INSET),
+                                    lettering_zooms[ed->zoom] * 100);
   ed->zoom = zoom;
   size     = lettering_editor_size(lt, zoom);
   (void) wuss_window_set_doc(ed->window, size);
   (void) wuss_window_resize(ed->window, size);
-  wuss_window_invalidate_visible(ed->window);
+  displaymenu_anchor_restore(&anchor, ed->window, POINT(LT_INSET, LT_INSET),
+                             lettering_zooms[zoom] * 100);
 }
 
 /* the cell, with the pixel grid from LT_GRID_ZOOM; the baseline and the
@@ -2360,8 +2458,8 @@ static int lettering_parse_cps(const char    *text,
   return n;
 }
 
-/* letteringprompt_fill_fn_t: the codepoints of the glyph whose editor the
- * menu is open on, with runs as ranges. opaque is the lettering_t */
+/* promptbox_fill_fn_t: the codepoints of the one glyph that the Edit menu
+ * acts on, with runs as ranges. opaque is the lettering_t */
 static void lettering_chars_fill(char *text, size_t size, void *opaque)
 {
   lettering_t  *lt;
@@ -2374,7 +2472,7 @@ static void lettering_chars_fill(char *text, size_t size, void *opaque)
 
   lt = opaque;
 
-  lt->chars_gid = lt->target >= 0 ? lt->editors[lt->target].gid : -1;
+  lt->chars_gid = lettering_sole_target(lt);
   if (lt->chars_gid < 0)
     return;
 
@@ -2402,7 +2500,7 @@ static void lettering_chars_fill(char *text, size_t size, void *opaque)
   }
 }
 
-/* letteringprompt_accept_fn_t: give the glyph the codepoints in text, as one
+/* promptbox_accept_fn_t: give the glyph the codepoints in text, as one
  * undo step. Any mapped to another glyph move. opaque is the lettering_t */
 static result_t lettering_chars_accept(const char *text, void *opaque)
 {
@@ -2465,6 +2563,7 @@ static result_t lettering_chars_accept(const char *text, void *opaque)
   rc = bmfont_set_codepoints(lt->font, gid, cps, n);
   lettering_commit(lt, 0); /* only OOM fails, and leaves a valid cmap */
   lettering_refresh(lt);
+  lettering_menu_update(lt); /* the Edit row names the glyph's character */
   if (rc != result_OK)
     return rc;
 
@@ -2482,7 +2581,7 @@ static result_t lettering_chars_accept(const char *text, void *opaque)
 
 /* ----- the Find box ----- */
 
-/* letteringprompt_fill_fn_t: start empty */
+/* promptbox_fill_fn_t: start empty */
 static void lettering_find_fill(char *text, size_t size, void *opaque)
 {
   NOT_USED(text);
@@ -2490,7 +2589,7 @@ static void lettering_find_fill(char *text, size_t size, void *opaque)
   NOT_USED(opaque);
 }
 
-/* letteringprompt_accept_fn_t: select the glyph of the first character in
+/* promptbox_accept_fn_t: select the glyph of the first character in
  * text, written as for the Characters box. opaque is the lettering_t */
 static result_t lettering_find_accept(const char *text, void *opaque)
 {
@@ -2530,6 +2629,145 @@ static result_t lettering_find_accept(const char *text, void *opaque)
   lettering_menu_update(lt);
 
   return result_OK;
+}
+
+/* ----- the Populate box ----- */
+
+/* promptbox_fill_fn_t: start with an example, to show the format */
+static void lettering_populate_fill(char *text, size_t size, void *opaque)
+{
+  NOT_USED(opaque);
+
+  snprintf(text, size, "U+0100, 128");
+}
+
+/* parse text as a base, U+0100 or the character itself, and a decimal
+ * length, apart by commas or spaces. Returns zero if it does not parse or
+ * the range is too long or leaves Unicode */
+static int lettering_parse_range(const char    *text,
+                                 unsigned long *base,
+                                 int           *length)
+{
+  const char *p;
+  char       *end;
+  long        n;
+
+  p = text + strspn(text, " ");
+  if (*p == '\0')
+    return 0;
+
+  if (lettering_is_uplus(p))
+  {
+    *base = strtoul(p + 2, &end, 16);
+    p     = end;
+  }
+  else
+  {
+    p += utf8_decode(p, (int) strlen(p), base);
+  }
+
+  if (*p != ',' && *p != ' ')
+    return 0;
+  p += strspn(p, ", ");
+  if (!isdigit((unsigned char) *p))
+    return 0;
+  n = strtol(p, &end, 10);
+  if (end[strspn(end, " ")] != '\0')
+    return 0;
+
+  if (n < 1 || n > LT_POPULATE_MAX || *base > 0x10FFFF ||
+      (unsigned long) n > 0x10FFFF - *base + 1)
+    return 0;
+
+  *length = (int) n;
+  return 1;
+}
+
+/* give each of the length codepoints from base a box glyph, unless it has a
+ * glyph already, as one undo step. Undo leaves any rows added, blank */
+static result_t lettering_populate(lettering_t  *lt,
+                                   unsigned long base,
+                                   int           length)
+{
+  result_t rc;
+  int     *gids;
+  int      need;
+  int      first;
+  int      i;
+
+  lettering_end_stroke(lt);
+
+  gids = malloc((size_t) length * sizeof(*gids));
+  if (gids == NULL)
+    return result_OOM;
+
+  need  = letteringface_populate_plan(lt->font, base, length, gids);
+  first = -1;
+  for (i = 0; i < length && first < 0; i++)
+    first = gids[i];
+  if (first < 0)
+  {
+    lettering_report(lt->base.wuss,
+                     "Every character in that range already has a glyph.");
+    rc = result_OK;
+    goto exit;
+  }
+
+  /* make the cmap explicit, so that new rows and advances map nothing */
+  rc = lettering_move_codepoints(lt, 0, 0);
+  if (rc != result_OK)
+    goto exit;
+
+  if (need > lt->count)
+  {
+    rc = lettering_add_rows(lt, DIVIDE_ROUNDING_UP(need - lt->count, 32));
+    if (rc != result_OK)
+      goto exit;
+  }
+
+  rc = lettering_begin_map(lt);
+  if (rc != result_OK)
+    goto exit;
+
+  for (i = 0; i < length && rc == result_OK; i++)
+  {
+    if (gids[i] < 0)
+      continue;
+    (void) lettering_touch(lt, gids[i]);
+    rc = letteringface_populate(lt->font, gids[i], base + (unsigned long) i);
+  }
+
+  lettering_commit(lt, 0); /* only OOM fails, and leaves a valid cmap */
+  lettering_refresh(lt);
+  wuss_gridview_select(lt->gv, first);
+  lettering_menu_update(lt);
+
+exit:
+  free(gids);
+
+  return rc;
+}
+
+/* promptbox_accept_fn_t: opaque is the lettering_t */
+static result_t lettering_populate_accept(const char *text, void *opaque)
+{
+  lettering_t  *lt;
+  unsigned long base;
+  int           length;
+  char          message[160];
+
+  lt = opaque;
+
+  if (!lettering_parse_range(text, &base, &length))
+  {
+    snprintf(message, sizeof(message),
+             "Write the first character and how many, such as U+0100, 128. "
+             "The most is %d at a time, up to U+10FFFF.", LT_POPULATE_MAX);
+    lettering_report(lt->base.wuss, message);
+    return result_OK;
+  }
+
+  return lettering_populate(lt, base, length);
 }
 
 /* ----- compact ----- */
@@ -2727,6 +2965,8 @@ static void lettering_menu_update(lettering_t *lt)
                    targets && g.clip.ink != NULL);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_CLEAR, targets);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_TRANSFORM, targets);
+  lettering_enable(lt, &lt->edit_menu, LT_EDIT_CHARACTERS,
+                   lettering_sole_target(lt) >= 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_ALL, lt->target < 0);
   lettering_enable(lt, &lt->edit_menu, LT_EDIT_SELECT_NONE,
                    lt->target < 0 && wuss_gridview_selected_count(lt->gv) > 0);
@@ -2753,13 +2993,15 @@ static void lettering_menu_update(lettering_t *lt)
 }
 
 /* taskapp_desc_t::open_menu: the icon bar menu's "Open face" submenu,
- * fetched each time as the fontmenu may have been rebuilt elsewhere */
+ * fetched each time as the fontmenu may have been rebuilt elsewhere. The
+ * symbol font is no text font but is as editable as any */
 static const wuss_menu_t *lettering_fontmenu(wuss_t *wuss)
 {
   return wuss_fontmenu_menu(wuss,
                             pathf("%s/resources/bmfonts",
                                   wuss_get_resources(wuss)),
-                            "Face", wuss_FONTMENU_NESTED);
+                            "Face",
+                            wuss_FONTMENU_NESTED | wuss_FONTMENU_SYSTEM);
 }
 
 /* taskapp_desc_t::open_select: open the face picked from the fontmenu */
@@ -2800,18 +3042,23 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_TRANSFORM, "Transform",
                         wuss_MENU_ITEM_PRE_OPEN,
                         letteringtransform_window(lt->transform));
+  WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_CHARACTERS, "Characters",
+                        wuss_MENU_ITEM_PRE_OPEN, promptbox_window(lt->chars));
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_ALL, "Select all",
                           wuss_MENU_ITEM_DASHED, "^A");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_EDIT_SELECT_NONE, "Clear selection",
                           wuss_MENU_ITEM_NONE, "^Z");
   WUSS_MENU_ITEM_WINDOW(items, LT_EDIT_FIND, "Find", wuss_MENU_ITEM_DASHED |
                         wuss_MENU_ITEM_PRE_OPEN,
-                        letteringprompt_window(lt->find));
+                        promptbox_window(lt->find));
   items[LT_EDIT_FIND].shortcut = "F4"; /* opens the box on its own */
   WUSS_MENU_TITLE(lt->edit_menu, "Edit", items, LT_EDIT__COUNT);
 
   items = lt->face_items;
   WUSS_MENU_ITEM(items, LT_FACE_ADD_ROW, "Add row", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_WINDOW(items, LT_FACE_POPULATE, "Populate",
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        promptbox_window(lt->populate));
   WUSS_MENU_ITEM_MENU(items, LT_FACE_CELL, "Cell", wuss_MENU_ITEM_NONE,
                       &lt->cell_menu);
   WUSS_MENU_ITEM(items, LT_FACE_TRIM, "Trim", wuss_MENU_ITEM_NONE);
@@ -2853,9 +3100,6 @@ static void lettering_menus_build(lettering_t *lt)
                           wuss_MENU_ITEM_NONE, WUSS_MENU_SHIFT "H");
   WUSS_MENU_ITEM_SHORTCUT(items, LT_GLYPH_FLIP_V, "Flip vertically",
                           wuss_MENU_ITEM_NONE, WUSS_MENU_SHIFT "V");
-  WUSS_MENU_ITEM_WINDOW(items, LT_GLYPH_CHARACTERS, "Characters",
-                        wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
-                        letteringprompt_window(lt->chars));
   WUSS_MENU_TITLE(lt->glyph_menu, "Glyph", items, LT_GLYPH__COUNT);
 
   for (i = 0; i < LT_NIB__COUNT; i++)
@@ -2881,7 +3125,15 @@ static void lettering_menus_build(lettering_t *lt)
                    (lettering_samples[i].name != NULL) ?
                      lettering_samples[i].name : lettering_samples[i].text,
                    wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(lt->sample_menu, "Sample", lt->sample_items, LT_SAMPLES);
+  for (i = 0; i < LT_LANGUAGES; i++)
+    WUSS_MENU_ITEM(lt->language_items, i, lettering_languages[i].name,
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->language_menu, "Languages", lt->language_items,
+                  LT_LANGUAGES);
+  WUSS_MENU_ITEM_MENU(lt->sample_items, LT_SAMPLES, "Languages",
+                      wuss_MENU_ITEM_NONE, &lt->language_menu);
+  WUSS_MENU_TITLE(lt->sample_menu, "Sample", lt->sample_items,
+                  LT_SAMPLES + 1);
 
   for (i = 0; i < LT_SCALES; i++)
     WUSS_MENU_ITEM(lt->scale_items, i, lettering_scale_names[i],
@@ -2960,7 +3212,7 @@ static result_t lettering_edit_select(lettering_t *lt, int index)
     wuss_gridview_clear_selection(lt->gv);
     break;
   case LT_EDIT_FIND: /* only by its key: a click on the row opens the leaf */
-    return letteringprompt_open(lt->find);
+    return promptbox_open(lt->find);
   default:
     break;
   }
@@ -3025,7 +3277,7 @@ static result_t lettering_face_select(lettering_t *lt, int index)
   switch (index)
   {
   case LT_FACE_ADD_ROW:
-    return lettering_add_row(lt);
+    return lettering_add_rows(lt, 1);
   case LT_FACE_TRIM:
     if (!letteringface_trim_edges(lt->font, edges))
       break;
@@ -3097,13 +3349,15 @@ static result_t lettering_menu_select(lettering_t        *lt,
     return result_OK;
   }
 
-  if (menu == &lt->sample_menu)
+  if (menu == &lt->sample_menu || menu == &lt->language_menu)
   {
-    if (lt->field == NULL)
+    if (lt->field == NULL || (menu == &lt->sample_menu && index >= LT_SAMPLES))
       return result_OK;
 
     rc = wuss_icon_set_text(lt->preview, lt->field,
-                            lettering_sample_text(lt, index));
+                            (menu == &lt->language_menu) ?
+                              lettering_languages[index].text :
+                              lettering_sample_text(lt, index));
     if (rc != result_OK)
       return rc;
 
@@ -3172,10 +3426,12 @@ static void lettering_quit(lettering_t *lt)
   lettering_map_free(&lt->pend_map);
   mdtext_free(&lt->md);
   free(lt->charset);
-  letteringprompt_destroy(lt->chars);
+  promptbox_destroy(lt->chars);
   lt->chars = NULL;
-  letteringprompt_destroy(lt->find);
+  promptbox_destroy(lt->find);
   lt->find = NULL;
+  promptbox_destroy(lt->populate);
+  lt->populate = NULL;
   letteringtransform_destroy(lt->transform);
   lt->transform = NULL;
   wuss_saveas_destroy(lt->pv_saveas);
@@ -3284,6 +3540,7 @@ static result_t lettering_key(lettering_t        *lt,
 {
   result_t rc;
   int      e;
+  int      scale;
 
   if (window != NULL && window == lt->preview)
     return wuss_menu_dispatch_shortcut(lt->base.delegate, &lt->pv_menu, event);
@@ -3306,12 +3563,23 @@ static result_t lettering_key(lettering_t        *lt,
   if (e >= 0)
     return lettering_editor_key(lt, e, event);
 
-  /* 1 to 4 set the grid's scale */
-  if (window == lt->base.window && event->data.key.code >= '1' &&
-      event->data.key.code < '1' + LT_SCALES)
+  /* 1 to 4 set the grid's scale; + and - step it */
+  if (window == lt->base.window)
   {
-    lettering_set_grid_scale(lt, event->data.key.code - '0');
-    return result_OK;
+    scale = 0;
+    if (event->data.key.code >= '1' && event->data.key.code < '1' + LT_SCALES)
+      scale = event->data.key.code - '0';
+    else if (event->data.key.code == '+' || event->data.key.code == '=')
+      scale = MIN(lt->grid_scale + 1, LT_SCALES);
+    else if (event->data.key.code == '-')
+      scale = MAX(lt->grid_scale - 1, 1);
+
+    if (scale > 0)
+    {
+      if (scale != lt->grid_scale)
+        lettering_set_grid_scale(lt, scale);
+      return result_OK;
+    }
   }
 
   if (window == lt->base.window &&
@@ -3319,6 +3587,39 @@ static result_t lettering_key(lettering_t        *lt,
     return rc;
 
   return result_WUSS_KEY_UNCLAIMED;
+}
+
+/* Ctrl and the wheel step the zoom of whichever window is under the pointer */
+static void lettering_wheel(lettering_t        *lt,
+                            wuss_window_t      *window,
+                            const wuss_event_t *event)
+{
+  int step;
+  int e;
+  int scale;
+
+  if ((event->data.scroll.modifiers & wuss_KEY_MOD_CTRL) == 0 ||
+      event->data.scroll.delta == 0)
+    return;
+
+  step = event->data.scroll.delta > 0 ? 1 : -1;
+  e    = lettering_editor_of(lt, window);
+  if (e >= 0)
+  {
+    lettering_editor_zoom(lt, &lt->editors[e], lt->editors[e].zoom + step);
+  }
+  else if (window == lt->base.window)
+  {
+    scale = CLAMP(lt->grid_scale + step, 1, LT_SCALES);
+    if (scale != lt->grid_scale)
+      lettering_set_grid_scale(lt, scale);
+  }
+  else if (window == lt->preview)
+  {
+    lt->scale = CLAMP(lt->scale + step, 1, LT_SCALES);
+    lettering_pv_ticks(lt);
+    wuss_window_invalidate_visible(lt->preview);
+  }
 }
 
 static result_t lettering_handle(wuss_window_t      *window,
@@ -3350,6 +3651,10 @@ static result_t lettering_handle(wuss_window_t      *window,
 
   case wuss_EVENT_MOUSE:
     return lettering_mouse(lt, window, event);
+
+  case wuss_EVENT_SCROLL:
+    lettering_wheel(lt, window, event);
+    return result_OK;
 
   case wuss_EVENT_KEY:
     return lettering_key(lt, window, event);
@@ -3505,6 +3810,7 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   wuss_gridview_set_layout(lt->gv, 32, 1, wuss_STD_INSET);
   wuss_gridview_set_draw(lt->gv, lettering_draw_cell, 1);
   wuss_gridview_set_drag(lt->gv, lettering_drag);
+  wuss_gridview_set_ranges(lt->gv, 1);
   wuss_gridview_set_background(lt->gv, colour_rgb(0xFF, 0xFF, 0xFF));
   wuss_gridview_set_cell_size(lt->gv, cell);
   (void) wuss_window_resize(lt->base.window,
@@ -3516,15 +3822,22 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
     return rc;
 
   lt->chars_gid = -1;
-  rc = letteringprompt_create(lt->base.wuss, "Characters", "Set",
-                              lettering_chars_fill, lettering_chars_accept, lt,
-                              &lt->chars);
+  rc = promptbox_create(lt->base.wuss, &lt->edit_items[LT_EDIT_CHARACTERS],
+                        "Characters", "Set", lettering_chars_fill,
+                        lettering_chars_accept, lt, &lt->chars);
   if (rc != result_OK)
     return rc;
 
-  rc = letteringprompt_create(lt->base.wuss, "Find", "Find",
-                              lettering_find_fill, lettering_find_accept, lt,
-                              &lt->find);
+  rc = promptbox_create(lt->base.wuss, &lt->edit_items[LT_EDIT_FIND],
+                        "Find", "Find", lettering_find_fill,
+                        lettering_find_accept, lt, &lt->find);
+  if (rc != result_OK)
+    return rc;
+
+  rc = promptbox_create(lt->base.wuss, &lt->face_items[LT_FACE_POPULATE],
+                        "Populate: Base, Length", "Populate",
+                        lettering_populate_fill, lettering_populate_accept,
+                        lt, &lt->populate);
   if (rc != result_OK)
     return rc;
 

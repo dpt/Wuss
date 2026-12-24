@@ -33,8 +33,11 @@
 #define PN_DEFAULT_W 640
 #define PN_DEFAULT_H 480
 
-/* the background swatches: black, white, then transparent */
-#define PN_BG_MAX      3
+/* the background swatches: black, white, then transparent; or, once
+ * paintingnew_offer_palette is called, the desktop palette, transparent, then
+ * the current background if it is neither */
+#define PN_BG_DEFAULT  3
+#define PN_BG_MAX      (wuss_SYSTEM_PALETTE_LENGTH + 2)
 #define PN_SWATCH      14  /* swatch size */
 #define PN_SWATCH_GAP  2
 
@@ -190,12 +193,7 @@ static int paintingnew_read_size(const paintingnew_t *pn, int which)
  * of */
 static void paintingnew_dismiss(paintingnew_t *pn)
 {
-  if (pn->menu_handle != NULL)
-    wuss_menu_close(pn->menu_handle);
-  else
-    wuss_menu_dismiss(pn->leaf_handle);
-  pn->menu_handle = NULL;
-  pn->leaf_handle = NULL;
+  wuss_menu_dismiss_window(&pn->menu_handle, &pn->leaf_handle);
 }
 
 static result_t paintingnew_action_cancel(wuss_button_t button, void *opaque)
@@ -240,6 +238,7 @@ static result_t paintingnew_action_create(wuss_button_t button, void *opaque)
 static result_t paintingnew_layout(const wuss_t *wuss,
                                    const char   *action,
                                    int           with_depth,
+                                   int           nswatches,
                                    size2d_t     *size,
                                    box_t         boxes[PN_ST__LIMIT])
 {
@@ -293,7 +292,7 @@ static result_t paintingnew_layout(const wuss_t *wuss,
   items[PN_ST_X_LABEL].axis_size      = task_text_width(wuss, "x");
   items[PN_ST_HEIGHT].axis_size       = field_w;
   items[PN_ST_BG_LABEL].axis_size     = task_text_width(wuss, "Background");
-  items[PN_ST_BG].axis_size  = PN_BG_MAX * (PN_SWATCH + PN_SWATCH_GAP) -
+  items[PN_ST_BG].axis_size  = nswatches * (PN_SWATCH + PN_SWATCH_GAP) -
                                PN_SWATCH_GAP;
   items[PN_ST_BG].cross_size = PN_SWATCH;
   items[PN_ST_CANCEL].axis_size =
@@ -394,8 +393,8 @@ static result_t paintingnew_relayout(paintingnew_t *pn)
   wuss_window_t *window;
   int            i;
 
-  rc = paintingnew_layout(pn->wuss, pn->action, pn->with_depth, &size,
-                          boxes);
+  rc = paintingnew_layout(pn->wuss, pn->action, pn->with_depth,
+                          pn->swatches.ncolours, &size, boxes);
   if (rc != result_OK)
     return rc;
 
@@ -468,10 +467,8 @@ static result_t paintingnew_handle(wuss_window_t      *window,
     return wuss_menu_open_window_now(event->data.pre_show.handle,
                                      event->data.pre_show.index);
 
-  case wuss_EVENT_SHOW:
-    /* not on PRE_SHOW: a still-hidden window cannot take the focus */
-    (void) wuss_icon_set_caret(window, pn->icons[PN_ICON_WIDTH], -1);
-    return result_OK;
+  /* no wuss_EVENT_SHOW: the menu puts the caret in the width field, and taking
+   * the focus before it does would stop it giving the focus back on closing */
 
   case wuss_EVENT_RELAYOUT:
     return paintingnew_relayout(pn);
@@ -534,11 +531,12 @@ result_t paintingnew_create(paintingnew_t          **slot,
   pn->swatches.gap      = PN_SWATCH_GAP;
   pn->swatches.outline  = 1;
   pn->swatches.colours  = pn->bg;
-  pn->swatches.ncolours = PN_BG_MAX;
-  pn->swatches.columns  = PN_BG_MAX;
+  pn->swatches.ncolours = PN_BG_DEFAULT;
+  pn->swatches.columns  = PN_BG_DEFAULT;
 
   /* our own window, not wuss_dialogue_create's, which takes no redraws */
-  rc = paintingnew_layout(wuss, action, with_depth, &size, boxes);
+  rc = paintingnew_layout(wuss, action, with_depth, PN_BG_DEFAULT, &size,
+                          boxes);
   if (rc == result_OK)
   {
     content = (box_t) BOX_POS_SIZE(0, 0, size.w, size.h);
@@ -611,6 +609,31 @@ void paintingnew_set_size(paintingnew_t *pn, size2d_t size)
   (void) wuss_icon_set_text(win, pn->icons[PN_ICON_WIDTH], text);
   snprintf(text, sizeof(text), "%d", size.h);
   (void) wuss_icon_set_text(win, pn->icons[PN_ICON_HEIGHT], text);
+}
+
+result_t paintingnew_offer_palette(paintingnew_t *pn, colour_t bg)
+{
+  const colour_t *palette;
+  int             npalette;
+  int             n;
+  int             i;
+
+  palette = wuss_get_palette(pn->wuss, &npalette);
+  n       = MIN(npalette, wuss_SYSTEM_PALETTE_LENGTH);
+  memcpy(pn->bg, palette, n * sizeof(*palette));
+  pn->bg[n++] = colour_rgba(0x00, 0x00, 0x00, 0x00);
+
+  for (i = 0; i < n; i++)
+    if (pn->bg[i].primary == bg.primary)
+      break;
+  if (i == n)
+    pn->bg[n++] = bg;
+
+  pn->swatches.selected = i;
+  pn->swatches.ncolours = n;
+  pn->swatches.columns  = n;
+
+  return paintingnew_relayout(pn);
 }
 
 wuss_window_t *paintingnew_window(const paintingnew_t *pn)

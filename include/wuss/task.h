@@ -272,11 +272,15 @@ typedef struct wuss_event
     iconbar_icon;
 
     /** wuss_EVENT_SCROLL: point is window-local content coordinates, as
-     * per mouse. delta's sign and units are as passed to wuss_scroll. */
+     * per mouse. delta's sign and units are as passed to wuss_scroll.
+     * modifiers are the keys held, as last passed to wuss_set_modifiers. The
+     * window has already scrolled, sideways with Shift, unless Ctrl is held:
+     * that wheel is the task's, to zoom with. */
     struct
     {
-      point_t point;
-      int     delta;
+      point_t              point;
+      int                  delta;
+      wuss_key_modifiers_t modifiers;
     }
     scroll;
 
@@ -664,12 +668,14 @@ result_t wuss_task_show_all(wuss_t *wuss);
  * handler while wuss is walking the task list (wuss_idle, wuss_set_palette):
  * its children vanish from under the walk. A child that self-destructs
  * earlier (autoclose) just leaves. Pass NULL to stop; the setting is not
- * scoped, so pair every set with a clear.
+ * scoped, so pair every set with a clear, or with a restore of the returned
+ * parent where the caller may have set one.
  *
  * \param[in] wuss   Window manager.
  * \param[in] parent Task to parent new tasks to, or NULL for none.
+ * \return The parent this replaces, or NULL if there was none.
  */
-void wuss_set_task_parent(wuss_t *wuss, wuss_task_t *parent);
+wuss_task_t *wuss_set_task_parent(wuss_t *wuss, wuss_task_t *parent);
 
 #ifdef WUSS_ICONS
 

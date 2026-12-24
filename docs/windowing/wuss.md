@@ -57,7 +57,7 @@ Wuss copies the descriptors in. It does not own the fonts. Slot use:
 
 - **slot `wuss_FONT_SLOT_REGULAR` (0)** — the system font: titlebar labels, menu rows, and any icon that does not select another weight. `wuss_get_font` also reads it back, for a task that wants to draw its own content in the same face.
 - **slot `wuss_FONT_SLOT_BOLD` (1)** — the bold weight, if supplied. Window and menu titles draw from it, and fall back to `wuss_FONT_SLOT_REGULAR`.
-- **slot `wuss_FONT_SLOT_SYMBOL` (2)** — an optional symbol font. Wuss draws the menu tick and submenu arrow from it as glyphs. Without it, Wuss draws them as vector strokes.
+- **slot `wuss_FONT_SLOT_SYMBOL` (2)** — an optional symbol font. Wuss draws the menu tick and submenu arrow from it as glyphs. Without it, Wuss draws them as vector strokes. It is also the fallback for text: a non-ASCII character missing from a font in another slot, or from a font in the font cache, is drawn from it. ASCII never falls back, because Symbols keys pictograms on ASCII codes. A character missing from both fonts draws as the box.
 - **slot `wuss_FONT_SLOT_ITALIC` (3)** — the italic face, if supplied. Wuss does not draw in it. Reading and Jottings draw Markdown `*italic*` spans in it.
 - **slot `wuss_FONT_SLOT_BOLD_ITALIC` (4)** — the bold italic face, if supplied. Wuss does not draw in it, and an icon cannot select it. Reading and Jottings draw Markdown `***bold italic***` spans in it.
 
@@ -223,7 +223,7 @@ typedef struct wuss_event
     struct { screen_t *scr; const box_t *content; }                                 redraw;
     struct { wuss_mouse_action_t action; point_t point; wuss_button_t button; }     mouse;
     struct { wuss_icon_t *icon; wuss_mouse_action_t action; wuss_button_t button; } icon;
-    struct { point_t point; int delta; }                                            scroll;
+    struct { point_t point; int delta; wuss_key_modifiers_t modifiers; }            scroll;
   }
   data;
 }
@@ -261,6 +261,8 @@ When `wuss_config_t::mouse.outline_drags` is set (the Configuring task's "Solid 
 
 In a gridview whose items the user can reorder, call `wuss_gridview_set_ordered`. A drag within the grid then moves the whole selection, and an I-beam insertion marker shows where it will land. At the drop, the task asks `wuss_gridview_insertion` for that place and moves its own items. The task must forward `wuss_EVENT_IDLE` to the gridview. The effect stack uses it.
 
+Call `wuss_gridview_set_ranges` to make SHIFT clicks in a gridview select and deselect ranges. It is off by default because some tasks, such as Filing, give SHIFT clicks and drags another meaning. Lettering uses it.
+
 ### Grabbing
 
 `wuss_drag_start_grab(wuss, window)` starts a core drag that draws nothing. It scrolls `window` instead, and keeps the content under the pointer as the pointer moves. Call it from the handler of a content `wuss_MOUSE_DOWN`.
@@ -285,7 +287,7 @@ Resizing and Viewing use it for their document areas.
 
 ## Scrolling
 
-Each window has a scroll offset, `(0, 0)` by default. It is the point in the task's virtual content space that appears at the content area's top-left. `wuss_window_set_scroll(window, x, y)` moves it, and invalidates the content area so the next redraw uses the new offset. `wuss_window_get_scroll` reads it back. `wuss_scroll` applies this offset itself as Wuss's default scroll action, clamped to `doc` (set at window creation). It then also delivers `wuss_EVENT_SCROLL` to the task, if the task has a handle:
+Each window has a scroll offset, `(0, 0)` by default. It is the point in the task's virtual content space that appears at the content area's top-left. `wuss_window_set_scroll(window, x, y)` moves it, and invalidates the content area so the next redraw uses the new offset. `wuss_window_get_scroll` reads it back. `wuss_scroll` applies this offset itself as Wuss's default scroll action, clamped to `doc` (set at window creation). With Shift held (see `wuss_set_modifiers`), it scrolls sideways. With Ctrl held, it does not scroll, so that the task can zoom. It then also delivers `wuss_EVENT_SCROLL` to the task, if the task has a handle. The event carries the modifiers:
 
 - Window-local `x`/`y` in mouse and scroll events are in virtual content space. That is, the scroll offset is already added. `wuss_window_invalidate`'s `local_box` uses the same space.
 - A redraw event's `content` is still the on-screen (unscrolled) content box. A task reads the offset itself with `wuss_window_get_scroll`, to find which part of its content to paint there.
@@ -417,6 +419,18 @@ A writable can have a **validation rule**. The rule limits the characters that t
 - `wuss_iconpool_count(wuss)`.
 - `wuss_iconpool_frame(wuss, index, frame)` → one frame of the entry, or `NULL` out of range (so past the last frame).
 
+**Sections.** Each subdirectory of the pool's directory is a section. Sections only group the files: an icon's name does not include its section, so `files/file_dir.png` is `file_dir`. Names must be unique across the pool. Sections do not nest. The sections of `resources/wuss/iconpool` are:
+
+- `apps`: the apps' own icons (`app_*`) and the Apps icon.
+- `buttons`: option and radio icons, and the pop-up and scale arrows. Pressed forms end in `-p`.
+- `effects`: the effect stack's glyphs (`effect_*`), for Effecting and Texturing.
+- `files`: filetype and directory icons (`file_*`).
+- `painting`: tool images that Painting and the mask editor share.
+- `pointers`: the pointer shapes (`ptr_*`) and the hourglass.
+- `reports`: the error, warning, information and question icons.
+
+The backdrop image, `wuss.png`, is at the top level. Put an icon that only one task uses in that task's private pool. Put an icon that two tasks use in a section here.
+
 **Sprite sheets.** A leafname that ends `_<w>x<h>` (decimal, no leading zero, both at least 1), e.g. `duck_24x24.png`, is a sprite sheet: a uniform grid of `w`×`h` cells.
 
 - It loads as one entry, named without the suffix (`duck`), and split into frames. Wuss RLE-compresses each frame.
@@ -449,7 +463,7 @@ Both replace the task's pool, and load in the same way as the shared pool.
 
 **Icon sets.** The default icons are drawn for the PICO-8 palette. A theme can bring its own icons as an icon set in `resources/icons/<set>/`:
 
-- Shared icons go at the top level of the set. Task icons go in a subdirectory named after the task in lower case, e.g. `resources/icons/RISC-OS/painting/`.
+- Shared icons go at the top level of the set, not in sections. Task icons go in a subdirectory named after the task in lower case, e.g. `resources/icons/RISC-OS/painting/`.
 - `wuss_set_icon_set(wuss, set)` records the set and reloads the shared pool. `NULL` or `""` means the default icons only.
 - `wuss_iconpool_load_resource` and `wuss_task_iconpool_load_resource` load the set's directory first, then the default directory. An icon in the set overrides the default icon of the same name. Any icon that the set does not have falls back to the default one. A missing set directory gives the default icons.
 - Choose the set at startup, before any icon or task borrows from the pool. The `wuss` app does this from the theme's `icons` key. A theme change in Configuring does not swap the icons until the next start.
@@ -497,7 +511,7 @@ A double ADJUST click opens the file and then closes the Filing window, as it do
 
 A DataOpen can name a file that no longer exists, for example a stale pin. taskapp still acknowledges it, so that no other app starts for it. It then reports "File 'leaf' not found" and opens no instance.
 
-The `wuss` app's tasks claim types through `taskapp_desc_t::opens`, a 0-terminated list of RISC OS filetype numbers. taskapp acknowledges a message as soon as the type matches. It then opens a new instance and passes it the path through `data_load`. The app itself reports a load that fails, so Filing never reports a second error. The run function in `apps/wuss/tasks/tasks.c` maps PNG (&B60) and JPEG (&C85) to Viewing, and text (&FFF) and Markdown to Reading.
+The `wuss` app's tasks claim types through `taskapp_desc_t::opens`, a 0-terminated list of RISC OS filetype numbers. taskapp acknowledges a message as soon as the type matches. It then opens a new instance and passes it the path through `data_load`. The app itself reports a load that fails, so Filing never reports a second error. The run function in `apps/wuss/tasks/tasks.c` maps PNG (&B60), JPEG (&C85), GIF (&695) and, in builds that fetch ZXGame, ZX Spectrum screens (&1D1) to Viewing, and text (&FFF) and Markdown to Reading.
 
 To open a file in a different app, use Selection > Open with in a Filing window's menu. The submenu lists each app that can open every selected file, whether or not the app is running. Directories are ignored. If no app can open all the selected files, the row is shaded. If all the selected files have the same default app (the app that a double-click starts), that app comes first, above a divider. The other apps are in name order. Apps that take any type (Hexing) come last, below a divider. A pick starts the app if necessary and opens each selected file in a new instance, without a DataOpen broadcast. An app is listed for the types in its `opens`, the types in `taskapp_desc_t::edits` (a 0-terminated list of other types it can edit) and all types if `taskapp_desc_FLAG_EDITS_ANY` is set in `flags`. Each of these needs `data_load`. Filing gets the list and the opener through `filing_set_open_with_fns`. The `wuss` app gives it `tasks_editors` and `tasks_open_with` in `apps/wuss/tasks/tasks.c`.
 
@@ -505,7 +519,7 @@ A drag from a Filing window onto another task's window or icon bar icon sends a 
 
 The reverse trip goes through `wuss_MESSAGE_FILER_OPEN_DIR`. ADJUST on a document window's close icon broadcasts it, with the directory that holds the document as a NUL-terminated path. Filing opens a window on that directory (or brings the existing one to the front). The document window then closes. With Shift held, it stays open. A document that has no file yet (an untitled Painting) only closes. An unsaved jotting is the exception: it will be saved in the Notes directory, so Filing opens that directory. The `wuss` app's document tasks do this through `task_close_adjust` in `apps/wuss/tasks/common/common.h`.
 
-Markdown has no allocated RISC OS filetype. `filetype_RISCOS_MARKDOWN` (&1D0) is a placeholder from the user range until an allocation exists.
+Markdown has no allocated RISC OS filetype. `filetype_RISCOS_MARKDOWN` (&1D0) is a placeholder from the user range until an allocation exists. So is `filetype_RISCOS_ZXSCREEN` (&1D1), for ZX Spectrum screens (`.scr`).
 
 On RISC OS, `io/dirlist` still takes a file's type from its extension, not from the filing system. So a file without an extension is `&FFD` and finds no app.
 

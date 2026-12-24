@@ -139,11 +139,13 @@ result_t textstyle_test(const char *resources)
   textstyle_ticks(&ts, NULL);
   CHECK(ticked(&ts.spacing_menu) == 0 && ticked(&ts.align_menu) == 0);
 
-  printf("test: with None, the background starts transparent\n");
+  printf("test: with None, the background starts white and None is "
+         "transparent\n");
 
   rc = textstyle_init(&ts, fixture.wuss, 1);
   CHECK(rc == result_OK);
-  CHECK(ts.bg == wuss_NO_BACKGROUND);
+  CHECK(ts.bg == wuss_COLOUR_WHITE);
+  ts.bg = wuss_NO_BACKGROUND;
   textstyle_colours(&ts, &fg, &bg);
   CHECK(colour_get_alpha(&bg) == 0);
 

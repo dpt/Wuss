@@ -277,6 +277,7 @@ static void dump(wuss_t *wuss)
   list_t        *link;
   wuss_window_t *window;
   box_t          content;
+  point_t        scroll;
 
   focus = wuss_get_focus(wuss);
 
@@ -287,12 +288,14 @@ static void dump(wuss_t *wuss)
     {
       window = (wuss_window_t *) link;
       wuss_window_get_content_bounds(window, &content);
-      printf("  window \"%s\" %s visible=%d,%d,%d,%d content=%d,%d,%d,%d%s%s"
-             "\n",
+      wuss_window_get_scroll(window, &scroll);
+      printf("  window \"%s\" %s visible=%d,%d,%d,%d content=%d,%d,%d,%d "
+             "scroll=%d,%d%s%s\n",
              wuss_window_get_title(window), stack_names[stack],
              window->visible.x0, window->visible.y0,
              window->visible.x1, window->visible.y1,
              content.x0, content.y0, content.x1, content.y1,
+             scroll.x, scroll.y,
              (window == focus) ? " focus" : "",
              (window->flags & wuss_WINDOW_HIDDEN) ? " hidden" : "");
     }
@@ -494,6 +497,21 @@ bool script_poll(wuss_t *wuss, const bitmap_t *bm, wuss_input_t *ev)
           queue_input(wuss_INPUT_MOUSE_DOWN, pos, button, mods);
         if (cmd[0] != 'd')
           queue_input(wuss_INPUT_MOUSE_UP, pos, button, mods);
+      }
+    }
+    else if (strcmp(cmd, "wheel") == 0)
+    {
+      arg = next_token(&p);
+      if (arg == NULL || !parse_mods(&arg, &mods) || atoi(arg) == 0)
+      {
+        script_error("expected a number of notches", arg);
+      }
+      else if (parse_point(wuss, &p, &pos))
+      {
+        queue_input(wuss_INPUT_MOUSE_MOVE, pos, wuss_BUTTON_NONE,
+                    wuss_KEY_MOD_NONE);
+        queue_input(wuss_INPUT_WHEEL, pos, wuss_BUTTON_NONE, mods);
+        g.queue[g.qtail - 1].wheel = atoi(arg);
       }
     }
     else if (strcmp(cmd, "key") == 0 || strcmp(cmd, "keyup") == 0)

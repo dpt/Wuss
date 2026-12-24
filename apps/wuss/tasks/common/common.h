@@ -109,9 +109,14 @@ static inline result_t task_window_fit(wuss_task_t        *task,
   return wuss_window_set_doc(*window, size);
 }
 
-/* title window for its document: "LEAF: APP", or "*LEAF: APP" when edited,
- * or just "APP" with no document (leaf NULL). A view that scales passes its
- * scale as percent, giving "LEAF at 200%: APP"; others pass 0 */
+/* UTF-8 for U+25C6 BLACK DIAMOND, between a document title's leaf and app.
+ * Drawn from the symbol font. */
+#define TASK_TITLE_DIAMOND "\xE2\x97\x86"
+
+/* title window for its document: "LEAF <> APP" (<> being the diamond), or
+ * "*LEAF <> APP" when edited, or just "APP" with no document (leaf NULL). A
+ * view that scales passes its scale as percent, giving "LEAF at 200% <> APP";
+ * others pass 0 */
 static inline void task_set_doc_title(wuss_window_t *window,
                                       const char    *leaf,
                                       const char    *app,
@@ -123,10 +128,11 @@ static inline void task_set_doc_title(wuss_window_t *window,
   if (leaf == NULL)
     snprintf(title, sizeof(title), "%s", app);
   else if (percent > 0)
-    snprintf(title, sizeof(title), "%s%s at %d%%: %s", edited ? "*" : "",
-             leaf, percent, app);
+    snprintf(title, sizeof(title), "%s%s at %d%% " TASK_TITLE_DIAMOND " %s",
+             edited ? "*" : "", leaf, percent, app);
   else
-    snprintf(title, sizeof(title), "%s%s: %s", edited ? "*" : "", leaf, app);
+    snprintf(title, sizeof(title), "%s%s " TASK_TITLE_DIAMOND " %s",
+             edited ? "*" : "", leaf, app);
 
   wuss_window_set_title(window, title);
 }

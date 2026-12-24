@@ -38,21 +38,17 @@
 typedef struct sv_test_state
 {
   int calls;
-  int choice;
   int percent;
 }
 sv_test_state_t;
 
-static result_t sv_test_choice(wuss_scaleview_choice_t choice,
-                               int                     percent,
-                               void                   *opaque)
+static result_t sv_test_choice(int percent, void *opaque)
 {
   sv_test_state_t *state;
 
   state = opaque;
 
   state->calls++;
-  state->choice  = (int) choice;
   state->percent = percent;
 
   return result_OK;
@@ -89,6 +85,27 @@ static result_t sv_test_click(wuss_t *wuss, const char *text)
     return rc;
 
   return wuss_mouse_click(wuss, p, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+}
+
+/* A task that owns a scaleview and destroys it on QUIT, as the last instance
+ * of an app does */
+static result_t sv_test_owner_handle(wuss_window_t      *window,
+                                     const wuss_event_t *event,
+                                     void               *task_data)
+{
+  wuss_scaleview_t **sv;
+
+  NOT_USED(window);
+
+  sv = task_data;
+
+  if (event->kind == wuss_EVENT_QUIT)
+  {
+    wuss_scaleview_destroy(*sv);
+    *sv = NULL;
+  }
+
+  return result_OK;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -163,8 +180,7 @@ result_t scaleview_test(const char *resources)
   rc = wuss_key(wuss, wuss_KEY_RETURN, wuss_KEY_MOD_NONE, &claimed);
   if (rc != result_OK || !claimed)
     goto Failure;
-  if (state.calls != 1 || state.choice != wuss_SCALEVIEW_SCALE ||
-      state.percent != 150)
+  if (state.calls != 1 || state.percent != 150)
     goto Failure;
 
   printf("test: a preset fills the field and Scale reports it\n");
@@ -176,16 +192,7 @@ result_t scaleview_test(const char *resources)
   rc = sv_test_click(wuss, "Scale");
   if (rc != result_OK)
     goto Failure;
-  if (state.calls != 2 || state.choice != wuss_SCALEVIEW_SCALE ||
-      state.percent != 200)
-    goto Failure;
-
-  printf("test: Fit window reports a fit\n");
-  rc = wuss_scaleview_open(sv, 100);
-  if (rc == result_OK)
-    rc = sv_test_click(wuss, "Fit window");
-  if (rc != result_OK || state.calls != 3 ||
-      state.choice != wuss_SCALEVIEW_FIT_WINDOW || state.percent != 0)
+  if (state.calls != 2 || state.percent != 200)
     goto Failure;
 
   printf("test: Cancel reports nothing; the scale is clamped\n");
@@ -195,7 +202,7 @@ result_t scaleview_test(const char *resources)
   if (rc != result_OK)
     goto Failure; /* the field shows the clamped value */
   rc = sv_test_click(wuss, "Cancel");
-  if (rc != result_OK || state.calls != 3)
+  if (rc != result_OK || state.calls != 2)
     goto Failure;
 
   printf("test: as a PRE_OPEN menu leaf it opens itself and a choice closes "
@@ -236,8 +243,7 @@ result_t scaleview_test(const char *resources)
     rc = wuss_key(wuss, wuss_KEY_RETURN, wuss_KEY_MOD_NONE, &claimed);
     if (rc != result_OK || !claimed)
       goto Failure;
-    if (state.calls != 4 || state.choice != wuss_SCALEVIEW_SCALE ||
-        state.percent != wuss_SCALEVIEW_MIN)
+    if (state.calls != 3 || state.percent != wuss_SCALEVIEW_MIN)
       goto Failure;
     if (wuss__menu_chain(wuss) != NULL)
       goto Failure; /* the whole chain closed, not just the leaf */
@@ -245,6 +251,47 @@ result_t scaleview_test(const char *resources)
 
   wuss_scaleview_destroy(sv);
   sv = NULL;
+
+  printf("test: an app's QUIT may take the task before or after the owner\n");
+  {
+    wuss_task_desc_t desc;
+    wuss_task_t     *app;
+    wuss_task_t     *owner;
+
+    desc.handle    = NULL;
+    desc.task_data = NULL;
+    desc.name      = "App";
+    rc = wuss_task_create(wuss, &desc, &app);
+    if (rc != result_OK)
+      goto Failure;
+
+    /* children go in creation order: the scaleview's task, then its owner */
+    desc.handle    = sv_test_owner_handle;
+    desc.task_data = &sv;
+    desc.name      = "Owner";
+    wuss_set_task_parent(wuss, app);
+    rc = wuss_scaleview_create(wuss, sv_test_choice, &state, &sv);
+    if (rc == result_OK)
+      rc = wuss_task_create(wuss, &desc, &owner);
+    wuss_set_task_parent(wuss, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    wuss_task_destroy(app);
+    if (sv != NULL)
+      goto Failure;
+
+    /* the owner first, left for wuss_destroy to QUIT */
+    rc = wuss_task_create(wuss, &desc, &owner);
+    if (rc == result_OK)
+      rc = wuss_scaleview_create(wuss, sv_test_choice, &state, &sv);
+    if (rc != result_OK)
+      goto Failure;
+    wuss_destroy(wuss);
+    wuss = NULL;
+    if (sv != NULL)
+      goto Failure;
+  }
+
   goto Cleanup;
 
 Failure:

@@ -22,17 +22,14 @@
 #include "io/path.h"
 #include "text/numfmt.h"
 #include "wuss/component/dcs.h"
-#include "wuss/component/error.h"
 #include "wuss/component/info.h"
 #include "wuss/menu.h"
 #include "wuss/window.h"
 
 #include "../apps.h"
 #include "../common/common.h"
+#include "../common/promptbox.h"
 #include "../common/taskapp.h"
-/* ponytail: borrows Lettering's one-field box; move it to common/ if a third
- * task wants it */
-#include "../lettering/lettering-prompt.h"
 #include "hexing-doc.h"
 
 /* Hexing shows one file per window: offsets, then 16 bytes in hex, then the
@@ -83,7 +80,7 @@ typedef struct hexing
   hexingdoc_t       *doc;
   wuss_window_t     *status;    /* the pane under the bytes */
   wuss_info_t       *info;
-  letteringprompt_t *go;        /* the Goto offset box */
+  promptbox_t       *go;        /* the Goto offset box */
   wuss_dcs_t        *revert;    /* Revert's Discard or Cancel */
   bmfont_t          *font;
   int                own_font;  /* font came from the cache */
@@ -125,14 +122,8 @@ const taskapp_desc_t hexing_desc =
 
 static void hexing_report(wuss_t *wuss, const char *message)
 {
-  char glyph[TASKAPP_GLYPH_NAME_MAX];
-
-  taskapp_glyph_name("Hexing", glyph);
-  (void) wuss_error_report(wuss, glyph, "Hexing", message,
-                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
-                           NULL, NULL);
+  taskapp_report(wuss, "Hexing", message);
 }
-
 
 static hexing_t *hexing_find(const char *path)
 {
@@ -475,9 +466,11 @@ static result_t hexing_revert(hexing_t *hx)
 
   if (hx->revert == NULL)
   {
+    wuss_set_task_parent(hx->base.wuss, wuss_task_get_root(hx->base.delegate));
     rc = wuss_dcs_create(hx->base.wuss, wuss_DCS_KIND_QUIT, "Hexing",
                          "Discard every change since the file was saved?",
                          hexing_revert_choice, hx, &hx->revert);
+    wuss_set_task_parent(hx->base.wuss, NULL);
     if (rc != result_OK)
       return rc;
   }
@@ -485,7 +478,7 @@ static result_t hexing_revert(hexing_t *hx)
   return wuss_dcs_open(hx->revert);
 }
 
-/* letteringprompt_fill_fn_t: the cursor's offset */
+/* promptbox_fill_fn_t: the cursor's offset */
 static void hexing_goto_fill(char *text, size_t size, void *opaque)
 {
   hexing_t *hx;
@@ -494,7 +487,7 @@ static void hexing_goto_fill(char *text, size_t size, void *opaque)
   snprintf(text, size, "0x%lX", (unsigned long) hx->cursor);
 }
 
-/* letteringprompt_accept_fn_t: an offset in hex (0x...) or decimal */
+/* promptbox_accept_fn_t: an offset in hex (0x...) or decimal */
 static result_t hexing_goto_accept(const char *text, void *opaque)
 {
   hexing_t     *hx;
@@ -542,7 +535,7 @@ static void hexing_menu_build(hexing_t *hx)
                           "F9");
   WUSS_MENU_ITEM_WINDOW(items, HX_MENU_GOTO, "Goto offset",
                         wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
-                        letteringprompt_window(hx->go));
+                        promptbox_window(hx->go));
   items[HX_MENU_GOTO].shortcut = "F5"; /* opens the box on its own */
   WUSS_MENU_ITEM(items, HX_MENU_REVERT, "Revert to saved",
                  wuss_MENU_ITEM_NONE);
@@ -563,7 +556,7 @@ static result_t hexing_menu_select(hexing_t *hx, const wuss_event_t *event)
     hexing_undo(hx, 1);
     break;
   case HX_MENU_GOTO: /* only by its key: a click on the row opens the leaf */
-    return letteringprompt_open(hx->go);
+    return promptbox_open(hx->go);
   case HX_MENU_REVERT:
     return hexing_revert(hx);
   default:
@@ -748,7 +741,7 @@ static void hexing_quit(hexing_t *hx)
       break;
     }
 
-  letteringprompt_destroy(hx->go);
+  promptbox_destroy(hx->go);
   hx->go = NULL;
   wuss_dcs_destroy(hx->revert);
   hx->revert = NULL;
@@ -905,9 +898,9 @@ static result_t hexing_build(hexing_t *hx)
   if (rc != result_OK)
     return rc;
 
-  rc = letteringprompt_create(hx->base.wuss, "Goto offset", "Go",
-                              hexing_goto_fill, hexing_goto_accept, hx,
-                              &hx->go);
+  rc = promptbox_create(hx->base.wuss, &hx->items[HX_MENU_GOTO],
+                        "Goto offset", "Go", hexing_goto_fill,
+                        hexing_goto_accept, hx, &hx->go);
   if (rc != result_OK)
     return rc;
 

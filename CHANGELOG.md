@@ -8,6 +8,132 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-24
+
+### Added
+
+- Framing: a new app to arrange images on a page. Drop image files on it, then
+  select, move, duplicate, delete or restack them. Set the page's size and
+  colours, choose the dithering and save the page, or only the area around the
+  selected images, as a PNG. Image > Arrange aligns the selected images with
+  the page, packs them or spaces them out. Image > Frame puts a frame around
+  each selected image: plain, with a choice of width, offset, corner radius and
+  colours, or a choice of stock 9- and 17-patch artwork. To add artwork, put a
+  PNG or JPEG in `resources/wuss-tasks/framing`. Image > Frame also gives images
+  drop shadows. View > Show grid shows a grid, Lock to grid keeps moves on it
+  and Image > Snap to grid moves images to it. The arrow keys nudge the
+  selection, Tab steps through the images and Escape cancels a drag. Undo and
+  redo up to 32 steps.
+- Lettering: C1 Controls and Latin-1 Supplement preview samples.
+- Lettering: a Languages submenu of preview samples, with a pangram in each
+  language that Latin-1 covers.
+- Lettering: Face > Populate gives each character of a Unicode range a box
+  glyph to draw over. It keeps the glyphs that the face already has.
+- Lettering: Shift-SELECT in the grid selects a range of glyphs. Shift-ADJUST
+  adds a range to the selection or takes one out. Other tasks can turn this on
+  for a grid with `wuss_gridview_set_ranges`.
+- Painting and Viewing: load ZX Spectrum screenshots (6912-byte `.scr` files)
+  on desktop builds. Viewing shows flashing cells flashing. The files have their
+  own file type and icon, so a double-click in Filing opens them in Viewing.
+- Pinboard: pinned files and directories are saved, with their positions, and
+  restored at the next start.
+- Ctrl-wheel zooms at the pointer in Viewing, Dithering, Effecting, Painting
+  and Lettering, and switches the Spectrum games between single and double
+  size. Shift-wheel scrolls any window sideways. `wuss_EVENT_SCROLL` carries
+  the modifier keys.
+- Dithering and Effecting: `+` and `-` zoom. Lettering: `+` and `-` step the
+  glyph grid's scale.
+- Dithering: Palette > Computed > Mask limits the pixels that Octree and Wu
+  build a palette from.
+- Resizing: Scale > Other takes any percentage from 1 to 9999. Fit to screen
+  and Fit to window join the Scale submenu.
+- Lettering: the Symbols font can be opened and edited. Other callers can list
+  system fonts in a font menu with `wuss_FONTMENU_SYSTEM`.
+- Fonts: a non-ASCII character missing from the text font is drawn from the
+  symbol font, not as a hollow box.
+- Shortcuts: lists mouse actions as well as keys.
+- `wuss_shortcut_draw` draws a shortcut label in a keycap, as menus do.
+- `wuss_saveas_set_option_disabled` shades a Save As dialogue's option button.
+- Reading and Jottings: Markdown headings show in larger or bold faces, by
+  level, and code in a monospaced face. They used to show only in a tint.
+- `wuss_treeview` gadget: a collapsible tree of wrapped text labels, ported from
+  PrivateEye. `wuss_treeview_set_leaf_draw` lets the task draw the leaves.
+  `wuss_treeview_set_background` sets its background, and
+  `wuss_treeview_set_full_width` makes the document as wide as the expanded
+  tree. SELECT on a branch's box or label expands or collapses it, and
+  Shift-SELECT includes everything under it. ADJUST also collapses its
+  siblings, and Shift-ADJUST acts on every branch at its level.
+- Viewing: Info shows an animation's mean frame rate.
+- `wuss_menu_dismiss_window` closes whichever menu chain shows a dialogue.
+
+### Changed
+
+- Shortcuts: the groups are sections of a tree that expand and collapse, under
+  System and Apps. Only the first group starts expanded. The menu has Expand
+  all and Collapse all. The background is white.
+- **Breaking:** `wuss_scaleview_choice_t` is removed and
+  `wuss_scaleview_choice_fn_t` takes `(int percent, void *opaque)`. Fit to
+  screen and Fit to window move from the Scale view dialogue to the Display
+  menu.
+- Wuss needs DPTLib 0.15.0, for `bmfont_set_fallback`,
+  `bmfontcache_set_fallback`, `mdtext_t`'s `faces` and `screen_NINEPATCH_17`,
+  among others.
+- The icon pool is split into sections, one subdirectory each: `apps`,
+  `buttons`, `effects`, `files`, `painting`, `pointers` and `reports`.
+  `wuss_iconpool_load` and `wuss_task_iconpool_load` load the subdirectories of
+  their directory too. Icon names do not change with the section.
+- **Breaking:** the mask editor shares Painting's tool icons, so the `mask-*`
+  icons are gone: use `brush`, `erase`, `rectangle-fill`, `ellipse-fill`,
+  `lasso`, `gradient`, `gradient-radial` and `fill`. The `effect_*` icons move
+  from Effecting's pool to the shared one. An icon set that overrides any of
+  these must rename or move its copies.
+- Effecting: toolbars on the image window replace the Mask window. The window
+  grows to make room for them and shrinks when the edit ends. Size shows only
+  for the brush and eraser, and Feather has a radius slider of its own.
+- Menus: a SELECT or ADJUST click outside an open menu closes the menu and also
+  acts on whatever is under it. It used only to close the menu.
+- Reading: Colours > Background fills the whole window, not only the cells
+  behind the text. It is white at first, and None uses the standard window
+  colour.
+- `wuss_set_task_parent` returns the parent that it replaces.
+- Painting, Viewing, Dithering and Effecting: `+` and `-` step through the same
+  scales, from 25% to 6400%. Zooming keeps the point under the pointer in
+  place, or the centre if the pointer is elsewhere.
+- Dithering: computed palettes are sorted, greys first, then by hue and from
+  dark to light.
+- Shortcuts: keys are drawn in keycaps.
+- Window titles separate the file and app names with a diamond, not a colon.
+- Lettering: Characters moves from the Glyph menu to the Edit menu, so it also
+  works on a single glyph selected in the grid.
+
+### Fixed
+
+- Task manager: Jottings is listed under Apps, and the shared Error, Save As
+  and Prompt dialogues under System. Filing's name box, colour pickers, ramp
+  editors and unsaved-changes prompts are listed under the app that owns them,
+  which is also charged for their memory.
+- Viewing, Painting, Resizing, Effecting and Dithering: Quit from the icon bar
+  menu no longer crashes when two or more windows are open.
+- Save As: quitting the app that first used the shared dialogue no longer frees
+  the dialogue while other apps still use it.
+- Hexing, Lettering and Painting: quitting the app that first used the shared
+  prompt box (Goto offset, Find, Feather and so on) no longer makes the others
+  crash when they open it.
+- Ctrl-Shift-Esc on the Save As dialogue or the shared prompt box, and Ctrl-Q on
+  the prompt box, only close it. They used to destroy it, and it could not be
+  opened again safely.
+- Painting: Scale view accepts any percentage from 1 to 9999. It used to round
+  to a multiple of 100%.
+- Resizing: transparent pixels show a checkerboard, not stale screen content.
+- Lettering: a selected glyph that no codepoint maps to now shows its
+  selection.
+- Viewing: Info's Memory row counts every frame of an animation, not only the
+  canvas.
+- Effecting: the mask's tint covers the last row and column of the image at
+  fractional zooms, such as 67%.
+- Shortcuts and Pooling: system shortcuts, such as zoom and the Debug keys, work
+  while either has the input focus.
+
 ## [0.30.0] - 2026-12-17
 
 ### Added

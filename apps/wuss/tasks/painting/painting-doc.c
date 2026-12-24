@@ -18,6 +18,7 @@
 #include "framebuf/screen.h"
 #include "geom/region.h"
 
+#include "../common/zxscreen.h"
 #include "painting-doc.h"
 
 /* ----------------------------------------------------------------------- */
@@ -373,6 +374,9 @@ result_t paintingdoc_load(paintingdoc_t *doc, const char *path)
   screen_t scr;
 
   rc = bitmap_load(NULL, &src, path);
+  /* last, as only its length identifies a screenshot */
+  if (rc != result_OK && zxscreen_load(&src, NULL, path) == result_OK)
+    rc = result_OK;
   if (rc != result_OK)
     return rc;
 

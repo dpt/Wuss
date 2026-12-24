@@ -112,12 +112,7 @@ static result_t jotting_handle(wuss_window_t      *window,
 
 static void jotting_report(jotting_t *note, const char *message)
 {
-  char glyph[TASKAPP_GLYPH_NAME_MAX];
-
-  taskapp_glyph_name("Jottings", glyph);
-  (void) wuss_error_report(note->wuss, glyph, "Jottings", message,
-                           wuss_ERROR_KIND_ERROR, wuss_ERROR_BUTTONS_OK,
-                           NULL, NULL);
+  taskapp_report(note->wuss, "Jottings", message);
 }
 
 /* room for extra more bytes, plus the terminator */
