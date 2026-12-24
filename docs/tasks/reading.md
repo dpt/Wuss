@@ -14,6 +14,8 @@ DPTLib's `text/mdtext.h` lays out and draws the text.
 
 ## Using it
 
+![Reading showing a Markdown file](../images/tasks/reading.png)
+
 Drop a text file on the Reading icon, or double-click one in Filing, to
 open it in a new window. Drop another file on the window to show that one
 in its place.

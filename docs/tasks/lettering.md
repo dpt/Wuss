@@ -14,6 +14,8 @@ The sources are in `apps/wuss/tasks/lettering/`:
 
 ## Using it
 
+![Lettering with a font's grid and the editor for one glyph](../images/tasks/lettering.png)
+
 Run `wuss -t Lettering` (or pick Lettering from the Apps folder). Its icon bar
 menu has:
 

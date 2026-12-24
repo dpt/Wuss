@@ -19,6 +19,8 @@ and `io/fileops.h`. Each window is a `wuss_gridview_t`.
 
 ## Using it
 
+![A Filing window with the menu open over a file](../images/tasks/filing.png)
+
 Filing starts with the app. Its icon is the outermost on the left of the
 icon bar. Click it to open a window on the root directory, or to bring that
 window to the front. The root is the current directory (`/` in the browser).

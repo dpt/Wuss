@@ -10,6 +10,8 @@ the area that a computed palette is built from (see
 
 ## Using it
 
+![The mask toolbars around an Effecting image, where a circular mask limits a Grey effect](../images/tasks/maskedit.png)
+
 In Effecting, Menu > Mask has:
 
 - **Edit mask** attaches the mask toolbars to the image window, or removes

@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Filing: Refresh on the menu lists the directory again.
+- The task docs have screenshots. `tools/screenshots.sh` makes them.
 
 ### Changed
 

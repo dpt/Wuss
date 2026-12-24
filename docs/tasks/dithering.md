@@ -11,6 +11,8 @@ DPTLib's `framebuf/dither.h`. The computed palettes come from
 
 ## Using it
 
+![Dithering with a dithered colour gradient and its menu open](../images/tasks/dithering.png)
+
 Drop a PNG or JPEG on the Dithering icon to open it in a new window. Drop
 another image on the window to replace the one shown.
 

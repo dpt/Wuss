@@ -14,6 +14,8 @@ comes from `apps/wuss/tasks/common/displaymenu.h`.
 
 ## Using it
 
+![Three files pinned to the backdrop with the Pinboard menu open over one](../images/tasks/pinboard.png)
+
 ### Pins
 
 - Drag a file or a directory from a Filer window to the desktop to pin it.

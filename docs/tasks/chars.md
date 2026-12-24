@@ -10,6 +10,8 @@ The source is `apps/wuss/tasks/chars/chars.c`. The grid is a
 
 ## Using it
 
+![Chars showing the first page of the system font](../images/tasks/chars.png)
+
 Run `wuss -t Chars` (or pick Chars from the Apps folder). The window opens
 on page 0 of the system font, with 16 columns, or fewer on a small screen.
 A resize sets the columns to the largest power of two that fits.

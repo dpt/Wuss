@@ -15,6 +15,8 @@ The task uses `apps/wuss/choices.c` to keep the settings and
 
 ## Using it
 
+![The Configuring window with an icon for each group of settings](../images/tasks/configuring.png)
+
 Run `wuss -t Configuring` (or pick Configuring from the Apps folder). There
 is one Configuring only: opening it again brings its window to the front.
 

@@ -19,6 +19,8 @@ stack in `apps/wuss/tasks/common/effectstack.c`.
 
 ## Using it
 
+![Texturing with a texture behind its node graph](../images/tasks/texturing.png)
+
 Run `wuss -t Texturing` (or pick Texturing from the Apps folder). The window
 shows the tile repeated twice each way, so that a seam would show. A small
 crosshair marks each tile's top left corner.

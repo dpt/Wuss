@@ -8,6 +8,8 @@ uses the particles in `apps/wuss/tasks/common/fireball.c`.
 
 ## Using it
 
+![A game of Minesweeping under way](../images/tasks/minesweeping.png)
+
 Run `wuss -t Minesweeping` (or pick Minesweeping from the Apps folder). The
 game starts on a 12 x 12 grid at Normal difficulty.
 

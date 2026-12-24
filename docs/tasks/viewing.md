@@ -10,6 +10,8 @@ lays out the stage.
 
 ## Using it
 
+![Viewing showing an image on its stage](../images/tasks/viewing.png)
+
 Drop an image on the Viewing icon to open it in a new window. Viewing is
 the only task that opens image files, so a double-click on an image in
 Filing opens it here. The window fits the image. Drop another image on the

@@ -12,6 +12,8 @@ in `apps/wuss/tasks/tasks.c`.
 
 ## Using it
 
+![The Task Manager's Apps window with the Wuss menu open](../images/tasks/taskmanager.png)
+
 - MENU on the icon opens the Wuss menu.
 - SELECT on the icon opens the Apps window.
 - ADJUST on the icon does nothing.

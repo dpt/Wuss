@@ -14,6 +14,8 @@ The sources are in `apps/wuss/tasks/framing/`:
 
 ## Using it
 
+![A Framing page with three images in gilt frames](../images/tasks/framing.png)
+
 Run `wuss -t Framing` (or pick Framing from the Apps folder). Each window is a
 new page, at first 640 x 480 pixels. Drop PNG, JPEG or GIF files on the window
 to add them. Each image keeps its own size and goes in front of the others,

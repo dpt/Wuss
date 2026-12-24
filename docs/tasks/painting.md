@@ -13,6 +13,8 @@ The sources are in `apps/wuss/tasks/painting/`:
 
 ## Using it
 
+![Painting with a duck sprite at 800%, the toolbox, the colours and the layers bar](../images/tasks/painting.png)
+
 Run `wuss -t Painting` (or pick Painting from the app's icon bar) and click the
 icon. The New dialogue opens above the icon bar. Menu > New... on the icon
 bar opens the same dialogue.

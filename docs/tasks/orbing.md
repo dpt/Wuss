@@ -9,6 +9,8 @@ The source is `apps/wuss/tasks/orbing/orbing.c`.
 
 ## Using it
 
+![Orbing with a lit sphere beside its control strip](../images/tasks/orbing.png)
+
 Run `wuss -t Orbing` (or pick Orbing from the Apps folder). Each window is a
 new sphere. The sphere fills the window beside a control strip. The sphere
 scales with the window.

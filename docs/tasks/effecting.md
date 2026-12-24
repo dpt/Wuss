@@ -18,6 +18,8 @@ The effects themselves are in DPTLib's `framebuf/effects.h`.
 
 ## Using it
 
+![Effecting with a Tone effect in the stack and its settings open](../images/tasks/effecting.png)
+
 Drop an image on the Effecting icon to open it. The image window and the
 effect stack window open together. Drop another image on the image window
 to work on that one instead. The stack stays, and runs over the new image.

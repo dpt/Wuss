@@ -14,6 +14,8 @@ The sources are:
 
 ## Using it
 
+![Tagging showing a cloud of tags](../images/tasks/tagging.png)
+
 Run `wuss -t Tagging` (or pick Tagging from the Apps folder). The window
 opens with 100 tags. Each tag has a random made-up name of one or two words
 and a random count. The tags are not saved, so each start gives a new set.

@@ -104,7 +104,7 @@ To drive the real `wuss` app headless:
 
 **Debug and logging.** DPTLib's `base/debug.h` supplies `logf_info/warning/error/fatal/abort`. It also supplies `check(err)` (log, then `goto failure`) and `sentinel` (unreachable-code marker). When `NDEBUG` is set, the compiler removes `check` and `sentinel` entirely. Do not rely on their side effects in release builds.
 
-**Docs.** `docs/core/` for the window manager and app-wide standards (start at `wuss.md`), `docs/tasks/` for one doc per task, `docs/adr/` for decisions, `CONTEXT.md` for the domain glossary.
+**Docs.** `docs/core/` for the window manager and app-wide standards (start at `wuss.md`), `docs/tasks/` for one doc per task (after a visible change to a task, run `tools/screenshots.sh NAME` to remake its screenshot), `docs/adr/` for decisions, `CONTEXT.md` for the domain glossary.
 
 **RISC OS.** The toolchain file sets `TARGET_RISCOS`. That makes DPTLib fetch and build zlib, libpng and libjpeg-turbo from source. It also links OSLib from `$GCCSDK_INSTALL_ENV` and applies `riscos_set_flags()`. The `wuss` app uses `apps/wuss/frontend-riscos.c` instead of SDL.
 

@@ -12,6 +12,8 @@ The sources are in `apps/wuss/tasks/hexing/`:
 
 ## Using it
 
+![Hexing showing the bytes of a Markdown file](../images/tasks/hexing.png)
+
 Drop a file on the Hexing icon to open it. Hexing takes files of any type,
 so Filing's **Open with** offers it for every file. The largest file Hexing
 opens is 16 MiB. A file is open only once: opening it again brings its

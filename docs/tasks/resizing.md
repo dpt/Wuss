@@ -9,6 +9,8 @@ DPTLib's `bitmap_resize` (`framebuf/bitmap.h`).
 
 ## Using it
 
+![Resizing with an image at 200% and its Method menu open](../images/tasks/resizing.png)
+
 Drop an image on the Resizing icon to open it. The window fits the resized
 image. Drop another image on the window to resize that one instead. The
 method and scale stay.

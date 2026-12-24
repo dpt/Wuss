@@ -13,6 +13,8 @@ For how notes meet the Pinboard, see "Jottings notes" in
 
 ## Using it
 
+![A Jottings note with its menu open](../images/tasks/jottings.png)
+
 Click the Jottings icon to make a blank note. A new note takes keys at
 once. A note's window has a close box, a back box and a resize box. Its
 title is the note's first line, without any leading `#`.
