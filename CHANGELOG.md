@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Filing: Refresh on the menu lists the directory again.
+
 ### Changed
 
 - Pinboard: the menu's Selection row names the pin when only one is selected,

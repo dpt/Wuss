@@ -134,6 +134,8 @@ The menu acts on the window it opened over. Its rows:
   as "Directory".
 - **Open parent** (`Ctrl-B`): opens the parent directory. It shades at the
   top of the tree.
+- **Refresh**: lists the directory again, to show changes made outside Filing.
+  It clears the selection.
 - **Download** (browser build only): hands each selected file to the browser
   as a download. Directories are skipped.
 

@@ -312,17 +312,22 @@ static filing_window_t *filing_find_root(filing_task_t *task)
   return filing_find_window(task, filing_canonicalise(filing_root(), canon));
 }
 
-static void filing_rescan(filing_window_t *fw)
+/* list fw's directory afresh. On failure the old listing stays; only Refresh
+ * reports that, as the other callers have just changed the directory. */
+static result_t filing_rescan(filing_window_t *fw)
 {
+  result_t   rc;
   dirlist_t *fresh;
 
-  if (dirlist_scan(NULL, fw->path, &fresh) != result_OK)
-    return;
+  rc = dirlist_scan(NULL, fw->path, &fresh);
+  if (rc != result_OK)
+    return rc;
 
   dirlist_sort(fresh, fw->sort);
   dirlist_destroy(fw->listing);
   fw->listing = fresh;
-  (void) wuss_gridview_set_count(fw->gridview, dirlist_count(fresh));
+
+  return wuss_gridview_set_count(fw->gridview, dirlist_count(fresh));
 }
 
 /* whether a window is open on the directory leaf within dir. Matched by
@@ -1130,6 +1135,9 @@ result_t filing_create(wuss_t *wuss, filing_task_t **out)
   task->menu_items[FILING_MENU_NEW_DIRECTORY].shortcut = "INS"; /* or ^D */
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FILING_MENU_OPEN_PARENT,
                           "Open parent", wuss_MENU_ITEM_NONE, "^B");
+  /* no key: Filing already has F5, for Confirm all */
+  WUSS_MENU_ITEM(task->menu_items, FILING_MENU_REFRESH, "Refresh",
+                 wuss_MENU_ITEM_NONE);
 #ifdef __EMSCRIPTEN__
   WUSS_MENU_ITEM(task->menu_items, FILING_MENU_DOWNLOAD, "Download",
                  wuss_MENU_ITEM_NONE);
@@ -2375,10 +2383,30 @@ static void filing_menu_update(filing_task_t *task)
   filing_menu_enable(task, FILING_MENU_OPEN_PARENT,
                     fw != NULL &&
                     path_parent(fw->path, parent, sizeof(parent)));
+  filing_menu_enable(task, FILING_MENU_REFRESH, fw != NULL);
 #ifdef __EMSCRIPTEN__
   filing_menu_enable(task, FILING_MENU_DOWNLOAD,
                     fw != NULL && filing_download_selection(fw, 0) > 0);
 #endif
+}
+
+/* the menu's Refresh: show what is in fw's directory now. Its selection goes,
+ * as items may have moved. */
+static void filing_refresh(filing_task_t *task, filing_window_t *fw)
+{
+  result_t rc;
+
+  errno = 0;
+  rc = filing_rescan(fw);
+  if (rc != result_OK)
+  {
+    filing_report(task, NULL, "Cannot refresh '%s': %s", path_leaf(fw->path),
+                  filing_why(rc));
+    return;
+  }
+
+  wuss_gridview_clear_selection(fw->gridview);
+  filing_menu_update(task);
 }
 
 /* Set the icon bar menu's label and shading from the windows, for the next
@@ -2803,6 +2831,11 @@ result_t filing_handle(wuss_window_t      *window,
     case FILING_MENU_OPEN_PARENT:
       if (fw != NULL && path_parent(fw->path, parent, sizeof(parent)))
         return filing_open_path(task, parent, fw->window, 0);
+      return result_OK;
+
+    case FILING_MENU_REFRESH:
+      if (fw != NULL)
+        filing_refresh(task, fw);
       return result_OK;
 
 #ifdef __EMSCRIPTEN__
