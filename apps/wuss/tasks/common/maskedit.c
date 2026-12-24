@@ -826,8 +826,8 @@ result_t maskedit_mouse(maskedit_t         *me,
   box_t    dirty;
   int      grey;
 
-  p = POINT(FLOOR_DIV(event->data.mouse.point.x * 100, percent),
-            FLOOR_DIV(event->data.mouse.point.y * 100, percent));
+  p = POINT(screen_scale_to_src(event->data.mouse.point.x, percent, 100),
+            screen_scale_to_src(event->data.mouse.point.y, percent, 100));
 
   switch (event->data.mouse.action)
   {

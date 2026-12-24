@@ -128,8 +128,7 @@ static int letteringface_slant_shift(int ascent, int y)
 
   d = ascent - 1 - y + LT_SLANT_ROWS / 2;
 
-  return (d >= 0) ? d / LT_SLANT_ROWS
-                  : -((-d + LT_SLANT_ROWS - 1) / LT_SLANT_ROWS);
+  return FLOOR_DIV(d, LT_SLANT_ROWS);
 }
 
 unsigned letteringface_slant(bmfont_t *font, int gid)

@@ -75,27 +75,26 @@ static result_t painting_stage_layout(const painting_task_t *pt,
   const bitmap_t *bm;
   int             fixed_w, fixed_h;
   int             n;
-  int64_t         tw, th;
+  size2d_t        tile;
   int64_t         cw, ch;
   size2d_t        sz;
 
   /* tiled, the content is the canvas with a copy on every side */
   bm = paintingdoc_bitmap(pt->doc);
   stage_get_fixed(&pt->stagecfg, &fixed_w, &fixed_h);
-  n  = (pt->symmetry & (1u << PAINTING_SYM_TILED)) ? 3 : 1;
-  tw = ((int64_t) bm->size.w * scale + 99) / 100;
-  th = ((int64_t) bm->size.h * scale + 99) / 100;
-  cw = tw * n;
-  ch = th * n;
-  if (tw > INT_MAX / 100 || th > INT_MAX / 100 ||
+  n    = (pt->symmetry & (1u << PAINTING_SYM_TILED)) ? 3 : 1;
+  tile = displaymenu_scaled_size(bm->size, scale);
+  cw   = (int64_t) tile.w * n;
+  ch   = (int64_t) tile.h * n;
+  if (tile.w > INT_MAX / 100 || tile.h > INT_MAX / 100 ||
       cw > INT_MAX - fixed_w || ch > INT_MAX - fixed_h)
     return result_BAD_ARG;
 
   stage_generate(&pt->stagecfg, 0, 0, (int) cw, (int) ch,
                  &sz.w, &sz.h, boxes, nboxes);
   if (page != NULL)
-    *page = POINT(boxes[0].box.x0 + (int) tw * (n / 2),
-                  sz.h - boxes[0].box.y1 + (int) th * (n / 2)); /* content */
+    *page = POINT(boxes[0].box.x0 + tile.w * (n / 2),
+                  sz.h - boxes[0].box.y1 + tile.h * (n / 2)); /* content */
   *out = sz;
 
   return result_OK;
@@ -808,7 +807,7 @@ static void painting_draw_grid(screen_t    *scr,
   i1    = MIN(i1, max_i);
   for (i = MAX(i0, 1); i <= i1; i++)
   {
-    x = canvas->x0 + painting_to_view(i * step, scale);
+    x = canvas->x0 + screen_scale_to_dst(i * step, scale, 100);
     screen_draw_line(scr, x, clip.y0, x, clip.y1 - 1, colour);
   }
 
@@ -820,7 +819,7 @@ static void painting_draw_grid(screen_t    *scr,
   i1    = MIN(i1, max_i);
   for (i = MAX(i0, 1); i <= i1; i++)
   {
-    y = canvas->y0 + painting_to_view(i * step, scale);
+    y = canvas->y0 + screen_scale_to_dst(i * step, scale, 100);
     screen_draw_line(scr, clip.x0, y, clip.x1 - 1, y, colour);
   }
 }
@@ -887,10 +886,10 @@ static result_t painting_redraw(painting_task_t    *pt,
   if (pt->held && painting_is_rubber_band(pt))
   {
     painting_band_ends(pt, &a, &b);
-    a    = POINT(painting_pixel_centre(a.x, pt->scale) + ox,
-                 painting_pixel_centre(a.y, pt->scale) + oy);
-    b    = POINT(painting_pixel_centre(b.x, pt->scale) + ox,
-                 painting_pixel_centre(b.y, pt->scale) + oy);
+    a    = POINT(screen_scale_centre(a.x, pt->scale, 100) + ox,
+                 screen_scale_centre(a.y, pt->scale, 100) + oy);
+    b    = POINT(screen_scale_centre(b.x, pt->scale, 100) + ox,
+                 screen_scale_centre(b.y, pt->scale, 100) + oy);
     size = pt->size * pt->scale / 100;
     size = MAX(size, 1);
 
@@ -918,12 +917,12 @@ static result_t painting_redraw(painting_task_t    *pt,
   {
     for (i = 1; i < pt->nlasso; i++)
       screen_draw_line(scr,
-                       painting_pixel_centre(pt->lasso[i - 1].x, pt->scale) +
+                       screen_scale_centre(pt->lasso[i - 1].x, pt->scale, 100) +
                        ox,
-                       painting_pixel_centre(pt->lasso[i - 1].y, pt->scale) +
+                       screen_scale_centre(pt->lasso[i - 1].y, pt->scale, 100) +
                        oy,
-                       painting_pixel_centre(pt->lasso[i].x, pt->scale) + ox,
-                       painting_pixel_centre(pt->lasso[i].y, pt->scale) + oy,
+                       screen_scale_centre(pt->lasso[i].x, pt->scale, 100) + ox,
+                       screen_scale_centre(pt->lasso[i].y, pt->scale, 100) + oy,
                        painting_is_path(pt) ? painting_stroke_colour(pt) :
                                               colour_rgb(0x00, 0x00, 0x00));
   }
@@ -980,15 +979,15 @@ static result_t painting_mouse(painting_task_t    *pt,
     tile   = displaymenu_scaled_size(bm->size, pt->scale);
     tx_off = FLOOR_DIV(dx, tile.w);
     ty_off = FLOOR_DIV(dy, tile.h);
-    p      = POINT(painting_from_view(dx - tx_off * tile.w, pt->scale) +
+    p      = POINT(screen_scale_to_src(dx - tx_off * tile.w, pt->scale, 100) +
                    tx_off * bm->size.w,
-                   painting_from_view(dy - ty_off * tile.h, pt->scale) +
+                   screen_scale_to_src(dy - ty_off * tile.h, pt->scale, 100) +
                    ty_off * bm->size.h);
   }
   else
   {
-    p = POINT(painting_from_view(dx, pt->scale),
-              painting_from_view(dy, pt->scale));
+    p = POINT(screen_scale_to_src(dx, pt->scale, 100),
+              screen_scale_to_src(dy, pt->scale, 100));
   }
 
   /* tiled, a stroke pressed on a copy of the canvas lands on the canvas, and

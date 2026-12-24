@@ -124,24 +124,16 @@ void framing_arrange_spans(const framing_axis_t *axis,
   }
 }
 
-/* The last multiple of grid that is not after v, which can be negative */
-static int grid_floor(int v, int grid)
-{
-  int rem;
-
-  rem = v % grid;
-  return v - rem - ((rem < 0) ? grid : 0);
-}
-
+/* positions can be negative, so floor: plain division rounds towards zero */
 int framing_snap(int pos, int grid, int lo, int hi)
 {
   int to;
 
-  to = grid_floor(pos + grid / 2, grid);
+  to = FLOOR_DIV(pos + grid / 2, grid) * grid;
   if (to > hi)
-    to = grid_floor(hi, grid);
+    to = FLOOR_DIV(hi, grid) * grid;
   else if (to < lo)
-    to = grid_floor(lo + grid - 1, grid);
+    to = FLOOR_DIV(lo + grid - 1, grid) * grid;
 
   if (to < lo || to > hi)
     return CLAMP(pos, lo, hi);

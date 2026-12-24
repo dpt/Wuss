@@ -3,7 +3,6 @@
 #ifndef TASKS_DISPLAYMENU_H
 #define TASKS_DISPLAYMENU_H
 
-#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 
@@ -172,17 +171,12 @@ static inline screen_dither_t displaymenu_select(displaymenu_t     *dm,
 
 /* ----- scaling, for a window whose content is exactly one image ----- */
 
-/* size at percent, rounded up as screen_copy_bitmap_scaled rounds its
- * extent */
+/* size at percent, as displaymenu_draw draws it */
 static inline size2d_t displaymenu_scaled_size(size2d_t size, int percent)
 {
-  int64_t w, h;
+  const screen_scale_t scale = { percent, percent, 100, 100 };
 
-  w = ((int64_t) size.w * percent + 99) / 100;
-  h = ((int64_t) size.h * percent + 99) / 100;
-
-  return SIZE2D((int) MIN(w, (int64_t) INT_MAX),
-                (int) MIN(h, (int64_t) INT_MAX));
+  return screen_scaled_size(size, &scale);
 }
 
 /* the percent a key press zooms a view at percent to, or 0 if it is not a

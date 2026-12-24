@@ -353,19 +353,6 @@ static unsigned long long viewing_memory(const viewing_task_t *ic)
   return total;
 }
 
-/* An animation's mean frames per second, as each frame has its own delay */
-static double viewing_frame_rate(const bitmap_anim_t *anim)
-{
-  double total_ms;
-  int    i;
-
-  total_ms = 0.0;
-  for (i = 0; i < anim->nframes; i++)
-    total_ms += anim->frames[i].delay_ms;
-
-  return total_ms > 0.0 ? anim->nframes * 1000.0 / total_ms : 0.0;
-}
-
 /* Refill the Info box for the image shown. The format and file size come
  * from the file, so a RAM transfer, which has none, shows them as unknown. */
 static result_t viewing_info_update(viewing_task_t *ic)
@@ -437,7 +424,7 @@ static result_t viewing_info_update(viewing_task_t *ic)
   if (ic->anim.nframes > 0)
   {
     snprintf(values[VIEWING_INFO_FRAME_RATE], VIEWING_INFO_VALUE, "%.3g fps",
-             viewing_frame_rate(&ic->anim));
+             bitmap_anim_frame_rate(&ic->anim));
     nrows++;
   }
 

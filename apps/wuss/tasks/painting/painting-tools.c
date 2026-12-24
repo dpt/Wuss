@@ -249,8 +249,8 @@ void painting_invalidate_box(painting_task_t *pt, const box_t *box)
   ny0  = box->y0 * s;
   x0   = FLOOR_DIV(nx0, 100);
   y0   = FLOOR_DIV(ny0, 100);
-  x1   = painting_to_view(box->x1, s);
-  y1   = painting_to_view(box->y1, s);
+  x1   = screen_scale_to_dst(box->x1, s, 100);
+  y1   = screen_scale_to_dst(box->y1, s, 100);
 
   for (t = 0; t < 9; t++)
   {
@@ -656,10 +656,10 @@ result_t painting_draw_mask(const painting_task_t *pt,
 
   /* the canvas pixels under the clip */
   s      = pt->scale;
-  b.x0   = painting_from_view(scr->clip.x0 - ox, s);
-  b.y0   = painting_from_view(scr->clip.y0 - oy, s);
-  b.x1   = painting_from_view(scr->clip.x1 - 1 - ox, s) + 1;
-  b.y1   = painting_from_view(scr->clip.y1 - 1 - oy, s) + 1;
+  b.x0   = screen_scale_to_src(scr->clip.x0 - ox, s, 100);
+  b.y0   = screen_scale_to_src(scr->clip.y0 - oy, s, 100);
+  b.x1   = screen_scale_to_src(scr->clip.x1 - 1 - ox, s, 100) + 1;
+  b.y1   = screen_scale_to_src(scr->clip.y1 - 1 - oy, s, 100) + 1;
   canvas = (box_t) BOX_POS_SIZE(0, 0, mask->size.w, mask->size.h);
   if (box_intersection(&b, &canvas, &b))
     return result_OK;
@@ -738,7 +738,7 @@ void painting_draw_ants(const painting_task_t *pt,
   while (lo < hi)
   {
     mid = (lo + hi) / 2;
-    painting_pixel_span(spans[mid].y0, s, &wy0, &wy1);
+    screen_scale_span(spans[mid].y0, s, 100, &wy0, &wy1);
     if (oy + wy1 <= scr->clip.y0)
       lo = mid + 1;
     else
@@ -747,7 +747,7 @@ void painting_draw_ants(const painting_task_t *pt,
 
   for (i = lo; i < n; i++)
   {
-    painting_pixel_span(spans[i].y0, s, &wy0, &wy1);
+    screen_scale_span(spans[i].y0, s, 100, &wy0, &wy1);
     py0 = oy + wy0;
     if (py0 >= scr->clip.y1)
       break;
@@ -760,7 +760,7 @@ void painting_draw_ants(const painting_task_t *pt,
      * start from the clip's edge if wide zoomed selections crawl */
     for (cx = spans[i].x0; cx < spans[i].x1; cx++)
     {
-      painting_pixel_span(cx, s, &wx0, &wx1);
+      screen_scale_span(cx, s, 100, &wx0, &wx1);
       px0 = ox + wx0;
       px1 = ox + wx1;
       x0  = MAX(px0, scr->clip.x0);
