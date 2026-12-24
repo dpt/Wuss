@@ -2,6 +2,7 @@
 
 #ifdef WUSS_APP
 
+#include <ctype.h>
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -20,6 +21,7 @@
 #include "geom/inset.h"
 #include "geom/stage.h"
 #include "text/numfmt.h"
+#include "io/dirlist.h"
 #include "io/path.h"
 #include "utils/array.h"
 #include "wuss/component/colourmenu.h"
@@ -201,8 +203,7 @@ typedef struct framing_task
   wuss_info_t         *info;   /* owned: the Info box */
   framing_arrangedlg_t arrange;
   framing_frame_t      defaults; /* what Plain and Drop shadow give */
-  framing_art_t        art;      /* owned; frame.base is NULL if it did not
-                                  * load */
+  framing_art_t        art;      /* owned */
   size_t               colour_field; /* what the open colour menu sets */
   displaymenu_t        display;
   wuss_menu_item_t     menu_items[FRAMING_MENU__LIMIT];
@@ -214,6 +215,9 @@ typedef struct framing_task
   wuss_menu_item_t     image_items[FRAMING_IMAGE__LIMIT];
   wuss_menu_t          frame_menu;
   wuss_menu_item_t     frame_items[FRAMING_FRAME__LIMIT];
+  wuss_menu_t          artwork_menu; /* a row for each of art's artworks; its
+                                      * items are owned */
+  wuss_menu_item_t    *artwork_items;
   wuss_menu_t          colours_menu;
   wuss_menu_item_t     colours_items[FRAMING_COLOURS__LIMIT];
   wuss_menu_t          shadow_menu;
@@ -428,15 +432,21 @@ static void framing_frame_menu_update(framing_task_t *task)
 {
   int    kind;
   int    shadow;
+  int    artwork;
   int    i;
   size_t field;
   int    on;
 
-  kind   = framing_shared(task, FRAMING_FIELD(kind));
-  shadow = framing_shared(task, FRAMING_FIELD(shadow)) == 1;
+  kind    = framing_shared(task, FRAMING_FIELD(kind));
+  shadow  = framing_shared(task, FRAMING_FIELD(shadow)) == 1;
+  artwork = (kind == framing_FRAME_BITMAP)
+            ? framing_shared(task, FRAMING_FIELD(artwork)) : -1;
   for (i = 0; i < FRAMING_FRAME_WIDTH; i++)
     wuss_menu_tick_item_live(task->base.menu_handle, &task->frame_menu, i,
                              i == kind);
+  for (i = 0; i < task->artwork_menu.nitems; i++)
+    wuss_menu_tick_item_live(task->base.menu_handle, &task->artwork_menu, i,
+                             i == artwork);
   wuss_menu_tick_item_live(task->base.menu_handle, &task->shadow_menu,
                            FRAMING_SHADOW_ON, shadow);
 
@@ -768,17 +778,28 @@ static int framing_has_field(const framing_frame_t *frame, size_t field)
                                          : frame->shadow;
 }
 
-/* Set one setting of frame. A setting of a plain frame makes the frame plain,
- * and one of a shadow turns the shadow on. The rest then come from the
- * defaults. */
+/* Set one setting of frame. Artwork makes the frame a bitmap one. A setting of
+ * a plain frame makes the frame plain, and one of a shadow turns the shadow
+ * on. The rest then come from the defaults. */
 static void framing_set_field(const framing_task_t *task,
                               framing_frame_t      *frame,
                               size_t                field,
                               const void           *value,
                               size_t                size)
 {
-  int    had;
-  size_t start, end;
+  size2d_t art;
+  int      had;
+  size_t   start, end;
+
+  if (field == FRAMING_FIELD(artwork))
+  {
+    memset(frame, 0, FRAMING_FIELD(shadow));
+    frame->kind = framing_FRAME_BITMAP;
+    memcpy(&frame->artwork, value, size);
+    art          = task->art.artworks[frame->artwork].bitmap.size;
+    frame->width = art.w / framing_art_cells(art);
+    return;
+  }
 
   had   = framing_has_field(frame, field);
   start = (field < FRAMING_FIELD(shadow)) ? 0 : FRAMING_FIELD(shadow);
@@ -793,13 +814,10 @@ static void framing_set_field(const framing_task_t *task,
 
   /* now has no plain frame, or no shadow: clear all but the kind */
   memset((char *) frame + start + sizeof(int), 0, end - start - sizeof(int));
-  if (frame->kind == framing_FRAME_BITMAP)
-    frame->width = task->art.frame.size.w /
-                   framing_art_cells(task->art.frame.size);
 }
 
 /* Set one setting of each selected image's frame. It also becomes the default,
- * unless it turns the frame or shadow on or off. */
+ * unless it is artwork or turns the frame or shadow on or off. */
 static result_t framing_set_frame(framing_task_t *task,
                                   size_t          field,
                                   const void     *value,
@@ -813,7 +831,8 @@ static result_t framing_set_frame(framing_task_t *task,
   if (rc != result_OK)
     return rc;
 
-  if (field != FRAMING_FIELD(kind) && field != FRAMING_FIELD(shadow))
+  if (field != FRAMING_FIELD(kind) && field != FRAMING_FIELD(artwork) &&
+      field != FRAMING_FIELD(shadow))
     memcpy((char *) &task->defaults + field, value, size);
 
   for (i = 0; i < task->doc.nitems; i++)
@@ -1216,29 +1235,78 @@ static result_t framing_canvas_accept(const paintingnew_params_t *params,
   return framing_info_update(task);
 }
 
-/* Load the artwork for bitmap frames. Without it their row is shaded. */
-static void framing_load_art(framing_task_t *task)
+/* Load the artworks for bitmap frames, in name order, and build the submenu
+ * that offers them. Any that fail to load are left out. */
+static result_t framing_load_art(framing_task_t *task)
 {
-  result_t    rc;
-  const char *path;
+  result_t               rc;
+  char                   dir[DPTLIB_MAXPATH];
+  dirlist_t             *list;
+  int                    n;
+  int                    i;
+  const dirlist_entry_t *entry;
+  char                   path[DPTLIB_MAXPATH];
+  framing_artwork_t     *artwork;
 
-  path = pathf("%s/resources/wuss-tasks/framing/frame.png",
-               wuss_get_resources(task->base.wuss));
-  rc   = bitmap_load_deep(NULL, &task->art.frame, path, pixelfmt_rgba8888);
+  snprintf(dir, sizeof(dir), "%s",
+           pathf("%s/resources/wuss-tasks/framing",
+                 wuss_get_resources(task->base.wuss)));
+  rc = dirlist_scan(NULL, dir, &list);
   if (rc != result_OK)
   {
-    logf_warning("framing: cannot load \"%s\" (rc=0x%X)", path, rc);
-    task->art.frame.base = NULL;
-    return;
+    logf_warning("framing: cannot scan \"%s\" (rc=0x%X)", dir, rc);
+    return (rc == result_OOM) ? rc : result_OK;
   }
 
-  if (framing_art_cells(task->art.frame.size) == 0)
+  n                   = dirlist_count(list);
+  task->art.artworks  = calloc(MAX(n, 1), sizeof(*task->art.artworks));
+  task->artwork_items = calloc(MAX(n, 1), sizeof(*task->artwork_items));
+  if (task->art.artworks == NULL || task->artwork_items == NULL)
   {
-    logf_warning("framing: \"%s\" is not a 3x3 or 5x5 grid of square cells",
-                 path);
-    free(task->art.frame.base);
-    task->art.frame.base = NULL;
+    dirlist_destroy(list);
+    return result_OOM;
   }
+
+  for (i = 0; i < n; i++)
+  {
+    entry = dirlist_get(list, i);
+    if (entry->is_dir || !path_join(dir, entry->leaf, path, sizeof(path)))
+      continue;
+
+    artwork = &task->art.artworks[task->art.nartworks];
+    if (task_image_load(path, artwork->name, sizeof(artwork->name),
+                        &artwork->bitmap, "framing") != result_OK)
+      continue;
+
+    if (framing_art_cells(artwork->bitmap.size) == 0)
+    {
+      logf_warning("framing: \"%s\" is not a 3x3 or 5x5 grid of square cells",
+                   path);
+      free(artwork->bitmap.base);
+      continue;
+    }
+
+    artwork->name[0] = (char) toupper((unsigned char) artwork->name[0]);
+    WUSS_MENU_ITEM(task->artwork_items, task->art.nartworks, artwork->name,
+                   wuss_MENU_ITEM_NONE);
+    task->art.nartworks++;
+  }
+
+  dirlist_destroy(list);
+  WUSS_MENU_TITLE(task->artwork_menu, "Bitmap", task->artwork_items,
+                  task->art.nartworks);
+  return result_OK;
+}
+
+static void framing_free_art(framing_task_t *task)
+{
+  int i;
+
+  for (i = 0; i < task->art.nartworks; i++)
+    free(task->art.artworks[i].bitmap.base);
+  free(task->art.artworks);
+  free(task->artwork_items);
+  free(task->art.shadow.base);
 }
 
 /* Build the submenus that offer values */
@@ -1302,8 +1370,8 @@ static void framing_frame_menu_init(framing_task_t *task)
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->frame_items, framing_FRAME_PLAIN, "Plain",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->frame_items, framing_FRAME_BITMAP, "Bitmap",
-                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_MENU(task->frame_items, framing_FRAME_BITMAP, "Bitmap",
+                      wuss_MENU_ITEM_NONE, &task->artwork_menu);
   WUSS_MENU_ITEM_MENU(task->frame_items, FRAMING_FRAME_WIDTH, "Width",
                       wuss_MENU_ITEM_DASHED,
                       &task->choices[FRAMING_CHOICE_WIDTH].menu);
@@ -1320,7 +1388,7 @@ static void framing_frame_menu_init(framing_task_t *task)
   WUSS_MENU_TITLE(task->frame_menu, "Frame", task->frame_items,
                   NELEMS(task->frame_items));
   wuss_menu_disable_item_live(NULL, &task->frame_menu, framing_FRAME_BITMAP,
-                              task->art.frame.base == NULL);
+                              task->art.nartworks == 0);
 }
 
 static result_t framing_init(framing_task_t *task)
@@ -1345,7 +1413,10 @@ static result_t framing_init(framing_task_t *task)
   task->defaults.shadow_blur    = 8;
   task->defaults.shadow_opacity = 50;
   task->defaults.shadow_colour  = colour_rgb(0, 0, 0);
-  framing_load_art(task);
+
+  rc = framing_load_art(task);
+  if (rc != result_OK)
+    return rc;
 
   rc = paintingnew_create(&task->canvas, task->base.wuss, "Canvas", "Apply", 0,
                           framing_canvas_accept, task);
@@ -2013,10 +2084,15 @@ static result_t framing_handle(wuss_window_t      *window,
         wuss_window_invalidate_visible(task->base.window);
     }
     else if (event->data.menu_select.menu == &task->frame_menu &&
-             event->data.menu_select.index < FRAMING_FRAME_WIDTH)
+             event->data.menu_select.index < framing_FRAME_BITMAP)
     {
       i = event->data.menu_select.index; /* a framing_frame_kind_t */
       return framing_set_frame(task, FRAMING_FIELD(kind), &i, sizeof(i));
+    }
+    else if (event->data.menu_select.menu == &task->artwork_menu)
+    {
+      i = event->data.menu_select.index;
+      return framing_set_frame(task, FRAMING_FIELD(artwork), &i, sizeof(i));
     }
     else if (wuss_menu_select_is(event, &task->shadow_menu, FRAMING_SHADOW_ON))
     {
@@ -2078,8 +2154,7 @@ static result_t framing_handle(wuss_window_t      *window,
     paintingnew_destroy(task->canvas);
     wuss_info_destroy(task->info);
     framing_arrangedlg_destroy(&task->arrange);
-    free(task->art.frame.base);
-    free(task->art.shadow.base);
+    framing_free_art(task);
     framing_history_free(&task->history, &task->doc);
     return result_OK;
 

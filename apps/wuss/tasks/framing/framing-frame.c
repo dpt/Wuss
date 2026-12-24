@@ -199,11 +199,12 @@ static result_t make_shadow(framing_art_t         *art,
   int                  x;
   int                  alpha;
 
-  want        = *frame;
-  want.kind   = framing_FRAME_NONE;
-  want.width  = 0;
-  want.offset = 0;
-  want.radius = radius;
+  want         = *frame;
+  want.kind    = framing_FRAME_NONE;
+  want.width   = 0;
+  want.artwork = 0;
+  want.offset  = 0;
+  want.radius  = radius;
   want.shadow_offset = 0;
   memset(&want.interior, 0, sizeof(want.interior));
   memset(&want.exterior, 0, sizeof(want.exterior));
@@ -345,14 +346,15 @@ result_t framing_frame_draw(screen_t              *scr,
                             const framing_frame_t *frame,
                             framing_art_t         *art)
 {
-  result_t     rc;
-  box_t        clip;
-  box_t        outer;
-  box_t        hole;
-  int          radius;
-  int          hole_radius;
-  int          bitmap;
-  unsigned int flags;
+  result_t        rc;
+  box_t           clip;
+  box_t           outer;
+  box_t           hole;
+  int             radius;
+  int             hole_radius;
+  int             bitmap;
+  const bitmap_t *artwork;
+  unsigned int    flags;
 
   if (screen_get_clip(scr, &clip))
     return result_OK;
@@ -379,10 +381,11 @@ result_t framing_frame_draw(screen_t              *scr,
   rc = draw_image(scr, image, bm, dithering, &hole, hole_radius, &clip);
   if (rc == result_OK && frame->kind == framing_FRAME_BITMAP)
   {
-    flags = screen_NINEPATCH_NO_CENTRE;
-    if (framing_art_cells(art->frame.size) == 5)
+    artwork = &art->artworks[frame->artwork].bitmap;
+    flags   = screen_NINEPATCH_NO_CENTRE;
+    if (framing_art_cells(artwork->size) == 5)
       flags |= screen_NINEPATCH_17;
-    rc = screen_copy_ninepatch(scr, &outer, &art->frame, flags);
+    rc = screen_copy_ninepatch(scr, &outer, artwork, flags);
   }
 
   return rc;

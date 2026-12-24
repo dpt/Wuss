@@ -24,6 +24,8 @@ typedef struct framing_frame
 {
   framing_frame_kind_t kind;
   int                  width;    /* for a bitmap, its cell size */
+  int                  artwork;  /* for framing_FRAME_BITMAP, an index into
+                                  * framing_art_t's, else zero */
 
   /* for framing_FRAME_PLAIN, else zero */
   int                  offset;   /* gap between the image and the frame */
@@ -40,14 +42,23 @@ typedef struct framing_frame
 }
 framing_frame_t;
 
-/* what frames are drawn with. Free both bases when done */
+/* artwork for framing_FRAME_BITMAP */
+typedef struct framing_artwork
+{
+  bitmap_t bitmap;   /* 9- or 17-patch, with square cells */
+  char     name[64]; /* for the menu */
+}
+framing_artwork_t;
+
+/* what frames are drawn with. Free the artworks, their bases and the shadow's
+ * base when done */
 typedef struct framing_art
 {
-  bitmap_t        frame;      /* 9- or 17-patch for framing_FRAME_BITMAP, with
-                               * square cells */
-  bitmap_t        shadow;     /* 9-patch, kept from the last shadow drawn */
-  framing_frame_t shadow_for; /* the settings it was made for */
-  int             stippled;   /* the shadow has no partial alpha */
+  framing_artwork_t *artworks;
+  int                nartworks;
+  bitmap_t           shadow;     /* 9-patch, kept from the last shadow drawn */
+  framing_frame_t    shadow_for; /* the settings it was made for */
+  int                stippled;   /* the shadow has no partial alpha */
 }
 framing_art_t;
 

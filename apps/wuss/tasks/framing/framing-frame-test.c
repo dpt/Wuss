@@ -147,6 +147,8 @@ static int test_seventeen(screen_t       *scr,
                           const bitmap_t *picture)
 {
   result_t             rc;
+  framing_artwork_t    artworks[2]; /* the first is not to be drawn */
+  bitmap_t            *artwork;
   framing_art_t        art;
   pixelfmt_rgba8888_t *pixels;
   int                  x, y;
@@ -158,29 +160,33 @@ static int test_seventeen(screen_t       *scr,
       framing_art_cells(SIZE2D(80, 40)) != 0)
     return 0;
 
+  memset(artworks, 0, sizeof(artworks));
   memset(&art, 0, sizeof(art));
-  rc = bitmap_create(NULL, &art.frame, SIZE2D(20, 20), pixelfmt_rgba8888,
-                     NULL);
+  art.artworks  = artworks;
+  art.nartworks = NELEMS(artworks);
+  artwork       = &artworks[1].bitmap;
+  rc = bitmap_create(NULL, artwork, SIZE2D(20, 20), pixelfmt_rgba8888, NULL);
   if (rc != result_OK)
     return 0;
 
   /* red, but for green in the middle column and row of cells */
   for (y = 0; y < 20; y++)
   {
-    pixels = (pixelfmt_rgba8888_t *) ((char *) art.frame.base +
-                                      y * art.frame.rowbytes);
+    pixels = (pixelfmt_rgba8888_t *) ((char *) artwork->base +
+                                      y * artwork->rowbytes);
     for (x = 0; x < 20; x++)
       pixels[x] = ((x / 4 == 2 || y / 4 == 2) ? colour_rgb(0, 255, 0)
                                               : colour_rgb(255, 0, 0)).primary;
   }
 
   memset(&frame, 0, sizeof(frame));
-  frame.kind  = framing_FRAME_BITMAP;
-  frame.width = 4;
+  frame.kind    = framing_FRAME_BITMAP;
+  frame.width   = 4;
+  frame.artwork = 1;
   bitmap_clear(bm, colour_rgb(255, 255, 255));
   rc = framing_frame_draw(scr, image, picture, screen_DITHER_NEAREST, &frame,
                           &art);
-  free(art.frame.base);
+  free(artwork->base);
 
   return rc == result_OK &&
          pixel_at(bm, EDGE - 4, EDGE - 4) == 0xFF0000 &&

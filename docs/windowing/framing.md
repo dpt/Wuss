@@ -123,7 +123,7 @@ that all the selected images share.
 - **Plain** draws a rounded frame. **Width**, **Offset** (the gap between the
   image and the frame) and **Radius** set its shape. **Colours ⇒ Exterior** is
   the frame's colour. **Colours ⇒ Interior** fills the gap and can be None.
-- **Bitmap** draws the frame from artwork.
+- **Bitmap ⇒** lists the frame artworks. Pick one to draw the frame from it.
 - **Shadow ⇒ Drop shadow** turns a shadow on or off, with or without a frame.
   **Offset**, **Blur**, **Opacity** and **Colours** set how it looks.
 
@@ -148,9 +148,11 @@ selection adds no step, but undo and redo restore the selection.
 `framing_history_cancel` abandons it. A drag stays between the two calls until
 the button comes up, which is how `Escape` puts the images back.
 
-Bitmap frames use `resources/wuss-tasks/framing/frame.png`, a grid of square
-cells. If it does not load, the menu shades **Bitmap**. The size of the artwork
-sets its layout:
+Bitmap frames use the PNG and JPEG files in `resources/wuss-tasks/framing/`.
+Each new window scans the directory. To add a frame, put a file there: its
+name, less the extension, is its row in the menu. If no artwork loads, the menu
+shades **Bitmap**. Each artwork is a grid of square cells, and its size sets its
+layout:
 
 - A multiple of 5 is a 17-patch, a 5x5 grid. The middle cell of each edge is
   drawn once, centred on that side of the frame. The cells beside it repeat to
