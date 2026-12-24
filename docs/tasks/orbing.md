@@ -52,9 +52,9 @@ by 8 pixels.
 | **Save ⇒**      | `F3`     | Opens the Save As box for the PNG                 |
 | **Display ⇒**   |          | **Dithering**: Nearest, Bayer or Blue noise       |
 | **Light ⇒**     | `1`-`4`  | Picks the current light                           |
-| **Light colour...** | `C`  | Opens the picker on the current light's colour    |
 | **Texture ⇒**   |          | Picks the bump texture, or None                   |
 | **Presets ⇒**   |          | Default, Chrome, Eclipse, Golf ball, Pearl, Planet, Plastic |
+| **Light colour...** | `C`  | Opens the picker on the current light's colour    |
 | **Mutate**      | `M`      | Nudges the settings a little                      |
 | **Randomise**   | `Ctrl-R` | Picks every setting afresh                        |
 | **Reset**       | `R`      | Goes back to the Default preset                   |

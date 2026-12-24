@@ -189,9 +189,9 @@ enum
   ORBING_MENU_SAVE = 0,
   ORBING_MENU_DISPLAY,
   ORBING_MENU_LIGHT,
-  ORBING_MENU_LIGHT_COLOUR,
   ORBING_MENU_TEXTURE,
   ORBING_MENU_PRESETS,
+  ORBING_MENU_LIGHT_COLOUR,
   ORBING_MENU_MUTATE,
   ORBING_MENU_RANDOMISE,
   ORBING_MENU_RESET
@@ -1255,10 +1255,7 @@ static result_t orbing_init(orbing_task_t *task)
                   NELEMS(task->light_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, ORBING_MENU_LIGHT, "Light",
-                      wuss_MENU_ITEM_DASHED, &task->light_menu);
-
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_LIGHT_COLOUR,
-                          "Light colour...", wuss_MENU_ITEM_NONE, "C");
+                      wuss_MENU_ITEM_NONE, &task->light_menu);
 
   for (i = 0; i < ORBING_NTEXTURES; i++)
     WUSS_MENU_ITEM(task->texture_items, i, orbing_textures[i].name,
@@ -1275,6 +1272,9 @@ static result_t orbing_init(orbing_task_t *task)
                   ORBING_NPRESETS);
   WUSS_MENU_ITEM_MENU(task->menu_items, ORBING_MENU_PRESETS, "Presets",
                       wuss_MENU_ITEM_NONE, &task->preset_menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_LIGHT_COLOUR,
+                          "Light colour...", wuss_MENU_ITEM_DASHED, "C");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_MUTATE, "Mutate",
                           wuss_MENU_ITEM_NONE, "M");
