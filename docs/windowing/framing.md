@@ -163,6 +163,9 @@ layout:
 A multiple of 15 thus counts as a 17-patch. Frames do not draw the centre of
 the artwork, because the image is there.
 
+`tools/gen_framing_frames.py` draws most of the stock artwork. To change one of
+those frames, edit its function there and run the script from the repo root.
+
 The task keeps the last shadow that it made and makes a new one only when the
 settings change. A paletted screen cannot blend, so its shadows are stippled.
 
