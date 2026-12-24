@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-24
+
 ### Added
 
 - Framing: a new app to arrange images on a page. Drop image files on it, then
