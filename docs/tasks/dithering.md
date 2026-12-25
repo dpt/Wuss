@@ -7,7 +7,7 @@ Every change dithers the image again at once.
 
 The source is `apps/wuss/tasks/dithering/dithering.c`. The dithers come from
 DPTLib's `framebuf/dither.h`. The computed palettes come from
-`framebuf/octree.h` and `framebuf/wu.h`.
+`framebuf/octree.h`, `framebuf/wu.h` and `framebuf/kmeans.h`.
 
 ## Using it
 
@@ -37,9 +37,10 @@ colours. Then "(Screen mode can't show this palette)" shows over the image.
 - **Compare**: splits the view. The original is to the left of the split
   and the dither to the right. The split follows the pointer.
 - **Palette ⇒**:
-  - **Computed ⇒**: **Octree** or **Wu**, built from the image. **Colours**
-    sets their size, from 2 to 256. Each doubling gets the same slider
-    travel.
+  - **Computed ⇒**: **Octree**, **Wu** or **K-means**, built from the image.
+    K-means refines Wu's palette, which usually lowers the error and takes
+    longer. **Colours** sets their size, from 2 to 256. Each doubling gets the
+    same slider travel.
   - **Fixed ⇒**: **Desktop** (the desktop palette), **Current** (the screen
     mode's own palette) and one submenu per palette size, from the `*.hex`
     files in `resources/palettes`.
@@ -58,8 +59,8 @@ colours. Then "(Screen mode can't show this palette)" shows over the image.
   strength bounces between 0% and 100%, one step each idle tick. Pause is on
   at first.
 
-The menu shades **Colours** and **Limit palette** unless Octree or Wu is in
-use. It shades **Current** in a direct-colour mode. It shades **Serpentine** for the
+The menu shades **Colours** and **Limit palette** unless a computed palette
+is in use. It shades **Current** in a direct-colour mode. It shades **Serpentine** for the
 ordered methods and Riemersma, which do not work in rows.
 
 A palette's tick shows on its own row and on each row that leads to it. A
@@ -70,7 +71,7 @@ method's tick shows on its row and on its family's row.
 A mask painted over the image sets how strongly each pixel is dithered. A
 pixel's level scales **Strength**: at 100% the pixel gets all of it, at 50%
 half of it, and at 0% the pixel takes the nearest palette colour. The same mask
-picks the area of the image that Octree and Wu consider. Use this to spend the
+picks the area of the image that a computed palette considers. Use this to spend the
 palette on the part that matters, such as a face.
 
 **Mask ⇒** has:
@@ -81,8 +82,8 @@ palette on the part that matters, such as a face.
 - **Save mask ⇒**: saves the mask as a greyscale PNG.
 - **Clear mask**: drops the mask, so that the whole image counts.
 - **Limit strength**: the mask scales the strength. It is on at first.
-- **Limit palette**: the mask picks the area that Octree and Wu consider. It is
-  on at first.
+- **Limit palette**: the mask picks the area that a computed palette
+  considers. It is on at first.
 
 There is no mask until the first edit, which starts from the whole image. To
 pick out a small area, click **None** in the pane, then paint the area. The

@@ -17,6 +17,7 @@
 #include "framebuf/bitmap.h"
 #include "framebuf/bmfont.h"
 #include "framebuf/dither.h"
+#include "framebuf/kmeans.h"
 #include "framebuf/octree.h"
 #include "framebuf/palettes.h"
 #include "framebuf/pixelfmt.h"
@@ -49,15 +50,16 @@
  * distance; a perceptual one if the warning proves too eager or lax. */
 #define DITHERING_SCREEN_TOLERANCE 32
 
-/* dithering_task_t.palette: one of these four, or
- * DITHERING_PALETTE_FIRST_HEX plus an index into palettes[]. Octree and Wu
- * are computed from the image. Current is the screen mode's own palette, so it
- * needs a paletted mode. */
+/* dithering_task_t.palette: one of these five, or
+ * DITHERING_PALETTE_FIRST_HEX plus an index into palettes[]. Octree, Wu and
+ * K-means are computed from the image. Current is the screen mode's own
+ * palette, so it needs a paletted mode. */
 #define DITHERING_PALETTE_OCTREE 0
 #define DITHERING_PALETTE_WU 1
-#define DITHERING_PALETTE_DESKTOP 2
-#define DITHERING_PALETTE_CURRENT 3
-#define DITHERING_PALETTE_FIRST_HEX 4
+#define DITHERING_PALETTE_KMEANS 2
+#define DITHERING_PALETTE_DESKTOP 3
+#define DITHERING_PALETTE_CURRENT 4
+#define DITHERING_PALETTE_FIRST_HEX 5
 
 /* Palette submenu rows: a submenu per kind of palette, then Show palette */
 enum
@@ -73,6 +75,7 @@ enum
 {
   DITHERING_COMPUTED_OCTREE,
   DITHERING_COMPUTED_WU,
+  DITHERING_COMPUTED_KMEANS,
   DITHERING_COMPUTED_COLOURS,
   DITHERING_COMPUTED__LIMIT
 };
@@ -375,10 +378,10 @@ static result_t dithering_mask_area(const dithering_task_t *dt,
   return result_OK;
 }
 
-/* Compute an Octree or Wu palette from the pixels the mask lets through, or
- * from the whole image if there is no mask, it lets none through or Limit
- * palette is off. Sort it, as the quantisers' own orders mean nothing to the
- * eye. */
+/* Compute an Octree, Wu or K-means palette from the pixels the mask lets
+ * through, or from the whole image if there is no mask, it lets none through or
+ * Limit palette is off. Sort it, as the quantisers' own orders mean nothing to
+ * the eye. */
 static result_t dithering_compute_palette(const dithering_task_t *dt,
                                           colour_t               *palette,
                                           int                    *ncolours)
@@ -402,6 +405,8 @@ static result_t dithering_compute_palette(const dithering_task_t *dt,
   max = dithering_colours(dt->colours_pos);
   if (dt->palette == DITHERING_PALETTE_OCTREE)
     rc = octree_make_palette(NULL, src, max, palette, ncolours);
+  else if (dt->palette == DITHERING_PALETTE_KMEANS)
+    rc = kmeans_make_palette(NULL, src, max, palette, ncolours);
   else
     rc = wu_make_palette(NULL, src, max, palette, ncolours);
   if (rc == result_OK)
@@ -410,6 +415,8 @@ static result_t dithering_compute_palette(const dithering_task_t *dt,
   free(area.base);
   return rc;
 }
+
+static int dithering_computed_row(const dithering_task_t *dt);
 
 /* Build the chosen palette and dither the source with it. If keep_palette is
  * set and the last dither succeeded, reuse its palette instead, sparing a
@@ -436,8 +443,7 @@ static result_t dithering_dither(dithering_task_t *dt, int keep_palette)
     memcpy(palette, dt->target, ncolours * sizeof(*palette));
     rc = result_OK;
   }
-  else if (dt->palette == DITHERING_PALETTE_OCTREE ||
-           dt->palette == DITHERING_PALETTE_WU)
+  else if (dithering_computed_row(dt) >= 0)
   {
     rc = dithering_compute_palette(dt, palette, &ncolours);
   }
@@ -535,7 +541,6 @@ static result_t dithering_apply(dithering_task_t *dt, int keep_palette)
   return rc;
 }
 
-static int  dithering_computed_row(const dithering_task_t *dt);
 static void dithering_menu_refresh(dithering_task_t *dt);
 
 /* Re-dither for a changed mask. The palette and any edits to it stay unless
@@ -774,8 +779,8 @@ static void dithering_group_palettes(dithering_task_t *dt)
   }
 }
 
-/* the group holding the current palette, or -1 for Octree, Wu, Desktop or
- * Current */
+/* the group holding the current palette, or -1 for a computed palette, Desktop
+ * or Current */
 static int dithering_current_group(const dithering_task_t *dt)
 {
   int file;
@@ -797,6 +802,8 @@ static int dithering_computed_row(const dithering_task_t *dt)
     return DITHERING_COMPUTED_OCTREE;
   if (dt->palette == DITHERING_PALETTE_WU)
     return DITHERING_COMPUTED_WU;
+  if (dt->palette == DITHERING_PALETTE_KMEANS)
+    return DITHERING_COMPUTED_KMEANS;
 
   return -1;
 }
@@ -934,6 +941,8 @@ static result_t dithering_init(dithering_task_t *task)
   WUSS_MENU_ITEM(task->computed_items, DITHERING_COMPUTED_OCTREE, "Octree",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->computed_items, DITHERING_COMPUTED_WU, "Wu",
+                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(task->computed_items, DITHERING_COMPUTED_KMEANS, "K-means",
                  wuss_MENU_ITEM_NONE);
   /* window set once the dialogue exists */
   WUSS_MENU_ITEM(task->computed_items, DITHERING_COMPUTED_COLOURS, "Colours",
@@ -1470,6 +1479,8 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
     dt->palette = DITHERING_PALETTE_OCTREE;
   else if (menu == &dt->computed_menu && index == DITHERING_COMPUTED_WU)
     dt->palette = DITHERING_PALETTE_WU;
+  else if (menu == &dt->computed_menu && index == DITHERING_COMPUTED_KMEANS)
+    dt->palette = DITHERING_PALETTE_KMEANS;
   else if (menu == &dt->fixed_menu && index == DITHERING_FIXED_DESKTOP)
     dt->palette = DITHERING_PALETTE_DESKTOP;
   else if (menu == &dt->fixed_menu && index == DITHERING_FIXED_CURRENT)

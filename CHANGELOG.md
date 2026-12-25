@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dithering: the painted mask scales the strength of the dither at each pixel.
   Limit strength and Limit palette on the Mask menu turn each of the mask's uses
   on or off.
+- Dithering: Palette > Computed > K-means refines Wu's palette to fit the image
+  more closely.
 - Filing: Refresh on the menu lists the directory again.
 - Lettering: the grid scrolls when a glyph is dragged to its top or bottom edge,
   as does another face's grid that the glyph is dragged onto.
