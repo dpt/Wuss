@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Pinboard: the menu's Selection row names the pin when only one is selected,
   as Filing's does.
+- Lettering: the preview's title names the face.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.
 
 ### Fixed

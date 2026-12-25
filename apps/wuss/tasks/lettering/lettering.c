@@ -495,16 +495,19 @@ static bool lettering_modified(void *instance)
   return lt->font != NULL && (lt->pos != lt->saved_pos || lt->untracked);
 }
 
-/* title the grid for its font, starred while modified */
+/* title the grid for its font, starred while modified, and the preview */
 static void lettering_title(lettering_t *lt)
 {
+  const char *leaf;
+
   if (lt->base.window == NULL)
     return;
 
-  task_set_doc_title(lt->base.window,
-                     lt->base.path[0] ? path_leaf(lt->base.path) :
-                     "<Untitled>",
-                     "Lettering", lettering_modified(lt), 0);
+  leaf = lt->base.path[0] ? path_leaf(lt->base.path) : "<Untitled>";
+  task_set_doc_title(lt->base.window, leaf, "Lettering",
+                     lettering_modified(lt), 0);
+  if (lt->preview != NULL)
+    task_set_doc_title(lt->preview, leaf, "Preview", 0, 0);
 }
 
 static void lettering_set_path(lettering_t *lt, const char *path)
@@ -2319,6 +2322,7 @@ static result_t lettering_preview_open(lettering_t *lt)
                              screen, SIZE2D(160, 96), &lt->preview);
   if (rc != result_OK)
     return rc;
+  lettering_title(lt);
 
   wuss_icon_spec_writable(&specs[0], lettering_field_box(lt, &specs[1]),
                           lt->custom, LT_CUSTOM_MAX, 0);

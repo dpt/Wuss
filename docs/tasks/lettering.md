@@ -162,7 +162,7 @@ or pick a sample from the menu button at the field's right: pangrams,
 quotations, digits and symbols, the C1 Controls and Latin-1 Supplement
 blocks, the face's own character set, or from the Languages submenu a
 pangram in each language that Latin-1 covers. Click a character of the
-sample to open its glyph's editor.
+sample to open its glyph's editor. The title names the face.
 
 The preview's menu has:
 
