@@ -284,6 +284,7 @@ Resizing and Viewing use it for their document areas.
 - `flags` selects the axes. An axis with no scrollbar does not move.
 - After each step, a window that holds the capture receives a `wuss_MOUSE_MOVE` at the pointer. So a rubber band or a selection follows the content.
 - The end of the drag or capture stops autoscrolling. `wuss_autoscroll_stop` stops it earlier.
+- Only one window autoscrolls at a time. To scroll whichever window a drag is over, poll `wuss_get_pointer_window` from `wuss_EVENT_IDLE`, and call `wuss_autoscroll_start` again when the window changes. Lettering does this between its grids.
 
 ## Scrolling
 

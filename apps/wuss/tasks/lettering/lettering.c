@@ -63,6 +63,7 @@
 #define LT_TICK         5   /* side of the many-characters corner tick */
 #define LT_GRID_COLS    16  /* the grid opens this many cells wide */
 #define LT_GRID_ROWS    8   /* and no more than this many tall */
+#define LT_SCROLL_ZONE  16  /* a drag held this near the grid's edge scrolls */
 #define LT_CUSTOM_MAX   1024 /* bytes of preview text */
 #define LT_SCALES       4   /* preview scales, 1x to 4x */
 #define LT_CHARS_MAX    256 /* codepoints the Characters box sets */
@@ -348,6 +349,8 @@ typedef struct lettering
   int                 count;     /* glyphs */
   wuss_gridview_t    *gv;
   int                 drag_gid;  /* the glyph dragged in the grid, or -1 */
+  wuss_window_t      *drag_over; /* the grid that drag scrolls. Only compared:
+                                  * it may have closed */
   wuss_info_t        *info;      /* the face's statistics, from the menu */
   promptbox_t        *chars;     /* sets a glyph's codepoints */
   int                 chars_gid; /* the glyph chars shows, or -1 */
@@ -1403,6 +1406,17 @@ static result_t lettering_activate(wuss_gridview_t *gv,
   return lettering_editor_open(opaque, index);
 }
 
+/* have the glyph's drag scroll a face's grid. The cells reflow to the width,
+ * so never sideways */
+static void lettering_drag_scroll(lettering_t *lt, wuss_window_t *grid)
+{
+  static const inset_t zones = INSET(LT_SCROLL_ZONE, 0, LT_SCROLL_ZONE, 0);
+
+  lt->drag_over = grid;
+  (void) wuss_autoscroll_start(grid, wuss_AUTOSCROLL_VERTICAL, &zones,
+                               wuss_AUTOSCROLL_PAUSE_DEFAULT);
+}
+
 /* wuss_gridview_drag_fn_t: any glyph can be dragged, as the cell's ants */
 static int lettering_drag(wuss_gridview_t *gv, int index, void *opaque)
 {
@@ -1413,7 +1427,32 @@ static int lettering_drag(wuss_gridview_t *gv, int index, void *opaque)
   lt           = opaque;
   lt->drag_gid = index;
 
+  /* the press is still captured here, and the drag takes over from it */
+  lettering_drag_scroll(lt, lt->base.window);
+
   return 1;
+}
+
+/* once a frame: a glyph dragged onto another face's grid scrolls that one
+ * instead. Off every grid, the last one keeps scrolling */
+static void lettering_drag_tick(lettering_t *lt)
+{
+  wuss_window_t     *over;
+  const lettering_t *face;
+
+  if (lt->drag_gid < 0 || !wuss_is_dragging(lt->base.wuss))
+    return;
+
+  over = wuss_get_pointer_window(lt->base.wuss);
+  if (over == NULL || over == lt->drag_over)
+    return;
+
+  for (face = g.open; face != NULL; face = face->next)
+    if (face->base.window == over)
+    {
+      lettering_drag_scroll(lt, over);
+      return;
+    }
 }
 
 /* give glyph to the codepoints of glyph from, which then has none. to's own
@@ -3726,6 +3765,10 @@ static result_t lettering_handle(wuss_window_t      *window,
   case wuss_EVENT_MENU_CLOSED:
     (void) wuss_gridview_handle_event(lt->gv, event, &rc);
     return rc;
+
+  case wuss_EVENT_IDLE:
+    lettering_drag_tick(lt);
+    return result_OK;
 
   case wuss_EVENT_DRAG_END:
     lettering_drop(lt, event);

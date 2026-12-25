@@ -60,6 +60,9 @@ title is the face's leaf name, starred while there are unsaved changes.
   it with ADJUST. A move takes the codepoints with it. A copy takes none, as
   a codepoint maps to one glyph only. A drop on another face's grid, or on
   any glyph editor, copies with either button.
+- Hold a dragged cell near the top or bottom edge of the grid, or drag it past
+  the edge, to scroll the grid. Over another face's grid, that grid scrolls
+  instead.
 
 The grid's menu:
 

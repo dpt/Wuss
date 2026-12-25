@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Filing: Refresh on the menu lists the directory again.
+- Lettering: the grid scrolls when a glyph is dragged to its top or bottom edge,
+  as does another face's grid that the glyph is dragged onto.
+- `wuss_get_pointer_window`: the window under the pointer, during a drag too.
 - The task docs have screenshots. `tools/screenshots.sh` makes them.
 
 ### Changed
@@ -18,6 +21,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pinboard: the menu's Selection row names the pin when only one is selected,
   as Filing's does.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.
+
+### Fixed
+
+- A window that scrolls under a drag no longer keeps parts of the drag's box or
+  image.
 
 ## [0.31.0] - 2026-12-24
 
