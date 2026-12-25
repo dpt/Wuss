@@ -198,6 +198,26 @@ void wuss__drag_move(wuss_t *wuss, point_t p)
                                   desired.y - window->scroll.y));
 }
 
+/* Called from scroll.c once a wheel turn over the drag's own window has been
+ * handled. A grab measures from where it started, so re-anchor it to the new
+ * scroll offset, or the next move would undo the wheel's work. grab_scroll
+ * stays as it was, for Escape to restore. */
+void wuss__drag_scrolled(wuss_t *wuss)
+{
+  const wuss_window_t *window;
+
+  if (!wuss->drag.grab)
+    return;
+
+  window = wuss->drag.window;
+
+  wuss->drag.grab_pointer.x = wuss->pointer.x + window->scroll.x -
+                              wuss->drag.grab_scroll.x;
+  wuss->drag.grab_pointer.y = wuss->pointer.y + window->scroll.y -
+                              wuss->drag.grab_scroll.y;
+  grab_bounds(window, wuss->pointer, &wuss->pointer_bounds);
+}
+
 /* Called from idle.c once a frame while a drag is active: step the ants one
  * phase on and move them to the latest box, repainting only the edges they
  * leave and the edges they now sit on (the same four when the box has not
@@ -256,8 +276,10 @@ void wuss__drag_end(wuss_t        *wuss,
   invalidate_drawn(wuss, &wuss->drag.drawn);
   wuss->drag.window = NULL;
 
+  /* clamped, as a Ctrl-wheel zoom may have shrunk the document since */
   if (cancelled && wuss->drag.grab)
-    wuss_window_set_scroll(window, wuss->drag.grab_scroll);
+    wuss_window_set_scroll(window,
+                           wuss__scroll_clamp(window, wuss->drag.grab_scroll));
 
   wuss__pointer_set_window(wuss, cancelled ? NULL : drop);
 

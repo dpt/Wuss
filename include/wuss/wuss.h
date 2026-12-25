@@ -1352,6 +1352,9 @@ result_t wuss_mouse_move(wuss_t *wuss, point_t p, wuss_window_t **hit);
  * the slider's value moves by delta * spec.u.slider.step towards max
  * instead, raised as wuss_EVENT_ICON.
  *
+ * All of this holds during a drag too. If the window has the mouse captured
+ * and it scrolls, a wuss_MOUSE_MOVE at p follows the wuss_EVENT_SCROLL.
+ *
  * \param[in]  wuss  Window manager.
  * \param[in]  p     Screen coordinate.
  * \param[in]  delta Scroll amount; sign and units are caller-defined.
@@ -1560,7 +1563,8 @@ result_t wuss_drag_start_object(wuss_window_t       *window,
  * stays put. Pointer bounds are set to stop the pointer where the scrolling
  * stops; a task may replace them with wuss_set_pointer_bounds. Otherwise as
  * wuss_drag_start, except that Escape also restores the scroll offset the
- * grab started from. wuss_EVENT_SCROLL is not delivered.
+ * grab started from. The grab's own scrolling delivers no wuss_EVENT_SCROLL;
+ * a wheel turn during it still does, and the grab carries on from there.
  *
  * \param[in] window As wuss_drag_start.
  * \return \ref result_OK on success, \ref result_BAD_ARG if window is NULL

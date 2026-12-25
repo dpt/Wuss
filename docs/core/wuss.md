@@ -247,6 +247,8 @@ Wuss delivers `wuss_EVENT_ICON` in place of `wuss_EVENT_MOUSE` whenever the poin
 
 Feed mouse events in with `wuss_mouse_click` (action `wuss_MOUSE_DOWN` or `wuss_MOUSE_UP`) and `wuss_mouse_move`. Feed scroll events in with `wuss_scroll`. Each hit-tests the topmost window at `(x, y)` and delivers to its task in window-local coordinates. All three take an optional `wuss_window_t **hit` out-parameter. It names the window under the pointer (or the window being dragged). Wuss drops an event if the hit window has no handle callback, or (for scroll) if the pointer is over its titlebar.
 
+The wheel also works during a drag. It scrolls the window under the pointer, so the user can bring a drop target into view. If that window holds the mouse capture, it then receives a `wuss_MOUSE_MOVE` at the pointer, as for autoscrolling.
+
 ### Drag looks
 
 A core drag (see `wuss_drag_start`) takes over the pointer until a release or Escape ends it with `wuss_EVENT_DRAG_END`. There are three ways to start one. They differ only in what follows the pointer:
@@ -270,6 +272,7 @@ Call `wuss_gridview_set_ranges` to make SHIFT clicks in a gridview select and de
 - Wuss measures the offset from the start of the grab. So if the end of the document stops the content, the content catches the pointer up on the way back.
 - The grab stays within the document extent. An axis with no scrollbar does not move. This is the same as for `wuss_window_scroll_by`.
 - The grab also sets pointer bounds (see `wuss_set_pointer_bounds`) that stop the pointer where the content stops. So a host that applies them holds the pointer still when there is nothing further to drag.
+- The wheel still scrolls the window during a grab. The grab then continues from the new offset.
 - A release ends the grab with `wuss_EVENT_DRAG_END`. Escape does too, after it restores the starting offset.
 
 Resizing and Viewing use it for their document areas.

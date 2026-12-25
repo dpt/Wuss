@@ -78,8 +78,9 @@ result_t wuss_scroll(wuss_t *wuss, point_t p, int delta, wuss_window_t **hit)
   if (hit != NULL)
     *hit = win;
 
-  /* core owns all input while a drag is active, as for clicks and keys */
-  if (win == NULL || wuss->drag.window != NULL)
+  /* unlike clicks and keys, the wheel still works while a drag is active, so
+   * that a drop target can be scrolled into view */
+  if (win == NULL)
     return result_OK;
 
 #ifdef WUSS_FURNITURE
@@ -93,7 +94,10 @@ result_t wuss_scroll(wuss_t *wuss, point_t p, int delta, wuss_window_t **hit)
 #endif
 
   {
+    result_t     rc;
     wuss_event_t event;
+    point_t      before;
+    int          moved;
 
     /* Note the pointer position before scrolling, so the event describes the
      * content the pointer was over when the wheel turned, not the content the
@@ -116,14 +120,31 @@ result_t wuss_scroll(wuss_t *wuss, point_t p, int delta, wuss_window_t **hit)
 #endif
 
     /* Ctrl leaves the wheel to the task, to zoom with */
+    before = win->scroll;
     if ((wuss->modifiers & wuss_KEY_MOD_CTRL) == 0)
     {
       wuss__scroll_step(win, (wuss->modifiers & wuss_KEY_MOD_SHIFT) ?
                                POINT(delta, 0) : POINT(0, delta));
-      wuss__scroll_rehover(wuss, win, POINT(x, y));
+      if (wuss->drag.window == NULL) /* hover pauses during a drag */
+        wuss__scroll_rehover(wuss, win, POINT(x, y));
     }
+    moved = win->scroll.x != before.x || win->scroll.y != before.y;
 
-    return wuss__deliver(win->task, win, &event);
+    /* the handler may close "win": only compare it from here on. Closing it
+     * clears the drag and the capture. */
+    rc = wuss__deliver(win->task, win, &event);
+    if (rc != result_OK)
+      return rc;
+
+    if (wuss->drag.window == win)
+      wuss__drag_scrolled(wuss);
+
+    /* the pointer is still but the content moved under it */
+    if (moved && wuss->capture == win)
+      return wuss__capture_deliver(wuss, p, wuss_BUTTON_SELECT,
+                                   wuss_MOUSE_MOVE);
+
+    return result_OK;
   }
 }
 

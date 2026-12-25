@@ -11,9 +11,10 @@ wuss_window_t *wuss__window_at(wuss_t *wuss, point_t p);
 
 /* Core drag session (drag.c): wuss_drag_start's implementation plus the
  * per-move/end/tick/blit/draw hooks called from mouse-move.c, mouse-click.c,
- * key.c, idle.c, window/set-scroll.c and redraw.c. See wuss_t::drag_window for
- * the "is a drag active" state. */
+ * key.c, idle.c, scroll.c, window/set-scroll.c and redraw.c. See
+ * wuss_t::drag_window for the "is a drag active" state. */
 void wuss__drag_move(wuss_t *wuss, point_t p);
+void wuss__drag_scrolled(wuss_t *wuss);
 void wuss__drag_tick(wuss_t *wuss);
 void wuss__drag_pre_blit(wuss_t *wuss, const box_t *area);
 void wuss__drag_end(wuss_t        *wuss,

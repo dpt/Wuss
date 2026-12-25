@@ -722,6 +722,59 @@ result_t wuss_drag_test(const char *resources)
       goto Failure;
     wuss_set_modifiers(wuss, wuss_KEY_MOD_NONE);
 
+    /* the wheel scrolls during an ordinary drag */
+    rc = wuss_drag_start(win_e, SIZE2D(8, 8), POINT(4, 4));
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_scroll(wuss, POINT(20, 25), 5, &hit);
+    if (rc != result_OK || hit != win_e || !wuss_is_dragging(wuss))
+      goto Failure;
+    wuss_window_get_scroll(win_e, &scroll);
+    if (scroll.x != 10 || scroll.y != 15)
+      goto Failure;
+    rc = wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
+    if (rc != result_OK)
+      goto Failure;
+
+    /* and during a grab, which carries on from there; Escape undoes both */
+    rc = wuss_drag_start_grab(win_e);
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_scroll(wuss, POINT(20, 25), 5, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    if (!wuss_get_pointer_bounds(wuss, &bounds) || bounds.y1 != 25 + 20 + 1)
+      goto Failure;
+    rc = wuss_mouse_move(wuss, POINT(20, 22), NULL);
+    if (rc != result_OK)
+      goto Failure;
+    wuss_window_get_scroll(win_e, &scroll);
+    if (scroll.x != 10 || scroll.y != 23)
+      goto Failure;
+    rc = wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    wuss_window_get_scroll(win_e, &scroll);
+    if (scroll.x != 10 || scroll.y != 15)
+      goto Failure;
+
+    /* and during a capture, whose window hears that the content moved */
+    rc = wuss_mouse_click(wuss, POINT(20, 25), wuss_BUTTON_SELECT,
+                          wuss_MOUSE_DOWN, NULL);
+    if (rc != result_OK || !wuss_is_capturing(wuss))
+      goto Failure;
+    tc_a.mouse_count = 0;
+    rc = wuss_scroll(wuss, POINT(20, 25), 5, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    if (tc_a.mouse_count != 1 || tc_a.last_action != wuss_MOUSE_MOVE ||
+        tc_a.last_y != tc_a.last_scroll_y + 5)
+      goto Failure;
+    rc = wuss_mouse_click(wuss, POINT(20, 25), wuss_BUTTON_SELECT,
+                          wuss_MOUSE_UP, NULL);
+    if (rc != result_OK)
+      goto Failure;
+
     /* closing the window abandons the grab */
     rc = wuss_drag_start_grab(win_e);
     if (rc != result_OK)
