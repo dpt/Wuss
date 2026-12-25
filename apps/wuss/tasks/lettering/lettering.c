@@ -2234,15 +2234,17 @@ static result_t lettering_preview_save(const char *path, void *opaque)
  * the layout of the last redraw, which is what is on screen */
 static result_t lettering_preview_click(lettering_t *lt, point_t p)
 {
-  int           s;
-  point_t       at;
-  int           i;
-  point_t       left;
-  int           line_y;
-  int           next;
-  point_t       right;
-  unsigned long cp;
-  int           gid;
+  int            s;
+  point_t        at;
+  int            i;
+  point_t        left;
+  int            line_y;
+  int            next;
+  unsigned long  cp;
+  point_t        right;
+  int            split;
+  bmfont_width_t width;
+  int            gid;
 
   if (lt->md.text == NULL)
     return result_OK; /* not drawn yet */
@@ -2271,6 +2273,15 @@ static result_t lettering_preview_click(lettering_t *lt, point_t p)
 
   next = i + utf8_decode(lt->md.text + i, (int) strlen(lt->md.text + i), &cp);
   (void) mdtext_caret_pos(&lt->md, next, &right);
+  if (right.y != line_y && cp != ' ')
+  {
+    /* the line breaks inside a word here, so the caret after the glyph is on
+     * the next line: find the glyph's right edge from its width */
+    if (bmfont_measure(lt->font, lt->md.text + i, next - i, &lt->md.spacing,
+                       INT_MAX, &split, &width) != result_OK)
+      return result_OK;
+    right = POINT(left.x + width, left.y);
+  }
   if (left.y != line_y || right.y != line_y || left.x > at.x ||
       right.x <= at.x)
     return result_OK; /* off the end of a line, or beside an aligned one */

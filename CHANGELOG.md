@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A window that scrolls under a drag no longer keeps parts of the drag's box or
   image.
+- Lettering: in the preview, a click on the last character of a line opens its
+  editor when the line breaks inside a word.
 
 ## [0.31.0] - 2026-12-24
 
