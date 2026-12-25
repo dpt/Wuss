@@ -1146,6 +1146,17 @@ result_t wuss_text_draw(const wuss_t  *wuss,
 void wuss_get_pointer(const wuss_t *wuss, point_t *p);
 
 /**
+ * The topmost visible window under the last pointer position (see
+ * wuss_get_pointer), its furniture included. Works during a core drag, when
+ * no window is told of the pointer: a task can poll it from wuss_EVENT_IDLE
+ * to find what a drag is over. The window can belong to any task.
+ *
+ * \param[in] wuss Window manager.
+ * \return The window, or NULL if there is none.
+ */
+wuss_window_t *wuss_get_pointer_window(wuss_t *wuss);
+
+/**
  * The pointer shape that suits what the pointer is over or doing. Wuss draws
  * no pointer itself: a host that draws its own reads this each frame.
  */

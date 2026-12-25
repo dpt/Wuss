@@ -18,6 +18,8 @@ void wuss__slide_content(wuss_window_t *window,
   if (window->flags & wuss_WINDOW_HIDDEN)
     return;
 
+  wuss__drag_pre_blit(window->wuss, area);
+
   /* Any part of the area already sitting in the dirty list holds stale pixels
    * (e.g. the strip exposed by an earlier scroll this frame, not yet
    * redrawn): a wheel spin can deliver several scrolls before wuss_redraw_dirty

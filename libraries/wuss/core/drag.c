@@ -216,6 +216,23 @@ void wuss__drag_tick(wuss_t *wuss)
   invalidate_drawn(wuss, &wuss->drag.drawn);
 }
 
+/* Called before "area" of the screen is blitted: the drag is painted into the
+ * framebuffer, so mark what it covers as stale, or the blit would carry a copy
+ * of it along and leave that behind. */
+void wuss__drag_pre_blit(wuss_t *wuss, const box_t *area)
+{
+  box_t reach;
+
+  if (wuss->drag.window == NULL)
+    return;
+
+  reach     = wuss->drag.drawn;
+  reach.x1 += WUSS_DRAG_SHADOW_OFFSET;
+  reach.y1 += WUSS_DRAG_SHADOW_OFFSET;
+  if (box_intersects(&reach, area))
+    invalidate_drawn(wuss, &wuss->drag.drawn);
+}
+
 /* Called from mouse-click.c (a MOUSE_UP) and key.c (Escape) to end an active
  * drag: settles deferred POINTER_ENTER/EXIT, invalidates the ants box's last
  * position and delivers wuss_EVENT_DRAG_END. "drop" is the window under the
