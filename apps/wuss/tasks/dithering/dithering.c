@@ -74,7 +74,6 @@ enum
   DITHERING_COMPUTED_OCTREE,
   DITHERING_COMPUTED_WU,
   DITHERING_COMPUTED_COLOURS,
-  DITHERING_COMPUTED_MASK,
   DITHERING_COMPUTED__LIMIT
 };
 
@@ -84,6 +83,8 @@ enum
   DITHERING_MASK_EDIT,
   DITHERING_MASK_SAVE,
   DITHERING_MASK_CLEAR,
+  DITHERING_MASK_STRENGTH,
+  DITHERING_MASK_PALETTE,
   DITHERING_MASK__LIMIT
 };
 
@@ -117,6 +118,7 @@ enum
   DITHERING_MENU_PALETTE,
   DITHERING_MENU_METHOD,
   DITHERING_MENU_STRENGTH,
+  DITHERING_MENU_MASK,
   DITHERING_MENU_PAUSE,
   DITHERING_MENU__LIMIT
 };
@@ -128,9 +130,9 @@ enum
  * dialogues. Show palette opens a second window of swatches for the palette
  * the last dither targeted: SELECT selects one and a double-click edits it in
  * a colour picker, re-dithering live. An edit lasts until something builds a
- * fresh palette. A mask painted over the image limits the pixels a computed
- * palette is built from; the dither still covers the whole image. Save writes
- * the dithered result as a PNG. */
+ * fresh palette. A mask painted over the image scales the dither's strength at
+ * each pixel and limits the pixels a computed palette is built from; the menu
+ * turns either use off. Save writes the dithered result as a PNG. */
 typedef struct dithering_task
 {
   taskapp_instance_t base;
@@ -152,8 +154,10 @@ typedef struct dithering_task
   int                edited;   /* target differs from the palette it was
                                 * built as */
   wuss_colourpicker_t *picker; /* made on first edit; else NULL */
-  maskedit_t         mask;     /* the pixels a computed palette is built
-                                * from */
+  maskedit_t         mask;     /* painted over the image */
+  int                mask_strength; /* mask scales the strength per pixel */
+  int                mask_palette;  /* mask picks the pixels a computed
+                                     * palette is built from */
   int                mask_open; /* the mask was being edited when mask last
                                  * reported a change */
 
@@ -372,8 +376,9 @@ static result_t dithering_mask_area(const dithering_task_t *dt,
 }
 
 /* Compute an Octree or Wu palette from the pixels the mask lets through, or
- * from the whole image if there is no mask or it lets none through. Sort it,
- * as the quantisers' own orders mean nothing to the eye. */
+ * from the whole image if there is no mask, it lets none through or Limit
+ * palette is off. Sort it, as the quantisers' own orders mean nothing to the
+ * eye. */
 static result_t dithering_compute_palette(const dithering_task_t *dt,
                                           colour_t               *palette,
                                           int                    *ncolours)
@@ -385,7 +390,7 @@ static result_t dithering_compute_palette(const dithering_task_t *dt,
   int             max;
 
   area.base = NULL;
-  mask      = maskedit_mask(&dt->mask);
+  mask      = dt->mask_palette ? maskedit_mask(&dt->mask) : NULL;
   if (mask != NULL)
   {
     rc = dithering_mask_area(dt, mask, &area);
@@ -477,6 +482,7 @@ static result_t dithering_dither(dithering_task_t *dt, int keep_palette)
     opts.strength   = dt->strength;
     opts.serpentine = dt->serpentine;
     opts.linear     = dt->linear;
+    opts.mask       = dt->mask_strength ? maskedit_mask(&dt->mask) : NULL;
     if (reuse)
     {
       rc  = dither_bitmap_into(NULL, &dt->source, &opts, &dt->scratch,
@@ -532,9 +538,17 @@ static result_t dithering_apply(dithering_task_t *dt, int keep_palette)
 static int  dithering_computed_row(const dithering_task_t *dt);
 static void dithering_menu_refresh(dithering_task_t *dt);
 
-/* maskedit_changed_fn_t: a finished edit builds a computed palette afresh.
- * Mid-stroke, or when editing only started or ended, just the tint changes,
- * so the palette and any edits to it stay. opaque is the dithering_task_t */
+/* Re-dither for a changed mask. The palette and any edits to it stay unless
+ * the mask has a say in it. */
+static result_t dithering_mask_apply(dithering_task_t *dt)
+{
+  return dithering_apply(dt,
+                         !(dt->mask_palette && dithering_computed_row(dt) >= 0));
+}
+
+/* maskedit_changed_fn_t: a finished edit re-dithers. Mid-stroke, or when
+ * editing only started or ended, just the tint changes. opaque is the
+ * dithering_task_t */
 static void dithering_mask_changed(void *opaque, int done)
 {
   dithering_task_t *dt;
@@ -547,8 +561,8 @@ static void dithering_mask_changed(void *opaque, int done)
   toggled       = open != dt->mask_open;
   dt->mask_open = open;
 
-  if (done && !toggled && dithering_computed_row(dt) >= 0)
-    (void) dithering_apply(dt, 0);
+  if (done && !toggled)
+    (void) dithering_mask_apply(dt);
   else
     wuss_window_invalidate_visible(dt->base.window);
 
@@ -870,6 +884,8 @@ static result_t dithering_init(dithering_task_t *task)
   task->strength   = 100;
   task->strength_step = DITHERING_STRENGTH_STEP;
   task->serpentine = 1;
+  task->mask_strength = 1;
+  task->mask_palette  = 1;
   /* the dither already targets a palette: a second, ordered one on the way
    * to the screen would only muddy it */
   task->dithering  = screen_DITHER_NEAREST;
@@ -923,6 +939,9 @@ static result_t dithering_init(dithering_task_t *task)
   WUSS_MENU_ITEM(task->computed_items, DITHERING_COMPUTED_COLOURS, "Colours",
                  wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_BORROWED_SUBMENU |
                  wuss_MENU_ITEM_PRE_OPEN);
+  WUSS_MENU_TITLE(task->computed_menu, "Computed", task->computed_items,
+                  DITHERING_COMPUTED__LIMIT);
+
   WUSS_MENU_ITEM_SHORTCUT(task->mask_items, DITHERING_MASK_EDIT, "Edit mask",
                           wuss_MENU_ITEM_NONE, "T");
   WUSS_MENU_ITEM(task->mask_items, DITHERING_MASK_SAVE, "Save mask",
@@ -931,12 +950,12 @@ static result_t dithering_init(dithering_task_t *task)
                      &task->mask_items[DITHERING_MASK_SAVE]);
   WUSS_MENU_ITEM(task->mask_items, DITHERING_MASK_CLEAR, "Clear mask",
                  wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM(task->mask_items, DITHERING_MASK_STRENGTH, "Limit strength",
+                 wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM(task->mask_items, DITHERING_MASK_PALETTE, "Limit palette",
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->mask_menu, "Mask", task->mask_items,
                   DITHERING_MASK__LIMIT);
-  WUSS_MENU_ITEM_MENU(task->computed_items, DITHERING_COMPUTED_MASK, "Mask",
-                      wuss_MENU_ITEM_NONE, &task->mask_menu);
-  WUSS_MENU_TITLE(task->computed_menu, "Computed", task->computed_items,
-                  DITHERING_COMPUTED__LIMIT);
 
   WUSS_MENU_ITEM(task->fixed_items, DITHERING_FIXED_DESKTOP, "Desktop",
                  wuss_MENU_ITEM_NONE);
@@ -971,6 +990,8 @@ static result_t dithering_init(dithering_task_t *task)
   /* window set once the dialogue exists */
   WUSS_MENU_ITEM(task->menu_items, DITHERING_MENU_STRENGTH, "Strength",
                  wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
+  WUSS_MENU_ITEM_MENU(task->menu_items, DITHERING_MENU_MASK, "Mask",
+                      wuss_MENU_ITEM_NONE, &task->mask_menu);
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, DITHERING_MENU_PAUSE, "Pause",
                           wuss_MENU_ITEM_NONE, "SPACE");
   WUSS_MENU_TITLE(task->base.menu, "Dithering", task->menu_items,
@@ -1265,9 +1286,9 @@ static int dithering_diffusion_row(dither_method_t method)
 /* Set the submenus' ticks and the rows' disabled states from the task, in
  * the items for the next open and in place on any level now open, as an
  * ADJUST pick leaves the menu open. Run on open, after every pick and when
- * the mask changes. Colours and Mask only apply to the computed palettes,
- * Serpentine only to methods which scan rows and Current only to a paletted
- * screen mode, so each is disabled otherwise. */
+ * the mask changes. Colours and Limit palette only apply to the computed
+ * palettes, Serpentine only to methods which scan rows and Current only to a
+ * paletted screen mode, so each is disabled otherwise. */
 static void dithering_menu_refresh(dithering_task_t *dt)
 {
   wuss_menu_handle_t h;
@@ -1280,10 +1301,14 @@ static void dithering_menu_refresh(dithering_task_t *dt)
   wuss_menu_disable_item_live(h, &dt->computed_menu,
                               DITHERING_COMPUTED_COLOURS,
                               dithering_computed_row(dt) < 0);
-  wuss_menu_disable_item_live(h, &dt->computed_menu, DITHERING_COMPUTED_MASK,
+  wuss_menu_disable_item_live(h, &dt->mask_menu, DITHERING_MASK_PALETTE,
                               dithering_computed_row(dt) < 0);
   wuss_menu_tick_item_live(h, &dt->mask_menu, DITHERING_MASK_EDIT,
                            maskedit_editing(&dt->mask));
+  wuss_menu_tick_item_live(h, &dt->mask_menu, DITHERING_MASK_STRENGTH,
+                           dt->mask_strength);
+  wuss_menu_tick_item_live(h, &dt->mask_menu, DITHERING_MASK_PALETTE,
+                           dt->mask_palette);
   wuss_menu_disable_item_live(h, &dt->mask_menu, DITHERING_MASK_SAVE,
                               maskedit_mask(&dt->mask) == NULL);
   wuss_menu_disable_item_live(h, &dt->mask_menu, DITHERING_MASK_CLEAR,
@@ -1375,7 +1400,22 @@ static result_t dithering_menu_select(dithering_task_t   *dt,
   {
     maskedit_reset(&dt->mask, dt->source.size);
     dithering_menu_refresh(dt);
-    return dithering_apply(dt, 0);
+    return dithering_mask_apply(dt);
+  }
+
+  /* without a mask, neither use changes the result */
+  if (menu == &dt->mask_menu && index == DITHERING_MASK_STRENGTH)
+  {
+    dt->mask_strength = !dt->mask_strength;
+    dithering_menu_refresh(dt);
+    return maskedit_mask(&dt->mask) ? dithering_apply(dt, 1) : result_OK;
+  }
+
+  if (menu == &dt->mask_menu && index == DITHERING_MASK_PALETTE)
+  {
+    dt->mask_palette = !dt->mask_palette;
+    dithering_menu_refresh(dt);
+    return maskedit_mask(&dt->mask) ? dithering_apply(dt, 0) : result_OK;
   }
 
   if (menu == &dt->base.menu && index == DITHERING_MENU_COMPARE)

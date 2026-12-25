@@ -3,9 +3,9 @@
 `maskedit` (`apps/wuss/tasks/common/maskedit.{c,h}`) is a set of three
 toolbars that paint a mask over a task's image. A mask is a `pixelfmt_y8` bitmap of the
 image's size: 255 lets the task's change through, 0 keeps the image as it
-was. Effecting uses it to limit its effect stack. Dithering uses it to pick
-the area that a computed palette is built from (see
-[dithering.md](dithering.md)). See
+was. Effecting uses it to limit its effect stack. Dithering uses it to
+scale the strength of the dither at each pixel, and to pick the area that a
+computed palette is built from (see [dithering.md](dithering.md)). See
 [ADR 4](../adr/0004-masks-are-y8-bitmaps.md) for why masks are y8 bitmaps.
 
 ## Using it

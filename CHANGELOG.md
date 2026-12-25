@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Dithering: the painted mask scales the strength of the dither at each pixel.
+  Limit strength and Limit palette on the Mask menu turn each of the mask's uses
+  on or off.
 - Filing: Refresh on the menu lists the directory again.
 - Lettering: the grid scrolls when a glyph is dragged to its top or bottom edge,
   as does another face's grid that the glyph is dragged onto.
@@ -18,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Dithering: Mask is on the main menu, not in Palette > Computed.
 - Pinboard: the menu's Selection row names the pin when only one is selected,
   as Filing's does.
 - Lettering: the preview's title names the face.
