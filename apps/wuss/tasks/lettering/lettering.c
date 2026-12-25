@@ -198,15 +198,6 @@ lettering_samples[] =
     "velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint "
     "occaecat cupidatat non proident, sunt in culpa qui officia deserunt "
     "mollit anim id est laborum." },
-  { "Terry Pratchett",
-    "The trouble with having an open mind, of course, is that people will "
-    "insist on coming along and trying to put things in it." },
-  { "Douglas Adams",
-    "In the beginning the Universe was created. This has made a lot of people "
-    "very angry and been widely regarded as a bad move." },
-  { "Dr. Gregory House",
-    "It's a basic truth of the human condition that everybody lies. The only "
-    "variable is about what." },
   { NULL, "The quick brown fox jumps over the lazy dog." },
   { NULL, "Pack my box with five dozen liquor jugs." },
   { NULL, "Sphinx of black quartz, judge my vow." },
@@ -237,6 +228,27 @@ lettering_samples[] =
 };
 
 #define LT_SAMPLES ((int) NELEMS(lettering_samples))
+
+/* the quotes submenu's rows */
+static const struct
+{
+  const char *name;
+  const char *text;
+}
+lettering_quotes[] =
+{
+  { "Terry Pratchett",
+    "The trouble with having an open mind, of course, is that people will "
+    "insist on coming along and trying to put things in it." },
+  { "Douglas Adams",
+    "In the beginning the Universe was created. This has made a lot of people "
+    "very angry and been widely regarded as a bad move." },
+  { "Dr. Gregory House",
+    "It's a basic truth of the human condition that everybody lies. The only "
+    "variable is about what." }
+};
+
+#define LT_QUOTES ((int) NELEMS(lettering_quotes))
 
 /* the languages submenu's rows: a pangram, or near one, for each language
  * that Latin-1 covers, UTF-8 encoded */
@@ -415,7 +427,9 @@ typedef struct lettering
   wuss_menu_t         pv_menu;
   wuss_menu_item_t    pv_items[LT_PV__COUNT];
   wuss_menu_t         sample_menu;
-  wuss_menu_item_t    sample_items[LT_SAMPLES + 1]; /* + Languages */
+  wuss_menu_item_t    sample_items[LT_SAMPLES + 2]; /* + Quotes, Languages */
+  wuss_menu_t         quote_menu;
+  wuss_menu_item_t    quote_items[LT_QUOTES];
   wuss_menu_t         language_menu;
   wuss_menu_item_t    language_items[LT_LANGUAGES];
   wuss_menu_t         scale_menu;
@@ -3179,15 +3193,21 @@ static void lettering_menus_build(lettering_t *lt)
                    (lettering_samples[i].name != NULL) ?
                      lettering_samples[i].name : lettering_samples[i].text,
                    wuss_MENU_ITEM_NONE);
+  for (i = 0; i < LT_QUOTES; i++)
+    WUSS_MENU_ITEM(lt->quote_items, i, lettering_quotes[i].name,
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(lt->quote_menu, "Quotes", lt->quote_items, LT_QUOTES);
   for (i = 0; i < LT_LANGUAGES; i++)
     WUSS_MENU_ITEM(lt->language_items, i, lettering_languages[i].name,
                    wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(lt->language_menu, "Languages", lt->language_items,
                   LT_LANGUAGES);
-  WUSS_MENU_ITEM_MENU(lt->sample_items, LT_SAMPLES, "Languages",
+  WUSS_MENU_ITEM_MENU(lt->sample_items, LT_SAMPLES, "Quotes",
+                      wuss_MENU_ITEM_NONE, &lt->quote_menu);
+  WUSS_MENU_ITEM_MENU(lt->sample_items, LT_SAMPLES + 1, "Languages",
                       wuss_MENU_ITEM_NONE, &lt->language_menu);
   WUSS_MENU_TITLE(lt->sample_menu, "Sample", lt->sample_items,
-                  LT_SAMPLES + 1);
+                  LT_SAMPLES + 2);
 
   for (i = 0; i < LT_SCALES; i++)
     WUSS_MENU_ITEM(lt->scale_items, i, lettering_scale_names[i],
@@ -3403,7 +3423,8 @@ static result_t lettering_menu_select(lettering_t        *lt,
     return result_OK;
   }
 
-  if (menu == &lt->sample_menu || menu == &lt->language_menu)
+  if (menu == &lt->sample_menu || menu == &lt->quote_menu ||
+      menu == &lt->language_menu)
   {
     if (lt->field == NULL || (menu == &lt->sample_menu && index >= LT_SAMPLES))
       return result_OK;
@@ -3411,6 +3432,8 @@ static result_t lettering_menu_select(lettering_t        *lt,
     rc = wuss_icon_set_text(lt->preview, lt->field,
                             (menu == &lt->language_menu) ?
                               lettering_languages[index].text :
+                            (menu == &lt->quote_menu) ?
+                              lettering_quotes[index].text :
                               lettering_sample_text(lt, index));
     if (rc != result_OK)
       return rc;
