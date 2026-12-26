@@ -190,6 +190,18 @@ static void reading_reset(reading_task_t *task)
   wuss_window_invalidate_visible(task->base.window);
 }
 
+/* confdlg_applied_fn_t: the Spacing dialogue changed the style */
+static result_t reading_spacing_applied(reading_task_t *task, int old)
+{
+  NOT_USED(old);
+
+  textstyle_apply(&task->style, &task->md);
+  if (task->base.window != NULL)
+    wuss_window_invalidate_visible(task->base.window);
+
+  return result_OK;
+}
+
 static result_t reading_open_menu(reading_task_t *task)
 {
   return wuss_menu_open_at_pointer(task->base.delegate, &task->top_menu,
@@ -238,7 +250,8 @@ static result_t reading_init(reading_task_t *task)
   task->md.leading = LEADING;
 
   /* Background offers None: the standard window colour */
-  rc = textstyle_init(&task->style, wuss, 1);
+  rc = textstyle_init(&task->style, &task->base, 1,
+                      (confdlg_applied_fn_t) reading_spacing_applied);
   if (rc != result_OK)
     return rc;
   textstyle_apply(&task->style, &task->md);
@@ -256,8 +269,9 @@ static result_t reading_init(reading_task_t *task)
    * wuss_fontmenu_selected keep working */
   WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_FONT, "Font",
                       wuss_MENU_ITEM_PRE_OPEN, menu);
-  WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_SPACING, "Spacing",
-                      wuss_MENU_ITEM_NONE, &task->style.spacing_menu);
+  WUSS_MENU_ITEM_WINDOW(task->top_items, READING_MENU_SPACING, "Spacing",
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        wuss_dialogue_window(task->style.spacing_dlg.dialogue));
   WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_ALIGN, "Alignment",
                       wuss_MENU_ITEM_NONE, &task->style.align_menu);
   WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_COLOURS, "Colours",
@@ -473,7 +487,13 @@ static result_t reading_handle(wuss_window_t      *window,
     return task_close_adjust(tcx->base.wuss, tcx->base.delegate, window,
                              tcx->path, event);
 
+  case wuss_EVENT_ICON:
+  case wuss_EVENT_PRE_SHOW:
+  case wuss_EVENT_CLOSE:
+    return confdlg_event(&tcx->style.spacing_dlg, window, event);
+
   case wuss_EVENT_QUIT:
+    (void) confdlg_event(&tcx->style.spacing_dlg, window, event);
     mdfamily_release(tcx->base.wuss, &tcx->md, &tcx->fam);
     mdtext_free(&tcx->md);
     return result_OK;
@@ -489,7 +509,7 @@ static result_t reading_handle(wuss_window_t      *window,
       mdfamily_default(tcx->base.wuss, &tcx->md, &tcx->fam);
       wuss_window_invalidate_visible(window);
     }
-    return result_OK;
+    return confdlg_event(&tcx->style.spacing_dlg, window, event);
 
   case wuss_EVENT_KEY:
     return result_WUSS_KEY_UNCLAIMED;

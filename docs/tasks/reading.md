@@ -7,8 +7,8 @@ The sources are:
 
 - `apps/wuss/tasks/reading/reading.c`: the window, menu and file loading.
 - `apps/wuss/tasks/common/mdfamily.c`: the font family and its faces.
-- `apps/wuss/tasks/common/textstyle.c`: the Spacing, Alignment and Colours
-  submenus. Lettering uses them too.
+- `apps/wuss/tasks/common/textstyle.c`: the Spacing dialogue and the
+  Alignment and Colours submenus. Lettering uses them too.
 
 DPTLib's `text/mdtext.h` lays out and draws the text.
 
@@ -42,8 +42,8 @@ Reading has no keys.
 - **Font ⇒**: the font families in `resources/bmfonts`, by family and then
   style. The shown family is ticked. Until you pick one, Reading uses the
   system font, and follows it when it changes.
-- **Spacing ⇒**: Normal, Letter, Word or Letter+Word. Normal is the
-  default.
+- **Spacing ⇒**: a dialogue that sets the extra pixels after each letter (-2
+  to 16) and each word (-2 to 32). Default puts both back to 0.
 - **Alignment ⇒**: Left, Centre or Right, for each line. Left is the
   default.
 - **Colours ⇒**: **Foreground** and **Background** open the shared colour

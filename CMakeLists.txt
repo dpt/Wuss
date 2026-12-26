@@ -531,9 +531,12 @@ if(BUILD_TESTS)
 
         # the shared text style menus, built as in the app, for their test
         list(APPEND TEST_SOURCES
+            apps/wuss/tasks/common/confdlg.c
+            apps/wuss/tasks/common/confdlg.h
             apps/wuss/tasks/common/textstyle.c
             apps/wuss/tasks/common/textstyle.h)
         set_source_files_properties(
+            apps/wuss/tasks/common/confdlg.c
             apps/wuss/tasks/common/textstyle.c
             apps/wuss/tasks/common/textstyle-test.c
             PROPERTIES COMPILE_DEFINITIONS WUSS_APP)

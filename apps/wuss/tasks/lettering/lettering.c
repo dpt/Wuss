@@ -435,7 +435,8 @@ typedef struct lettering
   wuss_menu_t         scale_menu;
   wuss_menu_item_t    scale_items[LT_SCALES];
   textstyle_t         style;     /* the preview's spacing, alignment and
-                                  * colours, with their submenus */
+                                  * colours, with their dialogue and
+                                  * submenus */
 }
 lettering_t;
 
@@ -3219,8 +3220,9 @@ static void lettering_menus_build(lettering_t *lt)
   wuss_saveas_attach(lt->pv_saveas, &lt->pv_items[LT_PV_SAVE]);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SCALE, "Scale", wuss_MENU_ITEM_NONE,
                       &lt->scale_menu);
-  WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_SPACING, "Spacing",
-                      wuss_MENU_ITEM_NONE, &lt->style.spacing_menu);
+  WUSS_MENU_ITEM_WINDOW(lt->pv_items, LT_PV_SPACING, "Spacing",
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        wuss_dialogue_window(lt->style.spacing_dlg.dialogue));
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_ALIGN, "Alignment",
                       wuss_MENU_ITEM_NONE, &lt->style.align_menu);
   WUSS_MENU_ITEM_MENU(lt->pv_items, LT_PV_COLOURS, "Colours",
@@ -3236,6 +3238,17 @@ static void lettering_pv_defaults(lettering_t *lt)
   lt->scale = 1;
   lt->mono  = 0;
   textstyle_reset(&lt->style);
+}
+
+/* confdlg_applied_fn_t: the Spacing dialogue changed the preview's style */
+static result_t lettering_spacing_applied(lettering_t *lt, int old)
+{
+  NOT_USED(old);
+
+  if (lt->preview != NULL)
+    wuss_window_invalidate_visible(lt->preview);
+
+  return result_OK;
 }
 
 /* tick the preview's options, in the menus and, if open, on screen */
@@ -3719,10 +3732,12 @@ static result_t lettering_handle(wuss_window_t      *window,
   switch (event->kind)
   {
   case wuss_EVENT_QUIT:
+    (void) confdlg_event(&lt->style.spacing_dlg, window, event);
     lettering_quit(lt);
     return result_OK;
 
   case wuss_EVENT_CLOSE:
+    (void) confdlg_event(&lt->style.spacing_dlg, window, event);
     lettering_close(lt, window);
     return result_OK;
 
@@ -3760,7 +3775,7 @@ static result_t lettering_handle(wuss_window_t      *window,
       wuss_icon_set_bbox(lt->preview, lt->arrow, &arrow.bbox);
       wuss_window_invalidate_visible(lt->preview);
     }
-    return result_OK;
+    return confdlg_event(&lt->style.spacing_dlg, window, event);
 
   case wuss_EVENT_ICON:
     if (lt->arrow != NULL && event->data.icon.icon == lt->arrow &&
@@ -3778,7 +3793,7 @@ static result_t lettering_handle(wuss_window_t      *window,
                wuss_icon_get_text(lt->field));
       wuss_window_invalidate_visible(lt->preview);
     }
-    return result_OK;
+    return confdlg_event(&lt->style.spacing_dlg, window, event);
 
   case wuss_EVENT_PRE_SHOW:
     if (lt->info != NULL && window == wuss_info_window(lt->info))
@@ -3787,10 +3802,8 @@ static result_t lettering_handle(wuss_window_t      *window,
       if (rc != result_OK)
         return rc;
     }
-    if (event->data.pre_show.handle == NULL)
-      return result_OK;
-    return wuss_menu_open_window_now(event->data.pre_show.handle,
-                                     event->data.pre_show.index);
+    /* opens any window, not only its own */
+    return confdlg_event(&lt->style.spacing_dlg, window, event);
 
   case wuss_EVENT_MENU_SELECT:
     rc = lettering_menu_select(lt, event);
@@ -3856,7 +3869,8 @@ static result_t lettering_build(lettering_t *lt, bmfont_t *font)
   snprintf(lt->custom, sizeof(lt->custom), "%s", lettering_samples[0].text);
   g.open            = lt;
 
-  rc = textstyle_init(&lt->style, lt->base.wuss, 0);
+  rc = textstyle_init(&lt->style, &lt->base, 0,
+                      (confdlg_applied_fn_t) lettering_spacing_applied);
   if (rc != result_OK)
     return rc;
   lettering_pv_defaults(lt);

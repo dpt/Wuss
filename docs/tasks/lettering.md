@@ -169,7 +169,8 @@ The preview's menu has:
 
 - **Save**: the sample as a PNG, as the preview shows it.
 - **Scale**: 1x to 4x.
-- **Spacing**: Normal, Letter, Word or Letter+Word.
+- **Spacing**: a dialogue that sets the extra pixels after each letter (-2 to
+  16) and each word (-2 to 32). Default puts both back to 0.
 - **Alignment**: Left, Centre or Right.
 - **Colours**: Foreground and Background. The background can be
   transparent.
