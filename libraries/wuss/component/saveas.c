@@ -849,20 +849,30 @@ void wuss_saveas_set_drop_shape_fn(wuss_t                      *wuss,
  * do. */
 static void saveas_drag_tick(saveas_box_t *box)
 {
-  wuss_window_t       *win;
-  const wuss_window_t *over;
-  wuss_pointer_shape_t shape;
+  wuss_window_t             *win;
+  const wuss_window_t       *over;
+  const wuss_iconbar_icon_t *icon;
+  int                        nowhere;
+  wuss_pointer_shape_t       shape;
 
   win = wuss_dialogue_window(box->dialogue);
   if (box->wuss->drag.window != win || box->current == NULL)
     return;
 
-  over  = wuss_get_pointer_window(box->wuss);
+  over    = wuss_get_pointer_window(box->wuss);
+  icon    = wuss_get_pointer_iconbar_icon(box->wuss);
+  nowhere = over == NULL;
+#ifdef WUSS_ICONBAR
+  /* only the bar's icons have a task to save to */
+  if (over == box->wuss->iconbar.window && icon == NULL)
+    nowhere = 1;
+#endif
+
   shape = wuss_POINTER_SHAPE_ARROW; /* the drag's own grab */
-  if (over == NULL)
+  if (nowhere)
     shape = wuss_POINTER_SHAPE_NO_ENTRY;
   else if (over != win && box->wuss->saveas_drop_shape != NULL)
-    shape = box->wuss->saveas_drop_shape(over, box->current->filetype);
+    shape = box->wuss->saveas_drop_shape(over, icon, box->current->filetype);
 
   wuss_window_set_pointer(win, shape);
 }

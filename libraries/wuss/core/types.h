@@ -520,8 +520,9 @@ struct wuss
    * freed with the last (component/saveas.c). */
   struct wuss__saveas       *saveas;
   /* wuss_saveas_set_drop_shape_fn's callback, or NULL; outlives saveas. */
-  wuss_pointer_shape_t     (*saveas_drop_shape)(const wuss_window_t *window,
-                                                filetype_t           filetype);
+  wuss_pointer_shape_t     (*saveas_drop_shape)(const wuss_window_t       *window,
+                                                const wuss_iconbar_icon_t *icon,
+                                                filetype_t                 filetype);
 #endif
 #ifdef WUSS_ICONBAR
   struct

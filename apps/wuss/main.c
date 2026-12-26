@@ -443,13 +443,18 @@ static void hourglass(int busy, void *opaque)
 #endif
 
 /* a wuss_saveas_drop_shape_fn_t: Filing saves into its directory, the Pinboard
- * takes no saves and the apps answer for their own windows */
-static wuss_pointer_shape_t save_drop_shape(const wuss_window_t *window,
-                                            filetype_t           type)
+ * takes no saves and the apps answer for their own windows and icons */
+static wuss_pointer_shape_t save_drop_shape(const wuss_window_t       *window,
+                                            const wuss_iconbar_icon_t *icon,
+                                            filetype_t                 type)
 {
 #ifdef WUSS_ICONBAR
   if (filing_takes_drop(window))
     return wuss_POINTER_SHAPE_COPY;
+  if (icon != NULL)
+    return taskapp_save_icon_shape(icon, type);
+#else
+  NOT_USED(icon);
 #endif
   if (pinboard_is_window(window))
     return wuss_POINTER_SHAPE_NO_ENTRY;

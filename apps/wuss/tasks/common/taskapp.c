@@ -558,18 +558,38 @@ static const taskapp_instance_t *instance_of_window(const wuss_window_t *window)
   return instance;
 }
 
+/* what desc's app does with a file of the given type */
+static wuss_pointer_shape_t app_drop_shape(const taskapp_desc_t *desc,
+                                           filetype_t            type)
+{
+  if (desc->data_load == NULL)
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  /* an unlisted type may still load, as loaders go by content */
+  return taskapp_edits(desc, type.riscos) ? wuss_POINTER_SHAPE_COPY
+                                          : wuss_POINTER_SHAPE_ARROW;
+}
+
+/* what desc's app does with a Save As of the given type */
+static wuss_pointer_shape_t app_save_shape(const taskapp_desc_t *desc,
+                                           filetype_t            type)
+{
+  /* app_data_save refuses a type that opens leaves out */
+  if (desc->opens != NULL && !app_type_listed(desc->opens, type.riscos))
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  return app_drop_shape(desc, type);
+}
+
 wuss_pointer_shape_t taskapp_save_shape(const wuss_window_t *window,
                                         filetype_t           type)
 {
   const taskapp_instance_t *instance;
 
-  /* app_data_save refuses a type that opens leaves out */
   instance = instance_of_window(window);
-  if (instance != NULL && instance->desc->opens != NULL &&
-      !app_type_listed(instance->desc->opens, type.riscos))
-    return wuss_POINTER_SHAPE_NO_ENTRY;
 
-  return taskapp_drop_shape(window, type, 0);
+  return instance != NULL ? app_save_shape(instance->desc, type)
+                          : wuss_POINTER_SHAPE_ARROW;
 }
 
 wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
@@ -583,12 +603,8 @@ wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
     return wuss_POINTER_SHAPE_ARROW;
 
   /* taskapp_window_data_load declines directories */
-  if (instance->desc->data_load == NULL || is_dir)
-    return wuss_POINTER_SHAPE_NO_ENTRY;
-
-  /* an unlisted type may still load, as loaders go by content */
-  return taskapp_edits(instance->desc, type.riscos) ? wuss_POINTER_SHAPE_COPY
-                                                    : wuss_POINTER_SHAPE_ARROW;
+  return is_dir ? wuss_POINTER_SHAPE_NO_ENTRY
+                : app_drop_shape(instance->desc, type);
 }
 
 #ifdef WUSS_ICONBAR
@@ -651,6 +667,18 @@ static struct
   app_t *apps; /* every installed app */
 }
 g;
+
+wuss_pointer_shape_t taskapp_save_icon_shape(const wuss_iconbar_icon_t *icon,
+                                             filetype_t                 type)
+{
+  const app_t *app;
+
+  for (app = g.apps; app != NULL; app = app->next)
+    if (app->icon == icon)
+      return app_save_shape(app->desc, type);
+
+  return wuss_POINTER_SHAPE_NO_ENTRY;
+}
 
 static void app_label_hide(app_t *app, bool hidden)
 {

@@ -89,21 +89,25 @@ typedef result_t (wuss_saveas_bitmap_fn_t)(bitmap_t **out, void *opaque);
  * window. See wuss_saveas_set_drop_shape_fn.
  *
  * \param[in] window   Window under the pointer, never the dialogue's own.
+ * \param[in] icon     Icon bar icon under the pointer, or NULL if window is
+ *                     not the icon bar.
  * \param[in] filetype File type of the document.
  * \return wuss_POINTER_SHAPE_COPY if a drop there saves the document,
  *         wuss_POINTER_SHAPE_NO_ENTRY if the window refuses it, or
  *         wuss_POINTER_SHAPE_ARROW, for a plain grab, if that is not known.
  */
 typedef wuss_pointer_shape_t
-  (wuss_saveas_drop_shape_fn_t)(const wuss_window_t *window,
-                                filetype_t           filetype);
+  (wuss_saveas_drop_shape_fn_t)(const wuss_window_t       *window,
+                                const wuss_iconbar_icon_t *icon,
+                                filetype_t                 filetype);
 
 /* ----------------------------------------------------------------------- */
 
 /**
  * Set the function that the dialogue calls on each wuss_EVENT_IDLE during a
  * drag of its file icon. With none set, the pointer stays a grab over every
- * window. Over no window it is wuss_POINTER_SHAPE_NO_ENTRY either way.
+ * window. Over no window, or the icon bar away from its icons, it is
+ * wuss_POINTER_SHAPE_NO_ENTRY either way.
  *
  * \param[in] wuss Window manager. The function serves every handle.
  * \param[in] fn   Drop shape callback, or NULL for none (the default).

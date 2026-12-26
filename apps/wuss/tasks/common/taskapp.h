@@ -234,6 +234,14 @@ wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
 wuss_pointer_shape_t taskapp_save_shape(const wuss_window_t *window,
                                         filetype_t           type);
 
+#ifdef WUSS_ICONBAR
+/* As taskapp_save_shape, for an app's icon bar icon. An icon that is not an
+ * app's is wuss_POINTER_SHAPE_NO_ENTRY: of the others only Filing's takes
+ * saves, so ask filing_takes_drop first. */
+wuss_pointer_shape_t taskapp_save_icon_shape(const wuss_iconbar_icon_t *icon,
+                                             filetype_t                 type);
+#endif
+
 /* Install the app for desc: a task with an icon bar icon (labelled name,
  * drawn with the application glyph) and a menu of Info, New (unless
  * taskapp_desc_FLAG_SINGLETON or taskapp_desc_FLAG_DROP_ONLY),

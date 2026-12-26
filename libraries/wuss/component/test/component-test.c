@@ -190,23 +190,40 @@ static result_t saveas_test_bitmap(bitmap_t **out, void *opaque)
 }
 
 /* drop shape functions: every window takes a save, or none does */
-static wuss_pointer_shape_t saveas_test_takes(const wuss_window_t *window,
-                                              filetype_t           filetype)
+static wuss_pointer_shape_t saveas_test_takes(const wuss_window_t       *window,
+                                              const wuss_iconbar_icon_t *icon,
+                                              filetype_t                 filetype)
 {
   NOT_USED(window);
+  NOT_USED(icon);
   NOT_USED(filetype);
 
   return wuss_POINTER_SHAPE_COPY;
 }
 
-static wuss_pointer_shape_t saveas_test_refuses(const wuss_window_t *window,
-                                                filetype_t           filetype)
+static wuss_pointer_shape_t saveas_test_refuses(const wuss_window_t       *window,
+                                                const wuss_iconbar_icon_t *icon,
+                                                filetype_t                 filetype)
 {
   NOT_USED(window);
+  NOT_USED(icon);
   NOT_USED(filetype);
 
   return wuss_POINTER_SHAPE_NO_ENTRY;
 }
+
+#ifdef WUSS_ICONBAR
+/* a drop shape function that takes a save only over an icon bar icon */
+static wuss_pointer_shape_t saveas_test_icon(const wuss_window_t       *window,
+                                             const wuss_iconbar_icon_t *icon,
+                                             filetype_t                 filetype)
+{
+  NOT_USED(window);
+  NOT_USED(filetype);
+
+  return icon != NULL ? wuss_POINTER_SHAPE_COPY : wuss_POINTER_SHAPE_ARROW;
+}
+#endif
 
 typedef struct saveas_recv
 {
@@ -1678,6 +1695,34 @@ ColourSetOK: ;
           goto SaveAsFail;
         }
       }
+
+#ifdef WUSS_ICONBAR
+      /* the function is told of an icon bar icon, but not asked about the
+       * rest of the bar, which has nowhere to save to */
+      {
+        wuss_iconbar_icon_spec_t spec;
+        wuss_iconbar_icon_t     *icon;
+
+        memset(&spec, 0, sizeof(spec));
+        spec.text = "Icon";
+        rc = wuss_iconbar_icon_create(sarecv, &spec, &icon);
+        if (rc != result_OK) goto SaveAsFail;
+        wuss_saveas_set_drop_shape_fn(sawuss, saveas_test_icon);
+        rc = wuss_mouse_move(sawuss, POINT(20, 190), NULL);
+        if (rc == result_OK)
+          rc = wuss_idle(sawuss);
+        if (rc != result_OK) goto SaveAsFail;
+        if (wuss_get_pointer_shape(sawuss) != wuss_POINTER_SHAPE_COPY)
+          goto SaveAsFail;
+        rc = wuss_mouse_move(sawuss, POINT(198, 190), NULL);
+        if (rc == result_OK)
+          rc = wuss_idle(sawuss);
+        if (rc != result_OK) goto SaveAsFail;
+        if (wuss_get_pointer_shape(sawuss) != wuss_POINTER_SHAPE_NO_ENTRY)
+          goto SaveAsFail;
+        wuss_iconbar_icon_destroy(icon);
+      }
+#endif
       wuss_saveas_set_drop_shape_fn(sawuss, NULL);
 
       rc = wuss_key(sawuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);

@@ -52,7 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   resize arrow shows while Dithering's Compare split follows the pointer.
   A grab with a plus sign shows during a drag from Filing, the Pinboard or a
   Save as dialogue where a drop copies or saves, or over a task that takes the
-  file. A no entry sign shows where a drop is known to do nothing.
+  file. A no entry sign shows where a drop is known to do nothing, such as
+  the empty icon bar during a drag from Save as.
   `wuss_saveas_set_drop_shape_fn` sets how Save as finds out.
 - Filing: the hourglass shows during a copy, move, delete, stamp, count or
   change of access.
