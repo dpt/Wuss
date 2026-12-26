@@ -1791,11 +1791,7 @@ static result_t orbing_mouse(orbing_task_t      *task,
   int    hit;
 
   if (action == wuss_MOUSE_UP)
-  {
     task->dragging = 0;
-    wuss_window_set_grab(task->base.window, 0);
-    return result_OK;
-  }
 
   if (action == wuss_MOUSE_DOWN && (button & wuss_BUTTON_MENU))
   {
@@ -1811,16 +1807,22 @@ static result_t orbing_mouse(orbing_task_t      *task,
   if (action == wuss_MOUSE_DOWN && !(button & wuss_BUTTON_SELECT))
     return result_OK;
 
-  if (action == wuss_MOUSE_MOVE && !task->dragging)
-    return result_OK;
-
   wuss_window_get_content_bounds(window, &content);
   orbing_layout(box_size(&content), &cx, &cy, &r);
+
+  if (action != wuss_MOUSE_DOWN && !task->dragging)
+  {
+    /* a grab over a marker */
+    hit = orbing_hit_marker(task, cx, cy, r, p.x, p.y);
+    wuss_window_set_pointer(window, hit >= 0 ? wuss_POINTER_SHAPE_GRAB
+                                             : wuss_POINTER_SHAPE_ARROW);
+    return result_OK;
+  }
 
   if (action == wuss_MOUSE_DOWN)
   {
     task->dragging = 1;
-    wuss_window_set_grab(window, 1);
+    wuss_window_set_pointer(window, wuss_POINTER_SHAPE_GRAB);
 
     hit = orbing_hit_marker(task, cx, cy, r, p.x, p.y);
     if (hit >= 0)

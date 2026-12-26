@@ -367,6 +367,18 @@ static result_t curving_redraw(const wuss_event_t *event,
   return result_OK;
 }
 
+/* the point whose blob is under (x, y), or -1 */
+static int curving_hit(const curving_task_t *task, int x, int y)
+{
+  int i;
+
+  for (i = 0; i < task->npoints; i++)
+    if (blob_hit(&task->points[i], x, y))
+      return i;
+
+  return -1;
+}
+
 static result_t curving_mouse(curving_task_t     *task,
                               wuss_mouse_action_t action,
                               int                 x,
@@ -374,8 +386,6 @@ static result_t curving_mouse(curving_task_t     *task,
                               wuss_button_t       button,
                               wuss_window_t      *window)
 {
-  int i;
-
   /* x,y already arrive in virtual content space: wuss_mouse_click/move add the
    * window's scroll offset before delivering the event. */
 
@@ -398,17 +408,8 @@ static result_t curving_mouse(curving_task_t     *task,
       wuss_window_invalidate_visible(window);
       break;
     }
-    if (!(button & wuss_BUTTON_SELECT))
-      break;
-    for (i = 0; i < task->npoints; i++)
-    {
-      if (blob_hit(&task->points[i], x, y))
-      {
-        task->dragging = i;
-        wuss_window_set_grab(window, 1);
-        break;
-      }
-    }
+    if (button & wuss_BUTTON_SELECT)
+      task->dragging = curving_hit(task, x, y);
     break;
 
   case wuss_MOUSE_MOVE:
@@ -421,9 +422,14 @@ static result_t curving_mouse(curving_task_t     *task,
 
   case wuss_MOUSE_UP:
     task->dragging = -1;
-    wuss_window_set_grab(window, 0);
     break;
   }
+
+  /* a grab over a blob, and while one is dragged */
+  wuss_window_set_pointer(window, task->dragging >= 0 ||
+                                  curving_hit(task, x, y) >= 0
+                                  ? wuss_POINTER_SHAPE_GRAB
+                                  : wuss_POINTER_SHAPE_ARROW);
 
   return result_OK;
 }

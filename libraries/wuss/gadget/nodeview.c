@@ -453,11 +453,28 @@ static result_t nodeview_changed(wuss_nodeview_t *nv)
 }
 
 /* Start a drag, or end it with NODEVIEW_DRAG_NONE. The pointer is a grab
- * throughout. */
-static void nodeview_set_drag(wuss_nodeview_t *nv, nodeview_drag_t drag)
+ * throughout, and otherwise over what a SELECT at p would drag. */
+static void nodeview_set_drag(wuss_nodeview_t *nv,
+                              nodeview_drag_t  drag,
+                              point_t          p)
 {
+  nodegraph_node_t n;
+  int              port;
+  int              grab;
+
   nv->drag = drag;
-  wuss_window_set_grab(nv->window, drag != NODEVIEW_DRAG_NONE);
+
+  grab = drag != NODEVIEW_DRAG_NONE;
+  if (!grab)
+  {
+    n    = nodeview_hit(nv, p, &port);
+    grab = n != nodegraph_NONE &&
+           (port < 0 || nodegraph_source(nv->graph, n, port) !=
+                        nodegraph_NONE);
+  }
+
+  wuss_window_set_pointer(nv->window, grab ? wuss_POINTER_SHAPE_GRAB
+                                           : wuss_POINTER_SHAPE_ARROW);
 }
 
 static int nodeview_down(wuss_nodeview_t *nv,
@@ -480,7 +497,7 @@ static int nodeview_down(wuss_nodeview_t *nv,
 
   if (port == -1)
   {
-    nodeview_set_drag(nv, NODEVIEW_DRAG_LINK);
+    nodeview_set_drag(nv, NODEVIEW_DRAG_LINK, p);
     nv->drag_node  = n;
     nv->drag_point = p;
   }
@@ -494,7 +511,7 @@ static int nodeview_down(wuss_nodeview_t *nv,
                              nodeview_port(nv, n, port));
     (void) nodegraph_unlink(nv->graph, n, port);
     *out_result = nodeview_changed(nv);
-    nodeview_set_drag(nv, NODEVIEW_DRAG_LINK);
+    nodeview_set_drag(nv, NODEVIEW_DRAG_LINK, p);
     nv->drag_node  = src;
     nv->drag_point = p;
     nodeview_invalidate_line(nv, nodeview_port(nv, src, -1), p);
@@ -504,13 +521,13 @@ static int nodeview_down(wuss_nodeview_t *nv,
     wuss_nodeview_select(nv, n);
     if (button & wuss_BUTTON_DOUBLE)
     {
-      nodeview_set_drag(nv, NODEVIEW_DRAG_NONE);
+      nodeview_set_drag(nv, NODEVIEW_DRAG_NONE, p);
       if (nv->activate)
         *out_result = nv->activate(nv, n, nv->opaque);
       return 1;
     }
     (void) nodegraph_get_pos(nv->graph, n, &x, &y);
-    nodeview_set_drag(nv, NODEVIEW_DRAG_MOVE);
+    nodeview_set_drag(nv, NODEVIEW_DRAG_MOVE, p);
     nv->drag_node  = n;
     nv->drag_point = POINT(p.x - x, p.y - y);
   }
@@ -541,6 +558,7 @@ static int nodeview_move(wuss_nodeview_t *nv, point_t p)
     break;
 
   default:
+    nodeview_set_drag(nv, NODEVIEW_DRAG_NONE, p);
     return 0;
   }
   return 1;
@@ -575,7 +593,7 @@ static int nodeview_up(wuss_nodeview_t *nv, point_t p, result_t *out_result)
       *out_result = nodeview_changed(nv);
     }
   }
-  nodeview_set_drag(nv, NODEVIEW_DRAG_NONE);
+  nodeview_set_drag(nv, NODEVIEW_DRAG_NONE, p);
   return 1;
 }
 
@@ -832,7 +850,7 @@ void wuss_nodeview_refresh(wuss_nodeview_t *nv)
   if (nodegraph_class(nv->graph, nv->selected) == NULL)
     nv->selected = nodegraph_NONE;
   if (nodegraph_class(nv->graph, nv->drag_node) == NULL)
-    nodeview_set_drag(nv, NODEVIEW_DRAG_NONE);
+    nv->drag = NODEVIEW_DRAG_NONE; /* the next move sets the pointer */
   nodeview_invalidate(nv);
 }
 

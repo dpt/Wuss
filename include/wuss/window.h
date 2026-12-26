@@ -446,14 +446,18 @@ void wuss_window_set_stack(wuss_window_t *window, wuss_stack_t stack);
 void wuss_window_set_text(wuss_window_t *window, int text);
 
 /**
- * Set or clear a window's wuss_WINDOW_GRAB flag, e.g. as a task enters or
- * leaves a mode where its content can be dragged. The pointer shape follows
- * from the next wuss_get_pointer_shape.
+ * Set the pointer shape for a window's content, away from its icons. A task
+ * whose content varies calls this from each wuss_MOUSE_MOVE, e.g. with
+ * wuss_POINTER_SHAPE_GRAB over what can be dragged. Until the release of a
+ * press on the content, wuss_POINTER_SHAPE_GRAB applies outside it too. The
+ * pointer shape follows from the next wuss_get_pointer_shape.
  *
  * \param[in] window Window to change.
- * \param[in] grab   Non-zero to set the flag, zero to clear it.
+ * \param[in] shape  Shape to give, or wuss_POINTER_SHAPE_ARROW (the initial
+ *                   state) to leave it to the window's flags.
  */
-void wuss_window_set_grab(wuss_window_t *window, int grab);
+void wuss_window_set_pointer(wuss_window_t       *window,
+                             wuss_pointer_shape_t shape);
 
 /**
  * Fetch a window's current visible (on-screen) bounds: its full footprint,

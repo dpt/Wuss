@@ -406,18 +406,12 @@ typedef enum wuss_window_flags
   wuss_WINDOW_TEXT           = 1 << 16,
 
   /**
-   * The task lets the user drag the whole content, e.g. to move a pattern's
-   * origin. wuss_get_pointer_shape gives wuss_POINTER_SHAPE_GRAB while the
-   * pointer is over the content and not over an icon, and until the release
-   * of a press on the content. wuss_WINDOW_TEXT takes precedence.
+   * The task answers a press on the content with wuss_drag_start_grab.
+   * wuss_get_pointer_shape gives wuss_POINTER_SHAPE_GRAB while the pointer
+   * is over the content and not over an icon, if the window has room to
+   * scroll. wuss_WINDOW_TEXT takes precedence.
    */
-  wuss_WINDOW_GRAB           = 1 << 17,
-
-  /**
-   * As wuss_WINDOW_GRAB, for a task that answers a press on the content with
-   * wuss_drag_start_grab: applies only while the window has room to scroll.
-   */
-  wuss_WINDOW_GRAB_SCROLL    = 1 << 18
+  wuss_WINDOW_GRAB_SCROLL    = 1 << 17
 }
 wuss_window_flags_t;
 
@@ -1172,7 +1166,8 @@ wuss_window_t *wuss_get_pointer_window(wuss_t *wuss);
 
 /**
  * The pointer shape that suits what the pointer is over or doing. Wuss draws
- * no pointer itself: a host that draws its own reads this each frame.
+ * no pointer itself: a host that draws its own reads this each frame. A task
+ * picks the shape for its own content with wuss_window_set_pointer.
  */
 typedef enum wuss_pointer_shape
 {
@@ -1184,8 +1179,7 @@ typedef enum wuss_pointer_shape
   wuss_POINTER_SHAPE_GRAB   /**< During a core drag (see wuss_drag_start) or
                              *   a drag of a slider, title bar, scroll bar
                              *   or resize icon, or over a
-                             *   wuss_ICON_TYPE_DRAGGABLE or the draggable
-                             *   content of a wuss_WINDOW_GRAB or
+                             *   wuss_ICON_TYPE_DRAGGABLE or the content of a
                              *   wuss_WINDOW_GRAB_SCROLL window. */
 }
 wuss_pointer_shape_t;

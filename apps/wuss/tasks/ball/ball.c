@@ -234,6 +234,46 @@ static result_t ball_redraw(const wuss_event_t *event, void *task_data)
   return result_OK;
 }
 
+/* the topmost ball under (x, y) in virtual content space, or -1 */
+static int ball_hit(const ball_task_t *bc, int x, int y)
+{
+  int           i;
+  const ball_t *b;
+  int           ox, oy;
+
+  /* later balls are drawn over earlier ones */
+  for (i = bc->nballs - 1; i >= 0; i--)
+  {
+    b  = &bc->balls[i];
+    ox = x - b->x;
+    oy = y - b->y;
+    if (ox * ox + oy * oy <= b->radius * b->radius)
+      break;
+  }
+
+  return i;
+}
+
+/* the pointer is a grab over a ball, and while one is held. The balls move
+ * under a still pointer, so this asks where it is */
+static void ball_hover(const ball_task_t *bc)
+{
+  point_t p;
+  box_t   content;
+  point_t scroll;
+  int     grab;
+
+  wuss_get_pointer(bc->base.wuss, &p);
+  wuss_window_get_content_bounds(bc->base.window, &content);
+  wuss_window_get_scroll(bc->base.window, &scroll);
+
+  grab = bc->grabbed >= 0 ||
+         ball_hit(bc, p.x - content.x0 + scroll.x,
+                  p.y - content.y0 + scroll.y) >= 0;
+  wuss_window_set_pointer(bc->base.window, grab ? wuss_POINTER_SHAPE_GRAB
+                                                : wuss_POINTER_SHAPE_ARROW);
+}
+
 /* match the window and menu titles, and whether Clear has anything to do,
  * to the ball count; an ADJUST pick of Add ball leaves the menu open, so its
  * title and Clear row are updated live as well */
@@ -248,10 +288,8 @@ static void ball_set_title(ball_task_t *bc)
 
   /* the held ball may have just been removed */
   if (bc->grabbed >= bc->nballs)
-  {
     bc->grabbed = -1;
-    wuss_window_set_grab(bc->base.window, 0);
-  }
+  ball_hover(bc);
 
   /* Clear has nothing to do while only the first ball remains */
   wuss_menu_disable_item_live(bc->base.menu_handle, &bc->base.menu, BALL_MENU_CLEAR,
@@ -275,7 +313,10 @@ static result_t ball_mouse(wuss_mouse_action_t action,
     int     old_x, old_y;
 
     if (bc->grabbed < 0)
+    {
+      ball_hover(bc);
       return result_OK;
+    }
 
     b = &bc->balls[bc->grabbed];
     if (x == b->x && y == b->y)
@@ -303,7 +344,7 @@ static result_t ball_mouse(wuss_mouse_action_t action,
   if (action == wuss_MOUSE_UP)
   {
     bc->grabbed = -1; /* idle takes over, from the last pointer step */
-    wuss_window_set_grab(bc->base.window, 0);
+    ball_hover(bc);
     return result_OK;
   }
 
@@ -322,24 +363,8 @@ static result_t ball_mouse(wuss_mouse_action_t action,
 
   if (button & wuss_BUTTON_SELECT)
   {
-    int i;
-
-    /* topmost first: later balls are drawn over earlier ones */
-    for (i = bc->nballs - 1; i >= 0; i--)
-    {
-      const ball_t *b;
-      int           ox, oy;
-
-      b  = &bc->balls[i];
-      ox = x - b->x;
-      oy = y - b->y;
-      if (ox * ox + oy * oy <= b->radius * b->radius)
-      {
-        bc->grabbed = i;
-        wuss_window_set_grab(bc->base.window, 1);
-        break;
-      }
-    }
+    bc->grabbed = ball_hit(bc, x, y);
+    ball_hover(bc);
   }
   else if (button & wuss_BUTTON_ADJUST)
   {
@@ -490,6 +515,8 @@ static result_t ball_idle(void *task_data)
       b->dy += f * nb * cy * k / (4 * den * d2);
     }
   }
+
+  ball_hover(bc);
 
   return result_OK;
 }

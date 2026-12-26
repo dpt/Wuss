@@ -917,7 +917,8 @@ static void lettering_end_stroke(lettering_t *lt)
     return;
 
   if (lt->stroke == LT_STROKE_ADVANCE)
-    wuss_window_set_grab(lt->editors[lt->stroke_editor].window, 0);
+    wuss_window_set_pointer(lt->editors[lt->stroke_editor].window,
+                            wuss_POINTER_SHAPE_ARROW);
   lt->stroke = LT_STROKE_NONE;
   lettering_commit(lt, 0);
   lettering_refresh(lt);
@@ -1889,7 +1890,7 @@ static void lettering_line(lettering_t *lt, int gid, point_t a, point_t b)
 }
 
 /* the pencil and the advance drag. A stroke is one undo step, and the
- * preview follows when it ends */
+ * preview follows when it ends. The pointer is a grab over the strip */
 static result_t lettering_editor_mouse(lettering_t        *lt,
                                        int                 e,
                                        const wuss_event_t *event)
@@ -1899,6 +1900,7 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   int                 z;
   int                 px, py;
   int                 sy;
+  int                 in_strip;
   bmfont_width_t      adv;
 
   ed = &lt->editors[e];
@@ -1907,6 +1909,8 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   px = FLOOR_DIV(p.x - LT_INSET, z);
   py = FLOOR_DIV(p.y - LT_INSET, z);
   sy = lt->h * z + 2 * LT_INSET;
+
+  in_strip = p.y >= sy && p.y < sy + LT_STRIP;
 
   switch (event->data.mouse.action)
   {
@@ -1919,10 +1923,10 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
     lettering_begin(lt);
     lt->stroke_editor = e;
 
-    if (p.y >= sy && p.y < sy + LT_STRIP)
+    if (in_strip)
     {
       lt->stroke = LT_STROKE_ADVANCE;
-      wuss_window_set_grab(ed->window, 1);
+      wuss_window_set_pointer(ed->window, wuss_POINTER_SHAPE_GRAB);
       (void) lettering_touch(lt, ed->gid);
       bmfont_set_advance(lt->font, ed->gid,
                          lettering_strip_advance(lt, p.x, z));
@@ -1948,7 +1952,12 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
 
   case wuss_MOUSE_MOVE:
     if (lt->stroke == LT_STROKE_NONE || lt->stroke_editor != e)
+    {
+      wuss_window_set_pointer(ed->window, in_strip
+                                          ? wuss_POINTER_SHAPE_GRAB
+                                          : wuss_POINTER_SHAPE_ARROW);
       return result_OK;
+    }
 
     if (lt->stroke == LT_STROKE_ADVANCE)
     {
@@ -1970,6 +1979,8 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   case wuss_MOUSE_UP:
     if (lt->stroke_editor == e)
       lettering_end_stroke(lt);
+    wuss_window_set_pointer(ed->window, in_strip ? wuss_POINTER_SHAPE_GRAB
+                                                 : wuss_POINTER_SHAPE_ARROW);
     return result_OK;
 
   default:

@@ -2008,12 +2008,19 @@ RelayoutOK: ;
     if (ntrc != result_NULL_ARG) goto TidyFail;
     if (nodegraph_source(ntgraph, b, 0) != nodegraph_NONE) goto TidyFail;
     /* the pointer grabs for as long as the drag lasts */
-    if (!(ntwin->flags & wuss_WINDOW_GRAB)) goto TidyFail;
+    if (ntwin->pointer_shape != wuss_POINTER_SHAPE_GRAB) goto TidyFail;
     ntev.data.mouse.action = wuss_MOUSE_UP;
     if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
-    if (ntwin->flags & wuss_WINDOW_GRAB) goto TidyFail;
     if (ntrc != result_NULL_ARG) goto TidyFail;
     if (nodegraph_source(ntgraph, b, 0) != a) goto TidyFail;
+
+    /* it still does over the port just linked, but not over empty space, nor
+     * does a hover there claim the event */
+    if (ntwin->pointer_shape != wuss_POINTER_SHAPE_GRAB) goto TidyFail;
+    ntev.data.mouse.action = wuss_MOUSE_MOVE;
+    ntev.data.mouse.point  = POINT(0, 0);
+    if (wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    if (ntwin->pointer_shape != wuss_POINTER_SHAPE_ARROW) goto TidyFail;
 
     wuss_nodeview_destroy(ntnv);
     nodegraph_destroy(ntgraph);

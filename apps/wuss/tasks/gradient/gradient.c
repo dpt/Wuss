@@ -475,7 +475,7 @@ static result_t gradient_mouse(const wuss_event_t *event, void *task_data)
       return result_OK;
 
     gc->dragging = 0;
-    wuss_window_set_grab(gc->base.window, 0);
+    wuss_window_set_pointer(gc->base.window, wuss_POINTER_SHAPE_ARROW);
     if (gc->dragged)
       return result_OK;
 
@@ -501,7 +501,7 @@ static result_t gradient_mouse(const wuss_event_t *event, void *task_data)
     gc->dragged  = 0;
     gc->drag_x   = p.x;
     gc->drag_y   = p.y;
-    wuss_window_set_grab(gc->base.window, 1);
+    wuss_window_set_pointer(gc->base.window, wuss_POINTER_SHAPE_GRAB);
 
     return result_OK;
   }

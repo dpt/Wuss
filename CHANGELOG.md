@@ -30,11 +30,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The pointer becomes a grabbing hand over what can be dragged: the file icon in
   Save as, and the content of Texturing, Viewing and Resizing. It stays one
   during every core drag, and during a drag of a slider, title bar, scroll bar
-  or resize icon, a node or link in Texturing's graph, a colour ramp's stop, or
-  the content of Curving, Ball, Orbing, Gradient, Doughnut, Framing, Lettering
-  (the advance), Painting (the Move tool) and Configuring (the dog).
-  `wuss_WINDOW_GRAB`, `wuss_WINDOW_GRAB_SCROLL` and
-  `wuss_window_set_grab` ask for it.
+  or resize icon, or the content of Gradient and Doughnut. It is one both over
+  and during a drag of a node or link in Texturing's graph, a colour ramp's
+  stop, a point in Curving, a ball in Ball, a light in Orbing, an image in
+  Framing, the advance in Lettering, the selection in Painting (the Move tool)
+  and the dog in Configuring. `wuss_window_set_pointer` sets the shape for a
+  window's content, and `wuss_WINDOW_GRAB_SCROLL` asks for a grab while the
+  window can scroll.
+- Filing: the hourglass shows during a copy, move, delete, stamp, count or
+  change of access.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.
 
 ### Fixed

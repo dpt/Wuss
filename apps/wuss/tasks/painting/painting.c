@@ -1922,8 +1922,13 @@ static result_t painting_handle(wuss_window_t      *window,
       return result_OK; /* between the bars' buttons, or on the tone editor */
 
     rc = painting_mouse(pt, event);
-    /* set here, as a press or release can leave painting_mouse early */
-    wuss_window_set_grab(window, pt->held && pt->tool == painting_TOOL_MOVE);
+    /* the Move tool drags the selection from anywhere. set here, as a press
+     * or release can leave painting_mouse early */
+    wuss_window_set_pointer(window, pt->tool == painting_TOOL_MOVE &&
+                                    (pt->held ||
+                                     paintingdoc_has_selection(pt->doc))
+                                    ? wuss_POINTER_SHAPE_GRAB
+                                    : wuss_POINTER_SHAPE_ARROW);
     return rc;
   }
 

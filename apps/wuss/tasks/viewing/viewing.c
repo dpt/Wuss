@@ -890,7 +890,10 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   if (rc != result_OK)
     return rc;
 
-  wuss_window_set_grab(ic->base.window, ic->tile); /* see viewing_mouse */
+  /* see viewing_mouse */
+  wuss_window_set_pointer(ic->base.window, ic->tile
+                                           ? wuss_POINTER_SHAPE_GRAB
+                                           : wuss_POINTER_SHAPE_ARROW);
 
   if (ic->tile)
     return result_OK;

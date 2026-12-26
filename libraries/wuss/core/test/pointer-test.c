@@ -224,7 +224,16 @@ result_t wuss_pointer_test(const char *resources)
     wuss_icon_t     *draggable;
     size2d_t         doc;
 
-    wuss_window_set_grab(win, 1);
+    /* a set shape beats the text caret; the arrow hands back to it */
+    wuss_window_set_text(win, 1);
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_MENU);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_MENU) goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_ARROW);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_CARET) goto Check;
+    wuss_window_set_text(win, 0);
+
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_GRAB);
     wuss_mouse_move(wuss, at, NULL);
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
     wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
@@ -234,7 +243,7 @@ result_t wuss_pointer_test(const char *resources)
                      wuss_MOUSE_UP, NULL);
     wuss_mouse_move(wuss, POINT(190, 190), NULL);
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
-    wuss_window_set_grab(win, 0);
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_ARROW);
 
     /* a scrolling grab needs somewhere to scroll */
     win->flags |= wuss_WINDOW_GRAB_SCROLL;

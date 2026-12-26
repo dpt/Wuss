@@ -1512,6 +1512,18 @@ static result_t configuring_dog_redraw(configuring_task_t *task,
   return wuss_icon_plot(window, &spec, bounds, scroll);
 }
 
+/* The pointer is a grab over the dog */
+static void configuring_dog_hover(const configuring_task_t *task, point_t pt)
+{
+  box_t hit;
+
+  hit = configuring_dog_box(task);
+  wuss_window_set_pointer(task->windows[CONFIGURING_SECTION_MOUSING],
+                          box_contains_point(&hit, pt.x, pt.y)
+                          ? wuss_POINTER_SHAPE_GRAB
+                          : wuss_POINTER_SHAPE_ARROW);
+}
+
 /* SELECT in the test area: a double-click makes the dog yap; a press on the
  * dog, once the pointer moves past the drag threshold, carries it, wagging.
  * Both use the settings wuss holds, so they test what was last applied. */
@@ -1550,7 +1562,10 @@ static result_t configuring_dog_mouse(configuring_task_t *task,
 
   case wuss_MOUSE_MOVE:
     if (!task->dog_pressed)
+    {
+      configuring_dog_hover(task, pt);
       return result_OK;
+    }
 
     if (!task->dog_dragging)
     {
@@ -1558,7 +1573,7 @@ static result_t configuring_dog_mouse(configuring_task_t *task,
         return result_OK;
 
       task->dog_dragging = 1;
-      wuss_window_set_grab(window, 1);
+      wuss_window_set_pointer(window, wuss_POINTER_SHAPE_GRAB);
       configuring_dog_play(task, CONFIGURING_DOG_WAG0, CONFIGURING_DOG_WAG1,
                            1);
     }
@@ -1576,7 +1591,7 @@ static result_t configuring_dog_mouse(configuring_task_t *task,
       task->dog.playing = 0; /* the next idle puts it back at rest */
     task->dog_pressed  = 0;
     task->dog_dragging = 0;
-    wuss_window_set_grab(window, 0);
+    configuring_dog_hover(task, pt);
     return result_OK;
 
   default:

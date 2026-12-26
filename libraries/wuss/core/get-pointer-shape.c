@@ -31,11 +31,13 @@ static int can_scroll(const wuss_window_t *window)
 /* The shape for the content of "window", away from its icons. */
 static wuss_pointer_shape_t content_shape(const wuss_window_t *window)
 {
+  if (window->pointer_shape != wuss_POINTER_SHAPE_ARROW)
+    return window->pointer_shape;
+
   if (window->flags & wuss_WINDOW_TEXT)
     return wuss_POINTER_SHAPE_CARET;
 
-  if ((window->flags & wuss_WINDOW_GRAB) ||
-      ((window->flags & wuss_WINDOW_GRAB_SCROLL) && can_scroll(window)))
+  if ((window->flags & wuss_WINDOW_GRAB_SCROLL) && can_scroll(window))
     return wuss_POINTER_SHAPE_GRAB;
 
   return wuss_POINTER_SHAPE_ARROW;
@@ -69,8 +71,9 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
 #endif
 
   /* a drag of the content holds on wherever the pointer strays */
-  if (wuss->capture != NULL && (wuss->capture->flags & wuss_WINDOW_GRAB))
-    return content_shape(wuss->capture);
+  if (wuss->capture != NULL &&
+      wuss->capture->pointer_shape == wuss_POINTER_SHAPE_GRAB)
+    return wuss_POINTER_SHAPE_GRAB;
 
 #ifdef WUSS_ICONS
   icon = wuss->hover.icon;

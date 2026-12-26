@@ -632,6 +632,8 @@ struct wuss_window
   wuss_fill_t         bg_raw; /* bg.fill as given, symbolic colours kept so a
                                * theme switch can resolve them again */
   wuss_window_flags_t flags;
+  wuss_pointer_shape_t pointer_shape; /* over the content; see
+                                       * wuss_window_set_pointer */
   wuss_stack_t        stack;  /* which wuss_t::z_order list link is on */
   point_t             scroll; /* offset into virtual content space of the
                                * content box's top-left; see wuss_window_set_scroll */
