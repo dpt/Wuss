@@ -751,11 +751,16 @@ static void gridview_drag_maybe(wuss_gridview_t *gv, point_t point)
     wuss->drag.button = gv->press_button; /* as an icon drag does */
     gv->drag_index    = index;
 
-    /* the selection is what moves: an ADJUST press may have deselected the
-     * item, which then moves alone */
-    if ((gv->flags & gridview_FLAG_ORDERED) && !bitvec_get(gv->selected, (bitvec_index_t) index))
+    /* The selection is what moves, but an ADJUST press may have deselected the
+     * item. In an ordered grid it then moves alone. Elsewhere the press proves
+     * to be a drag, not a toggle, so the item rejoins the selection. */
+    if (!bitvec_get(gv->selected, (bitvec_index_t) index) &&
+        ((gv->flags & gridview_FLAG_ORDERED) ||
+         ((gv->flags & gridview_FLAG_SELECTABLE) &&
+          (gv->press_button & wuss_BUTTON_ADJUST))))
     {
-      gridview_clear_selected(gv);
+      if (gv->flags & gridview_FLAG_ORDERED)
+        gridview_clear_selected(gv);
       (void) bitvec_set(gv->selected, (bitvec_index_t) index);
       gridview_invalidate_cell(gv, index);
     }

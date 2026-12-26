@@ -268,6 +268,10 @@ void wuss_gridview_fit_window(wuss_gridview_t    *gridview,
  * wuss_gridview_handle_event. None is set at create, so items start out not
  * draggable.
  *
+ * An ADJUST press toggles the item, but if it becomes a drag the item is
+ * selected again, so that it takes the rest of the selection with it. An
+ * ordered grid differs: see \ref wuss_gridview_set_ordered.
+ *
  * \param[in] gridview Handle.
  * \param[in] drag     Callback, or NULL for none.
  */

@@ -64,6 +64,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   image.
 - Lettering: in the preview, a click on the last character of a line opens its
   editor when the line breaks inside a word.
+- Filing, Pinboard: an ADJUST drag of a selected item takes the rest of the
+  selection with it.
 
 ## [0.31.0] - 2026-12-24
 

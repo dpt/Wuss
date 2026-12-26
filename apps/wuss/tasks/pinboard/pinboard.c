@@ -879,6 +879,11 @@ static void pinboard_drag_maybe(pinboard_t *pb, point_t p)
                          pb->hotspot);
   }
 
+  /* an ADJUST press may have deselected the pin, but a drag takes the whole
+   * selection */
+  if (rc == result_OK)
+    pinboard_select(pb, pb->press, 1);
+
   pb->drag  = rc == result_OK ? pb->press : -1;
   pb->press = -1;
 }

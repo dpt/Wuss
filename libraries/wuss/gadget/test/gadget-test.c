@@ -1142,6 +1142,22 @@ StringSetOK: ;
       rc = wuss_key(gvwuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, &claimed);
       if (rc != result_OK || wuss_is_dragging(gvwuss)) goto GridViewFail;
 
+      /* an ADJUST press deselects a selected item, but a drag of it selects
+       * it again and keeps the rest of the selection */
+      wuss_gridview_select_range(gv, 0, 2);
+      ev.data.mouse.action = wuss_MOUSE_DOWN;
+      ev.data.mouse.point  = GV_ON_LABEL(gvcell, 1);
+      ev.data.mouse.button = wuss_BUTTON_ADJUST;
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+      if (wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
+      ev.data.mouse.action = wuss_MOUSE_MOVE;
+      ev.data.mouse.point.x += 30;
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+      if (!wuss_is_dragging(gvwuss) || wuss_gridview_selected_count(gv) != 2 ||
+          !wuss_gridview_is_selected(gv, 1))
+        goto GridViewFail;
+      (void) wuss_key(gvwuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, &claimed);
+
       /* an ordered grid marks where dragged item 1 would land: above item 0,
        * below item 2, nowhere over itself or once the drag ends. The cells
        * are 10 tall from y=10, so those edges are rows 10 and 39 */
