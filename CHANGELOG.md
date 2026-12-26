@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dithering: Palette > Computed > K-means refines Wu's palette to fit the image
   more closely.
 - Filing: Refresh on the menu lists the directory again.
+- Filing: a pin dropped from the Pinboard on a Filing window is copied into its
+  directory.
 - Lettering: the grid scrolls when a glyph is dragged to its top or bottom edge,
   as does another face's grid that the glyph is dragged onto.
 - `wuss_get_pointer_window`: the window under the pointer, during a drag too.

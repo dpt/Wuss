@@ -14,7 +14,10 @@
 
 #if defined(WUSS_APP) && defined(WUSS_ICONBAR)
 
+#include "framebuf/bmfont.h"
 #include "geom/box.h"
+#include "io/dirlist.h"
+#include "io/fileops.h"
 #include "io/filetype.h"
 #include "io/path.h"
 #include "wuss/iconbar.h"
@@ -226,7 +229,9 @@ static result_t drag_pointer_test(wuss_t        *wuss,
     { "/a/doc", {  60, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_GRAB     },
     { "/a/doc", { 160, 200 }, wuss_KEY_MOD_NONE, wuss_POINTER_SHAPE_NO_ENTRY },
     { "/a/dir", { 250, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_NO_ENTRY },
-    { "/a/di",  { 250, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_COPY     }
+    { "/a/di",  { 250, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_COPY     },
+    /* already there, as a pin can be */
+    { "/a/dir/doc", { 250, 60 }, wuss_KEY_MOD_NONE, wuss_POINTER_SHAPE_NO_ENTRY }
   };
 
   static const struct
@@ -317,6 +322,104 @@ static result_t drag_pointer_test(wuss_t        *wuss,
 
 /* ----------------------------------------------------------------------- */
 
+#define LOAD_TEST_PIN    FILING_TEST_ROOT "/pin"
+#define LOAD_TEST_DIR    FILING_TEST_ROOT "/dir"
+#define LOAD_TEST_COPY   LOAD_TEST_DIR "/pin"
+#define LOAD_TEST_DETOUR LOAD_TEST_DIR "/../dir/pin"
+
+/* whether the file at path holds the text load_test wrote */
+static int load_test_intact(const char *path)
+{
+  FILE *f;
+  char  text[8];
+  int   intact;
+
+  f = fopen(path, "rb");
+  if (f == NULL)
+    return 0;
+
+  intact = fread(text, 1, sizeof(text), f) == 3 && memcmp(text, "pin", 3) == 0;
+  fclose(f);
+
+  return intact;
+}
+
+/* Send DataLoads to a directory window, as a drop of a pin does. Needs
+ * nothing but FILING_TEST_ROOT, which it makes and the caller deletes. */
+static result_t load_test(wuss_t        *wuss,
+                          filing_task_t *filing,
+                          wuss_task_t   *delegate,
+                          saver_t       *saver)
+{
+  static const struct
+  {
+    const char *path;
+    int         force;
+    int         acknowledged;
+  }
+  tests[] =
+  {
+    { LOAD_TEST_PIN,               0, 1 }, /* copied in */
+    { LOAD_TEST_COPY,              0, 1 }, /* a finished save */
+    { LOAD_TEST_DETOUR,            1, 1 }, /* onto itself: left intact */
+    { LOAD_TEST_PIN,               0, 0 }, /* already exists */
+    { LOAD_TEST_PIN,               1, 1 }, /* replaced */
+    { FILING_TEST_ROOT "/missing", 0, 0 }
+  };
+
+  result_t         rc;
+  FILE            *f;
+  filing_window_t *to;
+  int              i;
+  int              bounced;
+
+  rc = fileops_mkdir(FILING_TEST_ROOT);
+  if (rc == result_OK)
+    rc = fileops_mkdir(LOAD_TEST_DIR);
+  if (rc != result_OK)
+    return rc;
+
+  f = fopen(LOAD_TEST_PIN, "wb");
+  if (f == NULL)
+    return result_FOPEN_FAILED;
+  fputs("pin", f);
+  fclose(f);
+
+  rc = wuss_send(delegate, NULL, wuss_MESSAGE_FILER_OPEN_DIR, LOAD_TEST_DIR,
+                 sizeof(LOAD_TEST_DIR), 0);
+  if (rc == result_OK)
+    rc = wuss_idle(wuss);
+  if (rc != result_OK)
+    return rc;
+  if (filing->nwindows != 1 || dirlist_count(filing->windows[0].listing) != 0)
+    return result_TEST_FAILED;
+
+  for (i = 0; i < (int) NELEMS(tests); i++)
+  {
+    to              = &filing->windows[0];
+    filing->options = tests[i].force ? 1u << FILING_OPTIONS_FORCE : 0;
+    bounced         = saver->bounced_count;
+    rc = wuss_send_recorded(delegate, to->window, wuss_MESSAGE_DATA_LOAD,
+                            tests[i].path, strlen(tests[i].path) + 1, 0, NULL);
+    if (rc == result_OK)
+      rc = wuss_idle(wuss);
+    if (rc != result_OK)
+      return rc;
+
+    if ((saver->bounced_count == bounced) != tests[i].acknowledged ||
+        dirlist_count(to->listing) != 1 || !load_test_intact(LOAD_TEST_PIN) ||
+        !load_test_intact(LOAD_TEST_COPY))
+    {
+      printf("load %d: wrong result\n", i);
+      return result_TEST_FAILED;
+    }
+  }
+
+  return result_OK;
+}
+
+/* ----------------------------------------------------------------------- */
+
 result_t filing_test(const char *resources)
 {
   result_t                    rc;
@@ -331,13 +434,28 @@ result_t filing_test(const char *resources)
   wuss_data_save_t            save;
   unsigned int                my_ref;
   const wuss_data_save_ack_t *ack;
+  bmfont_t                   *font;
+  wuss_font_desc_t            fdesc;
 
-  NOT_USED(resources);
+  font = NULL;
 
   rc = wuss_fixture_open(&fixture, 400, 300);
   if (rc != result_OK)
     goto Failure;
   wuss = fixture.wuss;
+
+  /* a failed copy's error box measures its text, so needs a real font */
+  rc = bmfont_create(NULL,
+                     pathf("%s/resources/bmfonts/Tiny/Regular.png",
+                           resources), &font);
+  if (rc != result_OK)
+    goto Failure;
+  fdesc.font       = font;
+  fdesc.font_class = wuss_FONT_CLASS_NONE;
+  fdesc.name       = NULL;
+  rc = wuss_set_font_n(wuss, wuss_FONT_SLOT_REGULAR, &fdesc);
+  if (rc != result_OK)
+    goto Failure;
 
   memset(&saver, 0, sizeof(saver));
   delegate = mk_task(wuss, saver_handle, &saver);
@@ -436,8 +554,17 @@ result_t filing_test(const char *resources)
   if (rc != result_OK)
     goto Failure;
 
+  printf("test: a DataLoad to a directory window copies the file in\n");
+
+  (void) fileops_delete(FILING_TEST_ROOT); /* left by a run that died */
+  rc = load_test(wuss, filing, delegate, &saver);
+  (void) fileops_delete(FILING_TEST_ROOT);
+  if (rc != result_OK)
+    goto Failure;
+
   filing_set_root(NULL);
   wuss_fixture_close(&fixture);
+  bmfont_destroy(font);
 
   return result_TEST_PASSED;
 
@@ -446,6 +573,7 @@ Failure:
   filing_set_open_with_fns(NULL, NULL);
   filing_set_root(NULL);
   wuss_fixture_close(&fixture);
+  bmfont_destroy(font);
 
   return result_TEST_FAILED;
 }

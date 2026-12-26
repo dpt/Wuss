@@ -639,6 +639,39 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
   return 1;
 }
 
+/* the pointer for a copy of the item at path into the directory to->path */
+static wuss_pointer_shape_t filing_copy_shape(const filing_window_t *to,
+                                              const char            *path)
+{
+  const char *leaf;
+  size_t      len;
+  char        dst[DPTLIB_MAXPATH];
+
+  /* a directory cannot go inside itself */
+  leaf = path_leaf(path);
+  len  = strlen(path);
+  if (strncmp(to->path, path, len) == 0 &&
+      (to->path[len] == '\0' ||
+       (leaf > path && to->path[len] == leaf[-1])))
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  /* already there */
+  if (path_join(to->path, leaf, dst, sizeof(dst)) && strcmp(path, dst) == 0)
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  return wuss_POINTER_SHAPE_COPY;
+}
+
+wuss_pointer_shape_t filing_load_shape(const wuss_window_t *window,
+                                       const char          *path)
+{
+  const filing_window_t *to;
+
+  to = g.filing != NULL ? filing_find_by_window(g.filing, window) : NULL;
+
+  return to != NULL ? filing_copy_shape(to, path) : wuss_POINTER_SHAPE_ARROW;
+}
+
 /* Once a frame: show what a drop here would do to the dragged item. Over
  * another task's window the drop shape function says.
  * ponytail: the dragged item speaks for the rest of the selection; ask for
@@ -648,7 +681,6 @@ static void filing_drag_tick(filing_task_t *task)
   wuss_window_t         *over;
   const filing_window_t *to;
   wuss_pointer_shape_t   shape;
-  size_t                 len;
 
   if (task->drag_path[0] == '\0' || !wuss_is_dragging(task->wuss))
     return;
@@ -662,14 +694,10 @@ static void filing_drag_tick(filing_task_t *task)
   }
   else if (to != NULL && over != task->drag_from)
   {
-    /* a directory cannot go inside itself */
-    len = strlen(task->drag_path);
-    if (strncmp(to->path, task->drag_path, len) == 0 &&
-        (to->path[len] == '\0' ||
-         to->path[len] == path_leaf(task->drag_path)[-1]))
-      shape = wuss_POINTER_SHAPE_NO_ENTRY;
-    else if ((wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) == 0)
-      shape = wuss_POINTER_SHAPE_COPY;
+    shape = filing_copy_shape(to, task->drag_path);
+    if (shape == wuss_POINTER_SHAPE_COPY &&
+        (wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) != 0)
+      shape = wuss_POINTER_SHAPE_ARROW; /* a move */
   }
   else if (to == NULL && g.drop_shape != NULL)
   {
@@ -706,11 +734,18 @@ static result_t filing_transfer_one(filing_task_t   *task,
 {
   result_t rc;
   char     dst[DPTLIB_MAXPATH];
+  char     canon_src[DPTLIB_MAXPATH];
+  char     canon_dst[DPTLIB_MAXPATH];
 
-  if (!path_join(to->path, path_leaf(src), dst, sizeof(dst)))
+  errno = 0;
+  if (path_leaf(src)[0] == '\0' ||
+      !path_join(to->path, path_leaf(src), dst, sizeof(dst)))
     return result_BAD_ARG;
 
-  if (strcmp(src, dst) == 0) /* dropped back into its own directory */
+  /* Dropped back into its own directory, perhaps by another route to it: a
+   * forced copy of a file onto itself would empty it. */
+  if (strcmp(filing_canonicalise(src, canon_src),
+             filing_canonicalise(dst, canon_dst)) == 0)
     return result_OK;
 
   errno = 0;
@@ -811,6 +846,29 @@ static int filing_transfer(filing_task_t   *task,
     filing_report(task, NULL, "%s", message);
 
   return failed;
+}
+
+/* A DataLoad of path arrived at to. A save has already written its file
+ * there, so that only needs a rescan. Anything else, such as a pin from the
+ * Pinboard, is copied in. Reports a failure. */
+static result_t filing_load(filing_task_t   *task,
+                            const char      *path,
+                            filing_window_t *to)
+{
+  result_t rc;
+
+  wuss_hourglass_on(task->wuss);
+
+  rc = filing_transfer_one(task, path, to, 0);
+  if (rc != result_OK)
+    filing_report(task, NULL, "Cannot copy '%s': %s", path_leaf(path),
+                  filing_why(rc));
+
+  filing_rescan(to);
+
+  wuss_hourglass_off(task->wuss);
+
+  return rc;
 }
 
 /* Offer path to target as a DataLoad. As RISC OS, a directory is offered
@@ -2666,10 +2724,10 @@ static result_t filing_message(filing_task_t      *task,
     if (fw == NULL)
       return result_OK;
 
-    /* no state is kept between DataSaveAck and this DataLoad -- the file is
-     * already on disk under fw->path, so just rescan and acknowledge */
-    filing_rescan(fw);
-    (void) wuss_acknowledge(task->delegate, msg);
+    /* no state is kept between DataSaveAck and this DataLoad: the path tells
+     * a finished save from a file to copy. A failed copy is left to bounce */
+    if (filing_load(task, (const char *) msg->data, fw) == result_OK)
+      (void) wuss_acknowledge(task->delegate, msg);
     return result_OK;
   }
 

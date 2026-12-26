@@ -182,6 +182,14 @@ void filing_set_drop_shape_fn(filing_drop_shape_fn_t fn);
 /* Whether window is a directory window of the installed Filer. */
 int filing_is_window(const wuss_window_t *window);
 
+/* The pointer for another task's drag of the item at path over window. A drop
+ * sends a wuss_MESSAGE_DATA_LOAD, which copies the item into the window's
+ * directory: wuss_POINTER_SHAPE_COPY, or wuss_POINTER_SHAPE_NO_ENTRY if the
+ * item is already there or is a directory that would go inside itself. It is
+ * wuss_POINTER_SHAPE_ARROW if window is not a directory window. */
+wuss_pointer_shape_t filing_load_shape(const wuss_window_t *window,
+                                       const char          *path);
+
 /* The most rows the "Open with" submenu shows */
 #define FILING_OPEN_WITH_MAX 16
 
@@ -228,9 +236,10 @@ int filing_editors_common(const filetype_t *types,
  * target (see wuss/message.h) it validates the dropped leafname, treats an
  * over-long resulting path as an error, overwrites an existing file of the
  * same name silently, and rescans its listing on DataLoad and whenever a
- * window opens; the drop point within the window is ignored, so a file
- * always lands in that window's own directory regardless of where it was
- * dropped. */
+ * window opens. A DataLoad of an item from elsewhere, such as a pin, copies
+ * it into the directory, as a drag between windows does. The drop point
+ * within the window is ignored, so a file always lands in that window's own
+ * directory regardless of where it was dropped. */
 typedef struct filing_task filing_task_t;
 
 typedef struct filing_window

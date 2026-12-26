@@ -76,6 +76,10 @@ FilerSelection message first, then one DataLoad per item.
 
 A drop on nothing, on the window it came from, or after Escape does nothing.
 
+A pin dragged from the Pinboard to a Filing window is copied into that
+directory. The pin arrives as a DataLoad. Filing copies the file unless it is
+already in the directory, as it is when a save completes.
+
 The pointer has a plus sign over another Filing window where a drop copies the
 item, and over another task's main window that lists the file's type. It is a
 no entry sign over nothing, where a directory would go inside itself, and over

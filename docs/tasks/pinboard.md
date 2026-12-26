@@ -27,11 +27,13 @@ comes from `apps/wuss/tasks/common/displaymenu.h`.
 - Drag on the empty desktop to select the icons inside a box. With SELECT
   the box replaces the selection. With ADJUST the box adds to it.
 - Drag a selected icon to move the selection. Drop it on another window to
-  send the files to that window.
-- During a drag of an icon, the pointer has a plus sign over a task's main
-  window that lists the file's type. It is a no entry sign over nothing, over a
-  Filer window and over a task's main window that takes no files, or no
-  directories. Elsewhere it is a plain grab: the drop moves the icon, or the
+  send the files to that window. A Filer window copies them into its directory,
+  and the icons stay pinned. SHIFT does not make it a move.
+- During a drag of an icon, the pointer has a plus sign over a Filer window and
+  over a task's main window that lists the file's type. It is a no entry sign
+  over nothing, over a Filer window that already holds the file, where a
+  directory would go inside itself, and over a task's main window that takes no
+  files, or no directories. Elsewhere it is a plain grab: the drop moves the icon, or the
   Pinboard cannot tell what it does.
 - Double-click an icon to open it. A directory opens in a Filer window.
 
