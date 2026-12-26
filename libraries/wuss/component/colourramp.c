@@ -241,6 +241,7 @@ static result_t cr_add(wuss_colourramp_t *ramp, unsigned int pos)
     ramp->editing++;
   ramp->selected = i;
   ramp->dragging = 1;
+  wuss_window_set_grab(ramp->window, 1);
 
   return cr_changed(ramp);
 }
@@ -356,6 +357,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
 
   case wuss_MOUSE_UP:
     ramp->dragging = 0;
+    wuss_window_set_grab(ramp->window, 0);
     return result_OK;
 
   default:
@@ -381,6 +383,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
     if (button & wuss_BUTTON_DOUBLE)
       return cr_edit(ramp, hit);
     ramp->dragging = 1;
+    wuss_window_set_grab(ramp->window, 1);
     return result_OK;
   }
 
@@ -739,6 +742,7 @@ result_t wuss_colourramp_open(wuss_colourramp_t   *ramp,
 void wuss_colourramp_close(wuss_colourramp_t *ramp)
 {
   ramp->dragging = 0;
+  wuss_window_set_grab(ramp->window, 0);
   (void) wuss_dialogue_hide(ramp->dialogue);
   if (ramp->picker != NULL)
     wuss_colourpicker_close(ramp->picker);

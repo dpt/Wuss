@@ -1901,6 +1901,10 @@ static result_t painting_handle(wuss_window_t      *window,
     return painting_redraw(pt, event);
 
   case wuss_EVENT_MOUSE:
+  {
+    result_t rc;
+    box_t    dirty;
+
     if (event->data.mouse.action == wuss_MOUSE_DOWN &&
         (event->data.mouse.button & wuss_BUTTON_MENU))
       return window == pt->base.window ? painting_menu_open(pt) : result_OK;
@@ -1909,9 +1913,6 @@ static result_t painting_handle(wuss_window_t      *window,
       return painting_optionbar_mouse(pt, event);
     if (window == pt->layerbar)
     {
-      result_t rc;
-      box_t    dirty;
-
       rc = painting_layerbar_mouse(pt, event, &dirty);
       if (rc == result_OK && !box_is_empty(&dirty))
         rc = painting_changed(pt, paintingdoc_bitmap(pt->doc)->size, &dirty);
@@ -1919,7 +1920,12 @@ static result_t painting_handle(wuss_window_t      *window,
     }
     if (window != pt->base.window)
       return result_OK; /* between the bars' buttons, or on the tone editor */
-    return painting_mouse(pt, event);
+
+    rc = painting_mouse(pt, event);
+    /* set here, as a press or release can leave painting_mouse early */
+    wuss_window_set_grab(window, pt->held && pt->tool == painting_TOOL_MOVE);
+    return rc;
+  }
 
   case wuss_EVENT_ICON:
     if (window == pt->layerbar)

@@ -1558,6 +1558,7 @@ static result_t configuring_dog_mouse(configuring_task_t *task,
         return result_OK;
 
       task->dog_dragging = 1;
+      wuss_window_set_grab(window, 1);
       configuring_dog_play(task, CONFIGURING_DOG_WAG0, CONFIGURING_DOG_WAG1,
                            1);
     }
@@ -1575,6 +1576,7 @@ static result_t configuring_dog_mouse(configuring_task_t *task,
       task->dog.playing = 0; /* the next idle puts it back at rest */
     task->dog_pressed  = 0;
     task->dog_dragging = 0;
+    wuss_window_set_grab(window, 0);
     return result_OK;
 
   default:

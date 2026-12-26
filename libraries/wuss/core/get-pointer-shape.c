@@ -55,6 +55,19 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
   if (wuss->drag.window != NULL)
     return wuss_POINTER_SHAPE_GRAB;
 
+#ifdef WUSS_FURNITURE
+  /* a held scroll arrow has no drag kind: it drags nothing */
+  if (wuss->furniture.dragging != NULL &&
+      wuss->furniture.drag_kind != wuss_FURNITURE_DRAG_NONE)
+    return wuss_POINTER_SHAPE_GRAB;
+#endif
+
+#ifdef WUSS_ICONS
+  if (wuss->pressed.icon != NULL &&
+      wuss->pressed.icon->spec.type == wuss_ICON_TYPE_SLIDER)
+    return wuss_POINTER_SHAPE_GRAB;
+#endif
+
   /* a drag of the content holds on wherever the pointer strays */
   if (wuss->capture != NULL && (wuss->capture->flags & wuss_WINDOW_GRAB))
     return content_shape(wuss->capture);

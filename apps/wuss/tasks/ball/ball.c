@@ -248,7 +248,10 @@ static void ball_set_title(ball_task_t *bc)
 
   /* the held ball may have just been removed */
   if (bc->grabbed >= bc->nballs)
+  {
     bc->grabbed = -1;
+    wuss_window_set_grab(bc->base.window, 0);
+  }
 
   /* Clear has nothing to do while only the first ball remains */
   wuss_menu_disable_item_live(bc->base.menu_handle, &bc->base.menu, BALL_MENU_CLEAR,
@@ -300,6 +303,7 @@ static result_t ball_mouse(wuss_mouse_action_t action,
   if (action == wuss_MOUSE_UP)
   {
     bc->grabbed = -1; /* idle takes over, from the last pointer step */
+    wuss_window_set_grab(bc->base.window, 0);
     return result_OK;
   }
 
@@ -332,6 +336,7 @@ static result_t ball_mouse(wuss_mouse_action_t action,
       if (ox * ox + oy * oy <= b->radius * b->radius)
       {
         bc->grabbed = i;
+        wuss_window_set_grab(bc->base.window, 1);
         break;
       }
     }

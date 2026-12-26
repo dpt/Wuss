@@ -1181,9 +1181,11 @@ typedef enum wuss_pointer_shape
                              *   content of a wuss_WINDOW_TEXT window. */
   wuss_POINTER_SHAPE_MENU,  /**< Over a pop-up's "gright" or "grightc"
                              *   arrow. */
-  wuss_POINTER_SHAPE_GRAB   /**< During a core drag (see wuss_drag_start), or
-                             *   over a wuss_ICON_TYPE_DRAGGABLE or the
-                             *   draggable content of a wuss_WINDOW_GRAB or
+  wuss_POINTER_SHAPE_GRAB   /**< During a core drag (see wuss_drag_start) or
+                             *   a drag of a slider, title bar, scroll bar
+                             *   or resize icon, or over a
+                             *   wuss_ICON_TYPE_DRAGGABLE or the draggable
+                             *   content of a wuss_WINDOW_GRAB or
                              *   wuss_WINDOW_GRAB_SCROLL window. */
 }
 wuss_pointer_shape_t;

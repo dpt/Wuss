@@ -448,6 +448,7 @@ static result_t doughnut_mouse(doughnut_task_t    *task,
       task->dragging = 1;
       task->drag_x   = x;
       task->drag_y   = y;
+      wuss_window_set_grab(window, 1);
     }
     break;
 
@@ -463,6 +464,7 @@ static result_t doughnut_mouse(doughnut_task_t    *task,
 
   case wuss_MOUSE_UP:
     task->dragging = 0;
+    wuss_window_set_grab(window, 0);
     break;
   }
 

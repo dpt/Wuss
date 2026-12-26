@@ -29,8 +29,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Lettering: the preview's title names the face.
 - The pointer becomes a grabbing hand over what can be dragged: the file icon in
   Save as, and the content of Texturing, Viewing and Resizing. It stays one
-  during every core drag, and during a drag of a node or link in Texturing's
-  graph. `wuss_WINDOW_GRAB`, `wuss_WINDOW_GRAB_SCROLL` and
+  during every core drag, and during a drag of a slider, title bar, scroll bar
+  or resize icon, a node or link in Texturing's graph, a colour ramp's stop, or
+  the content of Curving, Ball, Orbing, Gradient, Doughnut, Framing, Lettering
+  (the advance), Painting (the Move tool) and Configuring (the dog).
+  `wuss_WINDOW_GRAB`, `wuss_WINDOW_GRAB_SCROLL` and
   `wuss_window_set_grab` ask for it.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.
 

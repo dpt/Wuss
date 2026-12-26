@@ -590,6 +590,7 @@ static void framing_drag_end(framing_task_t *task)
     return;
 
   task->dragging = 0;
+  wuss_window_set_grab(task->base.window, 0);
   framing_end(task);
 }
 
@@ -1699,6 +1700,7 @@ static result_t framing_drag(framing_task_t *task, point_t p)
       return rc;
     task->pressed  = 1;
     task->dragging = 1;
+    wuss_window_set_grab(task->base.window, 1);
   }
 
   delta = POINT(p.x - task->press.x - task->dragged.x,
@@ -1775,6 +1777,7 @@ static result_t framing_cancel(framing_task_t *task)
   if (task->dragging)
   {
     task->dragging = 0;
+    wuss_window_set_grab(task->base.window, 0);
     framing_history_cancel(&task->history, &task->doc);
     framing_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);

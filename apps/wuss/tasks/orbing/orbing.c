@@ -1793,6 +1793,7 @@ static result_t orbing_mouse(orbing_task_t      *task,
   if (action == wuss_MOUSE_UP)
   {
     task->dragging = 0;
+    wuss_window_set_grab(task->base.window, 0);
     return result_OK;
   }
 
@@ -1819,6 +1820,7 @@ static result_t orbing_mouse(orbing_task_t      *task,
   if (action == wuss_MOUSE_DOWN)
   {
     task->dragging = 1;
+    wuss_window_set_grab(window, 1);
 
     hit = orbing_hit_marker(task, cx, cy, r, p.x, p.y);
     if (hit >= 0)

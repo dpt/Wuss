@@ -916,6 +916,8 @@ static void lettering_end_stroke(lettering_t *lt)
   if (lt->stroke == LT_STROKE_NONE)
     return;
 
+  if (lt->stroke == LT_STROKE_ADVANCE)
+    wuss_window_set_grab(lt->editors[lt->stroke_editor].window, 0);
   lt->stroke = LT_STROKE_NONE;
   lettering_commit(lt, 0);
   lettering_refresh(lt);
@@ -1920,6 +1922,7 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
     if (p.y >= sy && p.y < sy + LT_STRIP)
     {
       lt->stroke = LT_STROKE_ADVANCE;
+      wuss_window_set_grab(ed->window, 1);
       (void) lettering_touch(lt, ed->gid);
       bmfont_set_advance(lt->font, ed->gid,
                          lettering_strip_advance(lt, p.x, z));

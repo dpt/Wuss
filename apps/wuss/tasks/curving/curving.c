@@ -405,6 +405,7 @@ static result_t curving_mouse(curving_task_t     *task,
       if (blob_hit(&task->points[i], x, y))
       {
         task->dragging = i;
+        wuss_window_set_grab(window, 1);
         break;
       }
     }
@@ -420,6 +421,7 @@ static result_t curving_mouse(curving_task_t     *task,
 
   case wuss_MOUSE_UP:
     task->dragging = -1;
+    wuss_window_set_grab(window, 0);
     break;
   }
 

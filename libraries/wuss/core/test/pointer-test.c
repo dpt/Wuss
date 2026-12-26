@@ -255,6 +255,43 @@ result_t wuss_pointer_test(const char *resources)
     wuss_mouse_move(wuss, at, NULL);
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
   }
+
+  printf("test: the pointer shape is a grab while a slider or a sausage is "
+         "dragged, not while a scroll well is clicked\n");
+  {
+    wuss_icon_spec_t spec;
+    wuss_icon_t     *slider;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.bbox = (box_t) BOX_POS_SIZE(0, 0, 60, 16);
+    spec.type = wuss_ICON_TYPE_SLIDER;
+    spec.u.slider.max = 100;
+    rc = wuss_icon_create(win, &spec, &slider);
+    if (rc != result_OK) goto Fail;
+    wuss_window_set_scroll(win, POINT(0, 0));
+    at = POINT(content.x0 + 30, content.y0 + 8);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+
+    wuss__scroll_sausage_box(win, 0, &sausage);
+    at = POINT((sausage.x0 + sausage.x1) / 2, (sausage.y0 + sausage.y1) / 2);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+
+    wuss__vscroll_well_box(win, &well);
+    at = POINT((well.x0 + well.x1) / 2, well.y1 - 1);
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+  }
 #endif
 
   reap_test_tasks();
