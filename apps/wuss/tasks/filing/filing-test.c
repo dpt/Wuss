@@ -191,6 +191,81 @@ static result_t open_with_test(void)
 
 /* ----------------------------------------------------------------------- */
 
+/* Drag an item from the window "from" and check the pointer's shape. Plain
+ * windows stand in for directory displays, in filing's first two slots. */
+static result_t drag_pointer_test(wuss_t        *wuss,
+                                  filing_task_t *filing,
+                                  wuss_task_t   *delegate,
+                                  wuss_window_t *from)
+{
+  static const struct
+  {
+    const char          *item; /* dragged from /a to a window on /a/dir */
+    point_t              at;
+    wuss_key_modifiers_t modifiers;
+    wuss_pointer_shape_t expected;
+  }
+  tests[] =
+  {
+    { "/a/doc", { 250, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_COPY     },
+    { "/a/doc", { 250, 60 }, wuss_KEY_MOD_SHIFT, wuss_POINTER_SHAPE_GRAB     },
+    { "/a/doc", {  60, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_GRAB     },
+    { "/a/doc", { 160, 200 }, wuss_KEY_MOD_NONE, wuss_POINTER_SHAPE_NO_ENTRY },
+    { "/a/dir", { 250, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_NO_ENTRY },
+    { "/a/di",  { 250, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_COPY     }
+  };
+
+  result_t             rc;
+  box_t                box;
+  wuss_window_t       *to;
+  int                  i;
+  wuss_pointer_shape_t shape;
+
+  box = (box_t) BOX_POS_SIZE(200, 30, 100, 100);
+  rc = wuss_window_create(delegate, &box, "To", wuss_WINDOW_DEFAULT,
+                          wuss_NO_BACKDROP, SIZE2D(0, 0), SIZE2D(0, 0), &to);
+  if (rc != result_OK)
+    return rc;
+
+  filing->nwindows          = 2;
+  filing->windows[0].window = from;
+  strcpy(filing->windows[0].path, "/a");
+  filing->windows[1].window = to;
+  strcpy(filing->windows[1].path, "/a/dir");
+  filing->drag_from         = from;
+
+  rc = wuss_drag_start(from, SIZE2D(8, 8), POINT(4, 4));
+  for (i = 0; rc == result_OK && i < (int) NELEMS(tests); i++)
+  {
+    strcpy(filing->drag_path, tests[i].item);
+    wuss_set_modifiers(wuss, tests[i].modifiers);
+    wuss_mouse_move(wuss, tests[i].at, NULL);
+    rc = wuss_idle(wuss);
+    if (rc != result_OK)
+      break;
+
+    shape = wuss_get_pointer_shape(wuss);
+    if (shape != tests[i].expected)
+    {
+      printf("drag %d: shape %d, expected %d\n", i, (int) shape,
+             (int) tests[i].expected);
+      rc = result_TEST_FAILED;
+    }
+  }
+
+  wuss_set_modifiers(wuss, wuss_KEY_MOD_NONE);
+  wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
+  filing->drag_path[0]      = '\0';
+  filing->windows[0].window = NULL;
+  filing->windows[1].window = NULL;
+  filing->nwindows          = 0;
+  wuss_window_destroy(to);
+
+  return rc;
+}
+
+/* ----------------------------------------------------------------------- */
+
 result_t filing_test(const char *resources)
 {
   result_t                    rc;
@@ -299,6 +374,12 @@ result_t filing_test(const char *resources)
     rc = result_TEST_FAILED;
     goto Failure;
   }
+
+  printf("test: the pointer shows what a drop would do during a drag\n");
+
+  rc = drag_pointer_test(wuss, filing, delegate, reply_window);
+  if (rc != result_OK)
+    goto Failure;
 
   rc = open_with_test();
   if (rc != result_OK)

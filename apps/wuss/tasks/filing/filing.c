@@ -621,7 +621,44 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
     return 0;
   }
 
+  fw->owner->drag_from = fw->window;
+
   return 1;
+}
+
+/* Once a frame: show what a drop here would do to the dragged item. Only
+ * Filer windows can say; over another task's the pointer stays a grab, as
+ * whether it takes the item is not known until it is offered. */
+static void filing_drag_tick(filing_task_t *task)
+{
+  wuss_window_t         *over;
+  const filing_window_t *to;
+  wuss_pointer_shape_t   shape;
+  size_t                 len;
+
+  if (task->drag_path[0] == '\0' || !wuss_is_dragging(task->wuss))
+    return;
+
+  over  = wuss_get_pointer_window(task->wuss);
+  to    = filing_find_by_window(task, over);
+  shape = wuss_POINTER_SHAPE_ARROW; /* the drag's own grab */
+  if (over == NULL)
+  {
+    shape = wuss_POINTER_SHAPE_NO_ENTRY;
+  }
+  else if (to != NULL && over != task->drag_from)
+  {
+    /* a directory cannot go inside itself */
+    len = strlen(task->drag_path);
+    if (strncmp(to->path, task->drag_path, len) == 0 &&
+        (to->path[len] == '\0' ||
+         to->path[len] == path_leaf(task->drag_path)[-1]))
+      shape = wuss_POINTER_SHAPE_NO_ENTRY;
+    else if ((wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) == 0)
+      shape = wuss_POINTER_SHAPE_COPY;
+  }
+
+  wuss_window_set_pointer(task->drag_from, shape);
 }
 
 static void filing_close_under(filing_task_t *task, const char *path);
@@ -842,6 +879,8 @@ static void filing_drop(filing_task_t      *task,
 
   if (task->drag_path[0] == '\0')
     return;
+
+  wuss_window_set_pointer(window, wuss_POINTER_SHAPE_ARROW);
 
   memcpy(path, task->drag_path, sizeof(path));
   task->drag_path[0] = '\0';
@@ -2929,6 +2968,10 @@ result_t filing_handle(wuss_window_t      *window,
     if (fw == NULL)
       return result_OK;
 
+    /* a drag from the window ends with it, and no DRAG_END comes */
+    if (window == task->drag_from)
+      task->drag_path[0] = '\0';
+
     wuss_gridview_destroy(fw->gridview);
     dirlist_destroy(fw->listing);
 
@@ -2954,6 +2997,8 @@ result_t filing_handle(wuss_window_t      *window,
         (void) wuss_gridview_handle_event(task->windows[i].gridview, event,
                                           &rc);
     }
+
+    filing_drag_tick(task);
 
     return result_OK;
   }

@@ -452,6 +452,11 @@ void wuss_window_set_text(wuss_window_t *window, int text);
  * press on the content, wuss_POINTER_SHAPE_GRAB applies outside it too. The
  * pointer shape follows from the next wuss_get_pointer_shape.
  *
+ * During a core drag (see wuss_drag_start) the shape is a grab everywhere,
+ * unless the window that started the drag has wuss_POINTER_SHAPE_COPY or
+ * wuss_POINTER_SHAPE_NO_ENTRY set, to show what a drop would do. Its task
+ * sets these from wuss_EVENT_IDLE and clears them on wuss_EVENT_DRAG_END.
+ *
  * \param[in] window Window to change.
  * \param[in] shape  Shape to give, or wuss_POINTER_SHAPE_ARROW (the initial
  *                   state) to leave it to the window's flags.

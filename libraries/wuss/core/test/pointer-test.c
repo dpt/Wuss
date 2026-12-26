@@ -198,6 +198,17 @@ result_t wuss_pointer_test(const char *resources)
     rc = wuss_drag_start_grab(win);
     if (rc != result_OK) goto Fail;
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+
+    /* the window that started the drag can say what a drop would do */
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_COPY);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_COPY) goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_NO_ENTRY);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_NO_ENTRY)
+      goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_CROSSHAIR);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_ARROW);
+
     wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
   }

@@ -1191,8 +1191,10 @@ typedef enum wuss_pointer_shape
                                  *   that it would do elsewhere. */
   wuss_POINTER_SHAPE_EYEDROPPER, /**< For a task: a click takes the colour
                                   *   here. */
-  wuss_POINTER_SHAPE_HRESIZE    /**< For a task: the pointer moves a vertical
+  wuss_POINTER_SHAPE_HRESIZE,   /**< For a task: the pointer moves a vertical
                                  *   divider sideways. */
+  wuss_POINTER_SHAPE_COPY       /**< For a task: a drop here copies what is
+                                 *   dragged. */
 }
 wuss_pointer_shape_t;
 

@@ -54,8 +54,11 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
 
   assert(wuss != NULL);
 
+  /* only the drop shapes: another is left over from before the drag */
   if (wuss->drag.window != NULL)
-    return wuss_POINTER_SHAPE_GRAB;
+    return wuss->drag.window->pointer_shape == wuss_POINTER_SHAPE_COPY ||
+           wuss->drag.window->pointer_shape == wuss_POINTER_SHAPE_NO_ENTRY
+           ? wuss->drag.window->pointer_shape : wuss_POINTER_SHAPE_GRAB;
 
 #ifdef WUSS_FURNITURE
   /* a held scroll arrow has no drag kind: it drags nothing */

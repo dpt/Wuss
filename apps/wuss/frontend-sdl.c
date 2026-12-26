@@ -100,7 +100,7 @@ struct wuss_frontend
   const char          *text_pos; /* next code point in text to hand out */
   wuss_key_modifiers_t text_mods;
   Uint64               next_frame; /* SDL_GetTicksNS() deadline for the next present */
-  SDL_Cursor          *cursors[11]; /* by wuss_pointer_shape_t, then the
+  SDL_Cursor          *cursors[12]; /* by wuss_pointer_shape_t, then the
                                      * busy one; each made on first use */
   wuss_pointer_shape_t shape;      /* see wuss_frontend_set_cursor */
   SDL_Cursor          *art;        /* made from art_image, else NULL to use
@@ -961,6 +961,7 @@ static void sdl_update_cursor(wuss_frontend_t *fe)
     SDL_SYSTEM_CURSOR_CROSSHAIR,   /* wuss_POINTER_SHAPE_EYEDROPPER: none
                                     * native */
     SDL_SYSTEM_CURSOR_EW_RESIZE,   /* wuss_POINTER_SHAPE_HRESIZE */
+    SDL_SYSTEM_CURSOR_MOVE,        /* wuss_POINTER_SHAPE_COPY: none native */
     SDL_SYSTEM_CURSOR_WAIT         /* busy */
   };
   int i;

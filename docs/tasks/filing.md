@@ -76,6 +76,11 @@ FilerSelection message first, then one DataLoad per item.
 
 A drop on nothing, on the window it came from, or after Escape does nothing.
 
+The pointer has a plus sign over another Filing window where a drop copies the
+item. It is a plain grab where a drop moves the item, and over other tasks'
+windows. It is a no entry sign over nothing, and where a directory would go
+inside itself.
+
 ### Save target
 
 A file dragged out of a Save As box lands in the directory of the window it

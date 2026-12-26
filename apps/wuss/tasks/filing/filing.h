@@ -247,6 +247,7 @@ struct filing_task
 
   char                   drag_path[DPTLIB_MAXPATH]; /* file being dragged,
                                        * or "" */
+  wuss_window_t         *drag_from; /* window drag_path is dragged from */
   wuss_window_t         *load_close; /* window to close once load_ref is
                                       * acknowledged */
 

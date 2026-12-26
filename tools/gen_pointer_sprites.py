@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # gen_pointer_sprites.py -- draw some of the pointer shapes as PNGs
 #
-# Draws the resize, horizontal resize, crosshair, pointing hand, no entry and
-# eyedropper pointers in each pointer size, in the colours of the hand-drawn
-# arrow, caret, menu and grab. Hotspots are in apps/wuss/pointer.c: the centre, except for the hand's
-# fingertip and the eyedropper's bottom left corner.
+# Draws the resize, horizontal resize, crosshair, pointing hand, no entry,
+# eyedropper and copy pointers in each pointer size, in the colours of the
+# hand-drawn arrow, caret, menu and grab. The copy pointer is the grab with a
+# plus sign. Hotspots are in apps/wuss/pointer.c: the centre, except for the
+# hand's fingertip and the eyedropper's bottom left corner.
 #
 # Usage: tools/gen_pointer_sprites.py   (from the repo root)
 
@@ -225,6 +226,57 @@ def dropper(size, tube, bulb):
     return outlined(size, body)
 
 
+def read(name):
+    """The rows of an RGBA PNG drawn in the palette's colours."""
+    with open(f"{OUT}/ptr_{name}.png", "rb") as f:
+        png = f.read()
+    w, h = struct.unpack(">II", png[16:24])
+    data = b""
+    at = 8
+    while at < len(png):
+        n, kind = struct.unpack(">I4s", png[at:at + 8])
+        if kind == b"IDAT":
+            data += png[at + 8:at + 8 + n]
+        at += n + 12
+    data = zlib.decompress(data)
+
+    keys = {colour: key for key, colour in PALETTE.items()}
+    stride = w * 4
+    prev = bytes(stride)
+    rows = []
+    for y in range(h):
+        kind = data[y * (stride + 1)]
+        row = bytearray(data[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = row[i - 4] if i >= 4 else 0
+            b = prev[i]
+            c = prev[i - 4] if i >= 4 else 0
+            paeth = min((a, b, c), key=lambda v: abs(a + b - c - v))
+            row[i] = (row[i] + (0, a, b, (a + b) // 2, paeth)[kind]) & 255
+        prev = row
+        rows.append("".join("." if row[x + 3] == 0
+                            else keys[tuple(row[x:x + 4])]
+                            for x in range(0, stride, 4)))
+    return rows
+
+
+def copy(grab, arm, over):
+    """The grab with a plus sign over its bottom right corner. The grid grows
+    by the same amount on every side, so that the centre stays put."""
+    side = 2 * arm + 3
+    pad = side - over
+    w = len(grab[0]) + 2 * pad
+    grid = [list("." * w) for _ in range(pad)]
+    grid += [list("." * pad + row + "." * pad) for row in grab]
+    grid += [list("." * w) for _ in range(pad)]
+    for y in range(-side, 0):
+        for x in range(-side, 0):
+            dx, dy = x + arm + 2, y + arm + 2
+            plus = (dx == 0 or dy == 0) and max(abs(dx), abs(dy)) <= arm
+            grid[y][x] = "b" if plus else "a"
+    return ["".join(row) for row in grid]
+
+
 def write(name, rows):
     w, h = len(rows[0]), len(rows)
     assert all(len(row) == w for row in rows), name
@@ -257,3 +309,5 @@ for nominal, (size, head, half, ring, tube, bulb) in {
     write(f"point{nominal}", HANDS[nominal].split())
     write(f"dropper{nominal}", DROPPERS[nominal].split()
           if nominal in DROPPERS else dropper(size, tube, bulb))
+    arm = 1 if nominal < 17 else 2
+    write(f"copy{nominal}", copy(read(f"grab{nominal}"), arm, arm + 1))
