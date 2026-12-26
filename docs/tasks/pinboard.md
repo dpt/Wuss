@@ -59,7 +59,9 @@ selected selects that icon.
     image.
 - **File 'name' ⇒**, **Dir. 'name' ⇒** or **Selection ⇒**: acts on the
   selection. The label names the pin when one is selected.
-  - **Open**: opens each selected icon.
+  - **Open with ⇒**: the tasks that open every selected file's type, as in
+    [Filing](filing.md)'s menu. It skips directories, and is shaded when no
+    task fits. Double-click a directory to open it.
   - **Reveal**: opens a Filer window on the directory that holds each
     selected icon.
   - **Remove**: unpins the selected icons. It does not delete the files.

@@ -197,6 +197,45 @@ int filing_editors_common(const filetype_t *types,
   return n;
 }
 
+int filing_open_with_add_type(filetype_t *types,
+                              int        *ntypes,
+                              filetype_t  type)
+{
+  int i;
+
+  for (i = 0; i < *ntypes; i++)
+    if (types[i].riscos == type.riscos)
+      return 1;
+
+  if (*ntypes == FILING_OPEN_WITH_TYPES)
+    return 0;
+
+  types[(*ntypes)++] = type;
+
+  return 1;
+}
+
+int filing_open_with_fill(const filetype_t *types,
+                          int               ntypes,
+                          wuss_menu_item_t *items,
+                          wuss_menu_t      *menu)
+{
+  const char *names[FILING_OPEN_WITH_MAX];
+  int         nspecific;
+  int         ndefault;
+  int         n;
+  int         i;
+
+  n = filing_editors_common(types, ntypes, names, &nspecific, &ndefault);
+  for (i = 0; i < n; i++)
+    WUSS_MENU_ITEM(items, i, names[i],
+                   i > 0 && (i == ndefault || i == nspecific)
+                   ? wuss_MENU_ITEM_DASHED : wuss_MENU_ITEM_NONE);
+  menu->nitems = n;
+
+  return n;
+}
+
 void filing_set_root(const char *root)
 {
   if (root == NULL)
@@ -2374,21 +2413,15 @@ static result_t filing_prompt_fill(filing_task_t   *task,
 
 /* ----------------------------------------------------------------------- */
 
-/* ponytail: a selection of more distinct filetypes than this shades Open
- * with. Raise it if that ever bites */
-#define FILING_OPEN_WITH_TYPES 16
-
-/* Fill types (capacity max) with the distinct filetypes of the files
- * selected in fw; directories are skipped. Returns their number, or 0 if
- * there are more than max. */
+/* Fill types (capacity FILING_OPEN_WITH_TYPES) with the distinct filetypes of
+ * the files selected in fw; directories are skipped. Returns their number,
+ * or 0 if there are too many. */
 static int filing_selected_types(const filing_window_t *fw,
-                                 filetype_t            *types,
-                                 int                    max)
+                                 filetype_t            *types)
 {
   int                    n;
   int                    i;
   const dirlist_entry_t *entry;
-  int                    j;
 
   n = 0;
   for (i = 0; i < dirlist_count(fw->listing); i++)
@@ -2400,42 +2433,25 @@ static int filing_selected_types(const filing_window_t *fw,
     if (entry == NULL || entry->is_dir)
       continue;
 
-    for (j = 0; j < n; j++)
-      if (types[j].riscos == entry->type.riscos)
-        break;
-    if (j < n)
-      continue;
-
-    if (n == max)
+    if (!filing_open_with_add_type(types, &n, entry->type))
       return 0;
-    types[n++] = entry->type;
   }
 
   return n;
 }
 
 /* fill the Open with submenu with a row for each app that can open every
- * file selected in fw, and shade its row when there is none. Dividers set
- * the default app (first) and the apps that take any type (last) apart
- * from the rest. */
+ * file selected in fw, and shade its row when there is none */
 static void filing_open_with_update(filing_task_t         *task,
                                     const filing_window_t *fw)
 {
   filetype_t types[FILING_OPEN_WITH_TYPES];
   int        ntypes;
-  int        nspecific;
-  int        ndefault;
   int        n;
-  int        i;
 
-  ntypes = fw != NULL ? filing_selected_types(fw, types, NELEMS(types)) : 0;
-  n      = filing_editors_common(types, ntypes, task->open_with_names,
-                                 &nspecific, &ndefault);
-  for (i = 0; i < n; i++)
-    WUSS_MENU_ITEM(task->open_with_items, i, task->open_with_names[i],
-                   i > 0 && (i == ndefault || i == nspecific)
-                   ? wuss_MENU_ITEM_DASHED : wuss_MENU_ITEM_NONE);
-  task->open_with_menu.nitems = n;
+  ntypes = fw != NULL ? filing_selected_types(fw, types) : 0;
+  n      = filing_open_with_fill(types, ntypes, task->open_with_items,
+                                 &task->open_with_menu);
 
   wuss_menu_disable_item_live(task->menu_handle, &task->sel_menu,
                               FILING_SEL_MENU_OPEN_WITH, n == 0);
@@ -2455,7 +2471,7 @@ static void filing_open_with(filing_task_t         *task,
       row >= task->open_with_menu.nitems)
     return;
 
-  name = task->open_with_names[row];
+  name = task->open_with_items[row].text;
   for (i = 0; i < dirlist_count(fw->listing); i++)
   {
     if (!wuss_gridview_is_selected(fw->gridview, i))

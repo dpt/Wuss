@@ -216,6 +216,27 @@ int filing_editors_common(const filetype_t *types,
                           int              *nspecific,
                           int              *ndefault);
 
+/* ponytail: a selection of more distinct filetypes than this shades Open
+ * with. Raise it if that ever bites */
+#define FILING_OPEN_WITH_TYPES 16
+
+/* Add type to the *ntypes distinct types in types (capacity
+ * FILING_OPEN_WITH_TYPES), if it is not there yet. Returns 0 if types is
+ * full, else 1. */
+int filing_open_with_add_type(filetype_t *types,
+                              int        *ntypes,
+                              filetype_t  type);
+
+/* Fill items (capacity FILING_OPEN_WITH_MAX), the rows of the "Open with"
+ * submenu menu, with the apps that can open every one of the ntypes types.
+ * Each row's text is the app's name. Dividers set the default app (first)
+ * and the apps that take any type (last) apart from the rest. Returns the
+ * number of rows. */
+int filing_open_with_fill(const filetype_t *types,
+                          int               ntypes,
+                          wuss_menu_item_t *items,
+                          wuss_menu_t      *menu);
+
 /* window D's task: a RISC OS-style Filer. A System menu row and an icon bar
  * icon both open (or, if already open, bring to the front) a window on the
  * root directory (see filing_set_root); each subsequent window is opened by
@@ -302,7 +323,6 @@ struct filing_task
   wuss_menu_t            access_menu;
   /* the submenu on FILING_SEL_MENU_OPEN_WITH: one row per app that can open
    * every selected file, rebuilt by filing_menu_update */
-  const char            *open_with_names[FILING_OPEN_WITH_MAX];
   wuss_menu_item_t       open_with_items[FILING_OPEN_WITH_MAX];
   wuss_menu_t            open_with_menu;
   wuss_window_t         *confirm_window; /* window a Delete or Stamp awaits

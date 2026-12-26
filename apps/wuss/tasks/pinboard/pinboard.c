@@ -97,7 +97,7 @@ enum
 
 enum
 {
-  PINBOARD_SEL_OPEN,
+  PINBOARD_SEL_OPEN_WITH,
   PINBOARD_SEL_REVEAL,
   PINBOARD_SEL_REMOVE,
   PINBOARD_SEL__LIMIT
@@ -175,6 +175,12 @@ typedef struct pinboard
   wuss_menu_t        image_menu;
   wuss_menu_item_t   bd_items[PINBOARD_BD__LIMIT];
   wuss_menu_t        bd_menu;
+#ifdef WUSS_ICONBAR
+  /* the submenu on PINBOARD_SEL_OPEN_WITH: one row per app that can open
+   * every selected file, rebuilt by pinboard_menu_update */
+  wuss_menu_item_t   open_with_items[FILING_OPEN_WITH_MAX];
+  wuss_menu_t        open_with_menu;
+#endif
   wuss_menu_item_t   sel_items[PINBOARD_SEL__LIMIT];
   wuss_menu_t        sel_menu;
   char               sel_text[64]; /* PINBOARD_MENU_SELECTION's label */
@@ -591,14 +597,44 @@ static void pinboard_open_bounced(pinboard_t *pb, const wuss_message_t *msg)
                            NULL, NULL);
 }
 
-static void pinboard_open_selection(pinboard_t *pb)
+#ifdef WUSS_ICONBAR
+/* as Filing does: fill the Open with submenu with a row for each app that
+ * can open every selected file, directories skipped. Returns the number of
+ * rows. */
+static int pinboard_open_with_fill(pinboard_t *pb)
 {
-  int i;
+  filetype_t types[FILING_OPEN_WITH_TYPES];
+  int        ntypes;
+  int        i;
 
+  ntypes = 0;
   for (i = 0; i < pb->npins; i++)
-    if (pb->pins[i].selected)
-      pinboard_open(pb, i);
+    if (pb->pins[i].selected && !pb->pins[i].is_dir &&
+        !filing_open_with_add_type(types, &ntypes, pb->pins[i].type))
+    {
+      ntypes = 0; /* too many */
+      break;
+    }
+
+  return filing_open_with_fill(types, ntypes, pb->open_with_items,
+                               &pb->open_with_menu);
 }
+
+/* open every selected file in the app on Open with's row */
+static void pinboard_open_with(pinboard_t *pb, int row)
+{
+  const char *name;
+  int         i;
+
+  if (row < 0 || row >= pb->open_with_menu.nitems)
+    return;
+
+  name = pb->open_with_items[row].text;
+  for (i = 0; i < pb->npins; i++)
+    if (pb->pins[i].selected && !pb->pins[i].is_dir)
+      (void) tasks_open_with(name, pb->pins[i].path);
+}
+#endif
 
 /* open a Filer window on the directory holding each selected pin. A root pin
  * has no such directory, so is skipped. */
@@ -1247,6 +1283,12 @@ static void pinboard_menu_update(pinboard_t *pb)
                               set);
   for (i = 0; i < PINBOARD_SEL__LIMIT; i++)
     wuss_menu_disable_item_live(h, &pb->sel_menu, i, set);
+#ifdef WUSS_ICONBAR
+  set = pinboard_open_with_fill(pb) == 0;
+#else
+  set = 1; /* the list of apps is Filing's */
+#endif
+  wuss_menu_disable_item_live(h, &pb->sel_menu, PINBOARD_SEL_OPEN_WITH, set);
 
   wuss_menu_disable_item_live(h, &pb->bd_menu, PINBOARD_BD_CLEAR,
                               pb->image_mode == PINBOARD_IMAGE_NONE);
@@ -1335,11 +1377,13 @@ static result_t pinboard_menu_select(pinboard_t         *pb,
     return result_OK;
   }
 
-  if (wuss_menu_select_is(event, &pb->sel_menu, PINBOARD_SEL_OPEN))
+#ifdef WUSS_ICONBAR
+  if (menu == &pb->open_with_menu)
   {
-    pinboard_open_selection(pb);
+    pinboard_open_with(pb, index);
     return result_OK;
   }
+#endif
 
   if (wuss_menu_select_is(event, &pb->sel_menu, PINBOARD_SEL_REVEAL))
   {
@@ -1687,8 +1731,15 @@ static void pinboard_menus(pinboard_t *pb)
   WUSS_MENU_TITLE(pb->bd_menu, "Backdrop", pb->bd_items,
                   NELEMS(pb->bd_items));
 
-  WUSS_MENU_ITEM(pb->sel_items, PINBOARD_SEL_OPEN, "Open",
+#ifdef WUSS_ICONBAR
+  /* its rows are filled by pinboard_menu_update */
+  WUSS_MENU_TITLE(pb->open_with_menu, "Open with", pb->open_with_items, 0);
+  WUSS_MENU_ITEM_MENU(pb->sel_items, PINBOARD_SEL_OPEN_WITH, "Open with",
+                      wuss_MENU_ITEM_NONE, &pb->open_with_menu);
+#else
+  WUSS_MENU_ITEM(pb->sel_items, PINBOARD_SEL_OPEN_WITH, "Open with",
                  wuss_MENU_ITEM_NONE);
+#endif
   WUSS_MENU_ITEM(pb->sel_items, PINBOARD_SEL_REVEAL, "Reveal",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(pb->sel_items, PINBOARD_SEL_REMOVE, "Remove",
