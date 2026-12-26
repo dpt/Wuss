@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # gen_pointer_sprites.py -- draw some of the pointer shapes as PNGs
 #
-# Draws the resize, crosshair, pointing hand and no entry pointers in each
-# pointer size, in the colours of the hand-drawn arrow, caret, menu and grab.
-# Hotspots are in apps/wuss/pointer.c: the centre, except for the hand's
-# fingertip.
+# Draws the resize, crosshair, pointing hand, no entry and eyedropper pointers
+# in each pointer size, in the colours of the hand-drawn arrow, caret, menu and
+# grab. Hotspots are in apps/wuss/pointer.c: the centre, except for the hand's
+# fingertip and the eyedropper's bottom left corner.
 #
 # Usage: tools/gen_pointer_sprites.py   (from the repo root)
 
@@ -115,6 +115,38 @@ aabbbbbbbbbbbbba
 """,
 }
 
+# the bigger eyedroppers come from dropper
+DROPPERS = {
+    11: """
+.......aaa.
+......abbba
+....aabbbba
+...abbbbbba
+....abbbba.
+...ababba..
+..abababa..
+.ababa.a...
+ababa......
+abba.......
+.aa........
+""",
+    14: """
+.........aaa.
+........abbba
+......aabbbba
+.....abbbbbba
+......abbbba.
+.....ababba..
+....abababa..
+...ababa.a...
+..ababa......
+.ababa.......
+ababa........
+abba.........
+.aa..........
+""",
+}
+
 
 def outlined(size, body):
     """A size x size grid of the body pixels with an outline around them."""
@@ -160,6 +192,28 @@ def noentry(size, thick):
     return outlined(size, body)
 
 
+def dropper(size, tube, bulb):
+    """An eyedropper with its tip at bottom left. The very corner is clear, to
+    show the pixel there."""
+    end = 2 * (size - 3)
+    collar = end * 11 // 20
+    body = set()
+    for y in range(1, size - 1):
+        for x in range(1, size - 1):
+            along = x - 1 + size - 2 - y
+            across = abs(x - 1 - (size - 2 - y))
+            if along < collar:
+                # a hollow glass tube, closed at the tip
+                inside = across <= tube and (across >= tube - 1 or along < 3)
+            elif along < collar + 2 + tube // 3:
+                inside = across <= bulb + 2
+            else:
+                inside = across <= bulb and along <= end - bulb // 2
+            if inside:
+                body.add((x, y))
+    return outlined(size, body)
+
+
 def write(name, rows):
     w, h = len(rows[0]), len(rows)
     assert all(len(row) == w for row in rows), name
@@ -176,14 +230,18 @@ def write(name, rows):
                 chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-# nominal size: (grid, arrow head, arrow half thickness, ring thickness).
-# The grids are odd, so that the centre is a pixel
-for nominal, (size, head, half, ring) in {11: (11, 4, 0, 1),
-                                          14: (13, 5, 1, 1),
-                                          17: (17, 7, 1, 2),
-                                          20: (19, 8, 1, 2),
-                                          23: (23, 10, 1, 3)}.items():
+# nominal size: (grid, arrow head, arrow half thickness, ring thickness, tube
+# half width, bulb half width); the last two are unused if hand-drawn. The grids
+# are odd, so that the centre is a pixel
+for nominal, (size, head, half, ring, tube, bulb) in {
+        11: (11, 4, 0, 1, 0, 0),
+        14: (13, 5, 1, 1, 0, 0),
+        17: (17, 7, 1, 2, 2, 3),
+        20: (19, 8, 1, 2, 3, 4),
+        23: (23, 10, 1, 3, 3, 5)}.items():
     write(f"resize{nominal}", resize(size, head, half))
     write(f"cross{nominal}", cross(size))
     write(f"noentry{nominal}", noentry(size, ring))
     write(f"point{nominal}", HANDS[nominal].split())
+    write(f"dropper{nominal}", DROPPERS[nominal].split()
+          if nominal in DROPPERS else dropper(size, tube, bulb))

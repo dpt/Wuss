@@ -25,7 +25,8 @@
  * size, e.g. "ptr_caret14" */
 static const char *const g_pointer_shapes[] =
 {
-  "arrow", "caret", "menu", "grab", "resize", "cross", "point", "noentry"
+  "arrow", "caret", "menu", "grab", "resize", "cross", "point", "noentry",
+  "dropper"
 };
 
 static const int g_pointer_sizes[POINTER_NSIZES] = { 11, 14, 17, 20, 23 };
@@ -201,6 +202,10 @@ const bitmap_t *pointer_image(bool busy, point_t *hotspot)
   else if (shape == wuss_POINTER_SHAPE_POINT)
   {
     hotspot->x = g_pointer_point_x[z];
+  }
+  else if (shape == wuss_POINTER_SHAPE_EYEDROPPER)
+  {
+    hotspot->y = image->size.h - 1; /* clear, just off the tip */
   }
   else if (shape != wuss_POINTER_SHAPE_ARROW)
   {

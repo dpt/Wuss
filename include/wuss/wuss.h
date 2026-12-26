@@ -1187,8 +1187,10 @@ typedef enum wuss_pointer_shape
                                  *   exact pixel, e.g. to paint. */
   wuss_POINTER_SHAPE_POINT,     /**< For a task: a click opens or toggles
                                  *   the item here. */
-  wuss_POINTER_SHAPE_NO_ENTRY   /**< For a task: a click does nothing here
+  wuss_POINTER_SHAPE_NO_ENTRY,  /**< For a task: a click does nothing here
                                  *   that it would do elsewhere. */
+  wuss_POINTER_SHAPE_EYEDROPPER /**< For a task: a click takes the colour
+                                 *   here. */
 }
 wuss_pointer_shape_t;
 

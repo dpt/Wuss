@@ -140,11 +140,12 @@ wuss_task_t;
 
 `wuss_window_set_pointer` sets the pointer shape for a window's content, away from its icons. It takes precedence over the two flags above; `wuss_POINTER_SHAPE_ARROW` hands back to them. `wuss_POINTER_SHAPE_GRAB` says that the user can drag what is under the pointer, and stays until the release of a press on the content. Texturing sets it once, as all its content drags. A task where only some things drag sets the shape on each `wuss_MOUSE_MOVE` and on release, as Curving and Framing do. A drag of a slider, title bar or scroll bar gives a grab with no call, as does a `wuss_ICON_TYPE_DRAGGABLE` icon, such as the file icon in Save as. The resize icon gives `wuss_POINTER_SHAPE_RESIZE`, also with no call.
 
-Three more shapes are for tasks to set:
+Four more shapes are for tasks to set:
 
 - `wuss_POINTER_SHAPE_CROSSHAIR` — a click or drag acts on the exact pixel. Painting's canvas, the mask editor and Lettering's glyph editor use it.
 - `wuss_POINTER_SHAPE_POINT` — a click opens or toggles the item under the pointer. Chars, Lettering's preview and the tag cloud gadget use it. Do not use it for ordinary buttons.
 - `wuss_POINTER_SHAPE_NO_ENTRY` — a click does nothing here that it would do elsewhere. Painting uses it when the layer is locked against the tool.
+- `wuss_POINTER_SHAPE_EYEDROPPER` — a click takes the colour under the pointer. Painting's Pick tool uses it.
 
 Wuss ignores `wuss_WINDOW_NO_CLOSE`/`NO_BACK`/`NO_TOGGLE_SIZE` if `flags` includes `wuss_WINDOW_NO_TITLEBAR`. `NO_VSCROLL`/`NO_HSCROLL`/`NO_RESIZE`/`NO_RESIZE_BLIT`/`NO_REDRAW` always apply.
 

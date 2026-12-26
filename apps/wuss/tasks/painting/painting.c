@@ -970,6 +970,8 @@ static void painting_update_pointer(const painting_task_t *pt)
 
   if (painting_tool_barred(pt))
     shape = wuss_POINTER_SHAPE_NO_ENTRY;
+  else if (pt->tool == painting_TOOL_PICK)
+    shape = wuss_POINTER_SHAPE_EYEDROPPER;
   else if (pt->tool != painting_TOOL_MOVE)
     shape = wuss_POINTER_SHAPE_CROSSHAIR;
   else if (pt->held || paintingdoc_has_selection(pt->doc))
