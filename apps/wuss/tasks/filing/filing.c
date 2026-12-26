@@ -716,6 +716,8 @@ static int filing_transfer(filing_task_t   *task,
   move = (wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) != 0;
   all  = filing_drag_is_selected(from, path);
 
+  wuss_hourglass_on(task->wuss);
+
   failed = 0;
   if (!all)
   {
@@ -747,6 +749,8 @@ static int filing_transfer(filing_task_t   *task,
 
   wuss_gridview_clear_selection(to->gridview);
   filing_rescan(to);
+
+  wuss_hourglass_off(task->wuss);
 
   if (failed)
     filing_report(task, NULL, "%s", message);
@@ -1399,6 +1403,8 @@ static void filing_selection_op(filing_task_t   *task,
       fileops_get_access(path, &access) == result_OK)
     set = (access & bit) == 0;
 
+  wuss_hourglass_on(task->wuss);
+
   memset(&total, 0, sizeof(total));
   failed = 0;
   for (i = 0; i < dirlist_count(fw->listing); i++)
@@ -1459,6 +1465,8 @@ static void filing_selection_op(filing_task_t   *task,
       wuss_gridview_clear_selection(fw->gridview);
     filing_rescan(fw);
   }
+
+  wuss_hourglass_off(task->wuss);
 
   if (failed)
     filing_report(task, NULL, "%s", message);
