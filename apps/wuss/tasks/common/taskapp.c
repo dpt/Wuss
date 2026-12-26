@@ -546,9 +546,8 @@ bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type)
          app_type_listed(desc->edits, type);
 }
 
-wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
-                                        filetype_t           type,
-                                        int                  is_dir)
+/* the instance whose main window is window, or NULL */
+static const taskapp_instance_t *instance_of_window(const wuss_window_t *window)
 {
   const taskapp_instance_t *instance;
 
@@ -556,6 +555,30 @@ wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
     if (instance->window == window)
       break;
 
+  return instance;
+}
+
+wuss_pointer_shape_t taskapp_save_shape(const wuss_window_t *window,
+                                        filetype_t           type)
+{
+  const taskapp_instance_t *instance;
+
+  /* app_data_save refuses a type that opens leaves out */
+  instance = instance_of_window(window);
+  if (instance != NULL && instance->desc->opens != NULL &&
+      !app_type_listed(instance->desc->opens, type.riscos))
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  return taskapp_drop_shape(window, type, 0);
+}
+
+wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
+                                        filetype_t           type,
+                                        int                  is_dir)
+{
+  const taskapp_instance_t *instance;
+
+  instance = instance_of_window(window);
   if (instance == NULL)
     return wuss_POINTER_SHAPE_ARROW;
 

@@ -28,6 +28,11 @@ comes from `apps/wuss/tasks/common/displaymenu.h`.
   the box replaces the selection. With ADJUST the box adds to it.
 - Drag a selected icon to move the selection. Drop it on another window to
   send the files to that window.
+- During a drag of an icon, the pointer has a plus sign over a task's main
+  window that lists the file's type. It is a no entry sign over nothing, over a
+  Filer window and over a task's main window that takes no files, or no
+  directories. Elsewhere it is a plain grab: the drop moves the icon, or the
+  Pinboard cannot tell what it does.
 - Double-click an icon to open it. A directory opens in a Filer window.
 
 The Pinboard takes no keys.

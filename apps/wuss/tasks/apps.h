@@ -46,6 +46,9 @@ result_t sudoku_app_create(wuss_t *wuss);
 result_t tagging_app_create(wuss_t *wuss);
 result_t viewing_app_create(wuss_t *wuss);
 
+/* Whether window is the Pinboard's backdrop window. */
+int pinboard_is_window(const wuss_window_t *window);
+
 /* The app descriptions of the tasks that load files, for a Filer's "Open
  * with" to list before the apps are installed */
 extern const taskapp_desc_t dithering_desc;

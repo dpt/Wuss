@@ -31,6 +31,9 @@
 #include "../apps.h"
 #include "../common/common.h"
 #include "../common/displaymenu.h"
+#ifdef WUSS_ICONBAR
+#include "../filing/filing.h"
+#endif
 #include "../tasks.h"
 
 #define PINBOARD_CELL_W 96
@@ -917,6 +920,39 @@ static void pinboard_describe_selection(const pinboard_t       *pb,
   }
 }
 
+int pinboard_is_window(const wuss_window_t *window)
+{
+  return g_pinboard != NULL && g_pinboard->window == window;
+}
+
+/* Once a frame: show what a drop here would do to the dragged pin.
+ * ponytail: the dragged pin speaks for the rest of the selection, as in
+ * Filing */
+static void pinboard_drag_tick(pinboard_t *pb)
+{
+  const wuss_window_t *over;
+  const pin_t         *pin;
+  wuss_pointer_shape_t shape;
+
+  if (pb->drag < 0 || pb->drag >= pb->npins || !wuss_is_dragging(pb->wuss))
+    return;
+
+  over = wuss_get_pointer_window(pb->wuss);
+  pin  = &pb->pins[pb->drag];
+  if (over == NULL)
+    shape = wuss_POINTER_SHAPE_NO_ENTRY;
+  else if (over == pb->window)
+    shape = wuss_POINTER_SHAPE_ARROW; /* moves the pin: the drag's own grab */
+#ifdef WUSS_ICONBAR
+  else if (filing_is_window(over))
+    shape = wuss_POINTER_SHAPE_NO_ENTRY; /* Filing copies nothing from here */
+#endif
+  else
+    shape = taskapp_drop_shape(over, pin->type, pin->is_dir);
+
+  wuss_window_set_pointer(pb->window, shape);
+}
+
 /* a pin dragged onto the backdrop moves to the cell it was dropped on; onto
  * any other window it is offered to that window as a DataLoad, as a file
  * dragged from Filing is. A selected pin takes the rest of the selection
@@ -1565,7 +1601,12 @@ static result_t pinboard_handle(wuss_window_t      *window,
     wuss_window_invalidate_visible(pb->window);
     return result_OK;
 
+  case wuss_EVENT_IDLE:
+    pinboard_drag_tick(pb);
+    return result_OK;
+
   case wuss_EVENT_DRAG_END:
+    wuss_window_set_pointer(pb->window, wuss_POINTER_SHAPE_ARROW);
     if (pb->actor_drag >= 0)
       pinboard_actor_drag_end(pb, event);
     else

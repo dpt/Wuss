@@ -189,6 +189,25 @@ static result_t saveas_test_bitmap(bitmap_t **out, void *opaque)
   return bitmap_convert(NULL, &bm, pixelfmt_rgba8888, out);
 }
 
+/* drop shape functions: every window takes a save, or none does */
+static wuss_pointer_shape_t saveas_test_takes(const wuss_window_t *window,
+                                              filetype_t           filetype)
+{
+  NOT_USED(window);
+  NOT_USED(filetype);
+
+  return wuss_POINTER_SHAPE_COPY;
+}
+
+static wuss_pointer_shape_t saveas_test_refuses(const wuss_window_t *window,
+                                                filetype_t           filetype)
+{
+  NOT_USED(window);
+  NOT_USED(filetype);
+
+  return wuss_POINTER_SHAPE_NO_ENTRY;
+}
+
 typedef struct saveas_recv
 {
   wuss_t        *wuss;
@@ -1595,10 +1614,26 @@ ColourSetOK: ;
     /* opened standalone, the dialogue is centred on the pointer; dragging
      * its file icon drags the icon's image; Escape cancels and closes it */
     {
+      static const struct
+      {
+        int                          over; /* dialogue, receiver or nothing */
+        wuss_saveas_drop_shape_fn_t *fn;
+        wuss_pointer_shape_t         expected;
+      }
+      drops[] =
+      {
+        { 1, saveas_test_takes,   wuss_POINTER_SHAPE_COPY     },
+        { 0, saveas_test_takes,   wuss_POINTER_SHAPE_GRAB     },
+        { 1, saveas_test_refuses, wuss_POINTER_SHAPE_NO_ENTRY },
+        { 1, NULL,                wuss_POINTER_SHAPE_GRAB     },
+        { 2, saveas_test_takes,   wuss_POINTER_SHAPE_NO_ENTRY }
+      };
+
       box_t        content;
       int          cx, cy;
       wuss_icon_t *file;
       point_t      press;
+      int          i;
 
       rc = wuss_mouse_move(sawuss, POINT(100, 100), NULL);
       if (rc == result_OK)
@@ -1622,9 +1657,33 @@ ColourSetOK: ;
           sawuss->drag.opaque != file->spec.u.bitmap.image ||
           sawuss->drag.hotspot.x != 4 || sawuss->drag.hotspot.y != 4)
         goto SaveAsFail;
+
+      /* the pointer shows what a drop would do: a plain grab over the
+       * dialogue, the drop shape function's answer over another window (a
+       * grab with no function) and no entry over nothing */
+      for (i = 0; i < (int) NELEMS(drops); i++)
+      {
+        wuss_saveas_set_drop_shape_fn(sawuss, drops[i].fn);
+        rc = wuss_mouse_move(sawuss, drops[i].over == 0 ? press :
+                                     drops[i].over == 1 ? POINT(12, 40)
+                                                        : POINT(198, 198),
+                             NULL);
+        if (rc == result_OK)
+          rc = wuss_idle(sawuss);
+        if (rc != result_OK) goto SaveAsFail;
+        if (wuss_get_pointer_shape(sawuss) != drops[i].expected)
+        {
+          printf("drop %d: shape %d, expected %d\n", i,
+                 (int) wuss_get_pointer_shape(sawuss), (int) drops[i].expected);
+          goto SaveAsFail;
+        }
+      }
+      wuss_saveas_set_drop_shape_fn(sawuss, NULL);
+
       rc = wuss_key(sawuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
       if (rc != result_OK) goto SaveAsFail;
       if (wuss_is_dragging(sawuss)) goto SaveAsFail;
+      if (sawin->pointer_shape != wuss_POINTER_SHAPE_ARROW) goto SaveAsFail;
 
       ev.kind          = wuss_EVENT_KEY;
       ev.data.key.code = wuss_KEY_ESCAPE;

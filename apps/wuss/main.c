@@ -44,6 +44,7 @@
 #include "wuss/wuss.h"
 
 #include "wuss/component/error.h"
+#include "wuss/component/saveas.h"
 
 #include "choices.h"
 #include "frontend.h"
@@ -53,6 +54,7 @@
 #include "tasks/tasks.h"
 #include "theme.h"
 
+#include "tasks/apps.h"
 #include "tasks/appsfiler/appsfiler.h"
 #include "tasks/taskmanager/taskmanager.h"
 #include "tasks/common/taskapp.h"
@@ -440,6 +442,21 @@ static void hourglass(int busy, void *opaque)
 #error WUSS_MAIN_NFONTS exceeds wuss_MAX_FONTS
 #endif
 
+/* a wuss_saveas_drop_shape_fn_t: Filing saves into its directory, the Pinboard
+ * takes no saves and the apps answer for their own windows */
+static wuss_pointer_shape_t save_drop_shape(const wuss_window_t *window,
+                                            filetype_t           type)
+{
+#ifdef WUSS_ICONBAR
+  if (filing_is_window(window))
+    return wuss_POINTER_SHAPE_COPY;
+#endif
+  if (pinboard_is_window(window))
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  return taskapp_save_shape(window, type);
+}
+
 /* click windows to bring to front, drag titlebars to move; the redraw-all
  * input redraws the whole screen, the pixel-stress input does it one pixel at
  * a time to catch tasks that misbehave under a 1x1 clip; the palette task's
@@ -700,6 +717,8 @@ static result_t run_wuss(const char    *resources,
     logf_info("wuss: wuss_create -> rc=0x%X (%s)", rc, wuss_result_string(rc));
     if (rc != result_OK)
       goto Failure;
+
+    wuss_saveas_set_drop_shape_fn(wuss, save_drop_shape);
 
     /* swap in the theme's icon set before anything borrows from the pool
      * wuss_create loaded; task pools loaded later take it up too */

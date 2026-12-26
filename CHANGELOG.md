@@ -44,9 +44,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   cloud. A no entry sign shows over Painting's canvas when the layer is locked
   against the tool, and an eyedropper when the tool is Pick. A horizontal
   resize arrow shows while Dithering's Compare split follows the pointer.
-  A grab with a plus sign shows during a Filing drag where a drop copies, or
-  over a task that takes the file. A no entry sign shows where Filing knows
-  that a drop does nothing.
+  A grab with a plus sign shows during a drag from Filing, the Pinboard or a
+  Save as dialogue where a drop copies or saves, or over a task that takes the
+  file. A no entry sign shows where a drop is known to do nothing.
+  `wuss_saveas_set_drop_shape_fn` sets how Save as finds out.
 - Filing: the hourglass shows during a copy, move, delete, stamp, count or
   change of access.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.

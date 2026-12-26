@@ -179,6 +179,9 @@ typedef wuss_pointer_shape_t (*filing_drop_shape_fn_t)(const wuss_window_t *wind
  * \param[in] fn Drop shape function, or NULL for none. */
 void filing_set_drop_shape_fn(filing_drop_shape_fn_t fn);
 
+/* Whether window is a directory window of the installed Filer. */
+int filing_is_window(const wuss_window_t *window);
+
 /* The most rows the "Open with" submenu shows */
 #define FILING_OPEN_WITH_MAX 16
 

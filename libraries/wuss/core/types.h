@@ -17,6 +17,7 @@
 #include "framebuf/screen.h"
 #include "framebuf/bmfont.h"
 #include "framebuf/bmfontcache.h"
+#include "io/filetype.h"
 #include "utils/barith.h"
 
 #include "wuss/wuss.h"
@@ -518,6 +519,9 @@ struct wuss
   /* Opaque; the one Save As dialogue, made with the first wuss_saveas_t and
    * freed with the last (component/saveas.c). */
   struct wuss__saveas       *saveas;
+  /* wuss_saveas_set_drop_shape_fn's callback, or NULL; outlives saveas. */
+  wuss_pointer_shape_t     (*saveas_drop_shape)(const wuss_window_t *window,
+                                                filetype_t           filetype);
 #endif
 #ifdef WUSS_ICONBAR
   struct

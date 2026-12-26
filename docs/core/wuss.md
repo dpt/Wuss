@@ -147,9 +147,9 @@ Six more shapes are for tasks to set:
 - `wuss_POINTER_SHAPE_NO_ENTRY` — a click does nothing here that it would do elsewhere. Painting uses it when the layer is locked against the tool.
 - `wuss_POINTER_SHAPE_EYEDROPPER` — a click takes the colour under the pointer. Painting's Pick tool uses it.
 - `wuss_POINTER_SHAPE_HRESIZE` — the pointer moves a vertical divider sideways. Dithering's Compare uses it.
-- `wuss_POINTER_SHAPE_COPY` — a drop here copies what is dragged. Filing uses it.
+- `wuss_POINTER_SHAPE_COPY` — a drop here copies what is dragged. Filing, the Pinboard and Save as use it.
 
-During a core drag the shape is a grab everywhere. The window that started the drag can replace it with `wuss_POINTER_SHAPE_COPY` or `wuss_POINTER_SHAPE_NO_ENTRY`, to show what a drop would do. Its task sets the shape from `wuss_EVENT_IDLE` and clears it on `wuss_EVENT_DRAG_END`. Wuss ignores any other shape on that window until the drag ends.
+During a core drag the shape is a grab everywhere. The window that started the drag can replace it with `wuss_POINTER_SHAPE_COPY` or `wuss_POINTER_SHAPE_NO_ENTRY`, to show what a drop would do. Its task sets the shape from `wuss_EVENT_IDLE` and clears it on `wuss_EVENT_DRAG_END`. Wuss ignores any other shape on that window until the drag ends. The Save as dialogue does this itself for a drag of its file icon. It asks the function set with `wuss_saveas_set_drop_shape_fn` about the window under the pointer; `save_drop_shape` in `main.c` is that function in the app.
 
 Wuss ignores `wuss_WINDOW_NO_CLOSE`/`NO_BACK`/`NO_TOGGLE_SIZE` if `flags` includes `wuss_WINDOW_NO_TITLEBAR`. `NO_VSCROLL`/`NO_HSCROLL`/`NO_RESIZE`/`NO_RESIZE_BLIT`/`NO_REDRAW` always apply.
 

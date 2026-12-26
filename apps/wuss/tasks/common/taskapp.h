@@ -228,6 +228,12 @@ wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
                                         filetype_t           type,
                                         int                  is_dir);
 
+/* As taskapp_drop_shape, for a Save As of the given type rather than a file:
+ * also wuss_POINTER_SHAPE_NO_ENTRY for a type that desc->opens leaves out, as
+ * the app refuses the DataSave. */
+wuss_pointer_shape_t taskapp_save_shape(const wuss_window_t *window,
+                                        filetype_t           type);
+
 /* Install the app for desc: a task with an icon bar icon (labelled name,
  * drawn with the application glyph) and a menu of Info, New (unless
  * taskapp_desc_FLAG_SINGLETON or taskapp_desc_FLAG_DROP_ONLY),

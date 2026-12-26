@@ -281,6 +281,11 @@ static filing_window_t *filing_find_by_window(filing_task_t       *task,
   return NULL;
 }
 
+int filing_is_window(const wuss_window_t *window)
+{
+  return g.filing != NULL && filing_find_by_window(g.filing, window) != NULL;
+}
+
 /* "." or "a/../b" as a full path, in canon (capacity DPTLIB_MAXPATH). Returns
  * path itself if it cannot be resolved or the full path does not fit. */
 static const char *filing_canonicalise(const char *path, char *canon)
