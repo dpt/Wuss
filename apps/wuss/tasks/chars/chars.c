@@ -825,12 +825,26 @@ static result_t chars_draw_cell(wuss_gridview_t    *gv,
   return result_OK;
 }
 
+/* Whether the font has a glyph at p on the grid, and its code point. */
+static int chars_glyph_at(const chars_task_t *cc,
+                          point_t             p,
+                          unsigned long      *cp)
+{
+  int i;
+
+  i = wuss_gridview_hit_test(cc->gv, p);
+  if (i < 0)
+    return 0;
+
+  *cp = cc->page + (unsigned long) (cc->offset + i);
+  return bmfont_lookup(cc->font, *cp) >= 0;
+}
+
 static result_t chars_handle(wuss_window_t      *window,
                              const wuss_event_t *event,
                              void               *task_data)
 {
   chars_task_t *cc = task_data;
-  int           i;
   unsigned long cp;
 
   switch (event->kind)
@@ -848,6 +862,12 @@ static result_t chars_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_MOUSE:
+    if (event->data.mouse.action == wuss_MOUSE_MOVE &&
+        window == cc->base.window)
+      wuss_window_set_pointer(window,
+                              chars_glyph_at(cc, event->data.mouse.point, &cp)
+                              ? wuss_POINTER_SHAPE_POINT
+                              : wuss_POINTER_SHAPE_ARROW);
     if (event->data.mouse.action != wuss_MOUSE_DOWN)
       return result_OK;
 
@@ -857,13 +877,8 @@ static result_t chars_handle(wuss_window_t      *window,
       return result_OK;
 
     /* a glyph zooms; elsewhere steps the page */
-    i = wuss_gridview_hit_test(cc->gv, event->data.mouse.point);
-    if (i >= 0)
-    {
-      cp = cc->page + (unsigned long) (cc->offset + i);
-      if (bmfont_lookup(cc->font, cp) >= 0)
-        return chars_zoom_open(cc, cp);
-    }
+    if (chars_glyph_at(cc, event->data.mouse.point, &cp))
+      return chars_zoom_open(cc, cp);
 
     if (event->data.mouse.button & wuss_BUTTON_SELECT)
       chars_step_page(cc, 1);

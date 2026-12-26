@@ -303,6 +303,22 @@ result_t wuss_pointer_test(const char *resources)
   }
 #endif
 
+  printf("test: the pointer shape is a resize over the resize icon and while "
+         "it is dragged\n");
+  {
+    wuss__resize_box(win, &box);
+    at = POINT((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_RESIZE) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    wuss_mouse_move(wuss, POINT(20, 20), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_RESIZE) goto Check;
+    wuss_mouse_move(wuss, at, NULL);
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+    wuss_mouse_move(wuss, POINT(199, 199), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+  }
+
   reap_test_tasks();
   wuss_destroy(wuss);
   free(pixels);

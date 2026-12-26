@@ -955,6 +955,31 @@ static int painting_locked(const painting_task_t *pt)
   return paintingdoc_layer_get(pt->doc, paintingdoc_layer(pt->doc))->locked;
 }
 
+/* a locked layer takes no paint: only the tools that select or pick act on
+ * it */
+static int painting_tool_barred(const painting_task_t *pt)
+{
+  return painting_locked(pt) && pt->tool != painting_TOOL_PICK &&
+         pt->tool != painting_TOOL_WAND && !painting_is_selector(pt);
+}
+
+/* suit the pointer over the canvas to the tool */
+static void painting_update_pointer(const painting_task_t *pt)
+{
+  wuss_pointer_shape_t shape;
+
+  if (painting_tool_barred(pt))
+    shape = wuss_POINTER_SHAPE_NO_ENTRY;
+  else if (pt->tool != painting_TOOL_MOVE)
+    shape = wuss_POINTER_SHAPE_CROSSHAIR;
+  else if (pt->held || paintingdoc_has_selection(pt->doc))
+    shape = wuss_POINTER_SHAPE_GRAB; /* it drags the selection from anywhere */
+  else
+    shape = wuss_POINTER_SHAPE_ARROW;
+
+  wuss_window_set_pointer(pt->base.window, shape);
+}
+
 /* a MOVE always reports the SELECT button, hovering or not, so a stroke in
  * progress is tracked in pt->held instead */
 static result_t painting_mouse(painting_task_t    *pt,
@@ -1006,10 +1031,7 @@ static result_t painting_mouse(painting_task_t    *pt,
         !(event->data.mouse.button & (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
       return result_OK;
 
-    /* a locked layer takes no paint: only the tools that select or pick act
-     * on it */
-    if (painting_locked(pt) && pt->tool != painting_TOOL_PICK &&
-        pt->tool != painting_TOOL_WAND && !painting_is_selector(pt))
+    if (painting_tool_barred(pt))
       return result_OK;
 
     pt->held   = (event->data.mouse.button & wuss_BUTTON_SELECT) ?
@@ -1922,13 +1944,8 @@ static result_t painting_handle(wuss_window_t      *window,
       return result_OK; /* between the bars' buttons, or on the tone editor */
 
     rc = painting_mouse(pt, event);
-    /* the Move tool drags the selection from anywhere. set here, as a press
-     * or release can leave painting_mouse early */
-    wuss_window_set_pointer(window, pt->tool == painting_TOOL_MOVE &&
-                                    (pt->held ||
-                                     paintingdoc_has_selection(pt->doc))
-                                    ? wuss_POINTER_SHAPE_GRAB
-                                    : wuss_POINTER_SHAPE_ARROW);
+    /* here, as a press or release can leave painting_mouse early */
+    painting_update_pointer(pt);
     return rc;
   }
 
@@ -1974,8 +1991,9 @@ static result_t painting_handle(wuss_window_t      *window,
     if (event->data.key.code == wuss_KEY_TAB)
       return painting_view_all(pt);
 
-    return painting_key(pt, event->data.key.code,
-                        event->data.key.modifiers);
+    rc = painting_key(pt, event->data.key.code, event->data.key.modifiers);
+    painting_update_pointer(pt); /* it may have changed the tool */
+    return rc;
   }
 
   case wuss_EVENT_MENU_CLOSED:

@@ -298,6 +298,7 @@ static void maskedit_unfit(maskedit_t *me)
 
   maskedit_bars_destroy(me);
 
+  wuss_window_set_pointer(window, wuss_POINTER_SHAPE_ARROW);
   (void) wuss_window_set_background(window, wuss_NO_BACKDROP);
   (void) wuss_window_resize(window, SIZE2D(MIN(size.w, me->view.w),
                                            MIN(size.h, me->view.h)));
@@ -779,6 +780,7 @@ result_t maskedit_toggle(maskedit_t *me, wuss_window_t *window)
     return rc;
   }
 
+  wuss_window_set_pointer(window, wuss_POINTER_SHAPE_CROSSHAIR);
   me->changed(me->opaque, 1);
   return result_OK;
 }

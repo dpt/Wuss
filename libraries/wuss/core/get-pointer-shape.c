@@ -61,7 +61,8 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
   /* a held scroll arrow has no drag kind: it drags nothing */
   if (wuss->furniture.dragging != NULL &&
       wuss->furniture.drag_kind != wuss_FURNITURE_DRAG_NONE)
-    return wuss_POINTER_SHAPE_GRAB;
+    return wuss->furniture.drag_kind == wuss_FURNITURE_DRAG_RESIZE
+           ? wuss_POINTER_SHAPE_RESIZE : wuss_POINTER_SHAPE_GRAB;
 #endif
 
 #ifdef WUSS_ICONS
@@ -85,8 +86,16 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
       return wuss_POINTER_SHAPE_ARROW;
 
     wuss__content_box(window, &content);
-    return box_contains_point(&content, wuss->pointer.x, wuss->pointer.y)
-           ? content_shape(window) : wuss_POINTER_SHAPE_ARROW;
+    if (box_contains_point(&content, wuss->pointer.x, wuss->pointer.y))
+      return content_shape(window);
+
+#ifdef WUSS_FURNITURE
+    if (wuss->furniture_ops->hit_test(window, wuss->pointer) ==
+        wuss_FURNITURE_RESIZE)
+      return wuss_POINTER_SHAPE_RESIZE;
+#endif
+
+    return wuss_POINTER_SHAPE_ARROW;
   }
 
 #ifdef WUSS_ICONS

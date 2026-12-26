@@ -138,7 +138,13 @@ wuss_task_t;
 - `wuss_WINDOW_TEXT` — the content holds editable text. While the pointer is over the content and not over an icon, `wuss_get_pointer_shape` gives `wuss_POINTER_SHAPE_CARET`. `wuss_window_set_text` sets or clears the flag later, e.g. as a task enters or leaves an edit mode. Jottings and Hexing use it.
 - `wuss_WINDOW_GRAB_SCROLL` — the task calls `wuss_drag_start_grab` on a press (see [Grabbing](#grabbing)). While the pointer is over the content and not over an icon, `wuss_get_pointer_shape` gives `wuss_POINTER_SHAPE_GRAB`. It applies only while the window has room to scroll. Viewing and Resizing use it.
 
-`wuss_window_set_pointer` sets the pointer shape for a window's content, away from its icons. It takes precedence over the two flags above; `wuss_POINTER_SHAPE_ARROW` hands back to them. `wuss_POINTER_SHAPE_GRAB` says that the user can drag what is under the pointer, and stays until the release of a press on the content. Texturing sets it once, as all its content drags. A task where only some things drag sets the shape on each `wuss_MOUSE_MOVE` and on release, as Curving and Framing do. A drag of a slider, title bar, scroll bar or resize icon gives a grab with no call, as does a `wuss_ICON_TYPE_DRAGGABLE` icon, such as the file icon in Save as.
+`wuss_window_set_pointer` sets the pointer shape for a window's content, away from its icons. It takes precedence over the two flags above; `wuss_POINTER_SHAPE_ARROW` hands back to them. `wuss_POINTER_SHAPE_GRAB` says that the user can drag what is under the pointer, and stays until the release of a press on the content. Texturing sets it once, as all its content drags. A task where only some things drag sets the shape on each `wuss_MOUSE_MOVE` and on release, as Curving and Framing do. A drag of a slider, title bar or scroll bar gives a grab with no call, as does a `wuss_ICON_TYPE_DRAGGABLE` icon, such as the file icon in Save as. The resize icon gives `wuss_POINTER_SHAPE_RESIZE`, also with no call.
+
+Three more shapes are for tasks to set:
+
+- `wuss_POINTER_SHAPE_CROSSHAIR` — a click or drag acts on the exact pixel. Painting's canvas, the mask editor and Lettering's glyph editor use it.
+- `wuss_POINTER_SHAPE_POINT` — a click opens or toggles the item under the pointer. Chars, Lettering's preview and the tag cloud gadget use it. Do not use it for ordinary buttons.
+- `wuss_POINTER_SHAPE_NO_ENTRY` — a click does nothing here that it would do elsewhere. Painting uses it when the layer is locked against the tool.
 
 Wuss ignores `wuss_WINDOW_NO_CLOSE`/`NO_BACK`/`NO_TOGGLE_SIZE` if `flags` includes `wuss_WINDOW_NO_TITLEBAR`. `NO_VSCROLL`/`NO_HSCROLL`/`NO_RESIZE`/`NO_RESIZE_BLIT`/`NO_REDRAW` always apply.
 

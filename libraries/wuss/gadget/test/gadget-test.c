@@ -1534,6 +1534,19 @@ GridViewOK: ;
     if (tcrc != result_BAD_ARG) goto TagCloudFail;
     if (wuss_tagcloud_hit_test(tc, first) != 0) goto TagCloudFail;
 
+    /* the pointer is a pointing hand over a tag only */
+    wuss_window_get_content_bounds(tcwin, &tccontent);
+    wuss_mouse_move(tcwuss, POINT(tccontent.x0 + first.x,
+                                  tccontent.y0 + first.y), NULL);
+    ev.data.mouse.action = wuss_MOUSE_MOVE;
+    (void) wuss_tagcloud_handle_event(tc, &ev, &tcrc);
+    if (wuss_get_pointer_shape(tcwuss) != wuss_POINTER_SHAPE_POINT)
+      goto TagCloudFail;
+    ev.data.mouse.point = POINT(0, 0);
+    (void) wuss_tagcloud_handle_event(tc, &ev, &tcrc);
+    if (wuss_get_pointer_shape(tcwuss) != wuss_POINTER_SHAPE_ARROW)
+      goto TagCloudFail;
+
     wuss_tagcloud_destroy(tc);
 
     reap_test_tasks();

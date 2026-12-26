@@ -1171,16 +1171,24 @@ wuss_window_t *wuss_get_pointer_window(wuss_t *wuss);
  */
 typedef enum wuss_pointer_shape
 {
-  wuss_POINTER_SHAPE_ARROW, /**< The default. */
-  wuss_POINTER_SHAPE_CARET, /**< Over a wuss_ICON_TYPE_WRITABLE or the
-                             *   content of a wuss_WINDOW_TEXT window. */
-  wuss_POINTER_SHAPE_MENU,  /**< Over a pop-up's "gright" or "grightc"
-                             *   arrow. */
-  wuss_POINTER_SHAPE_GRAB   /**< During a core drag (see wuss_drag_start) or
-                             *   a drag of a slider, title bar, scroll bar
-                             *   or resize icon, or over a
-                             *   wuss_ICON_TYPE_DRAGGABLE or the content of a
-                             *   wuss_WINDOW_GRAB_SCROLL window. */
+  wuss_POINTER_SHAPE_ARROW,     /**< The default. */
+  wuss_POINTER_SHAPE_CARET,     /**< Over a wuss_ICON_TYPE_WRITABLE or the
+                                 *   content of a wuss_WINDOW_TEXT window. */
+  wuss_POINTER_SHAPE_MENU,      /**< Over a pop-up's "gright" or "grightc"
+                                 *   arrow. */
+  wuss_POINTER_SHAPE_GRAB,      /**< During a core drag (see
+                                 *   wuss_drag_start) or a drag of a slider,
+                                 *   title bar or scroll bar, or over a
+                                 *   wuss_ICON_TYPE_DRAGGABLE or the content
+                                 *   of a wuss_WINDOW_GRAB_SCROLL window. */
+  wuss_POINTER_SHAPE_RESIZE,    /**< Over a window's resize icon or during a
+                                 *   drag of it. */
+  wuss_POINTER_SHAPE_CROSSHAIR, /**< For a task: a click or drag acts on the
+                                 *   exact pixel, e.g. to paint. */
+  wuss_POINTER_SHAPE_POINT,     /**< For a task: a click opens or toggles
+                                 *   the item here. */
+  wuss_POINTER_SHAPE_NO_ENTRY   /**< For a task: a click does nothing here
+                                 *   that it would do elsewhere. */
 }
 wuss_pointer_shape_t;
 

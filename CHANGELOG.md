@@ -29,14 +29,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Lettering: the preview's title names the face.
 - The pointer becomes a grabbing hand over what can be dragged: the file icon in
   Save as, and the content of Texturing, Viewing and Resizing. It stays one
-  during every core drag, and during a drag of a slider, title bar, scroll bar
-  or resize icon, or the content of Gradient and Doughnut. It is one both over
-  and during a drag of a node or link in Texturing's graph, a colour ramp's
-  stop, a point in Curving, a ball in Ball, a light in Orbing, an image in
-  Framing, the advance in Lettering, the selection in Painting (the Move tool)
-  and the dog in Configuring. `wuss_window_set_pointer` sets the shape for a
+  during every core drag, and during a drag of a slider, title bar or scroll
+  bar, or the content of Gradient and Doughnut. It is one both over and during a
+  drag of a node or link in Texturing's graph, a colour ramp's stop, a point in
+  Curving, a ball in Ball, a light in Orbing, an image in Framing, the advance
+  in Lettering, the selection in Painting (the Move tool) and the dog in
+  Configuring. `wuss_window_set_pointer` sets the shape for a
   window's content, and `wuss_WINDOW_GRAB_SCROLL` asks for a grab while the
   window can scroll.
+- Four new pointers. A resize arrow shows over a window's resize icon and during
+  a drag of it. A crosshair shows over Painting's canvas, the mask editor in
+  Effecting and Dithering, and the pixels in Lettering. A pointing hand shows
+  over a glyph in Chars and in Lettering's preview, and over a tag in a tag
+  cloud. A no entry sign shows over Painting's canvas when the layer is locked
+  against the tool.
 - Filing: the hourglass shows during a copy, move, delete, stamp, count or
   change of access.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.

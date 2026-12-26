@@ -227,5 +227,3 @@ extensions.
 ## Open points
 
 - There is no dirty tracking: closing the canvas never asks to save.
-- The pointer is the same over the canvas and the toolbox. A per-window
-  pointer shape would let the canvas show a crosshair.

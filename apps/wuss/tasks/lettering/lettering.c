@@ -1890,18 +1890,21 @@ static void lettering_line(lettering_t *lt, int gid, point_t a, point_t b)
 }
 
 /* the pencil and the advance drag. A stroke is one undo step, and the
- * preview follows when it ends. The pointer is a grab over the strip */
+ * preview follows when it ends. The pointer is a grab over the strip and a
+ * crosshair over the pixels */
 static result_t lettering_editor_mouse(lettering_t        *lt,
                                        int                 e,
                                        const wuss_event_t *event)
 {
-  lettering_editor_t *ed;
-  point_t             p;
-  int                 z;
-  int                 px, py;
-  int                 sy;
-  int                 in_strip;
-  bmfont_width_t      adv;
+  lettering_editor_t  *ed;
+  point_t              p;
+  int                  z;
+  int                  px, py;
+  int                  sy;
+  int                  in_strip;
+  int                  in_cell;
+  wuss_pointer_shape_t shape;
+  bmfont_width_t       adv;
 
   ed = &lt->editors[e];
   p  = event->data.mouse.point;
@@ -1911,6 +1914,10 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   sy = lt->h * z + 2 * LT_INSET;
 
   in_strip = p.y >= sy && p.y < sy + LT_STRIP;
+  in_cell  = px >= 0 && px < lt->w && py >= 0 && py < lt->h;
+  shape    = in_strip ? wuss_POINTER_SHAPE_GRAB
+           : in_cell  ? wuss_POINTER_SHAPE_CROSSHAIR
+                      : wuss_POINTER_SHAPE_ARROW;
 
   switch (event->data.mouse.action)
   {
@@ -1931,7 +1938,7 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
       bmfont_set_advance(lt->font, ed->gid,
                          lettering_strip_advance(lt, p.x, z));
     }
-    else if (px >= 0 && px < lt->w && py >= 0 && py < lt->h)
+    else if (in_cell)
     {
       lt->stroke = LT_STROKE_INK;
       (void) lettering_touch(lt, ed->gid);
@@ -1953,9 +1960,7 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   case wuss_MOUSE_MOVE:
     if (lt->stroke == LT_STROKE_NONE || lt->stroke_editor != e)
     {
-      wuss_window_set_pointer(ed->window, in_strip
-                                          ? wuss_POINTER_SHAPE_GRAB
-                                          : wuss_POINTER_SHAPE_ARROW);
+      wuss_window_set_pointer(ed->window, shape);
       return result_OK;
     }
 
@@ -1979,8 +1984,7 @@ static result_t lettering_editor_mouse(lettering_t        *lt,
   case wuss_MOUSE_UP:
     if (lt->stroke_editor == e)
       lettering_end_stroke(lt);
-    wuss_window_set_pointer(ed->window, in_strip ? wuss_POINTER_SHAPE_GRAB
-                                                 : wuss_POINTER_SHAPE_ARROW);
+    wuss_window_set_pointer(ed->window, shape);
     return result_OK;
 
   default:
@@ -2262,9 +2266,9 @@ static result_t lettering_preview_save(const char *path, void *opaque)
   return rc;
 }
 
-/* a click on the sample text opens the editor of the glyph under it. Uses
- * the layout of the last redraw, which is what is on screen */
-static result_t lettering_preview_click(lettering_t *lt, point_t p)
+/* the glyph of the sample text under p, or -1. Uses the layout of the last
+ * redraw, which is what is on screen */
+static int lettering_preview_hit(lettering_t *lt, point_t p)
 {
   int            s;
   point_t        at;
@@ -2276,32 +2280,31 @@ static result_t lettering_preview_click(lettering_t *lt, point_t p)
   point_t        right;
   int            split;
   bmfont_width_t width;
-  int            gid;
 
   if (lt->md.text == NULL)
-    return result_OK; /* not drawn yet */
+    return -1; /* not drawn yet */
 
   s    = lt->scale;
   at.x = (p.x - LT_INSET) / s;
   at.y = (p.y - lettering_preview_top(lt)) / s;
   if (p.x < LT_INSET || at.y < 0 ||
       at.y >= mdtext_nlines(&lt->md) * mdtext_line_height(&lt->md))
-    return result_OK;
+    return -1;
 
   /* the caret nearest the point is at one side or the other of the glyph */
   if (!mdtext_find_caret(&lt->md, at, &i) ||
       !mdtext_caret_pos(&lt->md, i, &left))
-    return result_OK;
+    return -1;
   line_y = left.y;
   if (left.x > at.x)
   {
     if (i == 0)
-      return result_OK; /* left of the first line */
+      return -1; /* left of the first line */
     i = utf8_prev(lt->md.text, i);
     (void) mdtext_caret_pos(&lt->md, i, &left);
   }
   if (lt->md.text[i] == '\0')
-    return result_OK;
+    return -1;
 
   next = i + utf8_decode(lt->md.text + i, (int) strlen(lt->md.text + i), &cp);
   (void) mdtext_caret_pos(&lt->md, next, &right);
@@ -2311,18 +2314,14 @@ static result_t lettering_preview_click(lettering_t *lt, point_t p)
      * the next line: find the glyph's right edge from its width */
     if (bmfont_measure(lt->font, lt->md.text + i, next - i, &lt->md.spacing,
                        INT_MAX, &split, &width) != result_OK)
-      return result_OK;
+      return -1;
     right = POINT(left.x + width, left.y);
   }
   if (left.y != line_y || right.y != line_y || left.x > at.x ||
       right.x <= at.x)
-    return result_OK; /* off the end of a line, or beside an aligned one */
+    return -1; /* off the end of a line, or beside an aligned one */
 
-  gid = bmfont_lookup(lt->font, cp);
-  if (gid < 0)
-    return result_OK;
-
-  return lettering_editor_open(lt, gid);
+  return bmfont_lookup(lt->font, cp);
 }
 
 /* open the preview beside the grid, or bring it to the front */
@@ -3600,6 +3599,7 @@ static result_t lettering_mouse(lettering_t        *lt,
 {
   result_t rc;
   int      down;
+  int      gid;
   int      e;
 
   rc   = result_OK;
@@ -3612,8 +3612,13 @@ static result_t lettering_mouse(lettering_t        *lt,
       lettering_pv_ticks(lt);
       return lettering_open_menu(lt, &lt->pv_menu);
     }
-    if (down && (event->data.mouse.button & wuss_BUTTON_SELECT))
-      return lettering_preview_click(lt, event->data.mouse.point);
+
+    /* a click on the sample text opens the editor of the glyph under it */
+    gid = lettering_preview_hit(lt, event->data.mouse.point);
+    wuss_window_set_pointer(window, gid >= 0 ? wuss_POINTER_SHAPE_POINT
+                                             : wuss_POINTER_SHAPE_ARROW);
+    if (down && gid >= 0 && (event->data.mouse.button & wuss_BUTTON_SELECT))
+      return lettering_editor_open(lt, gid);
     return result_OK;
   }
 
