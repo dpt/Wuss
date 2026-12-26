@@ -31,11 +31,11 @@ comes from `apps/wuss/tasks/common/displaymenu.h`.
   directory, and the icons stay pinned. Filing's icon bar icon copies them
   into the root directory. SHIFT does not make it a move.
 - During a drag of an icon, the pointer has a plus sign over a Filer window,
-  over Filing's icon bar icon and over a task's main window that lists the
-  file's type. It is a no entry sign over nothing, over a Filer window or icon
-  whose directory already holds the file, where a directory would go inside
-  itself, and over a task's main window that takes no files, or no
-  directories. Elsewhere it is a plain grab: the drop moves the icon, or the
+  over Filing's icon bar icon and over a task's main window or icon bar icon
+  that lists the file's type. It is a no entry sign over nothing, over the
+  empty icon bar, over a Filer window or icon whose directory already holds the
+  file, where a directory would go inside itself, and over a task's main window
+  or icon that takes no files, or no directories. Elsewhere it is a plain grab: the drop moves the icon, or the
   Pinboard cannot tell what it does.
 - Double-click an icon to open it. A directory opens in a Filer window.
 

@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `wuss_get_pointer_window`: the window under the pointer, during a drag too.
 - `wuss_get_pointer_iconbar_icon`: the icon bar icon under the pointer, during a
   drag too.
+- `wuss_iconbar_is_window`: whether a window is the icon bar.
 - The task docs have screenshots. `tools/screenshots.sh` makes them.
 
 ### Changed
@@ -53,7 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   A grab with a plus sign shows during a drag from Filing, the Pinboard or a
   Save as dialogue where a drop copies or saves, or over a task that takes the
   file. A no entry sign shows where a drop is known to do nothing, such as
-  the empty icon bar during a drag from Save as.
+  the empty icon bar.
   `wuss_saveas_set_drop_shape_fn` sets how Save as finds out.
 - Filing: the hourglass shows during a copy, move, delete, stamp, count or
   change of access.

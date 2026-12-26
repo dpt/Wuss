@@ -558,6 +558,10 @@ static const taskapp_instance_t *instance_of_window(const wuss_window_t *window)
   return instance;
 }
 
+#ifdef WUSS_ICONBAR
+static const taskapp_desc_t *desc_under_pointer(void);
+#endif
+
 /* what desc's app does with a file of the given type */
 static wuss_pointer_shape_t app_drop_shape(const taskapp_desc_t *desc,
                                            filetype_t            type)
@@ -597,14 +601,26 @@ wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
                                         int                  is_dir)
 {
   const taskapp_instance_t *instance;
+  const taskapp_desc_t     *desc;
 
-  instance = instance_of_window(window);
-  if (instance == NULL)
-    return wuss_POINTER_SHAPE_ARROW;
+#ifdef WUSS_ICONBAR
+  if (wuss_iconbar_is_window(window))
+  {
+    desc = desc_under_pointer();
+    if (desc == NULL)
+      return wuss_POINTER_SHAPE_NO_ENTRY;
+  }
+  else
+#endif
+  {
+    instance = instance_of_window(window);
+    if (instance == NULL)
+      return wuss_POINTER_SHAPE_ARROW;
+    desc = instance->desc;
+  }
 
-  /* taskapp_window_data_load declines directories */
-  return is_dir ? wuss_POINTER_SHAPE_NO_ENTRY
-                : app_drop_shape(instance->desc, type);
+  /* taskapp_window_data_load and app_data_load decline directories */
+  return is_dir ? wuss_POINTER_SHAPE_NO_ENTRY : app_drop_shape(desc, type);
 }
 
 #ifdef WUSS_ICONBAR
@@ -668,16 +684,40 @@ static struct
 }
 g;
 
-wuss_pointer_shape_t taskapp_save_icon_shape(const wuss_iconbar_icon_t *icon,
-                                             filetype_t                 type)
+/* the app whose icon bar icon is icon, or NULL */
+static const taskapp_desc_t *desc_of_icon(const wuss_iconbar_icon_t *icon)
 {
   const app_t *app;
 
   for (app = g.apps; app != NULL; app = app->next)
     if (app->icon == icon)
-      return app_save_shape(app->desc, type);
+      return app->desc;
 
-  return wuss_POINTER_SHAPE_NO_ENTRY;
+  return NULL;
+}
+
+/* the app whose icon bar icon is under the pointer, or NULL */
+static const taskapp_desc_t *desc_under_pointer(void)
+{
+  const wuss_iconbar_icon_t *icon;
+
+  if (g.apps == NULL)
+    return NULL;
+
+  icon = wuss_get_pointer_iconbar_icon(g.apps->wuss);
+
+  return icon != NULL ? desc_of_icon(icon) : NULL;
+}
+
+wuss_pointer_shape_t taskapp_save_icon_shape(const wuss_iconbar_icon_t *icon,
+                                             filetype_t                 type)
+{
+  const taskapp_desc_t *desc;
+
+  desc = desc_of_icon(icon);
+
+  return desc != NULL ? app_save_shape(desc, type)
+                      : wuss_POINTER_SHAPE_NO_ENTRY;
 }
 
 static void app_label_hide(app_t *app, bool hidden)

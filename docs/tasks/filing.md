@@ -85,10 +85,10 @@ arrives as a DataLoad. Filing copies the file unless it is already in the
 directory, as it is when a save completes.
 
 The pointer has a plus sign over another Filing window or the icon bar icon
-where a drop copies the item, and over another task's main window that lists
-the file's type. It is a no entry sign over nothing, where a directory would
-go inside itself, and over another task's main window that takes no files, or
-no directories. Elsewhere it is a plain grab: a drop moves the item, or Filing
+where a drop copies the item, and over another task's main window or icon bar
+icon that lists the file's type. It is a no entry sign over nothing, over the
+empty icon bar, where a directory would go inside itself, and over another
+task's main window or icon that takes no files, or no directories. Elsewhere it is a plain grab: a drop moves the item, or Filing
 cannot tell what it does. A type that a task does not list can still load, as
 most loaders go by content.
 

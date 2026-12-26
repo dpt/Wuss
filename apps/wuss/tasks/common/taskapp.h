@@ -223,7 +223,9 @@ bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type);
  * the given type, or a directory, dropped on it. wuss_POINTER_SHAPE_COPY if
  * taskapp_edits lists the type, wuss_POINTER_SHAPE_NO_ENTRY for a directory or
  * an app without desc->data_load, else wuss_POINTER_SHAPE_ARROW: not known, as
- * for any other window. */
+ * for any other window. Over the icon bar, the app whose icon is under the
+ * pointer answers; the rest of the bar is wuss_POINTER_SHAPE_NO_ENTRY. Filing's
+ * icon takes files too, so ask Filing first. */
 wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
                                         filetype_t           type,
                                         int                  is_dir);
