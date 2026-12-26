@@ -77,9 +77,11 @@ FilerSelection message first, then one DataLoad per item.
 A drop on nothing, on the window it came from, or after Escape does nothing.
 
 The pointer has a plus sign over another Filing window where a drop copies the
-item. It is a plain grab where a drop moves the item, and over other tasks'
-windows. It is a no entry sign over nothing, and where a directory would go
-inside itself.
+item, and over another task's main window that lists the file's type. It is a
+no entry sign over nothing, where a directory would go inside itself, and over
+another task's main window that takes no files, or no directories. Elsewhere it
+is a plain grab: a drop moves the item, or Filing cannot tell what it does. A
+type that a task does not list can still load, as most loaders go by content.
 
 ### Save target
 
@@ -161,12 +163,14 @@ silent, except for Count.
 
 ## Opening files
 
-Filing does not know which task opens a type. `main.c` gives it three hooks:
+Filing does not know which task opens a type. `main.c` gives it four hooks:
 
 - `filing_set_run_fn`: starts the task for a type, as RISC OS runs
   `Alias$@RunType_XXX`. Filing calls it when a DataOpen bounces.
 - `filing_set_open_with_fns`: lists the tasks for a type and opens a file in
   a named task. Without them, Open with stays shaded.
+- `filing_set_drop_shape_fn`: the pointer for a drag over another task's
+  window. `taskapp_drop_shape` gives it from the task's `taskapp_desc_t`.
 - `filing_set_root`: the directory that Open root and the icon bar icon
   open.
 

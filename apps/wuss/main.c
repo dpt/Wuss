@@ -55,6 +55,7 @@
 
 #include "tasks/appsfiler/appsfiler.h"
 #include "tasks/taskmanager/taskmanager.h"
+#include "tasks/common/taskapp.h"
 #include "tasks/configuring/configuring.h"
 #include "tasks/display/display.h"
 #include "tasks/reading/reading.h"
@@ -1084,6 +1085,7 @@ int main(int argc, char *argv[])
   filing_set_root(opts.root);
   filing_set_run_fn(tasks_run_type);
   filing_set_open_with_fns(tasks_editors, tasks_open_with);
+  filing_set_drop_shape_fn(taskapp_drop_shape);
 #endif
 
   if (opts.script != NULL)

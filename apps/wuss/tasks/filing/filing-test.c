@@ -191,6 +191,20 @@ static result_t open_with_test(void)
 
 /* ----------------------------------------------------------------------- */
 
+/* a filing_drop_shape_fn_t: takes PNGs, refuses directories */
+static wuss_pointer_shape_t fake_drop_shape(const wuss_window_t *window,
+                                            filetype_t           type,
+                                            int                  is_dir)
+{
+  NOT_USED(window);
+
+  if (is_dir)
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  return type.riscos == filetype_RISCOS_PNG ? wuss_POINTER_SHAPE_COPY
+                                            : wuss_POINTER_SHAPE_ARROW;
+}
+
 /* Drag an item from the window "from" and check the pointer's shape. Plain
  * windows stand in for directory displays, in filing's first two slots. */
 static result_t drag_pointer_test(wuss_t        *wuss,
@@ -213,6 +227,21 @@ static result_t drag_pointer_test(wuss_t        *wuss,
     { "/a/doc", { 160, 200 }, wuss_KEY_MOD_NONE, wuss_POINTER_SHAPE_NO_ENTRY },
     { "/a/dir", { 250, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_NO_ENTRY },
     { "/a/di",  { 250, 60 }, wuss_KEY_MOD_NONE,  wuss_POINTER_SHAPE_COPY     }
+  };
+
+  static const struct
+  {
+    filing_drop_shape_fn_t fn;
+    unsigned short         type;
+    int                    is_dir;
+    wuss_pointer_shape_t   expected;
+  }
+  others[] =
+  {
+    { fake_drop_shape, filetype_RISCOS_PNG,  0, wuss_POINTER_SHAPE_COPY     },
+    { fake_drop_shape, filetype_RISCOS_TEXT, 0, wuss_POINTER_SHAPE_GRAB     },
+    { fake_drop_shape, filetype_RISCOS_PNG,  1, wuss_POINTER_SHAPE_NO_ENTRY },
+    { NULL,            filetype_RISCOS_PNG,  0, wuss_POINTER_SHAPE_GRAB     }
   };
 
   result_t             rc;
@@ -253,7 +282,29 @@ static result_t drag_pointer_test(wuss_t        *wuss,
     }
   }
 
+  /* make "to" another task's window, which the drop shape function judges */
+  filing->windows[1].window = NULL;
   wuss_set_modifiers(wuss, wuss_KEY_MOD_NONE);
+  wuss_mouse_move(wuss, POINT(250, 60), NULL);
+  for (i = 0; rc == result_OK && i < (int) NELEMS(others); i++)
+  {
+    filing_set_drop_shape_fn(others[i].fn);
+    filing->drag_type   = filetype_from_riscos(others[i].type);
+    filing->drag_is_dir = others[i].is_dir;
+    rc = wuss_idle(wuss);
+    if (rc != result_OK)
+      break;
+
+    shape = wuss_get_pointer_shape(wuss);
+    if (shape != others[i].expected)
+    {
+      printf("drag over another task %d: shape %d, expected %d\n", i,
+             (int) shape, (int) others[i].expected);
+      rc = result_TEST_FAILED;
+    }
+  }
+  filing_set_drop_shape_fn(NULL);
+
   wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
   filing->drag_path[0]      = '\0';
   filing->windows[0].window = NULL;

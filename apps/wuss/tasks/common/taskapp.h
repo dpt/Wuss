@@ -11,6 +11,7 @@
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "geom/size.h"
+#include "io/filetype.h"
 #include "io/path.h"
 #include "wuss/component/dcs.h"
 #include "wuss/component/saveas.h"
@@ -217,6 +218,15 @@ extern const unsigned short taskapp_image_zx_types[];
  * filetype type: taskapp_desc_FLAG_EDITS_ANY, or the type is in desc->opens or
  * desc->edits. Never without desc->data_load. */
 bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type);
+
+/* A filing_drop_shape_fn_t: what an instance's main window does with a file of
+ * the given type, or a directory, dropped on it. wuss_POINTER_SHAPE_COPY if
+ * taskapp_edits lists the type, wuss_POINTER_SHAPE_NO_ENTRY for a directory or
+ * an app without desc->data_load, else wuss_POINTER_SHAPE_ARROW: not known, as
+ * for any other window. */
+wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
+                                        filetype_t           type,
+                                        int                  is_dir);
 
 /* Install the app for desc: a task with an icon bar icon (labelled name,
  * drawn with the application glyph) and a menu of Info, New (unless

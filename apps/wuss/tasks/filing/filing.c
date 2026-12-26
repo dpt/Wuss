@@ -107,6 +107,7 @@ static struct
   filing_run_fn_t  run;
   filing_editors_fn_t   editors;
   filing_open_with_fn_t open_with;
+  filing_drop_shape_fn_t drop_shape;
 
   /* the task installed by filing_app_create, so installing it again (e.g.
    * from both the startup list and AppsFiler) does not add a second icon */
@@ -124,6 +125,11 @@ void filing_set_open_with_fns(filing_editors_fn_t   editors,
 {
   g.editors   = editors;
   g.open_with = open;
+}
+
+void filing_set_drop_shape_fn(filing_drop_shape_fn_t fn)
+{
+  g.drop_shape = fn;
 }
 
 int filing_editors_common(const filetype_t *types,
@@ -621,14 +627,17 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
     return 0;
   }
 
-  fw->owner->drag_from = fw->window;
+  fw->owner->drag_from   = fw->window;
+  fw->owner->drag_type   = entry->type;
+  fw->owner->drag_is_dir = entry->is_dir;
 
   return 1;
 }
 
-/* Once a frame: show what a drop here would do to the dragged item. Only
- * Filer windows can say; over another task's the pointer stays a grab, as
- * whether it takes the item is not known until it is offered. */
+/* Once a frame: show what a drop here would do to the dragged item. Over
+ * another task's window the drop shape function says.
+ * ponytail: the dragged item speaks for the rest of the selection; ask for
+ * each item if mixed selections mislead */
 static void filing_drag_tick(filing_task_t *task)
 {
   wuss_window_t         *over;
@@ -656,6 +665,10 @@ static void filing_drag_tick(filing_task_t *task)
       shape = wuss_POINTER_SHAPE_NO_ENTRY;
     else if ((wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) == 0)
       shape = wuss_POINTER_SHAPE_COPY;
+  }
+  else if (to == NULL && g.drop_shape != NULL)
+  {
+    shape = g.drop_shape(over, task->drag_type, task->drag_is_dir);
   }
 
   wuss_window_set_pointer(task->drag_from, shape);

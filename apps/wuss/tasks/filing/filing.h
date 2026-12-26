@@ -165,6 +165,20 @@ typedef result_t (*filing_open_with_fn_t)(const char *name,
 void filing_set_open_with_fns(filing_editors_fn_t   editors,
                               filing_open_with_fn_t open);
 
+/* The pointer for a drag of an item over window, which is another task's:
+ * wuss_POINTER_SHAPE_COPY if it takes the item, wuss_POINTER_SHAPE_NO_ENTRY if
+ * it does not, or wuss_POINTER_SHAPE_ARROW, for a plain grab, if that is not
+ * known. type is the item's filetype, for a file. */
+typedef wuss_pointer_shape_t (*filing_drop_shape_fn_t)(const wuss_window_t *window,
+                                                       filetype_t type,
+                                                       int        is_dir);
+
+/* Set the function a Filer calls during a drag over other tasks' windows.
+ * With none set, the pointer stays a grab there.
+ *
+ * \param[in] fn Drop shape function, or NULL for none. */
+void filing_set_drop_shape_fn(filing_drop_shape_fn_t fn);
+
 /* The most rows the "Open with" submenu shows */
 #define FILING_OPEN_WITH_MAX 16
 
@@ -248,6 +262,8 @@ struct filing_task
   char                   drag_path[DPTLIB_MAXPATH]; /* file being dragged,
                                        * or "" */
   wuss_window_t         *drag_from; /* window drag_path is dragged from */
+  filetype_t             drag_type; /* of the file at drag_path */
+  int                    drag_is_dir; /* non-zero if drag_path is a directory */
   wuss_window_t         *load_close; /* window to close once load_ref is
                                       * acknowledged */
 

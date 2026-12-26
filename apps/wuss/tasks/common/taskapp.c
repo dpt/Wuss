@@ -546,6 +546,28 @@ bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type)
          app_type_listed(desc->edits, type);
 }
 
+wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
+                                        filetype_t           type,
+                                        int                  is_dir)
+{
+  const taskapp_instance_t *instance;
+
+  for (instance = g_instances; instance != NULL; instance = instance->next)
+    if (instance->window == window)
+      break;
+
+  if (instance == NULL)
+    return wuss_POINTER_SHAPE_ARROW;
+
+  /* taskapp_window_data_load declines directories */
+  if (instance->desc->data_load == NULL || is_dir)
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  /* an unlisted type may still load, as loaders go by content */
+  return taskapp_edits(instance->desc, type.riscos) ? wuss_POINTER_SHAPE_COPY
+                                                    : wuss_POINTER_SHAPE_ARROW;
+}
+
 #ifdef WUSS_ICONBAR
 
 /* ----- icon bar apps ----------------------------------------------------
