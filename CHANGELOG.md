@@ -37,12 +37,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Configuring. `wuss_window_set_pointer` sets the shape for a
   window's content, and `wuss_WINDOW_GRAB_SCROLL` asks for a grab while the
   window can scroll.
-- Five new pointers. A resize arrow shows over a window's resize icon and during
+- Six new pointers. A resize arrow shows over a window's resize icon and during
   a drag of it. A crosshair shows over Painting's canvas, the mask editor in
   Effecting and Dithering, and the pixels in Lettering. A pointing hand shows
   over a glyph in Chars and in Lettering's preview, and over a tag in a tag
   cloud. A no entry sign shows over Painting's canvas when the layer is locked
-  against the tool, and an eyedropper when the tool is Pick.
+  against the tool, and an eyedropper when the tool is Pick. A horizontal
+  resize arrow shows while Dithering's Compare split follows the pointer.
 - Filing: the hourglass shows during a copy, move, delete, stamp, count or
   change of access.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.

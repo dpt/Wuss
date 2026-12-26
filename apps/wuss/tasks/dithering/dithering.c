@@ -1579,9 +1579,13 @@ static result_t dithering_handle(wuss_window_t      *window,
       return maskedit_mouse(&dt->mask, event, dt->scale);
 
     if (event->data.mouse.action == wuss_MOUSE_MOVE &&
-        window == dt->base.window && dt->compare)
+        window == dt->base.window)
     {
-      dithering_compare_move(dt, event->data.mouse.point.x);
+      wuss_window_set_pointer(window, dt->compare
+                                      ? wuss_POINTER_SHAPE_HRESIZE
+                                      : wuss_POINTER_SHAPE_ARROW);
+      if (dt->compare)
+        dithering_compare_move(dt, event->data.mouse.point.x);
       return result_OK;
     }
 

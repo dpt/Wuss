@@ -26,7 +26,7 @@
 static const char *const g_pointer_shapes[] =
 {
   "arrow", "caret", "menu", "grab", "resize", "cross", "point", "noentry",
-  "dropper"
+  "dropper", "hresize"
 };
 
 static const int g_pointer_sizes[POINTER_NSIZES] = { 11, 14, 17, 20, 23 };

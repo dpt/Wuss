@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # gen_pointer_sprites.py -- draw some of the pointer shapes as PNGs
 #
-# Draws the resize, crosshair, pointing hand, no entry and eyedropper pointers
-# in each pointer size, in the colours of the hand-drawn arrow, caret, menu and
-# grab. Hotspots are in apps/wuss/pointer.c: the centre, except for the hand's
+# Draws the resize, horizontal resize, crosshair, pointing hand, no entry and
+# eyedropper pointers in each pointer size, in the colours of the hand-drawn
+# arrow, caret, menu and grab. Hotspots are in apps/wuss/pointer.c: the centre, except for the hand's
 # fingertip and the eyedropper's bottom left corner.
 #
 # Usage: tools/gen_pointer_sprites.py   (from the repo root)
@@ -168,6 +168,17 @@ def resize(size, head, thick):
     return outlined(size, body)
 
 
+def hresize(size, head, thick):
+    """A double-headed arrow from left to right."""
+    mid = size // 2
+    body = set()
+    for x in range(1, size - 1):
+        along = min(x - 1, size - 2 - x)
+        reach = along if along <= head else thick
+        body |= {(x, mid + dy) for dy in range(-reach, reach + 1)}
+    return outlined(size, body)[mid - head - 1:mid + head + 2]
+
+
 def cross(size):
     """A crosshair, open at the centre to show the pixel there."""
     mid = size // 2
@@ -240,6 +251,7 @@ for nominal, (size, head, half, ring, tube, bulb) in {
         20: (19, 8, 1, 2, 3, 4),
         23: (23, 10, 1, 3, 3, 5)}.items():
     write(f"resize{nominal}", resize(size, head, half))
+    write(f"hresize{nominal}", hresize(size, size // 4, half))
     write(f"cross{nominal}", cross(size))
     write(f"noentry{nominal}", noentry(size, ring))
     write(f"point{nominal}", HANDS[nominal].split())
