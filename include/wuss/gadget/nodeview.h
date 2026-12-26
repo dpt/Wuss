@@ -19,7 +19,8 @@
  * drags out a link, made when released over an input port of the same type;
  * SELECT on a linked input port lifts its link off, to drop elsewhere or
  * nowhere. A double-click on a node calls the activate callback. SELECT on
- * empty space clears the selection.
+ * empty space clears the selection. The gadget sets the window's
+ * wuss_WINDOW_GRAB flag during a drag and clears it after.
  *
  * The gadget never adds or removes nodes; the task does that, then calls
  * \ref wuss_nodeview_refresh. It does not evaluate the graph either: the

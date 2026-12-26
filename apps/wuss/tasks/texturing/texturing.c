@@ -1569,6 +1569,8 @@ static result_t texturing_init(texturing_task_t *task)
   if (rc != result_OK)
     return rc;
 
+  wuss_window_set_grab(task->base.window, 1); /* see texturing_mouse */
+
   /* Save, View's Display, then the texture's own rows (Graph, Presets,
    * Mutate, Randomise): mostly commands, so divided off, as
    * menu-standard.md has it */

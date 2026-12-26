@@ -181,7 +181,8 @@ static result_t resizing_apply(resizing_task_t *rt)
   /* the window opens with the first image, sized and placed for it */
   size = rt->resized ? rt->resized->size : rt->source.size;
   rc   = task_window_fit(rt->base.delegate, &rt->base.window, "Resizing",
-                         wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
+                         wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE |
+                         wuss_WINDOW_GRAB_SCROLL,
                          wuss_NO_BACKDROP, /* the image covers it all */
                          size, SIZE2D(0, 0));
   if (rc != result_OK)

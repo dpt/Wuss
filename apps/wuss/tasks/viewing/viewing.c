@@ -149,7 +149,8 @@ static size2d_t viewing_size(const viewing_task_t *ic)
 static result_t viewing_fit(viewing_task_t *ic)
 {
   return task_window_fit(ic->base.delegate, &ic->base.window, "Viewing",
-                         wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
+                         wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE |
+                         wuss_WINDOW_GRAB_SCROLL,
                          wuss_NO_BACKDROP,
                          viewing_size(ic), SIZE2D(32, 32));
 }
@@ -886,8 +887,13 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   }
 
   rc = viewing_fit(ic);
-  if (rc != result_OK || ic->tile)
+  if (rc != result_OK)
     return rc;
+
+  wuss_window_set_grab(ic->base.window, ic->tile); /* see viewing_mouse */
+
+  if (ic->tile)
+    return result_OK;
 
   return wuss_window_place(ic->base.window, &task_place);
 }

@@ -27,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pinboard: the menu's Selection row names the pin when only one is selected,
   as Filing's does.
 - Lettering: the preview's title names the face.
+- The pointer becomes a grabbing hand over what can be dragged: the file icon in
+  Save as, and the content of Texturing, Viewing and Resizing. It stays one
+  during every core drag, and during a drag of a node or link in Texturing's
+  graph. `wuss_WINDOW_GRAB`, `wuss_WINDOW_GRAB_SCROLL` and
+  `wuss_window_set_grab` ask for it.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.
 
 ### Fixed

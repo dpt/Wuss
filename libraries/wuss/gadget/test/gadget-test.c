@@ -2007,8 +2007,11 @@ RelayoutOK: ;
     }
     if (ntrc != result_NULL_ARG) goto TidyFail;
     if (nodegraph_source(ntgraph, b, 0) != nodegraph_NONE) goto TidyFail;
+    /* the pointer grabs for as long as the drag lasts */
+    if (!(ntwin->flags & wuss_WINDOW_GRAB)) goto TidyFail;
     ntev.data.mouse.action = wuss_MOUSE_UP;
     if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    if (ntwin->flags & wuss_WINDOW_GRAB) goto TidyFail;
     if (ntrc != result_NULL_ARG) goto TidyFail;
     if (nodegraph_source(ntgraph, b, 0) != a) goto TidyFail;
 
