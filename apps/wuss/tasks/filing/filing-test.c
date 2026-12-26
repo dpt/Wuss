@@ -344,7 +344,8 @@ static int load_test_intact(const char *path)
   return intact;
 }
 
-/* Send DataLoads to a directory window, as a drop of a pin does. Needs
+/* Send DataLoads to a directory window, as a drop of a pin does, then to the
+ * icon bar icon. Needs
  * nothing but FILING_TEST_ROOT, which it makes and the caller deletes. */
 static result_t load_test(wuss_t        *wuss,
                           filing_task_t *filing,
@@ -367,11 +368,12 @@ static result_t load_test(wuss_t        *wuss,
     { FILING_TEST_ROOT "/missing", 0, 0 }
   };
 
-  result_t         rc;
-  FILE            *f;
-  filing_window_t *to;
-  int              i;
-  int              bounced;
+  result_t          rc;
+  FILE             *f;
+  filing_window_t  *to;
+  int               i;
+  int               bounced;
+  wuss_msg_target_t target;
 
   rc = fileops_mkdir(FILING_TEST_ROOT);
   if (rc == result_OK)
@@ -411,6 +413,34 @@ static result_t load_test(wuss_t        *wuss,
         !load_test_intact(LOAD_TEST_COPY))
     {
       printf("load %d: wrong result\n", i);
+      return result_TEST_FAILED;
+    }
+  }
+
+  /* the icon bar icon stands for the root, which has no window open: the
+   * first load copies the file there, the second finds it already exists */
+  rc = fileops_delete(LOAD_TEST_PIN);
+  if (rc != result_OK)
+    return rc;
+
+  target.window   = wuss->iconbar.window;
+  target.icon     = filing->iconbar_icon;
+  filing->options = 0;
+  for (i = 0; i < 2; i++)
+  {
+    bounced = saver->bounced_count;
+    rc = wuss_send_recorded_to(delegate, &target, wuss_MESSAGE_DATA_LOAD,
+                               LOAD_TEST_COPY, sizeof(LOAD_TEST_COPY), 0,
+                               NULL);
+    if (rc == result_OK)
+      rc = wuss_idle(wuss);
+    if (rc != result_OK)
+      return rc;
+
+    if (saver->bounced_count - bounced != i ||
+        !load_test_intact(LOAD_TEST_PIN) || !load_test_intact(LOAD_TEST_COPY))
+    {
+      printf("load on the icon %d: wrong result\n", i);
       return result_TEST_FAILED;
     }
   }

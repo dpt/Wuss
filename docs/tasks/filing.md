@@ -70,6 +70,9 @@ rename fails (as across devices). A dragged item that is selected takes the
 rest of the selection with it. An ADJUST drag closes the window it came from
 once every item succeeds.
 
+The icon bar icon stands for the root directory. A drop on it copies or moves
+the item there, whether or not the root window is open.
+
 Drag a file to a window of another task to load it there. Filing sends the
 window a DataLoad with the file's full path. A dragged selection sends a
 FilerSelection message first, then one DataLoad per item.
@@ -77,15 +80,17 @@ FilerSelection message first, then one DataLoad per item.
 A drop on nothing, on the window it came from, or after Escape does nothing.
 
 A pin dragged from the Pinboard to a Filing window is copied into that
-directory. The pin arrives as a DataLoad. Filing copies the file unless it is
-already in the directory, as it is when a save completes.
+directory. A pin dropped on the icon bar icon is copied into the root. The pin
+arrives as a DataLoad. Filing copies the file unless it is already in the
+directory, as it is when a save completes.
 
-The pointer has a plus sign over another Filing window where a drop copies the
-item, and over another task's main window that lists the file's type. It is a
-no entry sign over nothing, where a directory would go inside itself, and over
-another task's main window that takes no files, or no directories. Elsewhere it
-is a plain grab: a drop moves the item, or Filing cannot tell what it does. A
-type that a task does not list can still load, as most loaders go by content.
+The pointer has a plus sign over another Filing window or the icon bar icon
+where a drop copies the item, and over another task's main window that lists
+the file's type. It is a no entry sign over nothing, where a directory would
+go inside itself, and over another task's main window that takes no files, or
+no directories. Elsewhere it is a plain grab: a drop moves the item, or Filing
+cannot tell what it does. A type that a task does not list can still load, as
+most loaders go by content.
 
 ### Save target
 

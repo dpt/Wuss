@@ -281,11 +281,6 @@ static filing_window_t *filing_find_by_window(filing_task_t       *task,
   return NULL;
 }
 
-int filing_is_window(const wuss_window_t *window)
-{
-  return g.filing != NULL && filing_find_by_window(g.filing, window) != NULL;
-}
-
 /* "." or "a/../b" as a full path, in canon (capacity DPTLIB_MAXPATH). Returns
  * path itself if it cannot be resolved or the full path does not fit. */
 static const char *filing_canonicalise(const char *path, char *canon)
@@ -321,6 +316,34 @@ static filing_window_t *filing_find_root(filing_task_t *task)
   char canon[DPTLIB_MAXPATH];
 
   return filing_find_window(task, filing_canonicalise(filing_root(), canon));
+}
+
+/* The directory a drop on window, or on the icon bar icon "icon" (or NULL),
+ * goes into: the window's own, or the root for task's icon. NULL if neither
+ * is task's. canon (capacity DPTLIB_MAXPATH) may hold the result. */
+static const char *filing_drop_dir(filing_task_t             *task,
+                                   const wuss_window_t       *window,
+                                   const wuss_iconbar_icon_t *icon,
+                                   char                      *canon)
+{
+  const filing_window_t *fw;
+
+  if (icon != NULL && icon == task->iconbar_icon)
+    return filing_canonicalise(filing_root(), canon);
+
+  fw = filing_find_by_window(task, window);
+
+  return fw != NULL ? fw->path : NULL;
+}
+
+int filing_takes_drop(const wuss_window_t *window)
+{
+  char canon[DPTLIB_MAXPATH];
+
+  return g.filing != NULL &&
+         filing_drop_dir(g.filing, window,
+                         wuss_get_pointer_iconbar_icon(g.filing->wuss),
+                         canon) != NULL;
 }
 
 /* list fw's directory afresh. On failure the old listing stays; only Refresh
@@ -639,9 +662,9 @@ static int filing_drag(wuss_gridview_t *gridview, int index, void *opaque)
   return 1;
 }
 
-/* the pointer for a copy of the item at path into the directory to->path */
-static wuss_pointer_shape_t filing_copy_shape(const filing_window_t *to,
-                                              const char            *path)
+/* the pointer for a copy of the item at path into the directory dir */
+static wuss_pointer_shape_t filing_copy_shape(const char *dir,
+                                              const char *path)
 {
   const char *leaf;
   size_t      len;
@@ -650,13 +673,12 @@ static wuss_pointer_shape_t filing_copy_shape(const filing_window_t *to,
   /* a directory cannot go inside itself */
   leaf = path_leaf(path);
   len  = strlen(path);
-  if (strncmp(to->path, path, len) == 0 &&
-      (to->path[len] == '\0' ||
-       (leaf > path && to->path[len] == leaf[-1])))
+  if (strncmp(dir, path, len) == 0 &&
+      (dir[len] == '\0' || (leaf > path && dir[len] == leaf[-1])))
     return wuss_POINTER_SHAPE_NO_ENTRY;
 
   /* already there */
-  if (path_join(to->path, leaf, dst, sizeof(dst)) && strcmp(path, dst) == 0)
+  if (path_join(dir, leaf, dst, sizeof(dst)) && strcmp(path, dst) == 0)
     return wuss_POINTER_SHAPE_NO_ENTRY;
 
   return wuss_POINTER_SHAPE_COPY;
@@ -665,11 +687,16 @@ static wuss_pointer_shape_t filing_copy_shape(const filing_window_t *to,
 wuss_pointer_shape_t filing_load_shape(const wuss_window_t *window,
                                        const char          *path)
 {
-  const filing_window_t *to;
+  const char *dir;
+  char        canon[DPTLIB_MAXPATH];
 
-  to = g.filing != NULL ? filing_find_by_window(g.filing, window) : NULL;
+  if (g.filing == NULL)
+    return wuss_POINTER_SHAPE_ARROW;
 
-  return to != NULL ? filing_copy_shape(to, path) : wuss_POINTER_SHAPE_ARROW;
+  dir = filing_drop_dir(g.filing, window,
+                        wuss_get_pointer_iconbar_icon(g.filing->wuss), canon);
+
+  return dir != NULL ? filing_copy_shape(dir, path) : wuss_POINTER_SHAPE_ARROW;
 }
 
 /* Once a frame: show what a drop here would do to the dragged item. Over
@@ -678,28 +705,30 @@ wuss_pointer_shape_t filing_load_shape(const wuss_window_t *window,
  * each item if mixed selections mislead */
 static void filing_drag_tick(filing_task_t *task)
 {
-  wuss_window_t         *over;
-  const filing_window_t *to;
-  wuss_pointer_shape_t   shape;
+  wuss_window_t       *over;
+  const char          *dir;
+  char                 canon[DPTLIB_MAXPATH];
+  wuss_pointer_shape_t shape;
 
   if (task->drag_path[0] == '\0' || !wuss_is_dragging(task->wuss))
     return;
 
   over  = wuss_get_pointer_window(task->wuss);
-  to    = filing_find_by_window(task, over);
+  dir   = filing_drop_dir(task, over,
+                          wuss_get_pointer_iconbar_icon(task->wuss), canon);
   shape = wuss_POINTER_SHAPE_ARROW; /* the drag's own grab */
   if (over == NULL)
   {
     shape = wuss_POINTER_SHAPE_NO_ENTRY;
   }
-  else if (to != NULL && over != task->drag_from)
+  else if (dir != NULL && over != task->drag_from)
   {
-    shape = filing_copy_shape(to, task->drag_path);
+    shape = filing_copy_shape(dir, task->drag_path);
     if (shape == wuss_POINTER_SHAPE_COPY &&
         (wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) != 0)
       shape = wuss_POINTER_SHAPE_ARROW; /* a move */
   }
-  else if (to == NULL && g.drop_shape != NULL)
+  else if (dir == NULL && g.drop_shape != NULL)
   {
     shape = g.drop_shape(over, task->drag_type, task->drag_is_dir);
   }
@@ -724,13 +753,13 @@ static unsigned int filing_copy_flags(const filing_task_t *task)
   return flags;
 }
 
-/* Copy src into the directory to->path, or with move set move it there. A
- * move renames, or where that fails (as across devices) copies then deletes
- * the original. */
-static result_t filing_transfer_one(filing_task_t   *task,
-                                    const char      *src,
-                                    filing_window_t *to,
-                                    int              move)
+/* Copy src into the directory dir, or with move set move it there. A move
+ * renames, or where that fails (as across devices) copies then deletes the
+ * original. */
+static result_t filing_transfer_one(filing_task_t *task,
+                                    const char    *src,
+                                    const char    *dir,
+                                    int            move)
 {
   result_t rc;
   char     dst[DPTLIB_MAXPATH];
@@ -739,7 +768,7 @@ static result_t filing_transfer_one(filing_task_t   *task,
 
   errno = 0;
   if (path_leaf(src)[0] == '\0' ||
-      !path_join(to->path, path_leaf(src), dst, sizeof(dst)))
+      !path_join(dir, path_leaf(src), dst, sizeof(dst)))
     return result_BAD_ARG;
 
   /* Dropped back into its own directory, perhaps by another route to it: a
@@ -787,12 +816,13 @@ static int filing_drag_is_selected(const filing_window_t *from,
 /* As RISC OS, an item dragged from one directory display to another is
  * copied there, or with Shift held moved. A dragged item that is selected
  * in from takes the rest of from's selection with it. path is the dragged
- * item; from is the window it came from, or NULL. Reports the first
+ * item; from is the window it came from, or NULL; dir is the full path of the
+ * directory it goes to, which need not have a window open. Reports the first
  * failure, and returns the number of items that failed. */
 static int filing_transfer(filing_task_t   *task,
                            const char      *path,
                            filing_window_t *from,
-                           filing_window_t *to)
+                           const char      *dir)
 {
   result_t               rc;
   int                    move;
@@ -802,6 +832,7 @@ static int filing_transfer(filing_task_t   *task,
   char                   src[DPTLIB_MAXPATH];
   int                    failed;
   char                   message[256];
+  filing_window_t       *to;
 
   move = (wuss_get_modifiers(task->wuss) & wuss_KEY_MOD_SHIFT) != 0;
   all  = filing_drag_is_selected(from, path);
@@ -811,7 +842,7 @@ static int filing_transfer(filing_task_t   *task,
   failed = 0;
   if (!all)
   {
-    rc     = filing_transfer_one(task, path, to, move);
+    rc     = filing_transfer_one(task, path, dir, move);
     failed = rc != result_OK;
     if (failed)
       snprintf(message, sizeof(message), "Cannot %s '%s': %s",
@@ -827,7 +858,7 @@ static int filing_transfer(filing_task_t   *task,
           !path_join(from->path, entry->leaf, src, sizeof(src)))
         continue;
 
-      rc = filing_transfer_one(task, src, to, move);
+      rc = filing_transfer_one(task, src, dir, move);
       if (rc != result_OK && failed++ == 0)
         snprintf(message, sizeof(message), "Cannot %s '%s': %s",
                  move ? "move" : "copy", entry->leaf, filing_why(rc));
@@ -837,8 +868,12 @@ static int filing_transfer(filing_task_t   *task,
   if (move)
     filing_rescan_parent(task, path);
 
-  wuss_gridview_clear_selection(to->gridview);
-  filing_rescan(to);
+  to = filing_find_window(task, dir);
+  if (to != NULL)
+  {
+    wuss_gridview_clear_selection(to->gridview);
+    filing_rescan(to);
+  }
 
   wuss_hourglass_off(task->wuss);
 
@@ -848,23 +883,26 @@ static int filing_transfer(filing_task_t   *task,
   return failed;
 }
 
-/* A DataLoad of path arrived at to. A save has already written its file
- * there, so that only needs a rescan. Anything else, such as a pin from the
- * Pinboard, is copied in. Reports a failure. */
-static result_t filing_load(filing_task_t   *task,
-                            const char      *path,
-                            filing_window_t *to)
+/* A DataLoad of path arrived for the directory dir (a full path). A save has
+ * already written its file there, so that only needs a rescan. Anything else,
+ * such as a pin from the Pinboard, is copied in. Reports a failure. */
+static result_t filing_load(filing_task_t *task,
+                            const char    *path,
+                            const char    *dir)
 {
-  result_t rc;
+  result_t         rc;
+  filing_window_t *to;
 
   wuss_hourglass_on(task->wuss);
 
-  rc = filing_transfer_one(task, path, to, 0);
+  rc = filing_transfer_one(task, path, dir, 0);
   if (rc != result_OK)
     filing_report(task, NULL, "Cannot copy '%s': %s", path_leaf(path),
                   filing_why(rc));
 
-  filing_rescan(to);
+  to = filing_find_window(task, dir);
+  if (to != NULL)
+    filing_rescan(to);
 
   wuss_hourglass_off(task->wuss);
 
@@ -931,21 +969,22 @@ static void filing_describe_selection(const filing_window_t  *fw,
                  &sel->box);
 }
 
-/* The drag from window ended. On another Filer window, copy or move the
- * item there (see filing_transfer). Else offer each item to the window or
- * icon bar icon it was dropped on, directories included: a dragged item
- * that is selected takes the rest of the selection with it, as
- * filing_transfer, and a wuss_MESSAGE_FILER_SELECTION goes first. Drops on
- * nothing, on window itself or after Escape do nothing. As RISC
- * OS, an ADJUST drag closes window once the transfer completes; window
+/* The drag from window ended. On another Filer window, or on the Filer's icon
+ * bar icon for the root, copy or move the item there (see filing_transfer).
+ * Else offer each item to the window or icon bar icon it was dropped on,
+ * directories included: a dragged item that is selected takes the rest of the
+ * selection with it, as filing_transfer, and a wuss_MESSAGE_FILER_SELECTION
+ * goes first. Drops on nothing, on window itself or after Escape do nothing.
+ * As RISC OS, an ADJUST drag closes window once the transfer completes; window
  * stays open if any item fails. */
 static void filing_drop(filing_task_t      *task,
                         wuss_window_t      *window,
                         const wuss_event_t *event)
 {
   char                   path[DPTLIB_MAXPATH];
-  filing_window_t       *to;
   filing_window_t       *from;
+  const char            *dir;
+  char                   canon[DPTLIB_MAXPATH];
   wuss_msg_target_t      target = { NULL, NULL };
   unsigned int           ref;
   wuss_filer_selection_t sel;
@@ -966,13 +1005,14 @@ static void filing_drop(filing_task_t      *task,
 
   from = filing_find_by_window(task, window);
 
-  to = filing_find_by_window(task, event->data.drag_end.drop);
-  if (to != NULL)
+  dir = filing_drop_dir(task, event->data.drag_end.drop,
+                        event->data.drag_end.drop_icon, canon);
+  if (dir != NULL)
   {
-    if (from == to)
+    if (from != NULL && strcmp(from->path, dir) == 0)
       return;
 
-    if (filing_transfer(task, path, from, to) == 0 &&
+    if (filing_transfer(task, path, from, dir) == 0 &&
         (event->data.drag_end.button & wuss_BUTTON_ADJUST))
       (void) wuss_window_try_close(window);
     return;
@@ -2710,23 +2750,16 @@ static result_t filing_message(filing_task_t      *task,
 
   if (msg->action == wuss_MESSAGE_DATA_LOAD)
   {
-    if (msg->icon != NULL && msg->icon == task->iconbar_icon)
-    {
-      /* saved into the root: refresh its display, if open */
-      fw = filing_find_root(task);
-      if (fw != NULL)
-        filing_rescan(fw);
-      (void) wuss_acknowledge(task->delegate, msg);
-      return result_OK;
-    }
+    const char *dir;
+    char        canon[DPTLIB_MAXPATH];
 
-    fw = filing_find_by_window(task, window);
-    if (fw == NULL)
+    dir = filing_drop_dir(task, window, msg->icon, canon);
+    if (dir == NULL)
       return result_OK;
 
     /* no state is kept between DataSaveAck and this DataLoad: the path tells
      * a finished save from a file to copy. A failed copy is left to bounce */
-    if (filing_load(task, (const char *) msg->data, fw) == result_OK)
+    if (filing_load(task, (const char *) msg->data, dir) == result_OK)
       (void) wuss_acknowledge(task->delegate, msg);
     return result_OK;
   }

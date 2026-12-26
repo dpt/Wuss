@@ -448,7 +448,7 @@ static wuss_pointer_shape_t save_drop_shape(const wuss_window_t *window,
                                             filetype_t           type)
 {
 #ifdef WUSS_ICONBAR
-  if (filing_is_window(window))
+  if (filing_takes_drop(window))
     return wuss_POINTER_SHAPE_COPY;
 #endif
   if (pinboard_is_window(window))

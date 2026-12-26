@@ -944,7 +944,7 @@ static void pinboard_drag_tick(pinboard_t *pb)
   else if (over == pb->window)
     shape = wuss_POINTER_SHAPE_ARROW; /* moves the pin: the drag's own grab */
 #ifdef WUSS_ICONBAR
-  else if (filing_is_window(over))
+  else if (filing_takes_drop(over))
     shape = filing_load_shape(over, pin->path);
 #endif
   else
@@ -955,9 +955,9 @@ static void pinboard_drag_tick(pinboard_t *pb)
 
 /* a pin dragged onto the backdrop moves to the cell it was dropped on; onto
  * any other window it is offered to that window as a DataLoad, as a file
- * dragged from Filing is. A Filer window copies the file in, and the pin
- * stays. A selected pin takes the rest of the selection with it, after a
- * wuss_MESSAGE_FILER_SELECTION. */
+ * dragged from Filing is. A Filer window copies the file in, as the Filer's
+ * icon bar icon does into the root, and the pin stays. A selected pin takes
+ * the rest of the selection with it, after a wuss_MESSAGE_FILER_SELECTION. */
 static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
 {
   int                    i;

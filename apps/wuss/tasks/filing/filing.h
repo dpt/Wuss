@@ -179,14 +179,17 @@ typedef wuss_pointer_shape_t (*filing_drop_shape_fn_t)(const wuss_window_t *wind
  * \param[in] fn Drop shape function, or NULL for none. */
 void filing_set_drop_shape_fn(filing_drop_shape_fn_t fn);
 
-/* Whether window is a directory window of the installed Filer. */
-int filing_is_window(const wuss_window_t *window);
+/* Whether the installed Filer takes a drop on window, the window under the
+ * pointer: it is a directory window, or the icon bar with the pointer over the
+ * Filer's icon. */
+int filing_takes_drop(const wuss_window_t *window);
 
-/* The pointer for another task's drag of the item at path over window. A drop
- * sends a wuss_MESSAGE_DATA_LOAD, which copies the item into the window's
- * directory: wuss_POINTER_SHAPE_COPY, or wuss_POINTER_SHAPE_NO_ENTRY if the
+/* The pointer for another task's drag of the item at path over window, the
+ * window under the pointer. A drop sends a wuss_MESSAGE_DATA_LOAD, which
+ * copies the item into the window's directory, or into the root for the icon
+ * bar icon: wuss_POINTER_SHAPE_COPY, or wuss_POINTER_SHAPE_NO_ENTRY if the
  * item is already there or is a directory that would go inside itself. It is
- * wuss_POINTER_SHAPE_ARROW if window is not a directory window. */
+ * wuss_POINTER_SHAPE_ARROW where filing_takes_drop is 0. */
 wuss_pointer_shape_t filing_load_shape(const wuss_window_t *window,
                                        const char          *path);
 
@@ -226,7 +229,8 @@ int filing_editors_common(const filetype_t *types,
  * item out of a window starts a core drag. When it ends over another Filer
  * window the item is copied into that directory, or with Shift held moved;
  * a selected item takes the rest of the selection with it, and an ADJUST
- * drag closes the window it came from.
+ * drag closes the window it came from. The icon bar icon takes drops for the
+ * root directory in the same way, whether or not its window is open.
  * When a file's drag ends over a window of another task, the Filer sends
  * that window a wuss_MESSAGE_DATA_LOAD whose payload is the file's full path
  * as a NUL-terminated string.

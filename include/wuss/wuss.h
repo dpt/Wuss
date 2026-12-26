@@ -1165,6 +1165,16 @@ void wuss_get_pointer(const wuss_t *wuss, point_t *p);
 wuss_window_t *wuss_get_pointer_window(wuss_t *wuss);
 
 /**
+ * The icon bar icon under the last pointer position. As
+ * wuss_get_pointer_window, it works during a core drag, and names the icon
+ * that a drop there would give as data.drag_end.drop_icon.
+ *
+ * \param[in] wuss Window manager.
+ * \return The icon, or NULL if there is none or no icon bar.
+ */
+wuss_iconbar_icon_t *wuss_get_pointer_iconbar_icon(wuss_t *wuss);
+
+/**
  * The pointer shape that suits what the pointer is over or doing. Wuss draws
  * no pointer itself: a host that draws its own reads this each frame. A task
  * picks the shape for its own content with wuss_window_set_pointer.

@@ -18,9 +18,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Filing: Refresh on the menu lists the directory again.
 - Filing: a pin dropped from the Pinboard on a Filing window is copied into its
   directory.
+- Filing: an item dropped on the icon bar icon is copied into the root directory,
+  or with Shift held moved there. A pin is copied.
 - Lettering: the grid scrolls when a glyph is dragged to its top or bottom edge,
   as does another face's grid that the glyph is dragged onto.
 - `wuss_get_pointer_window`: the window under the pointer, during a drag too.
+- `wuss_get_pointer_iconbar_icon`: the icon bar icon under the pointer, during a
+  drag too.
 - The task docs have screenshots. `tools/screenshots.sh` makes them.
 
 ### Changed
