@@ -384,3 +384,66 @@ void flowing_cell_levels(const flowing_cell_t *cell, int levels[3])
     levels[i] = (n < 17) ? 5 : (n < 20) ? edge[n - 17] : 0;
   }
 }
+
+/* ----------------------------------------------------------------------- */
+
+/* a particle's reach of two units, in samples. It gives nothing at the end */
+#define FLOWING_REACH (2 * FLOWING_SAMPLES)
+
+void flowing_sim_sample(const flowing_sim_t *sim, flowing_field_t field)
+{
+  int                       x, y;
+  float                     w;
+  int                       kernel[FLOWING_REACH][FLOWING_REACH];
+  int                       i;
+  const flowing_particle_t *p;
+  int                       cx, cy;
+  int                       value;
+
+  /* the same falloff as the simulation's density. One quadrant */
+  for (y = 0; y < FLOWING_REACH; y++)
+    for (x = 0; x < FLOWING_REACH; x++)
+    {
+      w = 1.0f - sqrtf((float) (x * x + y * y)) / FLOWING_REACH;
+      kernel[y][x] = (w > 0.0f) ? (int) (w * w * FLOWING_FIELD_ONE) : 0;
+    }
+
+  memset(field, 0, sizeof(flowing_field_t));
+
+  for (i = 0; i < sim->nparticles; i++)
+  {
+    p = &sim->particles[i];
+
+    /* a character's two particles are drawn over the cells to its right and
+     * below, so the middle of a particle is off by this much */
+    cx = (int) ((p->x + 1.0f) * FLOWING_SAMPLES);
+    cy = (int) ((p->y + 1.5f) * FLOWING_SAMPLES);
+
+    if (p->wall)
+    {
+      /* one unit square */
+      for (y = MAX(cy - FLOWING_SAMPLES / 2, 0);
+           y < MIN(cy + FLOWING_SAMPLES / 2, FLOWING_FIELD_H);
+           y++)
+        for (x = MAX(cx - FLOWING_SAMPLES / 2, 0);
+             x < MIN(cx + FLOWING_SAMPLES / 2, FLOWING_FIELD_W);
+             x++)
+          field[y][x] = FLOWING_FIELD_WALL;
+      continue;
+    }
+
+    for (y = MAX(cy - FLOWING_REACH + 1, 0);
+         y < MIN(cy + FLOWING_REACH, FLOWING_FIELD_H);
+         y++)
+      for (x = MAX(cx - FLOWING_REACH + 1, 0);
+           x < MIN(cx + FLOWING_REACH, FLOWING_FIELD_W);
+           x++)
+      {
+        if (field[y][x] == FLOWING_FIELD_WALL)
+          continue;
+
+        value       = field[y][x] + kernel[abs(y - cy)][abs(x - cx)];
+        field[y][x] = (unsigned short) MIN(value, FLOWING_FIELD_WALL - 1);
+      }
+  }
+}

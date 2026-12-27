@@ -1,4 +1,4 @@
-/* wuss/tasks/flowing/flowing.c -- fluid simulation drawn in characters */
+/* wuss/tasks/flowing/flowing.c -- fluid simulation in characters or pixels */
 
 #ifdef WUSS_APP
 
@@ -36,10 +36,11 @@
 /* window task: Yusuke Endoh's IOCCC fluid (see flowing-sim.c). Text is the
  * starting layout: '#' is wall and every other character is fluid. Menu >
  * Scene picks a layout and a text file dropped on the window or the icon
- * supplies another. Menu > Configuration sets the gravity, pressure and
- * viscosity. Menu > Reset (R) starts the layout again, Space toggles Menu >
- * Pause and < and > step Menu > Speed. Menu > Save writes the window's
- * content out. */
+ * supplies another. Menu > Pixels (P) draws the fluid as a surface in place
+ * of the original's characters. Menu > Configuration sets the gravity,
+ * pressure and viscosity. Menu > Reset (R) starts the layout again, Space
+ * toggles Menu > Pause and < and > step Menu > Speed. Menu > Save writes the
+ * window's content out. */
 
 /* twice as tall as it is wide, as the simulation's units are */
 #define FLOWING_FONT "RISC-OS-SystemTall Regular"
@@ -51,6 +52,7 @@
 enum
 {
   FLOWING_MENU_SAVE,
+  FLOWING_MENU_PIXELS,
   FLOWING_MENU_PAUSE,
   FLOWING_MENU_SPEED,
   FLOWING_MENU_SCENE,
@@ -324,6 +326,8 @@ typedef struct flowing_task
   int                cw, ch;   /* character cell */
   int                ascent;
   flowing_sim_t      sim;
+  int                pixels;   /* draw field, not sim.cells */
+  flowing_field_t    field;    /* only kept up to date if pixels is set */
 }
 flowing_task_t;
 
@@ -358,8 +362,18 @@ static const confdlg_desc_t g_flowing_conf =
 
 /* ----- layouts ----- */
 
+/* show the simulation as it now is */
+static void flowing_refresh(flowing_task_t *task)
+{
+  if (task->pixels)
+    flowing_sim_sample(&task->sim, task->field);
+  wuss_window_invalidate_visible(task->base.window);
+}
+
 static void flowing_menu_update(flowing_task_t *task)
 {
+  wuss_menu_tick_item_live(task->base.menu_handle, &task->base.menu,
+                           FLOWING_MENU_PIXELS, task->pixels);
   wuss_menu_tick_item_live(task->base.menu_handle, &task->base.menu,
                            FLOWING_MENU_PAUSE, task->paused);
   wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->scene_menu,
@@ -374,7 +388,7 @@ static void flowing_set_scene(flowing_task_t *task, int scene)
   task->scene = scene;
   text        = flowing_scenes[scene].text;
   flowing_sim_load(&task->sim, text, strlen(text));
-  wuss_window_invalidate_visible(task->base.window);
+  flowing_refresh(task);
 }
 
 /* taskapp_data_load_fn_t: take the text file at path as the layout */
@@ -406,7 +420,7 @@ static result_t flowing_show(flowing_task_t *task, const char *path)
   task->scene = -1;
   flowing_sim_load(&task->sim, text, len);
   flowing_menu_update(task);
-  wuss_window_invalidate_visible(task->base.window);
+  flowing_refresh(task);
   rc = result_OK;
 
 exit:
@@ -465,6 +479,81 @@ static unsigned int flowing_level(int level)
   return (level > 0) ? 55 + level * 40 : 0;
 }
 
+/* the colours of the pixel mode, each for field values below its limit.
+ * Below the first is empty */
+static const struct
+{
+  int           limit;
+  unsigned char r, g, b;
+}
+flowing_bands[] =
+{
+  { FLOWING_FIELD_ONE * 3 / 8, 0x00, 0x00, 0x00 },
+  { FLOWING_FIELD_ONE,         0xC8, 0xF0, 0xFF }, /* spray and surface */
+  { FLOWING_FIELD_ONE * 2,     0x40, 0xB0, 0xFF },
+  { FLOWING_FIELD_ONE * 4,     0x20, 0x48, 0x90 }, /* navy in 16 colours */
+  { FLOWING_FIELD_WALL,        0x18, 0x28, 0x58 }, /* squeezed */
+  { FLOWING_FIELD_WALL + 1,    0xA0, 0x98, 0x90 }
+};
+
+static int flowing_band(int value)
+{
+  int i;
+
+  for (i = 0; value >= flowing_bands[i].limit; i++)
+    ;
+
+  return i;
+}
+
+/* draw the field with its top left at origin, a run of one colour at a time */
+static void flowing_draw_pixels(const flowing_task_t *task,
+                                screen_t             *scr,
+                                point_t               origin)
+{
+  int            i;
+  pixelfmt_any_t pxls[NELEMS(flowing_bands)];
+  int            w, h;
+  int            x, y;
+  int            y0, y1;
+  int            start;
+  int            band, next;
+  int            x0, x1;
+
+  for (i = 0; i < (int) NELEMS(flowing_bands); i++)
+    pxls[i] = screen_colour_to_pixel(scr, colour_rgb(flowing_bands[i].r,
+                                                     flowing_bands[i].g,
+                                                     flowing_bands[i].b));
+
+  w = FLOWING_COLS * task->cw;
+  h = FLOWING_ROWS * task->ch;
+
+  for (y = 0; y < FLOWING_FIELD_H; y++)
+  {
+    y0 = y * h / FLOWING_FIELD_H;
+    y1 = (y + 1) * h / FLOWING_FIELD_H;
+
+    start = 0;
+    band  = flowing_band(task->field[y][0]);
+    for (x = 1; x <= FLOWING_FIELD_W; x++)
+    {
+      next = (x < FLOWING_FIELD_W) ? flowing_band(task->field[y][x]) : -1;
+      if (next == band)
+        continue;
+
+      if (band > 0)
+      {
+        x0 = start * w / FLOWING_FIELD_W;
+        x1 = x * w / FLOWING_FIELD_W;
+        screen_fill_rect_value(scr, origin.x + x0, origin.y + y0,
+                               SIZE2D(x1 - x0, y1 - y0), pxls[band]);
+      }
+      start = x;
+      band  = next;
+    }
+  }
+}
+
 static result_t flowing_redraw(flowing_task_t     *task,
                                const wuss_event_t *event)
 {
@@ -486,6 +575,12 @@ static result_t flowing_redraw(flowing_task_t     *task,
 
   screen_fill_rect(scr, content->x0, content->y0, box_size(content),
                    colour_rgb(0x00, 0x00, 0x00));
+
+  if (task->pixels)
+  {
+    flowing_draw_pixels(task, scr, origin);
+    return result_OK;
+  }
 
   for (row = 0; row < FLOWING_ROWS; row++)
     for (col = 0; col < FLOWING_COLS; col++)
@@ -559,7 +654,12 @@ static result_t flowing_menu_select(flowing_task_t     *task,
   else if (wuss_menu_select_is(event, &task->base.menu, FLOWING_MENU_RESET))
   {
     flowing_sim_restart(&task->sim);
-    wuss_window_invalidate_visible(task->base.window);
+    flowing_refresh(task);
+  }
+  else if (wuss_menu_select_is(event, &task->base.menu, FLOWING_MENU_PIXELS))
+  {
+    task->pixels = !task->pixels;
+    flowing_refresh(task);
   }
 
   flowing_menu_update(task);
@@ -596,7 +696,7 @@ static result_t flowing_idle(flowing_task_t *task)
     }
   }
 
-  wuss_window_invalidate_visible(task->base.window);
+  flowing_refresh(task);
 
   return result_OK;
 }
@@ -675,6 +775,9 @@ static result_t flowing_init(flowing_task_t *task)
   taskapp_save_row(&task->base, task->menu_items, FLOWING_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
 
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FLOWING_MENU_PIXELS, "Pixels",
+                          wuss_MENU_ITEM_DASHED, "P");
+
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FLOWING_MENU_PAUSE, "Pause",
                           wuss_MENU_ITEM_DASHED, "SPACE");
 
@@ -715,7 +818,7 @@ result_t flowing_app_create(wuss_t *wuss)
   static const taskapp_desc_t desc =
   {
     .name          = "Flowing",
-    .purpose       = "Fluid simulation in characters",
+    .purpose       = "Fluid simulation",
     .data_load     = (taskapp_data_load_fn_t) flowing_load,
     .edits         = flowing_edits,
     .instance_size = sizeof(flowing_task_t),

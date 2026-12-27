@@ -106,4 +106,20 @@ char flowing_cell_glyph(const flowing_cell_t *cell);
  * red, green and blue. */
 void flowing_cell_levels(const flowing_cell_t *cell, int levels[3]);
 
+/* ----- the finer picture ----- */
+
+/* The grid again, in samples: this many to a unit, both ways */
+#define FLOWING_SAMPLES 4
+#define FLOWING_FIELD_W (FLOWING_COLS * FLOWING_SAMPLES)
+#define FLOWING_FIELD_H (FLOWING_ROWS * 2 * FLOWING_SAMPLES)
+
+#define FLOWING_FIELD_ONE  256    /* at the centre of a lone particle */
+#define FLOWING_FIELD_WALL 0xFFFF /* more than any fluid gives */
+
+/* how much fluid is around each sample, or FLOWING_FIELD_WALL */
+typedef unsigned short flowing_field_t[FLOWING_FIELD_H][FLOWING_FIELD_W];
+
+/* Fill in field from the particles. It lines up with cells. */
+void flowing_sim_sample(const flowing_sim_t *sim, flowing_field_t field);
+
 #endif /* TASKS_FLOWING_SIM_H */

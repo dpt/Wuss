@@ -361,6 +361,7 @@ shortcuts[] =
   { "Flowing",        NULL                  },
   { "Space",          "Pause"               },
   { "F3",             "Save"                },
+  { "P",              "Pixels"              },
   { "R",              "Reset"               },
   { "<",              "Slower"              },
   { ">",              "Faster"              },

@@ -93,7 +93,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Duckling — desk pet duck that roams the backdrop
   - Fern — parameterised Barnsley fern
   - Fireworks — particle explosions
-  - Flowing — fluid simulation drawn in characters
+  - Flowing — fluid simulation drawn in characters or pixels
   - Greebling — random-scatter greebling pattern
   - Oscillating — Lissajous figures
   - Saturn — the Elite loading-screen planet

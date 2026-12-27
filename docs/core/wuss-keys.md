@@ -118,6 +118,7 @@ Menu shortcuts (fire when the task has the focus):
 | D S H         | Digital, Seconds, 12-hour | clock                                                                                                                                                       |
 | H             | Hull            | curving                                                                                                                                                               |
 | C W M         | Clear, Walls, Markers | fireworks                                                                                                                                                       |
+| P             | Pixels          | flowing                                                                                                                                                               |
 | R             | Random palettes | greebling                                                                                                                                                             |
 | N             | New game        | minesweeping sudoku                                                                                                                                                   |
 | 1-4           | Choose light    | orbing                                                                                                                                                                |

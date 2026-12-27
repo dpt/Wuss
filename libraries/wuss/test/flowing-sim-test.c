@@ -64,10 +64,12 @@ result_t flowingsim_test(const char *resources)
   static const flowing_config_t normal = FLOWING_CONFIG_DEFAULT;
   static const flowing_config_t wild   = { 5, -5, 10, 20 };
 
-  flowing_sim_t *sim;
-  int            i;
-  int            row, col;
-  int            levels[3];
+  static flowing_field_t field;
+
+  flowing_sim_t         *sim;
+  int                    i;
+  int                    row, col;
+  int                    levels[3];
 
   NOT_USED(resources);
 
@@ -106,6 +108,17 @@ result_t flowingsim_test(const char *resources)
   CHECK(sim->nparticles == FLOWING_MAX_PARTICLES);
   for (i = 0; i < 20; i++)
     CHECK(flowing_sim_step(sim, &wild) == result_OK);
+  flowing_sim_sample(sim, field);
+
+  /* walls are solid blocks; the fluid's two particles add up beside one */
+  flowing_sim_load(sim, " #o", 3);
+  flowing_sim_sample(sim, field);
+  CHECK(field[4][4]  == 0); /* just out of the fluid's reach */
+  CHECK(field[4][5]  != FLOWING_FIELD_WALL);
+  CHECK(field[4][6]  == FLOWING_FIELD_WALL);
+  CHECK(field[11][9] == FLOWING_FIELD_WALL);
+  CHECK(field[12][9] != FLOWING_FIELD_WALL);
+  CHECK(field[6][12] == FLOWING_FIELD_ONE + FLOWING_FIELD_ONE / 4);
 
   flowing_sim_discard(sim);
   free(sim);
