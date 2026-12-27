@@ -33,6 +33,7 @@ static const test_t tests[] =
 {
   { "choices",       choices_test       },
   { "filing",        filing_test        },
+  { "flowingsim",    flowingsim_test    },
   { "framingarrange", framingarrange_test },
   { "framingframe",  framingframe_test  },
   { "framinghistory", framinghistory_test },

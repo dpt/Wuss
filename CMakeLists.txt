@@ -455,6 +455,7 @@ if(BUILD_TESTS)
     set(TEST_SOURCES
         apps/test/main.c
         libraries/wuss/test/api-test.c
+        libraries/wuss/test/flowing-sim-test.c
         libraries/wuss/test/gridview-bench-test.c
         libraries/wuss/test/hexing-doc-test.c
         libraries/wuss/test/painting-doc-test.c
@@ -501,6 +502,8 @@ if(BUILD_TESTS)
         libraries/wuss/core/test/pane-test.c
         libraries/wuss/furniture/test/furniture-test.c
         libraries/wuss/furniture/test/toolsprites-test.c
+        apps/wuss/tasks/flowing/flowing-sim.c
+        apps/wuss/tasks/flowing/flowing-sim.h
         apps/wuss/tasks/hexing/hexing-doc.c
         apps/wuss/tasks/hexing/hexing-doc.h
         apps/wuss/tasks/lettering/lettering-face.c
@@ -654,6 +657,9 @@ if(BUILD_APPS)
         apps/wuss/tasks/painting/painting-tools.h
         apps/wuss/tasks/palette/palette.c
         apps/wuss/tasks/fireworks/fireworks.c
+        apps/wuss/tasks/flowing/flowing.c
+        apps/wuss/tasks/flowing/flowing-sim.c
+        apps/wuss/tasks/flowing/flowing-sim.h
         apps/wuss/tasks/pinboard/pinboard.c
         apps/wuss/tasks/framing/framing-arrange.c
         apps/wuss/tasks/framing/framing-arrange.h

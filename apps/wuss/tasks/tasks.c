@@ -151,6 +151,7 @@ g_toys_tasks[] =
 #endif
   { "Fern", fern_app_create },
   { "Fireworks", fireworks_app_create },
+  { "Flowing", flowing_app_create },
   { "Greebling", greebling_app_create },
   { "Oscillating", oscillating_app_create },
   { "Saturn", saturn_app_create },

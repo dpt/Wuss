@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Flowing: a new toy that runs a fluid simulation drawn in coloured characters,
+  after Yusuke Endoh's 2012 IOCCC winner. Drop a text file on it to turn the
+  text into fluid, with `#` for walls.
 - Dithering: the painted mask scales the strength of the dither at each pixel.
   Limit strength and Limit palette on the Mask menu turn each of the mask's uses
   on or off.

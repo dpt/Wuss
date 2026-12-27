@@ -110,10 +110,10 @@ Menu shortcuts (fire when the task has the focus):
 
 | Key           | Action          | Tasks                                                                                                                                                                 |
 | ------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa texturing |
+| F3            | Save / Save as  | ball chars checker clock compositing curving dithering doughnut effecting fern fireworks flowing framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa texturing |
 | Ctrl-R        | Randomise       | checker doughnut fern gradient greebling orbing oscillating saturn sofa texturing                                                                                     |
-| R             | Reset           | checker curving doughnut fern gradient orbing oscillating saturn sofa                                                                                                 |
-| Space         | Pause           | ball dithering doughnut fern fireworks oscillating saturn sofa                                                                                                        |
+| R             | Reset           | checker curving doughnut fern flowing gradient orbing oscillating saturn sofa                                                                                         |
+| Space         | Pause           | ball dithering doughnut fern fireworks flowing oscillating saturn sofa                                                                                                |
 | A C G D       | Add ball, Clear, Gravity, Damping | ball                                                                                                                                                |
 | D S H         | Digital, Seconds, 12-hour | clock                                                                                                                                                       |
 | H             | Hull            | curving                                                                                                                                                               |
@@ -192,6 +192,7 @@ Direct keys:
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
 | fireworks                           | `<` `>`             | Simulation speed down / up                              |
+| flowing                             | `<` `>`             | Simulation speed down / up                              |
 | framing                             | Arrows              | Nudge selection (Shift = 8 pixels)                      |
 | framing                             | Tab / Shift-Tab     | Select the next / previous image and scroll to it       |
 | framing                             | Escape              | Cancel a drag, putting the images back                  |
