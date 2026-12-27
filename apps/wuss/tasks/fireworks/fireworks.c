@@ -27,6 +27,7 @@
 
 #include "../apps.h"
 #include "../common/common.h"
+#include "../common/speedmenu.h"
 #include "../common/taskapp.h"
 
 #define FIREWORKS_NSTYLES 4
@@ -55,8 +56,8 @@ enum
  * chosen intensity, where the menu was opened; Menu > Add > Attractor and
  * Menu > Add > Repeller open a shared Strength dialogue (a 1..100 slider,
  * Cancel/Apply) and add an attractor/repeller there too, at the applied
- * strength; Menu > Colours > Background picks the fill; Menu > Gravity
- * scales every style's pull; Menu > Walls bounces particles off the edges;
+ * strength; Menu > Colours > Background picks the fill; Menu > Speed scales
+ * simulated time (< and > step it); Menu > Gravity scales every style's pull; Menu > Walls bounces particles off the edges;
  * Menu > Markers shows rings round emitters (green),
  * repellers (red) and attractors (orange); Menu > Clear removes every
  * particle and emitter; Menu > Save opens a Save As dialogue (drag its
@@ -68,8 +69,9 @@ enum
 typedef struct fireworks_task
 {
   taskapp_instance_t  base;
-  wuss_menu_item_t    menu_items[8]; /* per-instance, not a shared static */
+  wuss_menu_item_t    menu_items[9]; /* per-instance, not a shared static */
   int                 paused; /* Menu > Pause; idle does nothing while set */
+  speedmenu_t         speeds;
   int                 markers; /* Menu > Markers; rings on emitters etc. */
   wuss_menu_item_t    add_items[3]; /* Add > Emitter / Attractor / Repeller */
   wuss_menu_t         add_menu;
@@ -126,6 +128,7 @@ fireworks_task_t;
 enum
 {
   FIREWORKS_MENU_PAUSE,
+  FIREWORKS_MENU_SPEED,
   FIREWORKS_MENU_SAVE,
   FIREWORKS_MENU_ADD,
   FIREWORKS_MENU_CLEAR,
@@ -389,6 +392,9 @@ static result_t fireworks_init(fireworks_task_t *task)
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FIREWORKS_MENU_PAUSE, "Pause",
                           wuss_MENU_ITEM_NONE, "SPACE");
+
+  task->speeds.rate = SPEEDMENU_NORMAL;
+  speedmenu_init(&task->speeds, task->menu_items, FIREWORKS_MENU_SPEED);
 
   taskapp_save_row(&task->base, task->menu_items, FIREWORKS_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
@@ -917,6 +923,7 @@ static result_t fireworks_mouse(wuss_mouse_action_t action,
     pt->menu_y = y;
 
     wuss_menu_tick_item(&pt->base.menu, FIREWORKS_MENU_PAUSE, pt->paused);
+    speedmenu_set(&pt->speeds, pt->base.menu_handle, pt->speeds.rate);
     wuss_menu_tick_exclusive(&pt->gravity_menu, pt->gravity);
     wuss_menu_tick_item(&pt->base.menu, FIREWORKS_MENU_WALLS,
                         !!(pt->ps.flags & PARTICLE_FLAG_WALLS));
@@ -935,7 +942,8 @@ static result_t fireworks_mouse(wuss_mouse_action_t action,
   return result_OK;
 }
 
-/* a Background pick sets the fill; a "Gravity" pick sets the strength; an
+/* a Background pick sets the fill; a "Speed" pick sets the rate; a "Gravity"
+ * pick sets the strength; an
  * "Add > Emitter" pick adds a steady smoke emitter, as Explosion's
  * playground sets up, at the menu's opening point; "Add > Repeller" and
  * "Add > Attractor" instead hover-open the shared Strength dialogue (see
@@ -968,6 +976,9 @@ static result_t fireworks_menu_select(fireworks_task_t   *pt,
   if (wuss_colourlist_selected(&pt->colours, pt->base.wuss, event))
     return result_OK; /* the next idle tick repaints */
 
+  if (speedmenu_selected(&pt->speeds, pt->base.menu_handle, event))
+    return result_OK;
+
   if (event->data.menu_select.menu == &pt->gravity_menu)
   {
     fireworks_set_gravity(pt, event);
@@ -991,9 +1002,29 @@ static result_t fireworks_menu_select(fireworks_task_t   *pt,
   return result_OK;
 }
 
+/* advance the simulation by scale (at most 1.0) of a physics frame. The engine
+ * pushes with its repellers' full strength on every update, however short, so
+ * weaken them to match for the duration */
+static void fireworks_step(fireworks_task_t *pt, float scale)
+{
+  int i;
+
+  for (i = 0; i < pt->ps.repeller_count; i++)
+    pt->ps.repellers[i].strength *= scale;
+
+  pt->now_ms += (unsigned int) (1000 / PHYSICS_FPS * scale);
+  update_particles(&pt->ps, scale / PHYSICS_FPS);
+
+  for (i = 0; i < pt->ps.repeller_count; i++)
+    pt->ps.repellers[i].strength /= scale;
+}
+
 static result_t fireworks_idle(void *task_data)
 {
   fireworks_task_t *pt;
+  double            scale;
+  int               nsteps;
+  int               i;
 
   pt = task_data;
 
@@ -1012,10 +1043,14 @@ static result_t fireworks_idle(void *task_data)
    * (possibly scrolled/resized) viewport onto that doc, not the simulation
    * bounds particles die against. */
 
-  /* ponytail: one fixed physics step per idle tick, so speed follows the
-   * frame rate; feed a real clock's delta here if that ever matters */
-  pt->now_ms += 1000 / PHYSICS_FPS;
-  update_particles(&pt->ps, 1.0f / PHYSICS_FPS);
+  /* ponytail: a fixed amount of physics per idle tick, so speed follows the
+   * frame rate; feed a real clock's delta here if that ever matters. Fast
+   * rates take several whole steps, not one long one, so that particles
+   * follow the same paths */
+  scale  = speedmenu_scale(&pt->speeds);
+  nsteps = MAX((int) scale, 1);
+  for (i = 0; i < nsteps; i++)
+    fireworks_step(pt, (float) (scale / nsteps));
   fireworks_trail(pt);
 
   if (!is_active(&pt->ps) && pt->ps.width > 0 && pt->ps.height > 0)
@@ -1103,7 +1138,17 @@ static result_t fireworks_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_KEY:
-    return wuss_menu_dispatch_shortcut(pt->base.delegate, &pt->base.menu, event);
+  {
+    result_t rc;
+
+    if (!task_key_is_plain(pt->base.delegate, &pt->base.menu, event, &rc))
+      return rc;
+
+    if (speedmenu_key(&pt->speeds, pt->base.menu_handle, event->data.key.code))
+      return result_OK;
+
+    return result_WUSS_KEY_UNCLAIMED;
+  }
 
   case wuss_EVENT_PRE_SUBMENU_OPEN:
   {

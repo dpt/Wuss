@@ -354,6 +354,8 @@ shortcuts[] =
   { "C",              "Clear"               },
   { "W",              "Walls"               },
   { "M",              "Markers"             },
+  { "<",              "Slower"              },
+  { ">",              "Faster"              },
   { "SELECT",         "Explosion"           },
   { "ADJUST",         "Fleck explosion"     },
   { "Framing",        NULL                  },

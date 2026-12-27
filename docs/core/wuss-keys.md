@@ -169,7 +169,7 @@ Direct keys:
 | appsfiler filing framing            | Page Up / Page Down | Scroll a page                                           |
 | appsfiler filing framing            | Ctrl-Up / Ctrl-Down | Scroll to top / bottom                                  |
 | appsfiler filing framing            | Ctrl-Page Up / Ctrl-Page Down | Scroll to top / bottom                        |
-| ball chars clock fireworks          | menu shortcuts only | as above                                                |
+| ball chars clock                    | menu shortcuts only | as above                                                |
 | checker                             | Left / Right        | Previous / next pattern                                 |
 | checker                             | Up / Down           | Wider / narrower bands                                  |
 | compositing                         | Left / Right        | Previous / next operator                                |
@@ -191,6 +191,7 @@ Direct keys:
 | effecting                           | `+` `=` / `-`       | Zoom in / out                                           |
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
+| fireworks                           | `<` `>`             | Simulation speed down / up                              |
 | framing                             | Arrows              | Nudge selection (Shift = 8 pixels)                      |
 | framing                             | Tab / Shift-Tab     | Select the next / previous image and scroll to it       |
 | framing                             | Escape              | Cancel a drag, putting the images back                  |
