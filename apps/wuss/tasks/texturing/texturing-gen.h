@@ -41,6 +41,7 @@ enum
   TEXTURING_NODE_FILL,                    /* level; no inputs */
   TEXTURING_NODE_MATHS,                   /* operation; inputs A and B */
   TEXTURING_NODE_CURVE,                   /* values through a table */
+  TEXTURING_NODE_RELIEF,                  /* inputs height and base */
   TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
   TEXTURING_NODE_COLOURS,                 /* scheme; no inputs */
   TEXTURING_NODE_SEED,                    /* seed; no inputs */

@@ -13,6 +13,7 @@
 #include "datastruct/nodegraph.h"
 #include "framebuf/colour.h"
 #include "io/path.h"
+#include "utils/rng.h"
 
 #include "../../../apps/wuss/tasks/texturing/texturing-gen.h"
 
@@ -486,6 +487,119 @@ static result_t texturinggen_curve(int *in, int *out)
   return result_OK;
 }
 
+/* Fill tile with noise, 0..255, that does not repeat within it. */
+static void texturinggen_noise(uint32_t seed, int *tile)
+{
+  int i;
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tile[i] = (int) (rng_hash32(seed, (uint32_t) i) & 255);
+}
+
+/* The index of the pixel (37, 201) on from pixel i, wrapped. */
+static int texturinggen_moved(int i)
+{
+  int x, y;
+
+  x = (i % TEXTURING_SIZE + 37) % TEXTURING_SIZE;
+  y = (i / TEXTURING_SIZE + 201) % TEXTURING_SIZE;
+  return y * TEXTURING_SIZE + x;
+}
+
+/* A node of kind treats every pixel alike, the tile's edges included: moving
+ * both its values inputs, at 0 and other, moves its output to match.
+ * tiles[0..3] are overwritten. */
+static result_t texturinggen_wraps(int                             kind,
+                                   const int                      *params,
+                                   int                             other,
+                                   int (*tiles)[TEXTURING_NPIXELS])
+{
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      i;
+
+  texturinggen_noise(SEED, tiles[0]);
+  texturinggen_noise(SEED + 1, tiles[1]);
+  inputs[0]     = tiles[0];
+  inputs[other] = tiles[1];
+  rc = texturinggen_filter(kind, params, inputs, tiles[2]);
+  if (rc != result_OK)
+    return rc;
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tiles[3][texturinggen_moved(i)] = tiles[0][i];
+  memcpy(tiles[0], tiles[3], sizeof(tiles[0]));
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tiles[3][texturinggen_moved(i)] = tiles[1][i];
+  memcpy(tiles[1], tiles[3], sizeof(tiles[1]));
+  rc = texturinggen_filter(kind, params, inputs, tiles[3]);
+  if (rc != result_OK)
+    return rc;
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    if (tiles[3][texturinggen_moved(i)] != tiles[2][i])
+    {
+      printf("texturinggen: %s does not wrap at pixel %d\n",
+             texturing_node_names[kind], i);
+      return result_TEST_FAILED;
+    }
+
+  return result_OK;
+}
+
+/* A Relief of no height is its base, opposite lights give opposite slopes
+ * and it wraps. */
+static result_t texturinggen_relief(int (*tiles)[TEXTURING_NPIXELS])
+{
+  static const int oblique[TEXTURING_NPARAMS] = { 250, 135, 40, 8 };
+
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 100, 0, 100, 3 };
+  int      varies;
+  int      i;
+
+  texturinggen_noise(SEED, tiles[0]);
+  inputs[1] = tiles[0];
+  rc = texturinggen_filter(TEXTURING_NODE_RELIEF, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  if (memcmp(tiles[0], tiles[1], sizeof(tiles[0])) != 0)
+  {
+    printf("texturinggen: flat Relief is not its base\n");
+    return result_TEST_FAILED;
+  }
+
+  inputs[0] = tiles[0];
+  inputs[1] = NULL;
+  for (params[1] = 0; params[1] < 180; params[1] += 45)
+  {
+    rc = texturinggen_filter(TEXTURING_NODE_RELIEF, params, inputs, tiles[1]);
+    if (rc != result_OK)
+      return rc;
+    params[1] += 180;
+    rc = texturinggen_filter(TEXTURING_NODE_RELIEF, params, inputs, tiles[2]);
+    params[1] -= 180;
+    if (rc != result_OK)
+      return rc;
+
+    varies = 0;
+    for (i = 0; i < TEXTURING_NPIXELS; i++)
+    {
+      varies |= tiles[1][i] != 128;
+      if (tiles[1][i] - 128 != 128 - tiles[2][i])
+        break;
+    }
+    if (i < TEXTURING_NPIXELS || !varies)
+    {
+      printf("texturinggen: Relief lit from %d is not opposite\n", params[1]);
+      return result_TEST_FAILED;
+    }
+  }
+
+  return texturinggen_wraps(TEXTURING_NODE_RELIEF, oblique, 1, tiles);
+}
+
 result_t texturinggen_test(const char *resources)
 {
   result_t             rc;
@@ -536,6 +650,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_ramp(got);
   if (rc == result_OK)
     rc = texturinggen_curve(tiles[0], tiles[1]);
+  if (rc == result_OK)
+    rc = texturinggen_relief(tiles);
 
 exit:
   free(tiles);

@@ -87,7 +87,7 @@ The graph window's menu has:
 - **Add**: puts a node at the pointer, from these submenus:
   - **Input**: Fill, Colours, Ramp, Seed and Picture.
   - **Generate**: the 12 generators.
-  - **Adjust**: Tone and Curve.
+  - **Adjust**: Tone, Curve and Relief.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise and Effects.
 - **Delete** (`Delete`): removes the selected node. You cannot delete the
@@ -126,6 +126,10 @@ The other nodes:
   the shape runs over the range and Shift moves its start. Bias and Gain bend
   the result, and 50 leaves it alone. A Sawtooth with one repeat and no shift
   changes nothing.
+- **Relief**: lights its first input as a height field and adds the result to
+  its second, the base. An unlinked input reads as 128. Depth sets the
+  strength. Light and Highlights work as Stone's do. Size is the distance in
+  pixels over which it measures the slope, so higher gives broader relief.
 - **Blend**: mixes an amount of input B into input A.
 - **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
   Difference, Min or Max.

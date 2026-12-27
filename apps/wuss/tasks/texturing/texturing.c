@@ -44,7 +44,7 @@
 /* Fills the content area with a procedural texture that tiles seamlessly:
  * every noise lattice wraps at the tile edge. The texture is the output of a
  * node graph (see texturing-gen.h): generators and constant Fills feed Tone,
- * Curve, Blend and Maths nodes, whose values a Colourise node
+ * Curve, Relief, Blend and Maths nodes, whose values a Colourise node
  * turns into an image in the scheme of the Colours or Ramp node linked to
  * it. A Ramp node's scheme is built from colour stops in a colour ramp
  * editor. Effects nodes each run their own effect stack (see effectstack.h)
@@ -221,6 +221,13 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Shift",      0, 255, 0, TEXTURING_PARAM(2) },
     { "Bias",       0, 100, 0, TEXTURING_PARAM(3) },
     { "Gain",       0, 100, 0, TEXTURING_PARAM(4) }
+  },
+  { /* Relief: how strongly the slopes show, %, Stone's Light and Highlights,
+     * and the pixels from each one to those its slope is taken between */
+    { "Depth",      0, 400, 0, TEXTURING_PARAM(0) },
+    { "Light",      0, 315, 45, TEXTURING_PARAM(1) },
+    { "Highlights", 0, 100, 0, TEXTURING_PARAM(2) },
+    { "Size",       1,   8, 0, TEXTURING_PARAM(3) }
   }
 };
 
@@ -251,7 +258,8 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_NODE_BLEND,  1),
   TEXTURING_CONF(TEXTURING_NODE_FILL,   1),
   TEXTURING_CONF(TEXTURING_NODE_MATHS,  1),
-  TEXTURING_CONF(TEXTURING_NODE_CURVE,  5)
+  TEXTURING_CONF(TEXTURING_NODE_CURVE,  5),
+  TEXTURING_CONF(TEXTURING_NODE_RELIEF, 4)
 };
 
 enum
@@ -292,7 +300,8 @@ texturing_add_groups[] =
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
       TEXTURING_KIND_GRADIENT, TEXTURING_KIND_STRIPES, TEXTURING_KIND_DOTS,
       TEXTURING_KIND_BRICKS } },
-  { "Adjust",   2, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE } },
+  { "Adjust",   3, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE,
+                     TEXTURING_NODE_RELIEF } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    2, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS } }
 };
@@ -1671,6 +1680,8 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Maths");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_CURVE].dialogue);
   wuss_window_set_title(win, "Curve");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_RELIEF].dialogue);
+  wuss_window_set_title(win, "Relief");
 
   /* the starting texture is no change */
   task->modified = false;

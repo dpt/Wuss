@@ -25,7 +25,7 @@ const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Stripes", "Dots", "Bricks", "Tone", "Blend", "Fill", "Maths",
-  "Curve", "Output", "Colours", "Seed", "Colourise",
+  "Curve", "Relief", "Output", "Colours", "Seed", "Colourise",
   "Effects", "Picture", "Ramp"
 };
 
@@ -78,6 +78,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 128                   }, /* Fill: level */
   { TEXTURING_MATHS_ADD   }, /* Maths: operation */
   { TEXTURING_CURVE_SINE, 1, 0, 50, 50 }, /* Curve */
+  { 100, 315, 100,   1      }, /* Relief */
   { 0                     }, /* Output */
   { TEXTURING_SCHEME_SKY  }, /* Colours: scheme */
   { 0                     }, /* Seed: seed, as an int */
@@ -735,6 +736,38 @@ static result_t texturing_curve(const int *params, const int *in, int *out)
   return result_OK;
 }
 
+/* Light height, as Stone lights its own, and add the result to base into
+ * out[]. The slope is taken between the pixels size toward and away from the
+ * light, wrapped so that it still tiles. An unlinked input reads as 128.
+ * params are Relief's. */
+static void texturing_relief(const int *params,
+                             const int *height,
+                             const int *base,
+                             int       *out)
+{
+  int m, depth, light, highlights;
+  int dx, dy;
+  int x, y, slope;
+
+  m          = TEXTURING_SIZE - 1;
+  depth      = params[0] * 256 / 100;
+  light      = CLAMP(params[1] / 45, 0, 7);
+  highlights = params[2] * 256 / 100;
+  dx         = texturing_light[light][0] * params[3];
+  dy         = texturing_light[light][1] * params[3];
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      slope = 0;
+      if (height != NULL)
+        slope = height[((y + dy) & m) * TEXTURING_SIZE + ((x + dx) & m)] -
+                height[((y - dy) & m) * TEXTURING_SIZE + ((x - dx) & m)];
+      if (slope > 0)
+        slope = slope * highlights >> 8;
+      *out++ = (base ? *base++ : 128) + (slope * depth >> 8);
+    }
+}
+
 /* nodegraph_evaluate_t for every kind */
 static result_t texturing_evaluate(void       *state,
                                    void *const inputs[],
@@ -777,6 +810,10 @@ static result_t texturing_evaluate(void       *state,
 
   case TEXTURING_NODE_CURVE:
     rc = texturing_curve(n->params, a, n->out.values);
+    break;
+
+  case TEXTURING_NODE_RELIEF:
+    texturing_relief(n->params, a, b, n->out.values);
     break;
 
   case TEXTURING_NODE_OUTPUT:
@@ -858,6 +895,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Curve", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_VALUES,
     texturing_evaluate, texturing_destroy },
+  { "Relief", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },
+    TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Output", 1, { TEXTURING_TYPE_IMAGE }, nodegraph_NO_OUTPUT,
     texturing_evaluate, texturing_destroy },
   { "Colours", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,
