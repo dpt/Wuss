@@ -156,6 +156,18 @@ A new task with keys gets its own group in the table. Leave out a task's key whe
 
 Before you build or change any task menu, read `apps/wuss/AGENTS.md` and `docs/core/menu-standard.md`.
 
+## Partial updates
+
+When you add a feature that changes what a window shows, always consider partial updates, and implement them. Redraw only what changed:
+
+- Pass the changed box to `wuss_window_invalidate`. For something that moves or changes size, cover its old box and its new box.
+- Use `wuss_window_invalidate_visible` only when all the content can change (e.g. a new image, scale or palette).
+- Limit the work behind the redraw to the same box where you can (e.g. a cached bitmap or tint).
+- In a scaled view, convert the box with `screen_scale_to_dst` (`framebuf/screen.h`), so that rounding leaves no stale pixels.
+- Check the result against a full redraw: take a `png` of each in the headless app and compare them.
+
+If a partial update is not practical, say why when you report the work.
+
 ## Input focus
 
 A transient dialogue that takes the input focus borrows it with `wuss__window_borrow_focus` (`libraries/wuss/core/windows.h`). This records the old focus owner as the dialogue's focus lender. Hiding the dialogue gives the focus back. Do not save and restore the focus yourself. Do not add a closing hook to clear a saved pointer: `wuss_window_destroy` already forgets a lender that closes.
