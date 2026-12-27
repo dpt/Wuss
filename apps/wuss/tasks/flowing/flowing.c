@@ -45,6 +45,15 @@
 /* twice as tall as it is wide, as the simulation's units are */
 #define FLOWING_FONT "RISC-OS-SystemTall Regular"
 
+/* a character cell, in samples of the pixel mode's field */
+#define FLOWING_CELL_W (FLOWING_FIELD_W / FLOWING_COLS)
+#define FLOWING_CELL_H (FLOWING_FIELD_H / FLOWING_ROWS)
+
+/* The boxes redrawn after a step. The window manager keeps 16 for the whole
+ * screen, so leave some for others */
+#define FLOWING_MAX_BOXES 12
+#define FLOWING_MAX_GAP   4 /* unchanged cells worth redrawing to save a box */
+
 /* ponytail: the rest of a longer file is ignored. This is room for every row
  * the simulation keeps, at an average of 1600 characters each */
 #define FLOWING_FILE_MAX 65536
@@ -326,8 +335,12 @@ typedef struct flowing_task
   int                cw, ch;   /* character cell */
   int                ascent;
   flowing_sim_t      sim;
-  int                pixels;   /* draw field, not sim.cells */
-  flowing_field_t    field;    /* only kept up to date if pixels is set */
+  int                pixels;   /* draw bands, not sim.cells */
+  flowing_field_t    field;    /* workspace for bands */
+
+  /* what was last shown in each mode, to find what a step changes */
+  int                looks[FLOWING_ROWS][FLOWING_COLS];
+  unsigned char      bands[FLOWING_FIELD_H][FLOWING_FIELD_W];
 }
 flowing_task_t;
 
@@ -360,15 +373,136 @@ static const confdlg_desc_t g_flowing_conf =
   flowing_applied
 };
 
-/* ----- layouts ----- */
+/* ----- updates ----- */
 
-/* show the simulation as it now is */
+/* the colours of the pixel mode, each for field values below its limit.
+ * Below the first is empty */
+static const struct
+{
+  int           limit;
+  unsigned char r, g, b;
+}
+flowing_bands[] =
+{
+  { FLOWING_FIELD_ONE * 3 / 8, 0x00, 0x00, 0x00 },
+  { FLOWING_FIELD_ONE,         0xC8, 0xF0, 0xFF }, /* spray and surface */
+  { FLOWING_FIELD_ONE * 2,     0x40, 0xB0, 0xFF },
+  { FLOWING_FIELD_ONE * 4,     0x20, 0x48, 0x90 }, /* navy in 16 colours */
+  { FLOWING_FIELD_WALL,        0x18, 0x28, 0x58 }, /* squeezed */
+  { FLOWING_FIELD_WALL + 1,    0xA0, 0x98, 0x90 }
+};
+
+static int flowing_band(int value)
+{
+  int i;
+
+  for (i = 0; value >= flowing_bands[i].limit; i++)
+    ;
+
+  return i;
+}
+
+/* all that decides how a cell is drawn, in one number: 0 if it is empty */
+static int flowing_look(const flowing_cell_t *cell)
+{
+  int levels[3];
+
+  if (cell->corners == 0)
+    return 0;
+
+  flowing_cell_levels(cell, levels);
+
+  return flowing_cell_glyph(cell) |
+         (levels[0] << 8) | (levels[1] << 12) | (levels[2] << 16);
+}
+
+/* bring looks up to date and mark the cells that differ */
+static void flowing_update_looks(flowing_task_t *task,
+                                 unsigned char   changed[FLOWING_ROWS][FLOWING_COLS])
+{
+  int row, col;
+  int look;
+
+  for (row = 0; row < FLOWING_ROWS; row++)
+    for (col = 0; col < FLOWING_COLS; col++)
+    {
+      look = flowing_look(&task->sim.cells[row][col]);
+      if (look == task->looks[row][col])
+        continue;
+
+      task->looks[row][col] = look;
+      changed[row][col]     = 1;
+    }
+}
+
+/* bring bands up to date and mark the cells that differ */
+static void flowing_update_bands(flowing_task_t *task,
+                                 unsigned char   changed[FLOWING_ROWS][FLOWING_COLS])
+{
+  int x, y;
+  int band;
+
+  flowing_sim_sample(&task->sim, task->field);
+
+  for (y = 0; y < FLOWING_FIELD_H; y++)
+    for (x = 0; x < FLOWING_FIELD_W; x++)
+    {
+      band = flowing_band(task->field[y][x]);
+      if (band == task->bands[y][x])
+        continue;
+
+      task->bands[y][x] = band;
+      changed[y / FLOWING_CELL_H][x / FLOWING_CELL_W] = 1;
+    }
+}
+
+/* show the simulation as it now is, redrawing only the cells that differ */
 static void flowing_refresh(flowing_task_t *task)
 {
+  unsigned char changed[FLOWING_ROWS][FLOWING_COLS];
+  box_t         boxes[FLOWING_MAX_BOXES]; /* in cells */
+  int           nboxes;
+  int           row, col;
+  box_t         run;
+  int           i;
+
+  memset(changed, 0, sizeof(changed));
   if (task->pixels)
-    flowing_sim_sample(&task->sim, task->field);
-  wuss_window_invalidate_visible(task->base.window);
+    flowing_update_bands(task, changed);
+  else
+    flowing_update_looks(task, changed);
+
+  nboxes = 0;
+  for (row = 0; row < FLOWING_ROWS; row++)
+  {
+    run = (box_t) BOX_POS_SIZE(0, row, 0, 1);
+    for (col = 0; col < FLOWING_COLS; col++)
+    {
+      if (!changed[row][col])
+        continue;
+
+      if (box_is_empty(&run) || col - run.x1 > FLOWING_MAX_GAP)
+      {
+        /* adds nothing if the run is still empty */
+        (void) box_list_add(boxes, &nboxes, FLOWING_MAX_BOXES, &run);
+        run.x0 = col;
+      }
+      run.x1 = col + 1;
+    }
+    (void) box_list_add(boxes, &nboxes, FLOWING_MAX_BOXES, &run);
+  }
+
+  for (i = 0; i < nboxes; i++)
+  {
+    boxes[i].x0 *= task->cw;
+    boxes[i].y0 *= task->ch;
+    boxes[i].x1 *= task->cw;
+    boxes[i].y1 *= task->ch;
+    wuss_window_invalidate(task->base.window, &boxes[i]);
+  }
 }
+
+/* ----- layouts ----- */
 
 static void flowing_menu_update(flowing_task_t *task)
 {
@@ -479,44 +613,19 @@ static unsigned int flowing_level(int level)
   return (level > 0) ? 55 + level * 40 : 0;
 }
 
-/* the colours of the pixel mode, each for field values below its limit.
- * Below the first is empty */
-static const struct
-{
-  int           limit;
-  unsigned char r, g, b;
-}
-flowing_bands[] =
-{
-  { FLOWING_FIELD_ONE * 3 / 8, 0x00, 0x00, 0x00 },
-  { FLOWING_FIELD_ONE,         0xC8, 0xF0, 0xFF }, /* spray and surface */
-  { FLOWING_FIELD_ONE * 2,     0x40, 0xB0, 0xFF },
-  { FLOWING_FIELD_ONE * 4,     0x20, 0x48, 0x90 }, /* navy in 16 colours */
-  { FLOWING_FIELD_WALL,        0x18, 0x28, 0x58 }, /* squeezed */
-  { FLOWING_FIELD_WALL + 1,    0xA0, 0x98, 0x90 }
-};
-
-static int flowing_band(int value)
-{
-  int i;
-
-  for (i = 0; value >= flowing_bands[i].limit; i++)
-    ;
-
-  return i;
-}
-
-/* draw the field with its top left at origin, a run of one colour at a time */
+/* draw the bands of some cells, a run of one colour at a time. origin is the
+ * top left of the whole grid */
 static void flowing_draw_pixels(const flowing_task_t *task,
                                 screen_t             *scr,
-                                point_t               origin)
+                                point_t               origin,
+                                const box_t          *cells)
 {
   int            i;
   pixelfmt_any_t pxls[NELEMS(flowing_bands)];
   int            w, h;
   int            x, y;
   int            y0, y1;
-  int            start;
+  int            start, end;
   int            band, next;
   int            x0, x1;
 
@@ -528,16 +637,18 @@ static void flowing_draw_pixels(const flowing_task_t *task,
   w = FLOWING_COLS * task->cw;
   h = FLOWING_ROWS * task->ch;
 
-  for (y = 0; y < FLOWING_FIELD_H; y++)
+  end = cells->x1 * FLOWING_CELL_W;
+
+  for (y = cells->y0 * FLOWING_CELL_H; y < cells->y1 * FLOWING_CELL_H; y++)
   {
     y0 = y * h / FLOWING_FIELD_H;
     y1 = (y + 1) * h / FLOWING_FIELD_H;
 
-    start = 0;
-    band  = flowing_band(task->field[y][0]);
-    for (x = 1; x <= FLOWING_FIELD_W; x++)
+    start = cells->x0 * FLOWING_CELL_W;
+    band  = task->bands[y][start];
+    for (x = start + 1; x <= end; x++)
     {
-      next = (x < FLOWING_FIELD_W) ? flowing_band(task->field[y][x]) : -1;
+      next = (x < end) ? task->bands[y][x] : -1;
       if (next == band)
         continue;
 
@@ -560,6 +671,7 @@ static result_t flowing_redraw(flowing_task_t     *task,
   screen_t             *scr;
   const box_t          *content, *bounds;
   point_t               origin;
+  box_t                 cells;
   int                   row, col;
   const flowing_cell_t *cell;
   int                   levels[3];
@@ -576,14 +688,24 @@ static result_t flowing_redraw(flowing_task_t     *task,
   screen_fill_rect(scr, content->x0, content->y0, box_size(content),
                    colour_rgb(0x00, 0x00, 0x00));
 
+  /* the cells that content touches: none if it is beyond the grid */
+  cells.x0 = (content->x0 - origin.x) / task->cw;
+  cells.y0 = (content->y0 - origin.y) / task->ch;
+  cells.x1 = DIVIDE_ROUNDING_UP(content->x1 - origin.x, task->cw);
+  cells.y1 = DIVIDE_ROUNDING_UP(content->y1 - origin.y, task->ch);
+  cells.x1 = MIN(cells.x1, FLOWING_COLS);
+  cells.y1 = MIN(cells.y1, FLOWING_ROWS);
+  if (box_is_empty(&cells))
+    return result_OK;
+
   if (task->pixels)
   {
-    flowing_draw_pixels(task, scr, origin);
+    flowing_draw_pixels(task, scr, origin, &cells);
     return result_OK;
   }
 
-  for (row = 0; row < FLOWING_ROWS; row++)
-    for (col = 0; col < FLOWING_COLS; col++)
+  for (row = cells.y0; row < cells.y1; row++)
+    for (col = cells.x0; col < cells.x1; col++)
     {
       cell = &task->sim.cells[row][col];
       if (cell->corners == 0)
@@ -660,6 +782,7 @@ static result_t flowing_menu_select(flowing_task_t     *task,
   {
     task->pixels = !task->pixels;
     flowing_refresh(task);
+    wuss_window_invalidate_visible(task->base.window);
   }
 
   flowing_menu_update(task);
