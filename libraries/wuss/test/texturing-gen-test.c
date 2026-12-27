@@ -1124,11 +1124,16 @@ static result_t texturinggen_wrap(int (*tiles)[TEXTURING_NPIXELS])
     { EFFECTSTACK_SHARPEN, { { 0 } } },
     { EFFECTSTACK_BLUR,    { { 0 } } },
     { EFFECTSTACK_BLUR,    { { 0 } } },
-    { EFFECTSTACK_BLUR,    { { 0 } } }
+    { EFFECTSTACK_BLUR,    { { 0 } } },
+    { EFFECTSTACK_MEDIAN,  { { 0 } } },
+    { EFFECTSTACK_ERODE,   { { 0 } } },
+    { EFFECTSTACK_DILATE,  { { 0 } } },
+    { EFFECTSTACK_EDGES,   { { 0 } } }
   };
   static const int amounts[] =
   {
-    0, effects_blur_MIN_AMOUNT, 9, effects_blur_MAX_AMOUNT
+    0, effects_blur_MIN_AMOUNT, 9, effects_blur_MAX_AMOUNT,
+    effects_rank_MAX_RADIUS, 1, 2, 100
   };
 
   result_t              rc;
@@ -1144,6 +1149,14 @@ static result_t texturinggen_wrap(int (*tiles)[TEXTURING_NPIXELS])
       {
         el.u.blur.method = i & 1 ? effects_blur_BOX : effects_blur_GAUSSIAN;
         el.u.blur.amount = amounts[i];
+      }
+      else if (el.type == EFFECTSTACK_EDGES)
+      {
+        el.u.strength = amounts[i];
+      }
+      else if (el.type != EFFECTSTACK_SHARPEN)
+      {
+        el.u.radius = amounts[i];
       }
 
       rc = texturinggen_moved_effect(&el, wrap, 0, 0, tiles[0]);
@@ -1404,6 +1417,10 @@ static result_t texturinggen_stack(nodegraph_t *graph, nodegraph_node_t n)
   elements[EFFECTSTACK_HUE].u.hue.hue        = -180;
   elements[EFFECTSTACK_HUE].u.hue.saturation = effects_hue_MAX_SATURATION;
   elements[EFFECTSTACK_HUE].u.hue.lightness  = -7;
+  elements[EFFECTSTACK_MEDIAN].u.radius     = 5;
+  elements[EFFECTSTACK_ERODE].u.radius      = effects_rank_MAX_RADIUS;
+  elements[EFFECTSTACK_DILATE].u.radius     = 3;
+  elements[EFFECTSTACK_EDGES].u.strength    = effects_edges_MAX_STRENGTH;
   elements[EFFECTSTACK_TONE].u.tone         = tonemap_create(NULL);
   elements[i].u.tone                       = tonemap_create(NULL);
 
@@ -1458,6 +1475,14 @@ static int texturinggen_same_stack(const texturinggen_client_t *a,
     if (a->elements[i].type == EFFECTSTACK_HUE &&
         memcmp(&a->elements[i].u.hue, &b->elements[i].u.hue,
                sizeof(a->elements[i].u.hue)) != 0)
+      return 0;
+    if ((a->elements[i].type == EFFECTSTACK_MEDIAN ||
+         a->elements[i].type == EFFECTSTACK_ERODE ||
+         a->elements[i].type == EFFECTSTACK_DILATE) &&
+        a->elements[i].u.radius != b->elements[i].u.radius)
+      return 0;
+    if (a->elements[i].type == EFFECTSTACK_EDGES &&
+        a->elements[i].u.strength != b->elements[i].u.strength)
       return 0;
     if (a->elements[i].type != EFFECTSTACK_TONE)
       continue;

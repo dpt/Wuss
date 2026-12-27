@@ -27,6 +27,10 @@ typedef enum effectstack_type
   EFFECTSTACK_EQUALISE,
   EFFECTSTACK_HUE,
   EFFECTSTACK_INVERT,
+  EFFECTSTACK_MEDIAN,
+  EFFECTSTACK_ERODE,
+  EFFECTSTACK_DILATE,
+  EFFECTSTACK_EDGES,
   EFFECTSTACK__LIMIT
 }
 effectstack_type_t;
@@ -54,6 +58,8 @@ typedef struct effectstack_element
     }
     blur;
     effectstack_hue_t hue;
+    int               radius;   /* of Median, Erode and Dilate */
+    int               strength; /* of Edges, a percentage */
     tonemap_t        *tone; /* owned */
   }
   u;
@@ -61,9 +67,9 @@ typedef struct effectstack_element
 effectstack_element_t;
 
 /* Run one element from src, of a 32bpp format, into dst, which may be the
- * same bitmap. With wrap, blur and sharpen read across each edge to the
- * opposite one, so that a tile stays a tile. Otherwise they repeat the edge
- * pixels. */
+ * same bitmap. With wrap, the effects that look at nearby pixels read across
+ * each edge to the opposite one, so that a tile stays a tile. Otherwise they
+ * repeat the edge pixels. */
 result_t effectstack_apply_element(const effectstack_element_t *el,
                                    int                          wrap,
                                    const bitmap_t              *src,

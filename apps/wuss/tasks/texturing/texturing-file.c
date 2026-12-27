@@ -37,7 +37,7 @@
 static const char *const texturing_effect_names[EFFECTSTACK__LIMIT] =
 {
   "Clear", "Tone", "Grey", "Blur", "Sharpen", "Expand", "Equalise", "Hue",
-  "Invert"
+  "Invert", "Median", "Erode", "Dilate", "Edges"
 };
 
 /* in effects_blur_* order */
@@ -208,6 +208,16 @@ static void texturing_write_effects(FILE                          *f,
     {
       fprintf(f, ", \"hue\": %d, \"saturation\": %d, \"lightness\": %d",
               el->u.hue.hue, el->u.hue.saturation, el->u.hue.lightness);
+    }
+    else if (el->type == EFFECTSTACK_MEDIAN ||
+             el->type == EFFECTSTACK_ERODE ||
+             el->type == EFFECTSTACK_DILATE)
+    {
+      fprintf(f, ", \"radius\": %d", el->u.radius);
+    }
+    else if (el->type == EFFECTSTACK_EDGES)
+    {
+      fprintf(f, ", \"strength\": %d", el->u.strength);
     }
     fprintf(f, " }");
   }
@@ -994,6 +1004,18 @@ static result_t texturing_read_effect(const json_t          *j,
     if (rc == result_OK)
       rc = json_int(j, object, "lightness", -100, 100, &el->u.hue.lightness);
     return rc;
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    el->u.radius = effects_rank_MIN_RADIUS;
+    return json_int(j, object, "radius", effects_rank_MIN_RADIUS,
+                    effects_rank_MAX_RADIUS, &el->u.radius);
+
+  case EFFECTSTACK_EDGES:
+    el->u.strength = 100;
+    return json_int(j, object, "strength", 0, effects_edges_MAX_STRENGTH,
+                    &el->u.strength);
 
   default:
     return result_OK;

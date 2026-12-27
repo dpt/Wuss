@@ -24,8 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Vein and Wires.
 - Texturing: a Seamless node, on the Add > Image menu, which makes a picture
   tile by one of two methods.
-- Effecting and Texturing: two new effects. Hue turns the hue and changes the
-  saturation and lightness. Invert swaps light for dark.
+- Effecting and Texturing: six new effects. Hue turns the hue and changes the
+  saturation and lightness. Invert swaps light for dark. Median removes specks
+  but keeps edges. Erode grows the dark areas and Dilate the light ones. Edges
+  shows the outlines, light on black.
 - Texturing: six more modes for the Maths node: Average, Add wrap, Overlay, Hard
   light, Dodge and Burn.
 - Texturing: the graph window's menu can duplicate a node, mute one so that it
@@ -98,6 +100,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Effecting and Texturing: a Blur's label in the effect list follows its
+  settings as they are edited.
 - Texturing: Blur and Sharpen in an Effects node wrap round the tile, so they no
   longer leave a seam at its edges.
 - Texturing: a node names each of its inputs, level with its disc, and labels

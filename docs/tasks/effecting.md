@@ -33,11 +33,13 @@ The window lists the effects, top to bottom, in the order they run. Under
 the list is a pane:
 
 - **Add** opens a menu of effects: Clear, Tone, Grey, Blur, Sharpen, Expand,
-  Equalise, Hue and Invert. The pick goes on the end of the stack.
-- **Edit** opens the settings of the selected effect. Only Clear (a colour),
-  Tone (a tone map), Blur (Box or Gaussian, and an amount) and Hue (a turn in
-  degrees, saturation and lightness) have settings. Edit is shaded unless one
-  such effect is selected.
+  Equalise, Hue, Invert, Median, Erode, Dilate and Edges. The pick goes on the
+  end of the stack.
+- **Edit** opens the settings of the selected effect. These have settings:
+  Clear (a colour), Tone (a tone map), Blur (Box or Gaussian, and an amount),
+  Hue (a turn in degrees, saturation and lightness), Median, Erode and Dilate
+  (a radius) and Edges (a strength). Edit is shaded unless one such effect is
+  selected.
 - **Delete** removes the selected effects.
 - **Level** (-100% to 200%) mixes the result with the original. 100% is the
   stack's own result, 0% is the original and values beyond extrapolate. A
@@ -80,7 +82,8 @@ drag only blends, so it stays quick on a long stack.
 
 `effectstack_apply_element`, in `effectstack-apply.c`, runs one effect. When
 the stack's `wrap` is set, as Texturing does, it gives the bitmap a border of
-its own opposite edges before a blur or sharpen, then crops the result.
+its own opposite edges before an effect that looks at nearby pixels, then crops
+the result.
 
 A new image resets the mask, as a mask belongs to one image.
 

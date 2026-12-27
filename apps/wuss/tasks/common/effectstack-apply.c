@@ -29,7 +29,14 @@ static int effectstack_reach(const effectstack_element_t *el)
                  effects_blur_MAX_AMOUNT) - 1;
 
   case EFFECTSTACK_SHARPEN:
+  case EFFECTSTACK_EDGES:
     return 1;
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    return CLAMP(el->u.radius, effects_rank_MIN_RADIUS,
+                 effects_rank_MAX_RADIUS);
 
   default:
     return 0;
@@ -137,6 +144,21 @@ result_t effectstack_apply_element(const effectstack_element_t *el,
 
   case EFFECTSTACK_INVERT:
     return effects_invert_apply(src, dst);
+
+  case EFFECTSTACK_MEDIAN:
+    return effects_rank_apply(NULL, src, dst, effects_rank_MEDIAN,
+                              el->u.radius);
+
+  case EFFECTSTACK_ERODE:
+    return effects_rank_apply(NULL, src, dst, effects_rank_MINIMUM,
+                              el->u.radius);
+
+  case EFFECTSTACK_DILATE:
+    return effects_rank_apply(NULL, src, dst, effects_rank_MAXIMUM,
+                              el->u.radius);
+
+  case EFFECTSTACK_EDGES:
+    return effects_edges_apply(NULL, src, dst, el->u.strength);
 
   default:
     return result_BAD_ARG;

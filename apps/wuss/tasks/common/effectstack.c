@@ -52,7 +52,11 @@ static const char *const g_names[EFFECTSTACK__LIMIT] =
   "Expand",
   "Equalise",
   "Hue",
-  "Invert"
+  "Invert",
+  "Median",
+  "Erode",
+  "Dilate",
+  "Edges"
 };
 
 /* the effects' glyphs, in the shared icon pool */
@@ -66,7 +70,11 @@ static const char *const g_glyph_names[EFFECTSTACK__LIMIT] =
   "effect_expand",
   "effect_equalise",
   "effect_hue",
-  "effect_invert"
+  "effect_invert",
+  "effect_median",
+  "effect_erode",
+  "effect_dilate",
+  "effect_edges"
 };
 
 /* ----------------------------------------------------------------------- */
@@ -149,6 +157,10 @@ result_t effectstack_run(effectstack_t  *stack,
 
 void effectstack_changed(effectstack_t *stack, int rechain)
 {
+  /* an element's label may show its settings: refresh the list */
+  if (rechain && stack->list != NULL)
+    (void) wuss_gridview_set_count(stack->list, stack->nelements);
+
   stack->changed(stack->opaque, rechain);
 }
 
@@ -208,6 +220,17 @@ static void effectstack_item(wuss_gridview_t      *gridview,
              g, b);
     break;
   }
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    snprintf(stack->label, sizeof(stack->label), "%s %d", name, el->u.radius);
+    break;
+
+  case EFFECTSTACK_EDGES:
+    snprintf(stack->label, sizeof(stack->label), "%s %d%%", name,
+             el->u.strength);
+    break;
 
   default:
     snprintf(stack->label, sizeof(stack->label), "%s", name);
@@ -336,6 +359,10 @@ static effectstack_element_t *effectstack_editable(effectstack_t *stack)
   case EFFECTSTACK_TONE:
   case EFFECTSTACK_BLUR:
   case EFFECTSTACK_HUE:
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+  case EFFECTSTACK_EDGES:
     return el;
 
   default:
@@ -489,6 +516,16 @@ static result_t effectstack_add(effectstack_t     *stack,
 
   case EFFECTSTACK_HUE:
     el.u.hue.saturation = 100;
+    break;
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    el.u.radius = 2;
+    break;
+
+  case EFFECTSTACK_EDGES:
+    el.u.strength = 100;
     break;
 
   default:
@@ -777,9 +814,7 @@ static result_t effectstack_edit_selected(effectstack_t *stack)
                           &stack->base->menu_handle);
   }
 
-  which = el->type == EFFECTSTACK_TONE ? EFFECTSTACK_EDIT_TONE
-        : el->type == EFFECTSTACK_HUE  ? EFFECTSTACK_EDIT_HUE
-                                       : EFFECTSTACK_EDIT_BLUR;
+  which = effectstack_edit_for(el->type);
   rc = effectstack_edit_pre_show(stack->edit, which);
   if (rc != result_OK)
     return rc;
@@ -899,8 +934,6 @@ static result_t effectstack_menu_select(effectstack_t      *stack,
     {
       el->u.clear = colour;
       effectstack_changed(stack, 1);
-      if (stack->list != NULL)
-        (void) wuss_gridview_set_count(stack->list, stack->nelements);
     }
     return result_OK;
   }
