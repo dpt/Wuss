@@ -37,6 +37,7 @@ enum
   TEXTURING_KIND_STRIPES,
   TEXTURING_KIND_DOTS,
   TEXTURING_KIND_BRICKS,
+  TEXTURING_KIND_SCATTER,
   TEXTURING_NKINDS,
   TEXTURING_NODE_TONE = TEXTURING_NKINDS, /* grain, level; one input */
   TEXTURING_NODE_BLEND,                   /* amount; inputs A and B */
@@ -79,6 +80,24 @@ enum
  * push by instead of that noise. */
 #define TEXTURING_WARP_SEED         1
 #define TEXTURING_WARP_DISPLACEMENT 2
+
+/* Scatter's shapes, its params[3]. */
+enum
+{
+  TEXTURING_SCATTER_CONE,
+  TEXTURING_SCATTER_DOME,
+  TEXTURING_SCATTER_STAR, /* four thin points */
+  TEXTURING_SCATTER_RING,
+  TEXTURING_NSCATTERS
+};
+
+/* What Scatter gives where shapes overlap, its params[4]. */
+enum
+{
+  TEXTURING_OVERLAP_HIGHEST,
+  TEXTURING_OVERLAP_SUM,
+  TEXTURING_NOVERLAPS
+};
 
 /* Maths's operations, its params[0]. Values run 0..255, so Multiply and
  * Screen scale their products back into that range. */

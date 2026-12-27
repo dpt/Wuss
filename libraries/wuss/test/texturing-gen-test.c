@@ -679,6 +679,83 @@ static result_t texturinggen_warp(int (*tiles)[TEXTURING_NPIXELS])
                             TEXTURING_WARP_DISPLACEMENT, tiles);
 }
 
+/* Scatter's cones of one size slope no more steeply than a cone does, across
+ * the tile's edges too, so none is cut short there or by the search for it.
+ * Every shape draws something in 0..255, and a sum is never below the
+ * highest. */
+static result_t texturinggen_scatter(int (*tiles)[TEXTURING_NPIXELS])
+{
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS];
+  int      seed;
+  int      m, limit, x, y, i, v, right, below;
+  int      low, high;
+
+  seed      = 12345;
+  inputs[0] = &seed;
+
+  m         = TEXTURING_SIZE - 1;
+  params[1] = 100;
+  params[2] = 0;
+  params[3] = TEXTURING_SCATTER_CONE;
+  params[4] = TEXTURING_OVERLAP_HIGHEST;
+  for (params[0] = 1; params[0] <= 6; params[0]++)
+  {
+    rc = texturinggen_filter(TEXTURING_KIND_SCATTER, params, inputs, tiles[0]);
+    if (rc != result_OK)
+      return rc;
+
+    /* the radius is a cell, over which it falls by 256; 3 is for rounding */
+    limit = (256 << params[0]) / TEXTURING_SIZE + 3;
+    for (y = 0; y < TEXTURING_SIZE; y++)
+      for (x = 0; x < TEXTURING_SIZE; x++)
+      {
+        v     = tiles[0][y * TEXTURING_SIZE + x];
+        right = tiles[0][y * TEXTURING_SIZE + ((x + 1) & m)];
+        below = tiles[0][((y + 1) & m) * TEXTURING_SIZE + x];
+        if (abs(right - v) > limit || abs(below - v) > limit)
+        {
+          printf("texturinggen: Scatter at scale %d is cut at (%d,%d)\n",
+                 params[0], x, y);
+          return result_TEST_FAILED;
+        }
+      }
+  }
+
+  params[0] = 4;
+  params[2] = 100;
+  for (params[3] = 0; params[3] < TEXTURING_NSCATTERS; params[3]++)
+  {
+    params[4] = TEXTURING_OVERLAP_HIGHEST;
+    rc = texturinggen_filter(TEXTURING_KIND_SCATTER, params, inputs, tiles[0]);
+    if (rc != result_OK)
+      return rc;
+    params[4] = TEXTURING_OVERLAP_SUM;
+    rc = texturinggen_filter(TEXTURING_KIND_SCATTER, params, inputs, tiles[1]);
+    if (rc != result_OK)
+      return rc;
+
+    low  = 255;
+    high = 0;
+    for (i = 0; i < TEXTURING_NPIXELS; i++)
+    {
+      low  = MIN(low, tiles[0][i]);
+      high = MAX(high, tiles[0][i]);
+      if (tiles[1][i] < tiles[0][i])
+        break;
+    }
+    if (i < TEXTURING_NPIXELS || low != 0 || high < 128 || high > 255 ||
+        memcmp(tiles[0], tiles[1], sizeof(tiles[0])) == 0)
+    {
+      printf("texturinggen: Scatter shape %d is wrong\n", params[3]);
+      return result_TEST_FAILED;
+    }
+  }
+
+  return result_OK;
+}
+
 /* A muted node gives its input's own output, a copy of a node takes on its
  * settings, and only what the Output depends on counts as used. */
 static result_t texturinggen_mute(void)
@@ -1380,6 +1457,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_relief(tiles);
   if (rc == result_OK)
     rc = texturinggen_warp(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_scatter(tiles);
   if (rc == result_OK)
     rc = texturinggen_mute();
   if (rc == result_OK)

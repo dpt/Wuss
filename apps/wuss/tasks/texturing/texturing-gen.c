@@ -25,9 +25,9 @@
 const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
-  "Gradient", "Stripes", "Dots", "Bricks", "Tone", "Blend", "Fill", "Maths",
-  "Curve", "Relief", "Warp", "Output", "Colours", "Seed", "Colourise",
-  "Effects", "Picture", "Ramp"
+  "Gradient", "Stripes", "Dots", "Bricks", "Scatter", "Tone", "Blend", "Fill",
+  "Maths", "Curve", "Relief", "Warp", "Output", "Colours", "Seed",
+  "Colourise", "Effects", "Picture", "Ramp"
 };
 
 /* Each node's parameters are ints in its params[], edited by the dialogue
@@ -36,6 +36,18 @@ const char *texturing_node_names[TEXTURING_NNODES] =
  * a whole number, so the texture always tiles. Percentages are turned into
  * 8.8 multipliers once per evaluation, not divided per pixel. */
 #define TEXTURING_PARAM(i) ((i) * sizeof(int))
+
+/* Scatter's shapes, in TEXTURING_SCATTER_* order */
+static const char *const texturing_scatter_names[TEXTURING_NSCATTERS] =
+{
+  "Cone", "Dome", "Star", "Ring"
+};
+
+/* Scatter's overlaps, in TEXTURING_OVERLAP_* order */
+static const char *const texturing_overlap_names[TEXTURING_NOVERLAPS] =
+{
+  "Highest", "Sum"
+};
 
 /* Maths's operations, in TEXTURING_MATHS_* order */
 static const char *const texturing_maths_names[TEXTURING_NMATHS] =
@@ -147,6 +159,17 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Mortar",     0,   8, 0, TEXTURING_PARAM(2) },
     { "Shade",      0, 100, 0, TEXTURING_PARAM(3) }
   },
+  { /* Scatter: log2 of the shapes across, the largest radius against their
+     * average spacing, %, how far each one's size and height fall short of
+     * the most, %, the shape, and what overlapping shapes give */
+    { "Scale",      1,   6, 0, TEXTURING_PARAM(0) },
+    { "Size",      10, 100, 0, TEXTURING_PARAM(1) },
+    { "Variation",  0, 100, 0, TEXTURING_PARAM(2) },
+    { "Shape",      0, TEXTURING_NSCATTERS - 1, 0, TEXTURING_PARAM(3),
+      texturing_scatter_names },
+    { "Overlap",    0, TEXTURING_NOVERLAPS - 1, 0, TEXTURING_PARAM(4),
+      texturing_overlap_names }
+  },
   { /* Tone: the grain's amplitude, and a level added to every value, which
      * moves a stepped scheme's balance between its tones */
     { "Grain",      0, TEXTURING_GRAIN_MAX, 0,
@@ -233,6 +256,8 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 4,   0,  50,   0, 255 }, /* Stripes */
   { 3,  60,  20,   1      }, /* Dots */
   { 4,   2,   2,  25      }, /* Bricks */
+  { 3,  80,  50, TEXTURING_SCATTER_DOME, TEXTURING_OVERLAP_HIGHEST },
+                             /* Scatter */
   { 48,  0                }, /* Tone: grain, level */
   { 50                    }, /* Blend: amount, % of B */
   { 128                   }, /* Fill: level */
@@ -541,6 +566,100 @@ static int texturing_bricks(uint32_t seed,
   return 176 + ((vary - 128) * shade >> 8);
 }
 
+/* The square root of v, 0..65536, rounded down. */
+static int texturing_root(int v)
+{
+  int root, bit;
+
+  root = 0;
+  for (bit = 256; bit > 0; bit >>= 1)
+    if ((root + bit) * (root + bit) <= v)
+      root += bit;
+
+  return root;
+}
+
+/* The height, 0..256, of a Scatter shape of radius 256 at (dx, dy) from its
+ * centre. It is 0 from the radius outward. */
+static int texturing_scatter_shape(int shape, int dx, int dy)
+{
+  int d2, d;
+
+  d2 = dx * dx + dy * dy;
+  if (d2 >= 65536)
+    return 0;
+
+  switch (shape)
+  {
+  case TEXTURING_SCATTER_CONE:
+    return 256 - texturing_root(d2);
+  default:
+  case TEXTURING_SCATTER_DOME:
+    return texturing_root(65536 - d2);
+  case TEXTURING_SCATTER_STAR:
+    d = texturing_root(abs(dx) << 8) + texturing_root(abs(dy) << 8);
+    return MAX(256 - d, 0);
+  case TEXTURING_SCATTER_RING:
+    /* highest at three quarters of the radius, down to 0 at half of it */
+    d = abs(texturing_root(d2) - 192) * 4;
+    return MAX(256 - d, 0);
+  }
+}
+
+/* Shapes strewn over the tile, one at a random place in each cell of a
+ * wrapping 2^log2n grid, 0 between them. size is the largest radius against a
+ * cell and variation how far each shape's radius and height may fall short,
+ * both 8.8 fractions. Where shapes overlap, the result is the highest or,
+ * unclamped, the sum. No radius exceeds a cell, so the 3 x 3 cells around the
+ * pixel hold every shape that reaches it. Measured in 1/16ths of a pixel, so
+ * that small shapes still vary. */
+static int texturing_scatter(uint32_t seed,
+                             int      x,
+                             int      y,
+                             int      log2n,
+                             int      size,
+                             int      variation,
+                             int      shape,
+                             int      overlap)
+{
+  int      log2c, c, mask, cx, cy, out, i, j;
+  int      k;
+  uint32_t h;
+  int      r, dx, dy, v;
+
+  log2c = TEXTURING_LOG2_SIZE + 4 - log2n;
+  c     = 1 << log2c;
+  mask  = (1 << log2n) - 1;
+  x     = x * 16 + 8;
+  y     = y * 16 + 8;
+  cx    = x >> log2c;
+  cy    = y >> log2c;
+  out   = 0;
+  for (j = -1; j <= 1; j++)
+    for (i = -1; i <= 1; i++)
+    {
+      /* an unwrapped place, hashed from the wrapped cell */
+      k  = (((cy + j) & mask) << log2n) | ((cx + i) & mask);
+      h  = rng_hash32(seed, k);
+      r  = size * c >> 8;
+      r -= (r * variation >> 8) * (int) (h >> 24) >> 8;
+      dx = x - (cx + i) * c - (int) (h & (unsigned) (c - 1));
+      dy = y - (cy + j) * c - (int) ((h >> 12) & (unsigned) (c - 1));
+      if (abs(dx) >= r || abs(dy) >= r)
+        continue;
+
+      v  = texturing_scatter_shape(shape, dx * 256 / r, dy * 256 / r);
+      v  = v * (255 - (variation *
+                       (int) (rng_hash32(~seed, k) & 255) >> 8)) >> 8;
+      if (overlap == TEXTURING_OVERLAP_SUM)
+        out += v;
+      else
+        out = MAX(out, v);
+    }
+
+  return out;
+}
+
 /* Fill out[] with a generator kind's unclamped values. */
 static void texturing_fill(uint32_t   seed,
                            int        kind,
@@ -638,6 +757,11 @@ static void texturing_fill(uint32_t   seed,
 
       case TEXTURING_KIND_BRICKS:
         v = texturing_bricks(seed, x, y, param[0], param[1], param[2], mul3);
+        break;
+
+      case TEXTURING_KIND_SCATTER:
+        v = texturing_scatter(seed, x, y, param[0], mul, mul2, param[3],
+                              param[4]);
         break;
       }
 
@@ -1124,6 +1248,7 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   TEXTURING_GENERATOR("Stripes"),
   TEXTURING_GENERATOR("Dots"),
   TEXTURING_GENERATOR("Bricks"),
+  TEXTURING_GENERATOR("Scatter"),
   { "Tone", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Blend", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },

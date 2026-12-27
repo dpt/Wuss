@@ -101,7 +101,7 @@ The graph window's menu has:
 
 - **Add**: puts a node at the pointer, from these submenus:
   - **Input**: Fill, Colours, Ramp, Seed and Picture.
-  - **Generate**: the 12 generators.
+  - **Generate**: the 13 generators.
   - **Adjust**: Tone, Curve, Relief and Warp.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise and Effects.
@@ -146,6 +146,13 @@ the lattice cells across the tile, so higher is finer.
 | Stripes   | Across, Down, Width, Low, High |
 | Dots      | Scale, Size, Softness, Stagger |
 | Bricks    | Courses, Bricks, Mortar, Shade |
+| Scatter   | Scale, Size, Variation, Shape (Cone, Dome, Star or Ring), Overlap (Highest or Sum) |
+
+Scatter strews shapes about, one at a random place in each lattice cell. Size
+is the largest radius, as a percentage of a cell. Variation makes some shapes
+smaller and lower. Overlap sets what overlapping shapes give: the highest of
+them or their sum. For gravel or pebbles, link Domes to a Relief's Height. For
+a night sky, use Stars.
 
 The other nodes:
 
