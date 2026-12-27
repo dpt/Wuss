@@ -671,6 +671,7 @@ if(BUILD_APPS)
         apps/wuss/tasks/framing/framing-frame.h
         apps/wuss/tasks/framing/framing-history.c
         apps/wuss/tasks/framing/framing-history.h
+        apps/wuss/tasks/extracting/extracting.c
         apps/wuss/tasks/framing/framing.c
         apps/wuss/tasks/hexing/hexing.c
         apps/wuss/tasks/bordering/bordering.c

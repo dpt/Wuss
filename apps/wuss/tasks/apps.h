@@ -23,6 +23,7 @@ result_t curving_app_create(wuss_t *wuss);
 result_t dithering_app_create(wuss_t *wuss);
 result_t doughnut_app_create(wuss_t *wuss);
 result_t duckling_app_create(wuss_t *wuss);
+result_t extracting_app_create(wuss_t *wuss);
 result_t fern_app_create(wuss_t *wuss);
 result_t fireworks_app_create(wuss_t *wuss);
 result_t flowing_app_create(wuss_t *wuss);
@@ -56,6 +57,7 @@ int pinboard_is_window(const wuss_window_t *window);
  * with" to list before the apps are installed */
 extern const taskapp_desc_t bordering_desc;
 extern const taskapp_desc_t dithering_desc;
+extern const taskapp_desc_t extracting_desc;
 extern const taskapp_desc_t framing_desc;
 extern const taskapp_desc_t hexing_desc;
 extern const taskapp_desc_t jottings_desc;

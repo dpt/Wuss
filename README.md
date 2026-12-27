@@ -64,6 +64,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - [Bordering](https://github.com/dpt/Wuss/blob/main/docs/tasks/bordering.md) — tiles for the border between two textures
   - [Dithering](https://github.com/dpt/Wuss/blob/main/docs/tasks/dithering.md) — error-diffusion dithering
   - [Effecting](https://github.com/dpt/Wuss/blob/main/docs/tasks/effecting.md) — bitmap effects
+  - [Extracting](https://github.com/dpt/Wuss/blob/main/docs/tasks/extracting.md) — a tile cut from a photograph
   - [Framing](https://github.com/dpt/Wuss/blob/main/docs/tasks/framing.md) — arrange images on a page
   - Gradient — gradient fills
   - [Orbing](https://github.com/dpt/Wuss/blob/main/docs/tasks/orbing.md) — lit sphere designer

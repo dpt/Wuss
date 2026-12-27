@@ -32,6 +32,8 @@ cp "$repo/resources/wuss-tasks/duckling/iconpool/mama_33x34.png" Samples/duck.pn
 mkdir Textures
 cp "$repo/resources/test/wuss/bordering/grass.png" \
    "$repo/resources/test/wuss/bordering/sand.png" Textures
+mkdir Photos
+cp "$repo/resources/test/wuss/extracting/wall.png" Photos
 root=Samples # what Filing shows
 
 # the task's icon, and where Filing shows each sample
@@ -147,6 +149,29 @@ click select 168 74
 wait 5
 click select 227 122
 EOF
+
+root=Photos
+shot extracting Extracting <<EOF
+$close_welcome
+$open_filing
+$(drag "45 404" "$icon")
+click select 28 375
+wait 20
+click select 192 94
+wait 20
+$(drag "261 160" "245 159")
+$(drag "501 160" "428 187")
+$(drag "501 340" "428 313")
+$(drag "261 340" "245 341")
+click menu 300 120
+sleep 0.5
+click select 330 245
+sleep 0.5
+$(drag "210 94" "409 170")
+$(drag "200 62" "67 62")
+click select 560 170
+EOF
+root=Samples
 
 shot filing Tagging <<EOF
 $close_welcome

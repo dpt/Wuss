@@ -108,55 +108,55 @@ Active while the user edits a note. A note is not a writable icon: `jotting_key`
 
 Menu shortcuts (fire when the task has the focus):
 
-| Key           | Action          | Tasks                                                                                                                                                                 |
-| ------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3            | Save / Save as  | ball bordering chars checker clock compositing curving dithering doughnut effecting fern fireworks flowing framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa synthesising texturing |
-| Ctrl-R        | Randomise       | bordering checker doughnut fern gradient greebling orbing oscillating saturn sofa synthesising texturing                                                              |
-| R             | Reset           | checker curving doughnut fern flowing gradient orbing oscillating saturn sofa                                                                                         |
-| Space         | Pause           | ball dithering doughnut fern fireworks flowing oscillating saturn sofa                                                                                                |
-| A C G D       | Add ball, Clear, Gravity, Damping | ball                                                                                                                                                |
-| D S H         | Digital, Seconds, 12-hour | clock                                                                                                                                                       |
-| H             | Hull            | curving                                                                                                                                                               |
-| C W M         | Clear, Walls, Markers | fireworks                                                                                                                                                       |
-| P             | Pixels          | flowing                                                                                                                                                               |
-| R             | Random palettes | greebling                                                                                                                                                             |
-| N             | New game        | minesweeping sudoku                                                                                                                                                   |
-| 1-4           | Choose light    | orbing                                                                                                                                                                |
-| C             | Light colour    | orbing                                                                                                                                                                |
-| M             | Mutate          | orbing texturing                                                                                                                                                      |
-| F8            | Undo            | framing hexing lettering painting                                                                                                                                     |
-| F9            | Redo            | framing hexing lettering painting                                                                                                                                     |
-| Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                         |
-| Delete        | Clear (glyph)   | lettering                                                                                                                                                             |
-| F4            | Find (character) | lettering                                                                                                                                                            |
-| F5            | Goto offset     | hexing                                                                                                                                                                |
-| Ctrl-X C V    | Cut, Copy, Paste (pixels) | painting                                                                                                                                                    |
-| Ctrl-A Z I    | Select all, Clear selection, Invert | lettering painting                                                                                                                                |
-| F Delete      | Fill, Clear selection (foreground, background) | painting                                                                                                                               |
-| Shift-H V     | Flip horizontally, vertically | lettering painting                                                                                                                                      |
-| Shift-R L     | Rotate right, left | painting                                                                                                                                                           |
-| R             | Restart         | sudoku                                                                                                                                                                |
-| F2 F3         | List, Cloud     | tagging                                                                                                                                                               |
-| F4 F5         | Scaling off, on | tagging                                                                                                                                                               |
-| F6            | Sort by name    | tagging                                                                                                                                                               |
-| Ctrl-F3       | Selected first  | tagging                                                                                                                                                               |
-| Ctrl-R K N    | Rename, Delete, New tag | tagging                                                                                                                                                       |
-| Ctrl-A Z      | Select all, Clear selection | filing framing                                                                                                                                            |
-| Insert / Ctrl-D | New directory | filing                                                                                                                                                                |
-| Ctrl-B        | Open parent     | appsfiler filing                                                                                                                                                      |
-| Ctrl-C R N I F T S | Copy, Rename, Count, Info, Find, Set type, Stamp | filing                                                                                                                   |
-| Delete / Ctrl-X | Delete        | filing                                                                                                                                                                |
-| Delete        | Delete          | framing                                                                                                                                                               |
-| Ctrl-F B      | Bring to front, Send to back | framing                                                                                                                                                  |
-| Ctrl-D        | Duplicate       | framing texturing                                                                                                                                                     |
-| G L S         | Show grid, Lock to grid, Snap to grid | framing                                                                                                                                         |
-| F1 / Backspace | Help           | filing                                                                                                                                                                |
-| F2 F3 F4      | Large icons, Small icons, Full info | appsfiler filing                                                                                                                                  |
-| Shift-F1..F4  | Sort by name, type, size, date | filing                                                                                                                                                 |
-| F5 F6 F8 F9   | Confirm all, Verbose, Newer, Confirm deletes | filing                                                                                                                                   |
-| Ctrl-P        | Pause           | zxtask                                                                                                                                                                |
-| Ctrl-] Ctrl-[ | Faster, Slower  | zxtask                                                                                                                                                                |
-| Ctrl-M        | Monochromatic   | zxtask                                                                                                                                                                |
+| Key           | Action          | Tasks                                                                                                                                                                            |
+| ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F3            | Save / Save as  | ball bordering chars checker clock compositing curving dithering doughnut effecting extracting fern fireworks flowing framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa synthesising texturing |
+| Ctrl-R        | Randomise       | bordering checker doughnut fern gradient greebling orbing oscillating saturn sofa synthesising texturing                                                                         |
+| R             | Reset           | checker curving doughnut fern flowing gradient orbing oscillating saturn sofa                                                                                                    |
+| Space         | Pause           | ball dithering doughnut fern fireworks flowing oscillating saturn sofa                                                                                                           |
+| A C G D       | Add ball, Clear, Gravity, Damping | ball                                                                                                                                                           |
+| D S H         | Digital, Seconds, 12-hour | clock                                                                                                                                                                  |
+| H             | Hull            | curving                                                                                                                                                                          |
+| C W M         | Clear, Walls, Markers | fireworks                                                                                                                                                                  |
+| P             | Pixels          | flowing                                                                                                                                                                          |
+| R             | Random palettes | greebling                                                                                                                                                                        |
+| N             | New game        | minesweeping sudoku                                                                                                                                                              |
+| 1-4           | Choose light    | orbing                                                                                                                                                                           |
+| C             | Light colour    | orbing                                                                                                                                                                           |
+| M             | Mutate          | orbing texturing                                                                                                                                                                 |
+| F8            | Undo            | framing hexing lettering painting                                                                                                                                                |
+| F9            | Redo            | framing hexing lettering painting                                                                                                                                                |
+| Ctrl-C V      | Copy, Paste (glyph) | lettering                                                                                                                                                                    |
+| Delete        | Clear (glyph)   | lettering                                                                                                                                                                        |
+| F4            | Find (character) | lettering                                                                                                                                                                       |
+| F5            | Goto offset     | hexing                                                                                                                                                                           |
+| Ctrl-X C V    | Cut, Copy, Paste (pixels) | painting                                                                                                                                                               |
+| Ctrl-A Z I    | Select all, Clear selection, Invert | lettering painting                                                                                                                                           |
+| F Delete      | Fill, Clear selection (foreground, background) | painting                                                                                                                                          |
+| Shift-H V     | Flip horizontally, vertically | lettering painting                                                                                                                                                 |
+| Shift-R L     | Rotate right, left | painting                                                                                                                                                                      |
+| R             | Restart         | sudoku                                                                                                                                                                           |
+| F2 F3         | List, Cloud     | tagging                                                                                                                                                                          |
+| F4 F5         | Scaling off, on | tagging                                                                                                                                                                          |
+| F6            | Sort by name    | tagging                                                                                                                                                                          |
+| Ctrl-F3       | Selected first  | tagging                                                                                                                                                                          |
+| Ctrl-R K N    | Rename, Delete, New tag | tagging                                                                                                                                                                  |
+| Ctrl-A Z      | Select all, Clear selection | filing framing                                                                                                                                                       |
+| Insert / Ctrl-D | New directory | filing                                                                                                                                                                           |
+| Ctrl-B        | Open parent     | appsfiler filing                                                                                                                                                                 |
+| Ctrl-C R N I F T S | Copy, Rename, Count, Info, Find, Set type, Stamp | filing                                                                                                                              |
+| Delete / Ctrl-X | Delete        | filing                                                                                                                                                                           |
+| Delete        | Delete          | framing                                                                                                                                                                          |
+| Ctrl-F B      | Bring to front, Send to back | framing                                                                                                                                                             |
+| Ctrl-D        | Duplicate       | framing texturing                                                                                                                                                                |
+| G L S         | Show grid, Lock to grid, Snap to grid | framing                                                                                                                                                    |
+| F1 / Backspace | Help           | filing                                                                                                                                                                           |
+| F2 F3 F4      | Large icons, Small icons, Full info | appsfiler filing                                                                                                                                             |
+| Shift-F1..F4  | Sort by name, type, size, date | filing                                                                                                                                                            |
+| F5 F6 F8 F9   | Confirm all, Verbose, Newer, Confirm deletes | filing                                                                                                                                              |
+| Ctrl-P        | Pause           | zxtask                                                                                                                                                                           |
+| Ctrl-] Ctrl-[ | Faster, Slower  | zxtask                                                                                                                                                                           |
+| Ctrl-M        | Monochromatic   | zxtask                                                                                                                                                                           |
 
 One label never fires. System F7 (next window) runs ahead of Tagging's F7 (Sort by count). Painting's F fills the selection while there is one. With nothing selected, the menu shades the row and F picks the Fill tool.
 
@@ -191,6 +191,8 @@ Direct keys:
 | effecting                           | T                   | Edit mask (toggles the mask toolbars)                   |
 | effecting                           | `+` `=` / `-`       | Zoom in / out                                           |
 | effecting                           | `1`-`9`             | Zoom 100% to 900%                                       |
+| extracting                          | `+` `=` / `-`       | Zoom in / out                                           |
+| extracting                          | `1`-`9`             | Zoom 100% to 900%                                       |
 | fern                                | Left / Right        | Previous / next seed                                    |
 | fireworks                           | `<` `>`             | Simulation speed down / up                              |
 | flowing                             | `<` `>`             | Simulation speed down / up                              |
@@ -328,13 +330,14 @@ Notes:
 | curving                              | SELECT-drag / ADJUST          | Move a point / next curve kind                                    |
 | curving                              | Wheel                         | Number of segments                                                |
 | dithering effecting                  | SELECT                        | Show or hide the original                                         |
-| dithering effecting painting viewing | Ctrl-Wheel                    | Zoom at the pointer (viewing: not while tiled)                    |
+| dithering effecting extracting painting viewing | Ctrl-Wheel                    | Zoom at the pointer (viewing: not while tiled)                    |
 | dithering                            | Pointer move                  | Move the split (Compare)                                          |
 | dithering palette                    | Double SELECT                 | Edit a palette colour                                             |
 | doughnut                             | SELECT / ADJUST-drag          | Pause / rotate                                                    |
 | doughnut fern saturn sofa            | Wheel                         | Zoom                                                              |
 | duckling                             | SELECT / SELECT-drag          | Poke / move a duckling                                            |
 | effecting texturing                  | SELECT-drag                   | Reorder the effects (list window)                                 |
+| extracting                           | SELECT-drag / ADJUST-drag     | Move the patch, or a corner or edge of it / pan the image         |
 | fern saturn                          | SELECT / ADJUST               | Next / previous seed                                              |
 | fireworks                            | SELECT / ADJUST               | Explosion / fleck explosion                                       |
 | framing                              | SELECT / ADJUST               | Select / toggle an image                                          |
