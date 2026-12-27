@@ -148,7 +148,7 @@ Menu shortcuts (fire when the task has the focus):
 | Delete / Ctrl-X | Delete        | filing                                                                                                                                                                |
 | Delete        | Delete          | framing                                                                                                                                                               |
 | Ctrl-F B      | Bring to front, Send to back | framing                                                                                                                                                  |
-| Ctrl-D        | Duplicate       | framing                                                                                                                                                               |
+| Ctrl-D        | Duplicate       | framing texturing                                                                                                                                                     |
 | G L S         | Show grid, Lock to grid, Snap to grid | framing                                                                                                                                         |
 | F1 / Backspace | Help           | filing                                                                                                                                                                |
 | F2 F3 F4      | Large icons, Small icons, Full info | appsfiler filing                                                                                                                                  |
@@ -247,7 +247,10 @@ Direct keys:
 | texturing                           | Space               | Reseed                                                  |
 | texturing                           | K                   | Next kind                                               |
 | texturing                           | G                   | Next grain                                              |
+| texturing                           | Ctrl-D              | Duplicate node (graph window)                           |
 | texturing                           | Delete              | Delete node (graph window)                              |
+| texturing                           | Ctrl-Delete         | Delete disconnected nodes (graph window)                |
+| texturing                           | M S T               | Mute node, Snap to grid, Tidy (graph window)            |
 | texturing                           | Delete              | Delete effect (list window)                             |
 | texturing                           | Escape              | Reset the effects (stack window)                        |
 | viewing                             | Space / Shift-Space | Next / previous image                                   |
@@ -460,7 +463,7 @@ Used only where the guide is silent.
 | Ctrl-[ / Ctrl-] | Back / forward         |                                                                                                           |
 | Ctrl-Shift-Up   | Parent directory       | Filer only. Done, as the Open parent row.                                                                 |
 | Ctrl-Shift-N    | New directory          | Filer only.                                                                                               |
-| Ctrl-D          | Duplicate              | Text editors use Ctrl-D for Insert date instead. Done in framing.                                         |
+| Ctrl-D          | Duplicate              | Text editors use Ctrl-D for Insert date instead. Done in framing texturing.                               |
 | Ctrl-I          | Get info               | Text editors use Ctrl-I for Italic instead.                                                               |
 | Ctrl-Shift-F    | Toggle maximise        | Done.                                                                                                     |
 | Ctrl-Shift-3    | Save framebuffer PNG   | Done: writes wuss-N.png to the current directory. Not on Emscripten.                                      |

@@ -61,7 +61,8 @@ Colourise. `K` and Randomise keep the Tone's grain and level.
 
 Each node is a box titled with its kind and a number. Its inputs are discs
 on its left edge and its output is a disc on its right. The node's body
-lists its settings. Ports and links are coloured by type:
+names each input beside its disc, then lists the node's settings. Ports and
+links are coloured by type:
 
 - blue: values, a tile of unclamped numbers
 - purple: a colour scheme of 256 colours
@@ -90,9 +91,24 @@ The graph window's menu has:
   - **Adjust**: Tone, Curve, Relief and Warp.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise and Effects.
+- **Duplicate** (`Ctrl-D`): copies the selected node, with its settings and
+  the links into its inputs. You cannot duplicate the Output.
 - **Delete** (`Delete`): removes the selected node. You cannot delete the
   Output.
-- **Tidy**: lays the nodes out again.
+- **Delete disconnected** (`Ctrl-Delete`): removes every node that the Output
+  does not depend on, whether or not it has links.
+- **Mute** (`M`): makes the selected node pass its input through unchanged,
+  until you pick Mute again. A muted node shows "Muted" and hides its
+  settings.
+  You can mute a node that has an input of its output's type: Tone, Curve,
+  Relief, Warp, Blend, Maths and Effects. It passes its first linked input of
+  that type, but a Relief prefers its base.
+- **Snap to grid** (`S`): when ticked, as it is at first, nodes that you drag,
+  add, duplicate or tidy land on the grid behind them.
+- **Tidy** (`T`): lays the nodes out again.
+
+A new node goes to the nearest place that is clear of the other nodes. MENU
+over a node selects it, so these rows act on it.
 
 Closing the texture window closes the graph window and every effect stack
 too.
@@ -126,13 +142,13 @@ The other nodes:
   the shape runs over the range and Shift moves its start. Bias and Gain bend
   the result, and 50 leaves it alone. A Sawtooth with one repeat and no shift
   changes nothing.
-- **Relief**: lights its first input as a height field and adds the result to
-  its second, the base. An unlinked input reads as 128. Depth sets the
+- **Relief**: lights its Height input as a height field and adds the result to
+  its Base input. An unlinked input reads as 128. Depth sets the
   strength. Light and Highlights work as Stone's do. Size is the distance in
   pixels over which it measures the slope, so higher gives broader relief.
 - **Warp**: pushes its first input about by up to Amount pixels, both ways or
   only across or down. The push comes from noise, set by the seed input,
-  Scale and Detail. Link values to the third input to push by them instead.
+  Scale and Detail. Link values to the Displace input to push by them instead.
   Values of 128 then push nowhere, and the seed, Scale and Detail do nothing.
 - **Blend**: mixes an amount of input B into input A.
 - **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
@@ -168,6 +184,10 @@ The tile edge is a power of two (`TEXTURING_LOG2_SIZE`), so every lattice
 step is a shift and a mask. Every lattice is a power of two and every band
 count is a whole number, so the texture always tiles. Percentages become 8.8
 multipliers once per evaluation, not a divide per pixel.
+
+A muted node's output is a pointer to its input's, so muting copies nothing.
+With no linked input it gives nothing, and the nodes it feeds read that input
+as unlinked.
 
 A parameter change dirties every node and evaluates the graph again, as the
 dialogue does not say which node it edited.

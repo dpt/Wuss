@@ -549,6 +549,30 @@ static void effectstack_free_element(effectstack_element_t *el)
     tonemap_destroy(el->u.tone);
 }
 
+result_t effectstack_copy(effectstack_t *stack, const effectstack_t *from)
+{
+  effectstack_element_t el;
+  int                   i;
+
+  stack->level = from->level;
+  for (i = 0; i < from->nelements; i++)
+  {
+    if (array_grow((void **) &stack->elements, sizeof(stack->elements[0]),
+                   stack->nelements, &stack->allocated, 1, 8))
+      return result_OOM;
+
+    el = from->elements[i];
+    if (el.type == EFFECTSTACK_TONE)
+    {
+      el.u.tone = tonemap_copy(el.u.tone);
+      if (el.u.tone == NULL)
+        return result_OOM;
+    }
+    stack->elements[stack->nelements++] = el;
+  }
+  return result_OK;
+}
+
 /* Deletes every selected element. */
 static void effectstack_delete_selected(effectstack_t *stack)
 {

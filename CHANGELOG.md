@@ -13,6 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Texturing: three new nodes on the graph window's Add > Adjust menu. Curve
   reshapes values through a repeating curve, Relief lights them as a height
   field and Warp pushes them about by noise or by another node's values.
+- Texturing: the graph window's menu can duplicate a node, mute one so that it
+  passes its input through and delete every node that the Output does not depend
+  on. MENU over a node selects it.
+- Texturing: the graph window has a grid behind it, which nodes snap to. Snap to
+  grid on its menu turns that off. `wuss_nodeview_set_snap` does so for any node
+  view.
+- `wuss_nodeview_place`: moves a node to the nearest place clear of the others.
+  Texturing's new nodes no longer land on top of old ones.
 - Flowing: a new toy that runs a fluid simulation drawn in coloured characters,
   after Yusuke Endoh's 2012 IOCCC winner. Drop a text file on it to turn the
   text into fluid, with `#` for walls.
@@ -68,6 +76,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Texturing: a node names each of its inputs, level with its disc, and labels
+  every setting, such as Warp's Direction.
 - A window that scrolls under a drag no longer keeps parts of the drag's box or
   image.
 - Lettering: in the preview, a click on the last character of a line opens its

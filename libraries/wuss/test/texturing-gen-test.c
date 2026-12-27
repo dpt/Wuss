@@ -676,6 +676,117 @@ static result_t texturinggen_warp(int (*tiles)[TEXTURING_NPIXELS])
                             TEXTURING_WARP_DISPLACEMENT, tiles);
 }
 
+/* A muted node gives its input's own output, a copy of a node takes on its
+ * settings, and only what the Output depends on counts as used. */
+static result_t texturinggen_mute(void)
+{
+  static const int level[TEXTURING_NPARAMS] = { 90 };
+
+  result_t         rc;
+  texturing_ctx_t  ctx;
+  nodegraph_t     *graph;
+  nodegraph_node_t fill, tone, relief, copy, output;
+  int              nunused;
+
+  memset(&ctx, 0, sizeof(ctx));
+
+  rc = nodegraph_create(NULL, &graph);
+  if (rc != result_OK)
+    return rc;
+
+  rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_FILL, level, 0, 0,
+                          &fill);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_TONE, NULL, 0, 0,
+                            &tone);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_RELIEF, NULL, 0, 0,
+                            &relief);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_FILL, NULL, 0, 0,
+                            &copy);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, fill, tone, 0);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, tone, relief, 0);
+  if (rc == result_OK)
+    rc = nodegraph_link(graph, fill, relief, 1);
+  if (rc != result_OK)
+    goto exit;
+
+  /* a Tone passes its input; a Relief its base, not its height */
+  texturing_node(graph, relief)->muted = 1;
+  rc = nodegraph_evaluate(graph);
+  if (rc != result_OK)
+    goto exit;
+  if (nodegraph_output(graph, relief) != nodegraph_output(graph, fill))
+  {
+    printf("texturinggen: muted Relief did not pass its base\n");
+    rc = result_TEST_FAILED;
+    goto exit;
+  }
+
+  texturing_node(graph, tone)->muted = 1;
+  nodegraph_dirty(graph, tone);
+  rc = nodegraph_evaluate(graph);
+  if (rc != result_OK)
+    goto exit;
+  if (nodegraph_output(graph, tone) != nodegraph_output(graph, fill))
+  {
+    printf("texturinggen: muted Tone did not pass its input\n");
+    rc = result_TEST_FAILED;
+    goto exit;
+  }
+
+  /* with nothing to pass it reads as unlinked */
+  (void) nodegraph_unlink(graph, tone, 0);
+  rc = nodegraph_evaluate(graph);
+  if (rc != result_OK)
+    goto exit;
+  if (nodegraph_output(graph, tone) != NULL ||
+      texturing_can_mute(TEXTURING_NODE_FILL) ||
+      texturing_can_mute(TEXTURING_NODE_COLOURISE) ||
+      texturing_can_mute(TEXTURING_NODE_OUTPUT) ||
+      !texturing_can_mute(TEXTURING_NODE_EFFECTS))
+  {
+    printf("texturinggen: wrong nodes can mute\n");
+    rc = result_TEST_FAILED;
+    goto exit;
+  }
+
+  texturing_node_copy(texturing_node(graph, copy),
+                      texturing_node(graph, fill));
+  if (texturing_node(graph, copy)->params[0] != level[0])
+  {
+    printf("texturinggen: copy has the wrong level\n");
+    rc = result_TEST_FAILED;
+    goto exit;
+  }
+
+  /* a chain is all used, until its Output is cut off */
+  rc = texturing_chain(graph, &ctx, 1, TEXTURING_KIND_CLOUDS, NULL,
+                       (const texturing_tone_t *)
+                       texturing_defaults[TEXTURING_NODE_TONE], 0);
+  if (rc != result_OK)
+    goto exit;
+  nunused = texturing_mark_used(graph);
+  for (output = nodegraph_next(graph, nodegraph_NONE);
+       texturing_node(graph, output)->kind != TEXTURING_NODE_OUTPUT;
+       output = nodegraph_next(graph, output))
+    ;
+  (void) nodegraph_unlink(graph, output, 0);
+  if (nunused != 0 || texturing_mark_used(graph) != 5 ||
+      !texturing_node(graph, output)->used)
+  {
+    printf("texturinggen: wrong nodes are used\n");
+    rc = result_TEST_FAILED;
+  }
+
+exit:
+  nodegraph_destroy(graph);
+  return rc;
+}
+
 result_t texturinggen_test(const char *resources)
 {
   result_t             rc;
@@ -730,6 +841,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_relief(tiles);
   if (rc == result_OK)
     rc = texturinggen_warp(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_mute();
 
 exit:
   free(tiles);

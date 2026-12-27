@@ -833,6 +833,8 @@ static void texturing_warp(uint32_t   seed,
     }
 }
 
+static void *texturing_passed(int kind, void *const inputs[]);
+
 /* nodegraph_evaluate_t for every kind */
 static result_t texturing_evaluate(void       *state,
                                    void *const inputs[],
@@ -847,6 +849,13 @@ static result_t texturing_evaluate(void       *state,
   n  = state;
   a  = inputs[0];
   b  = inputs[1];
+
+  if (n->muted)
+  {
+    /* the source's own output, so no copy; NULL reads as unlinked */
+    *output = texturing_passed(n->kind, inputs);
+    return result_OK;
+  }
 
   switch (n->kind)
   {
@@ -986,6 +995,36 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
     texturing_destroy }
 };
 
+int texturing_can_mute(int kind)
+{
+  const nodegraph_class_t *cls;
+  int                      i;
+
+  cls = &texturing_classes[kind];
+  for (i = 0; i < cls->ninputs; i++)
+    if (cls->input_types[i] == cls->output_type)
+      return 1;
+  return 0;
+}
+
+/* What a muted node of kind gives: its first linked input of its output's
+ * type, or NULL. A Relief prefers its base, as that is what no relief at all
+ * leaves. */
+static void *texturing_passed(int kind, void *const inputs[])
+{
+  const nodegraph_class_t *cls;
+  int                      i;
+
+  if (kind == TEXTURING_NODE_RELIEF && inputs[1] != NULL)
+    return inputs[1];
+
+  cls = &texturing_classes[kind];
+  for (i = 0; i < cls->ninputs; i++)
+    if (cls->input_types[i] == cls->output_type && inputs[i] != NULL)
+      return inputs[i];
+  return NULL;
+}
+
 result_t texturing_node_add(nodegraph_t           *graph,
                             const texturing_ctx_t *ctx,
                             int                    kind,
@@ -1003,6 +1042,8 @@ result_t texturing_node_add(nodegraph_t           *graph,
 
   n->ctx    = ctx;
   n->kind   = kind;
+  n->muted  = 0;
+  n->used   = 0;
   n->client = NULL;
   memcpy(n->params, params ? params : texturing_defaults[kind],
          sizeof(n->params));
@@ -1057,6 +1098,52 @@ texturing_node_t *texturing_node(nodegraph_t *graph, nodegraph_node_t node)
   return nodegraph_state(graph, node);
 }
 
+void texturing_node_copy(texturing_node_t *to, const texturing_node_t *from)
+{
+  void *client;
+
+  /* a Picture's image is in its out, so that goes too */
+  client     = to->client;
+  *to        = *from;
+  to->client = client;
+}
+
+/* Mark node and all it depends on. */
+static void texturing_mark(nodegraph_t *graph, nodegraph_node_t node)
+{
+  texturing_node_t *n;
+  int               i;
+
+  n = texturing_node(graph, node);
+  if (n == NULL || n->used)
+    return;
+
+  n->used = 1;
+  for (i = 0; i < nodegraph_class(graph, node)->ninputs; i++)
+    texturing_mark(graph, nodegraph_source(graph, node, i));
+}
+
+int texturing_mark_used(nodegraph_t *graph)
+{
+  nodegraph_node_t n;
+  int              nunused;
+
+  for (n = nodegraph_next(graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(graph, n))
+    texturing_node(graph, n)->used = 0;
+
+  for (n = nodegraph_next(graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(graph, n))
+    if (texturing_node(graph, n)->kind == TEXTURING_NODE_OUTPUT)
+      texturing_mark(graph, n);
+
+  nunused = 0;
+  for (n = nodegraph_next(graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(graph, n))
+    nunused += !texturing_node(graph, n)->used;
+  return nunused;
+}
+
 result_t texturing_chain(nodegraph_t            *graph,
                          const texturing_ctx_t  *ctx,
                          uint32_t                seed,
@@ -1082,23 +1169,23 @@ result_t texturing_chain(nodegraph_t            *graph,
   sparams[0] = (int) seed;
 
   /* a row with room between nodes for the links to show, the Seed, Colours
-   * and Output below */
-  rc = texturing_node_add(graph, ctx, kind, params, 24, 32, &gen);
+   * and Output below, all on the node view's 16-pixel grid */
+  rc = texturing_node_add(graph, ctx, kind, params, 16, 32, &gen);
   if (rc == result_OK)
-    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_TONE, tparams, 184,
+    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_TONE, tparams, 176,
                             32, &tn);
   if (rc == result_OK)
-    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_COLOURISE, NULL, 344,
+    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_COLOURISE, NULL, 336,
                             32, &cz);
   if (rc == result_OK)
-    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_OUTPUT, NULL, 344,
-                            120, &out);
+    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_OUTPUT, NULL, 336,
+                            128, &out);
   if (rc == result_OK)
-    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_COLOURS, cparams, 184,
-                            120, &col);
+    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_COLOURS, cparams, 176,
+                            128, &col);
   if (rc == result_OK)
-    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_SEED, sparams, 24,
-                            120, &sd);
+    rc = texturing_node_add(graph, ctx, TEXTURING_NODE_SEED, sparams, 16,
+                            128, &sd);
   if (rc == result_OK)
     rc = nodegraph_link(graph, sd, gen, TEXTURING_GENERATOR_SEED);
   if (rc == result_OK)

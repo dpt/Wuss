@@ -153,6 +153,8 @@ typedef struct texturing_node
   const texturing_ctx_t *ctx;
   int                    kind;
   int                    params[TEXTURING_NPARAMS];
+  int                    muted; /* pass an input through, unprocessed */
+  int                    used;  /* set by texturing_mark_used */
   void                  *client;
   colour_stop_t          stops[TEXTURING_RAMP_MAX_STOPS];
   int                    nstops;
@@ -226,6 +228,18 @@ result_t texturing_picture_load(texturing_node_t *n, const char *path);
 
 /* The node's state, as passed to texturing_node_add. */
 texturing_node_t *texturing_node(nodegraph_t *graph, nodegraph_node_t node);
+
+/* Make to, a new node, a copy of from, of the same kind, but for its client.
+ * The caller links it up. */
+void texturing_node_copy(texturing_node_t *to, const texturing_node_t *from);
+
+/* Non-zero if a node of kind can be muted: it has an input of its output's
+ * type to pass through. */
+int texturing_can_mute(int kind);
+
+/* Set each node's used to whether an Output depends on it. Return how many
+ * nodes none does. */
+int texturing_mark_used(nodegraph_t *graph);
 
 /* Empty graph and fill it with a generator of kind feeding a Tone feeding a
  * Colourise feeding the Output, a Seed node of seed feeding the generator

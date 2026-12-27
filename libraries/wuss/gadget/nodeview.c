@@ -31,11 +31,12 @@
                                  45-degree chamfer, so looks squared off */
 #define NODEVIEW_PORT     8   /* port disc diameter */
 #define NODEVIEW_OVERHANG (NODEVIEW_PORT / 2 + 1) /* port reach past the box */
-#define NODEVIEW_PITCH    20  /* vertical spacing of input ports */
+#define NODEVIEW_PITCH    20  /* vertical spacing of input ports if no font */
 #define NODEVIEW_PAD      6   /* space round the title and the ports */
 #define NODEVIEW_SLOP     2   /* extra pixels round a port that still hit */
 #define NODEVIEW_MAX_LINES 8  /* most lines of settings a node shows */
 #define NODEVIEW_TEXT     32  /* bytes in a settings label or value */
+#define NODEVIEW_GRID     16  /* spacing of the background's grid */
 #define NODEVIEW_DOC_W    1024
 #define NODEVIEW_DOC_H    768
 
@@ -62,6 +63,8 @@ struct wuss_nodeview
   nodegraph_node_t             drag_node;
   point_t                      drag_point; /* MOVE: grab offset; LINK: end */
   int                          ntype_colours;
+  int                          snap; /* nodes move from line to line of the
+                                      * grid */
 };
 
 /* ----------------------------------------------------------------------- */
@@ -70,6 +73,27 @@ static int nodeview_line_h(const wuss_nodeview_t *nv)
 {
   return wuss__fontset_height(&nv->window->task->wuss->fonts,
                               wuss_FONT_SLOT_REGULAR);
+}
+
+/* Keep a node's x or y in 0..max and, if snapping, on the nearest grid line. */
+static int nodeview_snap(const wuss_nodeview_t *nv, int pos, int max)
+{
+  if (nv->snap)
+  {
+    pos = FLOOR_DIV(pos + NODEVIEW_GRID / 2, NODEVIEW_GRID) * NODEVIEW_GRID;
+    max = max / NODEVIEW_GRID * NODEVIEW_GRID;
+  }
+  return CLAMP(pos, 0, max);
+}
+
+/* Vertical spacing of input ports: a line, so that input i is level with line
+ * i of the body, which can name it. */
+static int nodeview_pitch(const wuss_nodeview_t *nv)
+{
+  int line_h;
+
+  line_h = nodeview_line_h(nv);
+  return line_h > 0 ? line_h : NODEVIEW_PITCH;
 }
 
 static int nodeview_title_h(const wuss_nodeview_t *nv)
@@ -112,25 +136,28 @@ static box_t nodeview_node_box(const wuss_nodeview_t *nv, nodegraph_node_t n)
 
   cls = nodegraph_class(nv->graph, n);
   (void) nodegraph_get_pos(nv->graph, n, &x, &y);
-  body_h = MAX(MAX(cls->ninputs, 1) * NODEVIEW_PITCH,
-               nodeview_nlines(nv, n) * nodeview_line_h(nv));
+  body_h = nodeview_nlines(nv, n) * nodeview_line_h(nv);
+  body_h = MAX(body_h, MAX(cls->ninputs, 1) * nodeview_pitch(nv));
   return (box_t) BOX_POS_SIZE(x, y, NODEVIEW_NODE_W,
                               nodeview_title_h(nv) + body_h +
                               NODEVIEW_PAD * 2);
 }
 
-/* Centre of input port i, or of the output port when i is -1. */
+/* Centre of input port i, level with line i of the body, or of the output
+ * port, level with the first line, when i is -1. */
 static point_t nodeview_port(const wuss_nodeview_t *nv,
                              nodegraph_node_t       n,
                              int                    i)
 {
   int x, y;
+  int pitch;
 
   (void) nodegraph_get_pos(nv->graph, n, &x, &y);
-  y += nodeview_title_h(nv) + NODEVIEW_PAD + NODEVIEW_PITCH / 2;
+  pitch = nodeview_pitch(nv);
+  y    += nodeview_title_h(nv) + NODEVIEW_PAD + pitch / 2;
   if (i < 0)
     return POINT(x + NODEVIEW_NODE_W, y);
-  return POINT(x, y + i * NODEVIEW_PITCH);
+  return POINT(x, y + i * pitch);
 }
 
 static int nodeview_near(point_t port, point_t p)
@@ -399,6 +426,35 @@ static void nodeview_draw_line(screen_t *scr,
                    b.y + origin.y, colour);
 }
 
+/* Draw the grid's lines: only those in the area being redrawn, and matching
+ * their colour to the screen only once. */
+static void nodeview_draw_grid(const wuss_t *wuss,
+                               screen_t     *scr,
+                               const box_t  *area,
+                               point_t       origin)
+{
+  box_t          clip;
+  pixelfmt_any_t pxl;
+  int            x, y;
+
+  if (screen_get_clip(scr, &clip) || box_intersection(&clip, area, &clip))
+    return;
+
+  pxl = screen_colour_to_pixel(scr, wuss->palette[wuss->bevel.light]);
+
+  x = origin.x + FLOOR_DIV(clip.x0 - origin.x + NODEVIEW_GRID - 1,
+                           NODEVIEW_GRID) * NODEVIEW_GRID;
+  for (; x < clip.x1; x += NODEVIEW_GRID)
+    screen_fill_rect_value(scr, x, clip.y0, SIZE2D(1, clip.y1 - clip.y0),
+                           pxl);
+
+  y = origin.y + FLOOR_DIV(clip.y0 - origin.y + NODEVIEW_GRID - 1,
+                           NODEVIEW_GRID) * NODEVIEW_GRID;
+  for (; y < clip.y1; y += NODEVIEW_GRID)
+    screen_fill_rect_value(scr, clip.x0, y, SIZE2D(clip.x1 - clip.x0, 1),
+                           pxl);
+}
+
 static void nodeview_redraw(wuss_nodeview_t *nv, const wuss_event_t *event)
 {
   wuss_t                  *wuss;
@@ -416,6 +472,7 @@ static void nodeview_redraw(wuss_nodeview_t *nv, const wuss_event_t *event)
   fg     = wuss->palette[wuss->button.fg];
 
   wuss__fill_window_body(wuss, scr, event->data.redraw.content, origin);
+  nodeview_draw_grid(wuss, scr, event->data.redraw.content, origin);
 
   /* links under the nodes */
   for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;
@@ -543,10 +600,10 @@ static int nodeview_move(wuss_nodeview_t *nv, point_t p)
   case NODEVIEW_DRAG_MOVE:
     nodeview_invalidate_node(nv, nv->drag_node, 1);
     (void) nodegraph_set_pos(nv->graph, nv->drag_node,
-                             CLAMP(p.x - nv->drag_point.x, 0,
-                                   NODEVIEW_DOC_W - NODEVIEW_NODE_W),
-                             CLAMP(p.y - nv->drag_point.y, 0,
-                                   NODEVIEW_DOC_H - NODEVIEW_PITCH));
+                             nodeview_snap(nv, p.x - nv->drag_point.x,
+                                           NODEVIEW_DOC_W - NODEVIEW_NODE_W),
+                             nodeview_snap(nv, p.y - nv->drag_point.y,
+                                           NODEVIEW_DOC_H - NODEVIEW_PITCH));
     nodeview_invalidate_node(nv, nv->drag_node, 1);
     break;
 
@@ -754,15 +811,116 @@ result_t wuss_nodeview_tidy(wuss_nodeview_t *nv)
        * ponytail: a graph too big for the document piles up at its edge;
        * grow the document to fit if graphs get that big */
       (void) nodegraph_set_pos(nv->graph, nodes[i],
-                               MIN(x, NODEVIEW_DOC_W - NODEVIEW_NODE_W),
-                               MIN(t, NODEVIEW_DOC_H - NODEVIEW_PITCH));
+                               nodeview_snap(nv, x, NODEVIEW_DOC_W -
+                                                    NODEVIEW_NODE_W),
+                               nodeview_snap(nv, t, NODEVIEW_DOC_H -
+                                                    NODEVIEW_PITCH));
       box = nodeview_node_box(nv, nodes[i]);
       y   = box.y1 + NODEVIEW_TIDY_ROW;
+      if (nv->snap) /* a line, so that snapping cannot close the gap */
+        y = DIVIDE_ROUNDING_UP(y, NODEVIEW_GRID) * NODEVIEW_GRID;
     }
   }
 
   nv->alloc.free(block);
   nodeview_invalidate(nv);
+  return result_OK;
+}
+
+result_t wuss_nodeview_place(wuss_nodeview_t *nv, nodegraph_node_t node)
+{
+  int              count;
+  nodegraph_node_t n;
+  box_t           *boxes;
+  box_t            box;
+  size2d_t         size;
+  point_t          max, wanted, p, best;
+  int              i, j, k;
+  int              distance, nearest;
+
+  if (nodegraph_class(nv->graph, node) == NULL)
+    return result_NOT_FOUND;
+
+  count = 0;
+  for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(nv->graph, n))
+    count++;
+
+  boxes = nv->alloc.malloc(sizeof(*boxes) * count);
+  if (boxes == NULL)
+    return result_OOM;
+
+  /* every other node, with the space to leave round it */
+  count = 0;
+  for (n = nodegraph_next(nv->graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(nv->graph, n))
+    if (n != node)
+    {
+      box            = nodeview_node_box(nv, n);
+      boxes[count++] = box_grown(&box, NODEVIEW_TIDY_ROW);
+    }
+
+  box      = nodeview_node_box(nv, node);
+  size     = SIZE2D(box.x1 - box.x0, box.y1 - box.y0);
+  max.x    = NODEVIEW_DOC_W - size.w;
+  max.y    = NODEVIEW_DOC_H - size.h;
+  wanted.x = nodeview_snap(nv, box.x0, max.x);
+  wanted.y = nodeview_snap(nv, box.y0, max.y);
+
+  /* on the grid, boxes grown out to its lines (for a node of this size) keep
+   * every place tried below on it */
+  if (nv->snap)
+    for (k = 0; k < count; k++)
+    {
+      boxes[k].x0 = FLOOR_DIV(boxes[k].x0 - size.w, NODEVIEW_GRID) *
+                    NODEVIEW_GRID + size.w;
+      boxes[k].y0 = FLOOR_DIV(boxes[k].y0 - size.h, NODEVIEW_GRID) *
+                    NODEVIEW_GRID + size.h;
+      boxes[k].x1 = FLOOR_DIV(boxes[k].x1 + NODEVIEW_GRID - 1,
+                              NODEVIEW_GRID) * NODEVIEW_GRID;
+      boxes[k].y1 = FLOOR_DIV(boxes[k].y1 + NODEVIEW_GRID - 1,
+                              NODEVIEW_GRID) * NODEVIEW_GRID;
+    }
+
+  /* the nearest free place has each of x and y either as wanted (-1) or
+   * against some box's near (even) or far (odd) edge, so try all of those */
+  best    = wanted; /* if the document is full */
+  nearest = -1;
+  for (i = -1; i < count * 2; i++)
+  {
+    p.x = i < 0 ? wanted.x
+                : (i & 1) ? boxes[i / 2].x1 : boxes[i / 2].x0 - size.w;
+    if (p.x < 0 || p.x > max.x)
+      continue;
+
+    for (j = -1; j < count * 2; j++)
+    {
+      p.y = j < 0 ? wanted.y
+                  : (j & 1) ? boxes[j / 2].y1 : boxes[j / 2].y0 - size.h;
+      if (p.y < 0 || p.y > max.y)
+        continue;
+
+      distance = (p.x - wanted.x) * (p.x - wanted.x) +
+                 (p.y - wanted.y) * (p.y - wanted.y);
+      if (nearest >= 0 && distance >= nearest)
+        continue;
+
+      box = (box_t) BOX_POS_SIZE(p.x, p.y, size.w, size.h);
+      for (k = 0; k < count; k++)
+        if (box_intersects(&boxes[k], &box))
+          break;
+      if (k == count)
+      {
+        best    = p;
+        nearest = distance;
+      }
+    }
+  }
+  nv->alloc.free(boxes);
+
+  nodeview_invalidate_node(nv, node, 1);
+  (void) nodegraph_set_pos(nv->graph, node, best.x, best.y);
+  nodeview_invalidate_node(nv, node, 1);
   return result_OK;
 }
 
@@ -799,6 +957,7 @@ result_t wuss_nodeview_create(wuss_window_t               *window,
   nv->type_colours  = NULL;
   nv->ntype_colours = 0;
   nv->describe      = NULL;
+  nv->snap          = 0;
 
   /* cannot fail: both sizes are positive */
   (void) wuss_window_set_doc(window, SIZE2D(NODEVIEW_DOC_W, NODEVIEW_DOC_H));
@@ -874,6 +1033,11 @@ void wuss_nodeview_select(wuss_nodeview_t *nv, nodegraph_node_t node)
   nodeview_invalidate_node(nv, nv->selected, 0);
   nv->selected = node;
   nodeview_invalidate_node(nv, node, 0);
+}
+
+void wuss_nodeview_set_snap(wuss_nodeview_t *nv, int snap)
+{
+  nv->snap = snap;
 }
 
 void wuss_nodeview_set_type_colours(wuss_nodeview_t *nv,

@@ -2051,6 +2051,65 @@ RelayoutOK: ;
     if (wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
     if (ntwin->pointer_shape != wuss_POINTER_SHAPE_ARROW) goto TidyFail;
 
+    /* place leaves a clear node alone, takes one off a node it covers, and
+     * brings one back into the document. b's box holds its own top left, so
+     * after the move the points round d's corner must not hit b. */
+    (void) nodegraph_set_pos(ntgraph, d, 600, 500);
+    if (wuss_nodeview_place(ntnv, d) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xd != 600 || yd != 500) goto TidyFail;
+
+    (void) nodegraph_set_pos(ntgraph, d, xb + 10, yb + 10);
+    if (wuss_nodeview_place(ntnv, d) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xd == xb + 10 && yd == yb + 10) goto TidyFail;
+    if (xd < 0 || yd < 0) goto TidyFail;
+    if (wuss_nodeview_node_at(ntnv, POINT(xd + 1, yd + 1)) != d ||
+        wuss_nodeview_node_at(ntnv, POINT(xd + 30, yd - 1)) != nodegraph_NONE ||
+        wuss_nodeview_node_at(ntnv, POINT(xb + 30, yb + 1)) != b)
+      goto TidyFail;
+
+    (void) nodegraph_set_pos(ntgraph, d, 5000, 5000);
+    if (wuss_nodeview_place(ntnv, d) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xd >= 1024 || yd >= 768) goto TidyFail;
+
+    /* with snap on, a place, a tidy and a drag each end on the grid, still
+     * clear of the other nodes */
+    wuss_nodeview_set_snap(ntnv, 1);
+    (void) nodegraph_set_pos(ntgraph, d, xb + 10, yb + 10);
+    if (wuss_nodeview_place(ntnv, d) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xd % 16 != 0 || yd % 16 != 0) goto TidyFail;
+    if (wuss_nodeview_node_at(ntnv, POINT(xd + 1, yd + 1)) != d ||
+        wuss_nodeview_node_at(ntnv, POINT(xd + 30, yd - 1)) != nodegraph_NONE ||
+        wuss_nodeview_node_at(ntnv, POINT(xb + 30, yb + 1)) != b)
+      goto TidyFail;
+
+    if (wuss_nodeview_tidy(ntnv) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, b, &xb, &yb);
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xb % 16 != 0 || yb % 16 != 0 || xd != xb || yd % 16 != 0)
+      goto TidyFail;
+    if (yd <= yb || wuss_nodeview_node_at(ntnv, POINT(xd + 30, yd - 1)) !=
+                    nodegraph_NONE)
+      goto TidyFail;
+
+    ntev.data.mouse.action = wuss_MOUSE_DOWN;
+    ntev.data.mouse.point  = POINT(xd + 30, yd + 1);
+    ntev.data.mouse.button = wuss_BUTTON_SELECT;
+    if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    ntev.data.mouse.action = wuss_MOUSE_MOVE;
+    ntev.data.mouse.point  = POINT(xd + 30 + 9, yd + 1 + 39);
+    if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    ntev.data.mouse.action = wuss_MOUSE_UP;
+    if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xa, &ya);
+    if (xa != xd + 16 || ya != yd + 32) goto TidyFail;
+
+    if (wuss_nodeview_place(ntnv, nodegraph_NONE) != result_NOT_FOUND)
+      goto TidyFail;
+
     wuss_nodeview_destroy(ntnv);
     nodegraph_destroy(ntgraph);
     wuss_window_destroy(ntwin);

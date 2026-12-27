@@ -128,6 +128,10 @@ result_t effectstack_open(effectstack_t *stack, wuss_window_t *window);
 /* Close the list window, if open, as when its owner goes. */
 void effectstack_close(effectstack_t *stack);
 
+/* Append copies of from's elements to stack, a new one not yet opened, and
+ * take on its level. Runs nothing. On failure stack holds what was copied. */
+result_t effectstack_copy(effectstack_t *stack, const effectstack_t *from);
+
 /* Empty the stack and reset the level to 100%. */
 void effectstack_reset(effectstack_t *stack);
 

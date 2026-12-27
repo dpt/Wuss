@@ -69,9 +69,13 @@
  * first Colours node's.
  *
  * In the graph window, Menu > Add puts a node at the pointer, from
- * submenus by what the node does, and Menu > Delete (Delete) removes the
- * selected node, though never the Output; MENU over a Colours node opens
- * its list of schemes instead. A double-click on a node opens its
+ * submenus by what the node does, or by it to clear the others. MENU over a
+ * node selects it. Menu > Duplicate (Ctrl-D) copies the selected node, its
+ * input links included, and Menu > Delete (Delete) removes it, though never
+ * the Output; Menu > Delete disconnected removes every node the Output does
+ * not depend on, and Menu > Mute has the selected node pass its input
+ * through. MENU over a Colours node opens its list of schemes instead. A
+ * double-click on a node opens its
  * parameters, or reseeds a Seed node, or opens an Effects node's stack,
  * whose own menu adds, edits and deletes effects and sets the level, or
  * opens a Ramp node's stops in the colour ramp editor. */
@@ -215,8 +219,8 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
   { /* Fill: one value everywhere, so one colour of the scheme */
     { "Level",      0, 255, 0, TEXTURING_PARAM(0) }
   },
-  { /* Maths */
-    { "Operation",  0, TEXTURING_NMATHS - 1, 0, TEXTURING_PARAM(0),
+  { /* Maths: its label short enough to fit a node beside any of its names */
+    { "Mode",       0, TEXTURING_NMATHS - 1, 0, TEXTURING_PARAM(0),
       texturing_maths_names }
   },
   { /* Curve: a shape, how many times it repeats over 0..255 and how far its
@@ -243,6 +247,27 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Direction",  0, TEXTURING_NWARPS - 1, 0, TEXTURING_PARAM(3),
       texturing_warp_names }
   }
+};
+
+/* The names of each filter's inputs, by kind less TEXTURING_NKINDS and input.
+ * Every generator has just a seed. */
+static const char *const
+  texturing_inputs[TEXTURING_NNODES - TEXTURING_NKINDS][nodegraph_MAX_INPUTS] =
+{
+  { "Input", "Seed" },             /* Tone */
+  { "A", "B" },                    /* Blend */
+  { NULL },                        /* Fill */
+  { "A", "B" },                    /* Maths */
+  { "Input" },                     /* Curve */
+  { "Height", "Base" },            /* Relief */
+  { "Input", "Seed", "Displace" }, /* Warp */
+  { "Image" },                     /* Output */
+  { NULL },                        /* Colours */
+  { NULL },                        /* Seed */
+  { "Input", "Scheme" },           /* Colourise */
+  { "Image" },                     /* Effects */
+  { NULL },                        /* Picture */
+  { NULL }                         /* Ramp */
 };
 
 typedef struct texturing_task texturing_task_t;
@@ -292,7 +317,11 @@ enum
 enum
 {
   TEXTURING_GRAPH_ADD = 0,
+  TEXTURING_GRAPH_DUPLICATE,
   TEXTURING_GRAPH_DELETE,
+  TEXTURING_GRAPH_DELETE_UNUSED,
+  TEXTURING_GRAPH_MUTE,
+  TEXTURING_GRAPH_SNAP,
   TEXTURING_GRAPH_TIDY,
   TEXTURING_GRAPH__LIMIT
 };
@@ -331,6 +360,9 @@ texturing_add_groups[] =
 #define TEXTURING_GRAPH_W 480
 #define TEXTURING_GRAPH_H 224
 
+/* How far down and right of a node its duplicate would like to be. */
+#define TEXTURING_OFFSET 16
+
 /* An Effects node's client: its own stack, in its own list window. */
 typedef struct texturing_effects
 {
@@ -361,6 +393,7 @@ struct texturing_task
   wuss_window_t     *graph_window;
   wuss_nodeview_t   *nodeview;
   colour_t           type_colours[TEXTURING_NTYPES]; /* ports and links */
+  int                snap;   /* nodes in the graph window snap to its grid */
   point_t            add_at; /* where Menu > Add puts a node */
   point_t            origin; /* a tile's top-left, within one tile */
   point_t            grab;   /* pointer position at the last drag event */
@@ -510,11 +543,44 @@ static void texturing_title(texturing_task_t *task)
                      "Texturing", task->modified, 0);
 }
 
+/* Tick and shade the graph menu's rows for the graph and its selection. Its
+ * shortcuts skip shaded rows, so call this when either changes, not only
+ * before the menu opens. */
+static void texturing_graph_menu_update(texturing_task_t *task)
+{
+  wuss_menu_handle_t      handle;
+  nodegraph_node_t        n;
+  const texturing_node_t *node;
+  int                     fixed;
+
+  handle = task->base.menu_handle;
+  n      = texturing_selected(task);
+  node   = n != nodegraph_NONE ? texturing_node(task->graph, n) : NULL;
+  fixed  = node == NULL || n == task->output;
+
+  wuss_menu_disable_item_live(handle, &task->graph_menu,
+                              TEXTURING_GRAPH_DUPLICATE, fixed);
+  wuss_menu_disable_item_live(handle, &task->graph_menu,
+                              TEXTURING_GRAPH_DELETE, fixed);
+  wuss_menu_disable_item_live(handle, &task->graph_menu,
+                              TEXTURING_GRAPH_DELETE_UNUSED,
+                              texturing_mark_used(task->graph) == 0);
+  wuss_menu_disable_item_live(handle, &task->graph_menu,
+                              TEXTURING_GRAPH_MUTE,
+                              node == NULL || !texturing_can_mute(node->kind));
+  wuss_menu_tick_item_live(handle, &task->graph_menu, TEXTURING_GRAPH_MUTE,
+                           node != NULL && node->muted);
+  wuss_menu_tick_item_live(handle, &task->graph_menu, TEXTURING_GRAPH_SNAP,
+                           task->snap);
+}
+
 /* Evaluate what changed and show it. Every change to the texture comes
  * through here, so it marks the texture modified. */
 static result_t texturing_show(texturing_task_t *task)
 {
   result_t rc;
+
+  texturing_graph_menu_update(task);
 
   rc = nodegraph_evaluate(task->graph);
   if (task->base.window != NULL)
@@ -1091,9 +1157,11 @@ static result_t texturing_changed(wuss_nodeview_t *nodeview, void *opaque)
   return texturing_show(opaque);
 }
 
-/* wuss_nodeview_describe_fn_t: a line per dialogue row, a Colours node's
- * scheme, a Ramp node's stop count or a Seed node's seed. A string set row
- * shows only its string, as the label would crowd it out. */
+/* wuss_nodeview_describe_fn_t: a line per input, naming it, then one per
+ * dialogue row, a Colours node's scheme, a Ramp node's stop count or a Seed
+ * node's seed. A Picture has none of these, so names its output. A muted
+ * node's settings do nothing, so are left blank, and its first input's line
+ * says "Muted". */
 static int texturing_describe(wuss_nodeview_t *nodeview,
                               nodegraph_node_t node,
                               int              line,
@@ -1105,6 +1173,7 @@ static int texturing_describe(wuss_nodeview_t *nodeview,
   texturing_task_t       *task;
   const texturing_node_t *n;
   const confdlg_row_t    *row;
+  int                     ninputs;
   int                     v;
 
   NOT_USED(nodeview);
@@ -1112,35 +1181,61 @@ static int texturing_describe(wuss_nodeview_t *nodeview,
   task     = opaque;
   n        = texturing_node(task->graph, node);
   label[0] = '\0';
+  value[0] = '\0';
 
-  if (n->kind == TEXTURING_NODE_COLOURS || n->kind == TEXTURING_NODE_SEED ||
-      n->kind == TEXTURING_NODE_RAMP)
+  /* only a node with an input can be muted */
+  if (n->muted && line == 0)
+    snprintf(value, size, "Muted");
+
+  ninputs = nodegraph_class(task->graph, node)->ninputs;
+  if (line < ninputs)
   {
-    if (line > 0)
-      return 0;
-    if (n->kind == TEXTURING_NODE_COLOURS)
-      snprintf(value, size, "%s", texturing_schemes[n->params[0]].name);
-    else if (n->kind == TEXTURING_NODE_RAMP)
-      snprintf(value, size, "%d stops", n->nstops);
-    else
-      snprintf(value, size, "%08X", (unsigned int) n->params[0]);
+    snprintf(label, size, "%s", n->kind < TEXTURING_NKINDS ? "Seed" :
+             texturing_inputs[n->kind - TEXTURING_NKINDS][line]);
     return 1;
+  }
+  line -= ninputs;
+
+  if (line == 0)
+  {
+    switch (n->kind)
+    {
+    case TEXTURING_NODE_COLOURS:
+      snprintf(label, size, "Scheme");
+      snprintf(value, size, "%s", texturing_schemes[n->params[0]].name);
+      return 1;
+
+    case TEXTURING_NODE_SEED:
+      snprintf(label, size, "Seed");
+      snprintf(value, size, "%08X", (unsigned int) n->params[0]);
+      return 1;
+
+    case TEXTURING_NODE_RAMP:
+      snprintf(label, size, "Stops");
+      snprintf(value, size, "%d", n->nstops);
+      return 1;
+
+    case TEXTURING_NODE_PICTURE:
+      snprintf(value, size, "Image");
+      return 1;
+
+    default:
+      break;
+    }
   }
 
   if (n->kind >= TEXTURING_NCONFS || line >= texturing_confs[n->kind].nrows)
     return 0;
+  if (n->muted)
+    return 1;
 
   row = &texturing_rows[n->kind][line];
   v   = *(const int *) ((const char *) n->params + row->offset);
+  snprintf(label, size, "%s", row->label);
   if (row->strings != NULL)
-  {
     snprintf(value, size, "%s", row->strings[v - row->min]);
-  }
   else
-  {
-    snprintf(label, size, "%s", row->label);
     snprintf(value, size, "%d", v);
-  }
   return 1;
 }
 
@@ -1177,27 +1272,75 @@ static result_t texturing_open_graph(texturing_task_t *task)
   wuss_nodeview_set_type_colours(task->nodeview, task->type_colours,
                                  TEXTURING_NTYPES);
   wuss_nodeview_set_describe(task->nodeview, texturing_describe);
+  wuss_nodeview_set_snap(task->nodeview, task->snap);
+  texturing_graph_menu_update(task);
   return result_OK;
 }
 
-static result_t texturing_add(texturing_task_t *task, int kind)
+/* Make new node n, an Effects node if from is, a copy of from, with the same
+ * input links. */
+static result_t texturing_copy(texturing_task_t *task,
+                               nodegraph_node_t  n,
+                               nodegraph_node_t  from)
+{
+  result_t                   rc;
+  texturing_node_t          *node;
+  const texturing_node_t    *old;
+  texturing_effects_t       *fx;
+  const texturing_effects_t *old_fx;
+  nodegraph_node_t           source;
+  int                        i;
+
+  node = texturing_node(task->graph, n);
+  old  = texturing_node(task->graph, from);
+  texturing_node_copy(node, old);
+
+  if (node->kind == TEXTURING_NODE_EFFECTS)
+  {
+    fx     = node->client;
+    old_fx = old->client;
+    rc     = effectstack_copy(&fx->stack, &old_fx->stack);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  for (i = 0; i < nodegraph_class(task->graph, from)->ninputs; i++)
+  {
+    source = nodegraph_source(task->graph, from, i);
+    if (source == nodegraph_NONE)
+      continue;
+    rc = nodegraph_link(task->graph, source, n, i);
+    if (rc != result_OK)
+      return rc;
+  }
+  return result_OK;
+}
+
+/* Add a node of kind by at, clear of the others, and select it. It copies
+ * from, a node of that kind, unless that is nodegraph_NONE. */
+static result_t texturing_add(texturing_task_t *task,
+                              int               kind,
+                              point_t           at,
+                              nodegraph_node_t  from)
 {
   result_t         rc;
   nodegraph_node_t n;
 
   rc = texturing_node_add(task->graph, &task->ctx, kind, NULL,
-                          MAX(task->add_at.x, 0), MAX(task->add_at.y, 0), &n);
+                          at.x, at.y, &n);
   if (rc != result_OK)
     return rc;
 
   if (kind == TEXTURING_NODE_EFFECTS)
-  {
     rc = texturing_effects_attach(task, n);
-    if (rc != result_OK)
-    {
-      (void) nodegraph_remove(task->graph, n);
-      return rc;
-    }
+  if (rc == result_OK && from != nodegraph_NONE)
+    rc = texturing_copy(task, n, from);
+  if (rc == result_OK)
+    rc = wuss_nodeview_place(task->nodeview, n);
+  if (rc != result_OK)
+  {
+    (void) nodegraph_remove(task->graph, n);
+    return rc;
   }
 
   wuss_nodeview_select(task->nodeview, n);
@@ -1206,16 +1349,53 @@ static result_t texturing_add(texturing_task_t *task, int kind)
   return texturing_update(task);
 }
 
-static result_t texturing_delete(texturing_task_t *task)
+/* Duplicate the selected node, bar the Output, beside itself. */
+static result_t texturing_duplicate(texturing_task_t *task)
 {
-  result_t         rc;
   nodegraph_node_t n;
-  int             *params;
-  int              k;
+  point_t          at;
 
   n = texturing_selected(task);
   if (n == nodegraph_NONE || n == task->output)
     return result_OK;
+
+  /* down and right of it, so the nearest clear place is on that side */
+  (void) nodegraph_get_pos(task->graph, n, &at.x, &at.y);
+  return texturing_add(task, texturing_kind_of(task, n),
+                       POINT(at.x + TEXTURING_OFFSET, at.y + TEXTURING_OFFSET),
+                       n);
+}
+
+/* Mute the selected node, or unmute it. */
+static result_t texturing_mute(texturing_task_t *task)
+{
+  nodegraph_node_t     n;
+  texturing_node_t    *node;
+  texturing_effects_t *fx;
+
+  n = texturing_selected(task);
+  if (n == nodegraph_NONE)
+    return result_OK;
+  node = texturing_node(task->graph, n);
+  if (!texturing_can_mute(node->kind))
+    return result_OK;
+
+  node->muted = !node->muted;
+  if (node->kind == TEXTURING_NODE_EFFECTS)
+  {
+    /* its stack missed whatever its input did while muted */
+    fx          = node->client;
+    fx->rechain = 1;
+  }
+  nodegraph_dirty(task->graph, n);
+  return texturing_update(task);
+}
+
+/* Remove node n, letting go of whatever edits it. */
+static void texturing_remove(texturing_task_t *task, nodegraph_node_t n)
+{
+  const int *params;
+  int        k;
 
   params = texturing_node(task->graph, n)->params;
   for (k = 0; k < TEXTURING_NCONFS; k++)
@@ -1224,11 +1404,36 @@ static result_t texturing_delete(texturing_task_t *task)
   if (n == task->ramp_node)
     texturing_ramp_close(task);
 
-  rc = nodegraph_remove(task->graph, n);
-  wuss_nodeview_refresh(task->nodeview);
-  if (rc != result_OK)
-    return rc;
+  (void) nodegraph_remove(task->graph, n);
+}
 
+static result_t texturing_delete(texturing_task_t *task)
+{
+  nodegraph_node_t n;
+
+  n = texturing_selected(task);
+  if (n == nodegraph_NONE || n == task->output)
+    return result_OK;
+
+  texturing_remove(task, n);
+  return texturing_update(task);
+}
+
+/* Delete every node that the Output does not depend on. */
+static result_t texturing_delete_unused(texturing_task_t *task)
+{
+  nodegraph_node_t n, next;
+
+  if (texturing_mark_used(task->graph) == 0)
+    return result_OK;
+
+  for (n = nodegraph_next(task->graph, nodegraph_NONE); n != nodegraph_NONE;
+       n = next)
+  {
+    next = nodegraph_next(task->graph, n);
+    if (!texturing_node(task->graph, n)->used)
+      texturing_remove(task, n);
+  }
   return texturing_update(task);
 }
 
@@ -1255,8 +1460,7 @@ static result_t texturing_drop(texturing_task_t *task, const char *path)
           texturing_kind_of(task, n) != TEXTURING_NODE_PICTURE;
   if (added)
   {
-    task->add_at = p;
-    rc = texturing_add(task, TEXTURING_NODE_PICTURE);
+    rc = texturing_add(task, TEXTURING_NODE_PICTURE, p, nodegraph_NONE);
     if (rc != result_OK)
       return rc;
     n = texturing_selected(task);
@@ -1270,6 +1474,7 @@ static result_t texturing_drop(texturing_task_t *task, const char *path)
     {
       (void) nodegraph_remove(task->graph, n);
       wuss_nodeview_refresh(task->nodeview);
+      texturing_graph_menu_update(task);
     }
     return rc;
   }
@@ -1280,29 +1485,35 @@ static result_t texturing_drop(texturing_task_t *task, const char *path)
   return texturing_update(task);
 }
 
-/* MENU over a Colours node opens its scheme menu, elsewhere the graph
- * menu. */
+/* MENU selects the node under it, for the menu's rows to act on. Over a
+ * Colours node it opens the scheme menu, elsewhere the graph menu. */
 static result_t texturing_graph_mouse(texturing_task_t   *task,
                                       const wuss_event_t *event)
 {
   result_t         rc;
   nodegraph_node_t n;
-  point_t          at;
 
   if (task->nodeview == NULL)
     return result_OK;
   if (wuss_nodeview_handle_event(task->nodeview, event, &rc))
+  {
+    if (event->data.mouse.action == wuss_MOUSE_DOWN)
+      texturing_graph_menu_update(task); /* for the selection */
     return rc;
+  }
 
   if (event->data.mouse.action != wuss_MOUSE_DOWN ||
       !(event->data.mouse.button & wuss_BUTTON_MENU))
     return result_OK;
 
   n = wuss_nodeview_node_at(task->nodeview, event->data.mouse.point);
+  if (n != nodegraph_NONE)
+    wuss_nodeview_select(task->nodeview, n);
+  texturing_graph_menu_update(task);
+
   if (n != nodegraph_NONE &&
       texturing_kind_of(task, n) == TEXTURING_NODE_COLOURS)
   {
-    wuss_nodeview_select(task->nodeview, n);
     task->colours = n;
     texturing_tick_scheme(task, NULL,
                           texturing_node(task->graph, n)->params[0]);
@@ -1311,9 +1522,8 @@ static result_t texturing_graph_mouse(texturing_task_t   *task,
   }
 
   task->add_at = event->data.mouse.point;
-  wuss_get_pointer(task->base.wuss, &at);
-  return wuss_menu_open_ticked(task->base.delegate, &task->graph_menu, 0, at,
-                               &task->base.menu_handle);
+  return wuss_menu_open_at_pointer(task->base.delegate, &task->graph_menu,
+                                   &task->base.menu_handle);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -1355,7 +1565,8 @@ static result_t texturing_menu_select(texturing_task_t   *task,
   for (g = 0; g < TEXTURING_NGROUPS; g++)
     if (event->data.menu_select.menu == &task->group_menus[g])
       return texturing_add(task, texturing_add_groups[g].kinds
-                                 [event->data.menu_select.index]);
+                                 [event->data.menu_select.index],
+                           task->add_at, nodegraph_NONE);
 
   if (event->data.menu_select.menu == &task->display.dithering)
   {
@@ -1382,6 +1593,29 @@ static result_t texturing_menu_select(texturing_task_t   *task,
                                TEXTURING_GRAPH_DELETE))
   {
     rc = texturing_delete(task);
+  }
+  else if (wuss_menu_select_is(event, &task->graph_menu,
+                               TEXTURING_GRAPH_DELETE_UNUSED))
+  {
+    rc = texturing_delete_unused(task);
+  }
+  else if (wuss_menu_select_is(event, &task->graph_menu,
+                               TEXTURING_GRAPH_DUPLICATE))
+  {
+    rc = texturing_duplicate(task);
+  }
+  else if (wuss_menu_select_is(event, &task->graph_menu,
+                               TEXTURING_GRAPH_MUTE))
+  {
+    rc = texturing_mute(task);
+  }
+  else if (wuss_menu_select_is(event, &task->graph_menu,
+                               TEXTURING_GRAPH_SNAP))
+  {
+    task->snap = !task->snap;
+    wuss_nodeview_set_snap(task->nodeview, task->snap);
+    texturing_graph_menu_update(task);
+    rc = result_OK;
   }
   else if (wuss_menu_select_is(event, &task->graph_menu,
                                TEXTURING_GRAPH_TIDY))
@@ -1584,6 +1818,7 @@ static result_t texturing_init(texturing_task_t *task)
   task->output     = nodegraph_NONE;
   task->colours    = nodegraph_NONE;
   task->ramp_node  = nodegraph_NONE;
+  task->snap       = 1;
 
   rc = bitmap_init(NULL, &task->bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL,
@@ -1670,10 +1905,18 @@ static result_t texturing_init(texturing_task_t *task)
   WUSS_MENU_TITLE(task->add_menu, "Add", task->add_items, TEXTURING_NGROUPS);
   WUSS_MENU_ITEM_MENU(task->graph_items, TEXTURING_GRAPH_ADD, "Add",
                       wuss_MENU_ITEM_NONE, &task->add_menu);
+  WUSS_MENU_ITEM_SHORTCUT(task->graph_items, TEXTURING_GRAPH_DUPLICATE,
+                          "Duplicate", wuss_MENU_ITEM_NONE, "^D");
   WUSS_MENU_ITEM_SHORTCUT(task->graph_items, TEXTURING_GRAPH_DELETE,
                           "Delete", wuss_MENU_ITEM_NONE, "DEL");
-  WUSS_MENU_ITEM(task->graph_items, TEXTURING_GRAPH_TIDY, "Tidy",
-                 wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM_SHORTCUT(task->graph_items, TEXTURING_GRAPH_DELETE_UNUSED,
+                          "Delete disconnected", wuss_MENU_ITEM_NONE, "^DEL");
+  WUSS_MENU_ITEM_SHORTCUT(task->graph_items, TEXTURING_GRAPH_MUTE,
+                          "Mute", wuss_MENU_ITEM_DASHED, "M");
+  WUSS_MENU_ITEM_SHORTCUT(task->graph_items, TEXTURING_GRAPH_SNAP,
+                          "Snap to grid", wuss_MENU_ITEM_DASHED, "S");
+  WUSS_MENU_ITEM_SHORTCUT(task->graph_items, TEXTURING_GRAPH_TIDY,
+                          "Tidy", wuss_MENU_ITEM_NONE, "T");
   WUSS_MENU_TITLE(task->graph_menu, "Graph", task->graph_items,
                   TEXTURING_GRAPH__LIMIT);
 
