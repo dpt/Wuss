@@ -709,6 +709,30 @@ DialogueOK: ;
       if (wuss_fontmenu_selected(wuss, &ev) != NULL)      goto FontMenuFail;
     }
 
+    /* wuss_FONTMENU_MONOSPACE leaves out the proportional fonts, and combines
+     * with the flags that group the rows */
+    {
+      int mono;
+
+      dir = pathf("%s/resources/bmfonts", resources);
+      fmm = wuss_fontmenu_menu(wuss, dir, "Font",
+                               wuss_FONTMENU_FAMILIES |
+                               wuss_FONTMENU_MONOSPACE);
+      if (fmm == NULL)                                    goto FontMenuFail;
+
+      mono = 0;
+      for (i = 0; i < fmm->nitems; i++)
+      {
+        if (strcmp(fmm->items[i].text, "RISC-OS-System") == 0 ||
+            strcmp(fmm->items[i].text, "ZX-Spectrum") == 0)
+          mono++;
+        if (strcmp(fmm->items[i].text, "GrongyUI") == 0 ||
+            strcmp(fmm->items[i].text, "ZX-SpectrumProp") == 0)
+          goto FontMenuFail;
+      }
+      if (mono != 2)                                      goto FontMenuFail;
+    }
+
     /* missing directory is surfaced by leaving the menu unbuilt, not
      * swallowed */
     if (wuss_fontmenu_menu(wuss, "no/such/dir/here", NULL,

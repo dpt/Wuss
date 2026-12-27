@@ -61,7 +61,15 @@ typedef enum wuss_fontmenu_flags
    * List the \ref wuss_FONT_CLASS_SYSTEM fonts too, for a caller that edits
    * fonts rather than picks one for text.
    */
-  wuss_FONTMENU_SYSTEM   = 1 << 2
+  wuss_FONTMENU_SYSTEM   = 1 << 2,
+
+  /**
+   * List only the monospaced fonts (see bmfont_is_monospace), for a caller
+   * that lines text up in columns. Combines with the other flags. With \ref
+   * wuss_FONTMENU_FAMILIES, a family is listed if any face of it is
+   * monospaced. Building the menu loads every font, so it is slower.
+   */
+  wuss_FONTMENU_MONOSPACE = 1 << 3
 }
 wuss_fontmenu_flags_t;
 
