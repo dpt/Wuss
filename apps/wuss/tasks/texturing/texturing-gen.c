@@ -52,7 +52,8 @@ static const char *const texturing_overlap_names[TEXTURING_NOVERLAPS] =
 /* Maths's operations, in TEXTURING_MATHS_* order */
 static const char *const texturing_maths_names[TEXTURING_NMATHS] =
 {
-  "Add", "Subtract", "Multiply", "Screen", "Difference", "Min", "Max"
+  "Add", "Subtract", "Multiply", "Screen", "Difference", "Min", "Max",
+  "Average", "Add wrap", "Overlay", "Hard light", "Dodge", "Burn"
 };
 
 /* Curve's shapes, in TEXTURING_CURVE_* order */
@@ -932,6 +933,27 @@ static result_t texturing_effects(texturing_node_t          *n,
   return n->ctx->effect(n->client, in, n->out.image);
 }
 
+/* Multiply b by a base that is dark, or screen it by one that is light, at
+ * twice the strength. Both are clamped. */
+static int texturing_overlay(int base, int b)
+{
+  base = CLAMP(base, 0, 255);
+  b    = CLAMP(b, 0, 255);
+  if (base < 128)
+    return (2 * base * b * 257 + 32768) >> 16;
+  return 255 - ((2 * (255 - base) * (255 - b) * 257 + 32768) >> 16);
+}
+
+/* Brighten a by b, all the way at 255 unless a is 0. Both are clamped. */
+static int texturing_dodge(int a, int b)
+{
+  a = CLAMP(a, 0, 255);
+  b = CLAMP(b, 0, 255);
+  if (a == 0)
+    return 0;
+  return a + b >= 255 ? 255 : a * 255 / (255 - b);
+}
+
 /* Combine a and b by op into out. An unlinked input reads as 128, as
  * Blend's do. Products are scaled by 257/65536, near enough /255 without a
  * divide per pixel. */
@@ -962,6 +984,24 @@ static void texturing_maths(int op, const int *a, const int *b, int *out)
       break;
     case TEXTURING_MATHS_MAX:
       v = MAX(va, vb);
+      break;
+    case TEXTURING_MATHS_AVERAGE:
+      v = (va + vb) >> 1;
+      break;
+    case TEXTURING_MATHS_ADD_WRAP:
+      v = (va + vb) & 255;
+      break;
+    case TEXTURING_MATHS_OVERLAY:
+      v = texturing_overlay(va, vb);
+      break;
+    case TEXTURING_MATHS_HARD_LIGHT:
+      v = texturing_overlay(vb, va);
+      break;
+    case TEXTURING_MATHS_DODGE:
+      v = texturing_dodge(va, vb);
+      break;
+    case TEXTURING_MATHS_BURN:
+      v = 255 - texturing_dodge(255 - va, 255 - vb);
       break;
     default:
       v = va + vb;

@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the tile. With a Relief node its domes make gravel and pebbles.
 - Texturing: a Seamless node, on the Add > Image menu, which makes a picture
   tile by one of two methods.
+- Texturing: six more modes for the Maths node: Average, Add wrap, Overlay, Hard
+  light, Dodge and Burn.
 - Texturing: the graph window's menu can duplicate a node, mute one so that it
   passes its input through and delete every node that the Output does not depend
   on. MENU over a node selects it.

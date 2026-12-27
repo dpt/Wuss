@@ -215,7 +215,24 @@ static result_t texturinggen_maths(void)
   static const int b_level[TEXTURING_NPARAMS] = { 100 };
   static const int want[TEXTURING_NMATHS] =
   {
-    300, 100, 78, 222, 100, 100, 200 /* add .. max */
+    300, 100, 78, 222, 100, 100, 200, /* add .. max */
+    150, 44, 188, 157, 255, 115       /* average .. burn */
+  };
+  /* operation, A, B, result: the ends, and values out of range */
+  static const int ends[][4] =
+  {
+    { TEXTURING_MATHS_ADD_WRAP,   -10,    0, 246 },
+    { TEXTURING_MATHS_OVERLAY,    100,  200, 157 },
+    { TEXTURING_MATHS_OVERLAY,    -50,  300,   0 },
+    { TEXTURING_MATHS_OVERLAY,    300,  -50, 255 },
+    { TEXTURING_MATHS_HARD_LIGHT, 300,  -50,   0 },
+    { TEXTURING_MATHS_DODGE,       50,  100,  82 },
+    { TEXTURING_MATHS_DODGE,       90,    0,  90 },
+    { TEXTURING_MATHS_DODGE,        0,  255,   0 },
+    { TEXTURING_MATHS_DODGE,        1,  300, 255 },
+    { TEXTURING_MATHS_BURN,        90,  255,  90 },
+    { TEXTURING_MATHS_BURN,       255,    0, 255 },
+    { TEXTURING_MATHS_BURN,       254,  -50,   0 }
   };
 
   result_t          rc;
@@ -224,6 +241,7 @@ static result_t texturinggen_maths(void)
   nodegraph_node_t  a, b, m;
   texturing_node_t *n;
   int               op;
+  int               i;
 
   memset(&ctx, 0, sizeof(ctx));
 
@@ -263,6 +281,27 @@ static result_t texturinggen_maths(void)
       goto exit;
     }
   }
+
+  for (i = 0; i < (int) NELEMS(ends); i++)
+  {
+    n->params[0]                        = ends[i][0];
+    texturing_node(graph, a)->params[0] = ends[i][1];
+    texturing_node(graph, b)->params[0] = ends[i][2];
+    texturing_dirty_all(graph);
+    rc = nodegraph_evaluate(graph);
+    if (rc != result_OK)
+      goto exit;
+    if (n->out.values[0] != ends[i][3])
+    {
+      printf("texturinggen: Maths %d of %d and %d gave %d, not %d\n",
+             ends[i][0], ends[i][1], ends[i][2], n->out.values[0],
+             ends[i][3]);
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+  }
+  texturing_node(graph, a)->params[0] = a_level[0];
+  texturing_dirty_all(graph);
 
   n->params[0] = TEXTURING_MATHS_SUBTRACT;
   rc = nodegraph_unlink(graph, m, 1);

@@ -100,8 +100,9 @@ enum
   TEXTURING_NOVERLAPS
 };
 
-/* Maths's operations, its params[0]. Values run 0..255, so Multiply and
- * Screen scale their products back into that range. */
+/* Maths's operations, its params[0]. Values run 0..255, so those that
+ * multiply scale their products back into that range. Overlay, Hard light,
+ * Dodge and Burn change A by B, and clamp both first. */
 enum
 {
   TEXTURING_MATHS_ADD,
@@ -111,6 +112,12 @@ enum
   TEXTURING_MATHS_DIFFERENCE,
   TEXTURING_MATHS_MIN,
   TEXTURING_MATHS_MAX,
+  TEXTURING_MATHS_AVERAGE,
+  TEXTURING_MATHS_ADD_WRAP,   /* the sum modulo 256 */
+  TEXTURING_MATHS_OVERLAY,    /* Multiply where A is dark, else Screen */
+  TEXTURING_MATHS_HARD_LIGHT, /* the same, but where B is dark */
+  TEXTURING_MATHS_DODGE,      /* A brightened by B */
+  TEXTURING_MATHS_BURN,       /* A darkened by the lack of B */
   TEXTURING_NMATHS
 };
 

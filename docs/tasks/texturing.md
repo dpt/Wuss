@@ -173,7 +173,10 @@ The other nodes:
   Values of 128 then push nowhere, and the seed, Scale and Detail do nothing.
 - **Blend**: mixes an amount of input B into input A.
 - **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
-  Difference, Min or Max.
+  Difference, Min, Max, Average, Add wrap, Overlay, Hard light, Dodge or Burn.
+  Add wrap starts again from 0 when the sum passes 255. Overlay raises the
+  contrast of A by B, and Hard light that of B by A. Dodge brightens A where B
+  is light, and Burn darkens it where B is dark.
 - **Fill**: one level everywhere.
 - **Seed**: a seed. An unlinked seed input reads as zero.
 - **Colours**: one of 23 colour schemes. The 9 stepped schemes (Desktop,
