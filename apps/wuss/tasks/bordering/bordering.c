@@ -297,6 +297,9 @@ static result_t bordering_show(bordering_task_t *task, const char *path)
   if (rc != result_OK)
     return rc;
 
+  /* an opaque image loads as rgbx8888, with its spare bytes already 0xFF */
+  next.format = pixelfmt_rgba8888;
+
   return bordering_take(task, &next, path, name);
 }
 
