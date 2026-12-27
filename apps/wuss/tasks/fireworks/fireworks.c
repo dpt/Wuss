@@ -127,15 +127,15 @@ fireworks_task_t;
  * per-instance in fireworks_task_t, not as a file-scope static */
 enum
 {
+  FIREWORKS_MENU_SAVE,
+  FIREWORKS_MENU_COLOURS,
+  FIREWORKS_MENU_MARKERS,
   FIREWORKS_MENU_PAUSE,
   FIREWORKS_MENU_SPEED,
-  FIREWORKS_MENU_SAVE,
-  FIREWORKS_MENU_ADD,
-  FIREWORKS_MENU_CLEAR,
   FIREWORKS_MENU_GRAVITY,
   FIREWORKS_MENU_WALLS,
-  FIREWORKS_MENU_COLOURS,
-  FIREWORKS_MENU_MARKERS
+  FIREWORKS_MENU_ADD,
+  FIREWORKS_MENU_CLEAR
 };
 
 static const char *const fireworks_colour_names[] = { "Background" };
@@ -391,7 +391,7 @@ static result_t fireworks_init(fireworks_task_t *task)
   task->ps.height = FIREWORKS_HEIGHT;
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FIREWORKS_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
+                          wuss_MENU_ITEM_DASHED, "SPACE");
 
   task->speeds.rate = SPEEDMENU_NORMAL;
   speedmenu_init(&task->speeds, task->menu_items, FIREWORKS_MENU_SPEED);
@@ -423,7 +423,7 @@ static result_t fireworks_init(fireworks_task_t *task)
                  NELEMS(task->add_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, FIREWORKS_MENU_ADD, "Add",
-                      wuss_MENU_ITEM_DASHED, &task->add_menu);
+                      wuss_MENU_ITEM_NONE, &task->add_menu);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FIREWORKS_MENU_CLEAR, "Clear",
                           wuss_MENU_ITEM_NONE, "C");
@@ -437,7 +437,7 @@ static result_t fireworks_init(fireworks_task_t *task)
                  NELEMS(task->gravity_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, FIREWORKS_MENU_GRAVITY, "Gravity",
-                      wuss_MENU_ITEM_DASHED, &task->gravity_menu);
+                      wuss_MENU_ITEM_NONE, &task->gravity_menu);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FIREWORKS_MENU_WALLS, "Walls",
                           wuss_MENU_ITEM_NONE, "W");

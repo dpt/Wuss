@@ -81,13 +81,13 @@ ball_task_t;
  * in ball_task_t, not as a file-scope static */
 enum
 {
-  BALL_MENU_PAUSE = 0,
-  BALL_MENU_SAVE,
-  BALL_MENU_ADD,
-  BALL_MENU_CLEAR,
+  BALL_MENU_SAVE = 0,
+  BALL_MENU_COLOURS,
+  BALL_MENU_PAUSE,
   BALL_MENU_GRAVITY,
   BALL_MENU_DAMPING,
-  BALL_MENU_COLOURS
+  BALL_MENU_ADD,
+  BALL_MENU_CLEAR
 };
 
 static const char *const ball_colour_names[] = { "Background" };
@@ -174,19 +174,19 @@ static result_t ball_init(ball_task_t *task)
     return rc;
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, BALL_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_NONE, "SPACE");
+                          wuss_MENU_ITEM_DASHED, "SPACE");
 
   taskapp_save_row(&task->base, task->menu_items, BALL_MENU_SAVE,
                    wuss_MENU_ITEM_NONE);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, BALL_MENU_ADD, "Add ball",
-                          wuss_MENU_ITEM_DASHED, "A");
+                          wuss_MENU_ITEM_NONE, "A");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, BALL_MENU_CLEAR, "Clear",
                           wuss_MENU_ITEM_DISABLED, "C"); /* one ball */
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, BALL_MENU_GRAVITY, "Gravity",
-                          wuss_MENU_ITEM_DASHED, "G");
+                          wuss_MENU_ITEM_NONE, "G");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, BALL_MENU_DAMPING, "Damping",
                           wuss_MENU_ITEM_NONE, "D");

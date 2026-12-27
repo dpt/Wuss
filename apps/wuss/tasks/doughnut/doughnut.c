@@ -272,7 +272,7 @@ static result_t doughnut_init(doughnut_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->colours.menu);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, DOUGHNUT_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_DASHED, "SPACE");
+                          wuss_MENU_ITEM_NONE, "SPACE");
 
   speedmenu_init(&task->speeds, task->menu_items, DOUGHNUT_MENU_SPEED);
 
