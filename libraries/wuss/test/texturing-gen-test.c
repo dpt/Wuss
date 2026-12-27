@@ -2179,6 +2179,185 @@ static int texturinggen_same_stack(const texturinggen_client_t *a,
   return 1;
 }
 
+/* Run formula with A as a, or unlinked if NULL, into out. */
+static result_t texturinggen_formula(const char *formula,
+                                     const int  *a,
+                                     int        *out)
+{
+  result_t         rc;
+  texturing_expr_t expr;
+
+  rc = texturing_expr_compile(formula, &expr, NULL);
+  if (rc != result_OK)
+  {
+    printf("texturinggen: '%s' does not compile\n", formula);
+    return rc;
+  }
+  texturing_expr_run(&expr, SEED, a, NULL, out);
+  return result_OK;
+}
+
+/* Formulae give the values they should, repeat where they should and are
+ * turned away at the character that is wrong. */
+static result_t texturinggen_expression(int (*tiles)[TEXTURING_NPIXELS])
+{
+  /* the value everywhere, but for rounding */
+  static const struct
+  {
+    const char *formula;
+    int         value;
+  }
+  constants[] =
+  {
+    { "1", 255 },
+    { " .5 ", 128 },
+    { "1 + 2 * 3", 7 * 255 },
+    { "(1 + 2) * 3", 9 * 255 },
+    { "5 - 2 - 1", 2 * 255 },
+    { "8 / 4 / 2", 255 },
+    { "2 ^ 3 ^ 2 / 512", 255 }, /* 2 ^ 9 */
+    { "-2 ^ 2", -4 * 255 },
+    { "2 ^ -1", 128 },
+    { "2 * -3", -6 * 255 },
+    { "SIN(0.25)", 255 },
+    { "cos(0.5)", -255 },
+    { "sqrt(9)", 3 * 255 },
+    { "abs(-1)", 255 },
+    { "int(-0.5)", -255 },
+    { "frac(-0.25) * 4", 3 * 255 },
+    { "min(1, 2) + max(1, 2)", 3 * 255 },
+    { "mod(-1, 4)", 3 * 255 },
+    { "mod(7, -4)", -255 },
+    { "if(1, 2, 3)", 2 * 255 },
+    { "if(0, 2, 3)", 3 * 255 },
+    { "b", 128 },
+    { "1 / 0", 0 }, /* these have no answer */
+    { "sqrt(-1)", 0 },
+    { "mod(1, 0)", 0 },
+    { "0 ^ -1", 0 },
+    { "32767 * 32767 - 32767", 255 }, /* saturates just below 32768 */
+    { "-32767 * 32767 / -32767 / 2 * 2", 255 },
+    { "abs(-32767 - 2) / 32767", 255 }
+  };
+  /* formulae that agree at every pixel */
+  static const char *const same[][2] =
+  {
+    { "sin(3 * x) * cos(2 * y)", "sin(3 * (x + 1)) * cos(2 * (y - 1))" },
+    { "noise(x, y, 7)", "noise(x + 1, y - 2, 7)" },
+    { "X*Y", "y * x" },
+    { "a", "0 + a" }
+  };
+  static const struct
+  {
+    const char *formula;
+    int         bad; /* where */
+  }
+  wrong[] =
+  {
+    { "", 0 },        { "1 +", 3 },   { "(1", 2 },         { "1)", 1 },
+    { "1 2", 2 },     { "z", 0 },     { "sinx", 0 },       { "sin 1", 4 },
+    { "min(1)", 5 },  { "x\"", 1 },   { "x\\", 1 },        { "1.2.3", 3 },
+    { ".", 0 },       { "32768", 0 }, { "sin(1, 2)", 5 },  { "+1", 0 },
+    { "1e3", 1 },     { "x\n", 1 }
+  };
+
+  result_t         rc;
+  size_t           i;
+  int              p;
+  char             text[TEXTURING_FORMULA_SIZE + 1];
+  texturing_expr_t expr;
+  const char      *bad;
+  int              lo, hi;
+
+  for (i = 0; i < NELEMS(constants); i++)
+  {
+    rc = texturinggen_formula(constants[i].formula, NULL, tiles[0]);
+    if (rc != result_OK)
+      return rc;
+    for (p = 0; p < TEXTURING_NPIXELS; p++)
+      if (abs(tiles[0][p] - constants[i].value) > 1)
+      {
+        printf("texturinggen: '%s' gives %d, not %d\n", constants[i].formula,
+               tiles[0][p], constants[i].value);
+        return result_TEST_FAILED;
+      }
+  }
+
+  texturinggen_noise(SEED, tiles[2]);
+  for (i = 0; i < NELEMS(same); i++)
+  {
+    rc = texturinggen_formula(same[i][0], tiles[2], tiles[0]);
+    if (rc == result_OK)
+      rc = texturinggen_formula(same[i][1], tiles[2], tiles[1]);
+    if (rc != result_OK)
+      return rc;
+    if (memcmp(tiles[0], tiles[1], sizeof(tiles[0])) != 0)
+    {
+      printf("texturinggen: '%s' is not '%s'\n", same[i][0], same[i][1]);
+      return result_TEST_FAILED;
+    }
+  }
+
+  /* the last is A untouched */
+  if (memcmp(tiles[0], tiles[2], sizeof(tiles[0])) != 0)
+  {
+    printf("texturinggen: 'a' changes A\n");
+    return result_TEST_FAILED;
+  }
+
+  /* noise is not flat, and stays within its range */
+  rc = texturinggen_formula("noise(x, y, 16)", NULL, tiles[0]);
+  if (rc != result_OK)
+    return rc;
+  lo = 255;
+  hi = 0;
+  for (p = 0; p < TEXTURING_NPIXELS; p++)
+  {
+    lo = MIN(lo, tiles[0][p]);
+    hi = MAX(hi, tiles[0][p]);
+  }
+  if (lo < 0 || lo > 40 || hi < 215 || hi > 255)
+  {
+    printf("texturinggen: noise runs from %d to %d\n", lo, hi);
+    return result_TEST_FAILED;
+  }
+
+  for (i = 0; i < NELEMS(wrong); i++)
+  {
+    bad = NULL;
+    rc  = texturing_expr_compile(wrong[i].formula, &expr, &bad);
+    if (rc != result_PARSE_ERROR || bad != wrong[i].formula + wrong[i].bad)
+    {
+      printf("texturinggen: '%s' is not turned away at %d\n",
+             wrong[i].formula, wrong[i].bad);
+      return result_TEST_FAILED;
+    }
+  }
+
+  /* the longest formulae, by operands waiting, nesting and length */
+  for (p = 0; p < TEXTURING_FORMULA_SIZE; p++)
+    text[p] = p & 1 ? '^' : '1';
+  text[TEXTURING_FORMULA_SIZE - 1] = '\0';
+  rc = texturinggen_formula(text, NULL, tiles[0]);
+  if (rc != result_OK)
+    return rc;
+  memset(text, '-', TEXTURING_FORMULA_SIZE - 2);
+  text[TEXTURING_FORMULA_SIZE - 2] = 'x';
+  rc = texturinggen_formula(text, NULL, tiles[0]);
+  if (rc != result_OK)
+    return rc;
+  memset(text, ' ', TEXTURING_FORMULA_SIZE);
+  text[0]                      = 'x';
+  text[TEXTURING_FORMULA_SIZE] = '\0';
+  if (texturing_expr_compile(text, &expr, &bad) != result_PARSE_ERROR)
+  {
+    printf("texturinggen: a formula too long compiles\n");
+    return result_TEST_FAILED;
+  }
+
+  return result_OK;
+}
+
 /* Is every node of a the same in b? Neither graph has had a node removed, so
  * their node handles match. */
 static int texturinggen_same_graph(nodegraph_t *a, nodegraph_t *b)
@@ -2214,6 +2393,9 @@ static int texturinggen_same_graph(nodegraph_t *a, nodegraph_t *b)
             p->stops[i].colour.primary != q->stops[i].colour.primary)
           return 0;
     }
+    if (p->kind == TEXTURING_NODE_EXPRESSION &&
+        strcmp(p->formula, q->formula) != 0)
+      return 0;
     if (p->kind == TEXTURING_NODE_PICTURE &&
         memcmp(p->out.image, q->out.image, sizeof(p->out.image)) != 0)
       return 0;
@@ -2304,6 +2486,11 @@ static result_t texturinggen_file(void)
         n->stops[i].pos    = (unsigned int) i * 17;
         n->stops[i].colour = colour_rgba(i, 255 - i, i * 16, i * 17);
       }
+      rc = texturing_formula_set(
+        texturing_node(graph, nodes[TEXTURING_NODE_EXPRESSION]),
+        "If(a - .5, Noise(x, y, 8) ^ 2, (b + 1) / 2)", NULL);
+      if (rc != result_OK)
+        goto exit;
       n            = texturing_node(graph, nodes[TEXTURING_NODE_PICTURE]);
       n->params[0] = 1;
       for (i = 0; i < TEXTURING_NPIXELS; i++)
@@ -2405,6 +2592,10 @@ static result_t texturinggen_bad_files(void)
     { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Ramp\",\"stops\":["
          "{\"pos\":9,\"colour\":\"#0000000\"}]}]}" },
     { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Picture\",\"image\":\"AAAA\"}]}" },
+    { 1, HEAD OUT ",{\"id\":2,\"kind\":\"Expression\"}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Expression\","
+         "\"formula\":\"x +\"}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Expression\",\"formula\":1}]}" },
     { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Effects\",\"effects\":["
          "{\"effect\":\"Tone\",\"Red\":{\"gamma\":10}},"
          "{\"effect\":\"Tone\",\"Red\":{\"gamma\":9}}]}]}" },
@@ -2571,6 +2762,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_normals(tiles);
   if (rc == result_OK)
     rc = texturinggen_regions(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_expression(tiles);
   if (rc == result_OK)
     rc = texturinggen_warp(tiles);
   if (rc == result_OK)

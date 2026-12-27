@@ -69,8 +69,8 @@ texturing_channels[] =
 static const char texturing_base64[] =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-/* No string that is written needs escapes: all are this file's names or the
- * kinds', parameters' and schemes'. */
+/* No string that is written needs escapes: all are this file's names, the
+ * kinds', parameters' and schemes' or formulae that compile. */
 
 static void texturing_write_params(FILE *f, const texturing_node_t *n)
 {
@@ -278,6 +278,10 @@ static void texturing_write_node(FILE                       *f,
   else if (n->kind == TEXTURING_NODE_PICTURE)
   {
     texturing_write_picture(f, n);
+  }
+  else if (n->kind == TEXTURING_NODE_EXPRESSION)
+  {
+    fprintf(f, ",\n      \"formula\": \"%s\"", n->formula);
   }
   else if (n->kind == TEXTURING_NODE_EFFECTS && n->client != NULL)
   {
@@ -903,6 +907,23 @@ static result_t texturing_read_picture(const json_t     *j,
   return result_OK;
 }
 
+/* An Expression's formula, if the file has one. */
+static result_t texturing_read_formula(const json_t     *j,
+                                       int               object,
+                                       texturing_node_t *n)
+{
+  int         i;
+  const char *s;
+
+  i = json_member(j, object, "formula");
+  if (i == JSON_NONE)
+    return result_OK;
+  s = json_text(j, i);
+  if (s == NULL)
+    return result_PARSE_ERROR;
+  return texturing_formula_set(n, s, NULL);
+}
+
 static result_t texturing_read_tone(const json_t *j,
                                     int           object,
                                     tonemap_t    *map)
@@ -1140,6 +1161,8 @@ static result_t texturing_read_node(const json_t               *j,
     return texturing_read_ramp(j, object, n);
   if (kind == TEXTURING_NODE_PICTURE)
     return texturing_read_picture(j, object, n);
+  if (kind == TEXTURING_NODE_EXPRESSION)
+    return texturing_read_formula(j, object, n);
   if (kind == TEXTURING_NODE_EFFECTS)
     return texturing_read_effects(j, object, graph, *node, set, opaque);
   return result_OK;

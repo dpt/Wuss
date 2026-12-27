@@ -30,7 +30,7 @@ const char *texturing_node_names[TEXTURING_NNODES] =
   "Water", "Scratches", "Tone", "Blend", "Fill", "Maths", "Curve", "Relief",
   "Warp", "Move", "Caustics", "Erosion", "Wind", "Seamless", "Normals",
   "Regions", "Output", "Colours", "Seed", "Colourise", "Effects", "Picture",
-  "Ramp"
+  "Ramp", "Expression"
 };
 
 /* Each node's parameters are ints in its params[], edited by the dialogue
@@ -397,7 +397,8 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 0                     }, /* Colourise */
   { 0                     }, /* Effects: the task's client holds them */
   { 0                     }, /* Picture: non-zero once loaded */
-  { 0                     }  /* Ramp: the node's stops hold it */
+  { 0                     }, /* Ramp: the node's stops hold it */
+  { 0                     }  /* Expression: the node's formula holds it */
 };
 
 /* Presets: a kind and its parameters, the tone and a scheme, sorted by name.
@@ -2152,6 +2153,7 @@ static result_t texturing_evaluate(void       *state,
   texturing_node_t *n;
   const int        *a, *b;
   int               mul, i, va;
+  texturing_expr_t  expr;
 
   rc = result_OK;
   n  = state;
@@ -2267,6 +2269,14 @@ static result_t texturing_evaluate(void       *state,
       texturing_copy_image(NULL, n->out.image);
     break;
 
+  case TEXTURING_NODE_EXPRESSION:
+    rc = texturing_expr_compile(n->formula, &expr, NULL);
+    if (rc == result_OK)
+      texturing_expr_run(&expr,
+                         texturing_seed_of(inputs[TEXTURING_EXPRESSION_SEED]),
+                         a, b, n->out.values);
+    break;
+
   default:
     texturing_fill(texturing_seed_of(inputs[TEXTURING_GENERATOR_SEED]),
                    n->kind, n->params, n->out.values);
@@ -2353,7 +2363,10 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   { "Picture", 0, { 0 }, TEXTURING_TYPE_IMAGE, texturing_evaluate,
     texturing_destroy },
   { "Ramp", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,
-    texturing_destroy }
+    texturing_destroy },
+  { "Expression", 3, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES,
+                       TEXTURING_TYPE_SEED },
+    TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy }
 };
 
 int texturing_can_mute(int kind)
@@ -2413,6 +2426,9 @@ result_t texturing_node_add(nodegraph_t           *graph,
   n->nstops = texturing_scheme_stops(TEXTURING_SCHEME_SKY, n->stops);
   n->blend  = colourspace_BLEND_RGB;
 
+  /* an Expression starts as an egg box, whose whole waves tile */
+  strcpy(n->formula, "0.5 + 0.5 * sin(4 * x) * sin(4 * y)");
+
   rc = nodegraph_add(graph, &texturing_classes[kind], n, x, y, node);
   if (rc != result_OK)
     free(n);
@@ -2452,6 +2468,19 @@ result_t texturing_picture_load(texturing_node_t *n, const char *path)
 
   n->params[0] = 1;
   return result_OK;
+}
+
+result_t texturing_formula_set(texturing_node_t *n,
+                               const char       *formula,
+                               const char      **bad)
+{
+  result_t         rc;
+  texturing_expr_t expr;
+
+  rc = texturing_expr_compile(formula, &expr, bad);
+  if (rc == result_OK)
+    strcpy(n->formula, formula); /* any longer would not compile */
+  return rc;
 }
 
 texturing_node_t *texturing_node(nodegraph_t *graph, nodegraph_node_t node)

@@ -33,6 +33,7 @@
 #include "../common/confdlg.h"
 #include "../common/displaymenu.h"
 #include "../common/effectstack.h"
+#include "../common/promptbox.h"
 #include "../common/snapshot.h"
 #include "../common/taskapp.h"
 
@@ -61,7 +62,8 @@
  * there, an image to feed Effects or the Output, by way of a Seamless node if
  * its edges do not meet. A Regions node varies each patch of an image, such as
  * a brick. A Normals node turns values into a normal map instead, for a 3D
- * program.
+ * program. An Expression node makes values by a formula that the user types
+ * (see texturing-expr.h).
  *
  * A SELECT drag moves the tiles, a crosshair marking each tile's top-left;
  * ADJUST steps the colour scheme. Menu >
@@ -88,7 +90,8 @@
  * double-click on a node opens its
  * parameters, or reseeds a Seed node, or opens an Effects node's stack,
  * whose own menu adds, edits and deletes effects and sets the level, or
- * opens a Ramp node's stops in the colour ramp editor. */
+ * opens a Ramp node's stops in the colour ramp editor, or asks for an
+ * Expression node's formula. */
 
 /* The seed of the first chain, and of any chain made without a Seed node to
  * take it from. */
@@ -122,7 +125,8 @@ static const char *const
   { "Input", "Scheme" },           /* Colourise */
   { "Image" },                     /* Effects */
   { NULL },                        /* Picture */
-  { NULL }                         /* Ramp */
+  { NULL },                        /* Ramp */
+  { "A", "B", "Seed" }             /* Expression */
 };
 
 typedef struct texturing_task texturing_task_t;
@@ -225,7 +229,8 @@ texturing_add_groups[] =
                      TEXTURING_NODE_RELIEF, TEXTURING_NODE_WARP,
                      TEXTURING_NODE_MOVE, TEXTURING_NODE_CAUSTICS,
                      TEXTURING_NODE_EROSION, TEXTURING_NODE_WIND } },
-  { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
+  { "Combine",  3, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS,
+                     TEXTURING_NODE_EXPRESSION } },
   { "Image",    5, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS,
                      TEXTURING_NODE_SEAMLESS, TEXTURING_NODE_REGIONS,
                      TEXTURING_NODE_NORMALS } }
@@ -276,6 +281,9 @@ struct texturing_task
   texturing_effects_t *effects_active; /* whose pane last opened a menu */
   wuss_colourramp_t *ramp;   /* a Ramp node's editor, made on first use */
   nodegraph_node_t   ramp_node; /* the Ramp node it edits, or none */
+  promptbox_t       *prompt; /* asks for a formula; NULL until first use */
+  nodegraph_node_t   prompt_node; /* the Expression node it is for, or none */
+  char               prompt_text[TEXTURING_FORMULA_SIZE]; /* what it shows */
   screen_dither_t    dithering; /* how the tile is blitted to the screen */
   wuss_window_t     *graph_window;
   wuss_nodeview_t   *nodeview;
@@ -730,6 +738,71 @@ static result_t texturing_ramp_open(texturing_task_t *task,
                               node->blend);
 }
 
+/* promptbox_fill_fn_t: the formula, or the last one typed if that was wrong */
+static void texturing_prompt_fill(char *text, size_t size, void *opaque)
+{
+  snprintf(text, size, "%s", ((texturing_task_t *) opaque)->prompt_text);
+}
+
+/* promptbox_accept_fn_t: give the node the formula in text. A wrong one stays
+ * in the box for its next opening, to be put right. */
+static result_t texturing_prompt_accept(const char *text, void *opaque)
+{
+  texturing_task_t *task;
+  const char       *bad;
+  char              message[TEXTURING_FORMULA_SIZE + 96];
+
+  task = opaque;
+  snprintf(task->prompt_text, sizeof(task->prompt_text), "%s", text);
+
+  if (texturing_formula_set(texturing_node(task->graph, task->prompt_node),
+                            text, &bad) != result_OK)
+  {
+    if (*bad == '\0')
+      snprintf(message, sizeof(message),
+               "The formula is not complete. Double-click the node to finish "
+               "it.");
+    else
+      snprintf(message, sizeof(message),
+               "The formula is wrong at '%s'. Double-click the node to put it "
+               "right.", bad);
+    taskapp_report(task->base.wuss, "Texturing", message);
+    return result_OK;
+  }
+
+  nodegraph_dirty(task->graph, task->prompt_node);
+  return texturing_update(task);
+}
+
+/* Close the formula box and unbind it, as its node goes. */
+static void texturing_prompt_close(texturing_task_t *task)
+{
+  promptbox_destroy(task->prompt);
+  task->prompt      = NULL;
+  task->prompt_node = nodegraph_NONE;
+}
+
+/* Ask for Expression node n's formula. */
+static result_t texturing_prompt_open(texturing_task_t *task,
+                                      nodegraph_node_t  n)
+{
+  result_t rc;
+
+  if (task->prompt == NULL)
+  {
+    rc = promptbox_create(task->base.wuss, NULL, "Formula", "Set",
+                          texturing_prompt_fill, texturing_prompt_accept, task,
+                          &task->prompt);
+    if (rc != result_OK)
+      return rc;
+  }
+
+  if (task->prompt_node != n)
+    strcpy(task->prompt_text, texturing_node(task->graph, n)->formula);
+  task->prompt_node = n;
+  return promptbox_open(task->prompt);
+}
+
 /* ponytail: any parameter change re-evaluates every node, as the dialogue
  * does not say which node it edited; dirty only that node if big graphs
  * lag */
@@ -767,6 +840,7 @@ static result_t texturing_rechain(texturing_task_t       *task,
 
   texturing_unbind_all(task);
   texturing_ramp_close(task);
+  texturing_prompt_close(task);
   task->kind = kind;
   task->colours = nodegraph_NONE;
   rc = texturing_chain(task->graph, &task->ctx, texturing_seed(task), kind,
@@ -1034,7 +1108,7 @@ static result_t texturing_randomise(texturing_task_t *task)
 
 /* wuss_nodeview_activate_fn_t: open the node's dialogue by the pointer, or
  * reroll a Seed node, or open an Effects node's stack or a Ramp node's
- * editor */
+ * editor, or ask for an Expression node's formula */
 static result_t texturing_activate(wuss_nodeview_t *nodeview,
                                    nodegraph_node_t node,
                                    void            *opaque)
@@ -1063,6 +1137,8 @@ static result_t texturing_activate(wuss_nodeview_t *nodeview,
   }
   if (conf == TEXTURING_NODE_RAMP)
     return texturing_ramp_open(task, node);
+  if (conf == TEXTURING_NODE_EXPRESSION)
+    return texturing_prompt_open(task, node);
   if (conf >= TEXTURING_NCONFS)
     return result_OK; /* the Output's settings are the Display menu; a
                        * Colours node's scheme menu opens on MENU */
@@ -1090,10 +1166,10 @@ static result_t texturing_changed(wuss_nodeview_t *nodeview, void *opaque)
 }
 
 /* wuss_nodeview_describe_fn_t: a line per input, naming it, then one per
- * dialogue row, a Colours node's scheme, a Ramp node's stop count or a Seed
- * node's seed. A Picture has none of these, so names its output. A muted
- * node's settings do nothing, so are left blank, and its first input's line
- * says "Muted". */
+ * dialogue row, a Colours node's scheme, a Ramp node's stop count, a Seed
+ * node's seed or as much of an Expression's formula as fits. A Picture has
+ * none of these, so names its output. A muted node's settings do nothing, so
+ * are left blank, and its first input's line says "Muted". */
 static int texturing_describe(wuss_nodeview_t *nodeview,
                               nodegraph_node_t node,
                               int              line,
@@ -1149,6 +1225,12 @@ static int texturing_describe(wuss_nodeview_t *nodeview,
 
     case TEXTURING_NODE_PICTURE:
       snprintf(value, size, "Image");
+      return 1;
+
+    case TEXTURING_NODE_EXPRESSION:
+      /* as the label, whose start shows when it is too long */
+      if (!n->muted)
+        snprintf(label, size, "%s", n->formula);
       return 1;
 
     default:
@@ -1338,6 +1420,8 @@ static void texturing_remove(texturing_task_t *task, nodegraph_node_t n)
       task->confs[k].config = task->scratch;
   if (n == task->ramp_node)
     texturing_ramp_close(task);
+  if (n == task->prompt_node)
+    texturing_prompt_close(task);
 
   (void) nodegraph_remove(task->graph, n);
 }
@@ -1639,6 +1723,7 @@ static result_t texturing_handle(wuss_window_t      *window,
       wuss_colourramp_destroy(task->ramp);
       task->ramp      = NULL;
       task->ramp_node = nodegraph_NONE;
+      texturing_prompt_close(task); /* likewise */
     }
     else if (window == task->graph_window)
     {
@@ -1658,6 +1743,7 @@ static result_t texturing_handle(wuss_window_t      *window,
   case wuss_EVENT_QUIT:
     wuss_colourramp_destroy(task->ramp);
     task->ramp = NULL;
+    texturing_prompt_close(task);
     wuss_nodeview_destroy(task->nodeview);
     task->nodeview = NULL;
     /* detached first, so texturing_forget leaves the windows be */
@@ -1803,6 +1889,7 @@ static result_t texturing_open(texturing_task_t *task, const char *path)
   {
     texturing_unbind_all(task);
     texturing_ramp_close(task);
+    texturing_prompt_close(task);
     old           = task->graph;
     task->graph   = graph;
     task->colours = nodegraph_NONE;
@@ -1844,11 +1931,12 @@ static result_t texturing_init(texturing_task_t *task)
   task->ctx.effect = texturing_effect;
   task->ctx.forget = texturing_forget;
   rng_seed(&task->rng, TEXTURING_SEED);
-  task->dithering  = screen_DITHER_BLUE_NOISE;
-  task->output     = nodegraph_NONE;
-  task->colours    = nodegraph_NONE;
-  task->ramp_node  = nodegraph_NONE;
-  task->snap       = 1;
+  task->dithering   = screen_DITHER_BLUE_NOISE;
+  task->output      = nodegraph_NONE;
+  task->colours     = nodegraph_NONE;
+  task->ramp_node   = nodegraph_NONE;
+  task->prompt_node = nodegraph_NONE;
+  task->snap        = 1;
 
   rc = bitmap_init(NULL, &task->bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                    pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL,

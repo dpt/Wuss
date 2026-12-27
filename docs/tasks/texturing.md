@@ -12,6 +12,8 @@ The sources are in `apps/wuss/tasks/texturing/`:
 - `texturing-gen.c`: the node kinds, generators, colour schemes and presets.
   It has no wuss dependency, so `texturinggen_test` runs headless. The test
   is in `libraries/wuss/test/texturing-gen-test.c`.
+- `texturing-expr.c`: compiles and runs the formulae of Expression nodes. The
+  same test covers it.
 - `texturing-file.c`: loads and saves graphs. The same test covers it.
 
 The graph is a DPTLib `nodegraph_t` (`datastruct/nodegraph.h`). The graph
@@ -92,7 +94,8 @@ To edit the graph:
   on nothing to break it.
 - Double-click a node to edit it. Most nodes open a dialogue of their
   parameters by the pointer. A Seed node rerolls its seed. An Effects node
-  opens its effect stack. A Ramp node opens the colour ramp editor.
+  opens its effect stack. A Ramp node opens the colour ramp editor. An
+  Expression node asks for its formula.
 - MENU over a Colours node opens its list of schemes.
 - Drop a PNG or JPEG on the window to load it into the Picture node under
   the pointer, or into a new Picture node there.
@@ -104,7 +107,7 @@ The graph window's menu has:
   - **Generate**: the 17 generators.
   - **Adjust**: Tone, Curve, Relief, Warp, Move, Caustics, Erosion and
     Wind.
-  - **Combine**: Blend and Maths.
+  - **Combine**: Blend, Maths and Expression.
   - **Image**: Colourise, Effects, Seamless, Regions and Normals.
 - **Duplicate** (`Ctrl-D`): copies the selected node, with its settings and
   the links into its inputs. You cannot duplicate the Output.
@@ -116,8 +119,8 @@ The graph window's menu has:
   until you pick Mute again. A muted node shows "Muted" and hides its
   settings.
   You can mute a node that has an input of its output's type: Tone, Curve,
-  Relief, Warp, Move, Caustics, Erosion, Wind, Blend, Maths, Effects, Seamless
-  and Regions. It passes its first linked input of that type, but a Relief
+  Relief, Warp, Move, Caustics, Erosion, Wind, Blend, Maths, Expression,
+  Effects, Seamless and Regions. It passes its first linked input of that type, but a Relief
   prefers its base.
 - **Snap to grid** (`S`): when ticked, as it is at first, nodes that you drag,
   add, duplicate or tidy land on the grid behind them.
@@ -250,6 +253,8 @@ The other nodes:
   Add wrap starts again from 0 when the sum passes 255. Overlay raises the
   contrast of A by B, and Hard light that of B by A. Dodge brightens A where B
   is light, and Burn darkens it where B is dark.
+- **Expression**: makes values by a formula, run at every pixel. See
+  [Formulae](#formulae).
 - **Fill**: one level everywhere.
 - **Seed**: a seed. An unlinked seed input reads as zero.
 - **Colours**: one of 23 colour schemes. The 9 stepped schemes (Desktop,
@@ -300,6 +305,46 @@ The other nodes:
 - **Output**: the image that the window shows and Save > Image writes. There is one
   only, and it has no parameters.
 
+### Formulae
+
+Double-click an Expression node to type its formula, of up to 255 characters.
+A new node has `0.5 + 0.5 * sin(4 * x) * sin(4 * y)`. If the formula is wrong,
+Texturing shows where and the node keeps its old one. Double-click the node
+again to correct what you typed.
+
+A result of 0 is dark and 1 is light. Results outside that range pass to the
+next node as they are, as from Maths. A formula can use:
+
+- numbers up to 32767, such as `4` or `0.25`
+- `+ - * /`, brackets and `^` for powers
+- `x` and `y`: the place in the tile, from 0 at the left and top up to 1
+- `a` and `b`: the values of the inputs A and B, or half if they have no link
+
+| Function        | Gives                                                     |
+| --------------- | --------------------------------------------------------- |
+| `sin(t)`        | the sine of `t`, which is in turns, so repeats at every 1 |
+| `cos(t)`        | the cosine of `t`, likewise                               |
+| `sqrt(t)`       | the square root                                           |
+| `abs(t)`        | `t` without its sign                                      |
+| `int(t)`        | the whole number at or below `t`                          |
+| `frac(t)`       | what `int` leaves                                         |
+| `min(t, u)`     | the smaller                                               |
+| `max(t, u)`     | the larger                                                |
+| `mod(t, u)`     | the remainder of `t / u`, with the sign of `u`            |
+| `noise(u, v, n)`| smooth noise from 0 to 1, `n` lumps across, 1 to 256      |
+| `if(c, t, u)`   | `t` where `c` is above 0, or `u`                          |
+
+The Seed input changes the noise. Anything with no answer, such as `1 / 0`, is
+0.
+
+The texture tiles only if the formula gives the same at both edges. Keep to
+these and it does:
+
+- `sin` and `cos` of `x` and `y` times whole numbers, such as
+  `sin(3 * x + 2 * y)`.
+- `noise(x, y, n)`, which repeats at every whole `u` and `v`. You can add
+  anything that tiles to `x` or `y`, such as `noise(x + 0.1 * sin(y), y, 8)`.
+
 ## File format
 
 A graph file has the extension `.texture` and the RISC OS filetype &1D2. It
@@ -337,6 +382,7 @@ Some kinds have more:
 - Colours: `scheme`, the scheme's name.
 - Ramp: `blend`, and `stops`, a list of objects with a `pos` and a `colour`
   of the form `"#RRGGBBAA"`.
+- Expression: `formula`, its text.
 - Picture: `image`, the tile's 256 x 256 pixels as base64 of their red, green
   and blue bytes. The file holds the picture itself, so it does not need the
   original.
@@ -344,7 +390,7 @@ Some kinds have more:
   `effect` name and that effect's settings.
 
 A missing setting takes its default and an unknown member is ignored. There
-must be exactly one Output. A value out of its range, a link between ports of
+must be exactly one Output. A value out of its range, a wrong formula, a link between ports of
 different types or a loop makes the file fail to load. So does a `version`
 newer than the app knows, more than 1024 nodes or more than 64 MB.
 

@@ -13,6 +13,8 @@
 
 #include "../common/confdlg.h"
 
+#include "texturing-expr.h"
+
 /* Texture edge in pixels, as a power of two so that every lattice step is a
  * shift and a mask. */
 #define TEXTURING_LOG2_SIZE 8
@@ -64,6 +66,7 @@ enum
   TEXTURING_NODE_EFFECTS,                 /* an image through effects */
   TEXTURING_NODE_PICTURE,                 /* an image from a file */
   TEXTURING_NODE_RAMP,                    /* stops to a scheme; no inputs */
+  TEXTURING_NODE_EXPRESSION,              /* a formula; inputs A and B */
   TEXTURING_NNODES
 };
 
@@ -99,6 +102,9 @@ enum
  * that image, and the seed of the changes. */
 #define TEXTURING_REGIONS_VALUES 1
 #define TEXTURING_REGIONS_SEED   2
+
+/* Expression's seed input, after its A and B, for its formula's noise. */
+#define TEXTURING_EXPRESSION_SEED 2
 
 /* Cells's modes, its params[4]. A pixel's gap is how much further its second
  * nearest point is than its nearest, 0 on the border between two cells. */
@@ -236,7 +242,8 @@ texturing_ctx_t;
 /* A node's state. Its output is values[], unclamped, so a level added
  * downstream sees what a clamp would have lost, for Colourise and Effects
  * an image, or for Colours and Ramp a palette. An Effects node's client is
- * set by the task. A Ramp node keeps its stops, in order of position. */
+ * set by the task. A Ramp node keeps its stops, in order of position, and an
+ * Expression its formula, which always compiles. */
 typedef struct texturing_node
 {
   const texturing_ctx_t *ctx;
@@ -248,6 +255,7 @@ typedef struct texturing_node
   colour_stop_t          stops[TEXTURING_RAMP_MAX_STOPS];
   int                    nstops;
   colourspace_blend_t    blend; /* the model a Ramp's stops blend through */
+  char                   formula[TEXTURING_FORMULA_SIZE];
   union
   {
     int                 values[TEXTURING_NPIXELS];
@@ -321,6 +329,12 @@ result_t texturing_node_add(nodegraph_t           *graph,
  * tile and made opaque. Until a load succeeds the node gives flat grey. On
  * failure the node keeps what it had. The caller dirties the node. */
 result_t texturing_picture_load(texturing_node_t *n, const char *path);
+
+/* Give an Expression node formula. If it does not compile, the node keeps what
+ * it had: see texturing_expr_compile for bad. The caller dirties the node. */
+result_t texturing_formula_set(texturing_node_t *n,
+                               const char       *formula,
+                               const char      **bad);
 
 /* The node's state, as passed to texturing_node_add. */
 texturing_node_t *texturing_node(nodegraph_t *graph, nodegraph_node_t node);
