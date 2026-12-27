@@ -88,6 +88,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Texturing: Blur and Sharpen in an Effects node wrap round the tile, so they no
+  longer leave a seam at its edges.
 - Texturing: a node names each of its inputs, level with its disc, and labels
   every setting, such as Warp's Direction.
 - A window that scrolls under a drag no longer keeps parts of the drag's box or

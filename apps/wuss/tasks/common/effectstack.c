@@ -67,40 +67,6 @@ static const char *const g_glyph_names[EFFECTSTACK__LIMIT] =
 
 /* ----------------------------------------------------------------------- */
 
-/* Run one element from src into dst, which may be the same bitmap. */
-static result_t effectstack_apply_element(const effectstack_element_t *el,
-                                          const bitmap_t              *src,
-                                          bitmap_t                    *dst)
-{
-  switch (el->type)
-  {
-  case EFFECTSTACK_CLEAR:
-    return effects_clear_apply(src, dst, el->u.clear);
-
-  case EFFECTSTACK_TONE:
-    return effects_tonemap_apply(src, dst, el->u.tone);
-
-  case EFFECTSTACK_GREY:
-    return effects_grey_apply(src, dst);
-
-  case EFFECTSTACK_BLUR:
-    return effects_blur_apply(NULL, src, dst, el->u.blur.method,
-                              el->u.blur.amount);
-
-  case EFFECTSTACK_SHARPEN:
-    return effects_sharpen_apply(NULL, src, dst);
-
-  case EFFECTSTACK_EXPAND:
-    return effects_expand_apply(src, dst, 0);
-
-  case EFFECTSTACK_EQUALISE:
-    return effects_equalise_apply(src, dst);
-
-  default:
-    return result_BAD_ARG;
-  }
-}
-
 /* Make chain and result match source's size and format. */
 static result_t effectstack_alloc(effectstack_t  *stack,
                                   const bitmap_t *source)
@@ -161,7 +127,7 @@ result_t effectstack_run(effectstack_t  *stack,
     wuss_hourglass_on(stack->base->wuss);
     rc = result_OK;
     for (i = 0; i < stack->nelements && rc == result_OK; i++)
-      rc = effectstack_apply_element(&stack->elements[i],
+      rc = effectstack_apply_element(&stack->elements[i], stack->wrap,
                                      i == 0 ? source : &stack->chain,
                                      &stack->chain);
     wuss_hourglass_off(stack->base->wuss);

@@ -3,12 +3,14 @@
 #ifndef TASKS_EFFECTSTACK_H
 #define TASKS_EFFECTSTACK_H
 
+#include "base/result.h"
+#include "framebuf/bitmap.h"
 #include "framebuf/colour.h"
 #include "framebuf/effects.h"
 #include "framebuf/tonemap.h"
 
 /* The elements are outside the guard, as Texturing's wuss-free sources save
- * and load them. */
+ * and load them and its test runs them. */
 
 #define EFFECTSTACK_LEVEL_MIN (-100)
 #define EFFECTSTACK_LEVEL_MAX 200
@@ -46,9 +48,17 @@ typedef struct effectstack_element
 }
 effectstack_element_t;
 
+/* Run one element from src, of a 32bpp format, into dst, which may be the
+ * same bitmap. With wrap, blur and sharpen read across each edge to the
+ * opposite one, so that a tile stays a tile. Otherwise they repeat the edge
+ * pixels. */
+result_t effectstack_apply_element(const effectstack_element_t *el,
+                                   int                          wrap,
+                                   const bitmap_t              *src,
+                                   bitmap_t                    *dst);
+
 #ifdef WUSS_APP
 
-#include "framebuf/bitmap.h"
 #include "wuss/gadget/gridview.h"
 #include "wuss/icon-spec.h"
 #include "wuss/menu.h"
@@ -86,6 +96,8 @@ typedef struct effectstack
   int                       nelements;
   int                       allocated;
   int                       level;  /* percent of the chain in the result */
+  int                       wrap;   /* the source is a tile; the owner may set
+                                     * this after effectstack_init */
   bitmap_t                  chain;  /* owned base: source through stack */
   bitmap_t                  result; /* owned base: chain blended */
 

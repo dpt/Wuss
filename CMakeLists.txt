@@ -516,6 +516,7 @@ if(BUILD_TESTS)
         apps/wuss/tasks/texturing/texturing-file.h
         apps/wuss/tasks/texturing/texturing-gen.c
         apps/wuss/tasks/texturing/texturing-gen.h
+        apps/wuss/tasks/common/effectstack-apply.c
         apps/wuss/tasks/filing/filing-test.c
         apps/wuss/choices-test.c
         apps/wuss/tasks/common/textstyle-test.c
@@ -694,6 +695,7 @@ if(BUILD_APPS)
         apps/wuss/tasks/common/confdlg.c
         apps/wuss/tasks/common/confdlg.h
         apps/wuss/tasks/common/effectstack.c
+        apps/wuss/tasks/common/effectstack-apply.c
         apps/wuss/tasks/common/effectstack.h
         apps/wuss/tasks/common/effectstack-edit.c
         apps/wuss/tasks/common/effectstack-edit.h

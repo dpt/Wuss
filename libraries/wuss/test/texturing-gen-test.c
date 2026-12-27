@@ -756,6 +756,98 @@ static result_t texturinggen_scatter(int (*tiles)[TEXTURING_NPIXELS])
   return result_OK;
 }
 
+/* Run el, wrapped or not, over a noise tile moved by (dx,dy), and store what
+ * comes out moved back again. */
+static result_t texturinggen_moved_effect(const effectstack_element_t *el,
+                                          int                          wrap,
+                                          int                          dx,
+                                          int                          dy,
+                                          int                         *out)
+{
+  result_t  rc;
+  int       m;
+  uint32_t *pixels;
+  int       x, y, at;
+  bitmap_t  bm;
+
+  m      = TEXTURING_SIZE - 1;
+  pixels = malloc(TEXTURING_NPIXELS * sizeof(*pixels));
+  if (pixels == NULL)
+    return result_OOM;
+
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      at         = ((y + dy) & m) * TEXTURING_SIZE + ((x + dx) & m);
+      pixels[at] = (uint32_t) (y * TEXTURING_SIZE + x + 1) * SEED;
+    }
+
+  rc = bitmap_init(NULL, &bm, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
+                   pixelfmt_rgba8888, TEXTURING_SIZE * 4, NULL, pixels);
+  if (rc == result_OK)
+    rc = effectstack_apply_element(el, wrap, &bm, &bm);
+  if (rc == result_OK)
+    for (y = 0; y < TEXTURING_SIZE; y++)
+      for (x = 0; x < TEXTURING_SIZE; x++)
+      {
+        at = ((y + dy) & m) * TEXTURING_SIZE + ((x + dx) & m);
+        out[y * TEXTURING_SIZE + x] = (int) (pixels[at] & 0x7FFFFFFF);
+      }
+
+  free(pixels);
+
+  return rc;
+}
+
+/* A wrapped effect treats every pixel alike, so moving the tile first makes no
+ * difference. Without wrapping, the edges show. */
+static result_t texturinggen_wrap(int (*tiles)[TEXTURING_NPIXELS])
+{
+  static const effectstack_element_t elements[] =
+  {
+    { EFFECTSTACK_SHARPEN, { { 0 } } },
+    { EFFECTSTACK_BLUR,    { { 0 } } },
+    { EFFECTSTACK_BLUR,    { { 0 } } },
+    { EFFECTSTACK_BLUR,    { { 0 } } }
+  };
+  static const int amounts[] =
+  {
+    0, effects_blur_MIN_AMOUNT, 9, effects_blur_MAX_AMOUNT
+  };
+
+  result_t              rc;
+  int                   i, wrap;
+  effectstack_element_t el;
+  int                   same;
+
+  for (i = 0; i < NELEMS(elements); i++)
+    for (wrap = 0; wrap <= 1; wrap++)
+    {
+      el = elements[i];
+      if (el.type == EFFECTSTACK_BLUR)
+      {
+        el.u.blur.method = i & 1 ? effects_blur_BOX : effects_blur_GAUSSIAN;
+        el.u.blur.amount = amounts[i];
+      }
+
+      rc = texturinggen_moved_effect(&el, wrap, 0, 0, tiles[0]);
+      if (rc == result_OK)
+        rc = texturinggen_moved_effect(&el, wrap, 101, 53, tiles[1]);
+      if (rc != result_OK)
+        return rc;
+
+      same = memcmp(tiles[0], tiles[1], sizeof(tiles[0])) == 0;
+      if (same != wrap)
+      {
+        printf("texturinggen: effect %d with wrap %d %s\n", i, wrap,
+               same ? "hides the edges" : "shows the edges");
+        return result_TEST_FAILED;
+      }
+    }
+
+  return result_OK;
+}
+
 /* A muted node gives its input's own output, a copy of a node takes on its
  * settings, and only what the Output depends on counts as used. */
 static result_t texturinggen_mute(void)
@@ -1459,6 +1551,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_warp(tiles);
   if (rc == result_OK)
     rc = texturinggen_scatter(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_wrap(tiles);
   if (rc == result_OK)
     rc = texturinggen_mute();
   if (rc == result_OK)

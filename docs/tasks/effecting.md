@@ -77,6 +77,10 @@ chain with the source by the level through `effects_blend_extrapolate`. A
 mask then blends that with the source through `effects_blend_mask`. A level
 drag only blends, so it stays quick on a long stack.
 
+`effectstack_apply_element`, in `effectstack-apply.c`, runs one effect. When
+the stack's `wrap` is set, as Texturing does, it gives the bitmap a border of
+its own opposite edges before a blur or sharpen, then crops the result.
+
 A new image resets the mask, as a mask belongs to one image.
 
 Closing the image window closes the stack and histogram windows and the mask toolbars too,

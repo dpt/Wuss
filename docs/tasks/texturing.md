@@ -16,7 +16,7 @@ The sources are in `apps/wuss/tasks/texturing/`:
 
 The graph is a DPTLib `nodegraph_t` (`datastruct/nodegraph.h`). The graph
 window is a `wuss_nodeview_t` gadget. Effects nodes use the shared effect
-stack in `apps/wuss/tasks/common/effectstack.c`.
+stack in `apps/wuss/tasks/common/effectstack.c`, with its `wrap` set.
 
 ## Using it
 
@@ -188,7 +188,8 @@ The other nodes:
 - **Effects**: runs its own effect stack over an image. Effects nodes can be
   chained. The stack's window adds, edits and deletes effects (Clear, Tone,
   Grey, Blur, Sharpen, Expand and Equalise) and sets the level. `Escape`
-  resets it.
+  resets it. Blur and Sharpen read across the tile's edges, so a tile that
+  has no seams keeps none.
 - **Picture**: an image from a file, stretched to fill the tile and made
   opaque. It gives flat grey until a load succeeds.
 - **Output**: the image that the window shows and Save > Image writes. There is one

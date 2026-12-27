@@ -477,10 +477,7 @@ static result_t texturing_update(texturing_task_t *task)
 
 /* ----------------------------------------------------------------------- */
 
-/* texturing_effect_fn_t: run an Effects node's stack over in into out.
- *
- * ponytail: effects that spread (blur, sharpen) clamp at the tile's edges,
- * so the tile can seam; wrap the effects if that shows */
+/* texturing_effect_fn_t: run an Effects node's stack over in into out. */
 static result_t texturing_effect(void                      *client,
                                  const pixelfmt_rgba8888_t *in,
                                  pixelfmt_rgba8888_t       *out)
@@ -550,6 +547,7 @@ static result_t texturing_effects_attach(texturing_task_t *task,
     free(fx);
     return rc;
   }
+  fx->stack.wrap = 1;
 
   texturing_node(graph, n)->client = fx;
   return result_OK;
