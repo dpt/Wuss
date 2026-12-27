@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Texturing: three new nodes on the graph window's Add > Adjust menu. Curve
   reshapes values through a repeating curve, Relief lights them as a height
   field and Warp pushes them about by noise or by another node's values.
+- Texturing: a Move node, on the Add > Adjust menu, which mirrors, turns, twirls
+  or waves values, or makes a kaleidoscope of them.
 - Texturing: a Scatter generator, which strews cones, domes, stars or rings over
   the tile. With a Relief node its domes make gravel and pebbles.
 - Texturing: a Tiles generator, which draws hexagons, triangles or overlapping

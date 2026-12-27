@@ -47,6 +47,7 @@ enum
   TEXTURING_NODE_CURVE,                   /* values through a table */
   TEXTURING_NODE_RELIEF,                  /* inputs height and base */
   TEXTURING_NODE_WARP,                    /* values pushed about */
+  TEXTURING_NODE_MOVE,                    /* values moved in a pattern */
   TEXTURING_NODE_SEAMLESS,                /* an image made to tile */
   TEXTURING_NODE_NORMALS,                 /* values to a normal map */
   TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
@@ -165,6 +166,18 @@ enum
   TEXTURING_WARP_ACROSS,
   TEXTURING_WARP_DOWN,
   TEXTURING_NWARPS
+};
+
+/* Move's modes, its params[0]. Each tiles if its input does, and Mirror and
+ * Kaleidoscope tile whatever their input. */
+enum
+{
+  TEXTURING_MOVE_MIRROR,       /* across and down */
+  TEXTURING_MOVE_TURN,         /* by quarter turns */
+  TEXTURING_MOVE_TWIRL,        /* whirlpools, still at their rims */
+  TEXTURING_MOVE_WAVE,         /* across and down */
+  TEXTURING_MOVE_KALEIDOSCOPE, /* Mirror, and along the diagonals too */
+  TEXTURING_NMOVES
 };
 
 /* Seamless's methods, its params[0]. */

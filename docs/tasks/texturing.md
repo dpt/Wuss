@@ -102,7 +102,7 @@ The graph window's menu has:
 - **Add**: puts a node at the pointer, from these submenus:
   - **Input**: Fill, Colours, Ramp, Seed and Picture.
   - **Generate**: the 14 generators.
-  - **Adjust**: Tone, Curve, Relief and Warp.
+  - **Adjust**: Tone, Curve, Relief, Warp and Move.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise, Effects, Seamless and Normals.
 - **Duplicate** (`Ctrl-D`): copies the selected node, with its settings and
@@ -115,8 +115,8 @@ The graph window's menu has:
   until you pick Mute again. A muted node shows "Muted" and hides its
   settings.
   You can mute a node that has an input of its output's type: Tone, Curve,
-  Relief, Warp, Blend, Maths, Effects and Seamless. It passes its first linked
-  input of that type, but a Relief prefers its base.
+  Relief, Warp, Move, Blend, Maths, Effects and Seamless. It passes its first
+  linked input of that type, but a Relief prefers its base.
 - **Snap to grid** (`S`): when ticked, as it is at first, nodes that you drag,
   add, duplicate or tidy land on the grid behind them.
 - **Tidy** (`T`): lays the nodes out again.
@@ -193,6 +193,21 @@ The other nodes:
   only across or down. The push comes from noise, set by the seed input,
   Scale and Detail. Link values to the Displace input to push by them instead.
   Values of 128 then push nowhere, and the seed, Scale and Detail do nothing.
+- **Move**: moves its input about in a regular pattern. Mode is:
+  - **Mirror**: reflects a corner of the input across and down. Repeats sets how
+    many copies fit across the tile and Phase which part of the input to use.
+  - **Turn**: turns the whole tile clockwise by as many quarter turns as
+    Repeats.
+  - **Twirl**: winds the input into whirlpools, Repeats across and down. Amount
+    is the turn at the middle of each, as a percentage of a full turn.
+  - **Wave**: bends the input in waves, Repeats across and down. Amount is how
+    far it bends, as a percentage of a quarter of the tile, and Phase moves the
+    waves along.
+  - **Kaleido**: a kaleidoscope. As Mirror, but it reflects along the diagonals
+    too.
+
+  A negative Amount goes the other way. Mirror and Kaleido tile even if their
+  input does not.
 - **Blend**: mixes an amount of input B into input A.
 - **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
   Difference, Min, Max, Average, Add wrap, Overlay, Hard light, Dodge or Burn.

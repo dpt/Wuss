@@ -27,8 +27,9 @@ const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Stripes", "Dots", "Bricks", "Scatter", "Tiles", "Tone",
-  "Blend", "Fill", "Maths", "Curve", "Relief", "Warp", "Seamless", "Normals",
-  "Output", "Colours", "Seed", "Colourise", "Effects", "Picture", "Ramp"
+  "Blend", "Fill", "Maths", "Curve", "Relief", "Warp", "Move", "Seamless",
+  "Normals", "Output", "Colours", "Seed", "Colourise", "Effects", "Picture",
+  "Ramp"
 };
 
 /* Each node's parameters are ints in its params[], edited by the dialogue
@@ -79,6 +80,12 @@ static const char *const texturing_curve_names[TEXTURING_NCURVES] =
 static const char *const texturing_warp_names[TEXTURING_NWARPS] =
 {
   "Both", "Across", "Down"
+};
+
+/* Move's modes, in TEXTURING_MOVE_* order, short enough to fit a node */
+static const char *const texturing_move_names[TEXTURING_NMOVES] =
+{
+  "Mirror", "Turn", "Twirl", "Wave", "Kaleido"
 };
 
 /* Seamless's methods, in TEXTURING_SEAMLESS_* order */
@@ -242,6 +249,16 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Direction",  0, TEXTURING_NWARPS - 1, 0, TEXTURING_PARAM(3),
       texturing_warp_names }
   },
+  { /* Move: the mode, how far Twirl turns, % of a full turn, and Wave pushes,
+     * % of a quarter of the tile, the copies of the pattern across the tile or
+     * Turn's quarter turns, and where Wave starts, in 256ths of a wave, or how
+     * far into its input Mirror and Kaleidoscope read, in pixels */
+    { "Mode",       0, TEXTURING_NMOVES - 1, 0, TEXTURING_PARAM(0),
+      texturing_move_names },
+    { "Amount",  -100, 100, 0, TEXTURING_PARAM(1) },
+    { "Repeats",    1,  16, 0, TEXTURING_PARAM(2) },
+    { "Phase",      0, 255, 0, TEXTURING_PARAM(3) }
+  },
   { /* Seamless: the method, the strip along the edges that it mixes, as a
      * percentage of the side, and the part of the strip that fades, % */
     { "Method",     0, TEXTURING_NSEAMLESSES - 1, 0, TEXTURING_PARAM(0),
@@ -310,6 +327,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { TEXTURING_CURVE_SINE, 1, 0, 50, 50 }, /* Curve */
   { 100, 315, 100,   1      }, /* Relief */
   { 32,   2,   4, TEXTURING_WARP_BOTH }, /* Warp */
+  { TEXTURING_MOVE_KALEIDOSCOPE, 25, 1, 0 }, /* Move */
   { TEXTURING_SEAMLESS_STRETCH, 15, 100 }, /* Seamless */
   { 100,   0                }, /* Normals */
   { 0                     }, /* Output */
@@ -1406,6 +1424,89 @@ static void texturing_warp(uint32_t   seed,
     }
 }
 
+/* Move in[] (NULL for a flat 128) about into out[], in a pattern that repeats
+ * a whole number of times across the tile. params are Move's. */
+static void texturing_move(const int *params, const int *in, int *out)
+{
+  const double turn = 6.283185307179586; /* radians */
+
+  int    m, repeats, phase;
+  double amount;
+  int    i, x, y;
+  int    wave[TEXTURING_SIZE];
+  int    fx, fy, sx, sy;
+  double cx, cy, r, a;
+
+  m       = TEXTURING_SIZE - 1;
+  amount  = params[1] / 100.0;
+  repeats = params[2];
+  phase   = params[3];
+
+  for (i = 0; i < TEXTURING_SIZE; i++)
+    wave[i] = (int) lrint(amount * (TEXTURING_SIZE / 4) * 256 *
+                          sin(turn * i / TEXTURING_SIZE));
+
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      if (in == NULL)
+      {
+        *out++ = 128;
+        continue;
+      }
+
+      /* the place in this copy of the pattern, in 256ths of its side */
+      fx = x * repeats & m;
+      fy = y * repeats & m;
+      sx = x * 256;
+      sy = y * 256;
+      switch (params[0])
+      {
+      case TEXTURING_MOVE_MIRROR:
+      case TEXTURING_MOVE_KALEIDOSCOPE:
+        fx = MIN(fx, TEXTURING_SIZE - fx);
+        fy = MIN(fy, TEXTURING_SIZE - fy);
+        sx = fx;
+        sy = fy;
+        if (params[0] == TEXTURING_MOVE_KALEIDOSCOPE)
+        {
+          sx = MAX(fx, fy);
+          sy = MIN(fx, fy);
+        }
+        sx = sx * 256 / repeats + phase * 256;
+        sy = sy * 256 / repeats + phase * 256;
+        break;
+
+      case TEXTURING_MOVE_TURN:
+        for (i = repeats & 3; i > 0; i--)
+        {
+          fx = sx;
+          sx = sy;
+          sy = -fx;
+        }
+        break;
+
+      case TEXTURING_MOVE_TWIRL:
+        cx = fx - TEXTURING_SIZE / 2;
+        cy = fy - TEXTURING_SIZE / 2;
+        r  = sqrt(cx * cx + cy * cy) / (TEXTURING_SIZE / 2 - 1);
+        if (r < 1.0)
+        {
+          a   = turn * amount * (1.0 - r) * (1.0 - r);
+          sx += (int) lrint((cx * cos(a) + cy * sin(a) - cx) * 256 / repeats);
+          sy += (int) lrint((cy * cos(a) - cx * sin(a) - cy) * 256 / repeats);
+        }
+        break;
+
+      case TEXTURING_MOVE_WAVE:
+        sx += wave[(fy + phase) & m];
+        sy += wave[(fx + phase) & m];
+        break;
+      }
+      *out++ = texturing_sample(in, sx, sy);
+    }
+}
+
 /* One pixel of a line that Seamless makes: a weighted sum of four pixels of
  * the line it reads. The weights add up to 256. */
 typedef struct texturing_tap
@@ -1565,6 +1666,10 @@ static result_t texturing_evaluate(void       *state,
                    a, inputs[TEXTURING_WARP_DISPLACEMENT], n->out.values);
     break;
 
+  case TEXTURING_NODE_MOVE:
+    texturing_move(n->params, a, n->out.values);
+    break;
+
   case TEXTURING_NODE_SEAMLESS:
     texturing_copy_image(inputs[0], n->out.image);
     texturing_seamless(n->params, n->out.image);
@@ -1660,6 +1765,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   { "Warp", 3, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED,
                  TEXTURING_TYPE_VALUES },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
+  { "Move", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_VALUES,
+    texturing_evaluate, texturing_destroy },
   { "Seamless", 1, { TEXTURING_TYPE_IMAGE }, TEXTURING_TYPE_IMAGE,
     texturing_evaluate, texturing_destroy },
   { "Normals", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_IMAGE,

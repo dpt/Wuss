@@ -909,6 +909,164 @@ static result_t texturinggen_warp(int (*tiles)[TEXTURING_NPIXELS])
                             TEXTURING_WARP_DISPLACEMENT, tiles);
 }
 
+/* Which pixel of its input, at the same coordinates, Move must give at (x, y)
+ * for params, or -1 where that is not one whole pixel. */
+static int texturinggen_move_from(const int *params, int x, int y)
+{
+  int m, side, u, v, t;
+
+  m    = TEXTURING_SIZE - 1;
+  side = TEXTURING_SIZE / params[2];
+  switch (params[0])
+  {
+  case TEXTURING_MOVE_MIRROR:
+  case TEXTURING_MOVE_KALEIDOSCOPE:
+    if (side * params[2] != TEXTURING_SIZE)
+      return -1;
+    u = x % side;
+    v = y % side;
+    if (u > side / 2)
+      u = side - u;
+    if (v > side / 2)
+      v = side - v;
+    if (params[0] == TEXTURING_MOVE_KALEIDOSCOPE && v > u)
+    {
+      t = u;
+      u = v;
+      v = t;
+    }
+    x = u + params[3];
+    y = v + params[3];
+    break;
+
+  case TEXTURING_MOVE_TURN:
+    /* clockwise, so the top moves to the right */
+    for (t = 0; t < params[2] % 4; t++)
+    {
+      u = x;
+      x = y;
+      y = -u;
+    }
+    break;
+
+  default:
+    if (params[1] != 0)
+      return -1;
+    break;
+  }
+  return (y & m) * TEXTURING_SIZE + (x & m);
+}
+
+/* Move's Mirror, Turn and Kaleidoscope move whole pixels, as do Twirl and Wave
+ * by nothing. Twirl turns clockwise about its middle and leaves its rim
+ * alone, Wave pushes by a sine and nothing breaks at the tile's edges. */
+static result_t texturinggen_move(int (*tiles)[TEXTURING_NPIXELS])
+{
+  static const int repeats[] = { 1, 2, 3, 4, 16 };
+
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 0 };
+  int      m, i, j, x, y, from;
+  int      inside, edge;
+
+  m         = TEXTURING_SIZE - 1;
+  inputs[0] = tiles[0];
+  texturinggen_noise(SEED, tiles[0]);
+  for (params[0] = 0; params[0] < TEXTURING_NMOVES; params[0]++)
+    for (j = 0; j < (int) NELEMS(repeats); j++)
+    {
+      params[2] = repeats[j];
+      params[3] = 37 * j;
+      rc = texturinggen_filter(TEXTURING_NODE_MOVE, params, inputs, tiles[1]);
+      if (rc != result_OK)
+        return rc;
+      for (i = 0; i < TEXTURING_NPIXELS; i++)
+      {
+        from = texturinggen_move_from(params, i % TEXTURING_SIZE,
+                                      i / TEXTURING_SIZE);
+        if (from >= 0 && tiles[1][i] != tiles[0][from])
+        {
+          printf("texturinggen: Move %d, %d repeats, is wrong at pixel %d\n",
+                 params[0], params[2], i);
+          return result_TEST_FAILED;
+        }
+      }
+    }
+
+  /* a value for each row, so that the result says how far down it read */
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tiles[0][i] = i / TEXTURING_SIZE;
+  params[0] = TEXTURING_MOVE_TWIRL;
+  params[1] = 25;
+  params[2] = 1;
+  params[3] = 0;
+  rc = texturinggen_filter(TEXTURING_NODE_MOVE, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  /* 10 to the right, turned by 76 degrees, was 9.7 above */
+  x = tiles[1][128 * TEXTURING_SIZE + 138];
+  y = tiles[1][128 * TEXTURING_SIZE + 255];
+  if (x != 118 || y != 128 || tiles[1][0] != 0)
+  {
+    printf("texturinggen: Move's Twirl reads rows %d and %d\n", x, y);
+    return result_TEST_FAILED;
+  }
+
+  /* a quarter of the way along a wave, a quarter of the tile */
+  params[0] = TEXTURING_MOVE_WAVE;
+  params[1] = 100;
+  params[2] = 2;
+  params[3] = 32;
+  rc = texturinggen_filter(TEXTURING_NODE_MOVE, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  if (tiles[1][16] != 64)
+  {
+    printf("texturinggen: Move's Wave reads row %d\n", tiles[1][16]);
+    return result_TEST_FAILED;
+  }
+
+  /* a smooth input that tiles steps no further across the tile's edges than
+   * it does inside them */
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tiles[0][i] = 16 * (abs(i % TEXTURING_SIZE - 128) +
+                        abs(i / TEXTURING_SIZE - 128));
+  params[1] = 30;
+  for (params[0] = 0; params[0] < TEXTURING_NMOVES; params[0]++)
+    for (params[2] = 1; params[2] <= 5; params[2]++)
+    {
+      rc = texturinggen_filter(TEXTURING_NODE_MOVE, params, inputs, tiles[1]);
+      if (rc != result_OK)
+        return rc;
+      inside = 0;
+      edge   = 0;
+      for (y = 0; y < TEXTURING_SIZE; y++)
+        for (x = 0; x < TEXTURING_SIZE; x++)
+        {
+          i = tiles[1][y * TEXTURING_SIZE + x];
+          j = abs(i - tiles[1][y * TEXTURING_SIZE + ((x + 1) & m)]);
+          if (x == m)
+            edge = MAX(edge, j);
+          else
+            inside = MAX(inside, j);
+          j = abs(i - tiles[1][((y + 1) & m) * TEXTURING_SIZE + x]);
+          if (y == m)
+            edge = MAX(edge, j);
+          else
+            inside = MAX(inside, j);
+        }
+      if (edge > inside + 1 || inside > 512)
+      {
+        printf("texturinggen: Move %d, %d repeats, steps %d inside, %d at "
+               "the edges\n", params[0], params[2], inside, edge);
+        return result_TEST_FAILED;
+      }
+    }
+
+  return result_OK;
+}
+
 /* With no jitter the points of Cells are at the centres of squares, so each
  * mode's value is known at a centre and on a border. With full jitter, Vein's
  * lines have no breaks, across the tile's edges too: the value moves no faster
@@ -1986,6 +2144,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_normals(tiles);
   if (rc == result_OK)
     rc = texturinggen_warp(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_move(tiles);
   if (rc == result_OK)
     rc = texturinggen_cells(tiles);
   if (rc == result_OK)

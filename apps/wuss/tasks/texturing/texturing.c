@@ -49,8 +49,8 @@
 /* Fills the content area with a procedural texture that tiles seamlessly:
  * every noise lattice wraps at the tile edge. The texture is the output of a
  * node graph (see texturing-gen.h): generators and constant Fills feed Tone,
- * Curve, Relief, Warp, Blend and Maths nodes, whose values a Colourise node
- * turns into an image in the scheme of the Colours or Ramp node linked to
+ * Curve, Relief, Warp, Move, Blend and Maths nodes, whose values a Colourise
+ * node turns into an image in the scheme of the Colours or Ramp node linked to
  * it. A Ramp node's scheme is built from colour stops in a colour ramp
  * editor. Effects nodes each run their own effect stack (see effectstack.h)
  * over an image, so may be chained, and the one Output node's image is what
@@ -108,6 +108,7 @@ static const char *const
   { "Input" },                     /* Curve */
   { "Height", "Base" },            /* Relief */
   { "Input", "Seed", "Displace" }, /* Warp */
+  { "Input" },                     /* Move */
   { "Image" },                     /* Seamless */
   { "Height" },                    /* Normals */
   { "Image" },                     /* Output */
@@ -151,6 +152,7 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_NODE_CURVE,  5),
   TEXTURING_CONF(TEXTURING_NODE_RELIEF, 4),
   TEXTURING_CONF(TEXTURING_NODE_WARP,   4),
+  TEXTURING_CONF(TEXTURING_NODE_MOVE,   4),
   TEXTURING_CONF(TEXTURING_NODE_SEAMLESS, 3),
   TEXTURING_CONF(TEXTURING_NODE_NORMALS, 2)
 };
@@ -205,8 +207,9 @@ texturing_add_groups[] =
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
       TEXTURING_KIND_GRADIENT, TEXTURING_KIND_STRIPES, TEXTURING_KIND_DOTS,
       TEXTURING_KIND_BRICKS, TEXTURING_KIND_SCATTER, TEXTURING_KIND_TILES } },
-  { "Adjust",   4, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE,
-                     TEXTURING_NODE_RELIEF, TEXTURING_NODE_WARP } },
+  { "Adjust",   5, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE,
+                     TEXTURING_NODE_RELIEF, TEXTURING_NODE_WARP,
+                     TEXTURING_NODE_MOVE } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    4, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS,
                      TEXTURING_NODE_SEAMLESS, TEXTURING_NODE_NORMALS } }
@@ -1973,6 +1976,8 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Relief");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_WARP].dialogue);
   wuss_window_set_title(win, "Warp");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_MOVE].dialogue);
+  wuss_window_set_title(win, "Move");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_SEAMLESS].dialogue);
   wuss_window_set_title(win, "Seamless");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_NORMALS].dialogue);
