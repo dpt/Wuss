@@ -49,6 +49,9 @@ step. Click a byte in either column to move the cursor there.
 - **Info ⇒**: the file's name, its size and how many bytes have changed.
 - **Save ⇒** (`F3`): saves the file. Saved bytes are no longer shown as
   changed. The undo history stays.
+- **Font ⇒**: the font for this window, from the monospaced fonts. Each
+  family has a submenu of its styles. The window changes size to keep the
+  same number of rows in view. A new window opens in RISC OS System.
 - **Undo** (`F8`) and **Redo** (`F9`): one step is one byte. The cursor
   goes to the byte that changed.
 - **Goto offset ⇒** (`F5`): moves the cursor to an offset. Write it in hex
@@ -67,8 +70,13 @@ as last loaded or saved. It also counts the bytes that differ. So
 `hexingdoc_changed` and `hexingdoc_modified` cost no scan. Each undo step
 sets one byte. A step that sets a byte to its current value does nothing.
 
-The view draws in the RISC OS System font, from the font cache, so that the
-columns line up. If that font does not load, it uses the desktop font.
+The view draws in a monospaced font, from the font cache, so that the
+columns line up. **Font** is the shared font menu with
+`wuss_FONTMENU_NESTED` and `wuss_FONTMENU_MONOSPACE`. If RISC OS System does
+not load when a window opens, it uses the desktop font.
+
+A big font can make the window wider than the screen. The view then scrolls
+sideways to follow the cursor.
 
 On RISC OS, Save takes the file type from the extension. So a save to a new
 name is typed Data.
