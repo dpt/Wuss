@@ -93,6 +93,7 @@ void wuss_window_set_scroll(wuss_window_t *window, point_t p)
 
   wuss__content_box(window, &content);
   wuss__slide_content(window, &content, -dx, -dy);
+  wuss__overlay_repaint(window, &content, -dx, -dy);
 
   /* the scrollbar sausage position depends on scroll, so its well needs
    * redrawing too -- content invalidation alone never touches it */

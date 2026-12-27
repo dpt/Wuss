@@ -37,6 +37,8 @@
 #define NODEVIEW_MAX_LINES 8  /* most lines of settings a node shows */
 #define NODEVIEW_TEXT     32  /* bytes in a settings label or value */
 #define NODEVIEW_GRID     16  /* spacing of the background's grid */
+#define NODEVIEW_LEGEND_GAP 8 /* from the window's corner to the legend */
+#define NODEVIEW_SAMPLE   20  /* length of link drawn beside a legend's name */
 #define NODEVIEW_DOC_W    1024
 #define NODEVIEW_DOC_H    768
 
@@ -63,6 +65,8 @@ struct wuss_nodeview
   nodegraph_node_t             drag_node;
   point_t                      drag_point; /* MOVE: grab offset; LINK: end */
   int                          ntype_colours;
+  const char *const           *legend; /* type names, borrowed, or NULL */
+  int                          nlegend;
   int                          snap; /* nodes move from line to line of the
                                       * grid */
 };
@@ -455,6 +459,77 @@ static void nodeview_draw_grid(const wuss_t *wuss,
                            pxl);
 }
 
+/* Draw the legend, a box naming each port type beside a sample of its link,
+ * at the window's bottom left whatever the scroll. Clicks go through it. */
+static void nodeview_draw_legend(wuss_nodeview_t    *nv,
+                                 const wuss_event_t *event)
+{
+  wuss_t   *wuss;
+  screen_t *scr;
+  bmfont_t *font;
+  int       line_h;
+  int       width;
+  int       i;
+  size2d_t  size;
+  box_t     box;
+  box_t     clip;
+  colour_t  fg, bg;
+  int       ascent;
+  point_t   a, b;
+  colour_t  colour;
+  point_t   pos;
+
+  wuss = nv->window->task->wuss;
+  scr  = event->data.redraw.scr;
+  font = wuss->fonts.fonts[wuss_FONT_SLOT_REGULAR];
+  if (nv->nlegend == 0 || font == NULL)
+  {
+    wuss_window_set_overlay(nv->window, SIZE2D(0, 0));
+    return;
+  }
+
+  line_h = nodeview_line_h(nv);
+  width  = 0;
+  for (i = 0; i < nv->nlegend; i++)
+    width = MAX(width, wuss__text_width(font, nv->legend[i]));
+  size.w = NODEVIEW_PAD * 3 + NODEVIEW_SAMPLE + width;
+  size.h = NODEVIEW_PAD * 2 + nv->nlegend * line_h;
+
+  /* measured afresh each time, so a change of font needs no notice */
+  wuss_window_set_overlay(nv->window, SIZE2D(size.w + NODEVIEW_LEGEND_GAP,
+                                             size.h + NODEVIEW_LEGEND_GAP));
+
+  box = (box_t) BOX_POS_SIZE(event->data.redraw.bounds->x0 +
+                             NODEVIEW_LEGEND_GAP,
+                             event->data.redraw.bounds->y1 -
+                             NODEVIEW_LEGEND_GAP - size.h, size.w, size.h);
+  if (box_intersection(&scr->clip, &box, &clip))
+    return;
+
+  fg = wuss->palette[wuss->button.fg];
+  bg = wuss->palette[wuss->button.bg];
+  screen_fill_rounded_rect(scr, box.x0, box.y0, size, NODEVIEW_RADIUS, bg);
+  screen_draw_rounded_rect(scr, box.x0, box.y0, size, NODEVIEW_RADIUS,
+                           wuss->palette[wuss->bevel.dark]);
+
+  bmfont_get_info(font, NULL, NULL, &ascent, NULL);
+  for (i = 0; i < nv->nlegend; i++)
+  {
+    a      = POINT(box.x0 + NODEVIEW_PAD + NODEVIEW_PORT / 2,
+                   box.y0 + NODEVIEW_PAD + i * line_h + line_h / 2);
+    b      = POINT(a.x + NODEVIEW_SAMPLE - NODEVIEW_PORT, a.y);
+    colour = nodeview_type_colour(nv, i, fg);
+    nodeview_draw_line(scr, POINT(0, 0), a, b, colour);
+    nodeview_draw_port(scr, POINT(0, 0), a, colour);
+    nodeview_draw_port(scr, POINT(0, 0), b, colour);
+
+    pos.x = box.x0 + NODEVIEW_PAD * 2 + NODEVIEW_SAMPLE;
+    pos.y = box.y0 + NODEVIEW_PAD + i * line_h + ascent;
+    (void) wuss__text_draw_str(wuss, font, scr, nv->legend[i], fg,
+                               wuss__text_ground(wuss, bg), &pos, NULL);
+  }
+}
+
 static void nodeview_redraw(wuss_nodeview_t *nv, const wuss_event_t *event)
 {
   wuss_t                  *wuss;
@@ -497,6 +572,8 @@ static void nodeview_redraw(wuss_nodeview_t *nv, const wuss_event_t *event)
   if (nv->drag == NODEVIEW_DRAG_LINK)
     nodeview_draw_line(scr, origin, nodeview_port(nv, nv->drag_node, -1),
                        nv->drag_point, wuss->palette[wuss->accent]);
+
+  nodeview_draw_legend(nv, event);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -956,6 +1033,8 @@ result_t wuss_nodeview_create(wuss_window_t               *window,
   nv->drag_node     = nodegraph_NONE;
   nv->type_colours  = NULL;
   nv->ntype_colours = 0;
+  nv->legend        = NULL;
+  nv->nlegend       = 0;
   nv->describe      = NULL;
   nv->snap          = 0;
 
@@ -1046,6 +1125,15 @@ void wuss_nodeview_set_type_colours(wuss_nodeview_t *nv,
 {
   nv->type_colours  = colours;
   nv->ntype_colours = colours != NULL ? ncolours : 0;
+  nodeview_invalidate(nv);
+}
+
+void wuss_nodeview_set_legend(wuss_nodeview_t   *nv,
+                              const char *const *names,
+                              int                nnames)
+{
+  nv->legend  = names;
+  nv->nlegend = names != NULL ? nnames : 0;
   nodeview_invalidate(nv);
 }
 

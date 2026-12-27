@@ -309,6 +309,7 @@ Each window has a scroll offset, `(0, 0)` by default. It is the point in the tas
 
 - Window-local `x`/`y` in mouse and scroll events are in virtual content space. That is, the scroll offset is already added. `wuss_window_invalidate`'s `local_box` uses the same space.
 - A redraw event's `content` is still the on-screen (unscrolled) content box. A task reads the offset itself with `wuss_window_get_scroll`, to find which part of its content to paint there.
+- A scroll slides the pixels already on screen. If a task draws something that stays at the bottom left of the content area, such as a legend, it gives the size to `wuss_window_set_overlay`. Wuss then repaints that area after each scroll and resize.
 
 ### How the coordinate spaces relate
 

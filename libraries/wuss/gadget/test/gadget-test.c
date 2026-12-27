@@ -425,6 +425,128 @@ exit:
   return rc;
 }
 
+/* Forward events to the nodeview at "task_data", a wuss_nodeview_t **. */
+static result_t nodeview_test_handle(wuss_window_t      *window,
+                                     const wuss_event_t *event,
+                                     void               *task_data)
+{
+  wuss_nodeview_t *nv;
+  result_t         rc;
+
+  NOT_USED(window);
+
+  rc = result_OK;
+  nv = *(wuss_nodeview_t **) task_data;
+  if (nv != NULL)
+    (void) wuss_nodeview_handle_event(nv, event, &rc);
+
+  return rc;
+}
+
+/* Scroll and resize a nodeview with a legend, checking that the legend stays
+ * in its corner and leaves nothing behind. */
+static result_t nodeview_test_legend(const char *resources)
+{
+  static const nodegraph_class_t cls = { "Src", 0, { 0 }, 0, NULL, NULL };
+
+  static const char *const names[] = { "One", "Two" };
+
+  static const struct
+  {
+    int x, y; /* scroll offset */
+    int w, h; /* content size */
+  }
+  steps[] =
+  {
+    {   0,   0, 150, 120 },
+    {   5,   0, 150, 120 },
+    {   9,  40, 150, 120 },
+    {   9,  33, 150, 160 }, /* taller */
+    {  60,  90, 120, 100 }, /* shorter and narrower */
+    { 9999, 9999, 120, 100 }, /* the far corner, so that growing scrolls */
+    { 9999, 9999, 140, 150 },
+    {   0,   0, 150, 120 }
+  };
+
+  result_t         rc;
+  wuss_fixture_t   fixture;
+  void            *copy;
+  bmfont_t        *font;
+  wuss_font_desc_t desc;
+  nodegraph_t     *graph;
+  wuss_nodeview_t *nv;
+  wuss_task_t     *owner;
+  box_t            content;
+  wuss_window_t   *win;
+  nodegraph_node_t n;
+  int              settle;
+  int              i;
+
+  copy  = NULL;
+  font  = NULL;
+  graph = NULL;
+  nv    = NULL;
+  rc = wuss_fixture_open(&fixture, 220, 220);
+  if (rc != result_OK) return rc;
+
+  rc   = result_TEST_FAILED;
+  copy = malloc((size_t) fixture.bm.rowbytes * fixture.bm.size.h);
+  if (copy == NULL) goto exit;
+
+  if (bmfont_create(NULL, pathf("%s/resources/bmfonts/Tiny/Regular.png",
+                                resources), &font) != result_OK) goto exit;
+  desc.font       = font;
+  desc.font_class = wuss_FONT_CLASS_NONE;
+  desc.name       = NULL;
+  if (wuss_set_font_n(fixture.wuss, wuss_FONT_SLOT_REGULAR, &desc) !=
+      result_OK) goto exit;
+
+  owner = mk_task(fixture.wuss, nodeview_test_handle, &nv);
+  if (owner == NULL) goto exit;
+  content = (box_t) BOX_POS_SIZE(10, 30, 150, 120);
+  if (wuss_window_create(owner, &content, "NV", wuss_WINDOW_DEFAULT,
+                         wuss_NO_BACKDROP, SIZE2D(150, 120), SIZE2D(0, 0),
+                         &win) != result_OK) goto exit;
+  if (nodegraph_create(NULL, &graph) != result_OK) goto exit;
+  if (nodegraph_add(graph, &cls, NULL, 20, 70, &n) != result_OK) goto exit;
+  if (wuss_nodeview_create(win, graph, NULL, NULL, NULL, &nv) != result_OK)
+    goto exit;
+  wuss_nodeview_set_legend(nv, names, NELEMS(names));
+  if (!treeview_test_settled(&fixture, copy)) goto exit;
+  if (win->overlay.w <= 0 || win->overlay.h <= 0) goto exit;
+
+  /* redraw after every change, then let two pile up before each redraw */
+  for (settle = 1; settle >= 0; settle--)
+    for (i = 0; i < (int) NELEMS(steps); i++)
+    {
+      if (wuss_window_resize(win, SIZE2D(steps[i].w, steps[i].h)) !=
+          result_OK) goto exit;
+      if (settle && !treeview_test_settled(&fixture, copy)) goto exit;
+      wuss_window_set_scroll(win, wuss__scroll_clamp(win, POINT(steps[i].x,
+                                                                steps[i].y)));
+      if (!treeview_test_settled(&fixture, copy)) goto exit;
+    }
+
+  /* maximise, then restore */
+  for (i = 0; i < 2; i++)
+  {
+    wuss_window_toggle_size(win);
+    if (!treeview_test_settled(&fixture, copy)) goto exit;
+  }
+
+  rc = result_OK;
+
+exit:
+  wuss_nodeview_destroy(nv);
+  nv = NULL;
+  nodegraph_destroy(graph);
+  reap_test_tasks();
+  free(copy);
+  wuss_fixture_close(&fixture);
+  bmfont_destroy(font);
+  return rc;
+}
+
 /* ----------------------------------------------------------------------- */
 
 result_t wuss_gadget_test(const char *resources)
@@ -1846,6 +1968,13 @@ TreeViewFail:
     printf("wuss_test: treeview check failed\n");
     return result_TEST_FAILED;
 TreeViewOK: ;
+  }
+
+  printf("test: wuss_nodeview's legend stays put when scrolled or resized\n");
+  if (nodeview_test_legend(resources) != result_OK)
+  {
+    printf("wuss_test: nodeview legend check failed\n");
+    return result_TEST_FAILED;
   }
 
   printf("test: wuss_treeview redraws only the rows that change\n");

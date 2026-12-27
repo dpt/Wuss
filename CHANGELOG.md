@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Texturing: the graph window has a grid behind it, which nodes snap to. Snap to
   grid on its menu turns that off. `wuss_nodeview_set_snap` does so for any node
   view.
+- Texturing: the graph window has a legend in its corner that names each type of
+  link, and its title names the document. `wuss_nodeview_set_legend` gives any
+  node view a legend.
+- `wuss_window_set_overlay`: lets a task draw something that stays at the bottom
+  left of a window while its content scrolls.
 - `wuss_nodeview_place`: moves a node to the nearest place clear of the others.
   Texturing's new nodes no longer land on top of old ones.
 - Flowing: a new toy that runs a fluid simulation drawn in coloured characters,

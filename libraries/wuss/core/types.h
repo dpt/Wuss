@@ -645,6 +645,7 @@ struct wuss_window
   size2d_t            doc;    /* virtual document extent, set at creation */
   size2d_t            min_doc; /* resize floor, set at creation; see
                                 * wuss__min_content */
+  size2d_t            overlay; /* 0x0 for none; see wuss_window_set_overlay */
   wuss_window_t      *focus_lender; /* gets the focus back when this window
                                      * hides holding it, or NULL; see
                                      * wuss__window_borrow_focus */

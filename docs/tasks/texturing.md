@@ -69,6 +69,9 @@ links are coloured by type:
 - orange: a seed
 - green: an image, a tile of RGBA pixels.
 
+A legend at the window's bottom left names these types. It stays there as the
+graph scrolls. Clicks go through it to the graph.
+
 To edit the graph:
 
 - SELECT on a node selects it and drags it about.

@@ -14,8 +14,9 @@
  * inputs, input i being level with line i, and list its settings; see \ref
  * wuss_nodeview_set_describe. Links are straight lines from output to input.
  * Ports and links can be coloured by type; see \ref
- * wuss_nodeview_set_type_colours. Behind them all is a grid, which nodes can
- * snap to; see \ref wuss_nodeview_set_snap.
+ * wuss_nodeview_set_type_colours, and a legend can name the types; see \ref
+ * wuss_nodeview_set_legend. Behind them all is a grid, which nodes can snap
+ * to; see \ref wuss_nodeview_set_snap.
  *
  * SELECT on a node selects it and drags it about. SELECT on an output port
  * drags out a link, made when released over an input port of the same type;
@@ -223,6 +224,21 @@ void wuss_nodeview_set_snap(wuss_nodeview_t *nodeview, int snap);
 void wuss_nodeview_set_type_colours(wuss_nodeview_t *nodeview,
                                     const colour_t  *colours,
                                     int              ncolours);
+
+/**
+ * Show a legend at the window's bottom left, which stays there as the graph
+ * scrolls: names[t] beside a sample of a link of type t, for each type t
+ * from 0. The gadget draws it as the window's overlay, see \ref
+ * wuss_window_set_overlay. Clicks go through it to the graph.
+ *
+ * \param[in] nodeview Handle.
+ * \param[in] names    Names indexed by port type, or NULL for no legend.
+ *                     Must outlive the gadget, or be replaced first.
+ * \param[in] nnames   Number of names.
+ */
+void wuss_nodeview_set_legend(wuss_nodeview_t   *nodeview,
+                              const char *const *names,
+                              int                nnames);
 
 /**
  * Show each node's settings in its body, as lines from \p describe; the body

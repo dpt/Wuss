@@ -552,6 +552,20 @@ void wuss_window_get_scroll(const wuss_window_t *window, point_t *p);
 void wuss_window_scroll_by(wuss_window_t *window, point_t delta);
 
 /**
+ * Tell wuss that the task draws something, such as a legend, that stays at
+ * the bottom left of the content area while the document scrolls beneath it.
+ * Scrolling and resizing reuse the pixels already on screen, so wuss then
+ * repaints the overlay's old and new places. The task draws the overlay
+ * itself, last in its redraw. This invalidates nothing, so a redraw can call
+ * it with the size it is about to draw.
+ *
+ * \param[in] window Window with the overlay.
+ * \param[in] size   Overlay's size, measured from the content area's bottom
+ *                   left, or 0 by 0 for none, as at creation.
+ */
+void wuss_window_set_overlay(wuss_window_t *window, size2d_t size);
+
+/**
  * Change a window's background, invalidating its content area so the next
  * redraw picks up the new fill.
  *

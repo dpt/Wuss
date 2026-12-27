@@ -358,7 +358,13 @@ texturing_add_groups[] =
 
 /* Graph window's visible size; the gadget sets its document. */
 #define TEXTURING_GRAPH_W 480
-#define TEXTURING_GRAPH_H 224
+#define TEXTURING_GRAPH_H 248
+
+/* The graph window's legend: TEXTURING_TYPE_VALUES, SCHEME, SEED and IMAGE. */
+static const char *const texturing_type_names[TEXTURING_NTYPES] =
+{
+  "Values", "Colour scheme", "Seed", "Image"
+};
 
 /* How far down and right of a node its duplicate would like to be. */
 #define TEXTURING_OFFSET 16
@@ -531,16 +537,19 @@ static void texturing_unbind_all(texturing_task_t *task)
     task->confs[k].config = task->scratch;
 }
 
-/* title the window for its document, starred while modified */
+/* title the windows for their document, starred while modified */
 static void texturing_title(texturing_task_t *task)
 {
-  if (task->base.window == NULL)
-    return;
+  const char *leaf;
 
-  task_set_doc_title(task->base.window,
-                     task->base.path[0] ? path_leaf(task->base.path)
-                                        : "<Untitled>",
-                     "Texturing", task->modified, 0);
+  leaf = task->base.path[0] ? path_leaf(task->base.path) : "<Untitled>";
+
+  if (task->base.window != NULL)
+    task_set_doc_title(task->base.window, leaf, "Texturing", task->modified,
+                       0);
+  if (task->graph_window != NULL)
+    task_set_doc_title(task->graph_window, leaf, "Texture graph",
+                       task->modified, 0);
 }
 
 /* Tick and shade the graph menu's rows for the graph and its selection. Its
@@ -1257,6 +1266,7 @@ static result_t texturing_open_graph(texturing_task_t *task)
                              SIZE2D(0, 0), &task->graph_window);
   if (rc != result_OK)
     return rc;
+  texturing_title(task);
 
   rc = wuss_nodeview_create(task->graph_window, task->graph,
                             texturing_activate, texturing_changed, task,
@@ -1271,6 +1281,8 @@ static result_t texturing_open_graph(texturing_task_t *task)
   task->type_colours[TEXTURING_TYPE_IMAGE]  = colour_rgb(0x00, 0x87, 0x51);
   wuss_nodeview_set_type_colours(task->nodeview, task->type_colours,
                                  TEXTURING_NTYPES);
+  wuss_nodeview_set_legend(task->nodeview, texturing_type_names,
+                           TEXTURING_NTYPES);
   wuss_nodeview_set_describe(task->nodeview, texturing_describe);
   wuss_nodeview_set_snap(task->nodeview, task->snap);
   texturing_graph_menu_update(task);
