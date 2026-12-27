@@ -9,6 +9,7 @@
  * every pair, and particles that stray far from the grid are dropped. */
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef FORTIFY
@@ -16,6 +17,7 @@
 #endif
 
 #include "base/utils.h"
+#include "utils/array.h"
 
 #include "flowing-sim.h"
 
@@ -24,19 +26,49 @@
 #define FLOWING_REST_DENSITY 3.0f  /* two particles this dense in total
                                     * neither push nor pull */
 #define FLOWING_TIME_STEP    0.1f
+#define FLOWING_MIN_PAIRS    4096  /* allocated at first; enough for a scene */
 
 /* ----------------------------------------------------------------------- */
 
-static void flowing_add(flowing_sim_t *sim, int x, int y, int wall)
+/* whether the text puts a wall particle at (x,y) */
+static int flowing_is_wall(const flowing_sim_t *sim, int x, int y)
+{
+  return x >= 0 && x < FLOWING_TEXT_COLS &&
+         y >= 0 && y < FLOWING_TEXT_ROWS * 2 &&
+         sim->text[y / 2][x] == '#';
+}
+
+/* the density at the wall particle at (x,y) from it and the walls around it.
+ * Walls sit on whole units, so only the nearest eight are in range */
+static float flowing_wall_density(const flowing_sim_t *sim, int x, int y)
+{
+  float density;
+  int   dx, dy;
+  float w;
+
+  density = FLOWING_WALL_DENSITY;
+  for (dy = -1; dy <= 1; dy++)
+    for (dx = -1; dx <= 1; dx++)
+      if (flowing_is_wall(sim, x + dx, y + dy))
+      {
+        w        = sqrtf((float) (dx * dx + dy * dy)) * 0.5f - 1.0f;
+        density += w * w;
+      }
+
+  return density;
+}
+
+static void flowing_add(flowing_sim_t *sim, int x, int y)
 {
   flowing_particle_t *p;
 
   p = &sim->particles[sim->nparticles++];
 
   memset(p, 0, sizeof(*p));
-  p->x    = (float) x;
-  p->y    = (float) y;
-  p->wall = wall;
+  p->x     = (float) x;
+  p->y     = (float) y;
+  p->wall  = flowing_is_wall(sim, x, y);
+  p->still = p->wall ? flowing_wall_density(sim, x, y) : 1.0f;
 }
 
 /* total up the particles over each cell. A particle marks the four cells that
@@ -82,20 +114,18 @@ static void flowing_plot(flowing_sim_t *sim)
 
 void flowing_sim_restart(flowing_sim_t *sim)
 {
-  int  row, col;
-  char c;
+  int row, col;
 
   sim->nparticles = 0;
 
   for (row = 0; row < FLOWING_TEXT_ROWS; row++)
     for (col = 0; col < FLOWING_TEXT_COLS; col++)
     {
-      c = sim->text[row][col];
-      if (c == ' ')
+      if (sim->text[row][col] == ' ')
         continue;
 
-      flowing_add(sim, col, row * 2,     c == '#');
-      flowing_add(sim, col, row * 2 + 1, c == '#');
+      flowing_add(sim, col, row * 2);
+      flowing_add(sim, col, row * 2 + 1);
     }
 
   flowing_plot(sim);
@@ -165,25 +195,19 @@ static void flowing_bin(flowing_sim_t *sim)
   }
 }
 
-typedef void (flowing_pair_fn_t)(flowing_particle_t     *p,
-                                 flowing_particle_t     *q,
-                                 float                   dx,
-                                 float                   dy,
-                                 float                   w,
-                                 const flowing_config_t *config);
-
-/* call fn once for each two particles within two units of each other. w runs
- * from -1 when they coincide to 0 at the full range */
-static void flowing_each_pair(flowing_sim_t          *sim,
-                              const flowing_config_t *config,
-                              flowing_pair_fn_t      *fn)
+/* list every two particles within two units of each other, once each. Two walls
+ * are left out: their density is in still and they do not move */
+static result_t flowing_find_pairs(flowing_sim_t *sim)
 {
-  int                 i, j;
-  flowing_particle_t *p, *q;
-  int                 bx, by;
-  int                 x, y;
-  float               dx, dy;
-  float               d2;
+  int                       i, j;
+  const flowing_particle_t *p, *q;
+  int                       bx, by;
+  int                       x, y;
+  float                     dx, dy;
+  float                     d2;
+  flowing_pair_t           *pair;
+
+  sim->npairs = 0;
 
   for (i = 0; i < sim->nparticles; i++)
   {
@@ -195,49 +219,89 @@ static void flowing_each_pair(flowing_sim_t          *sim,
       for (x = MAX(bx - 1, 0); x <= MIN(bx + 1, FLOWING_BINS_W - 1); x++)
         for (j = sim->heads[y][x]; j > i; j = sim->nexts[j])
         {
-          q  = &sim->particles[j];
+          q = &sim->particles[j];
+          if (p->wall && q->wall)
+            continue;
+
           dx = p->x - q->x;
           dy = p->y - q->y;
           d2 = dx * dx + dy * dy;
-          if (d2 <= 4.0f)
-            fn(p, q, dx, dy, sqrtf(d2) * 0.5f - 1.0f, config);
+          if (d2 >= 4.0f)
+            continue;
+
+          if (sim->npairs == sim->maxpairs &&
+              array_grow((void **) &sim->pairs, sizeof(*sim->pairs),
+                         sim->npairs, &sim->maxpairs, 1, FLOWING_MIN_PAIRS))
+            return result_OOM;
+
+          pair     = &sim->pairs[sim->npairs++];
+          pair->p  = (short) i;
+          pair->q  = (short) j;
+          pair->dx = dx;
+          pair->dy = dy;
+          pair->w  = sqrtf(d2) * 0.5f - 1.0f;
         }
   }
+
+  return result_OK;
 }
 
-static void flowing_pair_density(flowing_particle_t     *p,
-                                 flowing_particle_t     *q,
-                                 float                   dx,
-                                 float                   dy,
-                                 float                   w,
-                                 const flowing_config_t *config)
+static void flowing_densities(flowing_sim_t *sim)
 {
-  NOT_USED(dx);
-  NOT_USED(dy);
-  NOT_USED(config);
+  int                   i;
+  const flowing_pair_t *pair;
+  float                 w2;
 
-  p->density += w * w;
-  q->density += w * w;
+  for (i = 0; i < sim->nparticles; i++)
+    sim->particles[i].density = sim->particles[i].still;
+
+  for (i = 0; i < sim->npairs; i++)
+  {
+    pair = &sim->pairs[i];
+    w2   = pair->w * pair->w;
+
+    sim->particles[pair->p].density += w2;
+    sim->particles[pair->q].density += w2;
+  }
+
+  for (i = 0; i < sim->nparticles; i++)
+    sim->particles[i].recip = 1.0f / sim->particles[i].density;
 }
 
-static void flowing_pair_force(flowing_particle_t     *p,
-                               flowing_particle_t     *q,
-                               float                   dx,
-                               float                   dy,
-                               float                   w,
-                               const flowing_config_t *config)
+static void flowing_forces(flowing_sim_t          *sim,
+                           const flowing_config_t *config)
 {
-  float push;
-  float fx, fy;
+  float                 pressure, viscosity;
+  int                   i;
+  const flowing_pair_t *pair;
+  flowing_particle_t   *p, *q;
+  float                 push;
+  float                 fx, fy;
 
-  push = (FLOWING_REST_DENSITY - p->density - q->density) * config->pressure;
-  fx   = w * (dx * push + (p->vx - q->vx) * config->viscosity);
-  fy   = w * (dy * push + (p->vy - q->vy) * config->viscosity);
+  pressure  = (float) config->pressure;
+  viscosity = (float) config->viscosity;
 
-  p->fx += fx / p->density;
-  p->fy += fy / p->density;
-  q->fx -= fx / q->density;
-  q->fy -= fy / q->density;
+  for (i = 0; i < sim->nparticles; i++)
+  {
+    sim->particles[i].fx = (float) config->sideways;
+    sim->particles[i].fy = (float) config->gravity;
+  }
+
+  for (i = 0; i < sim->npairs; i++)
+  {
+    pair = &sim->pairs[i];
+    p    = &sim->particles[pair->p];
+    q    = &sim->particles[pair->q];
+
+    push = (FLOWING_REST_DENSITY - p->density - q->density) * pressure;
+    fx   = pair->w * (pair->dx * push + (p->vx - q->vx) * viscosity);
+    fy   = pair->w * (pair->dy * push + (p->vy - q->vy) * viscosity);
+
+    p->fx += fx * p->recip;
+    p->fy += fy * p->recip;
+    q->fx -= fx * q->recip;
+    q->fy -= fy * q->recip;
+  }
 }
 
 /* move the fluid, dropping what leaves the margin */
@@ -269,24 +333,29 @@ static void flowing_move(flowing_sim_t *sim)
   sim->nparticles = n;
 }
 
-void flowing_sim_step(flowing_sim_t *sim, const flowing_config_t *config)
+result_t flowing_sim_step(flowing_sim_t *sim, const flowing_config_t *config)
 {
-  int                 i;
-  flowing_particle_t *p;
-
-  for (i = 0; i < sim->nparticles; i++)
-  {
-    p          = &sim->particles[i];
-    p->density = 1.0f + (p->wall ? FLOWING_WALL_DENSITY : 0.0f); /* itself */
-    p->fx      = (float) config->sideways;
-    p->fy      = (float) config->gravity;
-  }
+  result_t rc;
 
   flowing_bin(sim);
-  flowing_each_pair(sim, NULL, flowing_pair_density);
-  flowing_each_pair(sim, config, flowing_pair_force);
+  rc = flowing_find_pairs(sim);
+  if (rc != result_OK)
+    return rc;
+
+  flowing_densities(sim);
+  flowing_forces(sim, config);
   flowing_move(sim);
   flowing_plot(sim);
+
+  return result_OK;
+}
+
+void flowing_sim_discard(flowing_sim_t *sim)
+{
+  free(sim->pairs);
+  sim->pairs    = NULL;
+  sim->npairs   = 0;
+  sim->maxpairs = 0;
 }
 
 /* ----------------------------------------------------------------------- */

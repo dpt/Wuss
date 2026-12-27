@@ -23,6 +23,7 @@
     if (!(cond)) \
     { \
       printf("flowingsim: line %d: %s\n", __LINE__, #cond); \
+      flowing_sim_discard(sim); \
       free(sim); \
       return result_TEST_FAILED; \
     } \
@@ -70,7 +71,7 @@ result_t flowingsim_test(const char *resources)
 
   NOT_USED(resources);
 
-  sim = malloc(sizeof(*sim));
+  sim = calloc(1, sizeof(*sim));
   if (sim == NULL)
     return result_OOM;
 
@@ -83,7 +84,7 @@ result_t flowingsim_test(const char *resources)
   /* the same picture as the original */
   flowing_sim_load(sim, layout, strlen(layout));
   for (i = 0; i < 10; i++)
-    flowing_sim_step(sim, &normal);
+    CHECK(flowing_sim_step(sim, &normal) == result_OK);
   for (row = 0; row < ROWS; row++)
     for (col = 0; col < COLS; col++)
     {
@@ -96,7 +97,7 @@ result_t flowingsim_test(const char *resources)
   /* with nothing under it, fluid falls out of the margin and is dropped */
   flowing_sim_load(sim, "o", 1);
   for (i = 0; i < 100; i++)
-    flowing_sim_step(sim, &normal);
+    CHECK(flowing_sim_step(sim, &normal) == result_OK);
   CHECK(sim->nparticles == 0);
 
   /* as much text as is kept, all fluid, at the fiercest settings */
@@ -104,8 +105,9 @@ result_t flowingsim_test(const char *resources)
   flowing_sim_restart(sim);
   CHECK(sim->nparticles == FLOWING_MAX_PARTICLES);
   for (i = 0; i < 20; i++)
-    flowing_sim_step(sim, &wild);
+    CHECK(flowing_sim_step(sim, &wild) == result_OK);
 
+  flowing_sim_discard(sim);
   free(sim);
 
   return result_TEST_PASSED;

@@ -5,6 +5,8 @@
 
 #include <stddef.h>
 
+#include "base/result.h"
+
 /* The visible grid, in characters. A character is one unit wide and two
  * units tall */
 #define FLOWING_COLS 79
@@ -42,10 +44,22 @@ typedef struct flowing_particle
   float x, y;
   float vx, vy;
   float fx, fy;
+  float still;   /* the part of density that never changes: the particle itself
+                  * and, for a wall, the walls around it */
   float density;
-  int   wall; /* never moves */
+  float recip;   /* 1 / density */
+  int   wall;    /* never moves */
 }
 flowing_particle_t;
+
+/* two particles close enough to affect each other, not both wall */
+typedef struct flowing_pair
+{
+  short p, q;   /* indices of the particles */
+  float dx, dy; /* from q to p */
+  float w;      /* from -1 when they coincide to 0 at the full range */
+}
+flowing_pair_t;
 
 /* one character of the picture */
 typedef struct flowing_cell
@@ -63,9 +77,12 @@ typedef struct flowing_sim
   flowing_particle_t particles[FLOWING_MAX_PARTICLES];
   short              heads[FLOWING_BINS_H][FLOWING_BINS_W]; /* -1 if empty */
   short              nexts[FLOWING_MAX_PARTICLES];
+  flowing_pair_t    *pairs;    /* found by the latest step */
+  int                npairs;
+  int                maxpairs; /* allocated */
   flowing_cell_t     cells[FLOWING_ROWS][FLOWING_COLS];
 }
-flowing_sim_t;
+flowing_sim_t; /* zero it before the first load */
 
 /* Take len bytes of text as the starting layout and restart from it: '#' is
  * wall, a space or control character is empty and anything else is fluid. */
@@ -74,8 +91,13 @@ void flowing_sim_load(flowing_sim_t *sim, const char *text, size_t len);
 /* Start again from the text last loaded. */
 void flowing_sim_restart(flowing_sim_t *sim);
 
-/* Advance by one step and bring cells up to date. */
-void flowing_sim_step(flowing_sim_t *sim, const flowing_config_t *config);
+/* Advance by one step and bring cells up to date. Returns result_OOM, with
+ * nothing moved, if there is no room for the pairs. */
+result_t flowing_sim_step(flowing_sim_t          *sim,
+                          const flowing_config_t *config);
+
+/* Free what the steps allocated, but not sim itself. */
+void flowing_sim_discard(flowing_sim_t *sim);
 
 /* The character that draws a cell, by its corners. */
 char flowing_cell_glyph(const flowing_cell_t *cell);

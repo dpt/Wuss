@@ -424,6 +424,8 @@ static result_t flowing_menu_select(flowing_task_t     *task,
 
 static result_t flowing_idle(flowing_task_t *task)
 {
+  result_t rc;
+
   /* the Configuration window shares this delegate, so the task can outlive
    * its main window */
   if (task->base.window == NULL || task->paused)
@@ -436,7 +438,18 @@ static result_t flowing_idle(flowing_task_t *task)
     return result_OK;
 
   for (; task->owed >= 1.0; task->owed -= 1.0)
-    flowing_sim_step(&task->sim, &task->config);
+  {
+    rc = flowing_sim_step(&task->sim, &task->config);
+    if (rc != result_OK)
+    {
+      /* pause, or every tick would report it again */
+      task->owed   = 0.0;
+      task->paused = 1;
+      flowing_menu_update(task);
+      taskapp_report(task->base.wuss, "Flowing", wuss_result_string(rc));
+      break;
+    }
+  }
 
   wuss_window_invalidate_visible(task->base.window);
 
@@ -476,6 +489,7 @@ static result_t flowing_handle(wuss_window_t      *window,
                                     event->data.message);
 
   case wuss_EVENT_QUIT:
+    flowing_sim_discard(&task->sim);
     if (task->own_font)
       bmfontcache_release(wuss_get_font_cache(task->base.wuss), task->font);
     return confdlg_event(&task->conf, window, event);
