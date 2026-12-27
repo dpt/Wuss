@@ -44,13 +44,13 @@
 /* Fills the content area with a procedural texture that tiles seamlessly:
  * every noise lattice wraps at the tile edge. The texture is the output of a
  * node graph (see texturing-gen.h): generators and constant Fills feed Tone,
- * Curve, Relief, Blend and Maths nodes, whose values a Colourise node
+ * Curve, Relief, Warp, Blend and Maths nodes, whose values a Colourise node
  * turns into an image in the scheme of the Colours or Ramp node linked to
  * it. A Ramp node's scheme is built from colour stops in a colour ramp
  * editor. Effects nodes each run their own effect stack (see effectstack.h)
  * over an image, so may be chained, and the one Output node's image is what
  * the window shows and Save writes. Seed nodes hold the randomness: each
- * feeds the generators and Tones linked to it, and one left unlinked
+ * feeds the generators, Tones and Warps linked to it, and one left unlinked
  * reads as zero. A PNG or JPEG dropped on the graph window loads, stretched
  * to the tile, into the Picture node under the pointer or a new one there,
  * an image to feed Effects or the Output.
@@ -103,6 +103,12 @@ static const char *const texturing_maths_names[TEXTURING_NMATHS] =
 static const char *const texturing_curve_names[TEXTURING_NCURVES] =
 {
   "Sawtooth", "Triangle", "Sine", "Bell", "Round", "Steps"
+};
+
+/* Warp's directions, in TEXTURING_WARP_* order */
+static const char *const texturing_warp_names[TEXTURING_NWARPS] =
+{
+  "Both", "Across", "Down"
 };
 
 static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
@@ -228,6 +234,14 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Light",      0, 315, 45, TEXTURING_PARAM(1) },
     { "Highlights", 0, 100, 0, TEXTURING_PARAM(2) },
     { "Size",       1,   8, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Warp: the furthest a pixel moves, the noise that moves it, unused once
+     * the displacement input is linked, and which ways */
+    { "Amount",     0,  64, 0, TEXTURING_PARAM(0) },
+    { "Scale",      1,   5, 0, TEXTURING_PARAM(1) },
+    { "Detail",     1,   7, 0, TEXTURING_PARAM(2) },
+    { "Direction",  0, TEXTURING_NWARPS - 1, 0, TEXTURING_PARAM(3),
+      texturing_warp_names }
   }
 };
 
@@ -259,7 +273,8 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_NODE_FILL,   1),
   TEXTURING_CONF(TEXTURING_NODE_MATHS,  1),
   TEXTURING_CONF(TEXTURING_NODE_CURVE,  5),
-  TEXTURING_CONF(TEXTURING_NODE_RELIEF, 4)
+  TEXTURING_CONF(TEXTURING_NODE_RELIEF, 4),
+  TEXTURING_CONF(TEXTURING_NODE_WARP,   4)
 };
 
 enum
@@ -300,8 +315,8 @@ texturing_add_groups[] =
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
       TEXTURING_KIND_GRADIENT, TEXTURING_KIND_STRIPES, TEXTURING_KIND_DOTS,
       TEXTURING_KIND_BRICKS } },
-  { "Adjust",   3, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE,
-                     TEXTURING_NODE_RELIEF } },
+  { "Adjust",   4, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE,
+                     TEXTURING_NODE_RELIEF, TEXTURING_NODE_WARP } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    2, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS } }
 };
@@ -1682,6 +1697,8 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Curve");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_RELIEF].dialogue);
   wuss_window_set_title(win, "Relief");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_WARP].dialogue);
+  wuss_window_set_title(win, "Warp");
 
   /* the starting texture is no change */
   task->modified = false;

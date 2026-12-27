@@ -42,6 +42,7 @@ enum
   TEXTURING_NODE_MATHS,                   /* operation; inputs A and B */
   TEXTURING_NODE_CURVE,                   /* values through a table */
   TEXTURING_NODE_RELIEF,                  /* inputs height and base */
+  TEXTURING_NODE_WARP,                    /* values pushed about */
   TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
   TEXTURING_NODE_COLOURS,                 /* scheme; no inputs */
   TEXTURING_NODE_SEED,                    /* seed; no inputs */
@@ -72,6 +73,11 @@ enum
 #define TEXTURING_GENERATOR_SEED 0
 #define TEXTURING_TONE_SEED      1
 
+/* Warp's inputs after its values: the seed of its own noise, and values to
+ * push by instead of that noise. */
+#define TEXTURING_WARP_SEED         1
+#define TEXTURING_WARP_DISPLACEMENT 2
+
 /* Maths's operations, its params[0]. Values run 0..255, so Multiply and
  * Screen scale their products back into that range. */
 enum
@@ -97,6 +103,15 @@ enum
   TEXTURING_CURVE_ROUND, /* a broad arch between narrow grooves */
   TEXTURING_CURVE_STEPS, /* four flat levels */
   TEXTURING_NCURVES
+};
+
+/* Warp's directions, its params[3]. */
+enum
+{
+  TEXTURING_WARP_BOTH,
+  TEXTURING_WARP_ACROSS,
+  TEXTURING_WARP_DOWN,
+  TEXTURING_NWARPS
 };
 
 /* Tone's parameters, laid out as a node's params[]: per-pixel grain, the

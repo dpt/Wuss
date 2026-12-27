@@ -600,6 +600,82 @@ static result_t texturinggen_relief(int (*tiles)[TEXTURING_NPIXELS])
   return texturinggen_wraps(TEXTURING_NODE_RELIEF, oblique, 1, tiles);
 }
 
+/* A Warp by nothing is its input, a flat input stays flat however pushed, a
+ * flat displacement moves it by whole pixels one way only, and it wraps. */
+static result_t texturinggen_warp(int (*tiles)[TEXTURING_NPIXELS])
+{
+  static const int still[TEXTURING_NPARAMS] =
+  {
+    0, 2, 4, TEXTURING_WARP_BOTH
+  };
+  static const int far[TEXTURING_NPARAMS] =
+  {
+    64, 5, 7, TEXTURING_WARP_BOTH
+  };
+  static const int across[TEXTURING_NPARAMS] =
+  {
+    64, 1, 1, TEXTURING_WARP_ACROSS
+  };
+
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      seed;
+  int      i, x, y;
+
+  seed = 12345;
+  texturinggen_noise(SEED, tiles[0]);
+  inputs[0]                   = tiles[0];
+  inputs[TEXTURING_WARP_SEED] = &seed;
+  rc = texturinggen_filter(TEXTURING_NODE_WARP, still, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  if (memcmp(tiles[0], tiles[1], sizeof(tiles[0])) != 0)
+  {
+    printf("texturinggen: Warp by nothing changed its input\n");
+    return result_TEST_FAILED;
+  }
+
+  rc = texturinggen_filter(TEXTURING_NODE_WARP, far, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  if (memcmp(tiles[0], tiles[1], sizeof(tiles[0])) == 0)
+  {
+    printf("texturinggen: Warp by its noise did nothing\n");
+    return result_TEST_FAILED;
+  }
+
+  /* 192 is half way from 128 to 256, so half of the 64 pixels */
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tiles[2][i] = 192;
+  inputs[TEXTURING_WARP_DISPLACEMENT] = tiles[2];
+  rc = texturinggen_filter(TEXTURING_NODE_WARP, across, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+      if (tiles[1][y * TEXTURING_SIZE + x] !=
+          tiles[0][y * TEXTURING_SIZE + (x + 32) % TEXTURING_SIZE])
+      {
+        printf("texturinggen: Warp across is wrong at (%d,%d)\n", x, y);
+        return result_TEST_FAILED;
+      }
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tiles[0][i] = -77;
+  inputs[TEXTURING_WARP_DISPLACEMENT] = NULL;
+  rc = texturinggen_filter(TEXTURING_NODE_WARP, far, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  if (memcmp(tiles[0], tiles[1], sizeof(tiles[0])) != 0)
+  {
+    printf("texturinggen: Warp of a flat input is not flat\n");
+    return result_TEST_FAILED;
+  }
+
+  return texturinggen_wraps(TEXTURING_NODE_WARP, far,
+                            TEXTURING_WARP_DISPLACEMENT, tiles);
+}
+
 result_t texturinggen_test(const char *resources)
 {
   result_t             rc;
@@ -652,6 +728,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_curve(tiles[0], tiles[1]);
   if (rc == result_OK)
     rc = texturinggen_relief(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_warp(tiles);
 
 exit:
   free(tiles);

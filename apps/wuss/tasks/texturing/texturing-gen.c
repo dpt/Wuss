@@ -25,7 +25,7 @@ const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Stripes", "Dots", "Bricks", "Tone", "Blend", "Fill", "Maths",
-  "Curve", "Relief", "Output", "Colours", "Seed", "Colourise",
+  "Curve", "Relief", "Warp", "Output", "Colours", "Seed", "Colourise",
   "Effects", "Picture", "Ramp"
 };
 
@@ -79,6 +79,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { TEXTURING_MATHS_ADD   }, /* Maths: operation */
   { TEXTURING_CURVE_SINE, 1, 0, 50, 50 }, /* Curve */
   { 100, 315, 100,   1      }, /* Relief */
+  { 32,   2,   4, TEXTURING_WARP_BOTH }, /* Warp */
   { 0                     }, /* Output */
   { TEXTURING_SCHEME_SKY  }, /* Colours: scheme */
   { 0                     }, /* Seed: seed, as an int */
@@ -768,6 +769,70 @@ static void texturing_relief(const int *params,
     }
 }
 
+/* The value of in[] at (x, y), in 1/256ths of a pixel, wrapped and blended
+ * between the four pixels around it. */
+static int texturing_sample(const int *in, int x, int y)
+{
+  int        m, x0, x1, fx, fy;
+  const int *row0, *row1;
+  int        top, bottom;
+
+  m      = TEXTURING_SIZE - 1;
+  x0     = (x >> 8) & m;
+  x1     = (x0 + 1) & m;
+  fx     = x & 255;
+  fy     = y & 255;
+  row0   = in + ((y >> 8) & m) * TEXTURING_SIZE;
+  row1   = in + (((y >> 8) + 1) & m) * TEXTURING_SIZE;
+  top    = row0[x0] + ((row0[x1] - row0[x0]) * fx >> 8);
+  bottom = row1[x0] + ((row1[x1] - row1[x0]) * fx >> 8);
+  return top + ((bottom - top) * fy >> 8);
+}
+
+/* Push in[] (NULL for a flat 128) about into out[], by up to an amount of
+ * pixels each way: by by[], clamped, or by noise from seed if NULL. Values
+ * either side of 128 push opposite ways. params are Warp's. */
+static void texturing_warp(uint32_t   seed,
+                           const int *params,
+                           const int *in,
+                           const int *by,
+                           int       *out)
+{
+  int m, across, down;
+  int x, y, v, dx, dy;
+
+  m      = TEXTURING_SIZE - 1;
+  across = params[3] != TEXTURING_WARP_DOWN;
+  down   = params[3] != TEXTURING_WARP_ACROSS;
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      if (in == NULL)
+      {
+        *out++ = 128;
+        continue;
+      }
+
+      dx = 0;
+      dy = 0;
+      if (across)
+      {
+        v  = by ? by[y * TEXTURING_SIZE + x]
+                : texturing_fbm(seed ^ 0x3C3Cu, x, y, params[1], params[2]);
+        dx = (CLAMP(v, 0, 255) - 128) * params[0] * 2;
+      }
+      if (down)
+      {
+        /* read by[] far from the first place, else every pixel would move
+         * along the same diagonal */
+        v  = by ? by[((y + 149) & m) * TEXTURING_SIZE + ((x + 89) & m)]
+                : texturing_fbm(seed ^ 0xA5C3u, x, y, params[1], params[2]);
+        dy = (CLAMP(v, 0, 255) - 128) * params[0] * 2;
+      }
+      *out++ = texturing_sample(in, x * 256 + dx, y * 256 + dy);
+    }
+}
+
 /* nodegraph_evaluate_t for every kind */
 static result_t texturing_evaluate(void       *state,
                                    void *const inputs[],
@@ -814,6 +879,11 @@ static result_t texturing_evaluate(void       *state,
 
   case TEXTURING_NODE_RELIEF:
     texturing_relief(n->params, a, b, n->out.values);
+    break;
+
+  case TEXTURING_NODE_WARP:
+    texturing_warp(texturing_seed_of(inputs[TEXTURING_WARP_SEED]), n->params,
+                   a, inputs[TEXTURING_WARP_DISPLACEMENT], n->out.values);
     break;
 
   case TEXTURING_NODE_OUTPUT:
@@ -896,6 +966,9 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   { "Curve", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_VALUES,
     texturing_evaluate, texturing_destroy },
   { "Relief", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },
+    TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
+  { "Warp", 3, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED,
+                 TEXTURING_TYPE_VALUES },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Output", 1, { TEXTURING_TYPE_IMAGE }, nodegraph_NO_OUTPUT,
     texturing_evaluate, texturing_destroy },

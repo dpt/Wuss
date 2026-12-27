@@ -87,7 +87,7 @@ The graph window's menu has:
 - **Add**: puts a node at the pointer, from these submenus:
   - **Input**: Fill, Colours, Ramp, Seed and Picture.
   - **Generate**: the 12 generators.
-  - **Adjust**: Tone, Curve and Relief.
+  - **Adjust**: Tone, Curve, Relief and Warp.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise and Effects.
 - **Delete** (`Delete`): removes the selected node. You cannot delete the
@@ -130,6 +130,10 @@ The other nodes:
   its second, the base. An unlinked input reads as 128. Depth sets the
   strength. Light and Highlights work as Stone's do. Size is the distance in
   pixels over which it measures the slope, so higher gives broader relief.
+- **Warp**: pushes its first input about by up to Amount pixels, both ways or
+  only across or down. The push comes from noise, set by the seed input,
+  Scale and Detail. Link values to the third input to push by them instead.
+  Values of 128 then push nowhere, and the seed, Scale and Detail do nothing.
 - **Blend**: mixes an amount of input B into input A.
 - **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
   Difference, Min or Max.
