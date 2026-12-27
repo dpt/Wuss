@@ -104,7 +104,7 @@ The graph window's menu has:
   - **Generate**: the 13 generators.
   - **Adjust**: Tone, Curve, Relief and Warp.
   - **Combine**: Blend and Maths.
-  - **Image**: Colourise and Effects.
+  - **Image**: Colourise, Effects and Seamless.
 - **Duplicate** (`Ctrl-D`): copies the selected node, with its settings and
   the links into its inputs. You cannot duplicate the Output.
 - **Delete** (`Delete`): removes the selected node. You cannot delete the
@@ -115,8 +115,8 @@ The graph window's menu has:
   until you pick Mute again. A muted node shows "Muted" and hides its
   settings.
   You can mute a node that has an input of its output's type: Tone, Curve,
-  Relief, Warp, Blend, Maths and Effects. It passes its first linked input of
-  that type, but a Relief prefers its base.
+  Relief, Warp, Blend, Maths, Effects and Seamless. It passes its first linked
+  input of that type, but a Relief prefers its base.
 - **Snap to grid** (`S`): when ticked, as it is at first, nodes that you drag,
   add, duplicate or tidy land on the grid behind them.
 - **Tidy** (`T`): lays the nodes out again.
@@ -190,8 +190,16 @@ The other nodes:
   Grey, Blur, Sharpen, Expand and Equalise) and sets the level. `Escape`
   resets it. Blur and Sharpen read across the tile's edges, so a tile that
   has no seams keeps none.
+- **Seamless**: makes an image tile whose edges do not meet. Method is Shift,
+  which hides the edges under a copy of the image moved by half a tile, or
+  Stretch, which overlaps opposite edges and enlarges the image a little to
+  make up for it. Shift leaves everything inside the border alone, and Stretch
+  suits most pictures. Border is the width of the strip that is mixed, as a
+  percentage of the tile. Softness is the part of that strip that fades, and 0
+  gives a hard cut.
 - **Picture**: an image from a file, stretched to fill the tile and made
-  opaque. It gives flat grey until a load succeeds.
+  opaque. It gives flat grey until a load succeeds. Follow it with a Seamless
+  if the picture does not tile.
 - **Output**: the image that the window shows and Save > Image writes. There is one
   only, and it has no parameters.
 

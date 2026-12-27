@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   field and Warp pushes them about by noise or by another node's values.
 - Texturing: a Scatter generator, which strews cones, domes, stars or rings over
   the tile. With a Relief node its domes make gravel and pebbles.
+- Texturing: a Seamless node, on the Add > Image menu, which makes a picture
+  tile by one of two methods.
 - Texturing: the graph window's menu can duplicate a node, mute one so that it
   passes its input through and delete every node that the Output does not depend
   on. MENU over a node selects it.

@@ -46,6 +46,7 @@ enum
   TEXTURING_NODE_CURVE,                   /* values through a table */
   TEXTURING_NODE_RELIEF,                  /* inputs height and base */
   TEXTURING_NODE_WARP,                    /* values pushed about */
+  TEXTURING_NODE_SEAMLESS,                /* an image made to tile */
   TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
   TEXTURING_NODE_COLOURS,                 /* scheme; no inputs */
   TEXTURING_NODE_SEED,                    /* seed; no inputs */
@@ -133,6 +134,14 @@ enum
   TEXTURING_WARP_ACROSS,
   TEXTURING_WARP_DOWN,
   TEXTURING_NWARPS
+};
+
+/* Seamless's methods, its params[0]. */
+enum
+{
+  TEXTURING_SEAMLESS_SHIFT,   /* hide the edges under a copy moved half way */
+  TEXTURING_SEAMLESS_STRETCH, /* overlap opposite edges, stretch the rest */
+  TEXTURING_NSEAMLESSES
 };
 
 /* Tone's parameters, laid out as a node's params[]: per-pixel grain, the

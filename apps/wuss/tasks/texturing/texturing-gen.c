@@ -26,7 +26,7 @@ const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Stripes", "Dots", "Bricks", "Scatter", "Tone", "Blend", "Fill",
-  "Maths", "Curve", "Relief", "Warp", "Output", "Colours", "Seed",
+  "Maths", "Curve", "Relief", "Warp", "Seamless", "Output", "Colours", "Seed",
   "Colourise", "Effects", "Picture", "Ramp"
 };
 
@@ -65,6 +65,12 @@ static const char *const texturing_curve_names[TEXTURING_NCURVES] =
 static const char *const texturing_warp_names[TEXTURING_NWARPS] =
 {
   "Both", "Across", "Down"
+};
+
+/* Seamless's methods, in TEXTURING_SEAMLESS_* order */
+static const char *const texturing_seamless_names[TEXTURING_NSEAMLESSES] =
+{
+  "Shift", "Stretch"
 };
 
 const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
@@ -209,6 +215,13 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Detail",     1,   7, 0, TEXTURING_PARAM(2) },
     { "Direction",  0, TEXTURING_NWARPS - 1, 0, TEXTURING_PARAM(3),
       texturing_warp_names }
+  },
+  { /* Seamless: the method, the strip along the edges that it mixes, as a
+     * percentage of the side, and the part of the strip that fades, % */
+    { "Method",     0, TEXTURING_NSEAMLESSES - 1, 0, TEXTURING_PARAM(0),
+      texturing_seamless_names },
+    { "Border",     1,  50, 0, TEXTURING_PARAM(1) },
+    { "Softness",   0, 100, 0, TEXTURING_PARAM(2) }
   }
 };
 
@@ -265,6 +278,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { TEXTURING_CURVE_SINE, 1, 0, 50, 50 }, /* Curve */
   { 100, 315, 100,   1      }, /* Relief */
   { 32,   2,   4, TEXTURING_WARP_BOTH }, /* Warp */
+  { TEXTURING_SEAMLESS_STRETCH, 15, 100 }, /* Seamless */
   { 0                     }, /* Output */
   { TEXTURING_SCHEME_SKY  }, /* Colours: scheme */
   { 0                     }, /* Seed: seed, as an int */
@@ -1117,6 +1131,103 @@ static void texturing_warp(uint32_t   seed,
     }
 }
 
+/* One pixel of a line that Seamless makes: a weighted sum of four pixels of
+ * the line it reads. The weights add up to 256. */
+typedef struct texturing_tap
+{
+  unsigned char  at[4];
+  unsigned short weight[4];
+}
+texturing_tap_t;
+
+/* Work out where each pixel along a line comes from. params are Seamless's.
+ * Each is a mix of the line and a copy of it moved on, the copy taking over
+ * towards the edges, where it carries on from the line's other end. */
+static void texturing_seamless_taps(const int      *params,
+                                    texturing_tap_t taps[TEXTURING_SIZE])
+{
+  int              border, period;
+  int              x;
+  texturing_tap_t *tap;
+  int              pos, copy, t, f, w;
+
+  border = params[1] * TEXTURING_SIZE / 100; /* at least 2 */
+  period = TEXTURING_SIZE - border;
+  for (x = 0; x < TEXTURING_SIZE; x++)
+  {
+    /* t runs over 0..256 from the strip's first pixel to its last, so that
+     * no trace of the copy's own seam shows in the middle */
+    if (params[0] == TEXTURING_SEAMLESS_SHIFT)
+    {
+      pos  = x * 256;
+      copy = x + TEXTURING_SIZE / 2;
+      t    = MIN(x, TEXTURING_SIZE - 1 - x) * 256 / (border - 1);
+    }
+    else
+    {
+      /* the strip stops a pixel short, so that the copy ends on the last */
+      pos  = x * period * 256 / TEXTURING_SIZE;
+      copy = (pos >> 8) + period;
+      t    = pos / (border - 1);
+    }
+
+    /* squeeze the fade into the middle of the strip, then smooth it */
+    if (params[2] > 0)
+      t = CLAMP((t - 128) * 100 / params[2] + 128, 0, 256);
+    else
+      t = t < 128 ? 0 : 256;
+    w = 256 - (t * t * (3 * 256 - 2 * t) >> 16);
+
+    f              = pos & 255;
+    tap            = &taps[x];
+    tap->at[0]     = (unsigned char) (pos >> 8);
+    tap->at[1]     = (unsigned char) ((pos >> 8) + 1);
+    tap->at[2]     = (unsigned char) copy;
+    tap->at[3]     = (unsigned char) (copy + 1);
+    tap->weight[1] = (unsigned short) ((256 - w) * f >> 8);
+    tap->weight[0] = (unsigned short) (256 - w - tap->weight[1]);
+    tap->weight[3] = (unsigned short) (w * f >> 8);
+    tap->weight[2] = (unsigned short) (w - tap->weight[3]);
+  }
+}
+
+/* Make image tile, in place: its rows, then its columns. params are
+ * Seamless's. */
+static void texturing_seamless(const int *params, pixelfmt_rgba8888_t *image)
+{
+  texturing_tap_t        taps[TEXTURING_SIZE];
+  int                    pass, step, line, i, j;
+  pixelfmt_rgba8888_t   *p;
+  pixelfmt_rgba8888_t    was[TEXTURING_SIZE];
+  const texturing_tap_t *tap;
+  uint32_t               even, odd; /* two channels each, 8.8 */
+
+  texturing_seamless_taps(params, taps);
+  for (pass = 0; pass < 2; pass++)
+  {
+    step = pass ? TEXTURING_SIZE : 1;
+    for (line = 0; line < TEXTURING_SIZE; line++)
+    {
+      p = image + line * (TEXTURING_SIZE / step);
+      for (i = 0; i < TEXTURING_SIZE; i++)
+        was[i] = p[i * step];
+
+      for (i = 0; i < TEXTURING_SIZE; i++)
+      {
+        tap  = &taps[i];
+        even = 0x00800080; /* to round */
+        odd  = 0x00800080;
+        for (j = 0; j < 4; j++)
+        {
+          even += (was[tap->at[j]] & 0x00FF00FF) * tap->weight[j];
+          odd  += ((was[tap->at[j]] >> 8) & 0x00FF00FF) * tap->weight[j];
+        }
+        p[i * step] = ((even >> 8) & 0x00FF00FF) | (odd & 0xFF00FF00);
+      }
+    }
+  }
+}
+
 static void *texturing_passed(int kind, void *const inputs[]);
 
 /* nodegraph_evaluate_t for every kind */
@@ -1177,6 +1288,11 @@ static result_t texturing_evaluate(void       *state,
   case TEXTURING_NODE_WARP:
     texturing_warp(texturing_seed_of(inputs[TEXTURING_WARP_SEED]), n->params,
                    a, inputs[TEXTURING_WARP_DISPLACEMENT], n->out.values);
+    break;
+
+  case TEXTURING_NODE_SEAMLESS:
+    texturing_copy_image(inputs[0], n->out.image);
+    texturing_seamless(n->params, n->out.image);
     break;
 
   case TEXTURING_NODE_OUTPUT:
@@ -1264,6 +1380,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   { "Warp", 3, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED,
                  TEXTURING_TYPE_VALUES },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
+  { "Seamless", 1, { TEXTURING_TYPE_IMAGE }, TEXTURING_TYPE_IMAGE,
+    texturing_evaluate, texturing_destroy },
   { "Output", 1, { TEXTURING_TYPE_IMAGE }, nodegraph_NO_OUTPUT,
     texturing_evaluate, texturing_destroy },
   { "Colours", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,
@@ -1356,8 +1474,8 @@ result_t texturing_picture_load(texturing_node_t *n, const char *path)
   if (rc != result_OK)
     return rc;
 
-  /* ponytail: stretched to the square tile, not cropped; the edges still
-   * meet only if the picture already tiles */
+  /* ponytail: stretched to the square tile, not cropped; a Seamless node
+   * after it makes the edges meet */
   rc = bitmap_resize(NULL, &source, SIZE2D(TEXTURING_SIZE, TEXTURING_SIZE),
                      bitmap_resample_LANCZOS3, 0, &sized);
   free(source.base);

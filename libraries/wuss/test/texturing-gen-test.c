@@ -387,6 +387,11 @@ static result_t texturinggen_filter(int        kind,
     "Seed", 0, { 0 }, TEXTURING_TYPE_SEED, texturinggen_source_evaluate,
     texturinggen_source_destroy
   };
+  static const nodegraph_class_t image =
+  {
+    "Image", 0, { 0 }, TEXTURING_TYPE_IMAGE, texturinggen_source_evaluate,
+    texturinggen_source_destroy
+  };
 
   result_t                 rc;
   texturing_ctx_t          ctx;
@@ -411,8 +416,9 @@ static result_t texturinggen_filter(int        kind,
     if (in[i] == NULL)
       continue;
     rc = nodegraph_add(graph,
-                       cls->input_types[i] == TEXTURING_TYPE_SEED ? &seed
-                                                                  : &values,
+                       cls->input_types[i] == TEXTURING_TYPE_SEED    ? &seed
+                       : cls->input_types[i] == TEXTURING_TYPE_IMAGE ? &image
+                                                                     : &values,
                        in[i], 0, 0, &source);
     if (rc == result_OK)
       rc = nodegraph_link(graph, source, node, i);
@@ -601,6 +607,104 @@ static result_t texturinggen_relief(int (*tiles)[TEXTURING_NPIXELS])
   }
 
   return texturinggen_wraps(TEXTURING_NODE_RELIEF, oblique, 1, tiles);
+}
+
+/* The largest step in any channel between neighbours in an image, those over
+ * its edges included. */
+static int texturinggen_step(const int *image)
+{
+  int m;
+  int most;
+  int x, y, shift;
+  int here, right, below;
+
+  m    = TEXTURING_SIZE - 1;
+  most = 0;
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+      for (shift = 0; shift < 32; shift += 8)
+      {
+        here  = image[y * TEXTURING_SIZE + x] >> shift & 255;
+        right = image[y * TEXTURING_SIZE + ((x + 1) & m)] >> shift & 255;
+        below = image[((y + 1) & m) * TEXTURING_SIZE + x] >> shift & 255;
+        most  = MAX(most, MAX(abs(here - right), abs(here - below)));
+      }
+  return most;
+}
+
+/* A Seamless of a ramp, whose ends are far apart, has no steep step left in
+ * it at its softest, by either method and at any border wide enough to fade
+ * over. A flat image stays as it is, and Shift leaves the middle alone. */
+static result_t texturinggen_seamless(int (*tiles)[TEXTURING_NPIXELS])
+{
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 0 };
+  int      i, x, y;
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    x           = i % TEXTURING_SIZE;
+    y           = i / TEXTURING_SIZE;
+    tiles[0][i] = (int) (0xFF000000u | (uint32_t) ((255 - x) << 16) |
+                         (uint32_t) (y << 8) | (uint32_t) x);
+    tiles[1][i] = (int) 0xFF01FE80u;
+  }
+
+  for (params[0] = 0; params[0] < TEXTURING_NSEAMLESSES; params[0]++)
+    for (params[1] = 1; params[1] <= 50; params[1]++)
+      for (params[2] = 0; params[2] <= 100; params[2] += 50)
+      {
+        inputs[0] = tiles[1];
+        rc = texturinggen_filter(TEXTURING_NODE_SEAMLESS, params, inputs,
+                                 tiles[2]);
+        if (rc != result_OK)
+          return rc;
+        if (memcmp(tiles[1], tiles[2], sizeof(tiles[1])) != 0)
+        {
+          printf("texturinggen: Seamless %d,%d,%d changes a flat image\n",
+                 params[0], params[1], params[2]);
+          return result_TEST_FAILED;
+        }
+
+        inputs[0] = tiles[0];
+        rc = texturinggen_filter(TEXTURING_NODE_SEAMLESS, params, inputs,
+                                 tiles[2]);
+        if (rc != result_OK)
+          return rc;
+        if (params[1] >= 15 && params[2] == 100 &&
+            texturinggen_step(tiles[2]) > 16)
+        {
+          printf("texturinggen: Seamless %d,%d,%d leaves a step of %d\n",
+                 params[0], params[1], params[2],
+                 texturinggen_step(tiles[2]));
+          return result_TEST_FAILED;
+        }
+
+        /* the tile's edges meet even where the fade is hard */
+        for (i = 0; i < TEXTURING_SIZE; i++)
+        {
+          x = tiles[2][i * TEXTURING_SIZE] & 255;
+          y = tiles[2][i * TEXTURING_SIZE + TEXTURING_SIZE - 1] & 255;
+          if (abs(x - y) > 2)
+          {
+            printf("texturinggen: Seamless %d,%d,%d meets as %d and %d\n",
+                   params[0], params[1], params[2], x, y);
+            return result_TEST_FAILED;
+          }
+        }
+
+        i = TEXTURING_NPIXELS / 2 + TEXTURING_SIZE / 2;
+        if (params[0] == TEXTURING_SEAMLESS_SHIFT &&
+            tiles[2][i] != tiles[0][i])
+        {
+          printf("texturinggen: Seamless %d,%d,%d changes the middle\n",
+                 params[0], params[1], params[2]);
+          return result_TEST_FAILED;
+        }
+      }
+
+  return result_OK;
 }
 
 /* A Warp by nothing is its input, a flat input stays flat however pushed, a
@@ -1553,6 +1657,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_scatter(tiles);
   if (rc == result_OK)
     rc = texturinggen_wrap(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_seamless(tiles);
   if (rc == result_OK)
     rc = texturinggen_mute();
   if (rc == result_OK)
