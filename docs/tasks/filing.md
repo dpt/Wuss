@@ -129,7 +129,8 @@ The menu acts on the window it opened over. Its rows:
     the first of `!Help`, `README.md` and `README`. It shades when there is
     none.
   - **Info** (`Ctrl-I`): the item's name, type, size, access and date.
-    Access shows as on RISC OS, such as `WR/r`.
+    The type shows its name and number, such as `Text (&FFF)`. Access shows
+    as on RISC OS, such as `WR/r`.
   - **Find** (`Ctrl-F`): asks for a leaf name to search for. `*` matches any
     run of characters and `#` matches one, and case does not matter. The
     search runs depth first, through the selected directory or else the

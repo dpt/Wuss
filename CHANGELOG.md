@@ -52,6 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Filing: the Info box shows a file type's number after its name, such as
+  `Text (&FFF)`.
 - Dithering: Mask is on the main menu, not in Palette > Computed.
 - Pinboard: the menu's Selection row names the pin when only one is selected,
   as Filing's does.

@@ -1761,7 +1761,7 @@ static result_t filing_info_fill(filing_task_t *task, filing_window_t *fw)
   const dirlist_entry_t *entry;
   char                   path[DPTLIB_MAXPATH];
   unsigned int           a;
-  char                   type[16];
+  char                   type[32];
   char                   num[numfmt_GROUPED_MAX];
   char                   size[numfmt_GROUPED_MAX + 6];
   char                   access[8];
@@ -1779,7 +1779,8 @@ static result_t filing_info_fill(filing_task_t *task, filing_window_t *fw)
   if (entry->is_dir)
     snprintf(type, sizeof(type), "Directory");
   else if (entry->type.name != NULL && entry->type.name[0] != '\0')
-    snprintf(type, sizeof(type), "%s", entry->type.name);
+    snprintf(type, sizeof(type), "%s (&%03X)", entry->type.name,
+             entry->type.riscos & 0xFFFu);
   else
     snprintf(type, sizeof(type), "&%03X", entry->type.riscos & 0xFFFu);
 
