@@ -67,7 +67,7 @@ there to break up length.
   submenu.
 
 For example, Sofa. Logically it has `File ⇒` (Save), `View ⇒` (Solid,
-Move light, Colours) and one object, the simulation (Pause, Model, Auto-cycle,
+Move light, Colours) and one object, the simulation (Pause, Speed, Model, Auto-cycle,
 Reversals, Easing, Randomise, Reset). `File ⇒` reduces to `Save ⇒`. `View ⇒`
 has three rows, so it stays:
 
@@ -77,6 +77,7 @@ Sofa
   View         ⇒
   ----------------------
   Pause          Space
+  Speed        ⇒ < >
   Model        ⇒
   Auto-cycle
   Reversals

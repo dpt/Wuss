@@ -214,6 +214,7 @@ Direct keys:
 | minesweeping                        | Return              | Uncover (SELECT)                                        |
 | minesweeping                        | Space               | Flag (ADJUST)                                           |
 | oscillating                         | Left / Right        | Previous / next frequency pair                          |
+| oscillating                         | `<` `>`             | Drift speed down / up                                   |
 | orbing                              | Arrows              | Nudge light (Shift = bigger step)                       |
 | orbing                              | O                   | Toggle the current light                                |
 | painting                            | B H K E             | Pencil, Paintbrush, Wobbly brush, Eraser                |
@@ -235,6 +236,7 @@ Direct keys:
 | sofa                                | L                   | Move light on / off (solid only)                        |
 | sofa                                | S                   | Solid on / off                                          |
 | sofa                                | Up / Down           | Previous / next model                                   |
+| sofa                                | `<` `>`             | Rotation speed down / up                                |
 | sudoku                              | Arrows              | Move cursor                                             |
 | sudoku                              | 1-9                 | Enter digit                                             |
 | sudoku                              | 0 Space Backspace Delete | Clear cell                                         |

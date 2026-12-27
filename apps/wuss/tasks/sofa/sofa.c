@@ -29,6 +29,7 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 #include "../common/easingmenu.h"
+#include "../common/speedmenu.h"
 
 /* which model is currently on show, in Model menu order */
 typedef enum sofa_shape
@@ -114,13 +115,14 @@ enum
 
 /* a wireframe sofa (seat, backrest, two arms), one of many other models or
  * a Platonic solid, spinning about its vertical axis; a SELECT click or Menu > Pause
- * pauses/resumes the spin, an ADJUST click or Menu > Model changes the
- * model, Menu > View > Solid swaps the wireframe for stippled faces lit from
- * the upper left, Menu > View > Move light holds a solid model still and sends
- * the light round it instead, Menu > Auto-cycle turns the automatic change of
- * model after a few turns on or off, Menu > Reversals turns the random
- * backwards runs on or off, Menu > Easing picks the curve for those runs (None by default),
- * Menu > Randomise (^R) picks a model, easing and colours afresh,
+ * pauses/resumes the spin, Menu > Speed picks its rate (< and > step it), an
+ * ADJUST click or Menu > Model changes the model, Menu > View > Solid swaps
+ * the wireframe for stippled faces lit from the upper left, Menu > View >
+ * Move light holds a solid model still and sends the light round it instead,
+ * Menu > Auto-cycle turns the automatic change of model after a few turns on
+ * or off, Menu > Reversals turns the random backwards runs on or off,
+ * Menu > Easing picks the curve for those runs (None by default),
+ * Menu > Randomise (^R) picks a speed, model, easing and colours afresh,
  * Menu > Reset (R) restores the starting view and Menu > Save opens a
  * Save As dialogue (drag its icon onto a Filer window, or Save with a full
  * path already typed) that writes the window's content out. Once a click has
@@ -130,11 +132,12 @@ enum
 typedef struct sofa_task
 {
   taskapp_instance_t  base;
-  wuss_menu_item_t    menu_items[9]; /* per-instance: a shared static would
+  wuss_menu_item_t    menu_items[10]; /* per-instance: a shared static would
                                        * leak one instance's .window pointer
                                        * into another's menu */
   wuss_menu_item_t    view_items[3];
   wuss_menu_t         view_menu;
+  speedmenu_t         speeds;
   wuss_menu_item_t    model_items[sofa_SHAPE__LIMIT]; /* one row per shape */
   wuss_menu_t         model_menu;
   easingmenu_t        easings;
@@ -163,6 +166,7 @@ enum
   SOFA_MENU_SAVE = 0,
   SOFA_MENU_VIEW,
   SOFA_MENU_PAUSE,
+  SOFA_MENU_SPEED,
   SOFA_MENU_MODEL,
   SOFA_MENU_CYCLE,
   SOFA_MENU_REVERSALS,
@@ -1403,11 +1407,14 @@ static void sofa_defaults(sofa_task_t *task)
   task->turns       = 0;
   task->easing      = easing_LINEAR; /* row 0, "None" */
   task->reversing   = 0.0;
+  task->speeds.rate = SPEEDMENU_NORMAL;
 }
 
-/* pick the model, easing and every colour afresh */
+/* pick the speed, model, easing and every colour afresh */
 static void sofa_randomise(sofa_task_t *task)
 {
+  task->speeds.rate = rng_range(&task->rng, SPEEDMENU_NRATES);
+
   task->shape     = (sofa_shape_t) rng_range(&task->rng, sofa_SHAPE__LIMIT);
   task->turns     = 0;
   task->easing    = (easing_kind_t) rng_range(&task->rng, easing_NKINDS);
@@ -1450,6 +1457,8 @@ static result_t sofa_init(sofa_task_t *task)
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SOFA_MENU_PAUSE, "Pause",
                           wuss_MENU_ITEM_DASHED, "SPACE");
+
+  speedmenu_init(&task->speeds, task->menu_items, SOFA_MENU_SPEED);
 
   task->mesh.shape = sofa_SHAPE__LIMIT; /* built at the first redraw */
 
@@ -1538,6 +1547,7 @@ static void sofa_menu_update(sofa_task_t *sc)
   wuss_menu_handle_t h;
 
   h = sc->base.menu_handle;
+  speedmenu_set(&sc->speeds, h, sc->speeds.rate);
   wuss_menu_tick_exclusive_live(h, &sc->model_menu, sc->shape);
   wuss_menu_tick_item_live(h, &sc->base.menu, SOFA_MENU_PAUSE,
                            (sc->flags & sofa_FLAG_SPINNING) == 0);
@@ -1585,11 +1595,14 @@ static result_t sofa_mouse(wuss_window_t *window,
 }
 
 /* Up/Down step to the previous/next model; Left/Right step the rotation (of
- * the light, if that is what turns) back/forward while paused. Anything else
- * is passed back unclaimed. */
+ * the light, if that is what turns) back/forward while paused; '<' '>' step
+ * the speed. Anything else is passed back unclaimed. */
 static result_t sofa_key(sofa_task_t *sc, int code)
 {
   int dir;
+
+  if (speedmenu_key(&sc->speeds, sc->base.menu_handle, code))
+    return result_OK;
 
   switch (code)
   {
@@ -1635,6 +1648,8 @@ static result_t sofa_idle(void *task_data)
 {
   sofa_task_t *task;
   double      *angle;
+  double       scale;
+  double       spin;
 
   task = task_data;
 
@@ -1649,9 +1664,12 @@ static result_t sofa_idle(void *task_data)
     return result_OK;
 
   angle = sofa_turning_angle(task);
+  scale = speedmenu_scale(&task->speeds);
+  spin  = SOFA_SPIN_PER_FRAME * scale;
 
+  /* the odds follow the speed, so that slow spins still make headway */
   if ((task->flags & sofa_FLAG_REVERSALS) && task->reversing <= 0.0 &&
-      rng_range(&task->rng, SOFA_REVERSE_ODDS) == 0)
+      rng_range(&task->rng, (int) (SOFA_REVERSE_ODDS / scale)) == 0)
   {
     task->reversing    = 1.0;
     task->reverse_from = *angle;
@@ -1662,15 +1680,14 @@ static result_t sofa_idle(void *task_data)
     /* same duration as a linear run at the spin rate; the chosen curve shapes
      * it. The angle may go below zero and is not wrapped, so the ground made
      * up afterwards does not count as another turn */
-    task->reversing = MAX(task->reversing -
-                          SOFA_SPIN_PER_FRAME / SOFA_REVERSE_ANGLE, 0.0);
+    task->reversing = MAX(task->reversing - spin / SOFA_REVERSE_ANGLE, 0.0);
     *angle          = task->reverse_from -
                       SOFA_REVERSE_ANGLE * easing(task->easing, easing_IN_OUT,
                                                   1.0 - task->reversing);
   }
   else
   {
-    *angle += SOFA_SPIN_PER_FRAME;
+    *angle += spin;
     if (*angle > 2.0 * M_PI)
     {
       *angle -= 2.0 * M_PI;
@@ -1730,6 +1747,9 @@ static result_t sofa_menu_select(sofa_task_t *sc, const wuss_event_t *event)
     sofa_menu_update(sc);
     return result_OK;
   }
+
+  if (speedmenu_selected(&sc->speeds, sc->base.menu_handle, event))
+    return result_OK;
 
   if (event->data.menu_select.menu == &sc->easings.menu)
   {
