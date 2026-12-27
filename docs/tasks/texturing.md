@@ -87,7 +87,7 @@ The graph window's menu has:
 - **Add**: puts a node at the pointer, from these submenus:
   - **Input**: Fill, Colours, Ramp, Seed and Picture.
   - **Generate**: the 12 generators.
-  - **Adjust**: Tone.
+  - **Adjust**: Tone and Curve.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise and Effects.
 - **Delete** (`Delete`): removes the selected node. You cannot delete the
@@ -121,6 +121,11 @@ The other nodes:
 
 - **Tone**: adds per-pixel grain, from its seed, and a level to every value.
   The level moves a stepped scheme's balance between its tones.
+- **Curve**: reshapes values, clamped to 0..255, through a curve. Shape is
+  Sawtooth, Triangle, Sine, Bell, Round or Steps. Repeats sets how many times
+  the shape runs over the range and Shift moves its start. Bias and Gain bend
+  the result, and 50 leaves it alone. A Sawtooth with one repeat and no shift
+  changes nothing.
 - **Blend**: mixes an amount of input B into input A.
 - **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
   Difference, Min or Max.

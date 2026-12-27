@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Texturing: a Curve node on the graph window's Add > Adjust menu, which
+  reshapes values through a repeating curve.
 - Flowing: a new toy that runs a fluid simulation drawn in coloured characters,
   after Yusuke Endoh's 2012 IOCCC winner. Drop a text file on it to turn the
   text into fluid, with `#` for walls.

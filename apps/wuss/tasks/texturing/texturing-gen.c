@@ -11,6 +11,7 @@
 #include "base/utils.h"
 #include "datastruct/nodegraph.h"
 #include "framebuf/bitmap.h"
+#include "framebuf/tonemap.h"
 #include "geom/size.h"
 #include "utils/rng.h"
 
@@ -24,7 +25,8 @@ const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Stripes", "Dots", "Bricks", "Tone", "Blend", "Fill", "Maths",
-  "Output", "Colours", "Seed", "Colourise", "Effects", "Picture", "Ramp"
+  "Curve", "Output", "Colours", "Seed", "Colourise",
+  "Effects", "Picture", "Ramp"
 };
 
 const texturing_scheme_t texturing_schemes[TEXTURING_NSCHEMES] =
@@ -75,6 +77,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 50                    }, /* Blend: amount, % of B */
   { 128                   }, /* Fill: level */
   { TEXTURING_MATHS_ADD   }, /* Maths: operation */
+  { TEXTURING_CURVE_SINE, 1, 0, 50, 50 }, /* Curve */
   { 0                     }, /* Output */
   { TEXTURING_SCHEME_SKY  }, /* Colours: scheme */
   { 0                     }, /* Seed: seed, as an int */
@@ -668,6 +671,70 @@ static void texturing_maths(int op, const int *a, const int *b, int *out)
   }
 }
 
+/* A Curve shape's value, 0..255, at p, 0..255, through its period. */
+static int texturing_shape(int shape, int p)
+{
+  int t, s, d;
+
+  t = texturing_fold(p * 2);
+  s = t * t * (3 * 255 - 2 * t) / (255 * 255); /* t, smoothstepped */
+  d = (2 * p - 255) * (2 * p - 255) / 255; /* squared from the middle */
+  switch (shape)
+  {
+  default:
+  case TEXTURING_CURVE_SAWTOOTH:
+    return p;
+  case TEXTURING_CURVE_TRIANGLE:
+    return t;
+  case TEXTURING_CURVE_SINE:
+    return s; /* near enough a sine, without a table of them */
+  case TEXTURING_CURVE_BELL:
+    return s * s / 255;
+  case TEXTURING_CURVE_ROUND:
+    return 255 - d * d / 255;
+  case TEXTURING_CURVE_STEPS:
+    return (p >> 6) * 85;
+  }
+}
+
+/* Put in[] (NULL for a flat 128), clamped, through a table of a shape
+ * repeated over 0..255 and moved on by a shift, then bent by a bias and a
+ * gain, into out[]. params are Curve's. */
+static result_t texturing_curve(const int *params, const int *in, int *out)
+{
+  tonemap_spec_t         spec;
+  tonemap_t             *map;
+  const tonemap_table_t *bend;
+  int                    table[256];
+  int                    i, p;
+
+  spec.flags      = 0;
+  spec.gamma      = 100;
+  spec.brightness = 100;
+  spec.contrast   = 100;
+  spec.midd       = 50;
+  spec.bias       = params[3];
+  spec.gain       = params[4];
+
+  map = tonemap_create(NULL);
+  if (map == NULL)
+    return result_OOM;
+
+  tonemap_set(map, tonemap_CHANNEL_RGB, &spec);
+  tonemap_get_tables(map, &bend, NULL, NULL, NULL);
+  for (i = 0; i < 256; i++)
+  {
+    p        = (i * params[1] + params[2]) & 255;
+    table[i] = bend->level[texturing_shape(params[0], p)];
+  }
+  tonemap_destroy(map);
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    out[i] = table[CLAMP(in ? in[i] : 128, 0, 255)];
+
+  return result_OK;
+}
+
 /* nodegraph_evaluate_t for every kind */
 static result_t texturing_evaluate(void       *state,
                                    void *const inputs[],
@@ -706,6 +773,10 @@ static result_t texturing_evaluate(void       *state,
 
   case TEXTURING_NODE_MATHS:
     texturing_maths(n->params[0], a, b, n->out.values);
+    break;
+
+  case TEXTURING_NODE_CURVE:
+    rc = texturing_curve(n->params, a, n->out.values);
     break;
 
   case TEXTURING_NODE_OUTPUT:
@@ -785,6 +856,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
     texturing_destroy },
   { "Maths", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
+  { "Curve", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_VALUES,
+    texturing_evaluate, texturing_destroy },
   { "Output", 1, { TEXTURING_TYPE_IMAGE }, nodegraph_NO_OUTPUT,
     texturing_evaluate, texturing_destroy },
   { "Colours", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,

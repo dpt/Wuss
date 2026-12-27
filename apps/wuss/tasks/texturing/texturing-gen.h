@@ -40,6 +40,7 @@ enum
   TEXTURING_NODE_BLEND,                   /* amount; inputs A and B */
   TEXTURING_NODE_FILL,                    /* level; no inputs */
   TEXTURING_NODE_MATHS,                   /* operation; inputs A and B */
+  TEXTURING_NODE_CURVE,                   /* values through a table */
   TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
   TEXTURING_NODE_COLOURS,                 /* scheme; no inputs */
   TEXTURING_NODE_SEED,                    /* seed; no inputs */
@@ -82,6 +83,19 @@ enum
   TEXTURING_MATHS_MIN,
   TEXTURING_MATHS_MAX,
   TEXTURING_NMATHS
+};
+
+/* Curve's shapes, its params[0]. Each is one period over values 0..255 and
+ * stays in that range. */
+enum
+{
+  TEXTURING_CURVE_SAWTOOTH,
+  TEXTURING_CURVE_TRIANGLE,
+  TEXTURING_CURVE_SINE,
+  TEXTURING_CURVE_BELL,  /* a narrow peak over a broad floor */
+  TEXTURING_CURVE_ROUND, /* a broad arch between narrow grooves */
+  TEXTURING_CURVE_STEPS, /* four flat levels */
+  TEXTURING_NCURVES
 };
 
 /* Tone's parameters, laid out as a node's params[]: per-pixel grain, the

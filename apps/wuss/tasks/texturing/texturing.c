@@ -44,16 +44,16 @@
 /* Fills the content area with a procedural texture that tiles seamlessly:
  * every noise lattice wraps at the tile edge. The texture is the output of a
  * node graph (see texturing-gen.h): generators and constant Fills feed Tone,
- * Blend and Maths nodes, whose values a Colourise node turns into an image
- * in the scheme of the Colours or Ramp node linked to it. A Ramp node's
- * scheme is built from colour stops in a colour ramp editor. Effects nodes
- * each run their own effect stack (see effectstack.h) over an image, so may
- * be chained, and the one Output node's image is what the window shows and
- * Save writes. Seed
- * nodes hold the randomness: each feeds the generators and Tones linked to
- * it, and one left unlinked reads as zero. A PNG or JPEG dropped on the
- * graph window loads, stretched to the tile, into the Picture node under the
- * pointer or a new one there, an image to feed Effects or the Output.
+ * Curve, Blend and Maths nodes, whose values a Colourise node
+ * turns into an image in the scheme of the Colours or Ramp node linked to
+ * it. A Ramp node's scheme is built from colour stops in a colour ramp
+ * editor. Effects nodes each run their own effect stack (see effectstack.h)
+ * over an image, so may be chained, and the one Output node's image is what
+ * the window shows and Save writes. Seed nodes hold the randomness: each
+ * feeds the generators and Tones linked to it, and one left unlinked
+ * reads as zero. A PNG or JPEG dropped on the graph window loads, stretched
+ * to the tile, into the Picture node under the pointer or a new one there,
+ * an image to feed Effects or the Output.
  *
  * A SELECT drag moves the tiles, a crosshair marking each tile's top-left;
  * ADJUST steps the colour scheme. Menu >
@@ -97,6 +97,12 @@ static const int texturing_grain_presets[] = { 0, 48, 96 };
 static const char *const texturing_maths_names[TEXTURING_NMATHS] =
 {
   "Add", "Subtract", "Multiply", "Screen", "Difference", "Min", "Max"
+};
+
+/* Curve's shapes, in TEXTURING_CURVE_* order */
+static const char *const texturing_curve_names[TEXTURING_NCURVES] =
+{
+  "Sawtooth", "Triangle", "Sine", "Bell", "Round", "Steps"
 };
 
 static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
@@ -206,6 +212,15 @@ static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
   { /* Maths */
     { "Operation",  0, TEXTURING_NMATHS - 1, 0, TEXTURING_PARAM(0),
       texturing_maths_names }
+  },
+  { /* Curve: a shape, how many times it repeats over 0..255 and how far its
+     * start moves, then a bias and a gain, %, 50 for no change */
+    { "Shape",      0, TEXTURING_NCURVES - 1, 0, TEXTURING_PARAM(0),
+      texturing_curve_names },
+    { "Repeats",    1,  16, 0, TEXTURING_PARAM(1) },
+    { "Shift",      0, 255, 0, TEXTURING_PARAM(2) },
+    { "Bias",       0, 100, 0, TEXTURING_PARAM(3) },
+    { "Gain",       0, 100, 0, TEXTURING_PARAM(4) }
   }
 };
 
@@ -235,7 +250,8 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_NODE_TONE,   2),
   TEXTURING_CONF(TEXTURING_NODE_BLEND,  1),
   TEXTURING_CONF(TEXTURING_NODE_FILL,   1),
-  TEXTURING_CONF(TEXTURING_NODE_MATHS,  1)
+  TEXTURING_CONF(TEXTURING_NODE_MATHS,  1),
+  TEXTURING_CONF(TEXTURING_NODE_CURVE,  5)
 };
 
 enum
@@ -276,7 +292,7 @@ texturing_add_groups[] =
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
       TEXTURING_KIND_GRADIENT, TEXTURING_KIND_STRIPES, TEXTURING_KIND_DOTS,
       TEXTURING_KIND_BRICKS } },
-  { "Adjust",   1, { TEXTURING_NODE_TONE } },
+  { "Adjust",   2, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    2, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS } }
 };
@@ -1653,6 +1669,8 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Fill");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_MATHS].dialogue);
   wuss_window_set_title(win, "Maths");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_CURVE].dialogue);
+  wuss_window_set_title(win, "Curve");
 
   /* the starting texture is no change */
   task->modified = false;

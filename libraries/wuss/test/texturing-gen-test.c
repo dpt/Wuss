@@ -350,16 +350,154 @@ exit:
   return rc;
 }
 
+/* A source node's output is its state: ints that the test holds. */
+static result_t texturinggen_source_evaluate(void       *state,
+                                             void *const inputs[],
+                                             void      **output)
+{
+  NOT_USED(inputs);
+
+  *output = state;
+  return result_OK;
+}
+
+static void texturinggen_source_destroy(void *state)
+{
+  NOT_USED(state);
+}
+
+/* Evaluate a lone node of kind into out, its inputs fed from in[], where
+ * NULL leaves one unlinked. */
+static result_t texturinggen_filter(int        kind,
+                                    const int *params,
+                                    int *const in[nodegraph_MAX_INPUTS],
+                                    int       *out)
+{
+  static const nodegraph_class_t values =
+  {
+    "Values", 0, { 0 }, TEXTURING_TYPE_VALUES, texturinggen_source_evaluate,
+    texturinggen_source_destroy
+  };
+  static const nodegraph_class_t seed =
+  {
+    "Seed", 0, { 0 }, TEXTURING_TYPE_SEED, texturinggen_source_evaluate,
+    texturinggen_source_destroy
+  };
+
+  result_t                 rc;
+  texturing_ctx_t          ctx;
+  nodegraph_t             *graph;
+  nodegraph_node_t         node, source;
+  const nodegraph_class_t *cls;
+  int                      i;
+
+  memset(&ctx, 0, sizeof(ctx));
+
+  rc = nodegraph_create(NULL, &graph);
+  if (rc != result_OK)
+    return rc;
+
+  rc = texturing_node_add(graph, &ctx, kind, params, 0, 0, &node);
+  if (rc != result_OK)
+    goto exit;
+
+  cls = nodegraph_class(graph, node);
+  for (i = 0; i < cls->ninputs; i++)
+  {
+    if (in[i] == NULL)
+      continue;
+    rc = nodegraph_add(graph,
+                       cls->input_types[i] == TEXTURING_TYPE_SEED ? &seed
+                                                                  : &values,
+                       in[i], 0, 0, &source);
+    if (rc == result_OK)
+      rc = nodegraph_link(graph, source, node, i);
+    if (rc != result_OK)
+      goto exit;
+  }
+
+  rc = nodegraph_evaluate(graph);
+  if (rc == result_OK)
+    memcpy(out, texturing_node(graph, node)->out.values,
+           TEXTURING_NPIXELS * sizeof(*out));
+
+exit:
+  nodegraph_destroy(graph);
+  return rc;
+}
+
+/* A neutral Sawtooth Curve only clamps, and every shape stays in 0..255 and
+ * reaches both halves of it, whatever the bias and gain. */
+static result_t texturinggen_curve(int *in, int *out)
+{
+  static const int neutral[TEXTURING_NPARAMS] =
+  {
+    TEXTURING_CURVE_SAWTOOTH, 1, 0, 50, 50
+  };
+
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS];
+  int      bend;
+  int      i;
+  int      low, high;
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    in[i] = i % 1201 - 500; /* -500..700 */
+  inputs[0] = in;
+
+  rc = texturinggen_filter(TEXTURING_NODE_CURVE, neutral, inputs, out);
+  if (rc != result_OK)
+    return rc;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    if (out[i] != CLAMP(in[i], 0, 255))
+    {
+      printf("texturinggen: neutral Curve of %d gave %d\n", in[i], out[i]);
+      return result_TEST_FAILED;
+    }
+
+  memcpy(params, neutral, sizeof(params));
+  for (params[0] = 0; params[0] < TEXTURING_NCURVES; params[0]++)
+    for (bend = 0; bend <= 100; bend += 25)
+    {
+      params[1] = 1 + bend * 15 / 100;
+      params[2] = bend * 255 / 100;
+      params[3] = 25 + bend / 2;
+      params[4] = bend;
+      rc = texturinggen_filter(TEXTURING_NODE_CURVE, params, inputs, out);
+      if (rc != result_OK)
+        return rc;
+
+      low  = out[0];
+      high = out[0];
+      for (i = 1; i < TEXTURING_NPIXELS; i++)
+      {
+        low  = MIN(low, out[i]);
+        high = MAX(high, out[i]);
+      }
+      if (low < 0 || low > 127 || high < 128 || high > 255)
+      {
+        printf("texturinggen: Curve shape %d, bend %d spans %d..%d\n",
+               params[0], bend, low, high);
+        return result_TEST_FAILED;
+      }
+    }
+
+  return result_OK;
+}
+
 result_t texturinggen_test(const char *resources)
 {
   result_t             rc;
   pixelfmt_rgba8888_t *got;
   unsigned char       *want;
+  int                (*tiles)[TEXTURING_NPIXELS]; /* for the lone nodes */
   int                  k;
 
-  got  = malloc(TEXTURING_NPIXELS * sizeof(*got));
-  want = malloc(TEXTURING_NPIXELS);
-  if (got == NULL || want == NULL)
+  got   = malloc(TEXTURING_NPIXELS * sizeof(*got));
+  want  = malloc(TEXTURING_NPIXELS);
+  tiles = malloc(4 * sizeof(*tiles));
+  if (got == NULL || want == NULL || tiles == NULL)
   {
     rc = result_OOM;
     goto exit;
@@ -396,8 +534,11 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_maths();
   if (rc == result_OK)
     rc = texturinggen_ramp(got);
+  if (rc == result_OK)
+    rc = texturinggen_curve(tiles[0], tiles[1]);
 
 exit:
+  free(tiles);
   free(want);
   free(got);
 
