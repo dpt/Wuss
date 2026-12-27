@@ -204,6 +204,8 @@ struct taskapp_desc
                                       * filetypes that a Filer's "Open with"
                                       * offers this app for, besides those
                                       * in opens; needs data_load */
+  const char          *author;       /* optional: proginfo "Author" row, in
+                                      * place of the Wuss contributors */
 };
 
 /* The image filetypes DPTLib's bitmap_load reads: PNG, JPEG and GIF,

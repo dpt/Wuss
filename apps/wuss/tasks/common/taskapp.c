@@ -1072,9 +1072,12 @@ static void app_menu_update(app_t *app)
 
 static result_t app_menu_open(app_t *app)
 {
-  const wuss_proginfo_desc_t desc =
+  wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC(app->desc->name, app->desc->purpose,
                        taskapp_glyph(app->task, app->desc->name));
+
+  if (app->desc->author != NULL)
+    desc.author = app->desc->author;
 
   app->menu_items[APP_MENU_INFO].window = wuss_proginfo_window(app->task,
                                                                &desc);
