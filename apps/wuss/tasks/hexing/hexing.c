@@ -346,6 +346,7 @@ static void hexing_show_cursor(hexing_t *hx)
   int     i;
   int     x;
   int     y;
+  int     cell;
 
   wuss_window_get_content_bounds(hx->base.window, &content);
   wuss_window_get_scroll(hx->base.window, &scroll);
@@ -356,12 +357,14 @@ static void hexing_show_cursor(hexing_t *hx)
   x   = hexing_col_x(hx, hx->chars ? HX_COL_CHARS + i : hexing_hex_col(i));
   y   = hexing_row_y(hx, hx->cursor);
 
-  if (x + hx->cw * 2 + HX_INSET <= w)
+  cell = hx->chars ? hx->cw : hx->cw * 2;
+
+  if (x + cell <= w)
     scroll.x = 0; /* bring the offsets back when there is room */
   else if (x - HX_INSET < scroll.x)
     scroll.x = x - HX_INSET;
-  else if (x + hx->cw * 2 + HX_INSET > scroll.x + w)
-    scroll.x = x + hx->cw * 2 + HX_INSET - w;
+  else if (x + cell + HX_INSET > scroll.x + w)
+    scroll.x = x + cell + HX_INSET - w;
 
   if (y - HX_INSET < scroll.y)
     scroll.y = y - HX_INSET;
@@ -414,12 +417,10 @@ static void hexing_release_font(hexing_t *hx)
  * not load, keep the current one, or take the desktop's if there is none */
 static result_t hexing_load_font(hexing_t *hx, const char *name)
 {
-  result_t       rc;
-  wuss_t        *wuss;
-  char           path[DPTLIB_MAXPATH];
-  bmfont_t      *font;
-  int            split;
-  bmfont_width_t w;
+  result_t  rc;
+  wuss_t   *wuss;
+  char      path[DPTLIB_MAXPATH];
+  bmfont_t *font;
 
   wuss = hx->base.wuss;
 
@@ -445,9 +446,7 @@ static result_t hexing_load_font(hexing_t *hx, const char *name)
   }
 
   bmfont_get_info(hx->font, NULL, &hx->ch, &hx->ascent, NULL);
-  split = 0;
-  (void) bmfont_measure(hx->font, "W", 1, NULL, INT_MAX, &split, &w);
-  hx->cw = w;
+  hx->cw = bmfont_get_pitch(hx->font);
 
   return result_OK;
 }
