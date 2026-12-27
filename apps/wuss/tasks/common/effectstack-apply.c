@@ -131,6 +131,13 @@ result_t effectstack_apply_element(const effectstack_element_t *el,
   case EFFECTSTACK_EQUALISE:
     return effects_equalise_apply(src, dst);
 
+  case EFFECTSTACK_HUE:
+    return effects_hue_apply(src, dst, el->u.hue.hue, el->u.hue.saturation,
+                             el->u.hue.lightness);
+
+  case EFFECTSTACK_INVERT:
+    return effects_invert_apply(src, dst);
+
   default:
     return result_BAD_ARG;
   }

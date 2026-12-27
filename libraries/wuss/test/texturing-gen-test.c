@@ -1276,7 +1276,7 @@ exit:
 }
 
 /* An Effects node's client here: its own copy of the stack. */
-#define FILE_MAX_EFFECTS 8
+#define FILE_MAX_EFFECTS (EFFECTSTACK__LIMIT + 1)
 typedef struct texturinggen_client
 {
   effectstack_element_t elements[FILE_MAX_EFFECTS];
@@ -1401,6 +1401,9 @@ static result_t texturinggen_stack(nodegraph_t *graph, nodegraph_node_t n)
   elements[EFFECTSTACK_CLEAR].u.clear       = colour_rgba(1, 2, 254, 128);
   elements[EFFECTSTACK_BLUR].u.blur.method  = effects_blur_GAUSSIAN;
   elements[EFFECTSTACK_BLUR].u.blur.amount  = effects_blur_MAX_AMOUNT;
+  elements[EFFECTSTACK_HUE].u.hue.hue        = -180;
+  elements[EFFECTSTACK_HUE].u.hue.saturation = effects_hue_MAX_SATURATION;
+  elements[EFFECTSTACK_HUE].u.hue.lightness  = -7;
   elements[EFFECTSTACK_TONE].u.tone         = tonemap_create(NULL);
   elements[i].u.tone                       = tonemap_create(NULL);
 
@@ -1451,6 +1454,10 @@ static int texturinggen_same_stack(const texturinggen_client_t *a,
     if (a->elements[i].type == EFFECTSTACK_BLUR &&
         (a->elements[i].u.blur.method != b->elements[i].u.blur.method ||
          a->elements[i].u.blur.amount != b->elements[i].u.blur.amount))
+      return 0;
+    if (a->elements[i].type == EFFECTSTACK_HUE &&
+        memcmp(&a->elements[i].u.hue, &b->elements[i].u.hue,
+               sizeof(a->elements[i].u.hue)) != 0)
       return 0;
     if (a->elements[i].type != EFFECTSTACK_TONE)
       continue;

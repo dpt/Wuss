@@ -32,11 +32,12 @@ to the stack shows the result again.
 The window lists the effects, top to bottom, in the order they run. Under
 the list is a pane:
 
-- **Add** opens a menu of effects: Clear, Tone, Grey, Blur, Sharpen, Expand
-  and Equalise. The pick goes on the end of the stack.
+- **Add** opens a menu of effects: Clear, Tone, Grey, Blur, Sharpen, Expand,
+  Equalise, Hue and Invert. The pick goes on the end of the stack.
 - **Edit** opens the settings of the selected effect. Only Clear (a colour),
-  Tone (a tone map) and Blur (Box or Gaussian, and an amount) have settings.
-  Edit is shaded unless one such effect is selected.
+  Tone (a tone map), Blur (Box or Gaussian, and an amount) and Hue (a turn in
+  degrees, saturation and lightness) have settings. Edit is shaded unless one
+  such effect is selected.
 - **Delete** removes the selected effects.
 - **Level** (-100% to 200%) mixes the result with the original. 100% is the
   stack's own result, 0% is the original and values beyond extrapolate. A

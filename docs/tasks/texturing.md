@@ -212,8 +212,8 @@ The other nodes:
   unlinked scheme input reads as the first scheme.
 - **Effects**: runs its own effect stack over an image. Effects nodes can be
   chained. The stack's window adds, edits and deletes effects (Clear, Tone,
-  Grey, Blur, Sharpen, Expand and Equalise) and sets the level. `Escape`
-  resets it. Blur and Sharpen read across the tile's edges, so a tile that
+  Grey, Blur, Sharpen, Expand, Equalise, Hue and Invert) and sets the level.
+  `Escape` resets it. Blur and Sharpen read across the tile's edges, so a tile that
   has no seams keeps none.
 - **Seamless**: makes an image tile whose edges do not meet. Method is Shift,
   which hides the edges under a copy of the image moved by half a tile, or

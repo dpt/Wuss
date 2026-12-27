@@ -12,6 +12,7 @@ typedef enum effectstack_edit_which
 {
   EFFECTSTACK_EDIT_BLUR,
   EFFECTSTACK_EDIT_TONE,
+  EFFECTSTACK_EDIT_HUE,
   EFFECTSTACK_EDIT__LIMIT
 }
 effectstack_edit_which_t;

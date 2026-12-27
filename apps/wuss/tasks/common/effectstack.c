@@ -50,7 +50,9 @@ static const char *const g_names[EFFECTSTACK__LIMIT] =
   "Blur",
   "Sharpen",
   "Expand",
-  "Equalise"
+  "Equalise",
+  "Hue",
+  "Invert"
 };
 
 /* the effects' glyphs, in the shared icon pool */
@@ -62,7 +64,9 @@ static const char *const g_glyph_names[EFFECTSTACK__LIMIT] =
   "effect_blur",
   "effect_sharpen",
   "effect_expand",
-  "effect_equalise"
+  "effect_equalise",
+  "effect_hue",
+  "effect_invert"
 };
 
 /* ----------------------------------------------------------------------- */
@@ -331,6 +335,7 @@ static effectstack_element_t *effectstack_editable(effectstack_t *stack)
   case EFFECTSTACK_CLEAR:
   case EFFECTSTACK_TONE:
   case EFFECTSTACK_BLUR:
+  case EFFECTSTACK_HUE:
     return el;
 
   default:
@@ -480,6 +485,10 @@ static result_t effectstack_add(effectstack_t     *stack,
   case EFFECTSTACK_BLUR:
     el.u.blur.method = effects_blur_GAUSSIAN;
     el.u.blur.amount = 8;
+    break;
+
+  case EFFECTSTACK_HUE:
+    el.u.hue.saturation = 100;
     break;
 
   default:
@@ -769,6 +778,7 @@ static result_t effectstack_edit_selected(effectstack_t *stack)
   }
 
   which = el->type == EFFECTSTACK_TONE ? EFFECTSTACK_EDIT_TONE
+        : el->type == EFFECTSTACK_HUE  ? EFFECTSTACK_EDIT_HUE
                                        : EFFECTSTACK_EDIT_BLUR;
   rc = effectstack_edit_pre_show(stack->edit, which);
   if (rc != result_OK)

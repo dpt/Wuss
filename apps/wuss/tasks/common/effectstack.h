@@ -25,9 +25,20 @@ typedef enum effectstack_type
   EFFECTSTACK_SHARPEN,
   EFFECTSTACK_EXPAND,
   EFFECTSTACK_EQUALISE,
+  EFFECTSTACK_HUE,
+  EFFECTSTACK_INVERT,
   EFFECTSTACK__LIMIT
 }
 effectstack_type_t;
+
+/* Hue's settings, as effects_hue_apply takes them */
+typedef struct effectstack_hue
+{
+  int hue;        /* -180 to 180 */
+  int saturation; /* 0 to effects_hue_MAX_SATURATION; 100 is no change */
+  int lightness;  /* -100 to 100 */
+}
+effectstack_hue_t;
 
 /* one effect in the stack */
 typedef struct effectstack_element
@@ -42,7 +53,8 @@ typedef struct effectstack_element
       int                   amount;
     }
     blur;
-    tonemap_t *tone; /* owned */
+    effectstack_hue_t hue;
+    tonemap_t        *tone; /* owned */
   }
   u;
 }

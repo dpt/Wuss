@@ -36,7 +36,8 @@
 /* in EFFECTSTACK_* order */
 static const char *const texturing_effect_names[EFFECTSTACK__LIMIT] =
 {
-  "Clear", "Tone", "Grey", "Blur", "Sharpen", "Expand", "Equalise"
+  "Clear", "Tone", "Grey", "Blur", "Sharpen", "Expand", "Equalise", "Hue",
+  "Invert"
 };
 
 /* in effects_blur_* order */
@@ -202,6 +203,11 @@ static void texturing_write_effects(FILE                          *f,
     else if (el->type == EFFECTSTACK_TONE)
     {
       texturing_write_tone(f, el->u.tone);
+    }
+    else if (el->type == EFFECTSTACK_HUE)
+    {
+      fprintf(f, ", \"hue\": %d, \"saturation\": %d, \"lightness\": %d",
+              el->u.hue.hue, el->u.hue.saturation, el->u.hue.lightness);
     }
     fprintf(f, " }");
   }
@@ -975,6 +981,18 @@ static result_t texturing_read_effect(const json_t          *j,
     rc = texturing_read_tone(j, object, el->u.tone);
     if (rc != result_OK)
       tonemap_destroy(el->u.tone);
+    return rc;
+
+  case EFFECTSTACK_HUE:
+    el->u.hue.hue        = 0;
+    el->u.hue.saturation = 100;
+    el->u.hue.lightness  = 0;
+    rc = json_int(j, object, "hue", -180, 180, &el->u.hue.hue);
+    if (rc == result_OK)
+      rc = json_int(j, object, "saturation", 0, effects_hue_MAX_SATURATION,
+                    &el->u.hue.saturation);
+    if (rc == result_OK)
+      rc = json_int(j, object, "lightness", -100, 100, &el->u.hue.lightness);
     return rc;
 
   default:
