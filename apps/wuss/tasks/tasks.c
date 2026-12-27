@@ -109,6 +109,7 @@ g_games_tasks[] =
 },
 g_image_tasks[] =
 {
+  { "Bordering", bordering_app_create },
   { "Dithering", dithering_app_create },
   { "Effecting", effecting_app_create },
   { "Framing", framing_app_create },
@@ -653,6 +654,7 @@ result_t tasks_run_type(filetype_t type)
  * as in the tables above. */
 static const taskapp_desc_t *const g_editors[] =
 {
+  &bordering_desc,
   &dithering_desc,
   &effecting_desc,
   &framing_desc,

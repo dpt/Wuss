@@ -13,6 +13,7 @@
 /* Each installs the icon bar app that opens that task's windows on demand.
  * Tasks with more of a public interface than this keep their own header. */
 result_t ball_app_create(wuss_t *wuss);
+result_t bordering_app_create(wuss_t *wuss);
 result_t chars_app_create(wuss_t *wuss);
 result_t chasehq_app_create(wuss_t *wuss);
 result_t checker_app_create(wuss_t *wuss);
@@ -53,6 +54,7 @@ int pinboard_is_window(const wuss_window_t *window);
 
 /* The app descriptions of the tasks that load files, for a Filer's "Open
  * with" to list before the apps are installed */
+extern const taskapp_desc_t bordering_desc;
 extern const taskapp_desc_t dithering_desc;
 extern const taskapp_desc_t framing_desc;
 extern const taskapp_desc_t hexing_desc;

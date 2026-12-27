@@ -29,6 +29,10 @@ cp "$repo/resources/test/wuss/painting/rgb512.png" \
    "$repo/resources/text/Markdown_Demo.md" Samples
 cp "$repo/resources/bmfonts/DPT-Digits/10/Bold.png" Samples/Digits.png
 cp "$repo/resources/wuss-tasks/duckling/iconpool/mama_33x34.png" Samples/duck.png
+mkdir Textures
+cp "$repo/resources/test/wuss/bordering/grass.png" \
+   "$repo/resources/test/wuss/bordering/sand.png" Textures
+root=Samples # what Filing shows
 
 # the task's icon, and where Filing shows each sample
 icon="447 453"
@@ -59,7 +63,7 @@ shot()
 run()
 {
   if ! SDL_VIDEODRIVER=dummy "$wuss" --depth 32 --resources "$repo" \
-       --root Samples --tasks "$2" --script "$1.txt" > "$1.log" 2>&1 ||
+       --root "$root" --tasks "$2" --script "$1.txt" > "$1.log" 2>&1 ||
      [ ! -f "$1.png" ]
   then
     echo "$1: failed" >&2
@@ -103,6 +107,22 @@ drop()
 open="$close_welcome
 click select $icon
 wait 40"
+
+root=Textures
+shot bordering Bordering <<EOF
+$close_welcome
+$open_filing
+$(drag "45 404" "$icon")
+click select 28 375
+wait 20
+$open_filing
+$(drag "118 404" "560 100")
+click select 28 375
+wait 20
+click menu 300 150
+wait 20
+EOF
+root=Samples
 
 shot chars Chars <<EOF
 $open

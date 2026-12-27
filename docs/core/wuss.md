@@ -136,7 +136,7 @@ wuss_task_t;
 - `wuss_WINDOW_NO_RESIZE_BLIT` — a resize (drag or toggle-size) always fully redraws the window's content. It does not blit the preserved region. Use it when a task's rendering depends on window size and a partial redraw cannot patch it (e.g. a layout that spans the whole window).
 - `wuss_WINDOW_NO_REDRAW` — Wuss delivers no `wuss_EVENT_REDRAW` for this window. Wuss fills its backdrop and draws its icons, and that is its whole appearance. Use it for a window that is nothing but backdrop and/or icons (a label-only dialogue, say). The task then needs no empty redraw handler. And if the window shares a task with a window that does paint, that handler needs no window-handle check.
 - `wuss_WINDOW_TEXT` — the content holds editable text. While the pointer is over the content and not over an icon, `wuss_get_pointer_shape` gives `wuss_POINTER_SHAPE_CARET`. `wuss_window_set_text` sets or clears the flag later, e.g. as a task enters or leaves an edit mode. Jottings and Hexing use it.
-- `wuss_WINDOW_GRAB_SCROLL` — the task calls `wuss_drag_start_grab` on a press (see [Grabbing](#grabbing)). While the pointer is over the content and not over an icon, `wuss_get_pointer_shape` gives `wuss_POINTER_SHAPE_GRAB`. It applies only while the window has room to scroll. Viewing, Resizing and Synthesising use it.
+- `wuss_WINDOW_GRAB_SCROLL` — the task calls `wuss_drag_start_grab` on a press (see [Grabbing](#grabbing)). While the pointer is over the content and not over an icon, `wuss_get_pointer_shape` gives `wuss_POINTER_SHAPE_GRAB`. It applies only while the window has room to scroll. Viewing, Bordering, Resizing and Synthesising use it.
 
 `wuss_window_set_pointer` sets the pointer shape for a window's content, away from its icons. It takes precedence over the two flags above; `wuss_POINTER_SHAPE_ARROW` hands back to them. `wuss_POINTER_SHAPE_GRAB` says that the user can drag what is under the pointer, and stays until the release of a press on the content. Texturing sets it once, as all its content drags. A task where only some things drag sets the shape on each `wuss_MOUSE_MOVE` and on release, as Curving and Framing do. A drag of a slider, title bar or scroll bar gives a grab with no call, as does a `wuss_ICON_TYPE_DRAGGABLE` icon, such as the file icon in Save as. The resize icon gives `wuss_POINTER_SHAPE_RESIZE`, also with no call.
 
@@ -289,7 +289,7 @@ Call `wuss_gridview_set_ranges` to make SHIFT clicks in a gridview select and de
 - The wheel still scrolls the window during a grab. The grab then continues from the new offset.
 - A release ends the grab with `wuss_EVENT_DRAG_END`. Escape does too, after it restores the starting offset.
 
-Resizing, Synthesising and Viewing use it for their document areas.
+Bordering, Resizing, Synthesising and Viewing use it for their document areas.
 
 ### Autoscrolling
 
