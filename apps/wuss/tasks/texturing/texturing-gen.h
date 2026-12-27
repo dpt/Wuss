@@ -83,6 +83,19 @@ enum
 #define TEXTURING_WARP_SEED         1
 #define TEXTURING_WARP_DISPLACEMENT 2
 
+/* Cells's modes, its params[4]. A pixel's gap is how much further its second
+ * nearest point is than its nearest, 0 on the border between two cells. */
+enum
+{
+  TEXTURING_CELLS_DISTANCE,  /* squared, to the nearest point */
+  TEXTURING_CELLS_FLAT,      /* one value for each cell */
+  TEXTURING_CELLS_FLAGSTONE, /* the gap's root: flat stones, thin joints */
+  TEXTURING_CELLS_SPOTS,     /* the least gap of three sizes of cell */
+  TEXTURING_CELLS_VEIN,      /* bright borders only */
+  TEXTURING_CELLS_WIRES,     /* the same, by Manhattan distance */
+  TEXTURING_NCELLS
+};
+
 /* Scatter's shapes, its params[3]. */
 enum
 {

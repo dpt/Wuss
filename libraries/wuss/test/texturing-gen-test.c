@@ -822,6 +822,79 @@ static result_t texturinggen_warp(int (*tiles)[TEXTURING_NPIXELS])
                             TEXTURING_WARP_DISPLACEMENT, tiles);
 }
 
+/* With no jitter the points of Cells are at the centres of squares, so each
+ * mode's value is known at a centre and on a border. With full jitter, Vein's
+ * lines have no breaks, across the tile's edges too: the value moves no faster
+ * than the gap can. */
+static result_t texturinggen_cells(int (*tiles)[TEXTURING_NPIXELS])
+{
+  /* the least and most at a centre, then on a border */
+  static const int want[TEXTURING_NCELLS][4] =
+  {
+    {   0,   0,  64,  64 }, /* Distance */
+    {   0, 255,   0,   0 }, /* Flat, with full edges */
+    { 255, 255,   0,   0 }, /* Flagstone */
+    {   0, 255,   0,   0 }, /* Spots */
+    {   0,   0, 255, 255 }, /* Vein */
+    {   0,   0, 255, 255 }  /* Wires */
+  };
+
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS];
+  int      seed;
+  int      m, centre, border, x, y, v, right, below;
+
+  seed      = 12345;
+  inputs[0] = &seed;
+
+  m         = TEXTURING_SIZE - 1;
+  params[0] = 3; /* 32 pixels each */
+  params[1] = 100;
+  for (params[4] = 0; params[4] < TEXTURING_NCELLS; params[4]++)
+  {
+    params[2] = 0;
+    params[3] = params[4] == TEXTURING_CELLS_FLAT ? 100 : 0;
+    rc = texturinggen_filter(TEXTURING_KIND_CELLS, params, inputs, tiles[0]);
+    if (rc != result_OK)
+      return rc;
+
+    centre = tiles[0][48 * TEXTURING_SIZE + 48];
+    border = tiles[0][48 * TEXTURING_SIZE + 64];
+    if (centre < want[params[4]][0] || centre > want[params[4]][1] ||
+        border < want[params[4]][2] || border > want[params[4]][3])
+    {
+      printf("texturinggen: Cells mode %d gave %d and %d\n", params[4],
+             centre, border);
+      return result_TEST_FAILED;
+    }
+  }
+
+  params[2] = 100;
+  params[3] = 0;
+  params[4] = TEXTURING_CELLS_VEIN;
+  rc = texturinggen_filter(TEXTURING_KIND_CELLS, params, inputs, tiles[0]);
+  if (rc != result_OK)
+    return rc;
+
+  /* the gap moves by up to 2 pixels, 8 / 256 of a cell each, and Vein by 4
+   * times that; 8 is for rounding */
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      v     = tiles[0][y * TEXTURING_SIZE + x];
+      right = tiles[0][y * TEXTURING_SIZE + ((x + 1) & m)];
+      below = tiles[0][((y + 1) & m) * TEXTURING_SIZE + x];
+      if (abs(right - v) > 72 || abs(below - v) > 72)
+      {
+        printf("texturinggen: Cells's veins break at (%d,%d)\n", x, y);
+        return result_TEST_FAILED;
+      }
+    }
+
+  return result_OK;
+}
+
 /* Scatter's cones of one size slope no more steeply than a cone does, across
  * the tile's edges too, so none is cut short there or by the search for it.
  * Every shape draws something in 0..255, and a sum is never below the
@@ -1792,6 +1865,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_relief(tiles);
   if (rc == result_OK)
     rc = texturinggen_warp(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_cells(tiles);
   if (rc == result_OK)
     rc = texturinggen_scatter(tiles);
   if (rc == result_OK)

@@ -38,6 +38,12 @@ const char *texturing_node_names[TEXTURING_NNODES] =
  * 8.8 multipliers once per evaluation, not divided per pixel. */
 #define TEXTURING_PARAM(i) ((i) * sizeof(int))
 
+/* Cells's modes, in TEXTURING_CELLS_* order */
+static const char *const texturing_cells_names[TEXTURING_NCELLS] =
+{
+  "Distance", "Flat", "Flagstone", "Spots", "Vein", "Wires"
+};
+
 /* Scatter's shapes, in TEXTURING_SCATTER_* order */
 static const char *const texturing_scatter_names[TEXTURING_NSCATTERS] =
 {
@@ -108,8 +114,10 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Contrast",  25, 400, 0, TEXTURING_PARAM(1) },
     /* how far each point strays from its cell's centre, % */
     { "Jitter",     0, 100, 0, TEXTURING_PARAM(2) },
-    /* blend toward dark cell edges, % */
-    { "Edges",      0, 100, 0, TEXTURING_PARAM(3) }
+    /* blend toward dark cell edges, %, in the Distance and Flat modes */
+    { "Edges",      0, 100, 0, TEXTURING_PARAM(3) },
+    { "Mode",       0, TEXTURING_NCELLS - 1, 0, TEXTURING_PARAM(4),
+      texturing_cells_names }
   },
   { /* Stone */
     { "Scale",      3,   6, 0, TEXTURING_PARAM(0) },
@@ -278,7 +286,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 2, 100,   7,   0      }, /* Clouds */
   { 2,   4,   4,   0      }, /* Marble */
   { 2,  16,   4,   7      }, /* Wood */
-  { 3, 100, 100,   0      }, /* Cells */
+  { 3, 100, 100,   0, TEXTURING_CELLS_DISTANCE }, /* Cells */
   { 5, 100,  25, 315, 100 }, /* Stone */
   { 3, 100,   4,   0      }, /* Weave */
   { 6,  30,   0,  60      }, /* Veins */
@@ -386,15 +394,75 @@ static int texturing_fold(int v)
   return v < 256 ? v : 511 - v;
 }
 
+/* The square root of v, rounded down and no more than 511. */
+static int texturing_root(int v)
+{
+  int root, bit;
+
+  root = 0;
+  for (bit = 256; bit > 0; bit >>= 1)
+    if ((root + bit) * (root + bit) <= v)
+      root += bit;
+
+  return root;
+}
+
+/* How much further the second nearest point of cell noise is than the nearest,
+ * in 256ths of a cell. Stores the nearest cell's own value, 0..255, in *flat.
+ * It searches two cells away, as a missed second point would break the lines
+ * drawn from the gap. */
+static int texturing_cells_gap(uint32_t seed,
+                               int      x,
+                               int      y,
+                               int      log2n,
+                               int      jitter,
+                               int      manhattan,
+                               int     *flat)
+{
+  int shift, d1, d2;
+
+  shift = 8 - (TEXTURING_LOG2_SIZE - log2n); /* takes a cell's size to 256 */
+  *flat = (int) (rng_cells2d_nearest(seed, x, y, TEXTURING_LOG2_SIZE, log2n,
+                                     jitter, 2, manhattan, &d1, &d2) >> 24);
+  if (manhattan)
+    return (d2 - d1) << shift;
+
+  return texturing_root(d2 << 2 * shift) - texturing_root(d1 << 2 * shift);
+}
+
 /* Cell noise, 0..255, on a wrapping 2^log2n grid across the tile. */
 static int texturing_cells(uint32_t seed,
                            int      x,
                            int      y,
                            int      log2n,
                            int      jitter,
-                           int      edges)
+                           int      edges,
+                           int      mode)
 {
-  return rng_cells2d(seed, x, y, TEXTURING_LOG2_SIZE, log2n, jitter, edges);
+  int gap, flat, i;
+
+  if (mode == TEXTURING_CELLS_DISTANCE)
+    return rng_cells2d(seed, x, y, TEXTURING_LOG2_SIZE, log2n, jitter, edges);
+
+  gap = texturing_cells_gap(seed, x, y, log2n, jitter,
+                            mode == TEXTURING_CELLS_WIRES, &flat);
+  switch (mode)
+  {
+  default:
+  case TEXTURING_CELLS_FLAT:
+    /* the edges darken over the gap that Vein draws in */
+    return flat * (256 - (MAX(256 - 4 * gap, 0) * edges >> 8)) >> 8;
+  case TEXTURING_CELLS_FLAGSTONE:
+    return MIN(texturing_root(gap << 8), 255);
+  case TEXTURING_CELLS_SPOTS:
+    for (i = 1; i < 3; i++)
+      gap = MIN(gap, texturing_cells_gap(seed + (uint32_t) i, x, y, log2n + i,
+                                         jitter, 0, &flat));
+    return MIN(gap, 255);
+  case TEXTURING_CELLS_VEIN:
+  case TEXTURING_CELLS_WIRES:
+    return MAX(255 - 4 * gap, 0);
+  }
 }
 
 /* Rough stone: an embossed noise height field on a 2^log2n lattice and the
@@ -597,19 +665,6 @@ static int texturing_bricks(uint32_t seed,
 
   vary = (int) (rng_hash32(seed, (row << TEXTURING_LOG2_SIZE) | col) & 255);
   return 176 + ((vary - 128) * shade >> 8);
-}
-
-/* The square root of v, 0..65536, rounded down. */
-static int texturing_root(int v)
-{
-  int root, bit;
-
-  root = 0;
-  for (bit = 256; bit > 0; bit >>= 1)
-    if ((root + bit) * (root + bit) <= v)
-      root += bit;
-
-  return root;
 }
 
 /* The height, 0..256, of a Scatter shape of radius 256 at (dx, dy) from its
@@ -865,7 +920,7 @@ static void texturing_fill(uint32_t   seed,
 
       case TEXTURING_KIND_CELLS:
         v = texturing_contrast(texturing_cells(seed, x, y, param[0], mul2,
-                                               mul3), mul);
+                                               mul3, param[4]), mul);
         break;
 
       case TEXTURING_KIND_STONE:

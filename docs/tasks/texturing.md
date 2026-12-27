@@ -137,7 +137,7 @@ the lattice cells across the tile, so higher is finer.
 | Clouds    | Scale, Contrast, Detail, Warp |
 | Marble    | Scale, Veins, Turbulence, Slant |
 | Wood      | Scale, Rings, Roughness, Detail |
-| Cells     | Scale, Contrast, Jitter, Edges |
+| Cells     | Scale, Contrast, Jitter, Edges, Mode (Distance, Flat, Flagstone, Spots, Vein or Wires) |
 | Stone     | Scale, Relief, Patches, Light, Highlights |
 | Weave     | Thread, Relief, Wobble, Pattern (plain, twill or basket) |
 | Veins     | Scale, Width, Stretch, Dark |
@@ -148,6 +148,19 @@ the lattice cells across the tile, so higher is finer.
 | Bricks    | Courses, Bricks, Mortar, Shade |
 | Scatter   | Scale, Size, Variation, Shape (Cone, Dome, Star or Ring), Overlap (Highest or Sum) |
 | Tiles     | Across, Down, Line, Softness, Shape (Hexagons, Triangles or Scales) |
+
+Cells's modes all start from points strewn over the tile, each with the cell of
+pixels nearest to it:
+
+- **Distance**: dark at each point and lighter away from it.
+- **Flat**: one value for each cell, like a mosaic. Raise Edges to add leading,
+  like stained glass.
+- **Flagstone**: paving with thin dark joints.
+- **Spots**: skin or bubbles, from three sizes of cell together.
+- **Vein**: bright lines between the cells, like cracks or netting.
+- **Wires**: angular lines, like a circuit board.
+
+Edges changes only Distance and Flat.
 
 Tiles covers the tile with hexagons, triangles or overlapping scales. Across is
 the number of shapes in a row, and Down is the number of pairs of rows, as the
