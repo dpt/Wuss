@@ -101,8 +101,8 @@ The graph window's menu has:
 
 - **Add**: puts a node at the pointer, from these submenus:
   - **Input**: Fill, Colours, Ramp, Seed and Picture.
-  - **Generate**: the 14 generators.
-  - **Adjust**: Tone, Curve, Relief, Warp and Move.
+  - **Generate**: the 16 generators.
+  - **Adjust**: Tone, Curve, Relief, Warp, Move and Caustics.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise, Effects, Seamless and Normals.
 - **Duplicate** (`Ctrl-D`): copies the selected node, with its settings and
@@ -115,8 +115,8 @@ The graph window's menu has:
   until you pick Mute again. A muted node shows "Muted" and hides its
   settings.
   You can mute a node that has an input of its output's type: Tone, Curve,
-  Relief, Warp, Move, Blend, Maths, Effects and Seamless. It passes its first
-  linked input of that type, but a Relief prefers its base.
+  Relief, Warp, Move, Caustics, Blend, Maths, Effects and Seamless. It passes
+  its first linked input of that type, but a Relief prefers its base.
 - **Snap to grid** (`S`): when ticked, as it is at first, nodes that you drag,
   add, duplicate or tidy land on the grid behind them.
 - **Tidy** (`T`): lays the nodes out again.
@@ -148,6 +148,8 @@ the lattice cells across the tile, so higher is finer.
 | Bricks    | Courses, Bricks, Mortar, Shade |
 | Scatter   | Scale, Size, Variation, Shape (Cone, Dome, Star or Ring), Overlap (Highest or Sum) |
 | Tiles     | Across, Down, Line, Softness, Shape (Hexagons, Triangles or Scales) |
+| Turbulence | Scale, Bands, Warp, Detail |
+| Water     | Drops, Size, Rings, Strength, Phase |
 
 Cells's modes all start from points strewn over the tile, each with the cell of
 pixels nearest to it:
@@ -175,6 +177,16 @@ is the largest radius, as a percentage of a cell. Variation makes some shapes
 smaller and lower. Overlap sets what overlapping shapes give: the highest of
 them or their sum. For gravel or pebbles, link Domes to a Relief's Height. For
 a night sky, use Stars.
+
+Turbulence draws bands that swirl like oil on water or marbled paper. Each
+octave of its noise pushes the next one about. Warp is the furthest, in pixels,
+that the first octave pushes. Bands sets how often the values rise and fall.
+
+Water draws the rings of drops that fall at random places. Size is how far the
+rings of a drop reach, as a percentage of half the tile, and Rings is how many
+there are. Phase moves them outwards. Strength is their height, and above 100
+the crests fold back on themselves. Link it to a Relief's Height for a lit
+surface, or to a Caustics node for the light on the floor below.
 
 The other nodes:
 
@@ -208,6 +220,11 @@ The other nodes:
 
   A negative Amount goes the other way. Mirror and Kaleido tile even if their
   input does not.
+- **Caustics**: draws the light on the floor of a pool whose surface is the
+  Height input. Crests gather the light into bright lines. Depth is how far the
+  surface bends the light, as a percentage. Water needs about 15 to 40, and
+  gentler heights such as Clouds need about 100. Brightness scales the result,
+  and even light is 64 at 100. Softness is how many times the light is blurred.
 - **Blend**: mixes an amount of input B into input A.
 - **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
   Difference, Min, Max, Average, Add wrap, Overlay, Hard light, Dodge or Burn.

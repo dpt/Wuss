@@ -39,6 +39,8 @@ enum
   TEXTURING_KIND_BRICKS,
   TEXTURING_KIND_SCATTER,
   TEXTURING_KIND_TILES,
+  TEXTURING_KIND_TURBULENCE,
+  TEXTURING_KIND_WATER,
   TEXTURING_NKINDS,
   TEXTURING_NODE_TONE = TEXTURING_NKINDS, /* grain, level; one input */
   TEXTURING_NODE_BLEND,                   /* amount; inputs A and B */
@@ -48,6 +50,7 @@ enum
   TEXTURING_NODE_RELIEF,                  /* inputs height and base */
   TEXTURING_NODE_WARP,                    /* values pushed about */
   TEXTURING_NODE_MOVE,                    /* values moved in a pattern */
+  TEXTURING_NODE_CAUSTICS,                /* light bent by a height */
   TEXTURING_NODE_SEAMLESS,                /* an image made to tile */
   TEXTURING_NODE_NORMALS,                 /* values to a normal map */
   TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */

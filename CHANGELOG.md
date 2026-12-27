@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the tile. With a Relief node its domes make gravel and pebbles.
 - Texturing: a Tiles generator, which draws hexagons, triangles or overlapping
   scales.
+- Texturing: Turbulence and Water generators. Turbulence draws swirling bands
+  and Water the rings of falling drops.
+- Texturing: a Caustics node, on the Add > Adjust menu, which draws the light on
+  the floor of a pool from the height of its surface.
 - Texturing: five more modes for the Cells generator: Flat, Flagstone, Spots,
   Vein and Wires.
 - Texturing: a Seamless node, on the Add > Image menu, which makes a picture

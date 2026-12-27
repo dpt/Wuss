@@ -1217,6 +1217,178 @@ static result_t texturinggen_scatter(int (*tiles)[TEXTURING_NPIXELS])
   return result_OK;
 }
 
+/* The most that any pixel differs from the next across or down, the tile's
+ * edges included. */
+static int texturinggen_steepest(const int *tile)
+{
+  int m, steepest, x, y, v;
+
+  m        = TEXTURING_SIZE - 1;
+  steepest = 0;
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      v        = tile[y * TEXTURING_SIZE + x];
+      steepest = MAX(steepest,
+                     abs(tile[y * TEXTURING_SIZE + ((x + 1) & m)] - v));
+      steepest = MAX(steepest,
+                     abs(tile[((y + 1) & m) * TEXTURING_SIZE + x] - v));
+    }
+
+  return steepest;
+}
+
+/* Broad Turbulence is smooth, across the tile's edges too, more bands use the
+ * whole range and its warp changes it. */
+static result_t texturinggen_turbulence(int (*tiles)[TEXTURING_NPIXELS])
+{
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 1, 1, 0, 1 };
+  int      steepest, low, high, i;
+
+  rc = texturinggen_filter(TEXTURING_KIND_TURBULENCE, params, inputs,
+                           tiles[0]);
+  if (rc != result_OK)
+    return rc;
+  /* the push crosses its range in 128 pixels or more, which takes the wave
+   * through at most a cycle and back: about 24 a pixel at its steepest */
+  steepest = texturinggen_steepest(tiles[0]);
+  if (steepest < 1 || steepest > 24)
+  {
+    printf("texturinggen: Turbulence has a step of %d\n", steepest);
+    return result_TEST_FAILED;
+  }
+
+  params[0] = 2;
+  params[1] = 16;
+  params[3] = 7;
+  rc = texturinggen_filter(TEXTURING_KIND_TURBULENCE, params, inputs,
+                           tiles[0]);
+  if (rc != result_OK)
+    return rc;
+  params[2] = 128;
+  rc = texturinggen_filter(TEXTURING_KIND_TURBULENCE, params, inputs,
+                           tiles[1]);
+  if (rc != result_OK)
+    return rc;
+
+  low  = 255;
+  high = 0;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    low  = MIN(low, tiles[1][i]);
+    high = MAX(high, tiles[1][i]);
+  }
+  if (low < 0 || low > 8 || high < 247 || high > 255 ||
+      memcmp(tiles[0], tiles[1], sizeof(tiles[0])) == 0)
+  {
+    printf("texturinggen: Turbulence spans %d..%d\n", low, high);
+    return result_TEST_FAILED;
+  }
+
+  return result_OK;
+}
+
+/* A small drop of Water disturbs only the pixels within its reach, half a
+ * ring's phase turns its crests to troughs, and full-sized drops are smooth
+ * across the tile's edges, folded or not. */
+static result_t texturinggen_water(int (*tiles)[TEXTURING_NPIXELS])
+{
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 1, 25, 2, 100, 0 };
+  int      disturbed, steepest, i;
+
+  rc = texturinggen_filter(TEXTURING_KIND_WATER, params, inputs, tiles[0]);
+  if (rc != result_OK)
+    return rc;
+  params[4] = 128;
+  rc = texturinggen_filter(TEXTURING_KIND_WATER, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+
+  disturbed = 0;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    disturbed += tiles[0][i] != 128;
+    if (abs(tiles[0][i] + tiles[1][i] - 256) > 1)
+    {
+      printf("texturinggen: Water at %d is %d, then %d\n", i, tiles[0][i],
+             tiles[1][i]);
+      return result_TEST_FAILED;
+    }
+  }
+  /* a disc of radius 32 is 3217 pixels, less where the wave crosses zero */
+  if (disturbed < 2500 || disturbed > 3217)
+  {
+    printf("texturinggen: a drop of Water disturbs %d pixels\n", disturbed);
+    return result_TEST_FAILED;
+  }
+
+  params[0] = 8;
+  params[1] = 100;
+  params[2] = 1;
+  params[3] = 100;
+  rc = texturinggen_filter(TEXTURING_KIND_WATER, params, inputs, tiles[0]);
+  if (rc != result_OK)
+    return rc;
+  /* a ring 128 pixels wide and 128 high climbs by 2 pi a pixel, or 1 more for
+   * its fade, and few of the 8 drops do so at once */
+  steepest = texturinggen_steepest(tiles[0]);
+  if (steepest < 1 || steepest > 4 * 8)
+  {
+    printf("texturinggen: Water has a step of %d\n", steepest);
+    return result_TEST_FAILED;
+  }
+
+  return result_OK;
+}
+
+/* Caustics under a flat surface are even, bending the light neither makes nor
+ * loses any, and they wrap. */
+static result_t texturinggen_caustics(int (*tiles)[TEXTURING_NPIXELS])
+{
+  static const int deep[TEXTURING_NPARAMS] = { 400, 400, 3 };
+
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 200, 100, 0 };
+  int      i, total, high;
+
+  rc = texturinggen_filter(TEXTURING_NODE_CAUSTICS, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    if (tiles[1][i] != 64)
+    {
+      printf("texturinggen: flat Caustics are %d\n", tiles[1][i]);
+      return result_TEST_FAILED;
+    }
+
+  texturinggen_noise(SEED, tiles[0]);
+  inputs[0] = tiles[0];
+  rc = texturinggen_filter(TEXTURING_NODE_CAUSTICS, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  total = 0;
+  high  = 0;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    total += tiles[1][i];
+    high   = MAX(high, tiles[1][i]);
+  }
+  /* each pixel is rounded down */
+  if (total > 64 * TEXTURING_NPIXELS || total < 63 * TEXTURING_NPIXELS ||
+      high < 128)
+  {
+    printf("texturinggen: Caustics total %d, at most %d\n", total, high);
+    return result_TEST_FAILED;
+  }
+
+  return texturinggen_wraps(TEXTURING_NODE_CAUSTICS, deep, 1, tiles);
+}
+
 /* Every shape of Tiles is the same when moved by half a shape and a row, round
  * the tile's edges too, and has lines as wide as asked. Hexagons and triangles
  * that fade all the way slope evenly for any number of them, across the tile's
@@ -1844,7 +2016,8 @@ static result_t texturinggen_file(void)
 
     for (kind = 0; kind < TEXTURING_NNODES; kind++)
     {
-      rc = texturing_node_add(graph, &ctx, kind, NULL, kind * 30, kind * 20,
+      /* within the 912 by 748 that a loaded node may sit in */
+      rc = texturing_node_add(graph, &ctx, kind, NULL, kind * 20, kind * 15,
                               &nodes[kind]);
       if (rc != result_OK)
         goto exit;
@@ -2152,6 +2325,12 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_scatter(tiles);
   if (rc == result_OK)
     rc = texturinggen_tiles(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_turbulence(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_water(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_caustics(tiles);
   if (rc == result_OK)
     rc = texturinggen_wrap(tiles);
   if (rc == result_OK)
