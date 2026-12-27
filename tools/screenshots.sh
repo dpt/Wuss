@@ -291,6 +291,12 @@ move 300 230
 wait 20
 EOF
 
+shot sparking Sparking <<EOF
+$open
+sleep 2.0
+click menu 550 200
+EOF
+
 shot synthesising Synthesising <<EOF
 $(drop "$pond")
 wait 100

@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   between two textures dropped on it.
 - Extracting: a new task that cuts a tile out of a photograph dropped on it. It
   corrects the perspective, evens the light and hides the seams.
+- Sparking: a new task that makes looping particle animations, such as fire and
+  smoke, and saves them as GIFs.
 - Synthesising: a new task that makes a tiling texture, up to 1024 pixels
   square, from a sample image dropped on it.
 - Texturing: Save > Graph saves the node graph as a `.texture` file, in JSON,

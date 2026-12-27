@@ -28,7 +28,7 @@ confdlg_row_t;
 
 #include "taskapp.h"
 
-#define CONFDLG_MAX_ROWS 10 /* Display's CRT knobs */
+#define CONFDLG_MAX_ROWS 12 /* Sparking has most */
 
 /* Called once Apply or Default has written the config. old is the value
  * rows[0] held before. The parameter is the task's own block type. */

@@ -688,6 +688,7 @@ if(BUILD_APPS)
         apps/wuss/tasks/orbing/orbing.c
         apps/wuss/tasks/reading/reading.c
         apps/wuss/tasks/resizing/resizing.c
+        apps/wuss/tasks/sparking/sparking.c
         apps/wuss/tasks/synthesising/synthesising.c
         apps/wuss/tasks/tagging/tagging.c
         apps/wuss/tasks/texturing/texturing.c

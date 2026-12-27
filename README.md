@@ -70,6 +70,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - [Orbing](https://github.com/dpt/Wuss/blob/main/docs/tasks/orbing.md) — lit sphere designer
   - [Painting](https://github.com/dpt/Wuss/blob/main/docs/tasks/painting.md) — bitmap painting
   - [Resizing](https://github.com/dpt/Wuss/blob/main/docs/tasks/resizing.md) — image resizing
+  - [Sparking](https://github.com/dpt/Wuss/blob/main/docs/tasks/sparking.md) — looping particle animations
   - [Synthesising](https://github.com/dpt/Wuss/blob/main/docs/tasks/synthesising.md) — textures grown from a sample image
   - [Texturing](https://github.com/dpt/Wuss/blob/main/docs/tasks/texturing.md) — tileable procedural textures
   - [Viewing](https://github.com/dpt/Wuss/blob/main/docs/tasks/viewing.md) — bitmap viewer

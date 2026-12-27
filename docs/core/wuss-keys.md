@@ -110,10 +110,10 @@ Menu shortcuts (fire when the task has the focus):
 
 | Key           | Action          | Tasks                                                                                                                                                                            |
 | ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3            | Save / Save as  | ball bordering chars checker clock compositing curving dithering doughnut effecting extracting fern fireworks flowing framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa synthesising texturing |
-| Ctrl-R        | Randomise       | bordering checker doughnut fern gradient greebling orbing oscillating saturn sofa synthesising texturing                                                                         |
+| F3            | Save / Save as  | ball bordering chars checker clock compositing curving dithering doughnut effecting extracting fern fireworks flowing framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa sparking synthesising texturing |
+| Ctrl-R        | Randomise       | bordering checker doughnut fern gradient greebling orbing oscillating saturn sofa sparking synthesising texturing                                                                |
 | R             | Reset           | checker curving doughnut fern flowing gradient orbing oscillating saturn sofa                                                                                                    |
-| Space         | Pause           | ball dithering doughnut fern fireworks flowing oscillating saturn sofa                                                                                                           |
+| Space         | Pause           | ball dithering doughnut fern fireworks flowing oscillating saturn sofa sparking                                                                                                  |
 | A C G D       | Add ball, Clear, Gravity, Damping | ball                                                                                                                                                           |
 | D S H         | Digital, Seconds, 12-hour | clock                                                                                                                                                                  |
 | H             | Hull            | curving                                                                                                                                                                          |
@@ -371,6 +371,7 @@ Notes:
 | pinboard                             | Shift and drop                | Set the image as the backdrop                                     |
 | bordering resizing synthesising viewing | SELECT-drag                   | Pan the image (viewing tiled: move the tiles)                     |
 | sofa                                 | SELECT / ADJUST               | Pause / next model                                                |
+| sparking                             | SELECT-drag / ADJUST-drag     | Move the emitter / attractor                                      |
 | sudoku                               | SELECT / ADJUST               | Move the cursor, then next / previous digit                       |
 | texturing                            | SELECT-drag / ADJUST          | Move the tile's origin / next colours                             |
 | texturing                            | SELECT-drag / Double SELECT   | Move a node or link / edit a node (graph window)                  |
