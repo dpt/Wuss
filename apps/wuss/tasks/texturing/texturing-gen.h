@@ -41,6 +41,7 @@ enum
   TEXTURING_KIND_TILES,
   TEXTURING_KIND_TURBULENCE,
   TEXTURING_KIND_WATER,
+  TEXTURING_KIND_SCRATCHES,
   TEXTURING_NKINDS,
   TEXTURING_NODE_TONE = TEXTURING_NKINDS, /* grain, level; one input */
   TEXTURING_NODE_BLEND,                   /* amount; inputs A and B */
@@ -51,6 +52,8 @@ enum
   TEXTURING_NODE_WARP,                    /* values pushed about */
   TEXTURING_NODE_MOVE,                    /* values moved in a pattern */
   TEXTURING_NODE_CAUSTICS,                /* light bent by a height */
+  TEXTURING_NODE_EROSION,                 /* a height worn by water */
+  TEXTURING_NODE_WIND,                    /* values blown into streaks */
   TEXTURING_NODE_SEAMLESS,                /* an image made to tile */
   TEXTURING_NODE_NORMALS,                 /* values to a normal map */
   TEXTURING_NODE_REGIONS,                 /* an image varied in patches */
@@ -88,6 +91,9 @@ enum
  * push by instead of that noise. */
 #define TEXTURING_WARP_SEED         1
 #define TEXTURING_WARP_DISPLACEMENT 2
+
+/* Erosion and Wind's seed input. */
+#define TEXTURING_WEAR_SEED 1
 
 /* Regions's inputs after its image: values to find the regions in, instead of
  * that image, and the seed of the changes. */

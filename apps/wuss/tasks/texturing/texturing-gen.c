@@ -27,9 +27,10 @@ const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Stripes", "Dots", "Bricks", "Scatter", "Tiles", "Turbulence",
-  "Water", "Tone", "Blend", "Fill", "Maths", "Curve", "Relief", "Warp",
-  "Move", "Caustics", "Seamless", "Normals", "Regions", "Output", "Colours",
-  "Seed", "Colourise", "Effects", "Picture", "Ramp"
+  "Water", "Scratches", "Tone", "Blend", "Fill", "Maths", "Curve", "Relief",
+  "Warp", "Move", "Caustics", "Erosion", "Wind", "Seamless", "Normals",
+  "Regions", "Output", "Colours", "Seed", "Colourise", "Effects", "Picture",
+  "Ramp"
 };
 
 /* Each node's parameters are ints in its params[], edited by the dialogue
@@ -225,6 +226,15 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Strength",   0, 400, 0, TEXTURING_PARAM(3) },
     { "Phase",      0, 255, 0, TEXTURING_PARAM(4) }
   },
+  { /* Scratches: how many, the length of the longest, % of the tile, their
+     * width in pixels, the way they run, degrees clockwise from upright, and
+     * the most that each turns from it, degrees */
+    { "Number",     1, 1000, 0, TEXTURING_PARAM(0) },
+    { "Length",     1, 100, 0, TEXTURING_PARAM(1) },
+    { "Width",      1,  16, 0, TEXTURING_PARAM(2) },
+    { "Angle",      0, 180, 0, TEXTURING_PARAM(3) },
+    { "Spread",     0,  90, 0, TEXTURING_PARAM(4) }
+  },
   { /* Tone: the grain's amplitude, and a level added to every value, which
      * moves a stepped scheme's balance between its tones */
     { "Grain",      0, TEXTURING_GRAIN_MAX, 0,
@@ -280,6 +290,20 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Depth",      0, 400, 0, TEXTURING_PARAM(0) },
     { "Brightness", 25, 400, 0, TEXTURING_PARAM(1) },
     { "Softness",   0,  16, 0, TEXTURING_PARAM(2) }
+  },
+  { /* Erosion: how many drops of water run down the height, in thousands, the
+     * most that each wears off a pixel, % of one value, the most steps that it
+     * runs, and how much it strays from the way down, % */
+    { "Drops",      0, 100, 0, TEXTURING_PARAM(0) },
+    { "Depth",      0, 400, 0, TEXTURING_PARAM(1) },
+    { "Distance",   1, 200, 0, TEXTURING_PARAM(2) },
+    { "Wander",     0, 100, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Wind: the longest streak in pixels, how bright they are, %, and the way
+     * it blows, degrees clockwise from up the tile */
+    { "Length",     0, 128, 0, TEXTURING_PARAM(0) },
+    { "Strength",   0, 100, 0, TEXTURING_PARAM(1) },
+    { "Angle",      0, 359, 0, TEXTURING_PARAM(2) }
   },
   { /* Seamless: the method, the strip along the edges that it mixes, as a
      * percentage of the side, and the part of the strip that fades, % */
@@ -352,6 +376,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 7,   4,   3,  20, TEXTURING_TILES_HEXAGONS }, /* Tiles */
   { 2,   4,  64,   4      }, /* Turbulence */
   { 8, 100,   6,  50,   0 }, /* Water */
+  { 150, 30,  2,  60,  20 }, /* Scratches */
   { 48,  0                }, /* Tone: grain, level */
   { 50                    }, /* Blend: amount, % of B */
   { 128                   }, /* Fill: level */
@@ -361,6 +386,8 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 32,   2,   4, TEXTURING_WARP_BOTH }, /* Warp */
   { TEXTURING_MOVE_KALEIDOSCOPE, 25, 1, 0 }, /* Move */
   { 25, 150,   4           }, /* Caustics */
+  { 60, 200,  90,  25      }, /* Erosion */
+  { 40, 100,  90           }, /* Wind */
   { TEXTURING_SEAMLESS_STRETCH, 15, 100 }, /* Seamless */
   { 100,   0                }, /* Normals */
   { 16,   0,  10,  25      }, /* Regions */
@@ -1008,6 +1035,52 @@ static void texturing_water(uint32_t seed, const int *params, int *out)
     out[i] = texturing_fold(128 + (out[i] >> 8));
 }
 
+/* Scratches: light lines at random places on black, the brightest on top. Each
+ * has its own length, brightness and turn, and fades over its outer halves.
+ * params are Scratches's. */
+static void texturing_scratches(uint32_t seed, const int *params, int *out)
+{
+  const double degree = 6.283185307179586 / 360; /* radians */
+
+  int      m, i;
+  uint32_t h, g;
+  double   angle;
+  int      ux, uy, length, width, rx, ry; /* 8.8, but for rx and ry */
+  int      dx, dy, along, across, v, at;
+
+  m = TEXTURING_SIZE - 1;
+  memset(out, 0, TEXTURING_NPIXELS * sizeof(*out));
+  for (i = 0; i < params[0]; i++)
+  {
+    h = rng_hash32(seed, i);
+    g = rng_hash32(~seed, i);
+
+    /* from its middle, so half the length and width */
+    angle  = params[3] + ((int) (g & 1023) - 512) / 512.0 * params[4];
+    ux     = (int) lrint(256 * sin(angle * degree));
+    uy     = (int) lrint(-256 * cos(angle * degree));
+    length = params[1] * (TEXTURING_SIZE / 2) * 256 / 100;
+    length = length - (length >> 9) * (int) (g >> 10 & 255);
+    width  = params[2] * 128;
+    rx     = (abs(ux) * (length >> 8) + abs(uy) * params[2]) / 256 + 2;
+    ry     = (abs(uy) * (length >> 8) + abs(ux) * params[2]) / 256 + 2;
+    for (dy = -ry; dy <= ry; dy++)
+      for (dx = -rx; dx <= rx; dx++)
+      {
+        along  = abs(dx * ux + dy * uy);
+        across = abs(dx * uy - dy * ux);
+        if (along >= length || across >= width + 128)
+          continue;
+
+        v      = MIN(width + 128 - across, 256) * (64 + (int) (h & 191)) >> 8;
+        v      = v * MIN((length - along) * 2 / (length >> 8), 256) >> 8;
+        at     = (((int) (h >> 24) + dy) & m) * TEXTURING_SIZE +
+                 (((int) (h >> 16) + dx) & m);
+        out[at] = MAX(out[at], v);
+      }
+  }
+}
+
 /* Fill out[] with a generator kind's unclamped values. */
 static void texturing_fill(uint32_t   seed,
                            int        kind,
@@ -1026,6 +1099,11 @@ static void texturing_fill(uint32_t   seed,
   if (kind == TEXTURING_KIND_WATER)
   {
     texturing_water(seed, param, out);
+    return;
+  }
+  if (kind == TEXTURING_KIND_SCRATCHES)
+  {
+    texturing_scratches(seed, param, out);
     return;
   }
 
@@ -1650,6 +1728,116 @@ static result_t texturing_caustics(const int *params,
   return result_OK;
 }
 
+/* Wear in[] (NULL for a flat 128), clamped, away into out[]. Drops land at
+ * random places, gather speed downhill and lower each pixel they fall from, so
+ * that later drops follow the same way. A drop reads what the ones before it
+ * left, so their order matters. params are Erosion's. */
+static void texturing_erosion(uint32_t   seed,
+                              const int *params,
+                              const int *in,
+                              int       *out)
+{
+  int   i;
+  int   depth, stray;
+  rng_t rng;
+  int   x, y, vx, vy; /* 8.8 */
+  int   at, still, step, now;
+
+  /* out[] holds 1/4096ths of a value until the end */
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    out[i] = CLAMP(in ? in[i] : 128, 0, 255) * 4096;
+
+  depth = params[1] * 4096 / 100;
+  stray = params[3] * 256 / 100;
+  for (i = 0; i < params[0] * 1000; i++)
+  {
+    rng_seed(&rng, rng_hash32(seed, i));
+    x     = rng_range(&rng, TEXTURING_SIZE * 256);
+    y     = rng_range(&rng, TEXTURING_SIZE * 256);
+    vx    = 0;
+    vy    = 0;
+    at    = -1;
+    still = 0;
+    for (step = 0; step < params[2] && still < 5; step++)
+    {
+      now = (y >> 8) * TEXTURING_SIZE + (x >> 8);
+      still++;
+      if (now != at)
+      {
+        /* never below where it goes, else drops in hollows dig pits */
+        if (at >= 0 && out[at] > out[now])
+          out[at] -= MIN(depth, out[at] - out[now]);
+        at    = now;
+        still = 0;
+      }
+
+      /* a slope of 1 a pixel adds a quarter of a pixel a step */
+      vx = vx * 7 / 8 - texturing_slope(out, x >> 8, y >> 8, 1, 0) / 128;
+      vy = vy * 7 / 8 - texturing_slope(out, x >> 8, y >> 8, 0, 1) / 128;
+      if (stray > 0)
+      {
+        vx += rng_range(&rng, stray * 2 + 1) - stray;
+        vy += rng_range(&rng, stray * 2 + 1) - stray;
+      }
+      vx = CLAMP(vx, -256, 256);
+      vy = CLAMP(vy, -256, 256);
+      x  = (x + vx) & (TEXTURING_SIZE * 256 - 1);
+      y  = (y + vy) & (TEXTURING_SIZE * 256 - 1);
+    }
+  }
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    out[i] = (out[i] + 2048) >> 12;
+}
+
+/* Blow in[] (NULL for a flat 128) into streaks in out[]. Each pixel trails a
+ * streak of its own random length, mostly short, over the darker pixels
+ * downwind of it, and the brightest streak shows. params are Wind's. */
+static void texturing_wind(uint32_t   seed,
+                           const int *params,
+                           const int *in,
+                           int       *out)
+{
+  const double degree = 6.283185307179586 / 360; /* radians */
+
+  int m, d;
+  int across[128 + 1], down[128 + 1];
+  int fade[256]; /* 8.8 */
+  int i, x, y, v, from, h, length;
+
+  m = TEXTURING_SIZE - 1;
+  for (d = 0; d <= params[0]; d++)
+  {
+    across[d] = (int) lrint(d * sin(params[2] * degree));
+    down[d]   = (int) lrint(-d * cos(params[2] * degree));
+  }
+  for (i = 0; i < 256; i++)
+    fade[i] = (int) lrint(params[1] / 100.0 * 256 * exp(-4.0 * i / 255));
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    x = i & m;
+    y = i >> TEXTURING_LOG2_SIZE;
+    v = in ? in[i] : 128;
+    out[i] = v;
+    if (in == NULL)
+      continue;
+
+    for (d = 1; d <= params[0]; d++)
+    {
+      from = ((y - down[d]) & m) * TEXTURING_SIZE + ((x - across[d]) & m);
+      if (in[from] <= v)
+        continue;
+
+      h      = (int) (rng_hash32(seed ^ 0x3A7Du, from) & 255);
+      length = (h * h * params[0] >> 16) + 1;
+      if (d <= length)
+        out[i] = MAX(out[i],
+                     v + ((in[from] - v) * fade[d * 255 / length] >> 8));
+    }
+  }
+}
+
 /* Move in[] (NULL for a flat 128) about into out[], in a pattern that repeats
  * a whole number of times across the tile. params are Move's. */
 static void texturing_move(const int *params, const int *in, int *out)
@@ -2023,6 +2211,16 @@ static result_t texturing_evaluate(void       *state,
     rc = texturing_caustics(n->params, a, n->out.values);
     break;
 
+  case TEXTURING_NODE_EROSION:
+    texturing_erosion(texturing_seed_of(inputs[TEXTURING_WEAR_SEED]),
+                      n->params, a, n->out.values);
+    break;
+
+  case TEXTURING_NODE_WIND:
+    texturing_wind(texturing_seed_of(inputs[TEXTURING_WEAR_SEED]), n->params,
+                   a, n->out.values);
+    break;
+
   case TEXTURING_NODE_SEAMLESS:
     texturing_copy_image(inputs[0], n->out.image);
     texturing_seamless(n->params, n->out.image);
@@ -2111,6 +2309,7 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   TEXTURING_GENERATOR("Tiles"),
   TEXTURING_GENERATOR("Turbulence"),
   TEXTURING_GENERATOR("Water"),
+  TEXTURING_GENERATOR("Scratches"),
   { "Tone", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Blend", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },
@@ -2130,6 +2329,10 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
     texturing_evaluate, texturing_destroy },
   { "Caustics", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_VALUES,
     texturing_evaluate, texturing_destroy },
+  { "Erosion", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED },
+    TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
+  { "Wind", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED },
+    TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Seamless", 1, { TEXTURING_TYPE_IMAGE }, TEXTURING_TYPE_IMAGE,
     texturing_evaluate, texturing_destroy },
   { "Normals", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_IMAGE,

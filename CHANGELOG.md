@@ -34,6 +34,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tile by one of two methods.
 - Texturing: a Normals node, on the Add > Image menu, which turns values into a
   normal map for a 3D program.
+- Texturing: a Scratches generator, for worn or brushed metal.
+- Texturing: Erosion and Wind nodes, on the Add > Adjust menu. Erosion wears
+  gullies into a height and Wind blows the light parts of a texture into
+  streaks.
 - Texturing: a Regions node, on the Add > Image menu, which gives each brick,
   tile or other patch of an image its own colour and its own part of the image.
 - Effecting and Texturing: six new effects. Hue turns the hue and changes the

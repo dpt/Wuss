@@ -1436,6 +1436,169 @@ static result_t texturinggen_water(int (*tiles)[TEXTURING_NPIXELS])
   return result_OK;
 }
 
+/* A lone level or upright scratch is as wide as asked and, wherever it lies,
+ * no part of it is lost at the tile's edges. */
+static result_t texturinggen_scratches(int (*tiles)[TEXTURING_NPIXELS])
+{
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 1, 100, 4, 0, 0 };
+  int      seed, upright, i, v;
+  int      lines[2][TEXTURING_SIZE];
+  int      counts[2];
+
+  inputs[0] = &seed;
+  for (seed = 0; seed < 16; seed++)
+  {
+    upright   = seed & 1;
+    params[3] = upright ? 0 : 90;
+    rc = texturinggen_filter(TEXTURING_KIND_SCRATCHES, params, inputs,
+                             tiles[0]);
+    if (rc != result_OK)
+      return rc;
+
+    memset(lines, 0, sizeof(lines));
+    for (i = 0; i < TEXTURING_NPIXELS; i++)
+    {
+      v = tiles[0][i];
+      if (v < 0 || v > 255)
+      {
+        printf("texturinggen: Scratches at %d is %d\n", i, v);
+        return result_TEST_FAILED;
+      }
+      lines[0][i / TEXTURING_SIZE] |= v > 0;
+      lines[1][i % TEXTURING_SIZE] |= v > 0;
+    }
+    memset(counts, 0, sizeof(counts));
+    for (i = 0; i < TEXTURING_SIZE; i++)
+    {
+      counts[0] += lines[0][i];
+      counts[1] += lines[1][i];
+    }
+    /* half of its length at least, less its faint tips */
+    if (counts[upright] < 4 || counts[upright] > 5 || counts[!upright] < 120)
+    {
+      printf("texturinggen: scratch %d covers %d rows and %d columns\n", seed,
+             counts[0], counts[1]);
+      return result_TEST_FAILED;
+    }
+  }
+
+  return result_OK;
+}
+
+/* Erosion leaves flat ground alone. On a hill about the tile's corners it
+ * wears both sides of the edges, raises nothing and digs no pits. */
+static result_t texturinggen_erosion(int (*tiles)[TEXTURING_NPIXELS])
+{
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 20, 400, 90, 25 };
+  int      i, x, y;
+  int      low, worn, first, last;
+
+  rc = texturinggen_filter(TEXTURING_NODE_EROSION, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    if (tiles[1][i] != 128)
+    {
+      printf("texturinggen: Erosion of flat ground is %d\n", tiles[1][i]);
+      return result_TEST_FAILED;
+    }
+
+  low = 255;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    x           = abs(i % TEXTURING_SIZE - 128);
+    y           = abs(i / TEXTURING_SIZE - 128);
+    tiles[0][i] = 20 + (x + y) * 200 / 256;
+    low         = MIN(low, tiles[0][i]);
+  }
+  inputs[0] = tiles[0];
+  rc = texturinggen_filter(TEXTURING_NODE_EROSION, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  worn  = 0;
+  first = 0;
+  last  = 0;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    if (tiles[1][i] > tiles[0][i] || tiles[1][i] < low)
+    {
+      printf("texturinggen: Erosion at %d made %d into %d\n", i, tiles[0][i],
+             tiles[1][i]);
+      return result_TEST_FAILED;
+    }
+    x      = tiles[1][i] < tiles[0][i];
+    worn  += x;
+    first += x && i % TEXTURING_SIZE == 0;
+    last  += x && i % TEXTURING_SIZE == TEXTURING_SIZE - 1;
+  }
+  if (worn < TEXTURING_NPIXELS / 4 || first == 0 || last == 0)
+  {
+    printf("texturinggen: Erosion wore %d pixels, %d and %d at the edges\n",
+           worn, first, last);
+    return result_TEST_FAILED;
+  }
+
+  return result_OK;
+}
+
+/* No Wind is a copy. A bright line near the right edge, blown right, trails
+ * fading streaks over the edge, no longer than asked, and nothing upwind. */
+static result_t texturinggen_wind(int (*tiles)[TEXTURING_NPIXELS])
+{
+  const int line = 250;
+
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 0, 100, 90 };
+  int      i, x, v, before;
+  int      longest;
+
+  texturinggen_noise(SEED, tiles[0]);
+  inputs[0] = tiles[0];
+  rc = texturinggen_filter(TEXTURING_NODE_WIND, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  if (memcmp(tiles[0], tiles[1], sizeof(tiles[0])) != 0)
+  {
+    printf("texturinggen: Wind of no length is not a copy\n");
+    return result_TEST_FAILED;
+  }
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tiles[0][i] = i % TEXTURING_SIZE == line ? 255 : 0;
+  params[0] = 100;
+  rc = texturinggen_filter(TEXTURING_NODE_WIND, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  longest = 0;
+  before  = 0;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    /* x is how far downwind of the line */
+    x = i % TEXTURING_SIZE;
+    v = tiles[1][i - x + ((x + line) & (TEXTURING_SIZE - 1))];
+    if (x == 0 ? v != 255 : v > before || (x > params[0] && v != 0))
+    {
+      printf("texturinggen: Wind is %d, %d pixels on\n", v, x);
+      return result_TEST_FAILED;
+    }
+    if (v > 0)
+      longest = MAX(longest, x);
+    before = v;
+  }
+  if (longest < 80)
+  {
+    printf("texturinggen: Wind's longest streak is %d\n", longest);
+    return result_TEST_FAILED;
+  }
+
+  return result_OK;
+}
+
 /* Caustics under a flat surface are even, bending the light neither makes nor
  * loses any, and they wrap. */
 static result_t texturinggen_caustics(int (*tiles)[TEXTURING_NPIXELS])
@@ -2424,6 +2587,12 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_water(tiles);
   if (rc == result_OK)
     rc = texturinggen_caustics(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_scratches(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_erosion(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_wind(tiles);
   if (rc == result_OK)
     rc = texturinggen_wrap(tiles);
   if (rc == result_OK)

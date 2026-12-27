@@ -49,13 +49,13 @@
 /* Fills the content area with a procedural texture that tiles seamlessly:
  * every noise lattice wraps at the tile edge. The texture is the output of a
  * node graph (see texturing-gen.h): generators and constant Fills feed Tone,
- * Curve, Relief, Warp, Move, Caustics, Blend and Maths nodes, whose values a
- * Colourise node turns into an image in the scheme of the Colours or Ramp node
- * linked to it. A Ramp node's scheme is built from colour stops in a colour ramp
- * editor. Effects nodes each run their own effect stack (see effectstack.h)
- * over an image, so may be chained, and the one Output node's image is what
- * the window shows. Seed nodes hold the randomness: each
- * feeds the generators, Tones, Warps and Regions linked to it, and one left
+ * Curve, Relief, Warp, Move, Caustics, Erosion, Wind, Blend and Maths nodes,
+ * whose values a Colourise node turns into an image in the scheme of the
+ * Colours or Ramp node linked to it. A Ramp node's scheme is built from colour
+ * stops in a colour ramp editor. Effects nodes each run their own effect stack
+ * (see effectstack.h) over an image, so may be chained, and the one Output
+ * node's image is what the window shows. Seed nodes hold the randomness: each
+ * feeds the generators and other nodes linked to it, and a seed input left
  * unlinked reads as zero. A PNG or JPEG dropped on the graph window loads,
  * stretched to the tile, into the Picture node under the pointer or a new one
  * there, an image to feed Effects or the Output, by way of a Seamless node if
@@ -111,6 +111,8 @@ static const char *const
   { "Input", "Seed", "Displace" }, /* Warp */
   { "Input" },                     /* Move */
   { "Height" },                    /* Caustics */
+  { "Height", "Seed" },            /* Erosion */
+  { "Input", "Seed" },             /* Wind */
   { "Image" },                     /* Seamless */
   { "Height" },                    /* Normals */
   { "Image", "Regions", "Seed" },  /* Regions */
@@ -150,6 +152,7 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_KIND_TILES,  5),
   TEXTURING_CONF(TEXTURING_KIND_TURBULENCE, 4),
   TEXTURING_CONF(TEXTURING_KIND_WATER,  5),
+  TEXTURING_CONF(TEXTURING_KIND_SCRATCHES, 5),
   TEXTURING_CONF(TEXTURING_NODE_TONE,   2),
   TEXTURING_CONF(TEXTURING_NODE_BLEND,  1),
   TEXTURING_CONF(TEXTURING_NODE_FILL,   1),
@@ -159,6 +162,8 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_NODE_WARP,   4),
   TEXTURING_CONF(TEXTURING_NODE_MOVE,   4),
   TEXTURING_CONF(TEXTURING_NODE_CAUSTICS, 3),
+  TEXTURING_CONF(TEXTURING_NODE_EROSION, 4),
+  TEXTURING_CONF(TEXTURING_NODE_WIND,   3),
   TEXTURING_CONF(TEXTURING_NODE_SEAMLESS, 3),
   TEXTURING_CONF(TEXTURING_NODE_NORMALS, 2),
   TEXTURING_CONF(TEXTURING_NODE_REGIONS, 4)
@@ -214,10 +219,12 @@ texturing_add_groups[] =
       TEXTURING_KIND_VEINS, TEXTURING_KIND_CHECKS,
       TEXTURING_KIND_GRADIENT, TEXTURING_KIND_STRIPES, TEXTURING_KIND_DOTS,
       TEXTURING_KIND_BRICKS, TEXTURING_KIND_SCATTER, TEXTURING_KIND_TILES,
-      TEXTURING_KIND_TURBULENCE, TEXTURING_KIND_WATER } },
-  { "Adjust",   6, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE,
+      TEXTURING_KIND_TURBULENCE, TEXTURING_KIND_WATER,
+      TEXTURING_KIND_SCRATCHES } },
+  { "Adjust",   8, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE,
                      TEXTURING_NODE_RELIEF, TEXTURING_NODE_WARP,
-                     TEXTURING_NODE_MOVE, TEXTURING_NODE_CAUSTICS } },
+                     TEXTURING_NODE_MOVE, TEXTURING_NODE_CAUSTICS,
+                     TEXTURING_NODE_EROSION, TEXTURING_NODE_WIND } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
   { "Image",    5, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS,
                      TEXTURING_NODE_SEAMLESS, TEXTURING_NODE_REGIONS,
@@ -1989,6 +1996,10 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Move");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_CAUSTICS].dialogue);
   wuss_window_set_title(win, "Caustics");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_EROSION].dialogue);
+  wuss_window_set_title(win, "Erosion");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_WIND].dialogue);
+  wuss_window_set_title(win, "Wind");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_SEAMLESS].dialogue);
   wuss_window_set_title(win, "Seamless");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_NORMALS].dialogue);

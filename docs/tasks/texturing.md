@@ -101,8 +101,9 @@ The graph window's menu has:
 
 - **Add**: puts a node at the pointer, from these submenus:
   - **Input**: Fill, Colours, Ramp, Seed and Picture.
-  - **Generate**: the 16 generators.
-  - **Adjust**: Tone, Curve, Relief, Warp, Move and Caustics.
+  - **Generate**: the 17 generators.
+  - **Adjust**: Tone, Curve, Relief, Warp, Move, Caustics, Erosion and
+    Wind.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise, Effects, Seamless, Regions and Normals.
 - **Duplicate** (`Ctrl-D`): copies the selected node, with its settings and
@@ -115,8 +116,9 @@ The graph window's menu has:
   until you pick Mute again. A muted node shows "Muted" and hides its
   settings.
   You can mute a node that has an input of its output's type: Tone, Curve,
-  Relief, Warp, Move, Caustics, Blend, Maths, Effects, Seamless and Regions. It
-  passes its first linked input of that type, but a Relief prefers its base.
+  Relief, Warp, Move, Caustics, Erosion, Wind, Blend, Maths, Effects, Seamless
+  and Regions. It passes its first linked input of that type, but a Relief
+  prefers its base.
 - **Snap to grid** (`S`): when ticked, as it is at first, nodes that you drag,
   add, duplicate or tidy land on the grid behind them.
 - **Tidy** (`T`): lays the nodes out again.
@@ -150,6 +152,7 @@ the lattice cells across the tile, so higher is finer.
 | Tiles     | Across, Down, Line, Softness, Shape (Hexagons, Triangles or Scales) |
 | Turbulence | Scale, Bands, Warp, Detail |
 | Water     | Drops, Size, Rings, Strength, Phase |
+| Scratches | Number, Length, Width, Angle, Spread |
 
 Cells's modes all start from points strewn over the tile, each with the cell of
 pixels nearest to it:
@@ -188,6 +191,12 @@ there are. Phase moves them outwards. Strength is their height, and above 100
 the crests fold back on themselves. Link it to a Relief's Height for a lit
 surface, or to a Caustics node for the light on the floor below.
 
+Scratches draws light lines at random places on black. Length is that of the
+longest, as a percentage of the tile, and Width is in pixels. Angle is the way
+they run, in degrees clockwise from upright, and Spread the most that each turns
+from it. For brushed metal, use many long scratches 1 pixel wide with little
+Spread. To scratch another texture, combine the two with a Maths node.
+
 The other nodes:
 
 - **Tone**: adds per-pixel grain, from its seed, and a level to every value.
@@ -225,6 +234,16 @@ The other nodes:
   surface bends the light, as a percentage. Water needs about 15 to 40, and
   gentler heights such as Clouds need about 100. Brightness scales the result,
   and even light is 64 at 100. Softness is how many times the light is blurred.
+- **Erosion**: wears its Height input away as rain wears a hillside, to leave
+  gullies and ridges. Link it to a Relief's Height to see them. Drops is how many
+  thousand drops of water fall, at places set by the seed. Depth is the most
+  that each wears off a pixel, where 100 is one value. Distance is the most
+  steps that a drop runs and Wander how much it strays from the way down. Flat
+  ground does not wear.
+- **Wind**: blows the light parts of its input into streaks over the darker
+  parts. Length is that of the longest streak, in pixels, and most are much
+  shorter. Strength is how bright they are, as a percentage. Angle is the way
+  that the wind blows, in degrees clockwise from up the tile.
 - **Blend**: mixes an amount of input B into input A.
 - **Maths**: combines A and B by Add, Subtract, Multiply, Screen,
   Difference, Min, Max, Average, Add wrap, Overlay, Hard light, Dodge or Burn.
