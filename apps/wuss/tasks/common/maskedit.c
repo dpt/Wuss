@@ -99,11 +99,18 @@ static result_t maskedit_begin(maskedit_t *me)
   return result_OK;
 }
 
-/* Put the mask back as it was before this edit, for a shape's preview. */
-static void maskedit_restore(maskedit_t *me)
+/* Put the mask's rows y0 up to y1 back as they were before this edit, for a
+ * shape's preview. */
+static void maskedit_restore(maskedit_t *me, int y0, int y1)
 {
-  memcpy(me->mask.base, me->undo.base,
-         (size_t) me->size.w * (size_t) me->size.h);
+  size_t offset;
+
+  if (y0 >= y1)
+    return;
+
+  offset = (size_t) y0 * me->mask.rowbytes;
+  memcpy((char *) me->mask.base + offset, (const char *) me->undo.base + offset,
+         (size_t) (y1 - y0) * me->mask.rowbytes);
 }
 
 /* Bring the tint up to date with the mask in box: red, at half strength
@@ -140,18 +147,39 @@ static result_t maskedit_tint(maskedit_t *me, box_t box)
   return result_OK;
 }
 
-/* The mask changed in box: update the tint and tell the owner. */
-static void maskedit_notify(maskedit_t *me, box_t box, int done)
+/* An edit is complete, having changed the mask in box: update the tint and
+ * tell the owner. */
+static void maskedit_notify(maskedit_t *me, box_t box)
 {
   if (me->mask.base != NULL && me->tint.base != NULL)
     (void) maskedit_tint(me, box);
 
-  me->changed(me->opaque, done);
+  me->changed(me->opaque);
 }
 
 static box_t maskedit_canvas(const maskedit_t *me)
 {
   return (box_t) BOX_POS_SIZE(0, 0, me->size.w, me->size.h);
+}
+
+/* A drag changed the mask in box: update the tint and redraw only that part
+ * of the image, shown at percent. */
+static void maskedit_preview(maskedit_t *me, box_t box, int percent)
+{
+  box_t canvas;
+
+  canvas = maskedit_canvas(me);
+  if (box_intersection(&box, &canvas, &box))
+    return;
+
+  if (me->tint.base != NULL)
+    (void) maskedit_tint(me, box);
+
+  box.x0 = screen_scale_to_dst(box.x0, percent, 100);
+  box.y0 = screen_scale_to_dst(box.y0, percent, 100);
+  box.x1 = screen_scale_to_dst(box.x1, percent, 100);
+  box.y1 = screen_scale_to_dst(box.y1, percent, 100);
+  wuss_window_invalidate(me->window, &box);
 }
 
 /* ----- commands ----- */
@@ -172,7 +200,7 @@ static result_t maskedit_command(maskedit_t *me, int command)
     swap           = me->mask.base;
     me->mask.base  = me->undo.base;
     me->undo.base  = swap;
-    maskedit_notify(me, maskedit_canvas(me), 1);
+    maskedit_notify(me, maskedit_canvas(me));
     return result_OK;
   }
 
@@ -205,7 +233,7 @@ static result_t maskedit_command(maskedit_t *me, int command)
     break;
   }
 
-  maskedit_notify(me, maskedit_canvas(me), 1);
+  maskedit_notify(me, maskedit_canvas(me));
 
   return rc;
 }
@@ -244,7 +272,7 @@ static result_t maskedit_load(void *instance, const char *path)
       memcpy((char *) me->mask.base + (size_t) y * me->mask.rowbytes,
              (const char *) grey->base + (size_t) y * grey->rowbytes,
              (size_t) me->size.w);
-    maskedit_notify(me, maskedit_canvas(me), 1);
+    maskedit_notify(me, maskedit_canvas(me));
   }
 
   bitmap_destroy(NULL, grey);
@@ -309,7 +337,7 @@ static void maskedit_unfit(maskedit_t *me)
 static void maskedit_close(maskedit_t *me)
 {
   maskedit_unfit(me);
-  me->changed(me->opaque, 1);
+  me->changed(me->opaque);
 }
 
 /* Make a toolbar of size, to attach to window. It has nothing but icons. */
@@ -651,16 +679,19 @@ static colour_t maskedit_grey(int level)
 }
 
 /* Draw the shape the press at anchor and the pointer at p make, onto the
- * mask as it was before the press. */
-static void maskedit_shape(maskedit_t *me, point_t p)
+ * mask as it was before the press. Return the box changed, including where
+ * the last shape was. */
+static box_t maskedit_shape(maskedit_t *me, point_t p)
 {
+  box_t        dirty;
   colour_t     c;
   colour_t     ramp[256];
   unsigned int lo, hi, v;
   int          i;
   box_t        canvas;
 
-  maskedit_restore(me);
+  dirty = me->drawn;
+  maskedit_restore(me, dirty.y0, dirty.y1);
 
   c      = colour_rgb(me->paint, me->paint, me->paint);
   canvas = maskedit_canvas(me);
@@ -668,11 +699,11 @@ static void maskedit_shape(maskedit_t *me, point_t p)
   switch (me->tool)
   {
   case MASKEDIT_TOOL_RECT:
-    (void) paint_rect(&me->scr, me->anchor, p, 1, 1, c);
+    me->drawn = paint_rect(&me->scr, me->anchor, p, 1, 1, c);
     break;
 
   case MASKEDIT_TOOL_ELLIPSE:
-    (void) paint_ellipse(&me->scr, me->anchor, p, 1, 1, c);
+    me->drawn = paint_ellipse(&me->scr, me->anchor, p, 1, 1, c);
     break;
 
   case MASKEDIT_TOOL_LINEAR:
@@ -691,11 +722,18 @@ static void maskedit_shape(maskedit_t *me, point_t p)
                               me->tool == MASKEDIT_TOOL_LINEAR ?
                               screen_GRADIENT_LINEAR :
                               screen_GRADIENT_RADIAL, ramp);
+    me->drawn = canvas;
     break;
 
   default:
     break;
   }
+
+  if (box_is_empty(&me->drawn))
+    box_reset(&me->drawn); /* the shape is wholly outside the image */
+  box_union(&dirty, &me->drawn, &dirty);
+
+  return dirty;
 }
 
 /* ----------------------------------------------------------------------- */
@@ -781,7 +819,7 @@ result_t maskedit_toggle(maskedit_t *me, wuss_window_t *window)
   }
 
   wuss_window_set_pointer(window, wuss_POINTER_SHAPE_CROSSHAIR);
-  me->changed(me->opaque, 1);
+  me->changed(me->opaque);
   return result_OK;
 }
 
@@ -850,6 +888,7 @@ result_t maskedit_mouse(maskedit_t         *me,
                  (me->tool != MASKEDIT_TOOL_ERASER) ? grey : 0;
     me->anchor = p;
     me->last   = p;
+    box_reset(&me->drawn);
     c          = colour_rgb(me->paint, me->paint, me->paint);
 
     switch (me->tool)
@@ -858,13 +897,13 @@ result_t maskedit_mouse(maskedit_t         *me,
     case MASKEDIT_TOOL_ERASER:
       dirty = paint_brush(&me->scr, p, p, paint_NOZZLE_ROUND, me->brush, c,
                           NULL);
-      maskedit_notify(me, dirty, 0);
+      maskedit_preview(me, dirty, percent);
       break;
 
     case MASKEDIT_TOOL_FILL:
       me->held = 0;
       rc = paint_fill(&me->scr, p, c, &dirty);
-      maskedit_notify(me, dirty, 1);
+      maskedit_notify(me, dirty);
       return rc;
 
     case MASKEDIT_TOOL_LASSO:
@@ -886,7 +925,7 @@ result_t maskedit_mouse(maskedit_t         *me,
     case MASKEDIT_TOOL_ERASER:
       dirty = paint_brush(&me->scr, me->last, p, paint_NOZZLE_ROUND,
                           me->brush, c, NULL);
-      maskedit_notify(me, dirty, 0);
+      maskedit_preview(me, dirty, percent);
       break;
 
     case MASKEDIT_TOOL_LASSO:
@@ -895,15 +934,14 @@ result_t maskedit_mouse(maskedit_t         *me,
         return result_OOM;
       me->lasso[me->nlasso++] = p;
       dirty = paint_stroke(&me->scr, me->last, p, 1, c);
-      maskedit_notify(me, dirty, 0);
+      maskedit_preview(me, dirty, percent);
       break;
 
     case MASKEDIT_TOOL_FILL:
       break;
 
     default:
-      maskedit_shape(me, p);
-      maskedit_notify(me, maskedit_canvas(me), 0);
+      maskedit_preview(me, maskedit_shape(me, p), percent);
       break;
     }
 
@@ -920,12 +958,12 @@ result_t maskedit_mouse(maskedit_t         *me,
       if (array_grow((void **) &me->lasso, sizeof(*me->lasso), me->nlasso,
                      &me->alasso, 1, 64) == 0)
         me->lasso[me->nlasso++] = p;
-      maskedit_restore(me);
+      maskedit_restore(me, 0, me->size.h);
       rc = paint_path(&me->scr, me->lasso, me->nlasso, 1, 1,
                       colour_rgb(me->paint, me->paint, me->paint), &dirty);
     }
     me->held = 0;
-    maskedit_notify(me, maskedit_canvas(me), 1);
+    maskedit_notify(me, maskedit_canvas(me));
     return rc;
 
   default:

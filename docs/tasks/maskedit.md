@@ -66,10 +66,10 @@ resized to the image if the sizes differ.
 
 ## Using it from a task
 
-Embed a `maskedit_t` and call `maskedit_init` with a callback. The callback
-gets `done` non-zero when an edit ends, and zero mid-stroke. Mid-stroke,
-redraw the image so that the tint follows. When an edit ends, apply the mask
-again.
+Embed a `maskedit_t` and call `maskedit_init` with a callback. `maskedit`
+calls it when an edit is complete: apply the mask again and redraw the image.
+It also calls it when editing starts or ends. Mid-stroke it does not call it:
+`maskedit` itself redraws only the part of the image window that changed.
 
 - Call `maskedit_reset` with the image's size whenever the image changes.
   This drops the mask.

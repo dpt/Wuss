@@ -551,10 +551,9 @@ static result_t dithering_mask_apply(dithering_task_t *dt)
                          !(dt->mask_palette && dithering_computed_row(dt) >= 0));
 }
 
-/* maskedit_changed_fn_t: a finished edit re-dithers. Mid-stroke, or when
- * editing only started or ended, just the tint changes. opaque is the
- * dithering_task_t */
-static void dithering_mask_changed(void *opaque, int done)
+/* maskedit_changed_fn_t: a finished edit re-dithers. When editing only
+ * started or ended, just the tint changes. opaque is the dithering_task_t */
+static void dithering_mask_changed(void *opaque)
 {
   dithering_task_t *dt;
   int               open;
@@ -566,13 +565,12 @@ static void dithering_mask_changed(void *opaque, int done)
   toggled       = open != dt->mask_open;
   dt->mask_open = open;
 
-  if (done && !toggled)
-    (void) dithering_mask_apply(dt);
-  else
+  if (toggled)
     wuss_window_invalidate_visible(dt->base.window);
+  else
+    (void) dithering_mask_apply(dt);
 
-  if (done)
-    dithering_menu_refresh(dt);
+  dithering_menu_refresh(dt);
 }
 
 /* wuss_saveas_save_fn_t: opaque is the dithering_task_t */

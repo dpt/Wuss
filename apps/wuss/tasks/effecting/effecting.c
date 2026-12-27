@@ -51,23 +51,16 @@ static void effecting_menu_update(effecting_task_t *ec)
                               maskedit_mask(&ec->mask) == NULL);
 }
 
-/* maskedit_changed_fn_t: mid-stroke only the tint is redrawn; a finished
- * edit re-applies through the new mask. opaque is the effecting_task_t */
-static void effecting_mask_changed(void *opaque, int done)
+/* maskedit_changed_fn_t: re-apply through the new mask. opaque is the
+ * effecting_task_t */
+static void effecting_mask_changed(void *opaque)
 {
   effecting_task_t *ec;
 
   ec = opaque;
 
-  if (done)
-  {
-    effecting_update(ec, 0);
-    effecting_menu_update(ec);
-  }
-  else if (ec->base.window != NULL)
-  {
-    wuss_window_invalidate_visible(ec->base.window);
-  }
+  effecting_update(ec, 0);
+  effecting_menu_update(ec);
 }
 
 /* effectstack_changed_fn_t: opaque is the effecting_task_t */
