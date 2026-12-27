@@ -44,6 +44,7 @@ result_t shortcuts_app_create(wuss_t *wuss);
 result_t sofa_app_create(wuss_t *wuss);
 result_t texturing_app_create(wuss_t *wuss);
 result_t sudoku_app_create(wuss_t *wuss);
+result_t synthesising_app_create(wuss_t *wuss);
 result_t tagging_app_create(wuss_t *wuss);
 result_t viewing_app_create(wuss_t *wuss);
 
@@ -57,6 +58,7 @@ extern const taskapp_desc_t framing_desc;
 extern const taskapp_desc_t hexing_desc;
 extern const taskapp_desc_t jottings_desc;
 extern const taskapp_desc_t resizing_desc;
+extern const taskapp_desc_t synthesising_desc;
 extern const taskapp_desc_t viewing_desc;
 
 #endif /* WUSS_APP */

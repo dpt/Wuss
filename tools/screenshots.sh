@@ -246,6 +246,15 @@ move 300 230
 wait 20
 EOF
 
+shot synthesising Synthesising <<EOF
+$(drop "$pond")
+wait 100
+click menu 400 100
+wait 5
+move 510 179
+wait 20
+EOF
+
 shot tagging Tagging <<EOF
 $open
 EOF

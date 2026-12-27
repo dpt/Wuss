@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Synthesising: a new task that makes a tiling texture, up to 1024 pixels
+  square, from a sample image dropped on it.
 - Texturing: Save > Graph saves the node graph as a `.texture` file, in JSON,
   and Filing opens it again. Save > Image exports the tile as a PNG, as Save
   did before. `F3` opens whichever box was used last.

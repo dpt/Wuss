@@ -116,6 +116,7 @@ g_image_tasks[] =
   { "Orbing", orbing_app_create },
   { "Painting", painting_app_create },
   { "Resizing", resizing_app_create },
+  { "Synthesising", synthesising_app_create },
   { "Texturing", texturing_app_create },
   { "Viewing", viewing_app_create }
 },
@@ -660,6 +661,7 @@ static const taskapp_desc_t *const g_editors[] =
   &painting_desc,
   &reading_desc,
   &resizing_desc,
+  &synthesising_desc,
   &viewing_desc
 };
 
