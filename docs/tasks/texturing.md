@@ -104,7 +104,7 @@ The graph window's menu has:
   - **Generate**: the 16 generators.
   - **Adjust**: Tone, Curve, Relief, Warp, Move and Caustics.
   - **Combine**: Blend and Maths.
-  - **Image**: Colourise, Effects, Seamless and Normals.
+  - **Image**: Colourise, Effects, Seamless, Regions and Normals.
 - **Duplicate** (`Ctrl-D`): copies the selected node, with its settings and
   the links into its inputs. You cannot duplicate the Output.
 - **Delete** (`Delete`): removes the selected node. You cannot delete the
@@ -115,8 +115,8 @@ The graph window's menu has:
   until you pick Mute again. A muted node shows "Muted" and hides its
   settings.
   You can mute a node that has an input of its output's type: Tone, Curve,
-  Relief, Warp, Move, Caustics, Blend, Maths, Effects and Seamless. It passes
-  its first linked input of that type, but a Relief prefers its base.
+  Relief, Warp, Move, Caustics, Blend, Maths, Effects, Seamless and Regions. It
+  passes its first linked input of that type, but a Relief prefers its base.
 - **Snap to grid** (`S`): when ticked, as it is at first, nodes that you drag,
   add, duplicate or tidy land on the grid behind them.
 - **Tidy** (`T`): lays the nodes out again.
@@ -255,6 +255,19 @@ The other nodes:
   suits most pictures. Border is the width of the strip that is mixed, as a
   percentage of the tile. Softness is the part of that strip that fades, and 0
   gives a hard cut.
+- **Regions**: varies the colour of each part of an image at random, so that no
+  two bricks or tiles look alike. A region is a patch of joined pixels that are
+  close in value, and a patch may cross the tile's edges. Link the generator
+  that draws the shapes, such as Bricks, Tiles or Cells in its Flat mode, to the
+  Regions input. If that input has no link, the regions are found in the image
+  itself. Tolerance is how far a pixel may differ from the first one of its
+  region. Raise it if there are specks along the edges of the shapes. Shift
+  moves the image inside each region, by up to that percentage of half the
+  tile. Turn is the most degrees that the hue turns and Light the most, as a
+  percentage, that the brightness changes. To give each stone of a floor
+  its own piece of marble, link a marble image, link a Cells in its Flat mode to
+  Regions and set Shift to 100. The lines between shapes are regions too, so
+  they change as one.
 - **Normals**: turns its Height input into a normal map, which gives a 3D
   program the way that each pixel's surface faces. Link it to the Output, then
   use Save > Image. Red is light where the surface faces right, green where it

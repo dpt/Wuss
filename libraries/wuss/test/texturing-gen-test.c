@@ -735,6 +735,97 @@ static result_t texturinggen_normals(int (*tiles)[TEXTURING_NPIXELS])
   return texturinggen_wraps(TEXTURING_NODE_NORMALS, params, 0, tiles);
 }
 
+/* A Regions with nothing to change copies its image. Otherwise it changes each
+ * region as one, a region over the tile's edge included: here a band down both
+ * sides and the rest, given as values and then found in the image. */
+static result_t texturinggen_regions(int (*tiles)[TEXTURING_NPIXELS])
+{
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS]    = { 0, 0, 0, 0 };
+  int      m;
+  int      i, x, pass, side;
+  int      from;
+  int      moves[2];
+
+  m = TEXTURING_SIZE - 1;
+
+  texturinggen_noise(SEED, tiles[0]);
+  inputs[0] = tiles[0];
+  rc = texturinggen_filter(TEXTURING_NODE_REGIONS, params, inputs, tiles[2]);
+  if (rc != result_OK)
+    return rc;
+  if (memcmp(tiles[0], tiles[2], sizeof(tiles[0])) != 0)
+  {
+    printf("texturinggen: Regions with no change is not a copy\n");
+    return result_TEST_FAILED;
+  }
+
+  /* pixels 0 and 128 are the bands' firsts */
+  params[0] = 16;
+  params[2] = 180;
+  params[3] = 50;
+  for (pass = 0; pass < 2; pass++)
+  {
+    for (i = 0; i < TEXTURING_NPIXELS; i++)
+    {
+      x           = i & m;
+      side        = x < 32 || x >= 224;
+      tiles[1][i] = side ? 0 : 200;
+      tiles[0][i] = (int) colour_rgb(200, pass && side ? 40 : 100, 50).primary;
+    }
+    inputs[TEXTURING_REGIONS_VALUES] = pass ? NULL : tiles[1];
+    rc = texturinggen_filter(TEXTURING_NODE_REGIONS, params, inputs, tiles[2]);
+    if (rc != result_OK)
+      return rc;
+    for (i = 0; i < TEXTURING_NPIXELS; i++)
+      if (tiles[2][i] != tiles[2][tiles[1][i] ? 128 : 0])
+      {
+        printf("texturinggen: Regions pass %d, pixel %d is not its region's\n",
+               pass, i);
+        return result_TEST_FAILED;
+      }
+    if (tiles[2][0] == tiles[2][128] || tiles[2][0] == tiles[0][0])
+    {
+      printf("texturinggen: Regions pass %d changed too little\n", pass);
+      return result_TEST_FAILED;
+    }
+  }
+
+  /* number the pixels to see where each came from */
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    tiles[0][i] = i;
+  inputs[TEXTURING_REGIONS_VALUES] = tiles[1];
+  params[1] = 100;
+  params[2] = 0;
+  params[3] = 0;
+  rc = texturinggen_filter(TEXTURING_NODE_REGIONS, params, inputs, tiles[2]);
+  if (rc != result_OK)
+    return rc;
+  moves[0] = tiles[2][0];
+  moves[1] = tiles[2][128];
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    side = tiles[1][i] ? 1 : 0;
+    x    = (i + moves[side] - side * 128) & m;
+    from = ((i / TEXTURING_SIZE + moves[side] / TEXTURING_SIZE) & m) *
+           TEXTURING_SIZE + x;
+    if (tiles[2][i] != from)
+    {
+      printf("texturinggen: Regions moved pixel %d from %d not %d\n", i,
+             tiles[2][i], from);
+      return result_TEST_FAILED;
+    }
+  }
+  if (moves[0] == 0 || moves[0] == moves[1] - 128)
+  {
+    printf("texturinggen: Regions did not move apart\n");
+    return result_TEST_FAILED;
+  }
+
+  return result_OK;
+}
+
 /* The largest step in any channel between neighbours in an image, those over
  * its edges included. */
 static int texturinggen_step(const int *image)
@@ -2315,6 +2406,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_relief(tiles);
   if (rc == result_OK)
     rc = texturinggen_normals(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_regions(tiles);
   if (rc == result_OK)
     rc = texturinggen_warp(tiles);
   if (rc == result_OK)

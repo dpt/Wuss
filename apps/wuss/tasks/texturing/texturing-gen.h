@@ -53,6 +53,7 @@ enum
   TEXTURING_NODE_CAUSTICS,                /* light bent by a height */
   TEXTURING_NODE_SEAMLESS,                /* an image made to tile */
   TEXTURING_NODE_NORMALS,                 /* values to a normal map */
+  TEXTURING_NODE_REGIONS,                 /* an image varied in patches */
   TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
   TEXTURING_NODE_COLOURS,                 /* scheme; no inputs */
   TEXTURING_NODE_SEED,                    /* seed; no inputs */
@@ -87,6 +88,11 @@ enum
  * push by instead of that noise. */
 #define TEXTURING_WARP_SEED         1
 #define TEXTURING_WARP_DISPLACEMENT 2
+
+/* Regions's inputs after its image: values to find the regions in, instead of
+ * that image, and the seed of the changes. */
+#define TEXTURING_REGIONS_VALUES 1
+#define TEXTURING_REGIONS_SEED   2
 
 /* Cells's modes, its params[4]. A pixel's gap is how much further its second
  * nearest point is than its nearest, 0 on the border between two cells. */

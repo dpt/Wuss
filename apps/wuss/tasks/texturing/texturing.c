@@ -55,12 +55,13 @@
  * editor. Effects nodes each run their own effect stack (see effectstack.h)
  * over an image, so may be chained, and the one Output node's image is what
  * the window shows. Seed nodes hold the randomness: each
- * feeds the generators, Tones and Warps linked to it, and one left unlinked
- * reads as zero. A PNG or JPEG dropped on the graph window loads, stretched
- * to the tile, into the Picture node under the pointer or a new one there,
- * an image to feed Effects or the Output, by way of a Seamless node if its
- * edges do not meet. A Normals node turns values into a normal map instead,
- * for a 3D program.
+ * feeds the generators, Tones, Warps and Regions linked to it, and one left
+ * unlinked reads as zero. A PNG or JPEG dropped on the graph window loads,
+ * stretched to the tile, into the Picture node under the pointer or a new one
+ * there, an image to feed Effects or the Output, by way of a Seamless node if
+ * its edges do not meet. A Regions node varies each patch of an image, such as
+ * a brick. A Normals node turns values into a normal map instead, for a 3D
+ * program.
  *
  * A SELECT drag moves the tiles, a crosshair marking each tile's top-left;
  * ADJUST steps the colour scheme. Menu >
@@ -112,6 +113,7 @@ static const char *const
   { "Height" },                    /* Caustics */
   { "Image" },                     /* Seamless */
   { "Height" },                    /* Normals */
+  { "Image", "Regions", "Seed" },  /* Regions */
   { "Image" },                     /* Output */
   { NULL },                        /* Colours */
   { NULL },                        /* Seed */
@@ -158,7 +160,8 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_NODE_MOVE,   4),
   TEXTURING_CONF(TEXTURING_NODE_CAUSTICS, 3),
   TEXTURING_CONF(TEXTURING_NODE_SEAMLESS, 3),
-  TEXTURING_CONF(TEXTURING_NODE_NORMALS, 2)
+  TEXTURING_CONF(TEXTURING_NODE_NORMALS, 2),
+  TEXTURING_CONF(TEXTURING_NODE_REGIONS, 4)
 };
 
 enum
@@ -216,8 +219,9 @@ texturing_add_groups[] =
                      TEXTURING_NODE_RELIEF, TEXTURING_NODE_WARP,
                      TEXTURING_NODE_MOVE, TEXTURING_NODE_CAUSTICS } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
-  { "Image",    4, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS,
-                     TEXTURING_NODE_SEAMLESS, TEXTURING_NODE_NORMALS } }
+  { "Image",    5, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS,
+                     TEXTURING_NODE_SEAMLESS, TEXTURING_NODE_REGIONS,
+                     TEXTURING_NODE_NORMALS } }
 };
 
 #define TEXTURING_NGROUPS ((int) NELEMS(texturing_add_groups))
@@ -1989,6 +1993,8 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Seamless");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_NORMALS].dialogue);
   wuss_window_set_title(win, "Normals");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_REGIONS].dialogue);
+  wuss_window_set_title(win, "Regions");
 
   /* the starting texture is no change */
   task->modified = false;

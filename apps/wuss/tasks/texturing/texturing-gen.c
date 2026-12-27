@@ -28,8 +28,8 @@ const char *texturing_node_names[TEXTURING_NNODES] =
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Stripes", "Dots", "Bricks", "Scatter", "Tiles", "Turbulence",
   "Water", "Tone", "Blend", "Fill", "Maths", "Curve", "Relief", "Warp",
-  "Move", "Caustics", "Seamless", "Normals", "Output", "Colours", "Seed",
-  "Colourise", "Effects", "Picture", "Ramp"
+  "Move", "Caustics", "Seamless", "Normals", "Regions", "Output", "Colours",
+  "Seed", "Colourise", "Effects", "Picture", "Ramp"
 };
 
 /* Each node's parameters are ints in its params[], edited by the dialogue
@@ -292,6 +292,14 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
      * the surface faces down the tile, not up it */
     { "Strength",   0, 400, 0, TEXTURING_PARAM(0) },
     { "Swap green", 0,   1, 0, TEXTURING_PARAM(1) }
+  },
+  { /* Regions: how far a pixel may differ from the first of its region, then
+     * the most that a region's image moves, % of half the tile, its hue turns,
+     * degrees, and its brightness changes, % */
+    { "Tolerance",  0, 255, 0, TEXTURING_PARAM(0) },
+    { "Shift",      0, 100, 0, TEXTURING_PARAM(1) },
+    { "Turn",       0, 180, 0, TEXTURING_PARAM(2) },
+    { "Light",      0, 100, 0, TEXTURING_PARAM(3) }
   }
 };
 
@@ -355,6 +363,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 25, 150,   4           }, /* Caustics */
   { TEXTURING_SEAMLESS_STRETCH, 15, 100 }, /* Seamless */
   { 100,   0                }, /* Normals */
+  { 16,   0,  10,  25      }, /* Regions */
   { 0                     }, /* Output */
   { TEXTURING_SCHEME_SKY  }, /* Colours: scheme */
   { 0                     }, /* Seed: seed, as an int */
@@ -1821,6 +1830,129 @@ static void texturing_seamless(const int *params, pixelfmt_rgba8888_t *image)
   }
 }
 
+/* Non-zero if pixels i and j are within tolerance of each other in values, or
+ * in every channel of image if values is NULL. */
+static int texturing_similar(const int                 *values,
+                             const pixelfmt_rgba8888_t *image,
+                             int                        tolerance,
+                             int                        i,
+                             int                        j)
+{
+  int shift;
+
+  if (values != NULL)
+    return abs(values[i] - values[j]) <= tolerance;
+
+  for (shift = 0; shift < 24; shift += 8)
+    if (abs((int) (image[i] >> shift & 255) -
+            (int) (image[j] >> shift & 255)) > tolerance)
+      return 0;
+  return 1;
+}
+
+/* Turn the hue of a pixel by a number of degrees, at least -360, and scale its
+ * brightness, keeping its alpha. */
+static pixelfmt_rgba8888_t texturing_tint(pixelfmt_rgba8888_t pixel,
+                                          double              turn,
+                                          double              light)
+{
+  colour_t          c;
+  colourspace_rgb_t rgb;
+  colourspace_hsv_t hsv;
+
+  c.primary = pixel;
+  colourspace_from_colour(c, &rgb);
+  colourspace_rgb_to_hsv(&rgb, &hsv);
+  hsv.h += turn + 360.0;
+  hsv.v  = MIN(hsv.v * light, 1.0);
+  colourspace_hsv_to_rgb(&hsv, &rgb);
+
+  return (colourspace_to_colour(&rgb).primary & 0x00FFFFFFu) |
+         (pixel & 0xFF000000u);
+}
+
+/* Copy image in (NULL for flat grey) into out, changing each region of it by
+ * its own random amounts. A region is the pixels joined to its first, in
+ * reading order and wrapped, that are similar to that one, by values or by in
+ * if NULL. params are Regions's. */
+static result_t texturing_regions(uint32_t                   seed,
+                                  const int                 *params,
+                                  const pixelfmt_rgba8888_t *in,
+                                  const int                 *values,
+                                  pixelfmt_rgba8888_t       *out)
+{
+  int                 m;
+  unsigned char      *seen;
+  int                *stack; /* each pixel goes on it once at most */
+  int                 first, n;
+  uint32_t            h;
+  int                 dx, dy;
+  double              turn, light;
+  int                 i, x, y, j, k;
+  int                 next[4];
+  pixelfmt_rgba8888_t pixel;
+
+  if (in == NULL && values == NULL)
+  {
+    texturing_copy_image(NULL, out);
+    return result_OK;
+  }
+
+  m     = TEXTURING_SIZE - 1;
+  seen  = calloc(TEXTURING_NPIXELS, sizeof(*seen));
+  stack = malloc(TEXTURING_NPIXELS * sizeof(*stack));
+  if (seen == NULL || stack == NULL)
+  {
+    free(stack);
+    free(seen);
+    return result_OOM;
+  }
+
+  for (first = 0; first < TEXTURING_NPIXELS; first++)
+  {
+    if (seen[first])
+      continue;
+
+    h     = rng_hash32(seed ^ 0x69C3u, first);
+    dx    = ((int) (h & 255) - 128) * params[1] / 100;
+    dy    = ((int) (h >> 8 & 255) - 128) * params[1] / 100;
+    turn  = ((int) (h >> 16 & 255) - 128) / 128.0 * params[2];
+    light = 1.0 + ((int) (h >> 24) - 128) / 128.0 * params[3] / 100;
+
+    seen[first] = 1;
+    stack[0]    = first;
+    n           = 1;
+    while (n > 0)
+    {
+      i     = stack[--n];
+      x     = i & m;
+      y     = i >> TEXTURING_LOG2_SIZE;
+      j     = ((y + dy) & m) * TEXTURING_SIZE + ((x + dx) & m);
+      pixel = in ? in[j] : colour_rgb(128, 128, 128).primary;
+      if (params[2] > 0 || params[3] > 0)
+        pixel = texturing_tint(pixel, turn, light);
+      out[i] = pixel;
+
+      next[0] = y * TEXTURING_SIZE + ((x + 1) & m);
+      next[1] = y * TEXTURING_SIZE + ((x - 1) & m);
+      next[2] = ((y + 1) & m) * TEXTURING_SIZE + x;
+      next[3] = ((y - 1) & m) * TEXTURING_SIZE + x;
+      for (k = 0; k < 4; k++)
+        if (!seen[next[k]] &&
+            texturing_similar(values, in, params[0], first, next[k]))
+        {
+          seen[next[k]] = 1;
+          stack[n++]    = next[k];
+        }
+    }
+  }
+
+  free(stack);
+  free(seen);
+
+  return result_OK;
+}
+
 static void *texturing_passed(int kind, void *const inputs[]);
 
 /* nodegraph_evaluate_t for every kind */
@@ -1898,6 +2030,12 @@ static result_t texturing_evaluate(void       *state,
 
   case TEXTURING_NODE_NORMALS:
     texturing_normals(n->params, a, n->out.image);
+    break;
+
+  case TEXTURING_NODE_REGIONS:
+    rc = texturing_regions(texturing_seed_of(inputs[TEXTURING_REGIONS_SEED]),
+                           n->params, inputs[0],
+                           inputs[TEXTURING_REGIONS_VALUES], n->out.image);
     break;
 
   case TEXTURING_NODE_OUTPUT:
@@ -1996,6 +2134,9 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
     texturing_evaluate, texturing_destroy },
   { "Normals", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_IMAGE,
     texturing_evaluate, texturing_destroy },
+  { "Regions", 3, { TEXTURING_TYPE_IMAGE, TEXTURING_TYPE_VALUES,
+                    TEXTURING_TYPE_SEED },
+    TEXTURING_TYPE_IMAGE, texturing_evaluate, texturing_destroy },
   { "Output", 1, { TEXTURING_TYPE_IMAGE }, nodegraph_NO_OUTPUT,
     texturing_evaluate, texturing_destroy },
   { "Colours", 0, { 0 }, TEXTURING_TYPE_SCHEME, texturing_evaluate,

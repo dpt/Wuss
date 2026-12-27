@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tile by one of two methods.
 - Texturing: a Normals node, on the Add > Image menu, which turns values into a
   normal map for a 3D program.
+- Texturing: a Regions node, on the Add > Image menu, which gives each brick,
+  tile or other patch of an image its own colour and its own part of the image.
 - Effecting and Texturing: six new effects. Hue turns the hue and changes the
   saturation and lightness. Invert swaps light for dark. Median removes specks
   but keeps edges. Erode grows the dark areas and Dilate the light ones. Edges
