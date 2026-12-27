@@ -632,7 +632,8 @@ g_run_types[] =
   { filetype_RISCOS_ZXSCREEN, "Viewing" },
 #endif
   { filetype_RISCOS_TEXT,     "Reading" },
-  { filetype_RISCOS_MARKDOWN, "Reading" }
+  { filetype_RISCOS_MARKDOWN, "Reading" },
+  { filetype_RISCOS_TEXTURE,  "Texturing" }
 };
 
 result_t tasks_run_type(filetype_t type)

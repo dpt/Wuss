@@ -3,9 +3,22 @@
 #ifndef TASKS_CONFDLG_H
 #define TASKS_CONFDLG_H
 
-#ifdef WUSS_APP
-
 #include <stddef.h>
+
+/* One row: its label, range, snap step (0 for none) and the byte offset of
+ * the int it edits in the task's config block. A row with strings, one per
+ * value min..max, is a string set in place of a slider. Outside the guard, as
+ * Texturing's wuss-free sources read their rows for the ranges. */
+typedef struct confdlg_row
+{
+  const char        *label;
+  int                min, max, step;
+  size_t             offset;
+  const char *const *strings;
+}
+confdlg_row_t;
+
+#ifdef WUSS_APP
 
 #include "base/result.h"
 #include "wuss/component/dialogue.h"
@@ -16,18 +29,6 @@
 #include "taskapp.h"
 
 #define CONFDLG_MAX_ROWS 10 /* Display's CRT knobs */
-
-/* One row: its label, range, snap step (0 for none) and the byte offset of
- * the int it edits in the task's config block. A row with strings, one per
- * value min..max, is a string set in place of a slider. */
-typedef struct confdlg_row
-{
-  const char        *label;
-  int                min, max, step;
-  size_t             offset;
-  const char *const *strings;
-}
-confdlg_row_t;
 
 /* Called once Apply or Default has written the config. old is the value
  * rows[0] held before. The parameter is the task's own block type. */

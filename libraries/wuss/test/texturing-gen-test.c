@@ -15,9 +15,12 @@
 #include "io/path.h"
 #include "utils/rng.h"
 
+#include "../../../apps/wuss/tasks/texturing/texturing-file.h"
 #include "../../../apps/wuss/tasks/texturing/texturing-gen.h"
 
+#include "wuss/wuss.h"
 #include "wuss/test/all-tests.h"
+#include "test/tmpdir.h"
 
 /* ----------------------------------------------------------------------- */
 
@@ -787,6 +790,542 @@ exit:
   return rc;
 }
 
+/* An Effects node's client here: its own copy of the stack. */
+#define FILE_MAX_EFFECTS 8
+typedef struct texturinggen_client
+{
+  effectstack_element_t elements[FILE_MAX_EFFECTS];
+  int                   nelements;
+  int                   level;
+}
+texturinggen_client_t;
+
+static void texturinggen_get(void *client, texturing_effect_list_t *list)
+{
+  texturinggen_client_t *c;
+
+  c = client;
+  list->elements  = c->elements;
+  list->nelements = c->nelements;
+  list->level     = c->level;
+}
+
+static result_t texturinggen_set(void                          *opaque,
+                                 nodegraph_t                   *graph,
+                                 nodegraph_node_t               n,
+                                 const texturing_effect_list_t *list)
+{
+  texturinggen_client_t *c;
+  effectstack_element_t *el;
+  int                    i;
+
+  NOT_USED(opaque);
+
+  if (list->nelements > FILE_MAX_EFFECTS)
+    return result_TOO_BIG;
+  c = calloc(1, sizeof(*c));
+  if (c == NULL)
+    return result_OOM;
+
+  texturing_node(graph, n)->client = c;
+  c->level = list->level;
+  for (i = 0; i < list->nelements; i++)
+  {
+    el  = &c->elements[i];
+    *el = list->elements[i];
+    if (el->type == EFFECTSTACK_TONE)
+    {
+      el->u.tone = tonemap_copy(el->u.tone);
+      if (el->u.tone == NULL)
+        return result_OOM;
+    }
+    c->nelements++;
+  }
+  return result_OK;
+}
+
+static void texturinggen_forget(void *client)
+{
+  texturinggen_client_t *c;
+  int                    i;
+
+  c = client;
+  if (c == NULL)
+    return;
+  for (i = 0; i < c->nelements; i++)
+    if (c->elements[i].type == EFFECTSTACK_TONE)
+      tonemap_destroy(c->elements[i].u.tone);
+  free(c);
+}
+
+/* Read the file at path into a new block with a NUL after it. */
+static char *texturinggen_slurp(const char *path, size_t *size)
+{
+  FILE *f;
+  long  length;
+  char *text;
+
+  text = NULL;
+  f    = fopen(path, "rb");
+  if (f == NULL)
+    return NULL;
+  if (fseek(f, 0, SEEK_END) == 0 && (length = ftell(f)) >= 0 &&
+      fseek(f, 0, SEEK_SET) == 0)
+  {
+    *size = (size_t) length;
+    text  = malloc(*size + 1);
+    if (text != NULL)
+      text[fread(text, 1, *size, f)] = '\0';
+  }
+  fclose(f);
+  return text;
+}
+
+static int texturinggen_spit(const char *path, const char *text, size_t size)
+{
+  FILE *f;
+  int   ok;
+
+  f = fopen(path, "wb");
+  if (f == NULL)
+    return 0;
+  ok = fwrite(text, 1, size, f) == size;
+  return fclose(f) == 0 && ok;
+}
+
+/* Give the Effects node one of each effect, and a second tone map whose
+ * channels differ. */
+static result_t texturinggen_stack(nodegraph_t *graph, nodegraph_node_t n)
+{
+  static const tonemap_spec_t specs[] =
+  {
+    { tonemap_FLAG_INVERT, 10, 0, 200, 1, 2, 3 },
+    { tonemap_FLAG_REFLECT, 290, 200, 0, 97, 98, 99 },
+    { 0, 101, 102, 103, 51, 52, 53 }
+  };
+
+  result_t                rc;
+  effectstack_element_t   elements[FILE_MAX_EFFECTS];
+  texturing_effect_list_t list;
+  int                     i;
+
+  memset(elements, 0, sizeof(elements));
+  for (i = 0; i < EFFECTSTACK__LIMIT; i++)
+    elements[i].type = (effectstack_type_t) i;
+  elements[i].type                         = EFFECTSTACK_TONE;
+  elements[EFFECTSTACK_CLEAR].u.clear       = colour_rgba(1, 2, 254, 128);
+  elements[EFFECTSTACK_BLUR].u.blur.method  = effects_blur_GAUSSIAN;
+  elements[EFFECTSTACK_BLUR].u.blur.amount  = effects_blur_MAX_AMOUNT;
+  elements[EFFECTSTACK_TONE].u.tone         = tonemap_create(NULL);
+  elements[i].u.tone                       = tonemap_create(NULL);
+
+  rc = result_OOM;
+  if (elements[EFFECTSTACK_TONE].u.tone != NULL && elements[i].u.tone != NULL)
+  {
+    tonemap_set(elements[EFFECTSTACK_TONE].u.tone, tonemap_CHANNEL_RGB,
+                &specs[0]);
+    tonemap_set(elements[i].u.tone, tonemap_CHANNEL_RED, &specs[0]);
+    tonemap_set(elements[i].u.tone, tonemap_CHANNEL_GREEN, &specs[1]);
+    tonemap_set(elements[i].u.tone, tonemap_CHANNEL_BLUE, &specs[2]);
+    tonemap_set(elements[i].u.tone, tonemap_CHANNEL_ALPHA, &specs[1]);
+
+    list.elements  = elements;
+    list.nelements = i + 1;
+    list.level     = EFFECTSTACK_LEVEL_MIN;
+    rc = texturinggen_set(NULL, graph, n, &list);
+  }
+  tonemap_destroy(elements[i].u.tone);
+  tonemap_destroy(elements[EFFECTSTACK_TONE].u.tone);
+  return rc;
+}
+
+/* Are two Effects nodes' clients alike? */
+static int texturinggen_same_stack(const texturinggen_client_t *a,
+                                   const texturinggen_client_t *b)
+{
+  static const tonemap_channels_t channels[] =
+  {
+    tonemap_CHANNEL_RED, tonemap_CHANNEL_GREEN, tonemap_CHANNEL_BLUE,
+    tonemap_CHANNEL_ALPHA
+  };
+
+  int            i;
+  size_t         c;
+  tonemap_spec_t s, t;
+
+  if (a->nelements != b->nelements || a->level != b->level)
+    return 0;
+
+  for (i = 0; i < a->nelements; i++)
+  {
+    if (a->elements[i].type != b->elements[i].type)
+      return 0;
+    if (a->elements[i].type == EFFECTSTACK_CLEAR &&
+        a->elements[i].u.clear.primary != b->elements[i].u.clear.primary)
+      return 0;
+    if (a->elements[i].type == EFFECTSTACK_BLUR &&
+        (a->elements[i].u.blur.method != b->elements[i].u.blur.method ||
+         a->elements[i].u.blur.amount != b->elements[i].u.blur.amount))
+      return 0;
+    if (a->elements[i].type != EFFECTSTACK_TONE)
+      continue;
+
+    if (tonemap_has_alpha(a->elements[i].u.tone) !=
+          tonemap_has_alpha(b->elements[i].u.tone) ||
+        tonemap_rgb_in_sync(a->elements[i].u.tone) !=
+          tonemap_rgb_in_sync(b->elements[i].u.tone))
+      return 0;
+    for (c = 0; c < NELEMS(channels); c++)
+    {
+      if (channels[c] == tonemap_CHANNEL_ALPHA &&
+          !tonemap_has_alpha(a->elements[i].u.tone))
+        continue;
+      tonemap_get_values(a->elements[i].u.tone, channels[c], &s);
+      tonemap_get_values(b->elements[i].u.tone, channels[c], &t);
+      if (s.flags != t.flags || s.gamma != t.gamma ||
+          s.brightness != t.brightness || s.contrast != t.contrast ||
+          s.midd != t.midd || s.bias != t.bias || s.gain != t.gain)
+        return 0;
+    }
+  }
+  return 1;
+}
+
+/* Is every node of a the same in b? Neither graph has had a node removed, so
+ * their node handles match. */
+static int texturinggen_same_graph(nodegraph_t *a, nodegraph_t *b)
+{
+  nodegraph_node_t        n;
+  const texturing_node_t *p, *q;
+  int                     px, py, qx, qy;
+  int                     i;
+
+  for (n = nodegraph_next(a, nodegraph_NONE); n != nodegraph_NONE;
+       n = nodegraph_next(a, n))
+  {
+    p = texturing_node(a, n);
+    q = texturing_node(b, n);
+    if (q == NULL)
+      return 0;
+    (void) nodegraph_get_pos(a, n, &px, &py);
+    (void) nodegraph_get_pos(b, n, &qx, &qy);
+    if (p->kind != q->kind || p->muted != q->muted || px != qx || py != qy ||
+        memcmp(p->params, q->params, sizeof(p->params)) != 0)
+      return 0;
+
+    for (i = 0; i < nodegraph_class(a, n)->ninputs; i++)
+      if (nodegraph_source(a, n, i) != nodegraph_source(b, n, i))
+        return 0;
+
+    if (p->kind == TEXTURING_NODE_RAMP)
+    {
+      if (p->nstops != q->nstops || p->blend != q->blend)
+        return 0;
+      for (i = 0; i < p->nstops; i++)
+        if (p->stops[i].pos != q->stops[i].pos ||
+            p->stops[i].colour.primary != q->stops[i].colour.primary)
+          return 0;
+    }
+    if (p->kind == TEXTURING_NODE_PICTURE &&
+        memcmp(p->out.image, q->out.image, sizeof(p->out.image)) != 0)
+      return 0;
+    if (p->kind == TEXTURING_NODE_EFFECTS &&
+        !texturinggen_same_stack(p->client, q->client))
+      return 0;
+  }
+  return 1;
+}
+
+/* Every kind of node comes back from a file as it went, its parameters at
+ * either end of their ranges. */
+static result_t texturinggen_file(void)
+{
+  /* from, to, input */
+  static const int links[][3] =
+  {
+    { TEXTURING_KIND_CLOUDS,    TEXTURING_NODE_BLEND,     0 },
+    { TEXTURING_NODE_WARP,      TEXTURING_NODE_BLEND,     1 },
+    { TEXTURING_KIND_MARBLE,    TEXTURING_NODE_WARP,      0 },
+    { TEXTURING_KIND_WOOD,      TEXTURING_NODE_WARP,      2 },
+    { TEXTURING_NODE_BLEND,     TEXTURING_NODE_TONE,      0 },
+    { TEXTURING_NODE_SEED,      TEXTURING_NODE_TONE,      1 },
+    { TEXTURING_NODE_TONE,      TEXTURING_NODE_COLOURISE, 0 },
+    { TEXTURING_NODE_RAMP,      TEXTURING_NODE_COLOURISE, 1 },
+    { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS,   0 },
+    { TEXTURING_NODE_EFFECTS,   TEXTURING_NODE_OUTPUT,    0 }
+  };
+
+  result_t          rc;
+  char              path[DPTLIB_MAXPATH];
+  texturing_ctx_t   ctx;
+  nodegraph_t      *graph;
+  nodegraph_t      *loaded;
+  int               high;
+  int               kind;
+  nodegraph_node_t  nodes[TEXTURING_NNODES];
+  texturing_node_t *n;
+  int               i;
+  rng_t             rng;
+
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.forget = texturinggen_forget;
+  if (!test_tmppath(path, sizeof(path), "wuss-texturing-test.texture"))
+    return result_TEST_FAILED;
+
+  rng_seed(&rng, SEED);
+  for (high = 0; high < 2; high++)
+  {
+    loaded = NULL;
+    rc     = nodegraph_create(NULL, &graph);
+    if (rc != result_OK)
+      return rc;
+
+    for (kind = 0; kind < TEXTURING_NNODES; kind++)
+    {
+      rc = texturing_node_add(graph, &ctx, kind, NULL, kind * 30, kind * 20,
+                              &nodes[kind]);
+      if (rc != result_OK)
+        goto exit;
+      n        = texturing_node(graph, nodes[kind]);
+      n->muted = high && texturing_can_mute(kind);
+      for (i = 0; kind < TEXTURING_NCONFS && i < TEXTURING_NPARAMS &&
+                  texturing_rows[kind][i].label != NULL; i++)
+        n->params[texturing_rows[kind][i].offset / sizeof(int)] =
+          high ? texturing_rows[kind][i].max : texturing_rows[kind][i].min;
+    }
+    for (i = 0; i < (int) NELEMS(links); i++)
+    {
+      rc = nodegraph_link(graph, nodes[links[i][0]], nodes[links[i][1]],
+                          links[i][2]);
+      if (rc != result_OK)
+        goto exit;
+    }
+
+    texturing_node(graph, nodes[TEXTURING_NODE_COLOURS])->params[0] =
+      high ? TEXTURING_NSCHEMES - 1 : 0;
+    texturing_node(graph, nodes[TEXTURING_NODE_SEED])->params[0] =
+      high ? -1 : 0;
+    if (high)
+    {
+      n             = texturing_node(graph, nodes[TEXTURING_NODE_RAMP]);
+      n->nstops     = TEXTURING_RAMP_MAX_STOPS;
+      n->blend      = colourspace_BLEND_OKLAB;
+      for (i = 0; i < n->nstops; i++)
+      {
+        n->stops[i].pos    = (unsigned int) i * 17;
+        n->stops[i].colour = colour_rgba(i, 255 - i, i * 16, i * 17);
+      }
+      n            = texturing_node(graph, nodes[TEXTURING_NODE_PICTURE]);
+      n->params[0] = 1;
+      for (i = 0; i < TEXTURING_NPIXELS; i++)
+        n->out.image[i] = (pixelfmt_rgba8888_t)
+          (rng_xorshift32(&rng) | PIXELFMT_xxxA8888_MASK);
+    }
+    else
+    {
+      /* an unloaded Picture's image is unset and is not saved */
+      memset(texturing_node(graph, nodes[TEXTURING_NODE_PICTURE])->out.image,
+             0, TEXTURING_NPIXELS * sizeof(pixelfmt_rgba8888_t));
+    }
+    rc = texturinggen_stack(graph, nodes[TEXTURING_NODE_EFFECTS]);
+    if (rc == result_OK)
+      rc = texturing_save(graph, texturinggen_get, path);
+    if (rc == result_OK)
+      rc = texturing_load(path, &ctx, texturinggen_set, NULL, &loaded);
+    if (rc != result_OK)
+    {
+      printf("texturinggen: file round trip failed: %s\n",
+             wuss_result_string(rc));
+      goto exit;
+    }
+    if (!high)
+      memset(texturing_node(loaded, nodes[TEXTURING_NODE_PICTURE])->out.image,
+             0, TEXTURING_NPIXELS * sizeof(pixelfmt_rgba8888_t));
+    if (!texturinggen_same_graph(graph, loaded) ||
+        !texturinggen_same_graph(loaded, graph))
+    {
+      printf("texturinggen: file %d comes back changed\n", high);
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+
+    nodegraph_destroy(loaded);
+    nodegraph_destroy(graph);
+    (void) remove(path);
+  }
+
+  return result_OK;
+
+exit:
+  (void) remove(path);
+  if (loaded != NULL)
+    nodegraph_destroy(loaded);
+  nodegraph_destroy(graph);
+  return rc;
+}
+
+/* Files that are wrong are turned away, and leave nothing behind. */
+static result_t texturinggen_bad_files(void)
+{
+#define HEAD "{\"format\":\"wuss-texture\",\"version\":1,\"nodes\":["
+#define OUT  "{\"id\":1,\"kind\":\"Output\"}"
+
+  static const struct
+  {
+    int         good;
+    const char *text;
+  }
+  cases[] =
+  {
+    { 1, HEAD OUT "]}" },
+    { 1, " { \"new\" : [ 1.5e3 , { } , \"\\u00e9\\n\" ] ,\n\"format\":"
+         "\"wuss\\u002Dtexture\",\"version\":1,\"nodes\":[" OUT "]}\n" },
+    { 1, HEAD OUT ",{\"id\":9,\"kind\":\"Clouds\",\"x\":-5,\"y\":99999}]}" },
+    { 0, HEAD OUT ",{\"id\":9,\"kind\":\"Cloud\"}]}" },
+    { 0, "" },
+    { 0, "{}" },
+    { 0, "[]" },
+    { 0, "null" },
+    { 0, HEAD "]}" },
+    { 0, HEAD OUT "]" },
+    { 0, HEAD OUT "]}x" },
+    { 0, HEAD OUT ",]}" },
+    { 0, HEAD OUT "],}" },
+    { 0, HEAD "1]}" },
+    { 0, HEAD OUT "," OUT "]}" },                         /* same id */
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Output\"}]}" },  /* two Outputs */
+    { 0, HEAD "{\"id\":1,\"kind\":\"Seed\"}]}" },         /* no Output */
+    { 0, HEAD OUT ",{\"kind\":\"Seed\"}]}" },             /* no id */
+    { 0, HEAD OUT ",{\"id\":2}]}" },                      /* no kind */
+    { 0, HEAD OUT ",{\"id\":2.5,\"kind\":\"Seed\"}]}" },
+    { 0, HEAD OUT ",{\"id\":02,\"kind\":\"Seed\"}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Seed\",\"seed\":-1}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Seed\",\"seed\":1e99}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Seed\",\"x\":\"1\"}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Clouds\","
+         "\"params\":{\"Scale\":6}}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Stone\","
+         "\"params\":{\"Light\":44}}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Maths\","
+         "\"params\":{\"Mode\":\"Divide\"}}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Colours\",\"scheme\":\"No\"}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Ramp\"}]}" },    /* no stops */
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Ramp\",\"stops\":["
+         "{\"pos\":9,\"colour\":\"#00000000\"},"
+         "{\"pos\":8,\"colour\":\"#00000000\"}]}]}" },    /* out of order */
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Ramp\",\"stops\":["
+         "{\"pos\":9,\"colour\":\"#0000000\"}]}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Picture\",\"image\":\"AAAA\"}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Effects\",\"effects\":["
+         "{\"effect\":\"Tone\",\"Red\":{\"gamma\":10}},"
+         "{\"effect\":\"Tone\",\"Red\":{\"gamma\":9}}]}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Effects\",\"effects\":["
+         "{\"effect\":\"Blur\",\"amount\":1}]}]}" },
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Effects\",\"effects\":[{}]}]}" },
+    { 0, HEAD "{\"id\":1,\"kind\":\"Output\",\"inputs\":[2]}]}" },
+    { 0, HEAD "{\"id\":1,\"kind\":\"Output\",\"inputs\":[null,null]}]}" },
+    { 0, HEAD "{\"id\":1,\"kind\":\"Output\",\"inputs\":[2]},"
+         "{\"id\":2,\"kind\":\"Seed\"}]}" },              /* unlike types */
+    { 0, HEAD OUT ",{\"id\":2,\"kind\":\"Curve\",\"inputs\":[3]},"
+         "{\"id\":3,\"kind\":\"Curve\",\"inputs\":[2]}]}" }, /* a loop */
+    { 0, "{\"format\":\"other\",\"version\":1,\"nodes\":[" OUT "]}" },
+    { 0, "{\"format\":\"wuss-texture\",\"version\":2,\"nodes\":[" OUT "]}" },
+    { 0, "{\"format\":\"wuss-texture\",\"nodes\":[" OUT "]}" },
+    { 0, HEAD OUT "],\"a\":\"\\x\"}" },
+    { 0, HEAD OUT "],\"a\":\"\\u12\"}" },
+    { 0, HEAD OUT "],\"a\":\"\\u0000\"}" },
+    { 0, HEAD OUT "],\"a\":\"\n\"}" },
+    { 0, HEAD OUT "],\"a\":\"" },
+    { 0, HEAD OUT "],\"a\":-}" },
+    { 0, HEAD OUT "],\"a\":1.}" },
+    { 0, HEAD OUT "],\"a\":[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]}" }
+  };
+
+  result_t        rc;
+  char            path[DPTLIB_MAXPATH];
+  texturing_ctx_t ctx;
+  nodegraph_t    *graph;
+  char           *text;
+  size_t          size;
+  rng_t           rng;
+  size_t          i;
+  size_t          at;
+  char            was;
+
+  text = NULL;
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.forget = texturinggen_forget;
+  if (!test_tmppath(path, sizeof(path), "wuss-texturing-bad.texture"))
+    return result_TEST_FAILED;
+
+  for (i = 0; i < NELEMS(cases); i++)
+  {
+    if (!texturinggen_spit(path, cases[i].text, strlen(cases[i].text)))
+    {
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+    rc = texturing_load(path, &ctx, texturinggen_set, NULL, &graph);
+    if (graph != NULL)
+      nodegraph_destroy(graph);
+    if ((rc == result_OK) != cases[i].good ||
+        (rc == result_OK) != (graph != NULL))
+    {
+      printf("texturinggen: bad file %d gives %s\n", (int) i,
+             wuss_result_string(rc));
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+  }
+
+  /* bytes changed at random must not crash it, whatever it makes of them */
+  rc = nodegraph_create(NULL, &graph);
+  if (rc != result_OK)
+    goto exit;
+  rc = texturing_chain(graph, &ctx, 1, TEXTURING_KIND_CLOUDS, NULL,
+                       (const texturing_tone_t *)
+                       texturing_defaults[TEXTURING_NODE_TONE], 0);
+  if (rc == result_OK)
+    rc = texturing_node_add(graph, &ctx, TEXTURING_NODE_RAMP, NULL, 0, 0,
+                            &(nodegraph_node_t) { 0 });
+  if (rc == result_OK)
+    rc = texturing_save(graph, texturinggen_get, path);
+  nodegraph_destroy(graph);
+  if (rc != result_OK)
+    goto exit;
+  text = texturinggen_slurp(path, &size);
+  if (text == NULL)
+  {
+    rc = result_TEST_FAILED;
+    goto exit;
+  }
+  rng_seed(&rng, SEED);
+  for (i = 0; i < 400; i++)
+  {
+    at       = rng_xorshift32(&rng) % size;
+    was      = text[at];
+    text[at] = "\"\\[]{},:-0123456789null\0"[rng_xorshift32(&rng) % 24];
+    if (!texturinggen_spit(path, text, i & 1 ? size : at + 1))
+    {
+      rc = result_TEST_FAILED;
+      goto exit;
+    }
+    text[at] = was;
+    if (texturing_load(path, &ctx, texturinggen_set, NULL, &graph) ==
+        result_OK)
+      nodegraph_destroy(graph);
+  }
+
+  rc = result_OK;
+exit:
+  free(text);
+  (void) remove(path);
+  return rc;
+
+#undef OUT
+#undef HEAD
+}
+
 result_t texturinggen_test(const char *resources)
 {
   result_t             rc;
@@ -843,6 +1382,10 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_warp(tiles);
   if (rc == result_OK)
     rc = texturinggen_mute();
+  if (rc == result_OK)
+    rc = texturinggen_file();
+  if (rc == result_OK)
+    rc = texturinggen_bad_files();
 
 exit:
   free(tiles);

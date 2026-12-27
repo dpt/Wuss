@@ -11,6 +11,8 @@
 #include "framebuf/colourspace.h"
 #include "framebuf/pixelfmt.h"
 
+#include "../common/confdlg.h"
+
 /* Texture edge in pixels, as a power of two so that every lattice step is a
  * shift and a mask. */
 #define TEXTURING_LOG2_SIZE 8
@@ -211,6 +213,13 @@ extern const int                texturing_defaults[TEXTURING_NNODES]
                                                   [TEXTURING_NPARAMS];
 extern const texturing_preset_t texturing_presets[];
 extern const int                texturing_npresets;
+
+/* The kinds whose parameters are dialogue rows: all those before Output. */
+#define TEXTURING_NCONFS TEXTURING_NODE_OUTPUT
+
+/* Each such kind's parameters: their names, their ranges and their places in
+ * params[]. A kind with fewer than TEXTURING_NPARAMS ends at a NULL label. */
+extern const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS];
 
 /* Add a node of kind with params (or the kind's defaults if NULL) at x,y. */
 result_t texturing_node_add(nodegraph_t           *graph,

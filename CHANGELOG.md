@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Texturing: Save > Graph saves the node graph as a `.texture` file, in JSON,
+  and Filing opens it again. Save > Image exports the tile as a PNG, as Save
+  did before. `F3` opens whichever box was used last.
 - Texturing: three new nodes on the graph window's Add > Adjust menu. Curve
   reshapes values through a repeating curve, Relief lights them as a height
   field and Warp pushes them about by noise or by another node's values.

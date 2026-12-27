@@ -96,8 +96,9 @@ box, shared by every task: never set a row's `window` to
 
 The row is `Save`, not `Save PNG`. Once an app can save in a second format,
 `Save ⇒` becomes a submenu of formats. Each format opens its own save box.
-`F3` then opens the box for the format used last (PNG to start with). Until
-then `Save ⇒` goes straight to the PNG box.
+`F3` then opens the box for the format used last. To start with, that is the
+document's own format if it has one (Texturing's Graph), else PNG. Until then
+`Save ⇒` goes straight to the PNG box.
 
 ## Labels
 

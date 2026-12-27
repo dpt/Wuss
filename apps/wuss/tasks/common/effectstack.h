@@ -3,24 +3,15 @@
 #ifndef TASKS_EFFECTSTACK_H
 #define TASKS_EFFECTSTACK_H
 
-#ifdef WUSS_APP
-
-#include "framebuf/bitmap.h"
 #include "framebuf/colour.h"
 #include "framebuf/effects.h"
 #include "framebuf/tonemap.h"
-#include "wuss/gadget/gridview.h"
-#include "wuss/icon-spec.h"
-#include "wuss/menu.h"
-#include "wuss/window.h"
 
-#include "taskapp.h"
+/* The elements are outside the guard, as Texturing's wuss-free sources save
+ * and load them. */
 
-#define EFFECTSTACK_LABEL_LEN 32 /* longest list label, with NUL */
 #define EFFECTSTACK_LEVEL_MIN (-100)
 #define EFFECTSTACK_LEVEL_MAX 200
-#define EFFECTSTACK_PANE_NICONS 9 /* Add label and arrow, Edit, Delete,
-                                   * level row, Reset, Apply */
 
 /* the kinds of element in the stack; also the rows of the Add submenu */
 typedef enum effectstack_type
@@ -54,6 +45,20 @@ typedef struct effectstack_element
   u;
 }
 effectstack_element_t;
+
+#ifdef WUSS_APP
+
+#include "framebuf/bitmap.h"
+#include "wuss/gadget/gridview.h"
+#include "wuss/icon-spec.h"
+#include "wuss/menu.h"
+#include "wuss/window.h"
+
+#include "taskapp.h"
+
+#define EFFECTSTACK_LABEL_LEN 32 /* longest list label, with NUL */
+#define EFFECTSTACK_PANE_NICONS 9 /* Add label and arrow, Edit, Delete,
+                                   * level row, Reset, Apply */
 
 /* The stack or its level changed: the owner calls effectstack_run again
  * (rechain is zero when only the level moved) and redraws. */

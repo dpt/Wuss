@@ -4,6 +4,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,9 +19,11 @@
 #include "framebuf/colour.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
+#include "io/filetype.h"
 #include "io/path.h"
 #include "utils/rng.h"
 #include "wuss/component/colourramp.h"
+#include "wuss/component/saveas.h"
 #include "wuss/gadget/nodeview.h"
 #include "wuss/menu.h"
 #include "wuss/window.h"
@@ -30,8 +33,10 @@
 #include "../common/confdlg.h"
 #include "../common/displaymenu.h"
 #include "../common/effectstack.h"
+#include "../common/snapshot.h"
 #include "../common/taskapp.h"
 
+#include "texturing-file.h"
 #include "texturing-gen.h"
 
 /* The window shows the texture repeated this many times each way, so that
@@ -49,7 +54,7 @@
  * it. A Ramp node's scheme is built from colour stops in a colour ramp
  * editor. Effects nodes each run their own effect stack (see effectstack.h)
  * over an image, so may be chained, and the one Output node's image is what
- * the window shows and Save writes. Seed nodes hold the randomness: each
+ * the window shows. Seed nodes hold the randomness: each
  * feeds the generators, Tones and Warps linked to it, and one left unlinked
  * reads as zero. A PNG or JPEG dropped on the graph window loads, stretched
  * to the tile, into the Picture node under the pointer or a new one there,
@@ -57,7 +62,9 @@
  *
  * A SELECT drag moves the tiles, a crosshair marking each tile's top-left;
  * ADJUST steps the colour scheme. Menu >
- * Graph opens the graph window; Menu > Save writes a single tile as a PNG;
+ * Graph opens the graph window; Menu > Save > Graph writes the graph, the
+ * window's document, as JSON (see texturing-file.h), and Menu > Save > Image
+ * exports a single tile as a PNG. A graph file opens in a new window;
  * Menu > Display > Dithering picks how the tile is dithered to the screen;
  * Menu > Presets replaces the graph with a chain of a generator, a Tone, a
  * Colourise and the Output, with a Seed and a Colours node; Menu > Mutate
@@ -86,168 +93,6 @@
 
 /* G steps the grain through these presets. */
 static const int texturing_grain_presets[] = { 0, 48, 96 };
-
-/* Each node's parameters are ints in its params[], edited by the dialogue
- * for its kind. A "Scale" is the log2 of the lattice cells across the tile,
- * so higher is finer; every lattice is a power of two and every band count
- * a whole number, so the texture always tiles. Percentages are turned into
- * 8.8 multipliers once per evaluation, not divided per pixel. */
-#define TEXTURING_PARAM(i) ((i) * sizeof(int))
-
-/* A dialogue per kind of node bar the Output, which has none. */
-#define TEXTURING_NCONFS TEXTURING_NODE_OUTPUT
-
-/* Maths's operations, in TEXTURING_MATHS_* order */
-static const char *const texturing_maths_names[TEXTURING_NMATHS] =
-{
-  "Add", "Subtract", "Multiply", "Screen", "Difference", "Min", "Max"
-};
-
-/* Curve's shapes, in TEXTURING_CURVE_* order */
-static const char *const texturing_curve_names[TEXTURING_NCURVES] =
-{
-  "Sawtooth", "Triangle", "Sine", "Bell", "Round", "Steps"
-};
-
-/* Warp's directions, in TEXTURING_WARP_* order */
-static const char *const texturing_warp_names[TEXTURING_NWARPS] =
-{
-  "Both", "Across", "Down"
-};
-
-static const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
-{
-  { /* Clouds */
-    { "Scale",      1,   5, 0, TEXTURING_PARAM(0) },
-    { "Contrast",  25, 400, 0, TEXTURING_PARAM(1) },
-    { "Detail",     1,   7, 0, TEXTURING_PARAM(2) },
-    /* pixels the coordinates are pushed about by a second noise */
-    { "Warp",       0,  32, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Marble */
-    { "Scale",      1,   5, 0, TEXTURING_PARAM(0) },
-    { "Veins",      1,  16, 0, TEXTURING_PARAM(1) },
-    { "Turbulence", 0,  16, 0, TEXTURING_PARAM(2) },
-    /* veins crossed per tile height, tilting them */
-    { "Slant",     -8,   8, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Wood */
-    { "Scale",      1,   5, 0, TEXTURING_PARAM(0) },
-    { "Rings",      2,  32, 0, TEXTURING_PARAM(1) },
-    { "Roughness",  0,  16, 0, TEXTURING_PARAM(2) },
-    { "Detail",     1,   7, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Cells */
-    { "Scale",      1,   5, 0, TEXTURING_PARAM(0) },
-    { "Contrast",  25, 400, 0, TEXTURING_PARAM(1) },
-    /* how far each point strays from its cell's centre, % */
-    { "Jitter",     0, 100, 0, TEXTURING_PARAM(2) },
-    /* blend toward dark cell edges, % */
-    { "Edges",      0, 100, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Stone */
-    { "Scale",      3,   6, 0, TEXTURING_PARAM(0) },
-    { "Relief",     0, 400, 0, TEXTURING_PARAM(1) },
-    { "Patches",    0, 100, 0, TEXTURING_PARAM(2) },
-    /* degrees clockwise from the top that the light comes from */
-    { "Light",      0, 315, 45, TEXTURING_PARAM(3) },
-    /* strength of the lit slopes against the shaded ones, %: 0 leaves
-     * only shadows, cut into a flat surface */
-    { "Highlights", 0, 100, 0, TEXTURING_PARAM(4) }
-  },
-  { /* Weave: Thread is the log2 of the thread width in pixels */
-    { "Thread",     2,   5, 0, TEXTURING_PARAM(0) },
-    { "Relief",     0, 400, 0, TEXTURING_PARAM(1) },
-    { "Wobble",     0,  16, 0, TEXTURING_PARAM(2) },
-    /* plain, twill or basket */
-    { "Pattern",    0,   2, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Veins */
-    { "Scale",      3,   6, 0, TEXTURING_PARAM(0) },
-    /* how far from its middle the noise may be and still draw a vein */
-    { "Width",      2,  40, 0, TEXTURING_PARAM(1) },
-    /* log2 of how much finer the lattice is across the diagonal than
-     * along it, 0 for veins that run every way */
-    { "Stretch",    0,   3, 0, TEXTURING_PARAM(2) },
-    /* fine dark mottling between the veins, % */
-    { "Dark",       0, 100, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Checks: log2 of the squares across, and the two squares' values */
-    { "Scale",      1,   6, 0, TEXTURING_PARAM(0) },
-    { "Low",        0, 255, 0, TEXTURING_PARAM(1) },
-    { "High",       0, 255, 0, TEXTURING_PARAM(2) }
-  },
-  { /* Gradient: ramps up and back across and down the tile, so a nonzero
-     * Down tilts them, and the values at either end of a ramp */
-    { "Across",    -8,   8, 0, TEXTURING_PARAM(0) },
-    { "Down",      -8,   8, 0, TEXTURING_PARAM(1) },
-    { "Low",        0, 255, 0, TEXTURING_PARAM(2) },
-    { "High",       0, 255, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Stripes: stripes across and down the tile, as Gradient's ramps, the
-     * High part of each, %, and the two values */
-    { "Across",    -8,   8, 0, TEXTURING_PARAM(0) },
-    { "Down",      -8,   8, 0, TEXTURING_PARAM(1) },
-    { "Width",      5,  95, 0, TEXTURING_PARAM(2) },
-    { "Low",        0, 255, 0, TEXTURING_PARAM(3) },
-    { "High",       0, 255, 0, TEXTURING_PARAM(4) }
-  },
-  { /* Dots: log2 of the dots across, the radius against half the spacing,
-     * %, the part of it that fades, %, and whether odd rows move on half a
-     * dot */
-    { "Scale",      1,   6, 0, TEXTURING_PARAM(0) },
-    { "Size",      10, 100, 0, TEXTURING_PARAM(1) },
-    { "Softness",   0, 100, 0, TEXTURING_PARAM(2) },
-    { "Stagger",    0,   1, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Bricks: log2 of the courses down and the bricks across, the mortar in
-     * pixels, and how far each brick's shade varies, % */
-    { "Courses",    1,   5, 0, TEXTURING_PARAM(0) },
-    { "Bricks",     1,   5, 0, TEXTURING_PARAM(1) },
-    { "Mortar",     0,   8, 0, TEXTURING_PARAM(2) },
-    { "Shade",      0, 100, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Tone: the grain's amplitude, and a level added to every value, which
-     * moves a stepped scheme's balance between its tones */
-    { "Grain",      0, TEXTURING_GRAIN_MAX, 0,
-      offsetof(texturing_tone_t, grain) },
-    { "Level",    -64,  64, 0, offsetof(texturing_tone_t, level) }
-  },
-  { /* Blend: how much of B to mix into A, % */
-    { "Amount",     0, 100, 0, TEXTURING_PARAM(0) }
-  },
-  { /* Fill: one value everywhere, so one colour of the scheme */
-    { "Level",      0, 255, 0, TEXTURING_PARAM(0) }
-  },
-  { /* Maths: its label short enough to fit a node beside any of its names */
-    { "Mode",       0, TEXTURING_NMATHS - 1, 0, TEXTURING_PARAM(0),
-      texturing_maths_names }
-  },
-  { /* Curve: a shape, how many times it repeats over 0..255 and how far its
-     * start moves, then a bias and a gain, %, 50 for no change */
-    { "Shape",      0, TEXTURING_NCURVES - 1, 0, TEXTURING_PARAM(0),
-      texturing_curve_names },
-    { "Repeats",    1,  16, 0, TEXTURING_PARAM(1) },
-    { "Shift",      0, 255, 0, TEXTURING_PARAM(2) },
-    { "Bias",       0, 100, 0, TEXTURING_PARAM(3) },
-    { "Gain",       0, 100, 0, TEXTURING_PARAM(4) }
-  },
-  { /* Relief: how strongly the slopes show, %, Stone's Light and Highlights,
-     * and the pixels from each one to those its slope is taken between */
-    { "Depth",      0, 400, 0, TEXTURING_PARAM(0) },
-    { "Light",      0, 315, 45, TEXTURING_PARAM(1) },
-    { "Highlights", 0, 100, 0, TEXTURING_PARAM(2) },
-    { "Size",       1,   8, 0, TEXTURING_PARAM(3) }
-  },
-  { /* Warp: the furthest a pixel moves, the noise that moves it, unused once
-     * the displacement input is linked, and which ways */
-    { "Amount",     0,  64, 0, TEXTURING_PARAM(0) },
-    { "Scale",      1,   5, 0, TEXTURING_PARAM(1) },
-    { "Detail",     1,   7, 0, TEXTURING_PARAM(2) },
-    { "Direction",  0, TEXTURING_NWARPS - 1, 0, TEXTURING_PARAM(3),
-      texturing_warp_names }
-  }
-};
 
 /* The names of each filter's inputs, by kind less TEXTURING_NKINDS and input.
  * Every generator has just a seed. */
@@ -311,6 +156,14 @@ enum
   TEXTURING_MENU_MUTATE,
   TEXTURING_MENU_RANDOMISE,
   TEXTURING_MENU__LIMIT
+};
+
+/* Menu > Save's formats. */
+enum
+{
+  TEXTURING_SAVE_GRAPH = 0,
+  TEXTURING_SAVE_IMAGE,
+  TEXTURING_SAVE__LIMIT
 };
 
 /* The graph window's menu. */
@@ -404,7 +257,11 @@ struct texturing_task
   point_t            origin; /* a tile's top-left, within one tile */
   point_t            grab;   /* pointer position at the last drag event */
   int                dragging; /* SELECT held: pointer moves drag origin */
+  wuss_saveas_t     *png_saveas;  /* one tile; base.saveas is the graph's */
+  wuss_saveas_t     *last_saveas; /* of those two, the last used, for F3 */
   wuss_menu_item_t   menu_items[TEXTURING_MENU__LIMIT];
+  wuss_menu_item_t   save_items[TEXTURING_SAVE__LIMIT];
+  wuss_menu_t        save_menu;
   wuss_menu_item_t   preset_items[16];
   wuss_menu_t        preset_menu;
   wuss_menu_item_t   scheme_items[TEXTURING_NSCHEMES]; /* stepped, smooth */
@@ -419,7 +276,7 @@ struct texturing_task
   wuss_menu_t        add_menu;
   wuss_menu_item_t   group_items[TEXTURING_NGROUPS][TEXTURING_NKINDS];
   wuss_menu_t        group_menus[TEXTURING_NGROUPS]; /* Add's submenus */
-  bool               modified; /* the texture changed since it was saved */
+  bool               modified; /* the graph changed since it was saved */
 };
 
 /* ----------------------------------------------------------------------- */
@@ -583,8 +440,17 @@ static void texturing_graph_menu_update(texturing_task_t *task)
                            task->snap);
 }
 
+/* Mark the graph changed since it was saved. */
+static void texturing_touch(texturing_task_t *task)
+{
+  if (task->modified)
+    return;
+  task->modified = true;
+  texturing_title(task);
+}
+
 /* Evaluate what changed and show it. Every change to the texture comes
- * through here, so it marks the texture modified. */
+ * through here, so it marks the graph modified. */
 static result_t texturing_show(texturing_task_t *task)
 {
   result_t rc;
@@ -594,12 +460,7 @@ static result_t texturing_show(texturing_task_t *task)
   rc = nodegraph_evaluate(task->graph);
   if (task->base.window != NULL)
     wuss_window_invalidate_extent(task->base.window);
-
-  if (!task->modified)
-  {
-    task->modified = true;
-    texturing_title(task);
-  }
+  texturing_touch(task);
 
   return rc;
 }
@@ -666,8 +527,9 @@ static void texturing_forget(void *client)
   free(fx);
 }
 
-/* Give new Effects node n its stack. */
+/* Give new Effects node n of graph its stack. */
 static result_t texturing_effects_attach(texturing_task_t *task,
+                                         nodegraph_t      *graph,
                                          nodegraph_node_t  n)
 {
   result_t             rc;
@@ -688,8 +550,43 @@ static result_t texturing_effects_attach(texturing_task_t *task,
     return rc;
   }
 
-  texturing_node(task->graph, n)->client = fx;
+  texturing_node(graph, n)->client = fx;
   return result_OK;
+}
+
+/* texturing_effects_get_fn_t */
+static void texturing_effects_get(void                    *client,
+                                  texturing_effect_list_t *list)
+{
+  const effectstack_t *stack;
+
+  stack           = &((texturing_effects_t *) client)->stack;
+  list->elements  = stack->elements;
+  list->nelements = stack->nelements;
+  list->level     = stack->level;
+}
+
+/* texturing_effects_set_fn_t: opaque is the texturing_task_t */
+static result_t texturing_effects_set(void                          *opaque,
+                                      nodegraph_t                   *graph,
+                                      nodegraph_node_t               n,
+                                      const texturing_effect_list_t *list)
+{
+  result_t             rc;
+  effectstack_t        from;
+  texturing_effects_t *fx;
+
+  rc = texturing_effects_attach(opaque, graph, n);
+  if (rc != result_OK)
+    return rc;
+
+  /* what effectstack_copy reads */
+  from.elements  = list->elements;
+  from.nelements = list->nelements;
+  from.level     = list->level;
+
+  fx = texturing_node(graph, n)->client;
+  return effectstack_copy(&fx->stack, &from);
 }
 
 /* Hand event to the Effects nodes' stacks: menu events only to the stack
@@ -1344,7 +1241,7 @@ static result_t texturing_add(texturing_task_t *task,
     return rc;
 
   if (kind == TEXTURING_NODE_EFFECTS)
-    rc = texturing_effects_attach(task, n);
+    rc = texturing_effects_attach(task, task->graph, n);
   if (rc == result_OK && from != nodegraph_NONE)
     rc = texturing_copy(task, n, from);
   if (rc == result_OK)
@@ -1449,10 +1346,20 @@ static result_t texturing_delete_unused(texturing_task_t *task)
   return texturing_update(task);
 }
 
+/* A file dropped on the texture: open it in a window of its own, as this one
+ * may hold unsaved work. A file that is no graph is reported from there. */
+static result_t texturing_drop(texturing_task_t *task, const char *path)
+{
+  NOT_USED(task);
+
+  return taskapp_open("Texturing", path);
+}
+
 /* A PNG or JPEG dropped on the graph window: load it into the Picture node
  * under the pointer, or into a new one there. A new node whose load fails
- * goes again. */
-static result_t texturing_drop(texturing_task_t *task, const char *path)
+ * goes again. A graph is opened as texturing_drop does. */
+static result_t texturing_graph_drop(texturing_task_t *task,
+                                     const char       *path)
 {
   result_t         rc;
   box_t            content;
@@ -1460,6 +1367,9 @@ static result_t texturing_drop(texturing_task_t *task, const char *path)
   point_t          p;
   nodegraph_node_t n;
   int              added;
+
+  if (filetype_from_path(path).riscos == filetype_RISCOS_TEXTURE)
+    return texturing_drop(task, path);
 
   wuss_window_get_content_bounds(task->graph_window, &content);
   wuss_window_get_scroll(task->graph_window, &scroll);
@@ -1504,13 +1414,26 @@ static result_t texturing_graph_mouse(texturing_task_t   *task,
 {
   result_t         rc;
   nodegraph_node_t n;
+  point_t          from, to;
 
   if (task->nodeview == NULL)
     return result_OK;
+
+  n = texturing_selected(task);
+  if (n != nodegraph_NONE)
+    (void) nodegraph_get_pos(task->graph, n, &from.x, &from.y);
   if (wuss_nodeview_handle_event(task->nodeview, event, &rc))
   {
     if (event->data.mouse.action == wuss_MOUSE_DOWN)
       texturing_graph_menu_update(task); /* for the selection */
+
+    /* a drag moves the selected node, and has no callback */
+    if (n != nodegraph_NONE && n == texturing_selected(task))
+    {
+      (void) nodegraph_get_pos(task->graph, n, &to.x, &to.y);
+      if (to.x != from.x || to.y != from.y)
+        texturing_touch(task);
+    }
     return rc;
   }
 
@@ -1633,6 +1556,11 @@ static result_t texturing_menu_select(texturing_task_t   *task,
                                TEXTURING_GRAPH_TIDY))
   {
     rc = wuss_nodeview_tidy(task->nodeview);
+    texturing_touch(task);
+  }
+  else if (wuss_menu_select_is(event, &task->base.menu, TEXTURING_MENU_SAVE))
+  {
+    rc = wuss_saveas_open(task->last_saveas); /* F3 */
   }
   else if (wuss_menu_select_is(event, &task->base.menu,
                                TEXTURING_MENU_MUTATE))
@@ -1710,6 +1638,8 @@ static result_t texturing_handle(wuss_window_t      *window,
     graph       = task->graph;
     task->graph = NULL;
     nodegraph_destroy(graph);
+    wuss_saveas_destroy(task->png_saveas);
+    task->png_saveas = NULL;
     /* FALLTHROUGH */
 
   case wuss_EVENT_ICON:
@@ -1774,10 +1704,14 @@ static result_t texturing_handle(wuss_window_t      *window,
     return texturing_menu_select(task, event);
 
   case wuss_EVENT_MESSAGE:
-    if (window == NULL || window != task->graph_window)
+    if (window == NULL ||
+        (window != task->graph_window && window != task->base.window))
       return result_OK;
     return taskapp_window_data_load(task->base.wuss, task->base.delegate, task,
-                                    (taskapp_data_load_fn_t) texturing_drop,
+                                    (taskapp_data_load_fn_t)
+                                    (window == task->graph_window
+                                       ? texturing_graph_drop
+                                       : texturing_drop),
                                     event->data.message);
 
   default:
@@ -1785,8 +1719,30 @@ static result_t texturing_handle(wuss_window_t      *window,
   }
 }
 
-/* wuss_saveas_save_fn_t: opaque is the texturing_task_t; writes one tile */
-static result_t texturing_saveas_save(const char *path, void *opaque)
+/* wuss_saveas_save_fn_t: opaque is the texturing_task_t; writes the graph,
+ * which is the document */
+static result_t texturing_save_graph(const char *path, void *opaque)
+{
+  result_t          rc;
+  texturing_task_t *task;
+
+  task = opaque;
+
+  rc = texturing_save(task->graph, texturing_effects_get, path);
+  if (rc != result_OK)
+    return rc;
+
+  task->last_saveas = task->base.saveas;
+  taskapp_set_path(&task->base, path);
+  task->modified = false;
+  texturing_title(task);
+
+  return result_OK;
+}
+
+/* wuss_saveas_save_fn_t: opaque is the texturing_task_t; writes one tile, an
+ * export that leaves the document as it was */
+static result_t texturing_save_png(const char *path, void *opaque)
 {
   result_t          rc;
   texturing_task_t *task;
@@ -1794,8 +1750,49 @@ static result_t texturing_saveas_save(const char *path, void *opaque)
   task = opaque;
 
   rc = bitmap_save_png(NULL, &task->bm, path);
+  if (rc == result_OK)
+    task->last_saveas = task->png_saveas;
+
+  return rc;
+}
+
+/* wuss_saveas_bitmap_fn_t: opaque is the texturing_task_t; sends one tile */
+static result_t texturing_send_bitmap(bitmap_t **out, void *opaque)
+{
+  return bitmap_convert(NULL, &((texturing_task_t *) opaque)->bm,
+                        pixelfmt_rgba8888, out);
+}
+
+/* taskapp_data_load_fn_t: open the graph at path in new instance task, in
+ * place of its first one. Its graph window is not open yet. */
+static result_t texturing_open(texturing_task_t *task, const char *path)
+{
+  result_t     rc;
+  nodegraph_t *graph;
+  nodegraph_t *old;
+  char         message[DPTLIB_MAXPATH + 96];
+
+  rc = texturing_load(path, &task->ctx, texturing_effects_set, task, &graph);
+  if (rc == result_OK)
+  {
+    texturing_unbind_all(task);
+    texturing_ramp_close(task);
+    old           = task->graph;
+    task->graph   = graph;
+    task->colours = nodegraph_NONE;
+    task->output  = texturing_find(task, TEXTURING_NODE_OUTPUT,
+                                   TEXTURING_NODE_OUTPUT + 1);
+    nodegraph_destroy(old);
+    rc = texturing_update(task);
+  }
   if (rc != result_OK)
+  {
+    snprintf(message, sizeof(message), "'%s' will not open: %s.",
+             path_leaf(path), wuss_result_string(rc));
+    taskapp_report(task->base.wuss, "Texturing", message);
+    wuss_task_destroy(task->base.delegate);
     return rc;
+  }
 
   taskapp_set_path(&task->base, path);
   task->modified = false;
@@ -1810,16 +1807,11 @@ static bool texturing_modified(void *instance)
   return ((texturing_task_t *) instance)->modified;
 }
 
-/* taskapp_desc_t::bitmap: instance is the texturing_task_t; sends one tile */
-static const bitmap_t *texturing_bitmap(void *instance)
-{
-  return &((texturing_task_t *) instance)->bm;
-}
-
 static result_t texturing_init(texturing_task_t *task)
 {
   result_t       rc;
   int            i, g;
+  filetype_t     type;
   wuss_window_t *win;
 
   task->ctx.pixels = task->pixels;
@@ -1862,8 +1854,28 @@ static result_t texturing_init(texturing_task_t *task)
   /* Save, View's Display, then the texture's own rows (Graph, Presets,
    * Mutate, Randomise): mostly commands, so divided off, as
    * menu-standard.md has it */
-  taskapp_save_row(&task->base, task->menu_items, TEXTURING_MENU_SAVE,
-                   wuss_MENU_ITEM_NONE);
+  type = filetype_from_riscos(filetype_RISCOS_TEXTURE);
+  wuss_saveas_set_filetype(task->base.saveas, &type);
+  rc = snapshot_saveas_create(task->base.wuss, "texture.png",
+                              texturing_save_png, task, &task->png_saveas);
+  if (rc != result_OK)
+    return rc;
+  wuss_saveas_set_bitmap_fn(task->png_saveas, texturing_send_bitmap);
+  task->last_saveas = task->base.saveas;
+
+  WUSS_MENU_ITEM(task->save_items, TEXTURING_SAVE_GRAPH, "Graph",
+                 wuss_MENU_ITEM_NONE);
+  wuss_saveas_attach(task->base.saveas,
+                     &task->save_items[TEXTURING_SAVE_GRAPH]);
+  WUSS_MENU_ITEM(task->save_items, TEXTURING_SAVE_IMAGE, "Image",
+                 wuss_MENU_ITEM_NONE);
+  wuss_saveas_attach(task->png_saveas,
+                     &task->save_items[TEXTURING_SAVE_IMAGE]);
+  WUSS_MENU_TITLE(task->save_menu, "Save", task->save_items,
+                  TEXTURING_SAVE__LIMIT);
+  WUSS_MENU_ITEM_MENU(task->menu_items, TEXTURING_MENU_SAVE, "Save",
+                      wuss_MENU_ITEM_NONE, &task->save_menu);
+  task->menu_items[TEXTURING_MENU_SAVE].shortcut = "F3";
 
   displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, TEXTURING_MENU_DISPLAY, "Display",
@@ -1964,18 +1976,21 @@ static result_t texturing_init(texturing_task_t *task)
 
 result_t texturing_app_create(wuss_t *wuss)
 {
+  static const unsigned short opens[] = { filetype_RISCOS_TEXTURE, 0 };
+
   static const taskapp_desc_t desc =
   {
     .name          = "Texturing",
     .purpose       = "Tileable procedural textures",
+    .data_load     = (taskapp_data_load_fn_t) texturing_open,
+    .opens         = opens,
     .instance_size = sizeof(texturing_task_t),
     .init          = (taskapp_init_fn_t) texturing_init,
     .handle        = texturing_handle,
     .flags         = taskapp_desc_FLAG_ALL_WINDOWS, /* the graph window takes
                                                      * clicks and keys too */
-    .save_name     = "texture.png",
-    .save          = texturing_saveas_save,
-    .bitmap        = texturing_bitmap,
+    .save_name     = "untitled.texture",
+    .save          = texturing_save_graph,
     .modified      = texturing_modified
   };
 

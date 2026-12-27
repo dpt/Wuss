@@ -512,6 +512,8 @@ if(BUILD_TESTS)
         apps/wuss/tasks/lettering/lettering-face-test.c
         apps/wuss/tasks/painting/painting-doc.c
         apps/wuss/tasks/painting/painting-doc.h
+        apps/wuss/tasks/texturing/texturing-file.c
+        apps/wuss/tasks/texturing/texturing-file.h
         apps/wuss/tasks/texturing/texturing-gen.c
         apps/wuss/tasks/texturing/texturing-gen.h
         apps/wuss/tasks/filing/filing-test.c
@@ -685,6 +687,8 @@ if(BUILD_APPS)
         apps/wuss/tasks/resizing/resizing.c
         apps/wuss/tasks/tagging/tagging.c
         apps/wuss/tasks/texturing/texturing.c
+        apps/wuss/tasks/texturing/texturing-file.c
+        apps/wuss/tasks/texturing/texturing-file.h
         apps/wuss/tasks/texturing/texturing-gen.c
         apps/wuss/tasks/texturing/texturing-gen.h
         apps/wuss/tasks/common/confdlg.c

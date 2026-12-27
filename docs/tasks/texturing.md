@@ -12,6 +12,7 @@ The sources are in `apps/wuss/tasks/texturing/`:
 - `texturing-gen.c`: the node kinds, generators, colour schemes and presets.
   It has no wuss dependency, so `texturinggen_test` runs headless. The test
   is in `libraries/wuss/test/texturing-gen-test.c`.
+- `texturing-file.c`: loads and saves graphs. The same test covers it.
 
 The graph is a DPTLib `nodegraph_t` (`datastruct/nodegraph.h`). The graph
 window is a `wuss_nodeview_t` gadget. Effects nodes use the shared effect
@@ -40,8 +41,14 @@ first Colours node.
 
 The window's menu has:
 
-- **Save** (`F3`): saves one tile as a PNG. Drag the Save As icon to another
-  task to send it the tile as an image.
+- **Save**: each row of its submenu opens a Save As box:
+  - **Graph**: saves the node graph, so that you can edit it again later. This
+    is the window's document: the title shows its name, with a `*` while it
+    has unsaved changes.
+  - **Image**: exports one tile as a PNG. Drag the Save As icon to another
+    task to send it the tile as an image. An export does not count as a save.
+
+  `F3` opens the box that you last saved from, which is Graph's at first.
 - **Display**: **Dithering** picks Nearest, Bayer or Blue noise, for the
   desktop's few colours. It changes only the view, not the tile.
 - **Graph**: opens the graph window.
@@ -56,6 +63,10 @@ Presets, `K` and Randomise build the standard chain. A generator feeds a
 Tone, the Tone feeds a Colourise, and the Colourise feeds the Output. One
 Seed node feeds the generator and the Tone. One Colours node feeds the
 Colourise. `K` and Randomise keep the Tone's grain and level.
+
+To open a saved graph, double-click it in Filing, or drop it on Texturing's
+icon or on either of its windows. It opens in a new window. A file that is
+not a texture graph, or that is damaged, gives an error and opens nothing.
 
 ### The graph window
 
@@ -173,8 +184,59 @@ The other nodes:
   resets it.
 - **Picture**: an image from a file, stretched to fill the tile and made
   opaque. It gives flat grey until a load succeeds.
-- **Output**: the image that the window shows and Save writes. There is one
+- **Output**: the image that the window shows and Save > Image writes. There is one
   only, and it has no parameters.
+
+## File format
+
+A graph file has the extension `.texture` and the RISC OS filetype &1D2. It
+is a JSON object:
+
+```json
+{
+  "format": "wuss-texture",
+  "version": 1,
+  "nodes": [
+    { "id": 1, "kind": "Clouds", "x": 16, "y": 32,
+      "params": { "Scale": 2, "Contrast": 100, "Detail": 7, "Warp": 0 },
+      "inputs": [2] },
+    { "id": 2, "kind": "Seed", "x": 16, "y": 128, "seed": 77 },
+    { "id": 3, "kind": "Colourise", "x": 176, "y": 32, "inputs": [1, null] },
+    { "id": 4, "kind": "Output", "x": 336, "y": 32, "inputs": [3] }
+  ]
+}
+```
+
+Every node has:
+
+- `id`: a whole number from 1, different for each node.
+- `kind`: the node's name, as above.
+- `x` and `y`: its place in the graph window.
+- `inputs`: the `id` of the node linked to each input, from the top, or
+  `null` for none.
+- `muted`: `true` if the node is muted.
+- `params`: its settings, by the names in its dialogue. A setting that the
+  dialogue shows as a word is that word.
+
+Some kinds have more:
+
+- Seed: `seed`, an unsigned 32-bit number.
+- Colours: `scheme`, the scheme's name.
+- Ramp: `blend`, and `stops`, a list of objects with a `pos` and a `colour`
+  of the form `"#RRGGBBAA"`.
+- Picture: `image`, the tile's 256 x 256 pixels as base64 of their red, green
+  and blue bytes. The file holds the picture itself, so it does not need the
+  original.
+- Effects: `level`, a percentage, and `effects`, a list of objects with an
+  `effect` name and that effect's settings.
+
+A missing setting takes its default and an unknown member is ignored. There
+must be exactly one Output. A value out of its range, a link between ports of
+different types or a loop makes the file fail to load. So does a `version`
+newer than the app knows, more than 1024 nodes or more than 64 MB.
+
+A save writes to a second file beside the old one, then renames it over the
+old one. A save that fails leaves the old file as it was.
 
 ## Internals
 

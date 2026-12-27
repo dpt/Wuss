@@ -1,5 +1,6 @@
 /* wuss/tasks/texturing/texturing-gen.c -- texture generation as a node graph */
 
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -27,6 +28,165 @@ const char *texturing_node_names[TEXTURING_NNODES] =
   "Gradient", "Stripes", "Dots", "Bricks", "Tone", "Blend", "Fill", "Maths",
   "Curve", "Relief", "Warp", "Output", "Colours", "Seed", "Colourise",
   "Effects", "Picture", "Ramp"
+};
+
+/* Each node's parameters are ints in its params[], edited by the dialogue
+ * for its kind. A "Scale" is the log2 of the lattice cells across the tile,
+ * so higher is finer; every lattice is a power of two and every band count
+ * a whole number, so the texture always tiles. Percentages are turned into
+ * 8.8 multipliers once per evaluation, not divided per pixel. */
+#define TEXTURING_PARAM(i) ((i) * sizeof(int))
+
+/* Maths's operations, in TEXTURING_MATHS_* order */
+static const char *const texturing_maths_names[TEXTURING_NMATHS] =
+{
+  "Add", "Subtract", "Multiply", "Screen", "Difference", "Min", "Max"
+};
+
+/* Curve's shapes, in TEXTURING_CURVE_* order */
+static const char *const texturing_curve_names[TEXTURING_NCURVES] =
+{
+  "Sawtooth", "Triangle", "Sine", "Bell", "Round", "Steps"
+};
+
+/* Warp's directions, in TEXTURING_WARP_* order */
+static const char *const texturing_warp_names[TEXTURING_NWARPS] =
+{
+  "Both", "Across", "Down"
+};
+
+const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
+{
+  { /* Clouds */
+    { "Scale",      1,   5, 0, TEXTURING_PARAM(0) },
+    { "Contrast",  25, 400, 0, TEXTURING_PARAM(1) },
+    { "Detail",     1,   7, 0, TEXTURING_PARAM(2) },
+    /* pixels the coordinates are pushed about by a second noise */
+    { "Warp",       0,  32, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Marble */
+    { "Scale",      1,   5, 0, TEXTURING_PARAM(0) },
+    { "Veins",      1,  16, 0, TEXTURING_PARAM(1) },
+    { "Turbulence", 0,  16, 0, TEXTURING_PARAM(2) },
+    /* veins crossed per tile height, tilting them */
+    { "Slant",     -8,   8, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Wood */
+    { "Scale",      1,   5, 0, TEXTURING_PARAM(0) },
+    { "Rings",      2,  32, 0, TEXTURING_PARAM(1) },
+    { "Roughness",  0,  16, 0, TEXTURING_PARAM(2) },
+    { "Detail",     1,   7, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Cells */
+    { "Scale",      1,   5, 0, TEXTURING_PARAM(0) },
+    { "Contrast",  25, 400, 0, TEXTURING_PARAM(1) },
+    /* how far each point strays from its cell's centre, % */
+    { "Jitter",     0, 100, 0, TEXTURING_PARAM(2) },
+    /* blend toward dark cell edges, % */
+    { "Edges",      0, 100, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Stone */
+    { "Scale",      3,   6, 0, TEXTURING_PARAM(0) },
+    { "Relief",     0, 400, 0, TEXTURING_PARAM(1) },
+    { "Patches",    0, 100, 0, TEXTURING_PARAM(2) },
+    /* degrees clockwise from the top that the light comes from */
+    { "Light",      0, 315, 45, TEXTURING_PARAM(3) },
+    /* strength of the lit slopes against the shaded ones, %: 0 leaves
+     * only shadows, cut into a flat surface */
+    { "Highlights", 0, 100, 0, TEXTURING_PARAM(4) }
+  },
+  { /* Weave: Thread is the log2 of the thread width in pixels */
+    { "Thread",     2,   5, 0, TEXTURING_PARAM(0) },
+    { "Relief",     0, 400, 0, TEXTURING_PARAM(1) },
+    { "Wobble",     0,  16, 0, TEXTURING_PARAM(2) },
+    /* plain, twill or basket */
+    { "Pattern",    0,   2, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Veins */
+    { "Scale",      3,   6, 0, TEXTURING_PARAM(0) },
+    /* how far from its middle the noise may be and still draw a vein */
+    { "Width",      2,  40, 0, TEXTURING_PARAM(1) },
+    /* log2 of how much finer the lattice is across the diagonal than
+     * along it, 0 for veins that run every way */
+    { "Stretch",    0,   3, 0, TEXTURING_PARAM(2) },
+    /* fine dark mottling between the veins, % */
+    { "Dark",       0, 100, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Checks: log2 of the squares across, and the two squares' values */
+    { "Scale",      1,   6, 0, TEXTURING_PARAM(0) },
+    { "Low",        0, 255, 0, TEXTURING_PARAM(1) },
+    { "High",       0, 255, 0, TEXTURING_PARAM(2) }
+  },
+  { /* Gradient: ramps up and back across and down the tile, so a nonzero
+     * Down tilts them, and the values at either end of a ramp */
+    { "Across",    -8,   8, 0, TEXTURING_PARAM(0) },
+    { "Down",      -8,   8, 0, TEXTURING_PARAM(1) },
+    { "Low",        0, 255, 0, TEXTURING_PARAM(2) },
+    { "High",       0, 255, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Stripes: stripes across and down the tile, as Gradient's ramps, the
+     * High part of each, %, and the two values */
+    { "Across",    -8,   8, 0, TEXTURING_PARAM(0) },
+    { "Down",      -8,   8, 0, TEXTURING_PARAM(1) },
+    { "Width",      5,  95, 0, TEXTURING_PARAM(2) },
+    { "Low",        0, 255, 0, TEXTURING_PARAM(3) },
+    { "High",       0, 255, 0, TEXTURING_PARAM(4) }
+  },
+  { /* Dots: log2 of the dots across, the radius against half the spacing,
+     * %, the part of it that fades, %, and whether odd rows move on half a
+     * dot */
+    { "Scale",      1,   6, 0, TEXTURING_PARAM(0) },
+    { "Size",      10, 100, 0, TEXTURING_PARAM(1) },
+    { "Softness",   0, 100, 0, TEXTURING_PARAM(2) },
+    { "Stagger",    0,   1, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Bricks: log2 of the courses down and the bricks across, the mortar in
+     * pixels, and how far each brick's shade varies, % */
+    { "Courses",    1,   5, 0, TEXTURING_PARAM(0) },
+    { "Bricks",     1,   5, 0, TEXTURING_PARAM(1) },
+    { "Mortar",     0,   8, 0, TEXTURING_PARAM(2) },
+    { "Shade",      0, 100, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Tone: the grain's amplitude, and a level added to every value, which
+     * moves a stepped scheme's balance between its tones */
+    { "Grain",      0, TEXTURING_GRAIN_MAX, 0,
+      offsetof(texturing_tone_t, grain) },
+    { "Level",    -64,  64, 0, offsetof(texturing_tone_t, level) }
+  },
+  { /* Blend: how much of B to mix into A, % */
+    { "Amount",     0, 100, 0, TEXTURING_PARAM(0) }
+  },
+  { /* Fill: one value everywhere, so one colour of the scheme */
+    { "Level",      0, 255, 0, TEXTURING_PARAM(0) }
+  },
+  { /* Maths: its label short enough to fit a node beside any of its names */
+    { "Mode",       0, TEXTURING_NMATHS - 1, 0, TEXTURING_PARAM(0),
+      texturing_maths_names }
+  },
+  { /* Curve: a shape, how many times it repeats over 0..255 and how far its
+     * start moves, then a bias and a gain, %, 50 for no change */
+    { "Shape",      0, TEXTURING_NCURVES - 1, 0, TEXTURING_PARAM(0),
+      texturing_curve_names },
+    { "Repeats",    1,  16, 0, TEXTURING_PARAM(1) },
+    { "Shift",      0, 255, 0, TEXTURING_PARAM(2) },
+    { "Bias",       0, 100, 0, TEXTURING_PARAM(3) },
+    { "Gain",       0, 100, 0, TEXTURING_PARAM(4) }
+  },
+  { /* Relief: how strongly the slopes show, %, Stone's Light and Highlights,
+     * and the pixels from each one to those its slope is taken between */
+    { "Depth",      0, 400, 0, TEXTURING_PARAM(0) },
+    { "Light",      0, 315, 45, TEXTURING_PARAM(1) },
+    { "Highlights", 0, 100, 0, TEXTURING_PARAM(2) },
+    { "Size",       1,   8, 0, TEXTURING_PARAM(3) }
+  },
+  { /* Warp: the furthest a pixel moves, the noise that moves it, unused once
+     * the displacement input is linked, and which ways */
+    { "Amount",     0,  64, 0, TEXTURING_PARAM(0) },
+    { "Scale",      1,   5, 0, TEXTURING_PARAM(1) },
+    { "Detail",     1,   7, 0, TEXTURING_PARAM(2) },
+    { "Direction",  0, TEXTURING_NWARPS - 1, 0, TEXTURING_PARAM(3),
+      texturing_warp_names }
+  }
 };
 
 const texturing_scheme_t texturing_schemes[TEXTURING_NSCHEMES] =
