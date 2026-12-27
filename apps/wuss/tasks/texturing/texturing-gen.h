@@ -38,6 +38,7 @@ enum
   TEXTURING_KIND_DOTS,
   TEXTURING_KIND_BRICKS,
   TEXTURING_KIND_SCATTER,
+  TEXTURING_KIND_TILES,
   TEXTURING_NKINDS,
   TEXTURING_NODE_TONE = TEXTURING_NKINDS, /* grain, level; one input */
   TEXTURING_NODE_BLEND,                   /* amount; inputs A and B */
@@ -98,6 +99,15 @@ enum
   TEXTURING_OVERLAP_HIGHEST,
   TEXTURING_OVERLAP_SUM,
   TEXTURING_NOVERLAPS
+};
+
+/* Tiles's shapes, its params[4]. */
+enum
+{
+  TEXTURING_TILES_HEXAGONS,
+  TEXTURING_TILES_TRIANGLES,
+  TEXTURING_TILES_SCALES, /* each row hangs over the next */
+  TEXTURING_NTILES
 };
 
 /* Maths's operations, its params[0]. Values run 0..255, so those that

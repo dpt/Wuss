@@ -1,5 +1,6 @@
 /* wuss/tasks/texturing/texturing-gen.c -- texture generation as a node graph */
 
+#include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,9 +26,9 @@
 const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
-  "Gradient", "Stripes", "Dots", "Bricks", "Scatter", "Tone", "Blend", "Fill",
-  "Maths", "Curve", "Relief", "Warp", "Seamless", "Output", "Colours", "Seed",
-  "Colourise", "Effects", "Picture", "Ramp"
+  "Gradient", "Stripes", "Dots", "Bricks", "Scatter", "Tiles", "Tone",
+  "Blend", "Fill", "Maths", "Curve", "Relief", "Warp", "Seamless", "Output",
+  "Colours", "Seed", "Colourise", "Effects", "Picture", "Ramp"
 };
 
 /* Each node's parameters are ints in its params[], edited by the dialogue
@@ -47,6 +48,12 @@ static const char *const texturing_scatter_names[TEXTURING_NSCATTERS] =
 static const char *const texturing_overlap_names[TEXTURING_NOVERLAPS] =
 {
   "Highest", "Sum"
+};
+
+/* Tiles's shapes, in TEXTURING_TILES_* order */
+static const char *const texturing_tiles_names[TEXTURING_NTILES] =
+{
+  "Hexagons", "Triangles", "Scales"
 };
 
 /* Maths's operations, in TEXTURING_MATHS_* order */
@@ -177,6 +184,16 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
     { "Overlap",    0, TEXTURING_NOVERLAPS - 1, 0, TEXTURING_PARAM(4),
       texturing_overlap_names }
   },
+  { /* Tiles: shapes across, pairs of rows down, the line between shapes in
+     * pixels, the part of the way to a shape's middle that fades, %, and the
+     * shape */
+    { "Across",     1,  32, 0, TEXTURING_PARAM(0) },
+    { "Down",       1,  16, 0, TEXTURING_PARAM(1) },
+    { "Line",       0,  16, 0, TEXTURING_PARAM(2) },
+    { "Softness",   0, 100, 0, TEXTURING_PARAM(3) },
+    { "Shape",      0, TEXTURING_NTILES - 1, 0, TEXTURING_PARAM(4),
+      texturing_tiles_names }
+  },
   { /* Tone: the grain's amplitude, and a level added to every value, which
      * moves a stepped scheme's balance between its tones */
     { "Grain",      0, TEXTURING_GRAIN_MAX, 0,
@@ -272,6 +289,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 4,   2,   2,  25      }, /* Bricks */
   { 3,  80,  50, TEXTURING_SCATTER_DOME, TEXTURING_OVERLAP_HIGHEST },
                              /* Scatter */
+  { 7,   4,   3,  20, TEXTURING_TILES_HEXAGONS }, /* Tiles */
   { 48,  0                }, /* Tone: grain, level */
   { 50                    }, /* Blend: amount, % of B */
   { 128                   }, /* Fill: level */
@@ -675,6 +693,120 @@ static int texturing_scatter(uint32_t seed,
   return out;
 }
 
+/* The distance from a point to the edge of a hexagon whose corners are at its
+ * top and bottom, in 1/256ths of a pixel, negative outside it. The point is
+ * (dx, dy) from the centre, neither negative, in 512ths of a cell's width and
+ * of a row. slope is the root of across^2 + 9 down^2, as 8.8. */
+static int texturing_hexagon(int dx, int dy, int across, int slope)
+{
+  int side, slant;
+
+  side  = (256 - dx) * 128 / across;
+  slant = (1024 - 2 * dx - 3 * dy) * 16384 / slope;
+  return MIN(side, slant);
+}
+
+/* The distance from a point to the lower edge of the scale it is on, in
+ * 1/256ths of a pixel. A scale is half an ellipse that hangs from the top of
+ * its row to the bottom, over the row below. The point is dx from the middle
+ * of the scale in its row, in 256ths of half its width, and dy down the row,
+ * in 256ths of it. */
+static int texturing_scale(int dx, int dy, int across, int down)
+{
+  int dx2, dy2, d2, reach;
+
+  dx2 = dx * dx;
+  dy2 = dy * dy;
+  d2  = dx2 + dy2;
+  if (d2 >= 65536)
+    /* the straight side of a scale in the row below, reaching up behind */
+    return dx * 128 / across;
+  if (d2 == 0)
+    return 32768 / across;
+
+  /* the ellipse's radius this way, near enough, in 1/16ths of a pixel */
+  reach = (2048 / across * dx2 + 2048 / down * dy2) / d2;
+  return (256 - texturing_root(d2)) * reach >> 4;
+}
+
+/* Fill out[] with hexagons, triangles or scales, 255 inside and 0 on the lines
+ * between them. Whole shapes across and pairs of rows down tile, as odd rows
+ * move on by half a shape, so the shapes stretch to fit. param is as Tiles's
+ * rows. */
+static void texturing_tiles(const int *param, int *out)
+{
+  int across, down, shape;
+  int line, slope, middle, fade;
+  int x, y;
+  int px, py, row, dx, dy, d;
+
+  across = param[0];
+  down   = param[1];
+  shape  = param[4];
+
+  /* distances are in 1/256ths of a pixel; middle is the furthest that a
+   * shape's inside gets from its edge */
+  line = param[2] * 128; /* half on either side */
+  switch (shape)
+  {
+  default:
+  case TEXTURING_TILES_HEXAGONS:
+    slope  = (int) (sqrt(across * across + 9 * down * down) * 256.0);
+    middle = texturing_hexagon(0, 0, across, slope);
+    break;
+  case TEXTURING_TILES_TRIANGLES:
+    slope  = (int) (sqrt(across * across + down * down) * 256.0);
+    middle = 32768 * 256 / (down * 256 + slope);
+    break;
+  case TEXTURING_TILES_SCALES:
+    slope  = 0;
+    middle = 32768 / MAX(across, down);
+    line  *= 2; /* all on the scale in front */
+    break;
+  }
+  fade = MAX(middle - line, 0) * param[3] / 100;
+
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      /* the pixel's centre, in 512ths of a shape's width and of a row */
+      px  = (2 * x + 1) * across;
+      py  = (2 * y + 1) * down * 2;
+      row = py >> 9;
+      dx  = abs(((px + (row & 1) * 256) & 511) - 256);
+      dy  = py & 511;
+      switch (shape)
+      {
+      default:
+      case TEXTURING_TILES_HEXAGONS:
+        /* inside one centred on this row's top or on the next's */
+        d = MAX(texturing_hexagon(dx, dy, across, slope),
+                texturing_hexagon(256 - dx, 512 - dy, across, slope));
+        break;
+
+      case TEXTURING_TILES_TRIANGLES:
+        /* the nearest of three sets of parallel lines */
+        dx = 256 - abs(((px + py / 2) & 511) - 256);
+        d  = 256 - abs(((px - py / 2) & 511) - 256);
+        dy = 256 - abs(dy - 256);
+        d  = MIN(MIN(dx, d) * 32768 / slope, dy * 64 / down);
+        break;
+
+      case TEXTURING_TILES_SCALES:
+        d = texturing_scale(dx, dy / 2, across, down);
+        break;
+      }
+
+      d -= line;
+      if (d < 0)
+        *out++ = 0;
+      else if (d >= fade)
+        *out++ = 255;
+      else
+        *out++ = d * 255 / fade;
+    }
+}
+
 /* Fill out[] with a generator kind's unclamped values. */
 static void texturing_fill(uint32_t   seed,
                            int        kind,
@@ -684,6 +816,12 @@ static void texturing_fill(uint32_t   seed,
   int mul, mul2, mul3;
   int light;
   int x, y, v;
+
+  if (kind == TEXTURING_KIND_TILES)
+  {
+    texturing_tiles(param, out); /* the seed goes unused */
+    return;
+  }
 
   mul   = param[1] * 256 / 100; /* percentages as 8.8 multipliers */
   mul2  = param[2] * 256 / 100;
@@ -1405,6 +1543,7 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
   TEXTURING_GENERATOR("Dots"),
   TEXTURING_GENERATOR("Bricks"),
   TEXTURING_GENERATOR("Scatter"),
+  TEXTURING_GENERATOR("Tiles"),
   { "Tone", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_SEED },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Blend", 2, { TEXTURING_TYPE_VALUES, TEXTURING_TYPE_VALUES },

@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   field and Warp pushes them about by noise or by another node's values.
 - Texturing: a Scatter generator, which strews cones, domes, stars or rings over
   the tile. With a Relief node its domes make gravel and pebbles.
+- Texturing: a Tiles generator, which draws hexagons, triangles or overlapping
+  scales.
 - Texturing: a Seamless node, on the Add > Image menu, which makes a picture
   tile by one of two methods.
 - Texturing: six more modes for the Maths node: Average, Add wrap, Overlay, Hard

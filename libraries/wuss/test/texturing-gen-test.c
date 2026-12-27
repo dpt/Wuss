@@ -899,6 +899,106 @@ static result_t texturinggen_scatter(int (*tiles)[TEXTURING_NPIXELS])
   return result_OK;
 }
 
+/* Every shape of Tiles is the same when moved by half a shape and a row, round
+ * the tile's edges too, and has lines as wide as asked. Hexagons and triangles
+ * that fade all the way slope evenly for any number of them, across the tile's
+ * edges too. */
+static result_t texturinggen_tiles(int (*tiles)[TEXTURING_NPIXELS])
+{
+  static const int counts[][2] = { { 7, 4 }, { 5, 3 }, { 1, 1 }, { 3, 7 } };
+
+  result_t rc;
+  int     *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int      params[TEXTURING_NPARAMS];
+  int      m, x, y, v, right, below, zeros, low, high, limit, i;
+
+  m = TEXTURING_SIZE - 1;
+  for (params[4] = 0; params[4] < TEXTURING_NTILES; params[4]++)
+  {
+    /* shapes 64 pixels wide in rows 64 high */
+    params[0] = 4;
+    params[1] = 2;
+    params[2] = 8;
+    params[3] = 0;
+    rc = texturinggen_filter(TEXTURING_KIND_TILES, params, inputs, tiles[0]);
+    if (rc != result_OK)
+      return rc;
+
+    for (y = 0; y < TEXTURING_SIZE; y++)
+      for (x = 0; x < TEXTURING_SIZE; x++)
+        if (tiles[0][y * TEXTURING_SIZE + x] !=
+            tiles[0][((y + 64) & m) * TEXTURING_SIZE + ((x + 32) & m)])
+        {
+          printf("texturinggen: Tiles shape %d differs at (%d,%d)\n",
+                 params[4], x, y);
+          return result_TEST_FAILED;
+        }
+
+    /* measure the line on a hexagon's upright side, under a row of triangles
+     * and at a scale's tip */
+    zeros = 0;
+    if (params[4] == TEXTURING_TILES_HEXAGONS)
+      for (x = 0; x < 64; x++)
+        zeros += tiles[0][x] == 0;
+    else if (params[4] == TEXTURING_TILES_TRIANGLES)
+      for (y = 48; y < 80; y++)
+        zeros += tiles[0][y * TEXTURING_SIZE + 48] == 0;
+    else
+      for (y = 32; y < 64; y++)
+        zeros += tiles[0][y * TEXTURING_SIZE + 32] == 0;
+    if (zeros != 8)
+    {
+      printf("texturinggen: Tiles shape %d has a line of %d\n", params[4],
+             zeros);
+      return result_TEST_FAILED;
+    }
+
+    if (params[4] == TEXTURING_TILES_SCALES)
+      continue; /* these end in a step */
+
+    params[2] = 0;
+    params[3] = 100;
+    for (i = 0; i < (int) NELEMS(counts); i++)
+    {
+      params[0] = counts[i][0];
+      params[1] = counts[i][1];
+      rc = texturinggen_filter(TEXTURING_KIND_TILES, params, inputs,
+                               tiles[0]);
+      if (rc != result_OK)
+        return rc;
+
+      /* every middle here is at least 8 pixels from its shape's edge, over
+       * which it rises by 255; 3 is for rounding */
+      limit = 255 / 8 + 3;
+      low   = 255;
+      high  = 0;
+      for (y = 0; y < TEXTURING_SIZE; y++)
+        for (x = 0; x < TEXTURING_SIZE; x++)
+        {
+          v     = tiles[0][y * TEXTURING_SIZE + x];
+          right = tiles[0][y * TEXTURING_SIZE + ((x + 1) & m)];
+          below = tiles[0][((y + 1) & m) * TEXTURING_SIZE + x];
+          low   = MIN(low, v);
+          high  = MAX(high, v);
+          if (abs(right - v) > limit || abs(below - v) > limit)
+          {
+            printf("texturinggen: Tiles shape %d, %d by %d, is cut at "
+                   "(%d,%d)\n", params[4], params[0], params[1], x, y);
+            return result_TEST_FAILED;
+          }
+        }
+      if (low > limit || high < 255 - limit)
+      {
+        printf("texturinggen: Tiles shape %d, %d by %d, runs %d to %d\n",
+               params[4], params[0], params[1], low, high);
+        return result_TEST_FAILED;
+      }
+    }
+  }
+
+  return result_OK;
+}
+
 /* Run el, wrapped or not, over a noise tile moved by (dx,dy), and store what
  * comes out moved back again. */
 static result_t texturinggen_moved_effect(const effectstack_element_t *el,
@@ -1694,6 +1794,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_warp(tiles);
   if (rc == result_OK)
     rc = texturinggen_scatter(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_tiles(tiles);
   if (rc == result_OK)
     rc = texturinggen_wrap(tiles);
   if (rc == result_OK)

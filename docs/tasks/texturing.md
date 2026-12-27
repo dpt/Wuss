@@ -101,7 +101,7 @@ The graph window's menu has:
 
 - **Add**: puts a node at the pointer, from these submenus:
   - **Input**: Fill, Colours, Ramp, Seed and Picture.
-  - **Generate**: the 13 generators.
+  - **Generate**: the 14 generators.
   - **Adjust**: Tone, Curve, Relief and Warp.
   - **Combine**: Blend and Maths.
   - **Image**: Colourise, Effects and Seamless.
@@ -147,6 +147,15 @@ the lattice cells across the tile, so higher is finer.
 | Dots      | Scale, Size, Softness, Stagger |
 | Bricks    | Courses, Bricks, Mortar, Shade |
 | Scatter   | Scale, Size, Variation, Shape (Cone, Dome, Star or Ring), Overlap (Highest or Sum) |
+| Tiles     | Across, Down, Line, Softness, Shape (Hexagons, Triangles or Scales) |
+
+Tiles covers the tile with hexagons, triangles or overlapping scales. Across is
+the number of shapes in a row, and Down is the number of pairs of rows, as the
+rows must be even in number to tile. Hexagons and triangles are closest to
+regular when Down is about 0.6 of Across, such as 7 and 4. Line is the width in
+pixels of the dark line between shapes. Softness is how far the edge's fade
+reaches towards the middle, as a percentage. At 100 with a Relief node, the
+shapes look cut like gems, or like fish scales.
 
 Scatter strews shapes about, one at a random place in each lattice cell. Size
 is the largest radius, as a percentage of a cell. Variation makes some shapes
