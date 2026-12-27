@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Vein and Wires.
 - Texturing: a Seamless node, on the Add > Image menu, which makes a picture
   tile by one of two methods.
+- Texturing: a Normals node, on the Add > Image menu, which turns values into a
+  normal map for a 3D program.
 - Effecting and Texturing: six new effects. Hue turns the hue and changes the
   saturation and lightness. Invert swaps light for dark. Median removes specks
   but keeps edges. Erode grows the dark areas and Dilate the light ones. Edges

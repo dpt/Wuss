@@ -104,7 +104,7 @@ The graph window's menu has:
   - **Generate**: the 14 generators.
   - **Adjust**: Tone, Curve, Relief and Warp.
   - **Combine**: Blend and Maths.
-  - **Image**: Colourise, Effects and Seamless.
+  - **Image**: Colourise, Effects, Seamless and Normals.
 - **Duplicate** (`Ctrl-D`): copies the selected node, with its settings and
   the links into its inputs. You cannot duplicate the Output.
 - **Delete** (`Delete`): removes the selected node. You cannot delete the
@@ -223,6 +223,13 @@ The other nodes:
   suits most pictures. Border is the width of the strip that is mixed, as a
   percentage of the tile. Softness is the part of that strip that fades, and 0
   gives a hard cut.
+- **Normals**: turns its Height input into a normal map, which gives a 3D
+  program the way that each pixel's surface faces. Link it to the Output, then
+  use Save > Image. Red is light where the surface faces right, green where it
+  faces up and blue where it faces straight out. Strength sets how steep the
+  slopes are: at 100, the range 0 to 255 stands 16 pixels high. Set Swap green
+  to 1 for a program that expects green to be light where the surface faces
+  down. The map tiles if the Height input does.
 - **Picture**: an image from a file, stretched to fill the tile and made
   opaque. It gives flat grey until a load succeeds. Follow it with a Seamless
   if the picture does not tile.

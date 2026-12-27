@@ -59,7 +59,8 @@
  * reads as zero. A PNG or JPEG dropped on the graph window loads, stretched
  * to the tile, into the Picture node under the pointer or a new one there,
  * an image to feed Effects or the Output, by way of a Seamless node if its
- * edges do not meet.
+ * edges do not meet. A Normals node turns values into a normal map instead,
+ * for a 3D program.
  *
  * A SELECT drag moves the tiles, a crosshair marking each tile's top-left;
  * ADJUST steps the colour scheme. Menu >
@@ -108,6 +109,7 @@ static const char *const
   { "Height", "Base" },            /* Relief */
   { "Input", "Seed", "Displace" }, /* Warp */
   { "Image" },                     /* Seamless */
+  { "Height" },                    /* Normals */
   { "Image" },                     /* Output */
   { NULL },                        /* Colours */
   { NULL },                        /* Seed */
@@ -149,7 +151,8 @@ static const confdlg_desc_t texturing_confs[TEXTURING_NCONFS] =
   TEXTURING_CONF(TEXTURING_NODE_CURVE,  5),
   TEXTURING_CONF(TEXTURING_NODE_RELIEF, 4),
   TEXTURING_CONF(TEXTURING_NODE_WARP,   4),
-  TEXTURING_CONF(TEXTURING_NODE_SEAMLESS, 3)
+  TEXTURING_CONF(TEXTURING_NODE_SEAMLESS, 3),
+  TEXTURING_CONF(TEXTURING_NODE_NORMALS, 2)
 };
 
 enum
@@ -205,8 +208,8 @@ texturing_add_groups[] =
   { "Adjust",   4, { TEXTURING_NODE_TONE, TEXTURING_NODE_CURVE,
                      TEXTURING_NODE_RELIEF, TEXTURING_NODE_WARP } },
   { "Combine",  2, { TEXTURING_NODE_BLEND, TEXTURING_NODE_MATHS } },
-  { "Image",    3, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS,
-                     TEXTURING_NODE_SEAMLESS } }
+  { "Image",    4, { TEXTURING_NODE_COLOURISE, TEXTURING_NODE_EFFECTS,
+                     TEXTURING_NODE_SEAMLESS, TEXTURING_NODE_NORMALS } }
 };
 
 #define TEXTURING_NGROUPS ((int) NELEMS(texturing_add_groups))
@@ -1972,6 +1975,8 @@ static result_t texturing_init(texturing_task_t *task)
   wuss_window_set_title(win, "Warp");
   win = wuss_dialogue_window(task->confs[TEXTURING_NODE_SEAMLESS].dialogue);
   wuss_window_set_title(win, "Seamless");
+  win = wuss_dialogue_window(task->confs[TEXTURING_NODE_NORMALS].dialogue);
+  wuss_window_set_title(win, "Normals");
 
   /* the starting texture is no change */
   task->modified = false;

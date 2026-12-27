@@ -648,6 +648,93 @@ static result_t texturinggen_relief(int (*tiles)[TEXTURING_NPIXELS])
   return texturinggen_wraps(TEXTURING_NODE_RELIEF, oblique, 1, tiles);
 }
 
+/* Normals of nothing or of a flat tile face straight out. A pyramid's four
+ * sides face right, left, up and down, at 45 degrees where it rises 16 values
+ * a pixel. Swap green turns up and down about, every normal of noise is one
+ * unit long and it wraps. */
+static result_t texturinggen_normals(int (*tiles)[TEXTURING_NPIXELS])
+{
+  /* a point on each side of the pyramid, and its normal */
+  static const struct
+  {
+    int x, y;
+    int r, g, b;
+  }
+  sides[] =
+  {
+    { 136, 128, 218, 128, 218 },
+    { 120, 128,  38, 128, 218 },
+    { 128, 120, 128, 218, 218 },
+    { 128, 136, 128,  38, 218 },
+    {  10,  10, 128, 128, 255 }
+  };
+
+  result_t     rc;
+  int         *inputs[nodegraph_MAX_INPUTS] = { NULL };
+  int          params[TEXTURING_NPARAMS]    = { 100, 0 };
+  int          i, x, y, g;
+  unsigned int want;
+  int          red, green, blue, length;
+
+  rc = texturinggen_filter(TEXTURING_NODE_NORMALS, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    if ((unsigned int) tiles[1][i] != colour_rgb(128, 128, 255).primary)
+    {
+      printf("texturinggen: Normals of nothing are not flat\n");
+      return result_TEST_FAILED;
+    }
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    x           = abs(i % TEXTURING_SIZE - 128);
+    y           = abs(i / TEXTURING_SIZE - 128);
+    tiles[0][i] = MAX(255 - 16 * MAX(x, y), 0);
+  }
+  inputs[0] = tiles[0];
+  for (params[1] = 0; params[1] < 2; params[1]++)
+  {
+    rc = texturinggen_filter(TEXTURING_NODE_NORMALS, params, inputs, tiles[1]);
+    if (rc != result_OK)
+      return rc;
+    for (i = 0; i < (int) NELEMS(sides); i++)
+    {
+      g    = params[1] ? 256 - sides[i].g : sides[i].g;
+      want = colour_rgb(sides[i].r, g, sides[i].b).primary;
+      x    = tiles[1][sides[i].y * TEXTURING_SIZE + sides[i].x];
+      if ((unsigned int) x != want)
+      {
+        printf("texturinggen: Normals side %d, swap %d: %08X not %08X\n", i,
+               params[1], (unsigned int) x, want);
+        return result_TEST_FAILED;
+      }
+    }
+  }
+
+  params[0] = 400;
+  params[1] = 0;
+  texturinggen_noise(SEED, tiles[0]);
+  rc = texturinggen_filter(TEXTURING_NODE_NORMALS, params, inputs, tiles[1]);
+  if (rc != result_OK)
+    return rc;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    red    = (tiles[1][i] & 255) - 128;
+    green  = (tiles[1][i] >> 8 & 255) - 128;
+    blue   = (tiles[1][i] >> 16 & 255) - 128;
+    length = red * red + green * green + blue * blue;
+    if (abs(length - 127 * 127) > 2 * 127)
+    {
+      printf("texturinggen: Normals pixel %d has length %d squared\n", i,
+             length);
+      return result_TEST_FAILED;
+    }
+  }
+
+  return texturinggen_wraps(TEXTURING_NODE_NORMALS, params, 0, tiles);
+}
+
 /* The largest step in any channel between neighbours in an image, those over
  * its edges included. */
 static int texturinggen_step(const int *image)
@@ -1895,6 +1982,8 @@ result_t texturinggen_test(const char *resources)
     rc = texturinggen_curve(tiles[0], tiles[1]);
   if (rc == result_OK)
     rc = texturinggen_relief(tiles);
+  if (rc == result_OK)
+    rc = texturinggen_normals(tiles);
   if (rc == result_OK)
     rc = texturinggen_warp(tiles);
   if (rc == result_OK)

@@ -27,8 +27,8 @@ const char *texturing_node_names[TEXTURING_NNODES] =
 {
   "Clouds", "Marble", "Wood", "Cells", "Stone", "Weave", "Veins", "Checks",
   "Gradient", "Stripes", "Dots", "Bricks", "Scatter", "Tiles", "Tone",
-  "Blend", "Fill", "Maths", "Curve", "Relief", "Warp", "Seamless", "Output",
-  "Colours", "Seed", "Colourise", "Effects", "Picture", "Ramp"
+  "Blend", "Fill", "Maths", "Curve", "Relief", "Warp", "Seamless", "Normals",
+  "Output", "Colours", "Seed", "Colourise", "Effects", "Picture", "Ramp"
 };
 
 /* Each node's parameters are ints in its params[], edited by the dialogue
@@ -248,6 +248,11 @@ const confdlg_row_t texturing_rows[TEXTURING_NCONFS][TEXTURING_NPARAMS] =
       texturing_seamless_names },
     { "Border",     1,  50, 0, TEXTURING_PARAM(1) },
     { "Softness",   0, 100, 0, TEXTURING_PARAM(2) }
+  },
+  { /* Normals: how steep the slopes are, %, and whether green is light where
+     * the surface faces down the tile, not up it */
+    { "Strength",   0, 400, 0, TEXTURING_PARAM(0) },
+    { "Swap green", 0,   1, 0, TEXTURING_PARAM(1) }
   }
 };
 
@@ -306,6 +311,7 @@ const int texturing_defaults[TEXTURING_NNODES][TEXTURING_NPARAMS] =
   { 100, 315, 100,   1      }, /* Relief */
   { 32,   2,   4, TEXTURING_WARP_BOTH }, /* Warp */
   { TEXTURING_SEAMLESS_STRETCH, 15, 100 }, /* Seamless */
+  { 100,   0                }, /* Normals */
   { 0                     }, /* Output */
   { TEXTURING_SCHEME_SKY  }, /* Colours: scheme */
   { 0                     }, /* Seed: seed, as an int */
@@ -1268,6 +1274,17 @@ static result_t texturing_curve(const int *params, const int *in, int *out)
   return result_OK;
 }
 
+/* How much higher the pixel (dx, dy) on from (x, y) is than the one as far
+ * the other way, wrapped. */
+static int texturing_slope(const int *height, int x, int y, int dx, int dy)
+{
+  int m;
+
+  m = TEXTURING_SIZE - 1;
+  return height[((y + dy) & m) * TEXTURING_SIZE + ((x + dx) & m)] -
+         height[((y - dy) & m) * TEXTURING_SIZE + ((x - dx) & m)];
+}
+
 /* Light height, as Stone lights its own, and add the result to base into
  * out[]. The slope is taken between the pixels size toward and away from the
  * light, wrapped so that it still tiles. An unlinked input reads as 128.
@@ -1277,11 +1294,10 @@ static void texturing_relief(const int *params,
                              const int *base,
                              int       *out)
 {
-  int m, depth, light, highlights;
+  int depth, light, highlights;
   int dx, dy;
   int x, y, slope;
 
-  m          = TEXTURING_SIZE - 1;
   depth      = params[0] * 256 / 100;
   light      = CLAMP(params[1] / 45, 0, 7);
   highlights = params[2] * 256 / 100;
@@ -1290,13 +1306,39 @@ static void texturing_relief(const int *params,
   for (y = 0; y < TEXTURING_SIZE; y++)
     for (x = 0; x < TEXTURING_SIZE; x++)
     {
-      slope = 0;
-      if (height != NULL)
-        slope = height[((y + dy) & m) * TEXTURING_SIZE + ((x + dx) & m)] -
-                height[((y - dy) & m) * TEXTURING_SIZE + ((x - dx) & m)];
+      slope = height ? texturing_slope(height, x, y, dx, dy) : 0;
       if (slope > 0)
         slope = slope * highlights >> 8;
       *out++ = (base ? *base++ : 128) + (slope * depth >> 8);
+    }
+}
+
+/* Turn height (NULL for flat) into a normal map in out[]: the way that each
+ * pixel's surface faces, as a unit vector whose components, -1..1, are stored
+ * as 128 + 127 times each. Red is to the right, green up the tile and blue out
+ * of it. At 100% strength 0..255 stands 16 pixels high. params are
+ * Normals's. */
+static void texturing_normals(const int           *params,
+                              const int           *height,
+                              pixelfmt_rgba8888_t *out)
+{
+  double k;
+  int    x, y;
+  double nx, ny, scale;
+
+  k = params[0] / 3200.0; /* 16 / 256, halved as slopes span two pixels */
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      /* the surface faces away from the higher side */
+      nx = height ? texturing_slope(height, x, y, -1, 0) * k : 0.0;
+      ny = height ? texturing_slope(height, x, y, 0, 1) * k : 0.0;
+      if (params[1])
+        ny = -ny;
+      scale  = 127.0 / sqrt(nx * nx + ny * ny + 1.0);
+      *out++ = colour_rgb((int) (128.5 + nx * scale),
+                          (int) (128.5 + ny * scale),
+                          (int) (128.5 + scale)).primary;
     }
 }
 
@@ -1528,6 +1570,10 @@ static result_t texturing_evaluate(void       *state,
     texturing_seamless(n->params, n->out.image);
     break;
 
+  case TEXTURING_NODE_NORMALS:
+    texturing_normals(n->params, a, n->out.image);
+    break;
+
   case TEXTURING_NODE_OUTPUT:
     texturing_copy_image(inputs[0], n->ctx->pixels);
     break;
@@ -1615,6 +1661,8 @@ static const nodegraph_class_t texturing_classes[TEXTURING_NNODES] =
                  TEXTURING_TYPE_VALUES },
     TEXTURING_TYPE_VALUES, texturing_evaluate, texturing_destroy },
   { "Seamless", 1, { TEXTURING_TYPE_IMAGE }, TEXTURING_TYPE_IMAGE,
+    texturing_evaluate, texturing_destroy },
+  { "Normals", 1, { TEXTURING_TYPE_VALUES }, TEXTURING_TYPE_IMAGE,
     texturing_evaluate, texturing_destroy },
   { "Output", 1, { TEXTURING_TYPE_IMAGE }, nodegraph_NO_OUTPUT,
     texturing_evaluate, texturing_destroy },

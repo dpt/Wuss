@@ -48,6 +48,7 @@ enum
   TEXTURING_NODE_RELIEF,                  /* inputs height and base */
   TEXTURING_NODE_WARP,                    /* values pushed about */
   TEXTURING_NODE_SEAMLESS,                /* an image made to tile */
+  TEXTURING_NODE_NORMALS,                 /* values to a normal map */
   TEXTURING_NODE_OUTPUT,                 /* an image into the pixels */
   TEXTURING_NODE_COLOURS,                 /* scheme; no inputs */
   TEXTURING_NODE_SEED,                    /* seed; no inputs */
