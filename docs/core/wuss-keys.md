@@ -183,6 +183,7 @@ Direct keys:
 | doughnut                            | `[` `]`             | Major density down / up                                 |
 | doughnut                            | `,` `.`             | Minor density down / up                                 |
 | doughnut                            | `-` `=` `+`         | Tube density down / up                                  |
+| doughnut                            | `<` `>`             | Rotation speed down / up                                |
 | effecting                           | Delete              | Delete effect (list window)                             |
 | effecting                           | Return              | Apply the effects (stack window)                        |
 | effecting                           | Escape              | Reset the effects (stack window)                        |

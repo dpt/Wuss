@@ -32,18 +32,22 @@
  * takes the input focus); the wheel zooms in/out; an ADJUST drag spins the
  * torus directly, overriding the idle auto-rotation for as long as it's
  * held. Space also toggles pause; while paused the arrow keys step the
- * rotation. Menu > Tube picks the tube's thickness; Menu > Major density
+ * rotation. Menu > Speed picks how fast the idle rotation runs (< and >
+ * step it). Menu > Tube picks the tube's thickness; Menu > Major density
  * and Minor density pick how many points are sampled round the ring and
  * the tube ([ and ] step the major density, comma and full stop the
  * minor, minus and plus the tube); Menu > Randomise (^R)
  * picks every setting afresh; Menu > Reset (R) restores the starting
- * angles, zoom, tube, densities and colours; Menu > Save opens a Save As
- * dialogue (drag its icon onto a Filer window, or Save with a full path
- * already typed) that writes the window's content out. */
+ * angles, zoom, speed, tube, densities and colours; Menu > Save opens a
+ * Save As dialogue (drag its icon onto a Filer window, or Save with a full
+ * path already typed) that writes the window's content out. */
 typedef struct doughnut_task
 {
   taskapp_instance_t base;
-  wuss_menu_item_t   menu_items[8]; /* per-instance, not a shared static */
+  wuss_menu_item_t   menu_items[9]; /* per-instance, not a shared static */
+  wuss_menu_item_t   speed_items[5]; /* "Speed" submenu: one row per rate */
+  wuss_menu_t        speed_menu;
+  int                speed;   /* index into doughnut_speeds */
   wuss_menu_item_t   tube_items[4]; /* "Tube" submenu: one row per radius */
   wuss_menu_t        tube_menu;
   int                tube;    /* index into doughnut_tubes */
@@ -94,12 +98,30 @@ enum
   DOUGHNUT_MENU_SAVE = 0,
   DOUGHNUT_MENU_COLOURS,
   DOUGHNUT_MENU_PAUSE,
+  DOUGHNUT_MENU_SPEED,
   DOUGHNUT_MENU_TUBE,
   DOUGHNUT_MENU_MAJOR,
   DOUGHNUT_MENU_MINOR,
   DOUGHNUT_MENU_RANDOMISE,
   DOUGHNUT_MENU_RESET
 };
+
+/* "Speed" submenu rows: multiples of the normal idle rotation */
+static const struct
+{
+  const char *name;
+  double      scale;
+}
+doughnut_speeds[] =
+{
+  { "Very slow", 0.25 },
+  { "Slow",      0.5  },
+  { "Normal",    1.0  },
+  { "Fast",      2.0  },
+  { "Very fast", 4.0  }
+};
+
+#define DOUGHNUT_SPEED_NORMAL 2
 
 /* "Tube" submenu rows: tube radius R1, kept below DOUGHNUT_R2 so the hole
  * stays open */
@@ -225,6 +247,7 @@ static void doughnut_defaults(doughnut_task_t *task)
   task->a     = 1.0;
   task->b     = 1.0;
   task->zoom  = 1.0;
+  task->speed = DOUGHNUT_SPEED_NORMAL;
   task->tube  = DOUGHNUT_TUBE_CLASSIC;
   task->major = DOUGHNUT_DENSITY_DEFAULT;
   task->minor = DOUGHNUT_DENSITY_DEFAULT;
@@ -233,11 +256,12 @@ static void doughnut_defaults(doughnut_task_t *task)
   doughnut_palette_build(task);
 }
 
-/* pick the angles, tube, densities and colours afresh; zoom stays */
+/* pick the angles, speed, tube, densities and colours afresh; zoom stays */
 static void doughnut_randomise(doughnut_task_t *task)
 {
   task->a     = rng_range(&task->rng, 628) / 100.0;
   task->b     = rng_range(&task->rng, 628) / 100.0;
+  task->speed = rng_range(&task->rng, NELEMS(doughnut_speeds));
   task->tube  = rng_range(&task->rng, NELEMS(doughnut_tubes));
   task->major = rng_range(&task->rng, NELEMS(doughnut_densities));
   task->minor = rng_range(&task->rng, NELEMS(doughnut_densities));
@@ -266,6 +290,16 @@ static result_t doughnut_init(doughnut_task_t *task)
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, DOUGHNUT_MENU_PAUSE, "Pause",
                           wuss_MENU_ITEM_DASHED, "SPACE");
 
+  for (i = 0; i < NELEMS(task->speed_items); i++)
+    WUSS_MENU_ITEM(task->speed_items, i, doughnut_speeds[i].name,
+                   wuss_MENU_ITEM_NONE);
+
+  WUSS_MENU_TITLE(task->speed_menu, "Speed", task->speed_items,
+                 NELEMS(task->speed_items));
+
+  WUSS_MENU_ITEM_MENU(task->menu_items, DOUGHNUT_MENU_SPEED, "Speed",
+                      wuss_MENU_ITEM_NONE, &task->speed_menu);
+
   for (i = 0; i < NELEMS(task->tube_items); i++)
     WUSS_MENU_ITEM(task->tube_items, i, doughnut_tubes[i].name,
                    wuss_MENU_ITEM_NONE);
@@ -293,6 +327,7 @@ static result_t doughnut_init(doughnut_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->major_menu);
   WUSS_MENU_ITEM_MENU(task->menu_items, DOUGHNUT_MENU_MINOR, "Minor density",
                       wuss_MENU_ITEM_NONE, &task->minor_menu);
+  task->menu_items[DOUGHNUT_MENU_SPEED].shortcut = "< >";
   task->menu_items[DOUGHNUT_MENU_TUBE].shortcut  = "- +";
   task->menu_items[DOUGHNUT_MENU_MAJOR].shortcut = "[ ]";
   task->menu_items[DOUGHNUT_MENU_MINOR].shortcut = ", .";
@@ -419,6 +454,21 @@ static result_t doughnut_redraw(const wuss_event_t *event,
  * speed */
 #define DOUGHNUT_DRAG_SCALE 0.01
 
+/* bring every menu tick into line with the task, on screen too if open */
+static void doughnut_menu_update(doughnut_task_t *task)
+{
+  wuss_menu_handle_t h;
+
+  h = task->base.menu_handle;
+
+  wuss_menu_tick_item_live(h, &task->base.menu, DOUGHNUT_MENU_PAUSE,
+                           task->paused);
+  wuss_menu_tick_exclusive_live(h, &task->speed_menu, task->speed);
+  wuss_menu_tick_exclusive_live(h, &task->tube_menu, task->tube);
+  wuss_menu_tick_exclusive_live(h, &task->major_menu, task->major);
+  wuss_menu_tick_exclusive_live(h, &task->minor_menu, task->minor);
+}
+
 static result_t doughnut_mouse(doughnut_task_t    *task,
                                wuss_mouse_action_t action,
                                int                 x,
@@ -431,10 +481,7 @@ static result_t doughnut_mouse(doughnut_task_t    *task,
   case wuss_MOUSE_DOWN:
     if (button & wuss_BUTTON_MENU)
     {
-      wuss_menu_tick_exclusive(&task->tube_menu, task->tube);
-      wuss_menu_tick_exclusive(&task->major_menu, task->major);
-      wuss_menu_tick_exclusive(&task->minor_menu, task->minor);
-      wuss_menu_tick_item(&task->base.menu, DOUGHNUT_MENU_PAUSE, task->paused);
+      doughnut_menu_update(task);
 
       return wuss_menu_open_at_pointer(task->base.delegate, &task->base.menu,
                                        &task->base.menu_handle);
@@ -491,16 +538,16 @@ static result_t doughnut_idle(doughnut_task_t *task)
   if (task->paused || task->dragging)
     return result_OK; /* an ADJUST drag is driving a/b directly */
 
-  task->a += 0.04;
-  task->b += 0.02;
+  task->a += 0.04 * doughnut_speeds[task->speed].scale;
+  task->b += 0.02 * doughnut_speeds[task->speed].scale;
 
   wuss_window_invalidate_visible(task->base.window);
 
   return result_OK;
 }
 
-/* set *field (task->major, ->minor or ->tube) to index, clamped below
- * count, refreshing the live menu tick and the picture */
+/* set *field (task->major, ->minor, ->tube or ->speed) to index, clamped
+ * below count, refreshing the live menu tick and the picture */
 static result_t doughnut_density_set(doughnut_task_t *task,
                                      int             *field,
                                      wuss_menu_t     *menu,
@@ -515,10 +562,10 @@ static result_t doughnut_density_set(doughnut_task_t *task,
   return result_OK;
 }
 
-/* '[' ']' step the major density, ',' '.' the minor and '-' '+' the tube,
- * spinning or not. While paused, the arrow keys step the rotation: Up/Down about x (a),
- * Left/Right about z (b). Anything else, or an arrow while spinning, is
- * passed back unclaimed. */
+/* '[' ']' step the major density, ',' '.' the minor, '-' '+' the tube and
+ * '<' '>' the speed, spinning or not. While paused, the arrow keys step the
+ * rotation: Up/Down about x (a), Left/Right about z (b). Anything else, or
+ * an arrow while spinning, is passed back unclaimed. */
 static result_t doughnut_key(doughnut_task_t *task, int code)
 {
   switch (code)
@@ -542,6 +589,12 @@ static result_t doughnut_key(doughnut_task_t *task, int code)
   case '+': return doughnut_density_set(task, &task->tube, &task->tube_menu,
                                          NELEMS(doughnut_tubes),
                                          task->tube + 1);
+  case '<': return doughnut_density_set(task, &task->speed, &task->speed_menu,
+                                         NELEMS(doughnut_speeds),
+                                         task->speed - 1);
+  case '>': return doughnut_density_set(task, &task->speed, &task->speed_menu,
+                                         NELEMS(doughnut_speeds),
+                                         task->speed + 1);
   default:  break;
   }
 
@@ -568,8 +621,7 @@ static result_t doughnut_menu_select(doughnut_task_t    *task,
   if (wuss_menu_select_is(event, &task->base.menu, DOUGHNUT_MENU_PAUSE))
   {
     task->paused = !task->paused;
-    wuss_menu_tick_item_live(task->base.menu_handle, &task->base.menu,
-                             DOUGHNUT_MENU_PAUSE, task->paused);
+    doughnut_menu_update(task);
     return result_OK;
   }
 
@@ -582,15 +634,15 @@ static result_t doughnut_menu_select(doughnut_task_t    *task,
     else
       doughnut_defaults(task);
 
-    wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->tube_menu,
-                                  task->tube);
-    wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->major_menu,
-                                  task->major);
-    wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->minor_menu,
-                                  task->minor);
+    doughnut_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);
     return result_OK;
   }
+
+  if (event->data.menu_select.menu == &task->speed_menu)
+    return doughnut_density_set(task, &task->speed, &task->speed_menu,
+                                NELEMS(doughnut_speeds),
+                                event->data.menu_select.index);
 
   if (event->data.menu_select.menu == &task->major_menu)
     return doughnut_density_set(task, &task->major, &task->major_menu,

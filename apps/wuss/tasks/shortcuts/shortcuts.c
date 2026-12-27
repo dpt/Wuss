@@ -274,6 +274,8 @@ shortcuts[] =
   { "-",              "Less tube density"   },
   { "=",              "More tube density"   },
   { "+",              "More tube density"   },
+  { "<",              "Slower"              },
+  { ">",              "Faster"              },
   { "SELECT",         "Pause"               },
   { "ADJUST-drag",    "Rotate"              },
   { "Wheel",          "Zoom"                },
