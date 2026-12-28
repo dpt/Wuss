@@ -406,8 +406,13 @@ writes into the pixels that every node shares through `texturing_ctx_t`.
 
 The tile edge is a power of two (`TEXTURING_LOG2_SIZE`), so every lattice
 step is a shift and a mask. Every lattice is a power of two and every band
-count is a whole number, so the texture always tiles. Percentages become 8.8
-multipliers once per evaluation, not a divide per pixel.
+count is a whole number, so every generator tiles. Only an Expression or a
+Picture can bring in a seam. Percentages become 8.8 multipliers once per
+evaluation, not a divide per pixel.
+
+An Expression node keeps only its formula's text. Each evaluation compiles it
+to steps for a stack machine, then runs them at each pixel in 16.16 arithmetic
+that saturates.
 
 A muted node's output is a pointer to its input's, so muting copies nothing.
 With no linked input it gives nothing, and the nodes it feeds read that input
