@@ -109,19 +109,21 @@ g_games_tasks[] =
 },
 g_image_tasks[] =
 {
-  { "Bordering", bordering_app_create },
   { "Dithering", dithering_app_create },
   { "Effecting", effecting_app_create },
-  { "Extracting", extracting_app_create },
   { "Framing", framing_app_create },
   { "Gradient", gradient_app_create },
   { "Orbing", orbing_app_create },
   { "Painting", painting_app_create },
   { "Resizing", resizing_app_create },
-  { "Sparking", sparking_app_create },
-  { "Synthesising", synthesising_app_create },
-  { "Texturing", texturing_app_create },
   { "Viewing", viewing_app_create }
+},
+g_textures_tasks[] =
+{
+  { "Bordering", bordering_app_create },
+  { "Extracting", extracting_app_create },
+  { "Synthesising", synthesising_app_create },
+  { "Texturing", texturing_app_create }
 },
 g_tests_tasks[] =
 {
@@ -159,7 +161,8 @@ g_toys_tasks[] =
   { "Greebling", greebling_app_create },
   { "Oscillating", oscillating_app_create },
   { "Saturn", saturn_app_create },
-  { "Sofa", sofa_app_create }
+  { "Sofa", sofa_app_create },
+  { "Sparking", sparking_app_create }
 },
 g_system_tasks[] =
 {
@@ -549,6 +552,7 @@ g_task_categories[] =
 {
   { "Games",     g_games_tasks,     NELEMS(g_games_tasks)     },
   { "Image",     g_image_tasks,     NELEMS(g_image_tasks)     },
+  { "Textures",  g_textures_tasks,  NELEMS(g_textures_tasks)  },
   { "Tests",     g_tests_tasks,     NELEMS(g_tests_tasks)     },
   { "Toys",      g_toys_tasks,      NELEMS(g_toys_tasks)      },
   { "Text",      g_text_tasks,      NELEMS(g_text_tasks)      },

@@ -61,19 +61,19 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - [Minesweeping](https://github.com/dpt/Wuss/blob/main/docs/tasks/minesweeping.md) — minesweeper
   - Sudoku — sudoku
 - **Image**
-  - [Bordering](https://github.com/dpt/Wuss/blob/main/docs/tasks/bordering.md) — tiles for the border between two textures
   - [Dithering](https://github.com/dpt/Wuss/blob/main/docs/tasks/dithering.md) — error-diffusion dithering
   - [Effecting](https://github.com/dpt/Wuss/blob/main/docs/tasks/effecting.md) — bitmap effects
-  - [Extracting](https://github.com/dpt/Wuss/blob/main/docs/tasks/extracting.md) — a tile cut from a photograph
   - [Framing](https://github.com/dpt/Wuss/blob/main/docs/tasks/framing.md) — arrange images on a page
   - Gradient — gradient fills
   - [Orbing](https://github.com/dpt/Wuss/blob/main/docs/tasks/orbing.md) — lit sphere designer
   - [Painting](https://github.com/dpt/Wuss/blob/main/docs/tasks/painting.md) — bitmap painting
   - [Resizing](https://github.com/dpt/Wuss/blob/main/docs/tasks/resizing.md) — image resizing
-  - [Sparking](https://github.com/dpt/Wuss/blob/main/docs/tasks/sparking.md) — looping particle animations
+  - [Viewing](https://github.com/dpt/Wuss/blob/main/docs/tasks/viewing.md) — bitmap viewer
+- **Textures**
+  - [Bordering](https://github.com/dpt/Wuss/blob/main/docs/tasks/bordering.md) — tiles for the border between two textures
+  - [Extracting](https://github.com/dpt/Wuss/blob/main/docs/tasks/extracting.md) — a tile cut from a photograph
   - [Synthesising](https://github.com/dpt/Wuss/blob/main/docs/tasks/synthesising.md) — textures grown from a sample image
   - [Texturing](https://github.com/dpt/Wuss/blob/main/docs/tasks/texturing.md) — tileable procedural textures
-  - [Viewing](https://github.com/dpt/Wuss/blob/main/docs/tasks/viewing.md) — bitmap viewer
 - **Tests**
   - Icons — work-area icons
   - Keys — key input
@@ -102,6 +102,7 @@ The `wuss` app groups its tasks as the Apps menu does. The sources are in [`apps
   - Oscillating — Lissajous figures
   - Saturn — the Elite loading-screen planet
   - Sofa — rotating wireframe sofa and spaceship
+  - [Sparking](https://github.com/dpt/Wuss/blob/main/docs/tasks/sparking.md) — looping particle animations
 - **System**
   - Display — display mode picker
   - Palette — desktop palette swatch grid
