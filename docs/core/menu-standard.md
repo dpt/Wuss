@@ -128,4 +128,7 @@ The standard reserves these keys. Do not use them for anything else in a window.
 | Reset           | `R`     |
 | New game        | `N`     |
 
+Viewing is the exception: `Space` shows the next image there, so its Pause is
+`P`.
+
 Use `WUSS_MENU_ITEM_SHORTCUT`, so that the menu shows the key against the row.

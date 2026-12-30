@@ -258,6 +258,7 @@ Direct keys:
 | texturing                           | Delete              | Delete effect (list window)                             |
 | texturing                           | Escape              | Reset the effects (stack window)                        |
 | viewing                             | Space / Shift-Space | Next / previous image                                   |
+| viewing                             | P                   | Pause (an animation or a flashing screenshot)           |
 | viewing                             | `+` `=` / `-`       | Zoom in / out (not while tiled)                         |
 | viewing                             | `1`-`9`             | Zoom 100% to 900% (not while tiled)                     |
 | viewing                             | Arrows              | Scroll                                                  |

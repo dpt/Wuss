@@ -29,6 +29,7 @@ scroll the window.
 | Key                     | Does                                              |
 |-------------------------|---------------------------------------------------|
 | `Space` / `Shift-Space` | Shows the next or previous image in the directory |
+| `P`                     | Pauses or resumes an image that moves             |
 | `+` or `=` / `-`        | Zooms in or out, through 25% to 6400%             |
 | `1`-`9`                 | Zooms to 100% to 900%                             |
 | `Ctrl`-wheel            | Zooms in or out                                   |
@@ -57,9 +58,13 @@ tiled.
 - **Tile**: repeats the image over a window the size of the screen. Drag
   with SELECT to move the tiles.
 - **Reset origin**: puts the tiles back where they started.
+- **Pause**: holds an animated GIF on the frame it shows, or stops the flashing
+  of a ZX Spectrum screenshot. Each window pauses on its own, and the next
+  image shown in it starts unpaused.
 
 The menu shades **Stage**, **Scale view**, **Fit to screen** and **Fit to
-window** while the image is tiled, and **Reset origin** while it is not.
+window** while the image is tiled, and **Reset origin** while it is not. It
+shades **Pause** when the image does not move.
 
 ## Internals
 
@@ -78,8 +83,8 @@ If any cell of a screenshot flashes, `zxscreen_load` also gives a second
 bitmap with the ink and paper of those cells swapped. The idle tick swaps the
 two every 320ms, which is the Spectrum's 16 frames at 50Hz.
 
-The menu is built from a descriptor string on each open, with its ticks and
-shading. Its **Display** and **Colours** rows then point at submenus that
+The menu is built from a descriptor string on each open. `viewing_menu_update`
+sets its ticks and shading, then and after each change. Its **Display** and **Colours** rows then point at submenus that
 the task built once. They are marked `wuss_MENU_ITEM_BORROWED_SUBMENU`, so
 `wuss_menu_destroy` leaves them alone.
 

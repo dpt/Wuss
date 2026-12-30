@@ -711,6 +711,7 @@ shortcuts[] =
   { "Viewing",        NULL                  },
   { "Space",          "Next image"          },
   { "Shift-Space",    "Previous image"      },
+  { "P",              "Pause"               },
   { "+",              "Zoom in"             },
   { "-",              "Zoom out"            },
   { "1-9",            "Zoom 100% to 900%"   },

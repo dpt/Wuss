@@ -59,6 +59,8 @@ typedef struct viewing_task
                              * Spectrum screenshot, swapped with bitmap.base
                              * at each flash; NULL if nothing flashes */
   unsigned int   flash_due; /* time of the next flash */
+  int            paused;    /* nonzero: hold the frame or flash phase shown;
+                             * each image starts unpaused */
   int            alpha;     /* nonzero: bitmap has transparent pixels, so
                              * draw checks behind it */
   wuss_menu_t   *menu;      /* owned: MENU-button demo tree, built from a
@@ -99,7 +101,8 @@ enum
   VIEWING_MENU_COLOURS,
   VIEWING_MENU_STAGE,
   VIEWING_MENU_TILE,
-  VIEWING_MENU_RESET_ORIGIN
+  VIEWING_MENU_RESET_ORIGIN,
+  VIEWING_MENU_PAUSE
 };
 
 /* The image's size on screen at the current scale, rounded up as
@@ -439,6 +442,43 @@ static result_t viewing_info_update(viewing_task_t *ic)
   return wuss_info_set_rows(ic->info, rows, nrows);
 }
 
+/* Nonzero if the image moves: an animation or a flashing screenshot */
+static int viewing_moves(const viewing_task_t *ic)
+{
+  return ic->anim.nframes > 0 || ic->flash != NULL;
+}
+
+/* Bring every tick and shade into line with the task, on screen too if the
+ * menu is open */
+static void viewing_menu_update(viewing_task_t *ic)
+{
+  wuss_menu_handle_t handle;
+
+  if (ic->menu == NULL)
+    return; /* not opened yet */
+
+  handle = ic->base.menu_handle;
+  wuss_menu_tick_item_live(handle, ic->menu, VIEWING_MENU_STAGE, ic->stage);
+  wuss_menu_disable_item_live(handle, ic->menu, VIEWING_MENU_STAGE, ic->tile);
+  wuss_menu_tick_item_live(handle, ic->menu, VIEWING_MENU_TILE, ic->tile);
+  wuss_menu_disable_item_live(handle, ic->menu, VIEWING_MENU_RESET_ORIGIN,
+                              !ic->tile);
+  wuss_menu_tick_item_live(handle, ic->menu, VIEWING_MENU_PAUSE, ic->paused);
+  wuss_menu_disable_item_live(handle, ic->menu, VIEWING_MENU_PAUSE,
+                              !viewing_moves(ic));
+  displaymenu_disable_scale(&ic->display, handle, ic->tile);
+}
+
+/* Pause or resume an image that moves */
+static void viewing_toggle_pause(viewing_task_t *ic)
+{
+  if (!viewing_moves(ic))
+    return;
+
+  ic->paused = !ic->paused;
+  viewing_menu_update(ic);
+}
+
 /* Free the image shown */
 static void viewing_release(viewing_task_t *ic)
 {
@@ -479,6 +519,8 @@ static result_t viewing_take(viewing_task_t      *ic,
     ic->flash     = flash;
     ic->flash_due = wuss_get_time(ic->base.wuss) + zxscreen_FLASH_MS;
   }
+  ic->paused = 0;
+  viewing_menu_update(ic);
 
   rc = viewing_fit(ic);
   if (rc != result_OK)
@@ -683,8 +725,8 @@ static result_t viewing_fit_view(viewing_task_t *ic, int to_screen)
 }
 
 /* Arrows, Page Up/Down and Home/End scroll the image; Space shows the next
- * image in the directory and Shift-Space the previous one; + and - zoom and
- * 1 to 9 set the scale to 100% to 900% */
+ * image in the directory and Shift-Space the previous one; P pauses, as Space
+ * is taken; + and - zoom and 1 to 9 set the scale to 100% to 900% */
 static result_t viewing_key(viewing_task_t *ic, const wuss_event_t *event)
 {
   box_t content;
@@ -707,6 +749,11 @@ static result_t viewing_key(viewing_task_t *ic, const wuss_event_t *event)
   case ' ':
     return viewing_page(ic,
              (event->data.key.modifiers & wuss_KEY_MOD_SHIFT) ? -1 : 1);
+
+  case 'p':
+  case 'P':
+    viewing_toggle_pause(ic);
+    break;
 
   case wuss_KEY_UP:
     wuss_window_scroll_by(ic->base.window, POINT(0, -VIEWING_SCROLL_STEP));
@@ -771,8 +818,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
   int          i;
 
   rc = wuss_menu_create_from_desc(&m,
-         "Viewing, Info, Display, Colours, !~Stage, !Tile, ~Reset origin",
-         ic->stage, ic->tile, ic->tile, !ic->tile);
+         "Viewing, Info, Display, Colours, Stage, Tile, Reset origin, |Pause");
   if (rc != result_OK)
     return rc;
 
@@ -801,6 +847,11 @@ static result_t viewing_open_menu(viewing_task_t *ic)
       it->window = wuss_info_window(ic->info); /* borrowed, as below */
       continue;
     }
+    if (strcmp(it->text, "Pause") == 0)
+    {
+      it->shortcut = "P"; /* a descriptor cannot give one */
+      continue;
+    }
     if (strcmp(it->text, "Display") == 0)
       it->submenu = &ic->display.menu;
     else if (strcmp(it->text, "Colours") == 0)
@@ -813,6 +864,7 @@ static result_t viewing_open_menu(viewing_task_t *ic)
 
   wuss_menu_destroy(ic->menu);
   ic->menu = m;
+  viewing_menu_update(ic);
 
   return wuss_menu_open_at_pointer(ic->base.delegate, ic->menu,
                                    &ic->base.menu_handle);
@@ -857,8 +909,7 @@ static result_t viewing_mouse(viewing_task_t *ic, const wuss_event_t *event)
 
 /* Turn tiling on or off, shading the rows that apply only to the other mode,
  * and refit the window: to the screen, or back to the image */
-static result_t viewing_toggle_tile(viewing_task_t    *ic,
-                                    const wuss_menu_t *menu)
+static result_t viewing_toggle_tile(viewing_task_t *ic)
 {
   result_t rc;
   box_t    visible;
@@ -867,15 +918,7 @@ static result_t viewing_toggle_tile(viewing_task_t    *ic,
   ic->tile     = !ic->tile;
   ic->dragging = 0;
   viewing_title(ic);
-
-  wuss_menu_tick_item_live(ic->base.menu_handle, menu, VIEWING_MENU_TILE,
-                           ic->tile);
-  wuss_menu_disable_item_live(ic->base.menu_handle, menu, VIEWING_MENU_STAGE,
-                              ic->tile);
-  wuss_menu_disable_item_live(ic->base.menu_handle, menu,
-                              VIEWING_MENU_RESET_ORIGIN, !ic->tile);
-
-  displaymenu_disable_scale(&ic->display, ic->base.menu_handle, ic->tile);
+  viewing_menu_update(ic);
 
   /* a resize stops at the screen's edge, so start from its top left */
   if (ic->tile)
@@ -906,10 +949,10 @@ static void viewing_idle(viewing_task_t *ic)
 {
   unsigned int now;
 
-  if (ic->base.window == NULL)
+  if (ic->base.window == NULL || ic->paused)
     return;
 
-  now = wuss_get_time(ic->base.wuss);
+  now =wuss_get_time(ic->base.wuss);
   if (ic->anim.nframes > 0)
   {
     if (!bitmap_anim_tick(&ic->anim, now))
@@ -958,11 +1001,16 @@ static result_t viewing_handle(wuss_window_t      *window,
     if (menu == ic->menu && index == VIEWING_MENU_STAGE)
     {
       ic->stage = !ic->stage;
-      wuss_menu_tick_item_live(ic->base.menu_handle, menu, index, ic->stage);
+      viewing_menu_update(ic);
       return viewing_fit(ic);
     }
+    if (menu == ic->menu && index == VIEWING_MENU_PAUSE)
+    {
+      viewing_toggle_pause(ic);
+      return result_OK;
+    }
     if (menu == ic->menu && index == VIEWING_MENU_TILE)
-      return viewing_toggle_tile(ic, menu);
+      return viewing_toggle_tile(ic);
     if (menu == ic->menu && index == VIEWING_MENU_RESET_ORIGIN)
     {
       ic->origin = POINT(0, 0);
