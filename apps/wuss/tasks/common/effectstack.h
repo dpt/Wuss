@@ -77,6 +77,7 @@ result_t effectstack_apply_element(const effectstack_element_t *el,
 
 #ifdef WUSS_APP
 
+#include "utils/rng.h"
 #include "wuss/gadget/gridview.h"
 #include "wuss/icon-spec.h"
 #include "wuss/menu.h"
@@ -116,6 +117,9 @@ typedef struct effectstack
   int                       level;  /* percent of the chain in the result */
   int                       wrap;   /* the source is a tile; the owner may set
                                      * this after effectstack_init */
+  struct effectstack       *undo;   /* owned: the elements and level before
+                                     * the last change, or NULL */
+  rng_t                     rng;    /* for Randomise and Mutate */
   bitmap_t                  chain;  /* owned base: source through stack */
   bitmap_t                  result; /* owned base: chain blended */
 
@@ -169,6 +173,24 @@ result_t effectstack_copy(effectstack_t *stack, const effectstack_t *from);
 
 /* Empty the stack and reset the level to 100%. */
 void effectstack_reset(effectstack_t *stack);
+
+/* Replace the stack with two to four different effects at random settings, at
+ * level 100%. Never picks Clear, which would hide the image. */
+result_t effectstack_randomise(effectstack_t *stack);
+
+/* Nudge the settings of every effect that has some; can_mutate is zero when
+ * none has. */
+int effectstack_can_mutate(const effectstack_t *stack);
+void effectstack_mutate(effectstack_t *stack);
+
+/* Swap the stack with the one before the last add, delete, move, reset,
+ * randomise or mutate, so that a second undo puts it back. A change of
+ * settings or level is not kept on its own. */
+int effectstack_can_undo(const effectstack_t *stack);
+void effectstack_undo(effectstack_t *stack);
+
+/* Drop the undo, as when the source it ran over has gone. */
+void effectstack_forget(effectstack_t *stack);
 
 /* Handle event for the list window, its pane, the dialogues and the menus
  * the pane opens. Return non-zero when it was the stack's, with *rc set. A

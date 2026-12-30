@@ -60,6 +60,9 @@ Level, Reset and Apply are shaded while the stack is empty.
 - **Save ⇒** (`F3`): saves the result as a PNG, named
   `<image>-effects.png`. Drag the Save As icon to another task to send it
   the result as an image.
+- **Undo** (`F8`): goes back to the stack before the last add, delete, move,
+  Mutate, Randomise or Reset. A second Undo returns to the newer stack. A
+  change of settings or level has no undo of its own. Apply clears the undo.
 - **Histogram**: opens a histogram of the result. It shows Luma, Red, Green
   or Blue, and can be cumulative.
 - **Display ⇒**: **Dithering** picks Nearest, Bayer or Blue noise for a
@@ -68,6 +71,11 @@ Level, Reset and Apply are shaded while the stack is empty.
   its window.
 - **Mask ⇒**: **Edit mask** (`T`), **Save mask ⇒** and **Clear mask**. See
   [maskedit](maskedit.md).
+- **Mutate** (`M`): moves the settings of every effect in the stack a little.
+  It is shaded when no effect has settings.
+- **Randomise** (`Ctrl-R`): replaces the stack with two to four different
+  effects at random settings. It never picks Clear, which would hide the image.
+- **Reset** (`R`): empties the stack, as the pane's Reset does.
 
 `+` or `=` zooms in and `-` zooms out, through 25% to 6400%. `1` to `9` set
 the zoom to 100% to 900%. Ctrl and the wheel zoom too. A zoom

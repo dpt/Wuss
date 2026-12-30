@@ -49,6 +49,12 @@ static void effecting_menu_update(effecting_task_t *ec)
                               maskedit_mask(&ec->mask) == NULL);
   wuss_menu_disable_item_live(h, &ec->mask_menu, EFFECTING_MASK_CLEAR,
                               maskedit_mask(&ec->mask) == NULL);
+  wuss_menu_disable_item_live(h, &ec->base.menu, EFFECTING_MENU_UNDO,
+                              !effectstack_can_undo(&ec->stack));
+  wuss_menu_disable_item_live(h, &ec->base.menu, EFFECTING_MENU_MUTATE,
+                              !effectstack_can_mutate(&ec->stack));
+  wuss_menu_disable_item_live(h, &ec->base.menu, EFFECTING_MENU_RESET,
+                              ec->stack.nelements == 0);
 }
 
 /* maskedit_changed_fn_t: re-apply through the new mask. opaque is the
@@ -71,6 +77,7 @@ static void effecting_changed(void *opaque, int rechain)
   ec = opaque;
 
   effecting_update(ec, rechain);
+  effecting_menu_update(ec);
 }
 
 /* effectstack_apply_fn_t: makes the result the new source and empties the
@@ -88,6 +95,10 @@ static void effecting_apply(void *opaque)
          (size_t) ec->source.rowbytes * ec->source.size.h);
 
   effectstack_reset(&ec->stack);
+
+  /* undo would run the old stack over its own result */
+  effectstack_forget(&ec->stack);
+  effecting_menu_update(ec);
 }
 
 /* ----- files ----- */
@@ -245,6 +256,8 @@ static void effecting_build_menus(effecting_task_t *task)
                         wuss_scaleview_window(task->scaleview));
 
   taskapp_save_row(&task->base, task->menu_items, EFFECTING_MENU_SAVE, 0);
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, EFFECTING_MENU_UNDO, "Undo",
+                          wuss_MENU_ITEM_DASHED, "F8");
   WUSS_MENU_ITEM(task->menu_items, EFFECTING_MENU_HISTOGRAM, "Histogram",
                  wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_DISPLAY, "Display",
@@ -260,6 +273,13 @@ static void effecting_build_menus(effecting_task_t *task)
                   NELEMS(task->mask_items));
   WUSS_MENU_ITEM_MENU(task->menu_items, EFFECTING_MENU_MASK, "Mask", 0,
                       &task->mask_menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, EFFECTING_MENU_MUTATE, "Mutate",
+                          wuss_MENU_ITEM_DASHED, "M");
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, EFFECTING_MENU_RANDOMISE,
+                          "Randomise", 0, "^R");
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, EFFECTING_MENU_RESET, "Reset", 0,
+                          "R");
 
   WUSS_MENU_TITLE(task->base.menu, "Effecting", task->menu_items,
                   NELEMS(task->menu_items));
@@ -374,9 +394,36 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
     return result_OK;
   }
 
-  if (menu == &ec->base.menu && index == EFFECTING_MENU_HISTOGRAM &&
-      ec->base.window != NULL)
-    return histview_open(&ec->histogram, ec->base.window, &ec->stack.result);
+  if (menu == &ec->base.menu)
+  {
+    if (ec->base.window == NULL)
+      return result_OK;
+
+    switch (index)
+    {
+    case EFFECTING_MENU_UNDO:
+      effectstack_undo(&ec->stack);
+      return result_OK;
+
+    case EFFECTING_MENU_HISTOGRAM:
+      return histview_open(&ec->histogram, ec->base.window,
+                           &ec->stack.result);
+
+    case EFFECTING_MENU_MUTATE:
+      effectstack_mutate(&ec->stack);
+      return result_OK;
+
+    case EFFECTING_MENU_RANDOMISE:
+      return effectstack_randomise(&ec->stack);
+
+    case EFFECTING_MENU_RESET:
+      effectstack_reset(&ec->stack);
+      return result_OK;
+
+    default:
+      return result_OK;
+    }
+  }
 
   if (menu == &ec->mask_menu && index == EFFECTING_MASK_EDIT &&
       ec->base.window != NULL)

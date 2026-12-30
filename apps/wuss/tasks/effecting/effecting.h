@@ -20,14 +20,19 @@
 
 #define EFFECTING_MAX_NAME_LEN TASKAPP_IMAGE_NAME_MAX
 
-/* menu rows: File reduces to Save, View to Histogram and Display; Mask is
- * the object */
+/* menu rows: File reduces to Save, Edit to Undo, View to Histogram and
+ * Display; the objects are the Mask and the effect stack, whose rows are
+ * Mutate, Randomise and Reset */
 enum
 {
   EFFECTING_MENU_SAVE,
+  EFFECTING_MENU_UNDO,
   EFFECTING_MENU_HISTOGRAM,
   EFFECTING_MENU_DISPLAY,
   EFFECTING_MENU_MASK,
+  EFFECTING_MENU_MUTATE,
+  EFFECTING_MENU_RANDOMISE,
+  EFFECTING_MENU_RESET,
   EFFECTING_MENU__LIMIT
 };
 
@@ -43,11 +48,12 @@ enum
 /* window's task: a PNG or JPEG dropped on its icon or window (DataLoad) is
  * run through an effect stack (see effectstack.h). SELECT toggles between
  * the result and the original. Menu sets the dithering used on paletted
- * screens, shows the result's histogram, edits the mask or writes the result
- * as a PNG. The stack window edits the stack;
- * its Apply makes the result permanent and Reset discards it. A mask (see
- * maskedit.h) limits where the stack applies; while it is edited the image
- * window's pointer paints it. Every change re-applies at once. */
+ * screens, shows the result's histogram, edits the mask, randomises, mutates,
+ * resets or undoes the stack or writes the result as a PNG. The stack window
+ * edits the stack; its Apply makes the result permanent and Reset discards
+ * it. A mask (see maskedit.h) limits where the stack applies; while it is
+ * edited the image window's pointer paints it. Every change re-applies at
+ * once. */
 typedef struct effecting_task
 {
   taskapp_instance_t base;
