@@ -192,6 +192,23 @@ static result_t mouse_move(wuss_t *wuss, point_t p, wuss_window_t **hit)
    * early return -- a furniture hover still counts as "inside the window". */
   wuss__pointer_set_window(wuss, win);
 
+#ifdef WUSS_ICONS
+  /* a slider drag keeps tracking the pointer wherever it strays, matching a
+   * furniture sausage drag: over other windows, furniture and bare screen */
+  if (wuss->pressed.icon != NULL &&
+      wuss->pressed.icon->spec.type == wuss_ICON_TYPE_SLIDER)
+  {
+    wuss_icon_t *icon;
+
+    icon = wuss->pressed.icon;
+    win  = wuss->pressed.window;
+
+    wuss__icon_set_value(win, icon, wuss__slider_value_for_point(win, icon, p));
+
+    return wuss__icon_deliver(win, icon, wuss_MOUSE_MOVE, wuss_BUTTON_SELECT);
+  }
+#endif
+
   if (win == NULL)
   {
 #ifdef WUSS_ICONS
@@ -223,29 +240,6 @@ static result_t mouse_move(wuss_t *wuss, point_t p, wuss_window_t **hit)
     wuss_event_t event;
 
     doc_point = wuss__screen_to_doc(win, POINT(x, y));
-
-#ifdef WUSS_ICONS
-    /* a slider drag keeps tracking the pointer even once it strays outside
-     * the icon's own bbox, matching a furniture sausage drag */
-    if (wuss->pressed.icon != NULL && wuss->pressed.window == win &&
-        wuss->pressed.icon->spec.type == wuss_ICON_TYPE_SLIDER)
-    {
-      wuss_icon_t *icon;
-
-      icon = wuss->pressed.icon;
-
-      wuss__icon_set_value(win, icon,
-                           wuss__slider_value_for_point(win, icon,
-                                                        POINT(x, y)));
-
-      event.kind             = wuss_EVENT_ICON;
-      event.data.icon.icon   = icon;
-      event.data.icon.action = wuss_MOUSE_MOVE;
-      event.data.icon.button = wuss_BUTTON_SELECT;
-      event.data.icon.value  = icon->value;
-      return wuss__deliver(win->task, win, &event);
-    }
-#endif
 
 #ifdef WUSS_ICONS
     {
