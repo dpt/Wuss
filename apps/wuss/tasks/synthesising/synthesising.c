@@ -38,6 +38,10 @@
  * instead if a slow machine stutters. */
 #define SYNTHESISING_WORK (400000)
 
+/* The window shows the texture repeated this many times each way, so that
+ * any seam would show */
+#define SYNTHESISING_REPEAT (2)
+
 /* Main menu rows */
 enum
 {
@@ -53,6 +57,7 @@ enum
 
 /* ----------------------------------------------------------------------- */
 
+/* Powers of two, as synthesising_mouse wraps the origin by masking */
 static const int synthesising_sizes[] = { 64, 128, 256, 512, 1024 };
 static const char *const synthesising_size_names[] =
 {
@@ -79,9 +84,10 @@ static const char *const synthesising_pass_names[] =
 
 /* Window's task: an image dropped on its icon or window (DataLoad) is the
  * sample from which DPTLib's synth makes a texture that tiles. The work is
- * done a step at a time on idle events and the window shows it form. MENU
- * picks the settings, and every change starts again. Save writes the texture
- * as a PNG. */
+ * done a step at a time on idle events and the window shows it form, tiled.
+ * A SELECT drag moves the tiles, a crosshair marking each tile's top-left.
+ * MENU picks the settings, and every change starts again. Save writes one
+ * tile as a PNG. */
 typedef struct synthesising_task
 {
   taskapp_instance_t base;
@@ -97,6 +103,9 @@ typedef struct synthesising_task
   int                side;   /* of the result, in pixels */
   synth_params_t     params;
   screen_dither_t    dithering; /* how the result is blitted to the screen */
+  point_t            origin;   /* a tile's top-left, within one tile */
+  point_t            grab;     /* pointer position at the last drag event */
+  int                dragging; /* SELECT held: pointer moves drag origin */
 
   char               path[DPTLIB_MAXPATH]; /* the sample's file */
   char               name[SYNTHESISING_MAX_NAME_LEN]; /* its leafname, less
@@ -149,11 +158,34 @@ static void synthesising_menu_update(synthesising_task_t *task)
                                                    task->params.passes));
 }
 
+/* Redraw changed, a box of the result, in every tile on show. */
+static void synthesising_invalidate(synthesising_task_t *task,
+                                    const box_t         *changed)
+{
+  point_t scroll;
+  box_t   content;
+  int     x1, y1;
+  int     x, y;
+  box_t   box;
+
+  wuss_window_get_scroll(task->base.window, &scroll);
+  wuss_window_get_content_bounds(task->base.window, &content);
+  x1 = scroll.x + content.x1 - content.x0;
+  y1 = scroll.y + content.y1 - content.y0;
+
+  /* in document coordinates; tiles scrolled out of view are clipped away */
+  for (y = task->origin.y - task->side; y < y1; y += task->side)
+    for (x = task->origin.x - task->side; x < x1; x += task->side)
+    {
+      box_translated(changed, x, y, &box);
+      wuss_window_invalidate(task->base.window, &box);
+    }
+}
+
 /* Do some of the work and show it. */
 static void synthesising_step(synthesising_task_t *task, int npixels)
 {
-  box_t   changed;
-  point_t scroll;
+  box_t changed;
 
   if (task->synth == NULL || task->base.window == NULL)
     return;
@@ -164,12 +196,7 @@ static void synthesising_step(synthesising_task_t *task, int npixels)
     task->synth = NULL;
   }
 
-  wuss_window_get_scroll(task->base.window, &scroll);
-  changed.x0 -= scroll.x;
-  changed.y0 -= scroll.y;
-  changed.x1 -= scroll.x;
-  changed.y1 -= scroll.y;
-  wuss_window_invalidate(task->base.window, &changed);
+  synthesising_invalidate(task, &changed);
 }
 
 /* Do the rest of the work, before the result leaves the task. */
@@ -208,14 +235,22 @@ static result_t synthesising_restart(synthesising_task_t *task)
     free(task->result.base);
     task->result = result;
 
+    /* the new tile may be smaller */
+    task->origin.x &= task->side - 1;
+    task->origin.y &= task->side - 1;
+
     rc = task_window_fit(task->base.delegate, &task->base.window,
                          "Synthesising",
-                         wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE |
-                         wuss_WINDOW_GRAB_SCROLL,
-                         wuss_NO_BACKDROP, /* the result covers it all */
-                         size, SIZE2D(0, 0));
+                         wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE,
+                         wuss_NO_BACKDROP, /* the tiles cover it all */
+                         SIZE2D(size.w * SYNTHESISING_REPEAT,
+                                size.h * SYNTHESISING_REPEAT),
+                         SIZE2D(0, 0));
     if (rc != result_OK)
       return rc;
+
+    /* see synthesising_mouse */
+    wuss_window_set_pointer(task->base.window, wuss_POINTER_SHAPE_GRAB);
   }
 
   rc = synth_create(NULL, &task->sample, &task->result, &task->params,
@@ -429,20 +464,61 @@ static result_t synthesising_redraw(synthesising_task_t *task,
                                     const wuss_event_t  *event)
 {
   const box_t *bounds;
-  point_t      origin;
+  const box_t *content;
+  point_t      base;
 
   if (task->result.base == NULL)
     return result_OK; /* unreachable: the window opens with the first sample */
 
-  bounds = event->data.redraw.bounds;
-  origin = POINT(bounds->x0 - event->data.redraw.scroll.x,
-                 bounds->y0 - event->data.redraw.scroll.y);
+  bounds  = event->data.redraw.bounds;
+  content = event->data.redraw.content;
+  base    = POINT(bounds->x0 - event->data.redraw.scroll.x + task->origin.x,
+                  bounds->y0 - event->data.redraw.scroll.y + task->origin.y);
   if (task->alpha)
-    task_draw_checks(event->data.redraw.scr, bounds, origin);
+    task_draw_checks(event->data.redraw.scr, content, base);
 
-  return screen_copy_bitmap_dithered(event->data.redraw.scr, origin.x,
-                                     origin.y, &task->result,
-                                     task->dithering);
+  return task_draw_tiles(event->data.redraw.scr, content, &task->result, base,
+                         task->dithering);
+}
+
+/* MENU opens the menu and a SELECT drag moves the tile origin. */
+static result_t synthesising_mouse(synthesising_task_t *task,
+                                   const wuss_event_t  *event)
+{
+  point_t point;
+
+  point = event->data.mouse.point;
+
+  if (event->data.mouse.action == wuss_MOUSE_UP)
+  {
+    task->dragging = 0;
+  }
+  else if (event->data.mouse.action == wuss_MOUSE_DOWN)
+  {
+    if (event->data.mouse.button & wuss_BUTTON_MENU)
+    {
+      synthesising_menu_update(task);
+      return wuss_menu_open_at_pointer(task->base.delegate, &task->base.menu,
+                                       &task->base.menu_handle);
+    }
+    if (event->data.mouse.button & wuss_BUTTON_SELECT)
+    {
+      task->dragging = 1;
+      task->grab     = point;
+    }
+  }
+  else if (task->dragging) /* wuss_MOUSE_MOVE */
+  {
+    /* the side is a power of two, so masking wraps both signs */
+    task->origin.x = (task->origin.x + point.x - task->grab.x) &
+                     (task->side - 1);
+    task->origin.y = (task->origin.y + point.y - task->grab.y) &
+                     (task->side - 1);
+    task->grab     = point;
+    wuss_window_invalidate_visible(task->base.window);
+  }
+
+  return result_OK;
 }
 
 static result_t synthesising_menu_select(synthesising_task_t *task,
@@ -500,17 +576,7 @@ static result_t synthesising_handle(wuss_window_t      *window,
     return result_OK;
 
   case wuss_EVENT_MOUSE:
-    if (event->data.mouse.action != wuss_MOUSE_DOWN)
-      return result_OK;
-
-    if (event->data.mouse.button & wuss_BUTTON_MENU)
-    {
-      synthesising_menu_update(task);
-      return wuss_menu_open_at_pointer(task->base.delegate, &task->base.menu,
-                                       &task->base.menu_handle);
-    }
-
-    return wuss_drag_start_grab(task->base.window);
+    return synthesising_mouse(task, event);
 
   case wuss_EVENT_MENU_SELECT:
     return synthesising_menu_select(task, event);

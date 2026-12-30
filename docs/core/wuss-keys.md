@@ -369,10 +369,11 @@ Notes:
 | pinboard                             | SELECT / ADJUST               | Select / toggle a pin                                             |
 | pinboard                             | Double SELECT / SELECT-drag   | Open / move a pin                                                 |
 | pinboard                             | Shift and drop                | Set the image as the backdrop                                     |
-| bordering resizing synthesising viewing | SELECT-drag                   | Pan the image (viewing tiled: move the tiles)                     |
+| bordering resizing viewing           | SELECT-drag                   | Pan the image (viewing tiled: move the tiles)                     |
 | sofa                                 | SELECT / ADJUST               | Pause / next model                                                |
 | sparking                             | SELECT-drag / ADJUST-drag     | Move the emitter / attractor                                      |
 | sudoku                               | SELECT / ADJUST               | Move the cursor, then next / previous digit                       |
+| synthesising                         | SELECT-drag                   | Move the tile's origin                                            |
 | texturing                            | SELECT-drag / ADJUST          | Move the tile's origin / next colours                             |
 | texturing                            | SELECT-drag / Double SELECT   | Move a node or link / edit a node (graph window)                  |
 | zxtask                               | Ctrl-Wheel                    | Double size (up), single size (down)                              |

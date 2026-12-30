@@ -660,7 +660,7 @@ shortcuts[] =
   { "Synthesising",   NULL                  },
   { "F3",             "Save"                },
   { "Ctrl-R",         "Randomise"           },
-  { "SELECT-drag",    "Pan image"           },
+  { "SELECT-drag",    "Move tile origin"    },
   { "Texturing",      NULL                  },
   { "F3",             "Save"                },
   { "M",              "Mutate"              },

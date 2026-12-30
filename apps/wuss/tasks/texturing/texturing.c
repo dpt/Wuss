@@ -44,9 +44,6 @@
  * any seam would show. */
 #define TEXTURING_REPEAT 2
 
-/* Arm length of the crosshair marking each tile's top-left. */
-#define TEXTURING_CROSS 3
-
 /* Fills the content area with a procedural texture that tiles seamlessly:
  * every noise lattice wraps at the tile edge. The texture is the output of a
  * node graph (see texturing-gen.h): generators and constant Fills feed Tone,
@@ -857,51 +854,18 @@ static result_t texturing_rechain(texturing_task_t       *task,
 
 /* ----------------------------------------------------------------------- */
 
-/* Draw a small crosshair centred on p: black, with a white centre line, so
- * it shows on any texture. */
-static void texturing_crosshair(screen_t *scr, point_t p)
-{
-  const int r = TEXTURING_CROSS;
-
-  screen_fill_rect(scr, p.x - r, p.y - 1, SIZE2D(2 * r + 1, 3),
-                   colour_rgb(0x00, 0x00, 0x00));
-  screen_fill_rect(scr, p.x - 1, p.y - r, SIZE2D(3, 2 * r + 1),
-                   colour_rgb(0x00, 0x00, 0x00));
-  screen_fill_hline(scr, p.x - r + 1, p.y, 2 * r - 1,
-                    colour_rgb(0xFF, 0xFF, 0xFF));
-  screen_fill_rect(scr, p.x, p.y - r + 1, SIZE2D(1, 2 * r - 1),
-                   colour_rgb(0xFF, 0xFF, 0xFF));
-}
-
 static result_t texturing_redraw(const wuss_event_t *event,
                                  texturing_task_t   *task)
 {
-  result_t     rc;
   const box_t *bounds;
-  const box_t *content;
   point_t      base;
-  int          x, y;
 
-  bounds  = event->data.redraw.bounds;
-  content = event->data.redraw.content;
-  base    = POINT(bounds->x0 - event->data.redraw.scroll.x + task->origin.x,
-                  bounds->y0 - event->data.redraw.scroll.y + task->origin.y);
+  bounds = event->data.redraw.bounds;
+  base   = POINT(bounds->x0 - event->data.redraw.scroll.x + task->origin.x,
+                 bounds->y0 - event->data.redraw.scroll.y + task->origin.y);
 
-  /* dithered, as the desktop is often 16 colours */
-  rc = screen_copy_bitmap_tiled_dithered(event->data.redraw.scr, content,
-                                         &task->bm, base, task->dithering);
-  if (rc != result_OK)
-    return rc;
-
-  /* origin is within one tile, so the tile before base starts off the
-   * content's top-left */
-  for (y = base.y - TEXTURING_SIZE; y <= content->y1 + TEXTURING_CROSS;
-       y += TEXTURING_SIZE)
-    for (x = base.x - TEXTURING_SIZE; x <= content->x1 + TEXTURING_CROSS;
-         x += TEXTURING_SIZE)
-      texturing_crosshair(event->data.redraw.scr, POINT(x, y));
-
-  return result_OK;
+  return task_draw_tiles(event->data.redraw.scr, event->data.redraw.content,
+                         &task->bm, base, task->dithering);
 }
 
 static result_t texturing_reseed(texturing_task_t *task)
