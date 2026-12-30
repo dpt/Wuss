@@ -348,7 +348,7 @@ static result_t bordering_init(bordering_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->corner_menu);
   WUSS_MENU_ITEM(task->menu_items, BORDERING_MENU_CONFIG, "Configuration",
                  wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
-  WUSS_MENU_ITEM(task->menu_items, BORDERING_MENU_SWAP, "Swap",
+  WUSS_MENU_ITEM(task->menu_items, BORDERING_MENU_SWAP, "Swap images",
                  wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, BORDERING_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_NONE, "^R");

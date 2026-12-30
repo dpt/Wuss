@@ -13,7 +13,7 @@ DPTLib's `bordertiles` (`framebuf/bordertiles.h`).
 Drop an image on the Bordering icon to open it. This is the inner texture. Drop
 another on the window for the outer texture. Until then the outer texture is
 transparent. Each later drop replaces the outer texture. To replace the inner
-one, choose Swap, drop the image and choose Swap again.
+one, choose Swap images, drop the image and choose Swap images again.
 
 Use images that tile, such as those from Texturing or Synthesising. The joins
 between tiles show if the images do not. An image that is not square is
@@ -48,7 +48,7 @@ two sheets, if both use the same textures, settings and seed.
 - **Configuration ⇒**: **Softness** is the width of the fade from one texture to
   the other, as a percentage of a tile. **Roughness** is how far the border
   wanders.
-- **Swap**: exchanges the inner and outer textures. It needs both.
+- **Swap images**: exchanges the inner and outer textures. It needs both.
 - **Randomise** (`^R`): makes another rough border with the same settings.
 - **Reset** (`R`): puts the corners, configuration and seed back as they started.
   The textures and tile size stay.
