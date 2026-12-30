@@ -94,6 +94,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `particles` and `filetype_RISCOS_TEXTURE`, among others.
 - Apps: Texturing moves from the Image folder to a new Textures folder, beside
   Bordering, Extracting and Synthesising.
+- Doughnut: the Info box credits Andy Sloane, who wrote the original `donut.c`.
 - Filing: the Info box shows a file type's number after its name, such as
   `Text (&FFF)`.
 - Dithering: Mask is on the main menu, not in Palette > Computed.

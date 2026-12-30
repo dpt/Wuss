@@ -698,7 +698,8 @@ result_t doughnut_app_create(wuss_t *wuss)
     .window_size   = { 200, 200 },
     .init          = (taskapp_init_fn_t) doughnut_init,
     .handle        = doughnut_handle,
-    .save_name     = "doughnut.png"
+    .save_name     = "doughnut.png",
+    .author        = "© Wuss contributors, after Andy Sloane (donut.c)"
   };
 
   return taskapp_install(wuss, &desc);
