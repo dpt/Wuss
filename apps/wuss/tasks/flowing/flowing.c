@@ -22,6 +22,7 @@
 #include "geom/size.h"
 #include "io/filetype.h"
 #include "io/path.h"
+#include "utils/rng.h"
 #include "wuss/component/dialogue.h"
 #include "wuss/menu.h"
 #include "wuss/window.h"
@@ -38,9 +39,10 @@
  * Scene picks a layout and a text file dropped on the window or the icon
  * supplies another. Menu > Pixels (P) draws the fluid as a surface in place
  * of the original's characters. Menu > Configuration sets the gravity,
- * pressure and viscosity. Menu > Reset (R) starts the layout again, Space
- * toggles Menu > Pause and < and > step Menu > Speed. Menu > Save writes the
- * window's content out. */
+ * pressure and viscosity. Menu > Randomise (^R) picks a scene and those
+ * settings. Menu > Reset (R) starts the layout again, Space toggles Menu >
+ * Pause and < and > step Menu > Speed. Menu > Save writes the window's content
+ * out. */
 
 /* twice as tall as it is wide, as the simulation's units are */
 #define FLOWING_FONT "RISC-OS-SystemTall Regular"
@@ -66,6 +68,7 @@ enum
   FLOWING_MENU_SPEED,
   FLOWING_MENU_SCENE,
   FLOWING_MENU_CONFIG,
+  FLOWING_MENU_RANDOMISE,
   FLOWING_MENU_RESET,
   FLOWING_MENU__COUNT
 };
@@ -330,6 +333,7 @@ typedef struct flowing_task
   double             owed;     /* steps due, carried between idle ticks */
   confdlg_t          conf;
   flowing_config_t   config;
+  rng_t              rng;      /* for Randomise */
   bmfont_t          *font;
   int                own_font; /* font came from the cache */
   int                cw, ch;   /* character cell */
@@ -523,6 +527,17 @@ static void flowing_set_scene(flowing_task_t *task, int scene)
   text        = flowing_scenes[scene].text;
   flowing_sim_load(&task->sim, text, strlen(text));
   flowing_refresh(task);
+}
+
+/* a scene and settings picked at random. The ranges are those that keep most
+ * of the fluid in the scenes; any sideways pull soon empties them */
+static void flowing_randomise(flowing_task_t *task)
+{
+  task->config.gravity   = 1 + rng_range(&task->rng, 2);
+  task->config.sideways  = 0;
+  task->config.pressure  = 2 + rng_range(&task->rng, 4);
+  task->config.viscosity = 5 + rng_range(&task->rng, 7);
+  flowing_set_scene(task, rng_range(&task->rng, NELEMS(flowing_scenes)));
 }
 
 /* taskapp_data_load_fn_t: take the text file at path as the layout */
@@ -773,6 +788,11 @@ static result_t flowing_menu_select(flowing_task_t     *task,
   {
     task->paused = !task->paused;
   }
+  else if (wuss_menu_select_is(event, &task->base.menu,
+                               FLOWING_MENU_RANDOMISE))
+  {
+    flowing_randomise(task);
+  }
   else if (wuss_menu_select_is(event, &task->base.menu, FLOWING_MENU_RESET))
   {
     flowing_sim_restart(&task->sim);
@@ -882,6 +902,7 @@ static result_t flowing_init(flowing_task_t *task)
 
   flowing_find_font(task);
   task->config = g_flowing_default_config;
+  rng_seed(&task->rng, (uint32_t) rand());
 
   rc = task_window_create(task->base.delegate,
                           SIZE2D(FLOWING_COLS * task->cw,
@@ -919,6 +940,9 @@ static result_t flowing_init(flowing_task_t *task)
                  wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
   task->menu_items[FLOWING_MENU_CONFIG].window =
     wuss_dialogue_window(task->conf.dialogue);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FLOWING_MENU_RANDOMISE,
+                          "Randomise", wuss_MENU_ITEM_NONE, "^R");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, FLOWING_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");

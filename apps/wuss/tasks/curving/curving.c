@@ -21,6 +21,7 @@
 #include "geom/hull.h"
 #include "geom/point.h"
 #include "utils/fxp.h"
+#include "utils/rng.h"
 #include "wuss/component/colourmenu.h"
 #include "wuss/menu.h"
 #include "wuss/window.h"
@@ -40,17 +41,18 @@
  * cycles the curve type (line, quadratic, cubic, quartic, quintic) by
  * stepping npoints, the count of points[] actually in play; Menu > Type
  * picks it directly; Menu > Width sets the line thickness; Menu > Hull
- * shows or hides the control points' convex hull; Menu > Reset points puts
- * the control points back where they started; Menu > Save opens a Save As
+ * shows or hides the control points' convex hull; Menu > Randomise scatters
+ * the control points and Menu > Reset points puts them back where they
+ * started; Menu > Save opens a Save As
  * dialogue (drag its icon onto a Filer window, or Save with a full path
  * already typed) that writes the
  * window's content out. Once a click has given the window the input focus,
  * Left/Right step the curve type, Up/Down step nsegments, H toggles the
- * hull and R resets the points. */
+ * hull, Ctrl-R scatters the points and R resets them. */
 typedef struct curving_task
 {
   taskapp_instance_t  base;
-  wuss_menu_item_t    menu_items[6]; /* per-instance: a shared static would
+  wuss_menu_item_t    menu_items[7]; /* per-instance: a shared static would
                                        * leak one instance's .window pointer
                                        * into another's menu */
   wuss_menu_item_t    type_items[CURVING_NKINDS]; /* one row per curve type */
@@ -65,6 +67,7 @@ typedef struct curving_task
   int                  width;       /* line width in pixels, from curving_widths */
   int                  dragging;    /* index into points, or -1 if not dragging */
   int                  hull;        /* draw the control points' convex hull */
+  rng_t                rng;         /* for Randomise */
 }
 curving_task_t;
 
@@ -79,6 +82,7 @@ enum
   CURVING_MENU_WIDTH,
   CURVING_MENU_COLOURS,
   CURVING_MENU_HULL,
+  CURVING_MENU_RANDOMISE,
   CURVING_MENU_RESET
 };
 
@@ -115,6 +119,19 @@ static void curving_reset_points(curving_task_t *task)
   task->points[5] = POINT(110, 140);
 }
 
+/* scatter every control point, those out of play too, over the area that the
+ * starting positions span */
+static void curving_randomise(curving_task_t *task)
+{
+  int i;
+
+  for (i = 0; i < CURVING_MAXCONTROLPTS; i++)
+  {
+    task->points[i].x = 10 + rng_range(&task->rng, 201);
+    task->points[i].y = 10 + rng_range(&task->rng, 131);
+  }
+}
+
 static result_t curving_init(curving_task_t *task)
 {
   result_t  rc;
@@ -130,6 +147,7 @@ static result_t curving_init(curving_task_t *task)
   task->dragging  = -1;
   task->hull      = 0;
   curving_reset_points(task);
+  rng_seed(&task->rng, (uint32_t) rand());
 
   fields[0] = &task->bg;
   rc = wuss_colourlist_init(&task->colours, task->base.wuss, NELEMS(fields), fields,
@@ -166,8 +184,11 @@ static result_t curving_init(curving_task_t *task)
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, CURVING_MENU_HULL, "Hull",
                           wuss_MENU_ITEM_NONE, "H");
 
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, CURVING_MENU_RANDOMISE,
+                          "Randomise", wuss_MENU_ITEM_DASHED, "^R");
+
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, CURVING_MENU_RESET, "Reset points",
-                          wuss_MENU_ITEM_DASHED, "R");
+                          wuss_MENU_ITEM_NONE, "R");
 
   WUSS_MENU_TITLE(task->base.menu, "Curving", task->menu_items,
                  NELEMS(task->menu_items));
@@ -484,6 +505,13 @@ static result_t curving_menu_select(curving_task_t     *task,
   {
     task->hull = !task->hull;
     curving_menu_update(task);
+    wuss_window_invalidate_visible(task->base.window);
+    return result_OK;
+  }
+
+  if (wuss_menu_select_is(event, &task->base.menu, CURVING_MENU_RANDOMISE))
+  {
+    curving_randomise(task);
     wuss_window_invalidate_visible(task->base.window);
     return result_OK;
   }
