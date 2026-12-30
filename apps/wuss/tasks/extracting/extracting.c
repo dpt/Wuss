@@ -439,8 +439,8 @@ static result_t extracting_init(extracting_task_t *task)
                       wuss_MENU_ITEM_DASHED, &task->size_menu);
   WUSS_MENU_ITEM(task->menu_items, EXTRACTING_MENU_CONFIG, "Configuration",
                  wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
-  WUSS_MENU_ITEM(task->menu_items, EXTRACTING_MENU_RESET, "Reset patch",
-                 wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, EXTRACTING_MENU_RESET,
+                          "Reset patch", wuss_MENU_ITEM_NONE, "R");
   WUSS_MENU_ITEM(task->menu_items, EXTRACTING_MENU_SHOW, "Show tile",
                  wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM(task->menu_items, EXTRACTING_MENU_SHIFT, "Shift tile",

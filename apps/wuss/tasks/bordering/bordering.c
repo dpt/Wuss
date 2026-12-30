@@ -38,6 +38,7 @@ enum
   BORDERING_MENU_CONFIG,
   BORDERING_MENU_SWAP,
   BORDERING_MENU_RANDOMISE,
+  BORDERING_MENU_RESET,
   BORDERING_MENU__LIMIT
 };
 
@@ -305,6 +306,14 @@ static result_t bordering_show(bordering_task_t *task, const char *path)
 
 /* ----------------------------------------------------------------------- */
 
+/* Put the settings as they start out, apart from the tile size. */
+static void bordering_set_defaults(bordering_task_t *task)
+{
+  task->corner = bordertiles_CORNER_ROUND;
+  task->seed   = 1;
+  task->config = bordering_defaults;
+}
+
 /* The window opens with the first image. */
 static result_t bordering_init(bordering_task_t *task)
 {
@@ -312,10 +321,8 @@ static result_t bordering_init(bordering_task_t *task)
   int      i;
 
   task->side      = 128;
-  task->corner    = bordertiles_CORNER_ROUND;
-  task->seed      = 1;
-  task->config    = bordering_defaults;
   task->dithering = screen_DITHER_BLUE_NOISE;
+  bordering_set_defaults(task);
 
   for (i = 0; i < NELEMS(bordering_sizes); i++)
     WUSS_MENU_ITEM(task->size_items, i, bordering_size_names[i],
@@ -344,6 +351,8 @@ static result_t bordering_init(bordering_task_t *task)
                  wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, BORDERING_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_NONE, "^R");
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, BORDERING_MENU_RESET, "Reset",
+                          wuss_MENU_ITEM_NONE, "R");
   WUSS_MENU_TITLE(task->base.menu, "Bordering", task->menu_items,
                   BORDERING_MENU__LIMIT);
 
@@ -416,6 +425,12 @@ static result_t bordering_menu_select(bordering_task_t   *task,
   if (menu == &task->base.menu && index == BORDERING_MENU_RANDOMISE)
   {
     task->seed++;
+    return bordering_remake(task);
+  }
+
+  if (menu == &task->base.menu && index == BORDERING_MENU_RESET)
+  {
+    bordering_set_defaults(task);
     return bordering_remake(task);
   }
 

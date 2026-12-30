@@ -45,6 +45,8 @@ Every change to a setting starts again, apart from Dithering.
 - **Passes ⇒**: 1, 2, 4, 8 or 16. 4 is the default. More hides more of the
   joins and is slower.
 - **Randomise** (`^R`): makes another texture with the same settings.
+- **Reset** (`R`): puts the neighbourhood, coherence, passes and seed back as they
+  started. The size and origin stay.
 
 ## Internals
 

@@ -50,3 +50,5 @@ two sheets, if both use the same textures, settings and seed.
   wanders.
 - **Swap**: exchanges the inner and outer textures. It needs both.
 - **Randomise** (`^R`): makes another rough border with the same settings.
+- **Reset** (`R`): puts the corners, configuration and seed back as they started.
+  The textures and tile size stay.

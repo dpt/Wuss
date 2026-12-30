@@ -53,6 +53,7 @@ enum
   SYNTHESISING_MENU_COHERENCE,
   SYNTHESISING_MENU_PASSES,
   SYNTHESISING_MENU_RANDOMISE,
+  SYNTHESISING_MENU_RESET,
   SYNTHESISING_MENU__LIMIT
 };
 
@@ -419,15 +420,21 @@ static void synthesising_submenu(wuss_menu_t       *menu,
   WUSS_MENU_TITLE(*menu, title, items, n);
 }
 
-/* The window opens with the first sample. */
-static result_t synthesising_init(synthesising_task_t *task)
+/* Put the settings as they start out, apart from the size and origin. */
+static void synthesising_set_defaults(synthesising_task_t *task)
 {
-  task->side             = 256;
   task->params.radius    = 3;
   task->params.coherence = 25;
   task->params.passes    = 4;
   task->params.seed      = 1;
-  task->dithering        = screen_DITHER_BLUE_NOISE;
+}
+
+/* The window opens with the first sample. */
+static result_t synthesising_init(synthesising_task_t *task)
+{
+  task->side      = 256;
+  task->dithering = screen_DITHER_BLUE_NOISE;
+  synthesising_set_defaults(task);
 
   synthesising_submenu(&task->size_menu, "Size", task->size_items,
                        synthesising_size_names, NELEMS(task->size_items));
@@ -459,6 +466,8 @@ static result_t synthesising_init(synthesising_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->pass_menu);
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SYNTHESISING_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_DASHED, "^R");
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SYNTHESISING_MENU_RESET, "Reset",
+                          wuss_MENU_ITEM_NONE, "R");
   WUSS_MENU_TITLE(task->base.menu, "Synthesising", task->menu_items,
                   SYNTHESISING_MENU__LIMIT);
 
@@ -558,7 +567,9 @@ static result_t synthesising_menu_select(synthesising_task_t *task,
   if (menu == &task->base.menu && index == SYNTHESISING_MENU_RANDOMISE)
     return synthesising_randomise(task);
 
-  if (menu == &task->size_menu)
+  if (menu == &task->base.menu && index == SYNTHESISING_MENU_RESET)
+    synthesising_set_defaults(task);
+  else if (menu == &task->size_menu)
     task->side = synthesising_sizes[index];
   else if (menu == &task->radius_menu)
     task->params.radius = synthesising_radii[index];

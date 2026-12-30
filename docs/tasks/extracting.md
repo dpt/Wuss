@@ -43,7 +43,7 @@ number of bricks across and down.
   brightness, such as a shadow across the wall. **Overlap** is how much of the
   tile, as a percentage, to mix with what lies just beyond its far side, which
   hides the seam. **Sharpness** makes the detail crisper.
-- **Reset patch**: puts the patch back in the middle of the photograph.
+- **Reset patch** (`R`): puts the patch back in the middle of the photograph.
 - **Show tile**: opens the tile's window again after it is closed.
 - **Shift tile**: shows the tile moved by half its size, so that its seams cross
   the middle of the window. The saved tile does not move.
