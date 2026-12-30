@@ -302,7 +302,7 @@ $(drop "$pond")
 wait 100
 click menu 400 100
 wait 5
-move 510 179
+move 510 198
 wait 20
 EOF
 

@@ -32,6 +32,8 @@ Every change to a setting starts again, apart from Dithering.
 - **Display ⇒**: **Dithering** picks Nearest, Bayer or Blue noise for a
   paletted screen. Blue noise is the default. It changes only the view, not
   the texture.
+- **Reset origin**: puts the tiles back where they started. It is shaded when
+  they are already there.
 - **Save ⇒** (`F3`): saves one tile as a PNG, named `<image>-synth.png`.
   Drag the Save As icon to another task to send it the texture. An unfinished
   texture is finished first.

@@ -46,6 +46,7 @@
 enum
 {
   SYNTHESISING_MENU_DISPLAY,
+  SYNTHESISING_MENU_RESET_ORIGIN,
   SYNTHESISING_MENU_SAVE,
   SYNTHESISING_MENU_SIZE,
   SYNTHESISING_MENU_RADIUS,
@@ -137,7 +138,8 @@ static int synthesising_index(const int *values, int value)
   return i;
 }
 
-/* Tick the current settings, whether or not the menu is open. */
+/* Tick the current settings and shade Reset origin if there is nothing to
+ * reset, whether or not the menu is open. */
 static void synthesising_menu_update(synthesising_task_t *task)
 {
   wuss_menu_handle_t handle;
@@ -156,6 +158,9 @@ static void synthesising_menu_update(synthesising_task_t *task)
   wuss_menu_tick_exclusive_live(handle, &task->pass_menu,
                                 synthesising_index(synthesising_passes,
                                                    task->params.passes));
+  wuss_menu_disable_item_live(handle, &task->base.menu,
+                              SYNTHESISING_MENU_RESET_ORIGIN,
+                              task->origin.x == 0 && task->origin.y == 0);
 }
 
 /* Redraw changed, a box of the result, in every tile on show. */
@@ -219,6 +224,10 @@ static result_t synthesising_restart(synthesising_task_t *task)
   if (task->sample.base == NULL)
     return result_OK;
 
+  /* the new tile may be smaller */
+  task->origin.x &= task->side - 1;
+  task->origin.y &= task->side - 1;
+
   synthesising_menu_update(task);
 
   synth_destroy(task->synth);
@@ -234,10 +243,6 @@ static result_t synthesising_restart(synthesising_task_t *task)
 
     free(task->result.base);
     task->result = result;
-
-    /* the new tile may be smaller */
-    task->origin.x &= task->side - 1;
-    task->origin.y &= task->side - 1;
 
     rc = task_window_fit(task->base.delegate, &task->base.window,
                          "Synthesising",
@@ -438,6 +443,8 @@ static result_t synthesising_init(synthesising_task_t *task)
   displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, SYNTHESISING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
+  WUSS_MENU_ITEM(task->menu_items, SYNTHESISING_MENU_RESET_ORIGIN,
+                 "Reset origin", wuss_MENU_ITEM_DISABLED);
   taskapp_save_row(&task->base, task->menu_items, SYNTHESISING_MENU_SAVE,
                    wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, SYNTHESISING_MENU_SIZE, "Size",
@@ -515,6 +522,7 @@ static result_t synthesising_mouse(synthesising_task_t *task,
     task->origin.y = (task->origin.y + point.y - task->grab.y) &
                      (task->side - 1);
     task->grab     = point;
+    synthesising_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);
   }
 
@@ -535,6 +543,14 @@ static result_t synthesising_menu_select(synthesising_task_t *task,
   {
     task->dithering = displaymenu_select(&task->display,
                                          task->base.menu_handle, index);
+    wuss_window_invalidate_visible(task->base.window);
+    return result_OK;
+  }
+
+  if (menu == &task->base.menu && index == SYNTHESISING_MENU_RESET_ORIGIN)
+  {
+    task->origin = POINT(0, 0);
+    synthesising_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);
     return result_OK;
   }
