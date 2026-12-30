@@ -139,8 +139,8 @@ static void bordering_retitle(bordering_task_t *task)
                      "Bordering", 0, 0);
 }
 
-/* Make the sheet afresh, fitting the window to it. A failure keeps the
- * current sheet. */
+/* Make the sheet afresh, fitting the window to it if its size has changed. A
+ * failure keeps the current sheet. */
 static result_t bordering_remake(bordering_task_t *task)
 {
   result_t             rc;
@@ -173,7 +173,8 @@ static result_t bordering_remake(bordering_task_t *task)
     rc = bordertiles_make(inner, outer, &params, &sheet);
   bitmap_destroy(NULL, inner);
   bitmap_destroy(NULL, outer);
-  if (rc == result_OK)
+  if (rc == result_OK &&
+      (task->base.window == NULL || task->sheet.size.w != size.w))
     rc = task_window_fit(task->base.delegate, &task->base.window, "Bordering",
                          wuss_WINDOW_DEFAULT | wuss_WINDOW_FOCUSABLE |
                          wuss_WINDOW_GRAB_SCROLL,
