@@ -51,17 +51,17 @@ gradient_shape_t;
  * two colours. That blend is drawn in GRADIENT_STEP-pixel columns, each an
  * ordered-dither pattern from pattern_from_colour against the system
  * palette, so the dither matrix does not apply to it. Its colours start
- * random; choosing one from Menu > Colours or picking Menu > Randomise (^R)
- * switches to that shape. Menu > Reset restores the shape, dither,
- * brightness and saturation and makes the two colours black and white;
- * Menu > Save opens a Save As dialogue (drag its icon onto a Filer window,
- * or Save with a full path already typed) that writes the window's content
- * out. Once a click has given the window the input focus, S steps the shape,
- * D steps the dither matrix and R resets. */
+ * random; choosing one from Menu > Colours or picking Menu > Swap colours or
+ * Menu > Randomise (^R) switches to that shape. Menu > Reset restores the
+ * shape, dither, brightness and saturation and makes the two colours black
+ * and white; Menu > Save opens a Save As dialogue (drag its icon onto a
+ * Filer window, or Save with a full path already typed) that writes the
+ * window's content out. Once a click has given the window the input focus,
+ * S steps the shape, D steps the dither matrix and R resets. */
 typedef struct gradient_task
 {
   taskapp_instance_t  base;
-  wuss_menu_item_t    menu_items[5]; /* per-instance: a shared static would
+  wuss_menu_item_t    menu_items[6]; /* per-instance: a shared static would
                                        * leak one instance's .window pointer
                                        * into another's menu */
   wuss_menu_item_t    shape_items[gradient_NSHAPES];
@@ -87,6 +87,7 @@ enum
   GRADIENT_MENU_SAVE,
   GRADIENT_MENU_SHAPE,
   GRADIENT_MENU_COLOURS,
+  GRADIENT_MENU_SWAP,
   GRADIENT_MENU_RANDOMISE,
   GRADIENT_MENU_RESET
 };
@@ -342,6 +343,9 @@ static result_t gradient_init(gradient_task_t *task)
   WUSS_MENU_ITEM_MENU(task->menu_items, GRADIENT_MENU_COLOURS, "Colours",
                       wuss_MENU_ITEM_DASHED, &task->colours.menu);
 
+  WUSS_MENU_ITEM(task->menu_items, GRADIENT_MENU_SWAP, "Swap colours",
+                 wuss_MENU_ITEM_NONE);
+
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, GRADIENT_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_NONE, "^R");
 
@@ -544,10 +548,10 @@ static void gradient_reset(gradient_task_t *gc)
   gradient_set_shape(gc, gradient_SHAPE_LINEAR);
 }
 
-/* Menu pick: a Shape row switches the fill; a Colours row or Randomise
- * changes the two colours and shows them; Reset restores the defaults; Save
- * shows the Save As dialogue. A SELECT pick has already closed and freed the
- * chain, so drop the handle then. */
+/* Menu pick: a Shape row switches the fill; a Colours row, Swap colours or
+ * Randomise changes the two colours and shows them; Reset restores the
+ * defaults; Save shows the Save As dialogue. A SELECT pick has already
+ * closed and freed the chain, so drop the handle then. */
 static result_t gradient_menu_select(gradient_task_t    *gc,
                                      const wuss_event_t *event)
 {
@@ -565,7 +569,12 @@ static result_t gradient_menu_select(gradient_task_t    *gc,
     return result_OK;
   }
 
-  if (wuss_menu_select_is(event, &gc->base.menu, GRADIENT_MENU_RANDOMISE))
+  if (wuss_menu_select_is(event, &gc->base.menu, GRADIENT_MENU_SWAP))
+  {
+    SWAP(gc->a, gc->b);
+    gradient_set_shape(gc, gradient_SHAPE_TWO_COLOUR);
+  }
+  else if (wuss_menu_select_is(event, &gc->base.menu, GRADIENT_MENU_RANDOMISE))
   {
     gradient_randomise(gc);
     gradient_set_shape(gc, gradient_SHAPE_TWO_COLOUR);
