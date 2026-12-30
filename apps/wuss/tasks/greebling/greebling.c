@@ -34,6 +34,10 @@
 /* Number of presets in the Size submenu. */
 #define GREEBLING_NSIZES 4
 
+/* What a new window starts with, and Reset goes back to */
+#define GREEBLING_DEFAULT_SEED 0x9E3779B9u /* any nonzero start */
+#define GREEBLING_DEFAULT_SIZE (GREEBLING_NSIZES - 1) /* full grid */
+
 /* Fills the content area with a Xenon-2-style circuit-greeble texture built
  * as a tile-placement problem. greebling-tiles.h bakes 205 hand-drawn 8x8
  * PICO-8 stamps plus, from a second sheet where the artist laid them out in
@@ -46,11 +50,12 @@
  * SELECT reseeds the pattern; ADJUST steps the base palette, which Menu >
  * Palette also picks directly; Menu > Random palettes toggles per-prefab
  * random palettes; Menu > Size sets the grid (and window) to a preset size;
- * Menu > Save opens a Save As dialogue (drag its icon onto a Filer
+ * Menu > Reset puts the pattern, palettes and size back as a new window has
+ * them; Menu > Save opens a Save As dialogue (drag its icon onto a Filer
  * window, or Save with a full path already typed) that writes the window's
  * content out. Once a click has given the window the input focus, Space
- * reseeds, Left/Right step the base palette and R toggles random
- * palettes. */
+ * reseeds, Left/Right step the base palette, P toggles random palettes and R
+ * resets. */
 typedef struct greebling_task
 {
   taskapp_instance_t base;
@@ -66,7 +71,7 @@ typedef struct greebling_task
   /* cellpal[row][col], the greebling_palettes[] row to draw each cell with;
    * kept in step with grid[][] */
   unsigned char      cellpal[GREEBLING_MAX_ROWS][GREEBLING_MAX_COLS];
-  wuss_menu_item_t   menu_items[5]; /* per-instance: a shared static would
+  wuss_menu_item_t   menu_items[6]; /* per-instance: a shared static would
                                      * leak one instance's .window pointer
                                      * into another's menu */
   char               palette_names[GREEBLING_MAX_PALETTES][4]; /* "1".. */
@@ -92,7 +97,8 @@ enum
   GREEBLING_MENU_SIZE,
   GREEBLING_MENU_PALETTE,
   GREEBLING_MENU_RANDPAL,
-  GREEBLING_MENU_RANDOMISE
+  GREEBLING_MENU_RANDOMISE,
+  GREEBLING_MENU_RESET
 };
 
 /* the task block sizes its Palette submenu by GREEBLING_MAX_PALETTES, since
@@ -427,6 +433,17 @@ static result_t greebling_randomise(greebling_task_t *task)
   return result_OK;
 }
 
+/* Reset: the pattern, palettes and size of a new window. */
+static result_t greebling_reset(greebling_task_t *task)
+{
+  task->seed                   = GREEBLING_DEFAULT_SEED;
+  task->palette                = 0;
+  task->random_prefab_palettes = 0;
+  wuss_window_invalidate_extent(task->base.window);
+
+  return greebling_set_size(task, GREEBLING_DEFAULT_SIZE);
+}
+
 /* ADJUST: step to the next base palette. */
 static result_t greebling_adjust(greebling_task_t *task)
 {
@@ -470,6 +487,8 @@ static result_t greebling_menu_select(greebling_task_t   *task,
     return greebling_toggle_randpal(task, task->base.window);
   if (wuss_menu_select_is(event, &task->base.menu, GREEBLING_MENU_RANDOMISE))
     return greebling_randomise(task);
+  if (wuss_menu_select_is(event, &task->base.menu, GREEBLING_MENU_RESET))
+    return greebling_reset(task);
 
   return result_OK;
 }
@@ -526,14 +545,13 @@ static result_t greebling_init(greebling_task_t *task)
   size2d_t grid_px;
   int      i;
 
-  /* open at the last (full grid) size preset */
-  task->size = GREEBLING_NSIZES - 1;
+  task->size = GREEBLING_DEFAULT_SIZE;
   task->cols = greebling_sizes[task->size].cols;
   task->rows = greebling_sizes[task->size].rows;
   grid_px    = SIZE2D(task->cols * GREEBLING_TILE_PX,
                       task->rows * GREEBLING_TILE_PX);
 
-  task->seed = 0x9E3779B9u; /* any nonzero start */
+  task->seed = GREEBLING_DEFAULT_SEED;
 
   /* greebling_redraw paints every pixel itself */
   rc = task_window_create(task->base.delegate, grid_px, "Greebling", &task->base.window);
@@ -572,10 +590,13 @@ static result_t greebling_init(greebling_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->palette_menu);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, GREEBLING_MENU_RANDPAL,
-                          "Random palettes", wuss_MENU_ITEM_NONE, "R");
+                          "Random palettes", wuss_MENU_ITEM_NONE, "P");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, GREEBLING_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_DASHED, "^R");
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, GREEBLING_MENU_RESET, "Reset",
+                          wuss_MENU_ITEM_NONE, "R");
 
   WUSS_MENU_TITLE(task->base.menu, "Greebling", task->menu_items,
                  NELEMS(task->menu_items));

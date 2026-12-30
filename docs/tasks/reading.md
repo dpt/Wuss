@@ -35,7 +35,8 @@ Reading refuses a file that holds a NUL byte, as it is not text. It reports
 "<file> is not a text file", or "Cannot read <file>" if the file does not
 load. A file dropped on the icon that does not load opens no window.
 
-Reading has no keys.
+Reading has one key, `R`, which is Reset on the menu. Click the window first, to
+give it the input focus.
 
 ### Menu
 

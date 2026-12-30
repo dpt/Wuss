@@ -112,14 +112,14 @@ Menu shortcuts (fire when the task has the focus):
 | ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | F3            | Save / Save as  | ball bordering chars checker clock compositing curving dithering doughnut effecting extracting fern fireworks flowing framing gradient greebling hexing lettering orbing oscillating painting resizing saturn sofa sparking synthesising texturing |
 | Ctrl-R        | Randomise       | bordering checker curving doughnut effecting fern flowing gradient greebling orbing oscillating saturn sofa sparking synthesising texturing                                      |
-| R             | Reset           | bordering checker curving doughnut effecting extracting fern flowing gradient orbing oscillating saturn sofa sparking synthesising                                               |
+| R             | Reset           | bordering checker curving doughnut effecting extracting fern flowing gradient greebling orbing oscillating reading saturn sofa sparking synthesising                             |
 | Space         | Pause           | ball dithering doughnut fern fireworks flowing oscillating saturn sofa sparking                                                                                                  |
 | A C G D       | Add ball, Clear, Gravity, Damping | ball                                                                                                                                                           |
 | D S H         | Digital, Seconds, 12-hour | clock                                                                                                                                                                  |
 | H             | Hull            | curving                                                                                                                                                                          |
 | C W M         | Clear, Walls, Markers | fireworks                                                                                                                                                                  |
 | P             | Pixels          | flowing                                                                                                                                                                          |
-| R             | Random palettes | greebling                                                                                                                                                                        |
+| P             | Random palettes | greebling                                                                                                                                                                        |
 | N             | New game        | minesweeping sudoku                                                                                                                                                              |
 | 1-4           | Choose light    | orbing                                                                                                                                                                           |
 | C             | Light colour    | orbing                                                                                                                                                                           |
@@ -271,7 +271,7 @@ Direct keys:
 
 `zxtask` is the Spectrum games, Chase H.Q. and The Great Escape.
 
-Tasks with no key handling (all keys unclaimed): palette icons display reading pinboard pooling shortcuts taskmanager. `keys` is the key-test task and records everything but the function keys.
+Tasks with no key handling (all keys unclaimed): palette icons display pinboard pooling shortcuts taskmanager. `keys` is the key-test task and records everything but the function keys.
 
 ## Mouse actions
 

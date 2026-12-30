@@ -276,8 +276,8 @@ static result_t reading_init(reading_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->style.align_menu);
   WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_COLOURS, "Colours",
                       wuss_MENU_ITEM_NONE, &task->style.colours_menu);
-  WUSS_MENU_ITEM(task->top_items, READING_MENU_RESET, "Reset",
-                 wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM_SHORTCUT(task->top_items, READING_MENU_RESET, "Reset",
+                          wuss_MENU_ITEM_DASHED, "R");
 
   WUSS_MENU_TITLE(task->top_menu, "Reading", task->top_items,
                  NELEMS(task->top_items));
@@ -287,7 +287,7 @@ static result_t reading_init(reading_task_t *task)
                                &task_place,
                                sz,
                                "Reading",
-                               (wuss_WINDOW_DEFAULT & ~wuss_WINDOW_HSCROLL) | wuss_WINDOW_NO_RESIZE_BLIT, /* paragraph reflows across the whole window, so a resize must redraw all of it, not just the newly (un)covered edge */
+                               (wuss_WINDOW_DEFAULT & ~wuss_WINDOW_HSCROLL) | wuss_WINDOW_FOCUSABLE | wuss_WINDOW_NO_RESIZE_BLIT, /* paragraph reflows across the whole window, so a resize must redraw all of it, not just the newly (un)covered edge */
                                reading_backdrop(task),
                                SIZE2D(sz.w, 220 * 4),
                                SIZE2D(0, 0),
@@ -512,7 +512,10 @@ static result_t reading_handle(wuss_window_t      *window,
     return confdlg_event(&tcx->style.spacing_dlg, window, event);
 
   case wuss_EVENT_KEY:
-    return result_WUSS_KEY_UNCLAIMED;
+    if (window != tcx->base.window) /* the Spacing dialogue */
+      return result_WUSS_KEY_UNCLAIMED;
+    return wuss_menu_dispatch_shortcut(tcx->base.delegate, &tcx->top_menu,
+                                       event);
 
   default:
     return result_OK;
