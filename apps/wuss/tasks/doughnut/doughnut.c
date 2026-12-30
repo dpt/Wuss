@@ -26,6 +26,8 @@
 #include "../common/common.h"
 #include "../common/speedmenu.h"
 
+#define DOUGHNUT_NPRESETS 7
+
 /* window task: Andy Sloane's "donut.c" torus render (the classic terminal
  * spinning-doughnut demo), ray-marched per pixel and shaded by
  * surface-normal brightness, redrawn every idle tick with the two rotation
@@ -37,7 +39,8 @@
  * step it). Menu > Tube picks the tube's thickness; Menu > Major density
  * and Minor density pick how many points are sampled round the ring and
  * the tube ([ and ] step the major density, comma and full stop the
- * minor, minus and plus the tube); Menu > Randomise (^R)
+ * minor, minus and plus the tube); Menu > Presets sets the tube, densities
+ * and colours to a named look; Menu > Randomise (^R)
  * picks every setting afresh; Menu > Reset (R) restores the starting
  * angles, zoom, speed, tube, densities and colours; Menu > Save opens a
  * Save As dialogue (drag its icon onto a Filer window, or Save with a full
@@ -45,7 +48,7 @@
 typedef struct doughnut_task
 {
   taskapp_instance_t base;
-  wuss_menu_item_t   menu_items[9]; /* per-instance, not a shared static */
+  wuss_menu_item_t   menu_items[10]; /* per-instance, not a shared static */
   speedmenu_t        speeds;
   wuss_menu_item_t   tube_items[4]; /* "Tube" submenu: one row per radius */
   wuss_menu_t        tube_menu;
@@ -55,6 +58,8 @@ typedef struct doughnut_task
   wuss_menu_item_t   minor_items[5]; /* "Minor density": tube samples */
   wuss_menu_t        minor_menu;
   int                major, minor; /* indices into doughnut_densities */
+  wuss_menu_item_t   preset_items[DOUGHNUT_NPRESETS];
+  wuss_menu_t        preset_menu;
   rng_t              rng;     /* Randomise */
   wuss_colourlist_t  colours; /* Foreground/Background submenu */
   colour_t           fg, bg;  /* picked from the shared colourmenu */
@@ -101,6 +106,7 @@ enum
   DOUGHNUT_MENU_TUBE,
   DOUGHNUT_MENU_MAJOR,
   DOUGHNUT_MENU_MINOR,
+  DOUGHNUT_MENU_PRESETS,
   DOUGHNUT_MENU_RANDOMISE,
   DOUGHNUT_MENU_RESET
 };
@@ -139,6 +145,26 @@ doughnut_densities[] =
 };
 
 #define DOUGHNUT_DENSITY_DEFAULT 3
+
+/* "Presets" submenu rows, sorted by name: rows of the tables above and
+ * colours as 0xRRGGBB. Few samples one way round leave loops, and few both
+ * ways dots. */
+static const struct
+{
+  const char  *name;
+  int          tube, major, minor;
+  unsigned int fg, bg;
+}
+doughnut_presets[DOUGHNUT_NPRESETS] =
+{
+  { "Chocolate",  2, 4, 4, 0xD88848, 0x201008 },
+  { "Coil",       1, 0, 4, 0xFFB060, 0x201008 },
+  { "Dots",       1, 2, 2, 0x60FF80, 0x001008 },
+  { "Halo",       0, 4, 4, 0xFFE870, 0x101830 },
+  { "Hoops",      1, 4, 0, 0x60D0FF, 0x081028 },
+  { "Starfield",  3, 1, 1, 0xFFFFFF, 0x000000 },
+  { "Strawberry", 1, 4, 4, 0xFF80B0, 0x280818 }
+};
 
 /* one theta/phi surface sample, projected and shaded into out_x/out_y/
  * out_z/out_lum; returns 0 if the projected point falls outside [0,width)x
@@ -239,6 +265,18 @@ static void doughnut_defaults(doughnut_task_t *task)
   doughnut_palette_build(task);
 }
 
+/* take on a preset's tube, densities and colours; the motion and zoom stay */
+static void doughnut_preset(doughnut_task_t *task, int preset)
+{
+  task->tube  = doughnut_presets[preset].tube;
+  task->major = doughnut_presets[preset].major;
+  task->minor = doughnut_presets[preset].minor;
+  task->bg    = colour_hex(doughnut_presets[preset].bg);
+  task->fg    = colour_hex(doughnut_presets[preset].fg);
+
+  doughnut_palette_build(task);
+}
+
 /* pick the angles, speed, tube, densities and colours afresh; zoom stays */
 static void doughnut_randomise(doughnut_task_t *task)
 {
@@ -306,6 +344,14 @@ static result_t doughnut_init(doughnut_task_t *task)
   task->menu_items[DOUGHNUT_MENU_TUBE].shortcut  = "- +";
   task->menu_items[DOUGHNUT_MENU_MAJOR].shortcut = "[ ]";
   task->menu_items[DOUGHNUT_MENU_MINOR].shortcut = ", .";
+
+  for (i = 0; i < NELEMS(task->preset_items); i++)
+    WUSS_MENU_ITEM(task->preset_items, i, doughnut_presets[i].name,
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(task->preset_menu, "Presets", task->preset_items,
+                  NELEMS(task->preset_items));
+  WUSS_MENU_ITEM_MENU(task->menu_items, DOUGHNUT_MENU_PRESETS, "Presets",
+                      wuss_MENU_ITEM_NONE, &task->preset_menu);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, DOUGHNUT_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_NONE, "^R");
@@ -606,6 +652,14 @@ static result_t doughnut_menu_select(doughnut_task_t    *task,
     else
       doughnut_defaults(task);
 
+    doughnut_menu_update(task);
+    wuss_window_invalidate_visible(task->base.window);
+    return result_OK;
+  }
+
+  if (event->data.menu_select.menu == &task->preset_menu)
+  {
+    doughnut_preset(task, event->data.menu_select.index);
     doughnut_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);
     return result_OK;

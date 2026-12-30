@@ -43,6 +43,7 @@ enum
   SPARKING_MENU_LENGTH,
   SPARKING_MENU_COLOURS,
   SPARKING_MENU_CONFIG,
+  SPARKING_MENU_PRESETS,
   SPARKING_MENU_MUTATE,
   SPARKING_MENU_RANDOMISE,
   SPARKING_MENU_RESET,
@@ -62,6 +63,16 @@ static const int sparking_lengths[] = { 16, 32, 64, 128 };
 static const char *const sparking_length_names[] =
 {
   "16 frames", "32 frames", "64 frames", "128 frames"
+};
+
+/* Rows of sparking_colours */
+enum
+{
+  SPARKING_FIRE,
+  SPARKING_ICE,
+  SPARKING_SLIME,
+  SPARKING_MAGIC,
+  SPARKING_SMOKE
 };
 
 /* The colours for brightnesses from none to full */
@@ -110,6 +121,44 @@ static const particles_params_t sparking_defaults =
   .trail      = 80,
   .damping    = 2,
   .pull       = 0
+};
+
+/* Whole looks, sorted by name: the settings, in the dialogue's order, the
+ * colours, the emitter and the attractor */
+static const struct
+{
+  const char *name;
+  int         settings[12];
+  int         colours;
+  point_t     emitter;
+  point_t     attractor;
+}
+sparking_presets[] =
+{
+  { "Bubbles",
+    { 60, 90, 6, 270, 30, 25, 80, 16, 100, 50, 0, 0 },
+    SPARKING_SLIME, { 500, 900 }, { 500, 250 } },
+  { "Explosion",
+    { 300, 40, 45, 0, 360, 15, 3, 10, 50, 80, 10, 0 },
+    SPARKING_FIRE, { 500, 500 }, { 500, 250 } },
+  { "Fountain",
+    { 300, 60, 35, 270, 40, 5, 2, 6, 80, 70, 0, 40 },
+    SPARKING_ICE, { 500, 850 }, { 500, 850 } },
+  { "Smoke",
+    { 80, 90, 12, 270, 40, 25, 20, 32, 9, 85, 1, 0 },
+    SPARKING_SMOKE, { 500, 850 }, { 500, 250 } },
+  { "Snow",
+    { 200, 100, 8, 90, 40, 15, 100, 6, 100, 30, 0, 0 },
+    SPARKING_SMOKE, { 500, 500 }, { 500, 250 } },
+  { "Sparkler",
+    { 500, 25, 45, 0, 360, 60, 0, 5, 100, 65, 5, 0 },
+    SPARKING_FIRE, { 500, 500 }, { 500, 250 } },
+  { "Torch",
+    { 200, 50, 20, 270, 20, 15, 10, 16, 18, 80, 3, 0 },
+    SPARKING_FIRE, { 500, 800 }, { 500, 250 } },
+  { "Vortex",
+    { 200, 100, 20, 0, 20, 5, 10, 6, 60, 85, 0, 50 },
+    SPARKING_MAGIC, { 500, 200 }, { 500, 500 } }
 };
 
 #define SPARKING_ROW(label, min, max, field) \
@@ -164,6 +213,8 @@ typedef struct sparking_task
   wuss_menu_t        length_menu;
   wuss_menu_item_t   colours_items[NELEMS(sparking_colours)];
   wuss_menu_t        colours_menu;
+  wuss_menu_item_t   preset_items[NELEMS(sparking_presets)];
+  wuss_menu_t        preset_menu;
   displaymenu_t      display; /* "Display" submenu */
   screen_dither_t    dithering;
   wuss_menu_item_t   menu_items[SPARKING_MENU__LIMIT];
@@ -332,6 +383,22 @@ static result_t sparking_reset(sparking_task_t *task)
   return sparking_update(task);
 }
 
+/* Take on a preset's look, keeping the seed. */
+static result_t sparking_preset(sparking_task_t *task, int preset)
+{
+  int i;
+
+  for (i = 0; i < NELEMS(sparking_rows); i++)
+    *(int *) ((char *) &task->config + sparking_rows[i].offset) =
+      sparking_presets[preset].settings[i];
+  task->emitter   = sparking_presets[preset].emitter;
+  task->attractor = sparking_presets[preset].attractor;
+  sparking_set_colours(task, sparking_presets[preset].colours);
+  sparking_paint(task);
+
+  return sparking_update(task);
+}
+
 /* Nudge every setting. The seed stays, so that the result resembles what it
  * came from. */
 static result_t sparking_mutate(sparking_task_t *task)
@@ -467,6 +534,7 @@ static result_t sparking_init(sparking_task_t *task)
   filetype_t  type;
   int         i;
   const char *names[NELEMS(sparking_colours)];
+  const char *presets[NELEMS(sparking_presets)];
 
   rng_seed(&task->rng, (uint32_t) rand());
   task->seed      = rng_xorshift32(&task->rng);
@@ -506,6 +574,11 @@ static result_t sparking_init(sparking_task_t *task)
                    NELEMS(names));
   WUSS_MENU_ITEM(task->menu_items, SPARKING_MENU_CONFIG, "Configuration",
                  wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
+  for (i = 0; i < NELEMS(sparking_presets); i++)
+    presets[i] = sparking_presets[i].name;
+  sparking_submenu(task, SPARKING_MENU_PRESETS, wuss_MENU_ITEM_NONE,
+                   "Presets", &task->preset_menu, task->preset_items, presets,
+                   NELEMS(presets));
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SPARKING_MENU_MUTATE, "Mutate",
                           wuss_MENU_ITEM_NONE, "M");
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SPARKING_MENU_RANDOMISE,
@@ -611,6 +684,10 @@ static result_t sparking_menu_select(sparking_task_t    *task,
   {
     sparking_set_colours(task, index);
     sparking_paint(task);
+  }
+  else if (menu == &task->preset_menu)
+  {
+    rc = sparking_preset(task, index);
   }
   else if (wuss_menu_select_is(event, &task->base.menu, SPARKING_MENU_MUTATE))
   {

@@ -27,6 +27,9 @@ leave by one edge come in by the opposite one.
 - **Length ⇒**: 16, 32, 64 or 128 frames in the loop. 64 is the default.
 - **Colours ⇒**: Fire, Ice, Slime, Magic or Smoke.
 - **Configuration ⇒**: how the particles behave, as below.
+- **Presets ⇒**: Bubbles, Explosion, Fountain, Smoke, Snow, Sparkler, Torch or
+  Vortex. Each sets the Configuration, colours, emitter and attractor. The size
+  and length stay.
 - **Mutate** (`M`): nudges every Configuration setting a little. The colours,
   size, length, emitter and attractor stay.
 - **Randomise** (`Ctrl-R`): new particles, colours and settings. The size, length,
