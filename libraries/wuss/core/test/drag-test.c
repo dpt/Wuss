@@ -463,6 +463,23 @@ result_t wuss_drag_test(const char *resources)
     if (tc_a.drag_end_count != drag_end_before + 1)
       goto Failure;
 
+    /* a single move from the icon to another window starts it too */
+    rc = wuss_mouse_click(wuss, POINT(11, 31), wuss_BUTTON_SELECT,
+                          wuss_MOUSE_DOWN, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    rc = wuss_mouse_move(wuss, POINT(150, 150), NULL); /* over B */
+    if (rc != result_OK)
+      goto Failure;
+    if (!wuss_is_dragging(wuss) || wuss->drag.window != win_a)
+      goto Failure;
+    rc = wuss_mouse_click(wuss, POINT(150, 150), wuss_BUTTON_SELECT,
+                          wuss_MOUSE_UP, NULL);
+    if (rc != result_OK)
+      goto Failure;
+    if (tc_a.drag_end_count != drag_end_before + 2)
+      goto Failure;
+
     wuss_icon_destroy(win_a, draggable);
   }
 
