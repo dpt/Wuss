@@ -29,14 +29,14 @@ Every change to a setting starts again, apart from Dithering.
 
 ### Menu
 
+- **Save ⇒** (`F3`): saves one tile as a PNG, named `<image>-synth.png`.
+  Drag the Save As icon to another task to send it the texture. An unfinished
+  texture is finished first.
 - **Display ⇒**: **Dithering** picks Nearest, Bayer or Blue noise for a
   paletted screen. Blue noise is the default. It changes only the view, not
   the texture.
 - **Reset origin**: puts the tiles back where they started. It is shaded when
   they are already there.
-- **Save ⇒** (`F3`): saves one tile as a PNG, named `<image>-synth.png`.
-  Drag the Save As icon to another task to send it the texture. An unfinished
-  texture is finished first.
 - **Size ⇒**: 64, 128, 256, 512 or 1024 pixels square. 256 is the default.
 - **Neighbourhood ⇒**: how much around each pixel is compared, from 3 x 3 to
   9 x 9. 7 x 7 is the default. Larger keeps larger features and is slower.

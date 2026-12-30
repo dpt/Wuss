@@ -37,8 +37,8 @@
 /* Main menu rows */
 enum
 {
-  SPARKING_MENU_DISPLAY,
   SPARKING_MENU_SAVE,
+  SPARKING_MENU_DISPLAY,
   SPARKING_MENU_SIZE,
   SPARKING_MENU_LENGTH,
   SPARKING_MENU_COLOURS,
@@ -557,11 +557,11 @@ static result_t sparking_init(sparking_task_t *task)
   wuss_saveas_set_filetype(task->base.saveas, &type);
 
   displaymenu_init(&task->display, task->dithering);
+  taskapp_save_row(&task->base, task->menu_items, SPARKING_MENU_SAVE,
+                   wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, SPARKING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
-  taskapp_save_row(&task->base, task->menu_items, SPARKING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
-  sparking_submenu(task, SPARKING_MENU_SIZE, wuss_MENU_ITEM_DASHED, "Size",
+  sparking_submenu(task, SPARKING_MENU_SIZE, wuss_MENU_ITEM_NONE, "Size",
                    &task->size_menu, task->size_items, sparking_size_names,
                    NELEMS(sparking_size_names));
   sparking_submenu(task, SPARKING_MENU_LENGTH, wuss_MENU_ITEM_NONE, "Length",
@@ -586,7 +586,7 @@ static result_t sparking_init(sparking_task_t *task)
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SPARKING_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SPARKING_MENU_PAUSE, "Pause",
-                          wuss_MENU_ITEM_DASHED, "SPACE");
+                          wuss_MENU_ITEM_NONE, "SPACE");
   WUSS_MENU_TITLE(task->base.menu, "Sparking", task->menu_items,
                   SPARKING_MENU__LIMIT);
 

@@ -19,10 +19,10 @@ leave by one edge come in by the opposite one.
 
 ### Menu
 
-- **Display ⇒**: the **Dithering** for a paletted screen. It changes only the
-  view, not the saved file.
 - **Save ⇒** (`F3`): saves one loop as a GIF, named `sparking.gif`, at 25 frames
   per second. Drag the Save As icon to Viewing to play it there.
+- **Display ⇒**: the **Dithering** for a paletted screen. It changes only the
+  view, not the saved file.
 - **Size ⇒**: 64, 128, 256 or 512 pixels square. 256 is the default.
 - **Length ⇒**: 16, 32, 64 or 128 frames in the loop. 64 is the default.
 - **Colours ⇒**: Fire, Ice, Slime, Magic or Smoke.

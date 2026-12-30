@@ -31,8 +31,8 @@
 /* Main menu rows */
 enum
 {
-  BORDERING_MENU_DISPLAY,
   BORDERING_MENU_SAVE,
+  BORDERING_MENU_DISPLAY,
   BORDERING_MENU_SIZE,
   BORDERING_MENU_CORNERS,
   BORDERING_MENU_CONFIG,
@@ -338,12 +338,12 @@ static result_t bordering_init(bordering_task_t *task)
                   NELEMS(task->corner_items));
 
   displaymenu_init(&task->display, task->dithering);
+  taskapp_save_row(&task->base, task->menu_items, BORDERING_MENU_SAVE,
+                   wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, BORDERING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
-  taskapp_save_row(&task->base, task->menu_items, BORDERING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, BORDERING_MENU_SIZE, "Tile size",
-                      wuss_MENU_ITEM_DASHED, &task->size_menu);
+                      wuss_MENU_ITEM_NONE, &task->size_menu);
   WUSS_MENU_ITEM_MENU(task->menu_items, BORDERING_MENU_CORNERS, "Corners",
                       wuss_MENU_ITEM_NONE, &task->corner_menu);
   WUSS_MENU_ITEM(task->menu_items, BORDERING_MENU_CONFIG, "Configuration",

@@ -61,8 +61,11 @@ Pinboard menu. It follows [the menu standard](menu-standard.md).
 
 ```
 Pinboard
+  Select all
+  Clear selection
+  ---
   Display       >  Dithering > Nearest / Bayer / Blue noise
-  Backdrop      >  Colour   >  (shared colourmenu)
+  Backdrop      >  Colours  >  (shared colourmenu)
                    Pattern  >  (pattern list)
                    Image    >  None / Centre / Tile / Scale
                    ---
@@ -71,8 +74,6 @@ Pinboard
                    Reveal
                    Remove
   ---
-  Select all
-  Clear selection
   Tidy
 ```
 
@@ -88,7 +89,7 @@ Pinboard
 
 ### Changing the backdrop
 
-- `Colour` and `Pattern` build a new `wuss_backdrop_t` and call
+- `Colours` and `Pattern` build a new `wuss_backdrop_t` and call
   `wuss_set_backdrop`. Other tasks are not notified.
 - `Image > Centre`, `Tile` and `Scale` are more than the paint offers, as
   `wuss_backdrop_t::image` is not dithered. So the Pinboard draws all three
@@ -195,11 +196,11 @@ The Jottings task does not depend on the Pinboard. The two tasks meet only
 through messages.
 
 - A note is an ordinary window in the middle stack, with a titlebar, a close
-  box and a resize box. Its default fill is yellow. `Colour` in its menu
+  box and a resize box. Its default fill is yellow. `Colours` in its menu
   opens the shared colourmenu.
 - The note text is Markdown, rendered with DPTLib's `text/mdtext`, which the
   Reading task also uses.
-- Menu: `New note`, `Colour >`, `Font >`, `Edit` (a toggle between editing
+- Menu: `New note`, `Colours >`, `Font >`, `Edit` (a toggle between editing
   the source and showing the rendered text), `Pin to backdrop` and `Delete`. A
   double-click on a rendered note also starts editing. ESC stops it.
 - Editing happens at a movable caret. A click places it. A double-click on

@@ -25,7 +25,7 @@ it, it does not open again.
 ### Menu
 
 - **New note**: makes a blank note.
-- **Colour ⇒**: the note's paper colour. The note keeps the colour as RGB,
+- **Colours ⇒**: the note's paper colour. The note keeps the colour as RGB,
   so it stays the same after a change of palette.
 - **Font ⇒**: the font family for this note. Until you pick one, the note
   follows the system font.

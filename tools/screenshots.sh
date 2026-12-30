@@ -165,7 +165,7 @@ $(drag "501 340" "428 313")
 $(drag "261 340" "245 341")
 click menu 300 120
 sleep 0.5
-click select 330 245
+click select 330 229
 sleep 0.5
 $(drag "210 94" "409 170")
 $(drag "200 62" "67 62")
@@ -276,7 +276,7 @@ shot resizing Resizing <<EOF
 $(drop "$duck")
 click menu 400 275
 wait 5
-move 500 354
+move 500 338
 wait 20
 click select 536 340
 wait 20
@@ -287,7 +287,7 @@ up select 330 120
 wait 5
 click menu 200 170
 wait 5
-move 300 230
+move 300 214
 wait 20
 EOF
 
@@ -302,7 +302,7 @@ $(drop "$pond")
 wait 100
 click menu 400 100
 wait 5
-move 510 198
+move 510 182
 wait 20
 EOF
 

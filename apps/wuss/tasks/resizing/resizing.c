@@ -33,8 +33,8 @@
 /* Main menu rows */
 enum
 {
-  RESIZING_MENU_DISPLAY,
   RESIZING_MENU_SAVE,
+  RESIZING_MENU_DISPLAY,
   RESIZING_MENU_METHOD,
   RESIZING_MENU_SCALE,
   RESIZING_MENU_LINEAR,
@@ -400,12 +400,12 @@ static result_t resizing_init(resizing_task_t *task)
   displaymenu_init(&task->display, task->dithering);
   displaymenu_add_scale(&task->display,
                         wuss_scaleview_window(task->viewscale));
+  taskapp_save_row(&task->base, task->menu_items, RESIZING_MENU_SAVE,
+                   wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, RESIZING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
-  taskapp_save_row(&task->base, task->menu_items, RESIZING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, RESIZING_MENU_METHOD, "Method",
-                      wuss_MENU_ITEM_DASHED, &task->method_menu);
+                      wuss_MENU_ITEM_NONE, &task->method_menu);
   WUSS_MENU_ITEM_MENU(task->menu_items, RESIZING_MENU_SCALE, "Scale",
                       wuss_MENU_ITEM_NONE, &task->scale_menu);
   WUSS_MENU_ITEM(task->menu_items, RESIZING_MENU_LINEAR, "Linear light",

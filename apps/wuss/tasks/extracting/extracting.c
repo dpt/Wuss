@@ -44,8 +44,8 @@ enum
 /* Main menu rows */
 enum
 {
-  EXTRACTING_MENU_DISPLAY,
   EXTRACTING_MENU_SAVE,
+  EXTRACTING_MENU_DISPLAY,
   EXTRACTING_MENU_SIZE,
   EXTRACTING_MENU_CONFIG,
   EXTRACTING_MENU_RESET,
@@ -431,18 +431,18 @@ static result_t extracting_init(extracting_task_t *task)
   displaymenu_init(&task->display, task->dithering);
   displaymenu_add_scale(&task->display,
                         wuss_scaleview_window(task->scaleview));
+  taskapp_save_row(&task->base, task->menu_items, EXTRACTING_MENU_SAVE,
+                   wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, EXTRACTING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
-  taskapp_save_row(&task->base, task->menu_items, EXTRACTING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, EXTRACTING_MENU_SIZE, "Tile size",
-                      wuss_MENU_ITEM_DASHED, &task->size_menu);
+                      wuss_MENU_ITEM_NONE, &task->size_menu);
   WUSS_MENU_ITEM(task->menu_items, EXTRACTING_MENU_CONFIG, "Configuration",
                  wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, EXTRACTING_MENU_RESET,
-                          "Reset patch", wuss_MENU_ITEM_NONE, "R");
+                          "Reset patch", wuss_MENU_ITEM_DASHED, "R");
   WUSS_MENU_ITEM(task->menu_items, EXTRACTING_MENU_SHOW, "Show tile",
-                 wuss_MENU_ITEM_DASHED);
+                 wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->menu_items, EXTRACTING_MENU_SHIFT, "Shift tile",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(task->base.menu, "Extracting", task->menu_items,

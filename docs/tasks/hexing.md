@@ -49,11 +49,11 @@ step. Click a byte in either column to move the cursor there.
 - **Info ⇒**: the file's name, its size and how many bytes have changed.
 - **Save ⇒** (`F3`): saves the file. Saved bytes are no longer shown as
   changed. The undo history stays.
+- **Undo** (`F8`) and **Redo** (`F9`): one step is one byte. The cursor
+  goes to the byte that changed.
 - **Font ⇒**: the font for this window, from the monospaced fonts. Each
   family has a submenu of its styles. The window changes size to keep the
   same number of rows in view. A new window opens in RISC OS System.
-- **Undo** (`F8`) and **Redo** (`F9`): one step is one byte. The cursor
-  goes to the byte that changed.
 - **Goto offset ⇒** (`F5`): moves the cursor to an offset. Write it in hex
   (`0x1F0`) or in decimal (`496`). A leading `0` does not mean octal.
 - **Revert to saved**: asks first, then puts back the saved bytes and drops

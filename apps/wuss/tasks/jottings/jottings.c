@@ -703,7 +703,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
 
   WUSS_MENU_ITEM(note->items, JOTTING_MENU_NEW, "New note",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM_MENU(note->items, JOTTING_MENU_COLOUR, "Colour",
+  WUSS_MENU_ITEM_MENU(note->items, JOTTING_MENU_COLOUR, "Colours",
                       wuss_MENU_ITEM_PRE_OPEN |
                       wuss_MENU_ITEM_BORROWED_SUBMENU,
                       wuss_colourmenu_menu(wuss));
@@ -717,7 +717,7 @@ static result_t jotting_create(wuss_t *wuss, jotting_t **out)
                  wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM(note->items, JOTTING_MENU_DELETE, "Delete",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(note->menu, "Note", note->items, NELEMS(note->items));
+  WUSS_MENU_TITLE(note->menu, "Jottings", note->items, NELEMS(note->items));
 
   desc.handle    = jotting_handle;
   desc.task_data = note;

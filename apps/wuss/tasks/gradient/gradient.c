@@ -341,10 +341,10 @@ static result_t gradient_init(gradient_task_t *task)
                       wuss_MENU_ITEM_NONE, &task->shape_menu);
 
   WUSS_MENU_ITEM_MENU(task->menu_items, GRADIENT_MENU_COLOURS, "Colours",
-                      wuss_MENU_ITEM_DASHED, &task->colours.menu);
+                      wuss_MENU_ITEM_NONE, &task->colours.menu);
 
   WUSS_MENU_ITEM(task->menu_items, GRADIENT_MENU_SWAP, "Swap colours",
-                 wuss_MENU_ITEM_NONE);
+                 wuss_MENU_ITEM_DASHED);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, GRADIENT_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_NONE, "^R");

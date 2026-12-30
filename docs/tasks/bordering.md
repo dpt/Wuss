@@ -37,11 +37,11 @@ two sheets, if both use the same textures, settings and seed.
 
 ### Menu
 
+- **Save ⇒** (`F3`): saves the sheet as a PNG, named `<inner>-border.png`. Drag
+  the Save As icon to another task to send it the sheet.
 - **Display ⇒**: **Dithering** picks Nearest, Bayer or Blue noise for a
   paletted screen. Blue noise is the default. It changes only the view, not
   the sheet.
-- **Save ⇒** (`F3`): saves the sheet as a PNG, named `<inner>-border.png`. Drag
-  the Save As icon to another task to send it the sheet.
 - **Tile size ⇒**: 32, 64, 128 or 256 pixels square. 128 is the default. The
   images are resized to fit.
 - **Corners ⇒**: Round or Angled. Round is the default.

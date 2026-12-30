@@ -3165,7 +3165,7 @@ static void lettering_menus_build(lettering_t *lt)
   WUSS_MENU_ITEM(items, LT_MENU_PREVIEW, "Preview", wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(items, LT_MENU_SCALE, "Scale", wuss_MENU_ITEM_NONE,
                       &lt->grid_scale_menu);
-  WUSS_MENU_ITEM_MENU(items, LT_MENU_FACE, "Face", wuss_MENU_ITEM_DASHED,
+  WUSS_MENU_ITEM_MENU(items, LT_MENU_FACE, "Face", wuss_MENU_ITEM_NONE,
                       &lt->face_menu);
   WUSS_MENU_TITLE(lt->base.menu, "Lettering", items, LT_MENU__COUNT);
 

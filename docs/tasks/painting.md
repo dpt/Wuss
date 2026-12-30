@@ -39,7 +39,7 @@ makes an instance of its own.
   desktop's. Past 16 the swatches wrap to a second row. Menu > Palette has:
   - Add foreground. If the palette already holds the colour, it selects that
     colour instead.
-  - Edit colour: the colour picker on the selected swatch.
+  - Edit colour...: the colour picker on the selected swatch.
   - Remove colour.
   - Desktop palette: start again from the desktop's palette.
   - Load palette: the palettes in `resources/wuss-tasks/palettes`, the

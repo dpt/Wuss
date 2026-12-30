@@ -59,9 +59,9 @@ enum
 {
   HX_MENU_INFO,
   HX_MENU_SAVE,
-  HX_MENU_FONT,
   HX_MENU_UNDO,
   HX_MENU_REDO,
+  HX_MENU_FONT,
   HX_MENU_GOTO,
   HX_MENU_REVERT,
   HX_MENU__COUNT
@@ -728,16 +728,15 @@ static result_t hexing_menu_build(hexing_t *hx)
   WUSS_MENU_ITEM_WINDOW(items, HX_MENU_INFO, "Info", wuss_MENU_ITEM_PRE_OPEN,
                         wuss_info_window(hx->info));
   taskapp_save_row(&hx->base, items, HX_MENU_SAVE, wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM_MENU(items, HX_MENU_FONT, "Font",
-                      wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN,
-                      fontmenu);
-  WUSS_MENU_ITEM_SHORTCUT(items, HX_MENU_UNDO, "Undo",wuss_MENU_ITEM_DASHED,
+  WUSS_MENU_ITEM_SHORTCUT(items, HX_MENU_UNDO, "Undo", wuss_MENU_ITEM_DASHED,
                           "F8");
   WUSS_MENU_ITEM_SHORTCUT(items, HX_MENU_REDO, "Redo", wuss_MENU_ITEM_NONE,
                           "F9");
+  WUSS_MENU_ITEM_MENU(items, HX_MENU_FONT, "Font",
+                      wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_BORROWED_SUBMENU |
+                      wuss_MENU_ITEM_PRE_OPEN, fontmenu);
   WUSS_MENU_ITEM_WINDOW(items, HX_MENU_GOTO, "Goto offset",
-                        wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
-                        promptbox_window(hx->go));
+                        wuss_MENU_ITEM_PRE_OPEN, promptbox_window(hx->go));
   items[HX_MENU_GOTO].shortcut = "F5"; /* opens the box on its own */
   WUSS_MENU_ITEM(items, HX_MENU_REVERT, "Revert to saved",
                  wuss_MENU_ITEM_NONE);

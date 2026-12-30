@@ -46,11 +46,13 @@ The Pinboard takes no keys.
 MENU on the desktop opens the Pinboard menu. MENU on an icon when nothing is
 selected selects that icon.
 
+- **Select all**
+- **Clear selection**
 - **Display ⇒ Dithering ⇒**: Nearest, Bayer or Blue noise. It sets how the
   backdrop image is drawn on screens with few colours. The default is Blue
   noise.
 - **Backdrop ⇒**
-  - **Colour ⇒**: the colour picker for the backdrop fill.
+  - **Colours ⇒**: the colour picker for the backdrop fill.
   - **Pattern ⇒**: Solid, Grey, Diagonal, Dots, Grid or Crosshatch.
   - **Image ⇒**: None, Centre, Tile or Scale. Centre, Tile and Scale use the
     selected PNG pin, or the current image. They are shaded when there is
@@ -65,8 +67,6 @@ selected selects that icon.
   - **Reveal**: opens a Filer window on the directory that holds each
     selected icon.
   - **Remove**: unpins the selected icons. It does not delete the files.
-- **Select all**
-- **Clear selection**
 - **Tidy**: moves every icon onto the grid, packed from the top left.
 
 The selection row and **Clear selection** are shaded when nothing is selected.

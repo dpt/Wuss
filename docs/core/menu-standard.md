@@ -49,6 +49,9 @@ Then reduce the logical layout:
   only `Save ⇒` becomes `Save ⇒`. `Edit ⇒` holding only Undo and Redo becomes
   `Undo` and `Redo`.
 
+Filing is the exception. Its rows are laid out as the RISC OS Filer's: Display,
+Selection, Select all, Clear selection, Options and so on, with no dividers.
+
 ## Dividers
 
 A divider marks a change in the kind of row, as in Ovation Pro. It is not
@@ -114,7 +117,8 @@ document's own format if it has one (Texturing's Graph), else PNG. Until then
 
 ## Keys
 
-The standard reserves these keys. Do not use them for anything else in a window.
+The standard reserves these keys. Do not use them for anything else in a window,
+apart from the exceptions below.
 
 | Row             | Key     |
 |-----------------|---------|
@@ -128,7 +132,23 @@ The standard reserves these keys. Do not use them for anything else in a window.
 | Reset           | `R`     |
 | New game        | `N`     |
 
-Viewing is the exception: `Space` shows the next image there, so its Pause is
-`P`.
+These are the only exceptions. Do not add to them without a reason as good:
+
+| App                   | Key            | Use there                                  |
+|-----------------------|----------------|--------------------------------------------|
+| Viewing               | `Space`        | Next image. Pause is `P`                   |
+| Spectrum games        | `Space`        | The Spectrum's own key. Pause is `^P`      |
+| Greebling, Texturing  | `Space`        | New seed                                   |
+| Minesweeping          | `Space`        | Flag the cell                              |
+| Sudoku                | `Space`, `R`   | Clear the cell, Restart                    |
+| Painting              | `Space`-drag   | Pan                                        |
+| Painting              | `R`, `N`       | Rectangle and Path tools                   |
+| Filing                | `F3`, `^R`     | Small icons, Rename                        |
+| Filing                | `F8`, `F9`     | Newer, Confirm deletes                     |
+| Apps folder           | `F3`           | Small icons, as in Filing                  |
+| Tagging               | `F3`, `^R`     | Cloud, Rename                              |
+
+These apps have no row that needs the reserved key, or need the key for
+something used much more often.
 
 Use `WUSS_MENU_ITEM_SHORTCUT`, so that the menu shows the key against the row.

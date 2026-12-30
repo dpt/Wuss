@@ -45,9 +45,9 @@
 /* Main menu rows */
 enum
 {
+  SYNTHESISING_MENU_SAVE,
   SYNTHESISING_MENU_DISPLAY,
   SYNTHESISING_MENU_RESET_ORIGIN,
-  SYNTHESISING_MENU_SAVE,
   SYNTHESISING_MENU_SIZE,
   SYNTHESISING_MENU_RADIUS,
   SYNTHESISING_MENU_COHERENCE,
@@ -448,14 +448,14 @@ static result_t synthesising_init(synthesising_task_t *task)
                        synthesising_pass_names, NELEMS(task->pass_items));
 
   displaymenu_init(&task->display, task->dithering);
+  taskapp_save_row(&task->base, task->menu_items, SYNTHESISING_MENU_SAVE,
+                   wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM_MENU(task->menu_items, SYNTHESISING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
   WUSS_MENU_ITEM(task->menu_items, SYNTHESISING_MENU_RESET_ORIGIN,
                  "Reset origin", wuss_MENU_ITEM_DISABLED);
-  taskapp_save_row(&task->base, task->menu_items, SYNTHESISING_MENU_SAVE,
-                   wuss_MENU_ITEM_DASHED);
   WUSS_MENU_ITEM_MENU(task->menu_items, SYNTHESISING_MENU_SIZE, "Size",
-                      wuss_MENU_ITEM_DASHED, &task->size_menu);
+                      wuss_MENU_ITEM_NONE, &task->size_menu);
   WUSS_MENU_ITEM_MENU(task->menu_items, SYNTHESISING_MENU_RADIUS,
                       "Neighbourhood", wuss_MENU_ITEM_NONE,
                       &task->radius_menu);

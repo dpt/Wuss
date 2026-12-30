@@ -572,7 +572,7 @@ static result_t greebling_init(greebling_task_t *task)
   WUSS_MENU_TITLE(task->size_menu, "Size", task->size_items, GREEBLING_NSIZES);
 
   WUSS_MENU_ITEM_MENU(task->menu_items, GREEBLING_MENU_SIZE, "Size",
-                      wuss_MENU_ITEM_DASHED, &task->size_menu);
+                      wuss_MENU_ITEM_NONE, &task->size_menu);
 
   /* ponytail: the palettes are unnamed, so the rows are numbered */
   for (i = 0; i < GREEBLING_NPALETTE; i++)

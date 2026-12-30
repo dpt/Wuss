@@ -33,11 +33,11 @@ number of bricks across and down.
 
 ### Menu
 
+- **Save ⇒** (`F3`): saves the tile as a PNG, named `<photo>-tile.png`. Drag the
+  Save As icon to another task to send it the tile.
 - **Display ⇒**: the scale of the photograph and the **Dithering** for a
   paletted screen. They change only the view, not the tile. The keys `+`, `-`
   and `1` to `9` zoom, as does the wheel with Ctrl held.
-- **Save ⇒** (`F3`): saves the tile as a PNG, named `<photo>-tile.png`. Drag the
-  Save As icon to another task to send it the tile.
 - **Tile size ⇒**: 64, 128, 256, 512 or 1024 pixels square. 256 is the default.
 - **Configuration ⇒**: **Even light** is how far to remove broad differences in
   brightness, such as a shadow across the wall. **Overlap** is how much of the

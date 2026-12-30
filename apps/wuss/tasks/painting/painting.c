@@ -516,7 +516,7 @@ static result_t painting_build(painting_task_t            *task,
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PAINTING_EDIT_COPY, "Copy",
                           wuss_MENU_ITEM_NONE, "^C");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PAINTING_EDIT_PASTE, "Paste",
-                          wuss_MENU_ITEM_DASHED, "^V");
+                          wuss_MENU_ITEM_NONE, "^V");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PAINTING_EDIT_FILL, "Fill",
                           wuss_MENU_ITEM_NONE, "F");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PAINTING_EDIT_CLEAR, "Clear",
@@ -589,7 +589,7 @@ static result_t painting_build(painting_task_t            *task,
 
   WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_ADD, "Add foreground",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_EDIT, "Edit colour",
+  WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_EDIT, "Edit colour...",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_REMOVE, "Remove colour",
                  wuss_MENU_ITEM_NONE);

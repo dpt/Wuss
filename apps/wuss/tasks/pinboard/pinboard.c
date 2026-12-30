@@ -105,11 +105,11 @@ enum
 
 enum
 {
+  PINBOARD_MENU_SELECT_ALL,
+  PINBOARD_MENU_CLEAR_SELECTION,
   PINBOARD_MENU_DISPLAY,
   PINBOARD_MENU_BACKDROP,
   PINBOARD_MENU_SELECTION,
-  PINBOARD_MENU_SELECT_ALL,
-  PINBOARD_MENU_CLEAR_SELECTION,
   PINBOARD_MENU_TIDY,
   PINBOARD_MENU__LIMIT
 };
@@ -1718,7 +1718,7 @@ static void pinboard_menus(pinboard_t *pb)
                   NELEMS(pb->image_items));
 
   /* the colour row's submenu is the shared colourmenu, opened per use */
-  WUSS_MENU_ITEM_MENU(pb->bd_items, PINBOARD_BD_COLOUR, "Colour",
+  WUSS_MENU_ITEM_MENU(pb->bd_items, PINBOARD_BD_COLOUR, "Colours",
                       wuss_MENU_ITEM_PRE_OPEN |
                       wuss_MENU_ITEM_BORROWED_SUBMENU,
                       wuss_colourmenu_menu(pb->wuss));
@@ -1749,18 +1749,18 @@ static void pinboard_menus(pinboard_t *pb)
 
   displaymenu_init(&pb->display, pb->dithering);
 
-  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &pb->display.menu);
-  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_BACKDROP, "Backdrop",
-                      wuss_MENU_ITEM_NONE, &pb->bd_menu);
-  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_SELECTION, pb->sel_text,
-                      wuss_MENU_ITEM_NONE, &pb->sel_menu);
   WUSS_MENU_ITEM(pb->menu_items, PINBOARD_MENU_SELECT_ALL, "Select all",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(pb->menu_items, PINBOARD_MENU_CLEAR_SELECTION,
                  "Clear selection", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_DISPLAY, "Display",
+                      wuss_MENU_ITEM_DASHED, &pb->display.menu);
+  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_BACKDROP, "Backdrop",
+                      wuss_MENU_ITEM_NONE, &pb->bd_menu);
+  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_SELECTION, pb->sel_text,
+                      wuss_MENU_ITEM_NONE, &pb->sel_menu);
   WUSS_MENU_ITEM(pb->menu_items, PINBOARD_MENU_TIDY, "Tidy",
-                 wuss_MENU_ITEM_NONE);
+                 wuss_MENU_ITEM_DASHED);
   WUSS_MENU_TITLE(pb->menu, "Pinboard", pb->menu_items,
                   NELEMS(pb->menu_items));
 }

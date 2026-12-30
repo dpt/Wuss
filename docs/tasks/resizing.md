@@ -29,14 +29,14 @@ zoom changes only the view. To change the image, use the **Scale** submenu.
 
 ### Menu
 
+- **Save ⇒** (`F3`): saves the resized image as a PNG, named
+  `<image>-resized.png`. Drag the Save As icon to another task to send it
+  the resized image.
 - **Display ⇒**: **Dithering** picks Nearest, Bayer or Blue noise for a
   paletted screen. Blue noise is the default. **Scale view ⇒** opens a
   dialogue that sets the zoom. **Fit to screen** and **Fit to window** set
   the zoom to fit the screen, or the window as it is now. All of these change
   only the view, not the resized image.
-- **Save ⇒** (`F3`): saves the resized image as a PNG, named
-  `<image>-resized.png`. Drag the Save As icon to another task to send it
-  the resized image.
 - **Method ⇒**: Nearest, Bilinear, Box, B-spline, Gaussian, Hermite,
   Mitchell, Catmull-Rom, Lanczos2 or Lanczos3. Lanczos3 is the default.
 - **Scale ⇒**: 25%, 50%, 75%, 100%, 150%, 200%, 300% or 400%. 100% is the

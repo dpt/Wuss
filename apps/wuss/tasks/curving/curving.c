@@ -166,7 +166,7 @@ static result_t curving_init(curving_task_t *task)
                  NELEMS(task->type_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, CURVING_MENU_TYPE, "Type",
-                      wuss_MENU_ITEM_DASHED, &task->type_menu);
+                      wuss_MENU_ITEM_NONE, &task->type_menu);
 
   for (i = 0; i < CURVING_NWIDTHS; i++)
     WUSS_MENU_ITEM(task->width_items, i, curving_width_names[i],
