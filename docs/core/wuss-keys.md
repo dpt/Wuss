@@ -236,6 +236,8 @@ Direct keys:
 | painting                            | Escape              | End mask edit, else undo move, else drop selection     |
 | painting                            | Arrows              | Nudge selection (Shift = 8 pixels)                      |
 | painting                            | Tab                 | Hide all toolbars, or restore those it last hid         |
+| resizing                            | `+` `=` / `-`       | Zoom in / out                                           |
+| resizing                            | `1`-`9`             | Zoom 100% to 900%                                       |
 | saturn                              | Left / Right        | Previous / next seed                                    |
 | sofa                                | Left / Right        | Step model or light rotation (paused only)              |
 | sofa                                | L                   | Move light on / off (solid only)                        |
@@ -330,7 +332,7 @@ Notes:
 | curving                              | SELECT-drag / ADJUST          | Move a point / next curve kind                                    |
 | curving                              | Wheel                         | Number of segments                                                |
 | dithering effecting                  | SELECT                        | Show or hide the original                                         |
-| dithering effecting extracting painting viewing | Ctrl-Wheel                    | Zoom at the pointer (viewing: not while tiled)                    |
+| dithering effecting extracting painting resizing viewing | Ctrl-Wheel                    | Zoom at the pointer (viewing: not while tiled)                    |
 | dithering                            | Pointer move                  | Move the split (Compare)                                          |
 | dithering palette                    | Double SELECT                 | Edit a palette colour                                             |
 | doughnut                             | SELECT / ADJUST-drag          | Pause / rotate                                                    |
