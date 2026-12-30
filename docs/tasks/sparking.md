@@ -27,8 +27,12 @@ leave by one edge come in by the opposite one.
 - **Length ⇒**: 16, 32, 64 or 128 frames in the loop. 64 is the default.
 - **Colours ⇒**: Fire, Ice, Slime, Magic or Smoke.
 - **Configuration ⇒**: how the particles behave, as below.
+- **Mutate** (`M`): nudges every Configuration setting a little. The colours,
+  size, length, emitter and attractor stay.
 - **Randomise** (`Ctrl-R`): new particles, colours and settings. The size, length,
   emitter and attractor stay.
+- **Reset** (`R`): puts the settings, colours, emitter and attractor back as they
+  started. The size and length stay.
 - **Pause** (`Space`): stops the animation on the window. Saving still works.
 
 ### Configuration

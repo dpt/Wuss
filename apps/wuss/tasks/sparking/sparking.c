@@ -31,7 +31,8 @@
 #include "../apps.h"
 #include "../common/taskapp.h"
 
-#define SPARKING_DELAY 40 /* of a frame, in ms */
+#define SPARKING_DELAY  40 /* of a frame, in ms */
+#define SPARKING_MUTATE 8  /* most a setting moves, in percent of its range */
 
 /* Main menu rows */
 enum
@@ -42,7 +43,9 @@ enum
   SPARKING_MENU_LENGTH,
   SPARKING_MENU_COLOURS,
   SPARKING_MENU_CONFIG,
+  SPARKING_MENU_MUTATE,
   SPARKING_MENU_RANDOMISE,
+  SPARKING_MENU_RESET,
   SPARKING_MENU_PAUSE,
   SPARKING_MENU__LIMIT
 };
@@ -143,7 +146,7 @@ typedef struct sparking_task
   int                side;  /* of both, in pixels */
   int                paused;
   unsigned int       due; /* time of the next frame */
-  rng_t              rng; /* for Randomise */
+  rng_t              rng; /* for Mutate and Randomise */
 
   int                length; /* of the loop, in frames */
   int                colours;
@@ -312,6 +315,45 @@ failed:
   return rc;
 }
 
+/* Put the settings, colours, emitter and attractor as they start out. */
+static void sparking_set_defaults(sparking_task_t *task)
+{
+  task->config    = sparking_defaults;
+  task->emitter   = POINT(500, 750);
+  task->attractor = POINT(500, 250);
+  sparking_set_colours(task, 0);
+}
+
+static result_t sparking_reset(sparking_task_t *task)
+{
+  sparking_set_defaults(task);
+  sparking_paint(task);
+
+  return sparking_update(task);
+}
+
+/* Nudge every setting. The seed stays, so that the result resembles what it
+ * came from. */
+static result_t sparking_mutate(sparking_task_t *task)
+{
+  int                  i;
+  const confdlg_row_t *row;
+  int                 *value;
+  int                  most;
+  int                  nudged;
+
+  for (i = 0; i < NELEMS(sparking_rows); i++)
+  {
+    row    = &sparking_rows[i];
+    value  = (int *) ((char *) &task->config + row->offset);
+    most   = (row->max - row->min) * SPARKING_MUTATE / 100;
+    nudged = *value + (int) rng_range(&task->rng, 2 * most + 1) - most;
+    *value = CLAMP(nudged, row->min, row->max);
+  }
+
+  return sparking_update(task);
+}
+
 /* New particles, with settings that suit a lively result. */
 static result_t sparking_randomise(sparking_task_t *task)
 {
@@ -429,11 +471,8 @@ static result_t sparking_init(sparking_task_t *task)
   rng_seed(&task->rng, (uint32_t) rand());
   task->seed      = rng_xorshift32(&task->rng);
   task->length    = 64;
-  task->config    = sparking_defaults;
-  task->emitter   = POINT(500, 750);
-  task->attractor = POINT(500, 250);
   task->dithering = screen_DITHER_BLUE_NOISE;
-  sparking_set_colours(task, 0);
+  sparking_set_defaults(task);
 
   rc = sparking_resize(task, 256);
   if (rc != result_OK)
@@ -467,8 +506,12 @@ static result_t sparking_init(sparking_task_t *task)
                    NELEMS(names));
   WUSS_MENU_ITEM(task->menu_items, SPARKING_MENU_CONFIG, "Configuration",
                  wuss_MENU_ITEM_BORROWED_SUBMENU | wuss_MENU_ITEM_PRE_OPEN);
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SPARKING_MENU_MUTATE, "Mutate",
+                          wuss_MENU_ITEM_NONE, "M");
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SPARKING_MENU_RANDOMISE,
                           "Randomise", wuss_MENU_ITEM_NONE, "^R");
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SPARKING_MENU_RESET, "Reset",
+                          wuss_MENU_ITEM_NONE, "R");
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, SPARKING_MENU_PAUSE, "Pause",
                           wuss_MENU_ITEM_DASHED, "SPACE");
   WUSS_MENU_TITLE(task->base.menu, "Sparking", task->menu_items,
@@ -569,10 +612,18 @@ static result_t sparking_menu_select(sparking_task_t    *task,
     sparking_set_colours(task, index);
     sparking_paint(task);
   }
+  else if (wuss_menu_select_is(event, &task->base.menu, SPARKING_MENU_MUTATE))
+  {
+    rc = sparking_mutate(task);
+  }
   else if (wuss_menu_select_is(event, &task->base.menu,
                                SPARKING_MENU_RANDOMISE))
   {
     rc = sparking_randomise(task);
+  }
+  else if (wuss_menu_select_is(event, &task->base.menu, SPARKING_MENU_RESET))
+  {
+    rc = sparking_reset(task);
   }
   else if (wuss_menu_select_is(event, &task->base.menu, SPARKING_MENU_PAUSE))
   {
