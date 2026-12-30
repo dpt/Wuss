@@ -321,7 +321,7 @@ shot texturing Texturing <<EOF
 $open
 click menu 300 100
 wait 5
-click select 317 152
+click select 317 171
 EOF
 
 shot viewing Viewing <<EOF

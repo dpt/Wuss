@@ -53,6 +53,8 @@ The window's menu has:
   `F3` opens the box that you last saved from, which is Graph's at first.
 - **Display**: **Dithering** picks Nearest, Bayer or Blue noise, for the
   desktop's few colours. It changes only the view, not the tile.
+- **Reset origin**: puts the tiles back where they started. It is shaded when
+  they are already there.
 - **Graph**: opens the graph window.
 - **Presets**: replaces the graph with a preset chain and keeps the seed.
   The presets are Canvas, Gingham, Granite, Lava, Marble, Masonry, Oak,

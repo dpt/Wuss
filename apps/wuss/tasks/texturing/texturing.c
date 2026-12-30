@@ -174,6 +174,7 @@ enum
 {
   TEXTURING_MENU_SAVE = 0,
   TEXTURING_MENU_DISPLAY,
+  TEXTURING_MENU_RESET_ORIGIN,
   TEXTURING_MENU_GRAPH,
   TEXTURING_MENU_PRESETS,
   TEXTURING_MENU_MUTATE,
@@ -926,6 +927,20 @@ static result_t texturing_step_scheme(texturing_task_t *task, int delta)
                                TEXTURING_NSCHEMES) % TEXTURING_NSCHEMES);
 }
 
+/* Move the tiles to origin, wrapped to lie within one tile. Reset origin is
+ * shaded if there is nothing to reset, whether or not the menu is open. */
+static void texturing_set_origin(texturing_task_t *task, point_t origin)
+{
+  /* the tile size is a power of two, so masking wraps both signs */
+  task->origin.x = origin.x & (TEXTURING_SIZE - 1);
+  task->origin.y = origin.y & (TEXTURING_SIZE - 1);
+
+  wuss_menu_disable_item_live(task->base.menu_handle, &task->base.menu,
+                              TEXTURING_MENU_RESET_ORIGIN,
+                              task->origin.x == 0 && task->origin.y == 0);
+  wuss_window_invalidate_visible(task->base.window);
+}
+
 /* MENU opens the menu, ADJUST steps the colour scheme and a SELECT drag
  * moves the tile origin. */
 static result_t texturing_mouse(texturing_task_t   *task,
@@ -958,13 +973,10 @@ static result_t texturing_mouse(texturing_task_t   *task,
   }
   else if (task->dragging) /* wuss_MOUSE_MOVE */
   {
-    /* the tile size is a power of two, so masking wraps both signs */
-    task->origin.x = (task->origin.x + point.x - task->grab.x) &
-                     (TEXTURING_SIZE - 1);
-    task->origin.y = (task->origin.y + point.y - task->grab.y) &
-                     (TEXTURING_SIZE - 1);
-    task->grab     = point;
-    wuss_window_invalidate_visible(task->base.window);
+    texturing_set_origin(task,
+                         POINT(task->origin.x + point.x - task->grab.x,
+                               task->origin.y + point.y - task->grab.y));
+    task->grab = point;
   }
 
   return result_OK;
@@ -1646,6 +1658,12 @@ static result_t texturing_menu_select(texturing_task_t   *task,
   {
     rc = texturing_randomise(task);
   }
+  else if (wuss_menu_select_is(event, &task->base.menu,
+                               TEXTURING_MENU_RESET_ORIGIN))
+  {
+    texturing_set_origin(task, POINT(0, 0));
+    rc = result_OK;
+  }
   else if (wuss_menu_select_is(event, &task->base.menu, TEXTURING_MENU_GRAPH))
   {
     rc = texturing_open_graph(task);
@@ -1929,8 +1947,8 @@ static result_t texturing_init(texturing_task_t *task)
   /* see texturing_mouse */
   wuss_window_set_pointer(task->base.window, wuss_POINTER_SHAPE_GRAB);
 
-  /* Save, View's Display, then the texture's own rows (Graph, Presets,
-   * Mutate, Randomise): mostly commands, so divided off, as
+  /* Save, View's Display and Reset origin, then the texture's own rows
+   * (Graph, Presets, Mutate, Randomise): mostly commands, so divided off, as
    * menu-standard.md has it */
   type = filetype_from_riscos(filetype_RISCOS_TEXTURE);
   wuss_saveas_set_filetype(task->base.saveas, &type);
@@ -1958,6 +1976,8 @@ static result_t texturing_init(texturing_task_t *task)
   displaymenu_init(&task->display, task->dithering);
   WUSS_MENU_ITEM_MENU(task->menu_items, TEXTURING_MENU_DISPLAY, "Display",
                       wuss_MENU_ITEM_NONE, &task->display.menu);
+  WUSS_MENU_ITEM(task->menu_items, TEXTURING_MENU_RESET_ORIGIN,
+                 "Reset origin", wuss_MENU_ITEM_DISABLED);
 
   WUSS_MENU_ITEM(task->menu_items, TEXTURING_MENU_GRAPH, "Graph",
                  wuss_MENU_ITEM_DASHED);
