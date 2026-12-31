@@ -105,6 +105,9 @@ static void tagcloud_sort(wuss_tagcloud_t *tc)
 {
   int i;
 
+  if (tc->ntags == 0)
+    return; /* order may be NULL, which qsort forbids */
+
   for (i = 0; i < tc->ntags; i++)
     tc->entries[i].group = tc->options.selected_first &&
                            !tc->entries[i].highlighted;
