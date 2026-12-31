@@ -20,6 +20,7 @@
 #include "framebuf/tonemap.h"
 #include "io/fileops.h"
 #include "io/filetype.h"
+#include "io/json.h"
 #include "io/path.h"
 #include "utils/array.h"
 
@@ -361,411 +362,7 @@ result_t texturing_save(nodegraph_t                *graph,
 
 /* ----------------------------------------------------------------------- */
 
-/* A JSON reader: the whole text as an array of values, each with the index
- * of its first child and of its next sibling. Strings are decoded where they
- * lie in the text. */
-
-/* How deep values nest: far more than a graph needs, and safe to recurse. */
-#define JSON_MAX_DEPTH 16
-
-/* "No such value". The root is 0, so nothing has it as child or sibling. */
-#define JSON_NONE (-1)
-
-typedef enum json_type
-{
-  JSON_NULL,
-  JSON_FALSE,
-  JSON_TRUE,
-  JSON_NUMBER,
-  JSON_STRING,
-  JSON_ARRAY,
-  JSON_OBJECT
-}
-json_type_t;
-
-typedef struct json_value
-{
-  json_type_t type;
-  const char *name;   /* an object's member's, else NULL */
-  const char *string; /* a JSON_STRING's */
-  double      number; /* a JSON_NUMBER's */
-  int         child;  /* first of an array or object, or JSON_NONE */
-  int         next;   /* sibling, or JSON_NONE */
-}
-json_value_t;
-
-typedef struct json
-{
-  char         *p; /* the next character; the text ends in a NUL */
-  json_value_t *values;
-  int           nvalues;
-  int           allocated;
-}
-json_t;
-
-static void json_space(json_t *j)
-{
-  while (*j->p == ' ' || *j->p == '\t' || *j->p == '\n' || *j->p == '\r')
-    j->p++;
-}
-
-/* Step over c, after any space, if it is next. */
-static int json_skip(json_t *j, char c)
-{
-  json_space(j);
-  if (*j->p != c)
-    return 0;
-  j->p++;
-  return 1;
-}
-
-/* Decode the four hex digits at p into code. */
-static int json_hex4(const char *p, unsigned int *code)
-{
-  char digits[5];
-
-  if (strspn(p, "0123456789ABCDEFabcdef") < 4)
-    return 0;
-  memcpy(digits, p, 4);
-  digits[4] = '\0';
-  *code = (unsigned int) strtoul(digits, NULL, 16);
-  return 1;
-}
-
-/* Read a string, past its opening quote. It only shrinks as it is decoded,
- * so that its NUL falls at the closing quote or before. */
-static result_t json_string(json_t *j, const char **string)
-{
-  static const char escapes[]  = "\"\\/bfnrt";
-  static const char meanings[] = "\"\\/\b\f\n\r\t";
-
-  char        *out;
-  const char  *esc;
-  unsigned int code;
-
-  *string = out = j->p;
-  while (*j->p != '"')
-  {
-    if ((unsigned char) *j->p < ' ')
-      return result_PARSE_ERROR; /* the end of the text too */
-    if (*j->p != '\\')
-    {
-      *out++ = *j->p++;
-      continue;
-    }
-
-    j->p++;
-    if (*j->p == 'u')
-    {
-      if (!json_hex4(j->p + 1, &code) || code == 0)
-        return result_PARSE_ERROR;
-      j->p += 5;
-      if (code >= 0xD800 && code < 0xE000)
-        code = 0xFFFD; /* ponytail: no surrogate pairs, as no name has any */
-      if (code >= 0x800)
-      {
-        *out++ = (char) (0xE0 | code >> 12);
-        *out++ = (char) (0x80 | (code >> 6 & 0x3F));
-        *out++ = (char) (0x80 | (code & 0x3F));
-      }
-      else if (code >= 0x80)
-      {
-        *out++ = (char) (0xC0 | code >> 6);
-        *out++ = (char) (0x80 | (code & 0x3F));
-      }
-      else
-      {
-        *out++ = (char) code;
-      }
-      continue;
-    }
-
-    esc = *j->p != '\0' ? strchr(escapes, *j->p) : NULL;
-    if (esc == NULL)
-      return result_PARSE_ERROR;
-    *out++ = meanings[esc - escapes];
-    j->p++;
-  }
-
-  j->p++;
-  *out = '\0';
-  return result_OK;
-}
-
-/* Step over at least one digit. */
-static int json_digits(json_t *j)
-{
-  size_t n;
-
-  n     = strspn(j->p, "0123456789");
-  j->p += n;
-  return n > 0;
-}
-
-static result_t json_number(json_t *j, double *number)
-{
-  const char *start;
-
-  start = j->p;
-  if (*j->p == '-')
-    j->p++;
-  if (*j->p == '0')
-    j->p++; /* a digit after it is caught as stray */
-  else if (!json_digits(j))
-    return result_PARSE_ERROR;
-  if (*j->p == '.')
-  {
-    j->p++;
-    if (!json_digits(j))
-      return result_PARSE_ERROR;
-  }
-  if (*j->p == 'e' || *j->p == 'E')
-  {
-    j->p++;
-    if (*j->p == '+' || *j->p == '-')
-      j->p++;
-    if (!json_digits(j))
-      return result_PARSE_ERROR;
-  }
-
-  *number = strtod(start, NULL);
-  return result_OK;
-}
-
-/* Read the value at j->p, with name, and those in it. Set *index to it. */
-static result_t json_value(json_t     *j,
-                           const char *name,
-                           int         depth,
-                           int        *index)
-{
-  static const struct
-  {
-    const char *word;
-    json_type_t type;
-  }
-  words[] =
-  {
-    { "null", JSON_NULL }, { "false", JSON_FALSE }, { "true", JSON_TRUE }
-  };
-
-  result_t     rc;
-  json_value_t value;
-  size_t       i;
-  char         close;
-  int          last;
-  int          child;
-  const char  *child_name;
-
-  if (depth > JSON_MAX_DEPTH)
-    return result_PARSE_ERROR;
-
-  value.type   = JSON_NULL;
-  value.name   = name;
-  value.string = NULL;
-  value.number = 0.0;
-  value.child  = JSON_NONE;
-  value.next   = JSON_NONE;
-
-  json_space(j);
-  close = '\0';
-  rc    = result_OK;
-  if (*j->p == '{' || *j->p == '[')
-  {
-    value.type = *j->p == '{' ? JSON_OBJECT : JSON_ARRAY;
-    close      = *j->p == '{' ? '}' : ']';
-    j->p++;
-  }
-  else if (*j->p == '"')
-  {
-    value.type = JSON_STRING;
-    j->p++;
-    rc = json_string(j, &value.string);
-  }
-  else if (*j->p == '-' || (*j->p >= '0' && *j->p <= '9'))
-  {
-    value.type = JSON_NUMBER;
-    rc = json_number(j, &value.number);
-  }
-  else
-  {
-    for (i = 0; i < NELEMS(words); i++)
-      if (strncmp(j->p, words[i].word, strlen(words[i].word)) == 0)
-        break;
-    if (i == NELEMS(words))
-      return result_PARSE_ERROR;
-    value.type = words[i].type;
-    j->p      += strlen(words[i].word);
-  }
-  if (rc != result_OK)
-    return rc;
-
-  if (array_grow((void **) &j->values, sizeof(j->values[0]), j->nvalues,
-                 &j->allocated, 1, 64))
-    return result_OOM;
-  *index            = j->nvalues++;
-  j->values[*index] = value;
-
-  if (close == '\0' || json_skip(j, close))
-    return result_OK;
-
-  /* the values move as they grow, so go by index */
-  last = JSON_NONE;
-  do
-  {
-    child_name = NULL;
-    if (value.type == JSON_OBJECT)
-    {
-      if (!json_skip(j, '"'))
-        return result_PARSE_ERROR;
-      rc = json_string(j, &child_name);
-      if (rc != result_OK)
-        return rc;
-      if (!json_skip(j, ':'))
-        return result_PARSE_ERROR;
-    }
-
-    rc = json_value(j, child_name, depth + 1, &child);
-    if (rc != result_OK)
-      return rc;
-
-    if (last == JSON_NONE)
-      j->values[*index].child = child;
-    else
-      j->values[last].next = child;
-    last = child;
-  }
-  while (json_skip(j, ','));
-
-  return json_skip(j, close) ? result_OK : result_PARSE_ERROR;
-}
-
-/* The member of object called name, or JSON_NONE, as when object is not an
- * object. */
-static int json_member(const json_t *j, int object, const char *name)
-{
-  int i;
-
-  if (object == JSON_NONE || j->values[object].type != JSON_OBJECT)
-    return JSON_NONE;
-  for (i = j->values[object].child; i != JSON_NONE; i = j->values[i].next)
-    if (strcmp(j->values[i].name, name) == 0)
-      return i;
-  return JSON_NONE;
-}
-
-/* The first value of object's array called name, or JSON_NONE if it is empty
- * or absent. Any other type is an error. */
-static result_t json_array(const json_t *j,
-                           int           object,
-                           const char   *name,
-                           int          *first)
-{
-  int i;
-
-  *first = JSON_NONE;
-  i      = json_member(j, object, name);
-  if (i == JSON_NONE)
-    return result_OK;
-  if (j->values[i].type != JSON_ARRAY)
-    return result_PARSE_ERROR;
-  *first = j->values[i].child;
-  return result_OK;
-}
-
-/* Value i as a string, or NULL. */
-static const char *json_text(const json_t *j, int i)
-{
-  return i != JSON_NONE ? j->values[i].string : NULL;
-}
-
-/* The readers below leave *out as it is, its default, if the member is
- * absent. A member of the wrong type or range is an error. */
-
-static result_t json_whole(const json_t *j,
-                           int           object,
-                           const char   *name,
-                           double        min,
-                           double        max,
-                           double       *out)
-{
-  int    i;
-  double d;
-
-  i = json_member(j, object, name);
-  if (i == JSON_NONE)
-    return result_OK;
-  if (j->values[i].type != JSON_NUMBER)
-    return result_PARSE_ERROR;
-  d = j->values[i].number;
-  if (!(d >= min && d <= max) || d != (double) (long long) d)
-    return result_PARSE_ERROR;
-  *out = d;
-  return result_OK;
-}
-
-static result_t json_int(const json_t *j,
-                         int           object,
-                         const char   *name,
-                         int           min,
-                         int           max,
-                         int          *out)
-{
-  result_t rc;
-  double   d;
-
-  d  = *out;
-  rc = json_whole(j, object, name, min, max, &d);
-  if (rc == result_OK)
-    *out = (int) d;
-  return rc;
-}
-
-static result_t json_bool(const json_t *j,
-                          int           object,
-                          const char   *name,
-                          int          *out)
-{
-  int i;
-
-  i = json_member(j, object, name);
-  if (i == JSON_NONE)
-    return result_OK;
-  if (j->values[i].type != JSON_TRUE && j->values[i].type != JSON_FALSE)
-    return result_PARSE_ERROR;
-  *out = j->values[i].type == JSON_TRUE;
-  return result_OK;
-}
-
-/* The place in names[] of a string. */
-static result_t json_choice(const json_t      *j,
-                            int                object,
-                            const char        *name,
-                            const char *const *names,
-                            int                nnames,
-                            int               *out)
-{
-  int         i;
-  const char *s;
-  int         k;
-
-  i = json_member(j, object, name);
-  if (i == JSON_NONE)
-    return result_OK;
-  s = json_text(j, i);
-  if (s == NULL)
-    return result_PARSE_ERROR;
-  for (k = 0; k < nnames; k++)
-    if (strcmp(names[k], s) == 0)
-    {
-      *out = k;
-      return result_OK;
-    }
-  return result_PARSE_ERROR;
-}
-
-/* ----------------------------------------------------------------------- */
-
-/* The rest read node or effect "object" of the file. */
+/* These read node or effect "object" of the file. */
 
 static result_t texturing_read_params(const json_t *j,
                                       int           object,
@@ -779,7 +376,7 @@ static result_t texturing_read_params(const json_t *j,
   int                  i;
 
   from = json_member(j, object, "params");
-  if (from != JSON_NONE && j->values[from].type != JSON_OBJECT)
+  if (from != json_NONE && j->values[from].type != json_OBJECT)
     return result_PARSE_ERROR;
 
   for (i = 0; i < TEXTURING_NPARAMS; i++)
@@ -849,7 +446,7 @@ static result_t texturing_read_ramp(const json_t     *j,
     return rc;
 
   pos = 0;
-  for (count = 0; i != JSON_NONE; i = j->values[i].next, count++)
+  for (count = 0; i != json_NONE; i = j->values[i].next, count++)
   {
     if (count == TEXTURING_RAMP_MAX_STOPS)
       return result_PARSE_ERROR;
@@ -878,7 +475,7 @@ static result_t texturing_read_picture(const json_t     *j,
   unsigned int  rgb;
 
   i = json_member(j, object, "image");
-  if (i == JSON_NONE)
+  if (i == json_NONE)
     return result_OK;
   s = json_text(j, i);
   if (s == NULL || strlen(s) != (size_t) TEXTURING_NPIXELS * 4)
@@ -914,7 +511,7 @@ static result_t texturing_read_formula(const json_t     *j,
   const char *s;
 
   i = json_member(j, object, "formula");
-  if (i == JSON_NONE)
+  if (i == json_NONE)
     return result_OK;
   s = json_text(j, i);
   if (s == NULL)
@@ -935,9 +532,9 @@ static result_t texturing_read_tone(const json_t *j,
   for (i = 0; i < NELEMS(texturing_channels); i++)
   {
     from = json_member(j, object, texturing_channels[i].name);
-    if (from == JSON_NONE)
+    if (from == json_NONE)
       continue;
-    if (j->values[from].type != JSON_OBJECT)
+    if (j->values[from].type != json_OBJECT)
       return result_PARSE_ERROR;
 
     /* what the map has now is no change */
@@ -1066,7 +663,7 @@ static result_t texturing_read_effects(const json_t               *j,
   if (rc != result_OK)
     return rc;
 
-  for (; i != JSON_NONE; i = j->values[i].next)
+  for (; i != json_NONE; i = j->values[i].next)
   {
     if (array_grow((void **) &list.elements, sizeof(list.elements[0]),
                    list.nelements, &allocated, 1, 8))
@@ -1186,14 +783,14 @@ static result_t texturing_read_links(const json_t           *j,
   if (rc != result_OK)
     return rc;
 
-  for (input = 0; i != JSON_NONE; i = value->next, input++)
+  for (input = 0; i != json_NONE; i = value->next, input++)
   {
     value = &j->values[i];
     if (input >= nodegraph_class(graph, node)->ninputs)
       return result_PARSE_ERROR;
-    if (value->type == JSON_NULL)
+    if (value->type == json_NULL)
       continue;
-    if (value->type != JSON_NUMBER)
+    if (value->type != json_NUMBER)
       return result_PARSE_ERROR;
 
     for (k = 0; k < nnodes; k++)
@@ -1241,7 +838,7 @@ static result_t texturing_read_graph(const json_t               *j,
   if (rc != result_OK)
     return rc;
   nnodes = 0;
-  for (i = first; i != JSON_NONE; i = j->values[i].next)
+  for (i = first; i != json_NONE; i = j->values[i].next)
     nnodes++;
   if (nnodes == 0)
     return result_PARSE_ERROR;
@@ -1258,7 +855,7 @@ static result_t texturing_read_graph(const json_t               *j,
 
   noutputs = 0;
   nnodes   = 0;
-  for (i = first; i != JSON_NONE; i = j->values[i].next)
+  for (i = first; i != json_NONE; i = j->values[i].next)
   {
     ids[nnodes] = 0;
     rc = json_int(j, i, "id", 1, INT_MAX, &ids[nnodes]);
@@ -1282,7 +879,7 @@ static result_t texturing_read_graph(const json_t               *j,
     goto exit;
   }
 
-  for (i = first, k = 0; i != JSON_NONE; i = j->values[i].next, k++)
+  for (i = first, k = 0; i != json_NONE; i = j->values[i].next, k++)
   {
     rc = texturing_read_links(j, i, graph, nodes[k], ids, nodes, nnodes);
     if (rc != result_OK)
@@ -1304,39 +901,26 @@ result_t texturing_load(const char                 *path,
   result_t rc;
   void    *data;
   size_t   size;
-  char    *text;
   json_t   j;
-  int      root;
 
   *graph = NULL;
 
   rc = fileops_load(path, TEXTURING_FILE_MAX_BYTES, &data, &size);
   if (rc != result_OK)
     return rc;
-  text = data;
 
-  j.p         = text;
-  j.values    = NULL;
-  j.nvalues   = 0;
-  j.allocated = 0;
-  rc = json_value(&j, NULL, 0, &root);
-  if (rc == result_OK)
-  {
-    json_space(&j);
-    if (j.p != text + size)
-      rc = result_PARSE_ERROR;
-  }
+  rc = json_parse(&j, data, size);
   if (rc == result_OK)
     rc = nodegraph_create(NULL, graph);
   if (rc == result_OK)
-    rc = texturing_read_graph(&j, root, *graph, ctx, set, opaque);
+    rc = texturing_read_graph(&j, 0, *graph, ctx, set, opaque);
   if (rc != result_OK && *graph != NULL)
   {
     nodegraph_destroy(*graph);
     *graph = NULL;
   }
 
-  free(j.values);
-  free(text);
+  json_free(&j);
+  free(data);
   return rc;
 }
