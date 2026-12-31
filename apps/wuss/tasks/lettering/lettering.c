@@ -4217,7 +4217,7 @@ static result_t lettering_save_map(lettering_t *lt, const char *path)
     header[0] = '\0';
 
   rc = bmfont_save_map(lt->font, to, header);
-  if (rc == result_OK)
+  if (rc == result_OK && !wuss_saveas_is_unsafe(lt->base.saveas))
     lt->map_dirty = 0;
 
   return rc;
@@ -4257,6 +4257,9 @@ static result_t lettering_save(const char *path, void *opaque)
              wuss_result_string(rc));
     lettering_report(lt->base.wuss, message);
   }
+
+  if (wuss_saveas_is_unsafe(lt->base.saveas))
+    return result_OK;
 
   lettering_set_path(lt, path);
   lt->saved_pos = lt->pos;

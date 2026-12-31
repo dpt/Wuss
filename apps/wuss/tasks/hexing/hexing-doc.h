@@ -17,10 +17,12 @@ typedef struct hexingdoc hexingdoc_t;
  * result_OOM. */
 result_t hexingdoc_load(const char *path, hexingdoc_t **out);
 
-/* Write the bytes to path. On success they become the saved state, so no
- * byte is changed and the document is not modified. The undo history
- * stays. */
-result_t hexingdoc_save(hexingdoc_t *doc, const char *path);
+/* Write the bytes to path. The saved state stays as it was. */
+result_t hexingdoc_save(const hexingdoc_t *doc, const char *path);
+
+/* Make the bytes the saved state, so no byte is changed and the document is
+ * not modified. The undo history stays. */
+void hexingdoc_set_saved(hexingdoc_t *doc);
 
 /* Destroy doc. Safe to pass NULL. */
 void hexingdoc_destroy(hexingdoc_t *doc);

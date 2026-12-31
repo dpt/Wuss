@@ -258,6 +258,16 @@ int wuss_saveas_get_option(const wuss_saveas_t *saveas);
 const char *wuss_saveas_get_path(const wuss_saveas_t *saveas);
 
 /**
+ * Whether the save in progress writes a scrap file for another task to load
+ * and delete. Such a file is not the document's new home, so \c save_fn
+ * should write it but not adopt its path or mark the document saved.
+ *
+ * \param[in] saveas Handle.
+ * \return Non-zero if so; zero for any other save, or outside \c save_fn.
+ */
+int wuss_saveas_is_unsafe(const wuss_saveas_t *saveas);
+
+/**
  * Dispatch an event, as the dialogue's own task does: a click on
  * Cancel/Save, a DataSaveAck/DataLoadAck/bounce addressed to this dialogue's
  * window, or the wuss_EVENT_DRAG_END from dragging the file icon. Everything

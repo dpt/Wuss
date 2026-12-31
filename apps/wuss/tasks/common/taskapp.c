@@ -353,7 +353,8 @@ static result_t instance_handle(wuss_window_t      *window,
 
 /* wuss_saveas_save_fn_t: opaque is the taskapp_instance_t. Saves through
  * desc->save, else as a snapshot of the main window, then closes the window
- * if the close prompt asked for the save. */
+ * if the close prompt asked for the save. A scrap file for another task does
+ * not count as that save. */
 static result_t instance_save(const char *path, void *opaque)
 {
   result_t            rc;
@@ -367,7 +368,8 @@ static result_t instance_save(const char *path, void *opaque)
     rc = snapshot_save_png(instance->window, instance->desc->handle, instance,
                            path);
   if (rc == result_OK &&
-      (instance->flags & taskapp_instance_FLAG_CLOSE_AFTER_SAVE))
+      (instance->flags & taskapp_instance_FLAG_CLOSE_AFTER_SAVE) &&
+      !wuss_saveas_is_unsafe(instance->saveas))
     instance->flags |= taskapp_instance_FLAG_CLOSE_NOW;
 
   return rc;
@@ -408,7 +410,9 @@ void taskapp_save_row(taskapp_instance_t    *instance,
 
 void taskapp_set_path(taskapp_instance_t *instance, const char *path)
 {
-  snprintf(instance->path, sizeof(instance->path), "%s", path);
+  /* the close prompt's Save passes instance->path itself */
+  if (path != instance->path)
+    snprintf(instance->path, sizeof(instance->path), "%s", path);
   if (instance->saveas != NULL)
     wuss_saveas_set_leafname(instance->saveas, instance->path);
 }

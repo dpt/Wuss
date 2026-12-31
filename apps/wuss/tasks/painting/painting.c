@@ -186,7 +186,7 @@ static result_t painting_saveas_save(const char *path, void *opaque)
   pt = opaque;
 
   rc = bitmap_save_png(NULL, paintingdoc_bitmap(pt->doc), path);
-  if (rc != result_OK)
+  if (rc != result_OK || wuss_saveas_is_unsafe(pt->base.saveas))
     return rc;
 
   painting_set_path(pt, path);

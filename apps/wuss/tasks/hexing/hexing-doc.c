@@ -107,7 +107,7 @@ exit:
   return rc;
 }
 
-result_t hexingdoc_save(hexingdoc_t *doc, const char *path)
+result_t hexingdoc_save(const hexingdoc_t *doc, const char *path)
 {
   FILE *f;
   int   bad;
@@ -122,9 +122,13 @@ result_t hexingdoc_save(hexingdoc_t *doc, const char *path)
   if (bad)
     return result_FILE_NOT_FOUND;
 
+  return result_OK;
+}
+
+void hexingdoc_set_saved(hexingdoc_t *doc)
+{
   memcpy(doc->saved, doc->bytes, doc->length);
   doc->ndiff = 0;
-  return result_OK;
 }
 
 void hexingdoc_destroy(hexingdoc_t *doc)

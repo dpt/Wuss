@@ -76,11 +76,13 @@ static const stack_item_t saveas_layout[SA__LIMIT] =
 enum
 {
   saveas_FLAG_TRANSFER_ACTIVE = 1u << 0,
-  saveas_FLAG_KEEP_OPEN       = 1u << 1  /* set from the drag's button: an
+  saveas_FLAG_KEEP_OPEN       = 1u << 1, /* set from the drag's button: an
                                           * ADJUST drag-save leaves the
                                           * dialogue open for a repeat save, a
                                           * SELECT one closes it once the
                                           * transfer completes */
+  saveas_FLAG_UNSAFE          = 1u << 2  /* sender's save_fn is writing a
+                                          * scrap file */
 };
 
 /* The one dialogue a wuss_t shows for every wuss_saveas_t (wuss_t::saveas):
@@ -800,6 +802,14 @@ const char *wuss_saveas_get_path(const wuss_saveas_t *saveas)
   return wuss_icon_get_text(box->leaf_icon);
 }
 
+int wuss_saveas_is_unsafe(const wuss_saveas_t *saveas)
+{
+  const saveas_box_t *box;
+
+  box = saveas->box;
+  return (box->flags & saveas_FLAG_UNSAFE) != 0 && box->sender == saveas;
+}
+
 wuss_window_t *wuss_saveas_window(const wuss_saveas_t *saveas)
 {
   return saveas ? wuss_dialogue_window(saveas->box->dialogue) : NULL;
@@ -1002,7 +1012,10 @@ static int saveas_handle_message(saveas_box_t       *box,
     memcpy(&ack, msg->data, sizeof(ack));
     ack.path[sizeof(ack.path) - 1] = '\0';
 
+    if (ack.unsafe)
+      box->flags |= saveas_FLAG_UNSAFE;
     *out_result = saveas_call_save(sa, ack.path);
+    box->flags &= ~saveas_FLAG_UNSAFE;
     if (*out_result != result_OK)
     {
       box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;

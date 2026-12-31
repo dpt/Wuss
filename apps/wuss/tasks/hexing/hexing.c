@@ -1186,6 +1186,10 @@ static result_t hexing_save(const char *path, void *opaque)
     return rc;
   }
 
+  if (wuss_saveas_is_unsafe(hx->base.saveas))
+    return result_OK;
+
+  hexingdoc_set_saved(hx->doc);
   taskapp_set_path(&hx->base, path);
   hexing_changed(hx);
   return result_OK;

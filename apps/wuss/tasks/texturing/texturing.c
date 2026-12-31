@@ -1827,6 +1827,9 @@ static result_t texturing_save_graph(const char *path, void *opaque)
     return rc;
 
   task->last_saveas = task->base.saveas;
+  if (wuss_saveas_is_unsafe(task->base.saveas))
+    return result_OK;
+
   taskapp_set_path(&task->base, path);
   task->modified = false;
   texturing_title(task);

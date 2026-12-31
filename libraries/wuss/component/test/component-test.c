@@ -153,6 +153,10 @@ static int saveas_test_file_exists(const char *path)
   return stat(path, &st) == 0;
 }
 
+/* when set, saveas_test_save asks it whether the save is to a scrap path */
+static const wuss_saveas_t *saveas_test_sa;
+static int                  saveas_test_unsafe;
+
 /* save_fn passed to wuss_saveas_create: opaque is an int* counter, bumped
  * on every call (as colourset_test_changed does for its own callback) --
  * also writes the file so the test can confirm it landed. */
@@ -161,6 +165,8 @@ static result_t saveas_test_save(const char *path, void *opaque)
   FILE *fp;
 
   (*(int *) opaque)++;
+  if (saveas_test_sa != NULL)
+    saveas_test_unsafe = wuss_saveas_is_unsafe(saveas_test_sa);
 
   fp = fopen(path, "wb");
   if (fp == NULL)
@@ -1578,19 +1584,23 @@ ColourSetOK: ;
       if (sa_save_calls != 4) goto SaveAsFail;
       if (strcmp(wuss_saveas_get_path(sa), "renamed") != 0) goto SaveAsFail;
 
-      /* a scrap (unsafe) DataSaveAck saves but keeps the leafname */
+      /* a scrap (unsafe) DataSaveAck saves but keeps the leafname, and the
+       * save_fn can tell */
+      saveas_test_sa   = sa;
       sarecv_tc.unsafe = 1;
       if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.unsafe = 0;
-      if (sa_save_calls != 5) goto SaveAsFail;
+      if (sa_save_calls != 5 || !saveas_test_unsafe) goto SaveAsFail;
+      if (wuss_saveas_is_unsafe(sa)) goto SaveAsFail;
       if (strcmp(wuss_saveas_get_path(sa), "renamed") != 0) goto SaveAsFail;
 
       if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
-      if (sa_save_calls != 6) goto SaveAsFail;
+      saveas_test_sa = NULL;
+      if (sa_save_calls != 6 || saveas_test_unsafe) goto SaveAsFail;
     }
 
     /* RAM transfer: a receiver that takes a bitmap gets one and no file is
