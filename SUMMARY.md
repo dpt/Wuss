@@ -4,7 +4,7 @@ Unreleased. Changes since 0.31.0; see `CHANGELOG.md` for the full list.
 
 ## Breaking
 
-- Wuss needs a DPTLib newer than 0.15.0.
+- Wuss needs DPTLib 0.16.0.
 - Greebling's Random palettes key moves from `R` to `P`, as `R` is now Reset.
 
 ## Window manager

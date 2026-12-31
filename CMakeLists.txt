@@ -75,7 +75,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(dptlib
                      GIT_REPOSITORY https://github.com/dpt/DPTLib.git
-                     GIT_TAG de9fa00c0c3dca5e6e44582f4ec14517e93baeab)
+                     GIT_TAG 0.16.0)
 FetchContent_MakeAvailable(dptlib)
 
 # The pixel loops (framebuf) keep -O3 for speed. Source options come after

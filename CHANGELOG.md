@@ -116,7 +116,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Wuss needs a DPTLib newer than 0.15.0, for `synth`, `bordertiles`, `quadtile`,
+- Wuss needs DPTLib 0.16.0, for `synth`, `bordertiles`, `quadtile`,
   `particles` and `filetype_RISCOS_TEXTURE`, among others.
 - Apps: Texturing moves from the Image folder to a new Textures folder, beside
   Bordering, Extracting and Synthesising.
