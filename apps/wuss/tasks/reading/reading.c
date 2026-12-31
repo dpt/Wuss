@@ -2,9 +2,9 @@
 
 #ifdef WUSS_APP
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
-
 #include <string.h>
 
 #ifdef FORTIFY
@@ -16,6 +16,7 @@
 #include "framebuf/palettes.h"
 #include "geom/box.h"
 #include "geom/point.h"
+#include "io/fileops.h"
 #include "io/path.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
@@ -39,81 +40,36 @@ enum
 
 /* ----------------------------------------------------------------------- */
 
-/* read the whole of path into a freshly malloc'd NUL-terminated buffer,
- * less any trailing newlines; caller frees *out_text */
-static result_t reading__load_file(const char *path,
-                                   char      **out_text,
-                                   int        *out_len)
-{
-  result_t rc;
-  FILE    *f;
-  long     len;
-  char    *text;
-
-  *out_text = NULL;
-  *out_len  = 0;
-
-  f = fopen(path, "rb");
-  if (f == NULL)
-    return result_FILE_NOT_FOUND;
-
-  rc = result_FILE_NOT_FOUND;
-  if (fseek(f, 0, SEEK_END) != 0)
-    goto exit;
-
-  len = ftell(f);
-  if (len < 0 || fseek(f, 0, SEEK_SET) != 0)
-    goto exit;
-
-  rc   = result_OOM;
-  text = malloc((size_t) len + 1);
-  if (text == NULL)
-    goto exit;
-
-  if (fread(text, 1, (size_t) len, f) != (size_t) len)
-  {
-    free(text);
-    rc = result_FILE_NOT_FOUND;
-    goto exit;
-  }
-
-  /* a NUL byte means binary data, not text */
-  if (memchr(text, '\0', (size_t) len) != NULL)
-  {
-    free(text);
-    rc = result_BAD_ARG;
-    goto exit;
-  }
-
-  while (len > 0 && text[len - 1] == '\n')
-    len--;
-  text[len] = '\0';
-
-  *out_text = text;
-  *out_len  = (int) len;
-  rc        = result_OK;
-
-exit:
-  fclose(f);
-  return rc;
-}
-
-/* load the file at path into task->md, parsed as Markdown if markdown is
- * set; on failure the previous text stays shown */
+/* load the file at path, less any trailing newlines, into task->md, parsed as
+ * Markdown if markdown is set; on failure the previous text stays shown */
 static result_t reading__load_text(reading_task_t *task,
                                    const char     *path,
                                    bool            markdown)
 {
   result_t rc;
-  char    *raw;
-  int      rawlen;
+  void    *data;
+  size_t   len;
+  char    *text;
 
-  rc = reading__load_file(path, &raw, &rawlen);
+  rc = fileops_load(path, INT_MAX, &data, &len);
   if (rc != result_OK)
     return rc;
+  text = data;
 
-  rc = mdtext_set(&task->md, raw, rawlen, markdown);
-  free(raw);
+  /* a NUL byte means binary data, not text */
+  if (memchr(text, '\0', len) != NULL)
+  {
+    rc = result_BAD_ARG;
+  }
+  else
+  {
+    while (len > 0 && text[len - 1] == '\n')
+      len--;
+    text[len] = '\0';
+    rc = mdtext_set(&task->md, text, (int) len, markdown);
+  }
+
+  free(text);
   return rc;
 }
 

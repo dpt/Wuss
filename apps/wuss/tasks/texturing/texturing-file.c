@@ -18,6 +18,7 @@
 #include "framebuf/effects.h"
 #include "framebuf/pixelfmt.h"
 #include "framebuf/tonemap.h"
+#include "io/fileops.h"
 #include "io/filetype.h"
 #include "io/path.h"
 #include "utils/array.h"
@@ -345,18 +346,15 @@ result_t texturing_save(nodegraph_t                *graph,
   if (fclose(f) != 0)
     rc = result_FOPEN_FAILED;
 
-  /* rename will not replace an existing file on Windows */
-  if (rc == result_OK && rename(tmp, path) != 0)
-  {
-    (void) remove(path);
-    if (rename(tmp, path) != 0)
-      rc = result_FOPEN_FAILED;
-  }
   if (rc != result_OK)
   {
     (void) remove(tmp);
     return rc;
   }
+
+  rc = fileops_replace(tmp, path);
+  if (rc != result_OK)
+    return rc;
 
   return filetype_set(path, filetype_from_riscos(filetype_RISCOS_TEXTURE));
 }
@@ -1297,52 +1295,6 @@ exit:
   return rc;
 }
 
-/* Read the file at path into a new block, with a NUL after it. */
-static result_t texturing_read_file(const char *path,
-                                    char      **text,
-                                    long       *size)
-{
-  result_t rc;
-  FILE    *f;
-
-  *text = NULL;
-
-  f = fopen(path, "rb");
-  if (f == NULL)
-    return result_FILE_NOT_FOUND;
-
-  rc    = result_FOPEN_FAILED;
-  *size = -1;
-  if (fseek(f, 0, SEEK_END) == 0)
-    *size = ftell(f);
-  if (*size < 0 || fseek(f, 0, SEEK_SET) != 0)
-    goto exit;
-  if (*size > TEXTURING_FILE_MAX_BYTES)
-  {
-    rc = result_TOO_BIG;
-    goto exit;
-  }
-
-  *text = malloc((size_t) *size + 1);
-  if (*text == NULL)
-  {
-    rc = result_OOM;
-    goto exit;
-  }
-  if (fread(*text, 1, (size_t) *size, f) != (size_t) *size)
-  {
-    free(*text);
-    *text = NULL;
-    goto exit;
-  }
-  (*text)[*size] = '\0';
-  rc = result_OK;
-
-exit:
-  fclose(f);
-  return rc;
-}
-
 result_t texturing_load(const char                 *path,
                         const texturing_ctx_t      *ctx,
                         texturing_effects_set_fn_t *set,
@@ -1350,16 +1302,18 @@ result_t texturing_load(const char                 *path,
                         nodegraph_t               **graph)
 {
   result_t rc;
+  void    *data;
+  size_t   size;
   char    *text;
-  long     size;
   json_t   j;
   int      root;
 
   *graph = NULL;
 
-  rc = texturing_read_file(path, &text, &size);
+  rc = fileops_load(path, TEXTURING_FILE_MAX_BYTES, &data, &size);
   if (rc != result_OK)
     return rc;
+  text = data;
 
   j.p         = text;
   j.values    = NULL;

@@ -8,6 +8,7 @@
 #include "fortify/fortify.h"
 #endif
 
+#include "io/fileops.h"
 #include "utils/array.h"
 
 #include "hexing-doc.h"
@@ -54,57 +55,36 @@ static void hexingdoc_poke(hexingdoc_t *doc, size_t offset, unsigned char v)
 result_t hexingdoc_load(const char *path, hexingdoc_t **out)
 {
   result_t     rc;
-  FILE        *f;
-  long         len;
+  void        *data;
+  size_t       len;
   hexingdoc_t *doc;
 
   *out = NULL;
 
-  f = fopen(path, "rb");
-  if (f == NULL)
-    return result_FILE_NOT_FOUND;
+  rc = fileops_load(path, HEXINGDOC_MAX, &data, &len);
+  if (rc != result_OK)
+    return rc;
 
-  rc = result_FILE_NOT_FOUND;
-  if (fseek(f, 0, SEEK_END) != 0)
-    goto exit;
-
-  len = ftell(f);
-  if (len < 0 || fseek(f, 0, SEEK_SET) != 0)
-    goto exit;
-
-  rc = result_TOO_BIG;
-  if (len > HEXINGDOC_MAX)
-    goto exit;
-
-  rc  = result_OOM;
   doc = calloc(1, sizeof(*doc));
   if (doc == NULL)
-    goto exit;
-
-  /* one byte more, so an empty file still gets blocks */
-  doc->length = (size_t) len;
-  doc->bytes  = malloc(doc->length + 1);
-  doc->saved  = malloc(doc->length + 1);
-  if (doc->bytes == NULL || doc->saved == NULL)
   {
-    hexingdoc_destroy(doc);
-    goto exit;
+    free(data);
+    return result_OOM;
   }
 
-  if (fread(doc->bytes, 1, doc->length, f) != doc->length)
+  /* one byte more, so an empty file still gets a block */
+  doc->length = len;
+  doc->bytes  = data;
+  doc->saved  = malloc(doc->length + 1);
+  if (doc->saved == NULL)
   {
     hexingdoc_destroy(doc);
-    rc = result_FILE_NOT_FOUND;
-    goto exit;
+    return result_OOM;
   }
 
   memcpy(doc->saved, doc->bytes, doc->length);
   *out = doc;
-  rc   = result_OK;
-
-exit:
-  fclose(f);
-  return rc;
+  return result_OK;
 }
 
 result_t hexingdoc_save(const hexingdoc_t *doc, const char *path)

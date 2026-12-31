@@ -13,8 +13,8 @@
 typedef struct hexingdoc hexingdoc_t;
 
 /* Load the whole file at path. Returns result_TOO_BIG for a file over
- * HEXINGDOC_MAX bytes, result_FILE_NOT_FOUND if it cannot be read, or
- * result_OOM. */
+ * HEXINGDOC_MAX bytes, result_FILE_NOT_FOUND if it cannot be opened,
+ * result_FOPEN_FAILED if it cannot be read, or result_OOM. */
 result_t hexingdoc_load(const char *path, hexingdoc_t **out);
 
 /* Write the bytes to path. The saved state stays as it was. */
