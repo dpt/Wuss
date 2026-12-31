@@ -147,7 +147,7 @@ The menu acts on the window it opened over. Its rows:
   - **Verbose** (`F6`): does nothing yet.
   - **Force**: lets a copy replace an existing item.
   - **Newer** (`F8`): with Force, replaces only an older item. It shades
-    without Force.
+    without Force. A move keeps the original if any of it was not copied.
   - **Faster**: always shaded. It has no meaning here.
 - **New directory** (`Insert` or `Ctrl-D`): asks for the name, which starts
   as "Directory".

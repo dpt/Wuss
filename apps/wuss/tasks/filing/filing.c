@@ -26,6 +26,7 @@
 #include "base/utils.h"
 #include "geom/box.h"
 #include "geom/stack.h"
+#include "io/dirscan.h"
 #include "io/fileops.h"
 #include "io/path.h"
 #include "text/numfmt.h"
@@ -792,18 +793,110 @@ static unsigned int filing_copy_flags(const filing_task_t *task)
   return flags;
 }
 
+/* whether the files a and b can be read and hold the same bytes */
+static int filing_same_file(const char *a, const char *b)
+{
+  FILE  *fa;
+  FILE  *fb;
+  int    same;
+  char   buf_a[4096];
+  char   buf_b[4096];
+  size_t na;
+  size_t nb;
+
+  fa   = fopen(a, "rb");
+  fb   = fopen(b, "rb");
+  same = fa != NULL && fb != NULL;
+  while (same)
+  {
+    na   = fread(buf_a, 1, sizeof(buf_a), fa);
+    nb   = fread(buf_b, 1, sizeof(buf_b), fb);
+    same = na == nb && memcmp(buf_a, buf_b, na) == 0 && !ferror(fa) &&
+           !ferror(fb);
+    if (na < sizeof(buf_a))
+      break;
+  }
+  if (fa != NULL)
+    fclose(fa);
+  if (fb != NULL)
+    fclose(fb);
+
+  return same;
+}
+
+typedef struct filing_held
+{
+  const char *src;
+  const char *dst;
+}
+filing_held_t;
+
+static int filing_is_held(const char *src, const char *dst);
+
+static result_t filing_held_dir(const char *leaf, void *opaque)
+{
+  const filing_held_t *held;
+  char                 src[DPTLIB_MAXPATH];
+  char                 dst[DPTLIB_MAXPATH];
+
+  held = opaque;
+
+  if (!path_join(held->src, leaf, src, sizeof(src)) ||
+      !path_join(held->dst, leaf, dst, sizeof(dst)))
+    return result_BUFFER_OVERFLOW;
+
+  /* not result_STOP_WALK, which the walk would turn into result_OK */
+  return filing_is_held(src, dst) ? result_OK : result_NOT_FOUND;
+}
+
+/* dirscan_walk reports directories on some hosts too: leave those to
+ * dirscan_walk_dirs */
+static result_t filing_held_file(const char *leaf, void *opaque)
+{
+  const filing_held_t *held;
+  char                 src[DPTLIB_MAXPATH];
+
+  held = opaque;
+
+  if (strcmp(leaf, ".") == 0 || strcmp(leaf, "..") == 0)
+    return result_OK;
+  if (!path_join(held->src, leaf, src, sizeof(src)))
+    return result_BUFFER_OVERFLOW;
+  if (path_is_dir(src))
+    return result_OK;
+
+  return filing_held_dir(leaf, opaque);
+}
+
+/* whether dst holds everything in src, so that src can be deleted */
+static int filing_is_held(const char *src, const char *dst)
+{
+  filing_held_t held;
+
+  if (!path_is_dir(src))
+    return filing_same_file(src, dst);
+
+  held.src = src;
+  held.dst = dst;
+
+  return path_is_dir(dst) &&
+         dirscan_walk(src, filing_held_file, &held) == result_OK &&
+         dirscan_walk_dirs(src, filing_held_dir, &held) == result_OK;
+}
+
 /* Copy src into the directory dir, or with move set move it there. A move
  * renames, or where that fails (as across devices) copies then deletes the
- * original. */
+ * original. The original stays if Newer left any of it uncopied. */
 static result_t filing_transfer_one(filing_task_t *task,
                                     const char    *src,
                                     const char    *dir,
                                     int            move)
 {
-  result_t rc;
-  char     dst[DPTLIB_MAXPATH];
-  char     canon_src[DPTLIB_MAXPATH];
-  char     canon_dst[DPTLIB_MAXPATH];
+  result_t     rc;
+  char         dst[DPTLIB_MAXPATH];
+  char         canon_src[DPTLIB_MAXPATH];
+  char         canon_dst[DPTLIB_MAXPATH];
+  unsigned int flags;
 
   errno = 0;
   if (path_leaf(src)[0] == '\0' ||
@@ -823,9 +916,15 @@ static result_t filing_transfer_one(filing_task_t *task,
   }
   else
   {
-    rc = fileops_copy(src, dst, filing_copy_flags(task));
+    flags = filing_copy_flags(task);
+    rc    = fileops_copy(src, dst, flags);
     if (rc == result_OK && move)
+    {
+      /* fileops_copy does not say when fileops_NEWER made it skip a file */
+      if ((flags & fileops_NEWER) && !filing_is_held(src, dst))
+        return result_OK;
       rc = fileops_delete(src);
+    }
   }
 
   if (move && rc == result_OK)
@@ -1529,6 +1628,12 @@ static const dirlist_entry_t *filing_first_selected(const filing_window_t *fw)
  * is deleted or renamed */
 static void filing_close_under(filing_task_t *task, const char *path)
 {
+#ifdef __riscos
+  static const char sep = '.';
+#else
+  static const char sep = '/'; /* a '.' starts an extension */
+#endif
+
   size_t      len;
   int         i;
   const char *open;
@@ -1541,7 +1646,7 @@ static void filing_close_under(filing_task_t *task, const char *path)
 
     open = task->windows[i].path;
     if (strncmp(open, path, len) == 0 &&
-        (open[len] == '\0' || open[len] == '/' || open[len] == '.'))
+        (open[len] == '\0' || open[len] == sep))
       (void) wuss_window_try_close(task->windows[i].window);
   }
 }

@@ -186,6 +186,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   editor when the line breaks inside a word.
 - Filing, Pinboard: an ADJUST drag of a selected item takes the rest of the
   selection with it.
+- Filing: a move with Force and Newer set no longer deletes an item that Newer
+  left uncopied. The item stays where it was.
+- Filing: deleting or moving a directory no longer closes a window open on
+  another whose name continues with a dot, such as `sub.bak` for `sub`.
 
 ## [0.31.0] - 2026-12-24
 
