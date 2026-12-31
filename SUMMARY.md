@@ -1,54 +1,59 @@
-# Wuss 0.31.0
+# Wuss 0.32.0
 
-Released 2026-12-24. Changes since 0.30.0; see `CHANGELOG.md` for the full
-list.
+Unreleased. Changes since 0.31.0; see `CHANGELOG.md` for the full list.
 
 ## Breaking
 
-- Wuss needs DPTLib 0.15.0.
-- `wuss_scaleview_choice_t` is gone. The Scale view callback takes only a
-  percentage.
-- The mask editor's `mask-*` icons are gone, as it shares Painting's. The
-  `effect_*` icons move to the shared pool. Icon sets that override either must
-  rename or move their copies.
+- Wuss needs a DPTLib newer than 0.15.0.
+- Greebling's Random palettes key moves from `R` to `P`, as `R` is now Reset.
 
 ## Window manager
 
-- **Wheel:** Shift-wheel scrolls sideways. Ctrl-wheel is left to the task, to
-  zoom with.
-- **Font fallback:** characters missing from the text font are drawn from the
-  symbol font.
-- **Scale view:** Fit to screen and Fit to window move to the Display menu.
-- **Grids:** a task can turn on range selection with Shift-click.
-- **Tree view:** the new `wuss_treeview` gadget shows a collapsible tree of
-  text.
-- **Menus:** a click outside an open menu closes it and also acts on whatever is
-  under it.
-- **Icon pool:** icons are grouped into sections, one subdirectory each.
-- **Shared dialogues:** quitting an app no longer crashes over Save As, Scale
-  view or the prompt box.
+- **Pointers:** the pointer shows what a click or drag does, with new resize,
+  crosshair, pointing hand, no entry, eyedropper and copy shapes. A task sets
+  the shape for its window with `wuss_window_set_pointer`.
+- **Dragging:** the wheel scrolls a window during a drag. Sliders and icon drags
+  keep up with a fast pointer.
+- **Overlays:** `wuss_window_set_overlay` keeps something in the corner of a
+  window while its content scrolls.
+- **Node view:** nodes can snap to a grid and avoid each other, and a legend
+  names the types of link.
+- **Save as:** `wuss_saveas_is_unsafe` tells a task that a save went to a scrap
+  file, so the document stays marked as unsaved.
+- **Font menu:** can list only the monospaced fonts.
+
+## New tasks
+
+- **Bordering:** makes the edge and corner tiles between two textures.
+- **Extracting:** cuts a tile out of a photograph, corrects its perspective,
+  evens its light and hides the seams.
+- **Synthesising:** makes a tiling texture from a sample image.
+- **Sparking:** makes looping particle animations and saves them as GIFs.
+- **Flowing:** a toy fluid simulation drawn in characters or pixels.
 
 ## Tasks
 
-- **Framing:** a new app to arrange images on a page, with frames, drop shadows,
-  a grid and undo. It saves the page as a PNG.
-- **Image tasks:** Ctrl-wheel zooms at the pointer, and `+` and `-` step
-  through the same scales everywhere.
-- **Mask editing:** toolbars on the image window replace the Mask window.
-  Feather has its own radius slider.
-- **Painting and Viewing:** load ZX Spectrum screenshots. Viewing flashes
-  their flashing cells, and opens the files from Filing.
-- **Viewing:** Info shows an animation's frame rate and its full memory use.
-- **Painting:** any view scale from 1% to 9999%.
-- **Dithering:** a mask limits the pixels that a computed palette comes from,
-  and computed palettes are sorted.
-- **Resizing:** scales to any percentage, or to fit the screen or window.
-- **Lettering:** Face > Populate, range selection, more preview samples with a
-  pangram per language, and editing of the Symbols font.
-- **Pinboard:** pinned files are kept between sessions.
-- **Reading and Jottings:** Markdown headings and code show in their own fonts.
-  Reading's background colour fills the window.
-- **Shortcuts:** groups the shortcuts in a collapsible tree, lists mouse actions
-  and draws keys in keycaps.
-- **Task manager:** dialogues are listed under the app that owns them.
-- **Titles:** a diamond separates the file and app names.
+- **Texturing:** saves and loads its node graphs. New generators are Scatter,
+  Tiles, Turbulence, Water and Scratches. New nodes are Curve, Relief, Warp,
+  Move, Caustics, Seamless, Normals, Erosion, Wind, Regions and Expression.
+  Nodes can be duplicated and muted.
+- **Effects:** Effecting and Texturing gain Hue, Invert, Median, Erode, Dilate
+  and Edges.
+- **Effecting:** Randomise, Mutate, Reset and Undo for the effect stack. It asks
+  before unsaved changes are lost.
+- **Dithering:** the painted mask scales the strength of the dither, and K-means
+  refines a computed palette.
+- **Orbing:** bump-mapped textures and faster shading.
+- **Resizing:** zooms the view without resizing the image.
+- **Viewing:** Pause holds an animation.
+- **Filing:** Refresh, and drops from the Pinboard and on the icon bar icon.
+- **Pinboard:** Open with lists the apps that open the selected files.
+- **Hexing:** a choice of monospaced font.
+- **Lettering:** the grids scroll while a glyph is dragged.
+- **Reading and Lettering:** sliders set the letter and word spacing.
+- **Toys and visuals:** Doughnut, Fireworks, Oscillating and Sofa have a speed
+  control.
+- **Apps:** a Textures folder holds Texturing, Bordering, Extracting and
+  Synthesising.
+- **Menus:** task menus follow one standard order, with the same labels
+  throughout.

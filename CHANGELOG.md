@@ -69,7 +69,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Texturing's new nodes no longer land on top of old ones.
 - Flowing: a new toy that runs a fluid simulation drawn in coloured characters,
   after Yusuke Endoh's 2012 IOCCC winner. Drop a text file on it to turn the
-  text into fluid, with `#` for walls.
+  text into fluid, with `#` for walls. It has a choice of scenes, and Pixels
+  (`P`) draws the fluid as a surface instead of characters.
 - Dithering: the painted mask scales the strength of the dither at each pixel.
   Limit strength and Limit palette on the Mask menu turn each of the mask's uses
   on or off.
@@ -86,6 +87,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `wuss_get_pointer_iconbar_icon`: the icon bar icon under the pointer, during a
   drag too.
 - `wuss_iconbar_is_window`: whether a window is the icon bar.
+- Orbing: a Texture menu with seven bump textures, Bump and Scale sliders for
+  their depth and size, and a Golf ball preset.
+- Effecting: Randomise (`Ctrl-R`), Mutate (`M`) and Reset (`R`) change the whole
+  effect stack, and Undo (`F8`) goes back to the stack before the last change.
+- Effecting: the title is starred while the result has unsaved changes. Closing
+  the window or quitting then asks whether to save.
+- Resizing: Scale view, Fit to screen and Fit to window on the Display menu zoom
+  the view without resizing the image, as do Ctrl-wheel and the `+`, `-` and
+  `1` to `9` keys. The title shows the zoom.
+- Viewing: Pause (`P`) holds an animated GIF on its current frame, or stops the
+  flashing of a ZX Spectrum screenshot.
+- Hexing: a Font submenu to choose a monospaced font for each window.
+- Doughnut, Fireworks, Oscillating and Sofa: a Speed submenu, which the `<` and
+  `>` keys step through.
+- Doughnut: a Presets submenu.
+- Curving: Randomise (`Ctrl-R`) scatters the control points.
+- Gradient: Swap colours exchanges the two end colours.
+- Greebling: Reset (`R`) restores the opening pattern, palettes and size.
+- Reading: the `R` key does Reset.
+- Texturing: Reset origin puts the tiles back where they started.
+- The wheel scrolls a window during a drag, so that a drop target can be brought
+  into view.
+- `wuss_FONTMENU_MONOSPACE`: makes a font menu list only the monospaced fonts.
+- `wuss_saveas_is_unsafe`: tells a save callback that it is writing a scrap file
+  for another task, so the document is still unsaved.
 - The task docs have screenshots. `tools/screenshots.sh` makes them.
 
 ### Changed
@@ -97,6 +123,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Doughnut: the Info box credits Andy Sloane, who wrote the original `donut.c`.
 - Filing: the Info box shows a file type's number after its name, such as
   `Text (&FFF)`.
+- Greebling: Random palettes moves from `R` to `P`, as `R` is now Reset.
+- Pinboard: an Open with submenu replaces Open. It lists the apps that open
+  every selected file.
+- Reading and Lettering: the letter and word spacing are set with sliders in a
+  dialogue, in place of the Spacing submenu's four choices.
+- Lettering: the preview's quotations have their own Quotes submenu.
+- Task menus follow one standard order and use the same labels for the same
+  things.
+- Orbing: shading is about two to four times faster.
+- Effecting and Dithering: a drag in the mask editor redraws only what it
+  changes, except for gradients.
 - Dithering: Mask is on the main menu, not in Palette > Computed.
 - Pinboard: the menu's Selection row names the pin when only one is selected,
   as Filing's does.
@@ -135,6 +172,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   longer leave a seam at its edges.
 - Texturing: a node names each of its inputs, level with its disc, and labels
   every setting, such as Warp's Direction.
+- Painting, Texturing, Lettering and Hexing: a document dragged from Save as to
+  another task stays marked as unsaved and keeps its own file name.
+- A slider follows the pointer during a drag wherever it goes, so a fast drag to
+  one end no longer stops short.
+- A fast drag of an icon, such as the one in Save as, no longer fails to start
+  when the pointer leaves the window at once.
+- Hexing: the columns are as wide as their characters, so in Tiny the offsets no
+  longer run into the bytes.
 - A window that scrolls under a drag no longer keeps parts of the drag's box or
   image.
 - Lettering: in the preview, a click on the last character of a line opens its
