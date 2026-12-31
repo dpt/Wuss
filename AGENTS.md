@@ -81,6 +81,8 @@ To drive the real `wuss` app headless:
 1. Write a script. The commands are `move`, `click`, `wheel`, `key`, `wait N`, `dump`, `png FILE` and `quit`. See `apps/wuss/script.h`.
 2. From the repo root, run `SDL_VIDEODRIVER=dummy build-sdl/wuss --script FILE`.
 
+To check that every task still starts, build `build-sdl/wuss` and run `tools/smoke.sh` (about 30 s). It drives each task headless and fails on a crash, a hang, a sanitiser error or a missing window. Name tasks to run only those.
+
 `png` dumps the framebuffer, not the desktop. For the Painting task, see `apps/wuss/AGENTS.md`.
 
 ### Adding a new test
