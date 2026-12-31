@@ -83,6 +83,7 @@ static const test_t tests[] =
   { "wuss-dcs", dcs_test },
   { "wuss-scaleview", scaleview_test },
   { "wuss-error", error_test },
+  { "wuss-info", info_test },
   { "wuss-colourpicker", colourpicker_test },
   { "wuss-colourramp", colourramp_test },
 };

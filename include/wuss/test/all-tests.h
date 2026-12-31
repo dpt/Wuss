@@ -58,6 +58,7 @@ extern testfn_t choices_test,
                 dcs_test,
                 scaleview_test,
                 error_test,
+                info_test,
                 colourpicker_test,
                 colourramp_test,
                 wuss_test;

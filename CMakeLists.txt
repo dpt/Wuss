@@ -479,6 +479,7 @@ if(BUILD_TESTS)
         libraries/wuss/component/test/dcs-test.c
         libraries/wuss/component/test/scaleview-test.c
         libraries/wuss/component/test/error-test.c
+        libraries/wuss/component/test/info-test.c
         libraries/wuss/component/test/colourpicker-test.c
         libraries/wuss/component/test/colourramp-test.c
         libraries/wuss/core/test/pointer-test.c
