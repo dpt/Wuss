@@ -33,7 +33,7 @@ static void effecting_update(effecting_task_t *ec, int rechain)
   if (rc != result_OK)
     logf_warning("effecting: cannot apply effects (rc=0x%X)", rc);
 
-  ec->show_original = 0;
+  ec->flags &= ~effecting_FLAG_SHOW_ORIGINAL;
   wuss_window_invalidate_visible(ec->base.window);
   histview_update(&ec->histogram, &ec->stack.result);
 }
@@ -57,6 +57,24 @@ static void effecting_menu_update(effecting_task_t *ec)
                               ec->stack.nelements == 0);
 }
 
+/* set or clear an effecting_FLAG_* */
+static void effecting_set_flag(effecting_task_t *ec,
+                               unsigned int      flag,
+                               bool              on)
+{
+  if (on)
+    ec->flags |= flag;
+  else
+    ec->flags &= ~flag;
+}
+
+/* taskapp_desc_t::modified: instance is the effecting_task_t */
+static bool effecting_modified(void *instance)
+{
+  return (((effecting_task_t *) instance)->flags &
+          effecting_FLAG_MODIFIED) != 0;
+}
+
 /* title the image window for its document, starred while modified */
 static void effecting_title(effecting_task_t *ec)
 {
@@ -67,7 +85,7 @@ static void effecting_title(effecting_task_t *ec)
 
   path = ec->base.path[0] != '\0' ? ec->base.path : ec->path;
   task_set_doc_title(ec->base.window, path_leaf(path), "Effecting",
-                     ec->modified, ec->scale);
+                     effecting_modified(ec), ec->scale);
 }
 
 /* The stack or mask changed: the result has unsaved changes, unless the stack
@@ -76,11 +94,12 @@ static void effecting_touch(effecting_task_t *ec)
 {
   bool modified;
 
-  modified = ec->stack.nelements > 0 || !ec->empty_clean;
-  if (modified == ec->modified)
+  modified = ec->stack.nelements > 0 ||
+             !(ec->flags & effecting_FLAG_EMPTY_CLEAN);
+  if (modified == effecting_modified(ec))
     return;
 
-  ec->modified = modified;
+  effecting_set_flag(ec, effecting_FLAG_MODIFIED, modified);
   effecting_title(ec);
 }
 
@@ -98,9 +117,9 @@ static void effecting_mask_changed(void *opaque)
 
   /* showing or hiding the toolbars changes no mask */
   editing = maskedit_editing(&ec->mask);
-  if (editing == ec->mask_editing)
+  if (editing == ((ec->flags & effecting_FLAG_MASK_EDITING) != 0))
     effecting_touch(ec);
-  ec->mask_editing = editing;
+  effecting_set_flag(ec, effecting_FLAG_MASK_EDITING, editing);
 }
 
 /* effectstack_changed_fn_t: opaque is the effecting_task_t */
@@ -130,7 +149,7 @@ static void effecting_apply(void *opaque)
          (size_t) ec->source.rowbytes * ec->source.size.h);
 
   /* the result stays the same, so it is as saved, or not, as before */
-  ec->empty_clean = !ec->modified;
+  effecting_set_flag(ec, effecting_FLAG_EMPTY_CLEAN, !effecting_modified(ec));
   effectstack_reset(&ec->stack);
 
   /* undo would run the old stack over its own result */
@@ -155,17 +174,12 @@ static result_t effecting_saveas_save(const char *path, void *opaque)
     return rc;
 
   taskapp_set_path(&ec->base, path);
-  ec->modified    = false;
-  ec->empty_clean = ec->stack.nelements == 0;
+  effecting_set_flag(ec, effecting_FLAG_MODIFIED, false);
+  effecting_set_flag(ec, effecting_FLAG_EMPTY_CLEAN,
+                     ec->stack.nelements == 0);
   effecting_title(ec);
 
   return result_OK;
-}
-
-/* taskapp_desc_t::modified: instance is the effecting_task_t */
-static bool effecting_modified(void *instance)
-{
-  return ((effecting_task_t *) instance)->modified;
 }
 
 /* Seed Save As with "<image>-effects.png". */
@@ -250,8 +264,9 @@ static result_t effecting_take(effecting_task_t *ec,
   strcpy(ec->name, name);
   snprintf(ec->path, sizeof(ec->path), "%s", path);
   ec->base.path[0] = '\0'; /* the result has no file yet */
-  ec->empty_clean  = true;
-  ec->modified     = ec->stack.nelements > 0; /* the stack stays */
+  effecting_set_flag(ec, effecting_FLAG_EMPTY_CLEAN, true);
+  effecting_set_flag(ec, effecting_FLAG_MODIFIED,
+                     ec->stack.nelements > 0); /* the stack stays */
   effecting_saveas_name(ec);
   maskedit_reset(&ec->mask, ec->source.size); /* a mask is for one image */
   effecting_menu_update(ec);
@@ -397,7 +412,8 @@ static result_t effecting_redraw(const wuss_event_t *event, void *task_data)
   if (ec->source.base == NULL)
     return result_OK; /* unreachable: the window opens with the first image */
 
-  bm = ec->show_original ? &ec->source : &ec->stack.result;
+  bm = (ec->flags & effecting_FLAG_SHOW_ORIGINAL) ? &ec->source :
+                                                    &ec->stack.result;
   x  = bounds->x0 - event->data.redraw.scroll.x;
   y  = bounds->y0 - event->data.redraw.scroll.y;
 
@@ -547,7 +563,7 @@ static result_t effecting_handle(wuss_window_t      *window,
     if (window == ec->base.window &&
         (event->data.mouse.button & wuss_BUTTON_SELECT))
     {
-      ec->show_original = !ec->show_original;
+      ec->flags ^= effecting_FLAG_SHOW_ORIGINAL;
       wuss_window_invalidate_visible(ec->base.window);
     }
     return result_OK;

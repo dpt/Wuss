@@ -5,8 +5,6 @@
 
 #ifdef WUSS_APP
 
-#include <stdbool.h>
-
 #include "framebuf/bitmap.h"
 #include "framebuf/screen.h"
 #include "io/path.h"
@@ -47,6 +45,18 @@ enum
   EFFECTING_MASK__LIMIT
 };
 
+/* effecting_task::flags bits */
+enum
+{
+  effecting_FLAG_MODIFIED      = 1u << 0, /* the result has unsaved changes */
+  effecting_FLAG_EMPTY_CLEAN   = 1u << 1, /* an empty stack gives the image as
+                                           * last loaded or saved */
+  effecting_FLAG_MASK_EDITING  = 1u << 2, /* as effecting_mask_changed last
+                                           * saw */
+  effecting_FLAG_SHOW_ORIGINAL = 1u << 3  /* the window shows the original,
+                                           * not the result */
+};
+
 /* window's task: a PNG or JPEG dropped on its icon or window (DataLoad) is
  * run through an effect stack (see effectstack.h). SELECT toggles between
  * the result and the original. Menu sets the dithering used on paletted
@@ -60,7 +70,6 @@ typedef struct effecting_task
 {
   taskapp_instance_t base;
   bitmap_t           source;  /* owned base; NULL until DataLoad */
-  int                show_original;
   effectstack_t      stack;
   histview_t         histogram; /* of the result */
   maskedit_t         mask;
@@ -72,10 +81,7 @@ typedef struct effecting_task
 
   /* the document is the result: base.path is the PNG it was last saved as,
    * "" until then, so that no save writes over the original by itself */
-  bool               modified;    /* the result has unsaved changes */
-  bool               empty_clean; /* an empty stack gives the image as last
-                                   * loaded or saved */
-  bool               mask_editing; /* as effecting_mask_changed last saw */
+  unsigned int       flags;     /* effecting_FLAG_* */
 
   displaymenu_t       display;
   screen_dither_t    dithering; /* method for paletted screens */
