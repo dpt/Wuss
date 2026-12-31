@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-31
+
 ### Added
 
 - Bordering: a new task that makes the edge and corner tiles for the border
