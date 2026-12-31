@@ -25,9 +25,15 @@ endif()
 # Release builds optimise for size: -O3 made the code 40% larger for no gain
 # outside the pixel loops. DPTLib's framebuf code gets -O3 back below, after
 # it is fetched. Not on RISC OS, where GCC's -Os crashes (see riscos.cmake).
-# The option comes after CMAKE_C_FLAGS_RELEASE, so it beats its -O3.
+# The option comes after CMAKE_C_FLAGS_RELEASE, so it beats its -O3. Clang's
+# -Oz is a further 8% smaller than its -Os.
 if(NOT TARGET_RISCOS)
-    add_compile_options($<$<CONFIG:Release>:-Os>)
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+        set(WUSS_SIZE_FLAG -Oz)
+    else()
+        set(WUSS_SIZE_FLAG -Os)
+    endif()
+    add_compile_options($<$<CONFIG:Release>:${WUSS_SIZE_FLAG}>)
 endif()
 
 find_program(CCACHE_FOUND ccache)
@@ -73,11 +79,15 @@ FetchContent_Declare(dptlib
 FetchContent_MakeAvailable(dptlib)
 
 # The pixel loops (framebuf) keep -O3 for speed. Source options come after
-# the directory's -Os, so they win. DPTLib lists its sources relative to its
-# own directory.
+# the directory's size option, so they win. The files excluded here load, save
+# or set up rather than draw. DPTLib lists its sources relative to its own
+# directory.
 if(NOT TARGET_RISCOS)
     get_target_property(dptlib_srcs DPTLib SOURCES)
     list(FILTER dptlib_srcs INCLUDE REGEX "^libraries/framebuf/.*\\.c$")
+    list(FILTER dptlib_srcs EXCLUDE REGEX "/bitmap/(anim|bitmap|compress|content-bounds|load|load-gif|load-jpeg|save|save-gif)\\.c$")
+    list(FILTER dptlib_srcs EXCLUDE REGEX "/bmfont/(cache|enumerate|family)\\.c$")
+    list(FILTER dptlib_srcs EXCLUDE REGEX "/(bordertiles|colour|kmeans|octree|palettes|quadtile)\\.c$|/pixelmap/build\\.c$")
     # relative paths would resolve against this directory, not DPTLib's
     list(TRANSFORM dptlib_srcs PREPEND "${dptlib_SOURCE_DIR}/")
     set_source_files_properties(${dptlib_srcs}
@@ -765,7 +775,9 @@ if(BUILD_APPS)
     if(NOT MSVC)
         target_compile_options(wuss PRIVATE -ffunction-sections -fdata-sections)
         if(APPLE)
-            target_link_options(wuss PRIVATE -Wl,-dead_strip)
+            # nothing looks up the app's symbols, so omit the export table
+            target_link_options(wuss PRIVATE
+                -Wl,-dead_strip -Wl,-no_exported_symbols)
         elseif(NOT EMSCRIPTEN AND NOT TARGET_RISCOS)
             # Not on RISC OS: it strips startup code the SCL stubs need,
             # giving "Branch through zero" before main
@@ -944,8 +956,13 @@ if(BUILD_APPS)
                 DESTINATION ${WUSS_APP_RES}/bmfonts)
         # fixup_bundle copies the dylibs into Contents/Frameworks and
         # rewrites install names, which breaks the linker's ad-hoc
-        # signature, so sign again: arm64 will not run unsigned code
+        # signature, so sign again: arm64 will not run unsigned code. Strip
+        # first, as cmake --install --strip skips bundles. The build
+        # directory's copy keeps its symbols.
         install(CODE "
+            execute_process(COMMAND strip
+                            \"\${CMAKE_INSTALL_PREFIX}/Wuss.app/Contents/MacOS/Wuss\"
+                            COMMAND_ERROR_IS_FATAL ANY)
             include(BundleUtilities)
             set(BU_CHMOD_BUNDLE_ITEMS ON)
             fixup_bundle(\"\${CMAKE_INSTALL_PREFIX}/Wuss.app\" \"\" \"\")
