@@ -57,3 +57,8 @@ Unreleased. Changes since 0.31.0; see `CHANGELOG.md` for the full list.
   Synthesising.
 - **Menus:** task menus follow one standard order, with the same labels
   throughout.
+
+## Builds
+
+- **Size:** new build settings cut about 20% from the executable in the macOS
+  bundle.

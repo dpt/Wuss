@@ -163,6 +163,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Filing: the hourglass shows during a copy, move, delete, stamp, count or
   change of access.
 - `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.
+- New build settings cut about 20% from the size of the executable in the macOS
+  bundle. Clang builds use `-Oz`, fewer DPTLib files use `-O3` and the bundle's
+  executable is stripped, with no export table.
 
 ### Fixed
 
@@ -190,6 +193,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   left uncopied. The item stays where it was.
 - Filing: deleting or moving a directory no longer closes a window open on
   another whose name continues with a dot, such as `sub.bak` for `sub`.
+- Filing: on Windows, opening a directory that already has a window finds that
+  window.
 
 ## [0.31.0] - 2026-12-24
 
