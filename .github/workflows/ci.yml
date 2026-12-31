@@ -11,6 +11,7 @@ jobs:
     name: ${{ matrix.config.name }} (${{ matrix.build_type }})
     runs-on: ${{ matrix.config.os }}
     strategy:
+      fail-fast: false  # one failure must not hide the other jobs' results
       matrix:
         build_type: [Debug, Release, MinSizeRel]
         config:
