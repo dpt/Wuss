@@ -330,11 +330,17 @@ static const char *filing_canonicalise(const char *path, char *canon)
 
   return path;
 #else
-  char full[PATH_MAX]; /* realpath needs this much, however short the path */
-
+  char  full[PATH_MAX]; /* realpath needs this much, however short the path */
 #ifdef _WIN32
+  char *p;
+
   if (_fullpath(full, path, sizeof(full)) == NULL)
     return path;
+
+  /* path_join uses '/', so paths compare only if these do too */
+  for (p = full; *p != '\0'; p++)
+    if (*p == '\\')
+      *p = '/';
 #else
   if (realpath(path, full) == NULL)
     return path;
