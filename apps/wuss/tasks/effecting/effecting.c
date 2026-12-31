@@ -57,16 +57,50 @@ static void effecting_menu_update(effecting_task_t *ec)
                               ec->stack.nelements == 0);
 }
 
+/* title the image window for its document, starred while modified */
+static void effecting_title(effecting_task_t *ec)
+{
+  const char *path;
+
+  if (ec->base.window == NULL)
+    return;
+
+  path = ec->base.path[0] != '\0' ? ec->base.path : ec->path;
+  task_set_doc_title(ec->base.window, path_leaf(path), "Effecting",
+                     ec->modified, ec->scale);
+}
+
+/* The stack or mask changed: the result has unsaved changes, unless the stack
+ * is empty and so gives back the image as loaded or saved. */
+static void effecting_touch(effecting_task_t *ec)
+{
+  bool modified;
+
+  modified = ec->stack.nelements > 0 || !ec->empty_clean;
+  if (modified == ec->modified)
+    return;
+
+  ec->modified = modified;
+  effecting_title(ec);
+}
+
 /* maskedit_changed_fn_t: re-apply through the new mask. opaque is the
  * effecting_task_t */
 static void effecting_mask_changed(void *opaque)
 {
   effecting_task_t *ec;
+  bool              editing;
 
   ec = opaque;
 
   effecting_update(ec, 0);
   effecting_menu_update(ec);
+
+  /* showing or hiding the toolbars changes no mask */
+  editing = maskedit_editing(&ec->mask);
+  if (editing == ec->mask_editing)
+    effecting_touch(ec);
+  ec->mask_editing = editing;
 }
 
 /* effectstack_changed_fn_t: opaque is the effecting_task_t */
@@ -78,6 +112,7 @@ static void effecting_changed(void *opaque, int rechain)
 
   effecting_update(ec, rechain);
   effecting_menu_update(ec);
+  effecting_touch(ec);
 }
 
 /* effectstack_apply_fn_t: makes the result the new source and empties the
@@ -94,6 +129,8 @@ static void effecting_apply(void *opaque)
   memcpy(ec->source.base, ec->stack.result.base,
          (size_t) ec->source.rowbytes * ec->source.size.h);
 
+  /* the result stays the same, so it is as saved, or not, as before */
+  ec->empty_clean = !ec->modified;
   effectstack_reset(&ec->stack);
 
   /* undo would run the old stack over its own result */
@@ -106,13 +143,29 @@ static void effecting_apply(void *opaque)
 /* wuss_saveas_save_fn_t: opaque is the effecting_task_t */
 static result_t effecting_saveas_save(const char *path, void *opaque)
 {
+  result_t          rc;
   effecting_task_t *ec;
 
   ec = opaque;
   if (ec->stack.result.base == NULL)
     return result_BAD_ARG; /* nothing loaded yet; nothing to save */
 
-  return bitmap_save_png(NULL, &ec->stack.result, path);
+  rc = bitmap_save_png(NULL, &ec->stack.result, path);
+  if (rc != result_OK || wuss_saveas_is_unsafe(ec->base.saveas))
+    return rc;
+
+  taskapp_set_path(&ec->base, path);
+  ec->modified    = false;
+  ec->empty_clean = ec->stack.nelements == 0;
+  effecting_title(ec);
+
+  return result_OK;
+}
+
+/* taskapp_desc_t::modified: instance is the effecting_task_t */
+static bool effecting_modified(void *instance)
+{
+  return ((effecting_task_t *) instance)->modified;
 }
 
 /* Seed Save As with "<image>-effects.png". */
@@ -152,8 +205,7 @@ static result_t effecting_scale(effecting_task_t *ec, int percent)
   anchor    = displaymenu_anchor_get(ec->base.wuss, ec->base.window,
                                      POINT(0, 0), ec->scale);
   ec->scale = CLAMP(percent, wuss_SCALEVIEW_MIN, wuss_SCALEVIEW_MAX);
-  task_set_doc_title(ec->base.window, path_leaf(ec->path), "Effecting", 0,
-                     ec->scale);
+  effecting_title(ec);
   if (ec == effecting_scaleview.owner)
     (void) wuss_scaleview_set_percent(ec->scaleview, ec->scale);
 
@@ -196,6 +248,10 @@ static result_t effecting_take(effecting_task_t *ec,
   free(ec->source.base);
   ec->source = *next;
   strcpy(ec->name, name);
+  snprintf(ec->path, sizeof(ec->path), "%s", path);
+  ec->base.path[0] = '\0'; /* the result has no file yet */
+  ec->empty_clean  = true;
+  ec->modified     = ec->stack.nelements > 0; /* the stack stays */
   effecting_saveas_name(ec);
   maskedit_reset(&ec->mask, ec->source.size); /* a mask is for one image */
   effecting_menu_update(ec);
@@ -211,9 +267,7 @@ static result_t effecting_take(effecting_task_t *ec,
   if (rc != result_OK)
     return rc;
 
-  snprintf(ec->path, sizeof(ec->path), "%s", path);
-  task_set_doc_title(ec->base.window, path_leaf(path), "Effecting", 0,
-                     ec->scale);
+  effecting_title(ec);
   wuss_window_invalidate_visible(ec->base.window);
   if (opening)
     return effectstack_open(&ec->stack, ec->base.window);
@@ -434,6 +488,7 @@ static result_t effecting_menu_select(effecting_task_t   *ec,
     maskedit_reset(&ec->mask, ec->source.size);
     effecting_update(ec, 0);
     effecting_menu_update(ec);
+    effecting_touch(ec);
   }
 
   return result_OK;
@@ -557,6 +612,7 @@ const taskapp_desc_t effecting_desc =
   .bitmap        = effecting_bitmap,
   .data_load_bitmap = taskapp_take_bitmap,
   .take_image    = (taskapp_take_image_fn_t) effecting_take,
+  .modified      = effecting_modified,
   .edits         = taskapp_image_types
 };
 

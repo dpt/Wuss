@@ -27,6 +27,16 @@ to work on that one instead. The stack stays, and runs over the new image.
 SELECT on the image toggles between the result and the original. Any change
 to the stack shows the result again.
 
+The title has a star while the result has unsaved changes. A change to the
+stack, its settings, the level or the mask sets it. Saving clears it. So does
+emptying the stack, if that gives back the image as loaded or last saved.
+Closing a starred image window asks Discard, Cancel or Save. So does quitting,
+with Discard or Cancel. Save writes over the PNG that the result was last saved
+as. If there is none, it opens Save As. It never writes over the original image
+by itself.
+
+A new image dropped on the window replaces the old one without asking.
+
 ### The effect stack window
 
 The window lists the effects, top to bottom, in the order they run. Under
@@ -59,7 +69,8 @@ Level, Reset and Apply are shaded while the stack is empty.
 
 - **Save ⇒** (`F3`): saves the result as a PNG, named
   `<image>-effects.png`. Drag the Save As icon to another task to send it
-  the result as an image.
+  the result as an image, which does not count as saving. After a save, the
+  title and Save As show the saved file.
 - **Undo** (`F8`): goes back to the stack before the last add, delete, move,
   Mutate, Randomise or Reset. A second Undo returns to the newer stack. A
   change of settings or level has no undo of its own. Apply clears the undo.

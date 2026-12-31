@@ -5,6 +5,8 @@
 
 #ifdef WUSS_APP
 
+#include <stdbool.h>
+
 #include "framebuf/bitmap.h"
 #include "framebuf/screen.h"
 #include "io/path.h"
@@ -67,6 +69,13 @@ typedef struct effecting_task
                                 * DataLoad */
   char               name[EFFECTING_MAX_NAME_LEN]; /* leafname of the shown
                                 * image, less ".png" */
+
+  /* the document is the result: base.path is the PNG it was last saved as,
+   * "" until then, so that no save writes over the original by itself */
+  bool               modified;    /* the result has unsaved changes */
+  bool               empty_clean; /* an empty stack gives the image as last
+                                   * loaded or saved */
+  bool               mask_editing; /* as effecting_mask_changed last saw */
 
   displaymenu_t       display;
   screen_dither_t    dithering; /* method for paletted screens */
