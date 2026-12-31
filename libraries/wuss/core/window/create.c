@@ -104,6 +104,8 @@ result_t wuss_window_create(wuss_task_t        *task,
   win->flags      = flags & (wuss_window_flags_t) ~(wuss_WINDOW_STACK_TOP |
                                                     wuss_WINDOW_STACK_BACK);
 
+  win->pointer_shape = wuss_POINTER_SHAPE_ARROW;
+
   /* nudge back on-screen so the titlebar/close icon stay reachable; a
    * window bigger than the screen keeps its top-left (titlebar) edge
    * on-screen rather than being centred or left alone. Needs win->flags
@@ -129,6 +131,7 @@ result_t wuss_window_create(wuss_task_t        *task,
   win->scroll.y   = 0;
   win->doc        = doc;
   win->min_doc    = min_doc;
+  win->overlay    = SIZE2D(0, 0);
   win->state      = wuss_WINDOW_STATE_NONE;
   win->focus_lender = NULL;
   win->toolbar.parent = NULL;

@@ -425,6 +425,128 @@ exit:
   return rc;
 }
 
+/* Forward events to the nodeview at "task_data", a wuss_nodeview_t **. */
+static result_t nodeview_test_handle(wuss_window_t      *window,
+                                     const wuss_event_t *event,
+                                     void               *task_data)
+{
+  wuss_nodeview_t *nv;
+  result_t         rc;
+
+  NOT_USED(window);
+
+  rc = result_OK;
+  nv = *(wuss_nodeview_t **) task_data;
+  if (nv != NULL)
+    (void) wuss_nodeview_handle_event(nv, event, &rc);
+
+  return rc;
+}
+
+/* Scroll and resize a nodeview with a legend, checking that the legend stays
+ * in its corner and leaves nothing behind. */
+static result_t nodeview_test_legend(const char *resources)
+{
+  static const nodegraph_class_t cls = { "Src", 0, { 0 }, 0, NULL, NULL };
+
+  static const char *const names[] = { "One", "Two" };
+
+  static const struct
+  {
+    int x, y; /* scroll offset */
+    int w, h; /* content size */
+  }
+  steps[] =
+  {
+    {   0,   0, 150, 120 },
+    {   5,   0, 150, 120 },
+    {   9,  40, 150, 120 },
+    {   9,  33, 150, 160 }, /* taller */
+    {  60,  90, 120, 100 }, /* shorter and narrower */
+    { 9999, 9999, 120, 100 }, /* the far corner, so that growing scrolls */
+    { 9999, 9999, 140, 150 },
+    {   0,   0, 150, 120 }
+  };
+
+  result_t         rc;
+  wuss_fixture_t   fixture;
+  void            *copy;
+  bmfont_t        *font;
+  wuss_font_desc_t desc;
+  nodegraph_t     *graph;
+  wuss_nodeview_t *nv;
+  wuss_task_t     *owner;
+  box_t            content;
+  wuss_window_t   *win;
+  nodegraph_node_t n;
+  int              settle;
+  int              i;
+
+  copy  = NULL;
+  font  = NULL;
+  graph = NULL;
+  nv    = NULL;
+  rc = wuss_fixture_open(&fixture, 220, 220);
+  if (rc != result_OK) return rc;
+
+  rc   = result_TEST_FAILED;
+  copy = malloc((size_t) fixture.bm.rowbytes * fixture.bm.size.h);
+  if (copy == NULL) goto exit;
+
+  if (bmfont_create(NULL, pathf("%s/resources/bmfonts/Tiny/Regular.png",
+                                resources), &font) != result_OK) goto exit;
+  desc.font       = font;
+  desc.font_class = wuss_FONT_CLASS_NONE;
+  desc.name       = NULL;
+  if (wuss_set_font_n(fixture.wuss, wuss_FONT_SLOT_REGULAR, &desc) !=
+      result_OK) goto exit;
+
+  owner = mk_task(fixture.wuss, nodeview_test_handle, &nv);
+  if (owner == NULL) goto exit;
+  content = (box_t) BOX_POS_SIZE(10, 30, 150, 120);
+  if (wuss_window_create(owner, &content, "NV", wuss_WINDOW_DEFAULT,
+                         wuss_NO_BACKDROP, SIZE2D(150, 120), SIZE2D(0, 0),
+                         &win) != result_OK) goto exit;
+  if (nodegraph_create(NULL, &graph) != result_OK) goto exit;
+  if (nodegraph_add(graph, &cls, NULL, 20, 70, &n) != result_OK) goto exit;
+  if (wuss_nodeview_create(win, graph, NULL, NULL, NULL, &nv) != result_OK)
+    goto exit;
+  wuss_nodeview_set_legend(nv, names, NELEMS(names));
+  if (!treeview_test_settled(&fixture, copy)) goto exit;
+  if (win->overlay.w <= 0 || win->overlay.h <= 0) goto exit;
+
+  /* redraw after every change, then let two pile up before each redraw */
+  for (settle = 1; settle >= 0; settle--)
+    for (i = 0; i < (int) NELEMS(steps); i++)
+    {
+      if (wuss_window_resize(win, SIZE2D(steps[i].w, steps[i].h)) !=
+          result_OK) goto exit;
+      if (settle && !treeview_test_settled(&fixture, copy)) goto exit;
+      wuss_window_set_scroll(win, wuss__scroll_clamp(win, POINT(steps[i].x,
+                                                                steps[i].y)));
+      if (!treeview_test_settled(&fixture, copy)) goto exit;
+    }
+
+  /* maximise, then restore */
+  for (i = 0; i < 2; i++)
+  {
+    wuss_window_toggle_size(win);
+    if (!treeview_test_settled(&fixture, copy)) goto exit;
+  }
+
+  rc = result_OK;
+
+exit:
+  wuss_nodeview_destroy(nv);
+  nv = NULL;
+  nodegraph_destroy(graph);
+  reap_test_tasks();
+  free(copy);
+  wuss_fixture_close(&fixture);
+  bmfont_destroy(font);
+  return rc;
+}
+
 /* ----------------------------------------------------------------------- */
 
 result_t wuss_gadget_test(const char *resources)
@@ -1142,6 +1264,22 @@ StringSetOK: ;
       rc = wuss_key(gvwuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, &claimed);
       if (rc != result_OK || wuss_is_dragging(gvwuss)) goto GridViewFail;
 
+      /* an ADJUST press deselects a selected item, but a drag of it selects
+       * it again and keeps the rest of the selection */
+      wuss_gridview_select_range(gv, 0, 2);
+      ev.data.mouse.action = wuss_MOUSE_DOWN;
+      ev.data.mouse.point  = GV_ON_LABEL(gvcell, 1);
+      ev.data.mouse.button = wuss_BUTTON_ADJUST;
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+      if (wuss_gridview_is_selected(gv, 1)) goto GridViewFail;
+      ev.data.mouse.action = wuss_MOUSE_MOVE;
+      ev.data.mouse.point.x += 30;
+      (void) wuss_gridview_handle_event(gv, &ev, &gvrc);
+      if (!wuss_is_dragging(gvwuss) || wuss_gridview_selected_count(gv) != 2 ||
+          !wuss_gridview_is_selected(gv, 1))
+        goto GridViewFail;
+      (void) wuss_key(gvwuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, &claimed);
+
       /* an ordered grid marks where dragged item 1 would land: above item 0,
        * below item 2, nowhere over itself or once the drag ends. The cells
        * are 10 tall from y=10, so those edges are rows 10 and 39 */
@@ -1534,6 +1672,19 @@ GridViewOK: ;
     if (tcrc != result_BAD_ARG) goto TagCloudFail;
     if (wuss_tagcloud_hit_test(tc, first) != 0) goto TagCloudFail;
 
+    /* the pointer is a pointing hand over a tag only */
+    wuss_window_get_content_bounds(tcwin, &tccontent);
+    wuss_mouse_move(tcwuss, POINT(tccontent.x0 + first.x,
+                                  tccontent.y0 + first.y), NULL);
+    ev.data.mouse.action = wuss_MOUSE_MOVE;
+    (void) wuss_tagcloud_handle_event(tc, &ev, &tcrc);
+    if (wuss_get_pointer_shape(tcwuss) != wuss_POINTER_SHAPE_POINT)
+      goto TagCloudFail;
+    ev.data.mouse.point = POINT(0, 0);
+    (void) wuss_tagcloud_handle_event(tc, &ev, &tcrc);
+    if (wuss_get_pointer_shape(tcwuss) != wuss_POINTER_SHAPE_ARROW)
+      goto TagCloudFail;
+
     wuss_tagcloud_destroy(tc);
 
     reap_test_tasks();
@@ -1819,6 +1970,13 @@ TreeViewFail:
 TreeViewOK: ;
   }
 
+  printf("test: wuss_nodeview's legend stays put when scrolled or resized\n");
+  if (nodeview_test_legend(resources) != result_OK)
+  {
+    printf("wuss_test: nodeview legend check failed\n");
+    return result_TEST_FAILED;
+  }
+
   printf("test: wuss_treeview redraws only the rows that change\n");
   if (treeview_test_refresh() != result_OK)
   {
@@ -2007,10 +2165,79 @@ RelayoutOK: ;
     }
     if (ntrc != result_NULL_ARG) goto TidyFail;
     if (nodegraph_source(ntgraph, b, 0) != nodegraph_NONE) goto TidyFail;
+    /* the pointer grabs for as long as the drag lasts */
+    if (ntwin->pointer_shape != wuss_POINTER_SHAPE_GRAB) goto TidyFail;
     ntev.data.mouse.action = wuss_MOUSE_UP;
     if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
     if (ntrc != result_NULL_ARG) goto TidyFail;
     if (nodegraph_source(ntgraph, b, 0) != a) goto TidyFail;
+
+    /* it still does over the port just linked, but not over empty space, nor
+     * does a hover there claim the event */
+    if (ntwin->pointer_shape != wuss_POINTER_SHAPE_GRAB) goto TidyFail;
+    ntev.data.mouse.action = wuss_MOUSE_MOVE;
+    ntev.data.mouse.point  = POINT(0, 0);
+    if (wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    if (ntwin->pointer_shape != wuss_POINTER_SHAPE_ARROW) goto TidyFail;
+
+    /* place leaves a clear node alone, takes one off a node it covers, and
+     * brings one back into the document. b's box holds its own top left, so
+     * after the move the points round d's corner must not hit b. */
+    (void) nodegraph_set_pos(ntgraph, d, 600, 500);
+    if (wuss_nodeview_place(ntnv, d) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xd != 600 || yd != 500) goto TidyFail;
+
+    (void) nodegraph_set_pos(ntgraph, d, xb + 10, yb + 10);
+    if (wuss_nodeview_place(ntnv, d) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xd == xb + 10 && yd == yb + 10) goto TidyFail;
+    if (xd < 0 || yd < 0) goto TidyFail;
+    if (wuss_nodeview_node_at(ntnv, POINT(xd + 1, yd + 1)) != d ||
+        wuss_nodeview_node_at(ntnv, POINT(xd + 30, yd - 1)) != nodegraph_NONE ||
+        wuss_nodeview_node_at(ntnv, POINT(xb + 30, yb + 1)) != b)
+      goto TidyFail;
+
+    (void) nodegraph_set_pos(ntgraph, d, 5000, 5000);
+    if (wuss_nodeview_place(ntnv, d) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xd >= 1024 || yd >= 768) goto TidyFail;
+
+    /* with snap on, a place, a tidy and a drag each end on the grid, still
+     * clear of the other nodes */
+    wuss_nodeview_set_snap(ntnv, 1);
+    (void) nodegraph_set_pos(ntgraph, d, xb + 10, yb + 10);
+    if (wuss_nodeview_place(ntnv, d) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xd % 16 != 0 || yd % 16 != 0) goto TidyFail;
+    if (wuss_nodeview_node_at(ntnv, POINT(xd + 1, yd + 1)) != d ||
+        wuss_nodeview_node_at(ntnv, POINT(xd + 30, yd - 1)) != nodegraph_NONE ||
+        wuss_nodeview_node_at(ntnv, POINT(xb + 30, yb + 1)) != b)
+      goto TidyFail;
+
+    if (wuss_nodeview_tidy(ntnv) != result_OK) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, b, &xb, &yb);
+    (void) nodegraph_get_pos(ntgraph, d, &xd, &yd);
+    if (xb % 16 != 0 || yb % 16 != 0 || xd != xb || yd % 16 != 0)
+      goto TidyFail;
+    if (yd <= yb || wuss_nodeview_node_at(ntnv, POINT(xd + 30, yd - 1)) !=
+                    nodegraph_NONE)
+      goto TidyFail;
+
+    ntev.data.mouse.action = wuss_MOUSE_DOWN;
+    ntev.data.mouse.point  = POINT(xd + 30, yd + 1);
+    ntev.data.mouse.button = wuss_BUTTON_SELECT;
+    if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    ntev.data.mouse.action = wuss_MOUSE_MOVE;
+    ntev.data.mouse.point  = POINT(xd + 30 + 9, yd + 1 + 39);
+    if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    ntev.data.mouse.action = wuss_MOUSE_UP;
+    if (!wuss_nodeview_handle_event(ntnv, &ntev, &ntrc)) goto TidyFail;
+    (void) nodegraph_get_pos(ntgraph, d, &xa, &ya);
+    if (xa != xd + 16 || ya != yd + 32) goto TidyFail;
+
+    if (wuss_nodeview_place(ntnv, nodegraph_NONE) != result_NOT_FOUND)
+      goto TidyFail;
 
     wuss_nodeview_destroy(ntnv);
     nodegraph_destroy(ntgraph);

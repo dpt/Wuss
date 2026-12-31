@@ -100,6 +100,8 @@ result_t wuss_slider_test(const char *resources)
   wuss_icon_t        *across, *up, *label;
   box_t               g;
   int                 mid;
+  wuss_window_t      *other;
+  wuss_window_t      *hit;
 
   NOT_USED(resources);
 
@@ -171,8 +173,7 @@ result_t wuss_slider_test(const char *resources)
       log.icon != across || log.action != wuss_MOUSE_MOVE || log.value != 25)
     FAIL("drag");
 
-  /* the drag keeps tracking outside the icon (though not outside the
-   * window's content), clamped to the ends */
+  /* the drag keeps tracking outside the icon, clamped to the ends */
   wuss_mouse_move(wuss, POINT(g.x1 + 30, g.y1 + 40), NULL);
   if (wuss_icon_get_value(across) != 100 || log.value != 100)
     FAIL("drag past the right end");
@@ -190,6 +191,34 @@ result_t wuss_slider_test(const char *resources)
   wuss_mouse_move(wuss, POINT(g.x0 + 90, mid), NULL);
   if (wuss_icon_get_value(across) != 0 || log.count != 0)
     FAIL("hover after release");
+
+  printf("test: a drag keeps tracking outside the window's content\n");
+
+  winbox.x0 = 180; winbox.y0 = 180; winbox.x1 = 220; winbox.y1 = 220;
+  rc = wuss_window_create(task, &winbox, "O", wuss_WINDOW_DEFAULT,
+                          wuss_NO_BACKDROP, SIZE2D(0, 0), SIZE2D(0, 0),
+                          &other);
+  if (rc != result_OK)
+    goto Failure;
+
+  press(wuss, POINT(g.x0 + 50, mid));
+  wuss_mouse_move(wuss, POINT(200, 200), &hit);
+  if (hit != other || wuss_icon_get_value(across) != 100 ||
+      log.icon != across || log.value != 100)
+    FAIL("drag over another window");
+  wuss_mouse_move(wuss, POINT(0, mid), &hit);
+  if (hit != NULL || wuss_icon_get_value(across) != 0 || log.value != 0)
+    FAIL("drag over the bare screen");
+  wuss_mouse_move(wuss, POINT(g.x0 + 60, window->visible.y0 + 2), &hit);
+  if (hit != window || wuss_icon_get_value(across) != 60 || log.value != 60)
+    FAIL("drag over the title bar");
+  wuss_mouse_move(wuss, POINT(0, mid), NULL);
+  release(wuss, POINT(0, mid));
+  if (wuss__icon_pressed(across) || wuss->pressed.icon != NULL ||
+      log.action != wuss_MOUSE_UP || log.value != 0)
+    FAIL("release over the bare screen");
+
+  wuss_window_destroy(other);
 
   printf("test: a vertical slider's maximum is at the top\n");
 

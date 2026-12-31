@@ -9,6 +9,7 @@ typedef result_t (testfn_t)(const char *resources);
 
 extern testfn_t choices_test,
                 filing_test,
+                flowingsim_test,
                 framingarrange_test,
                 framingframe_test,
                 framinghistory_test,
@@ -57,6 +58,7 @@ extern testfn_t choices_test,
                 dcs_test,
                 scaleview_test,
                 error_test,
+                info_test,
                 colourpicker_test,
                 colourramp_test,
                 wuss_test;

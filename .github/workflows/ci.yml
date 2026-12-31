@@ -11,6 +11,7 @@ jobs:
     name: ${{ matrix.config.name }} (${{ matrix.build_type }})
     runs-on: ${{ matrix.config.os }}
     strategy:
+      fail-fast: false  # one failure must not hide the other jobs' results
       matrix:
         build_type: [Debug, Release, MinSizeRel]
         config:
@@ -22,6 +23,13 @@ jobs:
         exclude:
           - { config: { name: "macOS build" }, build_type: Debug }
           - { config: { name: "macOS build" }, build_type: MinSizeRel }
+        # One run of the tests under ASan, LSan and UBSan
+        include:
+          - build_type: Debug
+            config: { name: "Ubuntu ASan", os: "ubuntu-latest", install: "", configure: "-DUSE_ASAN=YES" }
+    env:
+      # UBSan otherwise only prints an error, and the tests still pass
+      UBSAN_OPTIONS: "halt_on_error=1:print_stacktrace=1"
     defaults:
       run:
         shell: bash

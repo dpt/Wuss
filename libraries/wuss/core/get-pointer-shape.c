@@ -1,6 +1,7 @@
 /* wuss/get-pointer-shape.c -- wuss - pointer shape for the host to draw */
 
 #include <assert.h>
+#include <limits.h>
 
 #include "impl.h"
 
@@ -16,6 +17,32 @@ static int is_pool_bitmap(const wuss_t   *wuss,
 }
 #endif
 
+/* Whether wuss_drag_start_grab would have anywhere to scroll "window". */
+static int can_scroll(const wuss_window_t *window)
+{
+  point_t max;
+
+  max = wuss__scroll_clamp(window, POINT(INT_MAX, INT_MAX));
+
+  return ((window->flags & wuss_WINDOW_HSCROLL) && max.x > 0) ||
+         ((window->flags & wuss_WINDOW_VSCROLL) && max.y > 0);
+}
+
+/* The shape for the content of "window", away from its icons. */
+static wuss_pointer_shape_t content_shape(const wuss_window_t *window)
+{
+  if (window->pointer_shape != wuss_POINTER_SHAPE_ARROW)
+    return window->pointer_shape;
+
+  if (window->flags & wuss_WINDOW_TEXT)
+    return wuss_POINTER_SHAPE_CARET;
+
+  if ((window->flags & wuss_WINDOW_GRAB_SCROLL) && can_scroll(window))
+    return wuss_POINTER_SHAPE_GRAB;
+
+  return wuss_POINTER_SHAPE_ARROW;
+}
+
 wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
 {
 #ifdef WUSS_ICONS
@@ -27,9 +54,30 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
 
   assert(wuss != NULL);
 
+  /* only the drop shapes: another is left over from before the drag */
   if (wuss->drag.window != NULL)
-    return wuss->drag.grab ? wuss_POINTER_SHAPE_GRAB
-                           : wuss_POINTER_SHAPE_ARROW;
+    return wuss->drag.window->pointer_shape == wuss_POINTER_SHAPE_COPY ||
+           wuss->drag.window->pointer_shape == wuss_POINTER_SHAPE_NO_ENTRY
+           ? wuss->drag.window->pointer_shape : wuss_POINTER_SHAPE_GRAB;
+
+#ifdef WUSS_FURNITURE
+  /* a held scroll arrow has no drag kind: it drags nothing */
+  if (wuss->furniture.dragging != NULL &&
+      wuss->furniture.drag_kind != wuss_FURNITURE_DRAG_NONE)
+    return wuss->furniture.drag_kind == wuss_FURNITURE_DRAG_RESIZE
+           ? wuss_POINTER_SHAPE_RESIZE : wuss_POINTER_SHAPE_GRAB;
+#endif
+
+#ifdef WUSS_ICONS
+  if (wuss->pressed.icon != NULL &&
+      wuss->pressed.icon->spec.type == wuss_ICON_TYPE_SLIDER)
+    return wuss_POINTER_SHAPE_GRAB;
+#endif
+
+  /* a drag of the content holds on wherever the pointer strays */
+  if (wuss->capture != NULL &&
+      wuss->capture->pointer_shape == wuss_POINTER_SHAPE_GRAB)
+    return wuss_POINTER_SHAPE_GRAB;
 
 #ifdef WUSS_ICONS
   icon = wuss->hover.icon;
@@ -37,17 +85,28 @@ wuss_pointer_shape_t wuss_get_pointer_shape(const wuss_t *wuss)
 #endif
   {
     window = wuss->pointer_window;
-    if (window == NULL || (window->flags & wuss_WINDOW_TEXT) == 0)
+    if (window == NULL)
       return wuss_POINTER_SHAPE_ARROW;
 
     wuss__content_box(window, &content);
-    return box_contains_point(&content, wuss->pointer.x, wuss->pointer.y)
-           ? wuss_POINTER_SHAPE_CARET : wuss_POINTER_SHAPE_ARROW;
+    if (box_contains_point(&content, wuss->pointer.x, wuss->pointer.y))
+      return content_shape(window);
+
+#ifdef WUSS_FURNITURE
+    if (wuss->furniture_ops->hit_test(window, wuss->pointer) ==
+        wuss_FURNITURE_RESIZE)
+      return wuss_POINTER_SHAPE_RESIZE;
+#endif
+
+    return wuss_POINTER_SHAPE_ARROW;
   }
 
 #ifdef WUSS_ICONS
   if (icon->spec.type == wuss_ICON_TYPE_WRITABLE)
     return wuss_POINTER_SHAPE_CARET;
+
+  if (icon->spec.type == wuss_ICON_TYPE_DRAGGABLE)
+    return wuss_POINTER_SHAPE_GRAB;
 
   if (icon->spec.type != wuss_ICON_TYPE_BITMAP)
     return wuss_POINTER_SHAPE_ARROW;

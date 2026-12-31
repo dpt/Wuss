@@ -394,7 +394,7 @@ typedef enum wuss_window_flags
    * leave it where it is. Its content is filled with the desktop backdrop
    * (wuss_set_backdrop), not its own background, before its redraw. At most
    * one exists; a second fails with \ref result_WUSS_BACKDROP_EXISTS. See
-   * docs/windowing/backdrop.md.
+   * docs/core/backdrop.md.
    */
   wuss_WINDOW_BACKDROP       = 1 << 15,
 
@@ -403,7 +403,15 @@ typedef enum wuss_window_flags
    * wuss_get_pointer_shape gives wuss_POINTER_SHAPE_CARET while the pointer
    * is over the content and not over an icon.
    */
-  wuss_WINDOW_TEXT           = 1 << 16
+  wuss_WINDOW_TEXT           = 1 << 16,
+
+  /**
+   * The task answers a press on the content with wuss_drag_start_grab.
+   * wuss_get_pointer_shape gives wuss_POINTER_SHAPE_GRAB while the pointer
+   * is over the content and not over an icon, if the window has room to
+   * scroll. wuss_WINDOW_TEXT takes precedence.
+   */
+  wuss_WINDOW_GRAB_SCROLL    = 1 << 17
 }
 wuss_window_flags_t;
 
@@ -1146,17 +1154,57 @@ result_t wuss_text_draw(const wuss_t  *wuss,
 void wuss_get_pointer(const wuss_t *wuss, point_t *p);
 
 /**
+ * The topmost visible window under the last pointer position (see
+ * wuss_get_pointer), its furniture included. Works during a core drag, when
+ * no window is told of the pointer: a task can poll it from wuss_EVENT_IDLE
+ * to find what a drag is over. The window can belong to any task.
+ *
+ * \param[in] wuss Window manager.
+ * \return The window, or NULL if there is none.
+ */
+wuss_window_t *wuss_get_pointer_window(wuss_t *wuss);
+
+/**
+ * The icon bar icon under the last pointer position. As
+ * wuss_get_pointer_window, it works during a core drag, and names the icon
+ * that a drop there would give as data.drag_end.drop_icon.
+ *
+ * \param[in] wuss Window manager.
+ * \return The icon, or NULL if there is none or no icon bar.
+ */
+wuss_iconbar_icon_t *wuss_get_pointer_iconbar_icon(wuss_t *wuss);
+
+/**
  * The pointer shape that suits what the pointer is over or doing. Wuss draws
- * no pointer itself: a host that draws its own reads this each frame.
+ * no pointer itself: a host that draws its own reads this each frame. A task
+ * picks the shape for its own content with wuss_window_set_pointer.
  */
 typedef enum wuss_pointer_shape
 {
-  wuss_POINTER_SHAPE_ARROW, /**< The default. */
-  wuss_POINTER_SHAPE_CARET, /**< Over a wuss_ICON_TYPE_WRITABLE or the
-                             *   content of a wuss_WINDOW_TEXT window. */
-  wuss_POINTER_SHAPE_MENU,  /**< Over a pop-up's "gright" or "grightc"
-                             *   arrow. */
-  wuss_POINTER_SHAPE_GRAB   /**< During wuss_drag_start_grab. */
+  wuss_POINTER_SHAPE_ARROW,     /**< The default. */
+  wuss_POINTER_SHAPE_CARET,     /**< Over a wuss_ICON_TYPE_WRITABLE or the
+                                 *   content of a wuss_WINDOW_TEXT window. */
+  wuss_POINTER_SHAPE_MENU,      /**< Over a pop-up's "gright" or "grightc"
+                                 *   arrow. */
+  wuss_POINTER_SHAPE_GRAB,      /**< During a core drag (see
+                                 *   wuss_drag_start) or a drag of a slider,
+                                 *   title bar or scroll bar, or over a
+                                 *   wuss_ICON_TYPE_DRAGGABLE or the content
+                                 *   of a wuss_WINDOW_GRAB_SCROLL window. */
+  wuss_POINTER_SHAPE_RESIZE,    /**< Over a window's resize icon or during a
+                                 *   drag of it. */
+  wuss_POINTER_SHAPE_CROSSHAIR, /**< For a task: a click or drag acts on the
+                                 *   exact pixel, e.g. to paint. */
+  wuss_POINTER_SHAPE_POINT,     /**< For a task: a click opens or toggles
+                                 *   the item here. */
+  wuss_POINTER_SHAPE_NO_ENTRY,  /**< For a task: a click does nothing here
+                                 *   that it would do elsewhere. */
+  wuss_POINTER_SHAPE_EYEDROPPER, /**< For a task: a click takes the colour
+                                  *   here. */
+  wuss_POINTER_SHAPE_HRESIZE,   /**< For a task: the pointer moves a vertical
+                                 *   divider sideways. */
+  wuss_POINTER_SHAPE_COPY       /**< For a task: a drop here copies what is
+                                 *   dragged. */
 }
 wuss_pointer_shape_t;
 
@@ -1340,6 +1388,9 @@ result_t wuss_mouse_move(wuss_t *wuss, point_t p, wuss_window_t **hit);
  * event. Anywhere over a wuss_ICON_TYPE_SLIDER the window does not scroll:
  * the slider's value moves by delta * spec.u.slider.step towards max
  * instead, raised as wuss_EVENT_ICON.
+ *
+ * All of this holds during a drag too. If the window has the mouse captured
+ * and it scrolls, a wuss_MOUSE_MOVE at p follows the wuss_EVENT_SCROLL.
  *
  * \param[in]  wuss  Window manager.
  * \param[in]  p     Screen coordinate.
@@ -1549,7 +1600,8 @@ result_t wuss_drag_start_object(wuss_window_t       *window,
  * stays put. Pointer bounds are set to stop the pointer where the scrolling
  * stops; a task may replace them with wuss_set_pointer_bounds. Otherwise as
  * wuss_drag_start, except that Escape also restores the scroll offset the
- * grab started from. wuss_EVENT_SCROLL is not delivered.
+ * grab started from. The grab's own scrolling delivers no wuss_EVENT_SCROLL;
+ * a wheel turn during it still does, and the grab carries on from there.
  *
  * \param[in] window As wuss_drag_start.
  * \return \ref result_OK on success, \ref result_BAD_ARG if window is NULL

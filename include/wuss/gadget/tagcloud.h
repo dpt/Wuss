@@ -10,8 +10,9 @@
  * Highlighted tags are drawn bold in the accent colour. With scaling on,
  * each tag's count puts it in one of five bands, drawn from faint to full
  * strength; bitmap fonts cannot scale, so colour stands in for size. The tag
- * under the pointer is underlined. A SELECT or ADJUST click on a tag toggles
- * its highlight and calls the toggle callback.
+ * under the pointer is underlined, and the gadget sets the window's pointer
+ * shape to wuss_POINTER_SHAPE_POINT over it. A SELECT or ADJUST click on a
+ * tag toggles its highlight and calls the toggle callback.
  *
  * The gadget owns no icons and draws its tags itself, so the task must
  * forward wuss_EVENT_REDRAW, wuss_EVENT_MOUSE, wuss_EVENT_OPEN,

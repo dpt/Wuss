@@ -11,6 +11,7 @@
 #include "base/result.h"
 #include "framebuf/bitmap.h"
 #include "geom/size.h"
+#include "io/filetype.h"
 #include "io/path.h"
 #include "wuss/component/dcs.h"
 #include "wuss/component/saveas.h"
@@ -203,6 +204,8 @@ struct taskapp_desc
                                       * filetypes that a Filer's "Open with"
                                       * offers this app for, besides those
                                       * in opens; needs data_load */
+  const char          *author;       /* optional: proginfo "Author" row, in
+                                      * place of the Wuss contributors */
 };
 
 /* The image filetypes DPTLib's bitmap_load reads: PNG, JPEG and GIF,
@@ -217,6 +220,31 @@ extern const unsigned short taskapp_image_zx_types[];
  * filetype type: taskapp_desc_FLAG_EDITS_ANY, or the type is in desc->opens or
  * desc->edits. Never without desc->data_load. */
 bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type);
+
+/* A filing_drop_shape_fn_t: what an instance's main window does with a file of
+ * the given type, or a directory, dropped on it. wuss_POINTER_SHAPE_COPY if
+ * taskapp_edits lists the type, wuss_POINTER_SHAPE_NO_ENTRY for a directory or
+ * an app without desc->data_load, else wuss_POINTER_SHAPE_ARROW: not known, as
+ * for any other window. Over the icon bar, the app whose icon is under the
+ * pointer answers; the rest of the bar is wuss_POINTER_SHAPE_NO_ENTRY. Filing's
+ * icon takes files too, so ask Filing first. */
+wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
+                                        filetype_t           type,
+                                        int                  is_dir);
+
+/* As taskapp_drop_shape, for a Save As of the given type rather than a file:
+ * also wuss_POINTER_SHAPE_NO_ENTRY for a type that desc->opens leaves out, as
+ * the app refuses the DataSave. */
+wuss_pointer_shape_t taskapp_save_shape(const wuss_window_t *window,
+                                        filetype_t           type);
+
+#ifdef WUSS_ICONBAR
+/* As taskapp_save_shape, for an app's icon bar icon. An icon that is not an
+ * app's is wuss_POINTER_SHAPE_NO_ENTRY: of the others only Filing's takes
+ * saves, so ask filing_takes_drop first. */
+wuss_pointer_shape_t taskapp_save_icon_shape(const wuss_iconbar_icon_t *icon,
+                                             filetype_t                 type);
+#endif
 
 /* Install the app for desc: a task with an icon bar icon (labelled name,
  * drawn with the application glyph) and a menu of Info, New (unless

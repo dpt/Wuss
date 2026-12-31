@@ -149,6 +149,16 @@ void wuss_iconbar_icon_destroy(wuss_iconbar_icon_t *doomed);
  */
 int wuss_iconbar_icon_count(const wuss_t *wuss);
 
+/**
+ * Say whether a window is the icon bar. For a task that polls
+ * wuss_get_pointer_window during a drag: over the bar,
+ * wuss_get_pointer_iconbar_icon then names the icon, if any.
+ *
+ * \param[in] window Window to test.
+ * \return Non-zero if it is the icon bar.
+ */
+int wuss_iconbar_is_window(const wuss_window_t *window);
+
 #ifdef WUSS_MENUS
 /**
  * Open \p menu for an icon bar icon, as wuss_menu_open_above placed at the

@@ -576,8 +576,9 @@ static result_t icons_load(wuss_t               *wuss,
    * wins does not depend on the platform's directory scan order */
   if (rc == result_OK)
   {
-    qsort(st.leaves, (size_t) st.nleaves, sizeof(*st.leaves),
-          icons_leaf_compare);
+    if (st.nleaves > 0) /* leaves is NULL when empty, which qsort forbids */
+      qsort(st.leaves, (size_t) st.nleaves, sizeof(*st.leaves),
+            icons_leaf_compare);
     st.dir = 0;
     for (i = 0; i < st.nleaves && rc == result_OK; i++)
       rc = icons_load_leaf(&st, &st.leaves[i]);

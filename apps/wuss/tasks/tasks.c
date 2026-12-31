@@ -116,8 +116,14 @@ g_image_tasks[] =
   { "Orbing", orbing_app_create },
   { "Painting", painting_app_create },
   { "Resizing", resizing_app_create },
-  { "Texturing", texturing_app_create },
   { "Viewing", viewing_app_create }
+},
+g_textures_tasks[] =
+{
+  { "Bordering", bordering_app_create },
+  { "Extracting", extracting_app_create },
+  { "Synthesising", synthesising_app_create },
+  { "Texturing", texturing_app_create }
 },
 g_tests_tasks[] =
 {
@@ -151,10 +157,12 @@ g_toys_tasks[] =
 #endif
   { "Fern", fern_app_create },
   { "Fireworks", fireworks_app_create },
+  { "Flowing", flowing_app_create },
   { "Greebling", greebling_app_create },
   { "Oscillating", oscillating_app_create },
   { "Saturn", saturn_app_create },
-  { "Sofa", sofa_app_create }
+  { "Sofa", sofa_app_create },
+  { "Sparking", sparking_app_create }
 },
 g_system_tasks[] =
 {
@@ -544,6 +552,7 @@ g_task_categories[] =
 {
   { "Games",     g_games_tasks,     NELEMS(g_games_tasks)     },
   { "Image",     g_image_tasks,     NELEMS(g_image_tasks)     },
+  { "Textures",  g_textures_tasks,  NELEMS(g_textures_tasks)  },
   { "Tests",     g_tests_tasks,     NELEMS(g_tests_tasks)     },
   { "Toys",      g_toys_tasks,      NELEMS(g_toys_tasks)      },
   { "Text",      g_text_tasks,      NELEMS(g_text_tasks)      },
@@ -631,7 +640,8 @@ g_run_types[] =
   { filetype_RISCOS_ZXSCREEN, "Viewing" },
 #endif
   { filetype_RISCOS_TEXT,     "Reading" },
-  { filetype_RISCOS_MARKDOWN, "Reading" }
+  { filetype_RISCOS_MARKDOWN, "Reading" },
+  { filetype_RISCOS_TEXTURE,  "Texturing" }
 };
 
 result_t tasks_run_type(filetype_t type)
@@ -650,14 +660,17 @@ result_t tasks_run_type(filetype_t type)
  * as in the tables above. */
 static const taskapp_desc_t *const g_editors[] =
 {
+  &bordering_desc,
   &dithering_desc,
   &effecting_desc,
+  &extracting_desc,
   &framing_desc,
   &hexing_desc,
   &jottings_desc,
   &painting_desc,
   &reading_desc,
   &resizing_desc,
+  &synthesising_desc,
   &viewing_desc
 };
 

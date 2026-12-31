@@ -76,11 +76,13 @@ static const stack_item_t saveas_layout[SA__LIMIT] =
 enum
 {
   saveas_FLAG_TRANSFER_ACTIVE = 1u << 0,
-  saveas_FLAG_KEEP_OPEN       = 1u << 1  /* set from the drag's button: an
+  saveas_FLAG_KEEP_OPEN       = 1u << 1, /* set from the drag's button: an
                                           * ADJUST drag-save leaves the
                                           * dialogue open for a repeat save, a
                                           * SELECT one closes it once the
                                           * transfer completes */
+  saveas_FLAG_UNSAFE          = 1u << 2  /* sender's save_fn is writing a
+                                          * scrap file */
 };
 
 /* The one dialogue a wuss_t shows for every wuss_saveas_t (wuss_t::saveas):
@@ -496,6 +498,8 @@ static int saveas_event(saveas_box_t       *box,
                         const wuss_event_t *event,
                         result_t           *out_result);
 
+static void saveas_drag_tick(saveas_box_t *box);
+
 static result_t saveas_task_handle(wuss_window_t      *window,
                                    const wuss_event_t *event,
                                    void               *task_data)
@@ -513,6 +517,11 @@ static result_t saveas_task_handle(wuss_window_t      *window,
     return saveas_relayout(box);
   if (event->kind == wuss_EVENT_PRE_SHOW)
     return saveas_pre_show(box, event);
+  if (event->kind == wuss_EVENT_IDLE)
+  {
+    saveas_drag_tick(box);
+    return result_OK;
+  }
 
   /* the owner never sees these events, so report a failed save here */
   rc = result_OK;
@@ -793,6 +802,14 @@ const char *wuss_saveas_get_path(const wuss_saveas_t *saveas)
   return wuss_icon_get_text(box->leaf_icon);
 }
 
+int wuss_saveas_is_unsafe(const wuss_saveas_t *saveas)
+{
+  const saveas_box_t *box;
+
+  box = saveas->box;
+  return (box->flags & saveas_FLAG_UNSAFE) != 0 && box->sender == saveas;
+}
+
 wuss_window_t *wuss_saveas_window(const wuss_saveas_t *saveas)
 {
   return saveas ? wuss_dialogue_window(saveas->box->dialogue) : NULL;
@@ -832,6 +849,44 @@ result_t wuss_saveas_open(wuss_saveas_t *saveas)
 
 /* ----------------------------------------------------------------------- */
 
+void wuss_saveas_set_drop_shape_fn(wuss_t                      *wuss,
+                                   wuss_saveas_drop_shape_fn_t *fn)
+{
+  wuss->saveas_drop_shape = fn;
+}
+
+/* Once a frame: during a drag of the file icon, show what a drop here would
+ * do. */
+static void saveas_drag_tick(saveas_box_t *box)
+{
+  wuss_window_t             *win;
+  const wuss_window_t       *over;
+  const wuss_iconbar_icon_t *icon;
+  int                        nowhere;
+  wuss_pointer_shape_t       shape;
+
+  win = wuss_dialogue_window(box->dialogue);
+  if (box->wuss->drag.window != win || box->current == NULL)
+    return;
+
+  over    = wuss_get_pointer_window(box->wuss);
+  icon    = wuss_get_pointer_iconbar_icon(box->wuss);
+  nowhere = over == NULL;
+#ifdef WUSS_ICONBAR
+  /* only the bar's icons have a task to save to */
+  if (over == box->wuss->iconbar.window && icon == NULL)
+    nowhere = 1;
+#endif
+
+  shape = wuss_POINTER_SHAPE_ARROW; /* the drag's own grab */
+  if (nowhere)
+    shape = wuss_POINTER_SHAPE_NO_ENTRY;
+  else if (over != win && box->wuss->saveas_drop_shape != NULL)
+    shape = box->wuss->saveas_drop_shape(over, icon, box->current->filetype);
+
+  wuss_window_set_pointer(win, shape);
+}
+
 static int saveas_handle_drag_end(saveas_box_t       *box,
                                   const wuss_event_t *event,
                                   result_t           *out_result)
@@ -840,6 +895,9 @@ static int saveas_handle_drag_end(saveas_box_t       *box,
   const char       *leafname;
   wuss_data_save_t  payload;
   wuss_msg_target_t target;
+
+  wuss_window_set_pointer(wuss_dialogue_window(box->dialogue),
+                          wuss_POINTER_SHAPE_ARROW);
 
   if (box->flags & saveas_FLAG_TRANSFER_ACTIVE)
     return 1; /* a transfer is already running: ignore this drag */
@@ -954,7 +1012,10 @@ static int saveas_handle_message(saveas_box_t       *box,
     memcpy(&ack, msg->data, sizeof(ack));
     ack.path[sizeof(ack.path) - 1] = '\0';
 
+    if (ack.unsafe)
+      box->flags |= saveas_FLAG_UNSAFE;
     *out_result = saveas_call_save(sa, ack.path);
+    box->flags &= ~saveas_FLAG_UNSAFE;
     if (*out_result != result_OK)
     {
       box->flags &= ~saveas_FLAG_TRANSFER_ACTIVE;

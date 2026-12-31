@@ -198,6 +198,17 @@ result_t wuss_pointer_test(const char *resources)
     rc = wuss_drag_start_grab(win);
     if (rc != result_OK) goto Fail;
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+
+    /* the window that started the drag can say what a drop would do */
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_COPY);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_COPY) goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_NO_ENTRY);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_NO_ENTRY)
+      goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_CROSSHAIR);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_ARROW);
+
     wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
   }
@@ -216,7 +227,108 @@ result_t wuss_pointer_test(const char *resources)
     if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
     wuss_window_set_text(win, 0);
   }
+
+  printf("test: the pointer shape is a grab over draggable content, during a "
+         "drag of it and over a DRAGGABLE icon\n");
+  {
+    wuss_icon_spec_t spec;
+    wuss_icon_t     *draggable;
+    size2d_t         doc;
+
+    /* a set shape beats the text caret; the arrow hands back to it */
+    wuss_window_set_text(win, 1);
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_MENU);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_MENU) goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_ARROW);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_CARET) goto Check;
+    wuss_window_set_text(win, 0);
+
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_GRAB);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    wuss_mouse_move(wuss, POINT(190, 190), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_mouse_click(wuss, POINT(190, 190), wuss_BUTTON_SELECT,
+                     wuss_MOUSE_UP, NULL);
+    wuss_mouse_move(wuss, POINT(190, 190), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_window_set_pointer(win, wuss_POINTER_SHAPE_ARROW);
+
+    /* a scrolling grab needs somewhere to scroll */
+    win->flags |= wuss_WINDOW_GRAB_SCROLL;
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_window_get_doc(win, &doc);
+    wuss_window_set_doc(win, box_size(&content));
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_window_set_doc(win, doc);
+    win->flags &= ~wuss_WINDOW_GRAB_SCROLL;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.bbox = (box_t) BOX_POS_SIZE(70, 0, 20, 20);
+    spec.type = wuss_ICON_TYPE_DRAGGABLE;
+    rc = wuss_icon_create(win, &spec, &draggable);
+    if (rc != result_OK) goto Fail;
+    at = POINT(content.x0 + 75, content.y0 + 5);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+  }
+
+  printf("test: the pointer shape is a grab while a slider or a sausage is "
+         "dragged, not while a scroll well is clicked\n");
+  {
+    wuss_icon_spec_t spec;
+    wuss_icon_t     *slider;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.bbox = (box_t) BOX_POS_SIZE(0, 0, 60, 16);
+    spec.type = wuss_ICON_TYPE_SLIDER;
+    spec.u.slider.max = 100;
+    rc = wuss_icon_create(win, &spec, &slider);
+    if (rc != result_OK) goto Fail;
+    wuss_window_set_scroll(win, POINT(0, 0));
+    at = POINT(content.x0 + 30, content.y0 + 8);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+
+    wuss__scroll_sausage_box(win, 0, &sausage);
+    at = POINT((sausage.x0 + sausage.x1) / 2, (sausage.y0 + sausage.y1) / 2);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_GRAB) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+
+    wuss__vscroll_well_box(win, &well);
+    at = POINT((well.x0 + well.x1) / 2, well.y1 - 1);
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+  }
 #endif
+
+  printf("test: the pointer shape is a resize over the resize icon and while "
+         "it is dragged\n");
+  {
+    wuss__resize_box(win, &box);
+    at = POINT((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2);
+    wuss_mouse_move(wuss, at, NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_RESIZE) goto Check;
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_DOWN, NULL);
+    wuss_mouse_move(wuss, POINT(20, 20), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_RESIZE) goto Check;
+    wuss_mouse_move(wuss, at, NULL);
+    wuss_mouse_click(wuss, at, wuss_BUTTON_SELECT, wuss_MOUSE_UP, NULL);
+    wuss_mouse_move(wuss, POINT(199, 199), NULL);
+    if (wuss_get_pointer_shape(wuss) != wuss_POINTER_SHAPE_ARROW) goto Check;
+  }
 
   reap_test_tasks();
   wuss_destroy(wuss);

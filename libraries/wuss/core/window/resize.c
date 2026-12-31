@@ -222,6 +222,9 @@ result_t wuss__window_resize(wuss_window_t *window, size2d_t size)
         window->visible.y1 - window->visible.y0 > before.y1 - before.y0)
       wuss__chrome_repaint_for(window, &before);
     wuss__chrome_repaint(window);
+    wuss__overlay_repaint(window, &before_content,
+                          old_scroll.x - window->scroll.x,
+                          old_scroll.y - window->scroll.y);
   }
 
   return result_OK;

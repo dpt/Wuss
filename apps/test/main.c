@@ -33,6 +33,7 @@ static const test_t tests[] =
 {
   { "choices",       choices_test       },
   { "filing",        filing_test        },
+  { "flowingsim",    flowingsim_test    },
   { "framingarrange", framingarrange_test },
   { "framingframe",  framingframe_test  },
   { "framinghistory", framinghistory_test },
@@ -82,6 +83,7 @@ static const test_t tests[] =
   { "wuss-dcs", dcs_test },
   { "wuss-scaleview", scaleview_test },
   { "wuss-error", error_test },
+  { "wuss-info", info_test },
   { "wuss-colourpicker", colourpicker_test },
   { "wuss-colourramp", colourramp_test },
 };

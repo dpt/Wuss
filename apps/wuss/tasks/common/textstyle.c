@@ -1,6 +1,8 @@
-/* wuss/tasks/common/textstyle.c -- Spacing, Alignment and Colours menus */
+/* wuss/tasks/common/textstyle.c -- text spacing, alignment and colours */
 
 #ifdef WUSS_APP
+
+#include <stddef.h>
 
 #ifdef FORTIFY
 #include "fortify/fortify.h"
@@ -15,19 +17,15 @@
 
 enum { TEXTSTYLE_FG, TEXTSTYLE_BG };
 
-static const struct
+/* extra pixels. The minimums can close the gaps up, but stay small enough
+ * that text does not run backwards */
+static const confdlg_row_t textstyle_spacing_rows[] =
 {
-  const char *name;
-  int         letter;
-  int         word;
-}
-textstyle_spacings[TEXTSTYLE_SPACINGS] =
-{
-  { "Normal",      0, 0 },
-  { "Letter",      1, 0 },
-  { "Word",        0, 1 },
-  { "Letter+Word", 1, 1 }
+  { "Letter", -2, 16, 0, offsetof(bmfont_spacing_t, letter_spacing), NULL },
+  { "Word",   -2, 32, 0, offsetof(bmfont_spacing_t, word_spacing),   NULL }
 };
+
+static const bmfont_spacing_t textstyle_spacing_default = { 0, 0 };
 
 static const char *textstyle_aligns[TEXTSTYLE_ALIGNS] =
 {
@@ -36,25 +34,36 @@ static const char *textstyle_aligns[TEXTSTYLE_ALIGNS] =
 
 /* ----------------------------------------------------------------------- */
 
-result_t textstyle_init(textstyle_t *ts, wuss_t *wuss, int with_none)
+result_t textstyle_init(textstyle_t         *ts,
+                        taskapp_instance_t  *instance,
+                        int                  with_none,
+                        confdlg_applied_fn_t applied)
 {
+  result_t           rc;
   const wuss_menu_t *colours;
   int                i;
 
-  colours = wuss_colourmenu_menu(wuss);
+  colours = wuss_colourmenu_menu(instance->wuss);
   if (colours == NULL)
     return result_OOM;
 
-  ts->wuss      = wuss;
+  ts->wuss      = instance->wuss;
   ts->with_none = with_none;
   ts->target    = NULL;
   textstyle_reset(ts);
 
-  for (i = 0; i < TEXTSTYLE_SPACINGS; i++)
-    WUSS_MENU_ITEM(ts->spacing_items, i, textstyle_spacings[i].name,
-                   wuss_MENU_ITEM_NONE);
-  WUSS_MENU_TITLE(ts->spacing_menu, "Spacing", ts->spacing_items,
-                  TEXTSTYLE_SPACINGS);
+  ts->spacing_desc.rows        = textstyle_spacing_rows;
+  ts->spacing_desc.nrows       = NELEMS(textstyle_spacing_rows);
+  ts->spacing_desc.defaults    = &textstyle_spacing_default;
+  ts->spacing_desc.config_size = sizeof(ts->spacing);
+  ts->spacing_desc.applied     = applied;
+
+  rc = confdlg_create(&ts->spacing_dlg, instance, &ts->spacing_desc,
+                      &ts->spacing);
+  if (rc != result_OK)
+    return rc;
+  wuss_window_set_title(wuss_dialogue_window(ts->spacing_dlg.dialogue),
+                        "Spacing");
 
   for (i = 0; i < TEXTSTYLE_ALIGNS; i++)
     WUSS_MENU_ITEM(ts->align_items, i, textstyle_aligns[i],
@@ -77,7 +86,7 @@ result_t textstyle_init(textstyle_t *ts, wuss_t *wuss, int with_none)
 
 void textstyle_reset(textstyle_t *ts)
 {
-  ts->spacing = 0;
+  ts->spacing = textstyle_spacing_default;
   ts->align   = mdtext_ALIGN_LEFT;
   ts->fg      = wuss_COLOUR_BLACK;
   ts->bg      = wuss_COLOUR_WHITE;
@@ -97,15 +106,13 @@ static wuss_colour_t textstyle_resolve(const textstyle_t *ts,
 
 void textstyle_ticks(textstyle_t *ts, wuss_menu_handle_t handle)
 {
-  wuss_menu_tick_exclusive_live(handle, &ts->spacing_menu, ts->spacing);
   wuss_menu_tick_exclusive_live(handle, &ts->align_menu, (int) ts->align);
 }
 
 void textstyle_apply(const textstyle_t *ts, mdtext_t *md)
 {
-  md->spacing.letter_spacing = textstyle_spacings[ts->spacing].letter;
-  md->spacing.word_spacing   = textstyle_spacings[ts->spacing].word;
-  md->align                  = ts->align;
+  md->spacing = ts->spacing;
+  md->align   = ts->align;
 }
 
 void textstyle_colours(const textstyle_t *ts, colour_t *fg, colour_t *bg)
@@ -153,9 +160,7 @@ int textstyle_select(textstyle_t        *ts,
   menu  = event->data.menu_select.menu;
   index = event->data.menu_select.index;
 
-  if (menu == &ts->spacing_menu)
-    ts->spacing = index;
-  else if (menu == &ts->align_menu)
+  if (menu == &ts->align_menu)
     ts->align = (mdtext_align_t) index;
   else if (ts->target != NULL &&
            wuss_colourmenu_selected(ts->wuss, event, &picked))

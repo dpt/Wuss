@@ -85,7 +85,8 @@ result_t wuss_iconbar_test(const char *resources)
 
     /* first icon creates the bar's window lazily, pinned to the bottom of
      * the 200x200 test screen and full width */
-    if (wuss->iconbar.window == NULL)
+    if (wuss->iconbar.window == NULL ||
+        !wuss_iconbar_is_window(wuss->iconbar.window))
       goto Failure;
     if (wuss->iconbar.window->visible.x0 != 0 ||
         wuss->iconbar.window->visible.x1 != 200 ||

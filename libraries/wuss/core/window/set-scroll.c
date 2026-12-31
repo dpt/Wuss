@@ -18,6 +18,8 @@ void wuss__slide_content(wuss_window_t *window,
   if (window->flags & wuss_WINDOW_HIDDEN)
     return;
 
+  wuss__drag_pre_blit(window->wuss, area);
+
   /* Any part of the area already sitting in the dirty list holds stale pixels
    * (e.g. the strip exposed by an earlier scroll this frame, not yet
    * redrawn): a wheel spin can deliver several scrolls before wuss_redraw_dirty
@@ -91,6 +93,7 @@ void wuss_window_set_scroll(wuss_window_t *window, point_t p)
 
   wuss__content_box(window, &content);
   wuss__slide_content(window, &content, -dx, -dy);
+  wuss__overlay_repaint(window, &content, -dx, -dy);
 
   /* the scrollbar sausage position depends on scroll, so its well needs
    * redrawing too -- content invalidation alone never touches it */

@@ -26,6 +26,7 @@
 #define EFFECTSTACK_LABEL_CHARS 22
 #define EFFECTSTACK_LIST_ROWS   8
 #define EFFECTSTACK_SLIDER_W    128 /* the level slider's least width */
+#define EFFECTSTACK_MUTATE      15  /* Mutate's most, percent of a range */
 
 /* the pane's icons */
 enum
@@ -50,7 +51,13 @@ static const char *const g_names[EFFECTSTACK__LIMIT] =
   "Blur",
   "Sharpen",
   "Expand",
-  "Equalise"
+  "Equalise",
+  "Hue",
+  "Invert",
+  "Median",
+  "Erode",
+  "Dilate",
+  "Edges"
 };
 
 /* the effects' glyphs, in the shared icon pool */
@@ -62,44 +69,16 @@ static const char *const g_glyph_names[EFFECTSTACK__LIMIT] =
   "effect_blur",
   "effect_sharpen",
   "effect_expand",
-  "effect_equalise"
+  "effect_equalise",
+  "effect_hue",
+  "effect_invert",
+  "effect_median",
+  "effect_erode",
+  "effect_dilate",
+  "effect_edges"
 };
 
 /* ----------------------------------------------------------------------- */
-
-/* Run one element from src into dst, which may be the same bitmap. */
-static result_t effectstack_apply_element(const effectstack_element_t *el,
-                                          const bitmap_t              *src,
-                                          bitmap_t                    *dst)
-{
-  switch (el->type)
-  {
-  case EFFECTSTACK_CLEAR:
-    return effects_clear_apply(src, dst, el->u.clear);
-
-  case EFFECTSTACK_TONE:
-    return effects_tonemap_apply(src, dst, el->u.tone);
-
-  case EFFECTSTACK_GREY:
-    return effects_grey_apply(src, dst);
-
-  case EFFECTSTACK_BLUR:
-    return effects_blur_apply(NULL, src, dst, el->u.blur.method,
-                              el->u.blur.amount);
-
-  case EFFECTSTACK_SHARPEN:
-    return effects_sharpen_apply(NULL, src, dst);
-
-  case EFFECTSTACK_EXPAND:
-    return effects_expand_apply(src, dst, 0);
-
-  case EFFECTSTACK_EQUALISE:
-    return effects_equalise_apply(src, dst);
-
-  default:
-    return result_BAD_ARG;
-  }
-}
 
 /* Make chain and result match source's size and format. */
 static result_t effectstack_alloc(effectstack_t  *stack,
@@ -161,7 +140,7 @@ result_t effectstack_run(effectstack_t  *stack,
     wuss_hourglass_on(stack->base->wuss);
     rc = result_OK;
     for (i = 0; i < stack->nelements && rc == result_OK; i++)
-      rc = effectstack_apply_element(&stack->elements[i],
+      rc = effectstack_apply_element(&stack->elements[i], stack->wrap,
                                      i == 0 ? source : &stack->chain,
                                      &stack->chain);
     wuss_hourglass_off(stack->base->wuss);
@@ -179,6 +158,10 @@ result_t effectstack_run(effectstack_t  *stack,
 
 void effectstack_changed(effectstack_t *stack, int rechain)
 {
+  /* an element's label may show its settings: refresh the list */
+  if (rechain && stack->list != NULL)
+    (void) wuss_gridview_set_count(stack->list, stack->nelements);
+
   stack->changed(stack->opaque, rechain);
 }
 
@@ -238,6 +221,17 @@ static void effectstack_item(wuss_gridview_t      *gridview,
              g, b);
     break;
   }
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    snprintf(stack->label, sizeof(stack->label), "%s %d", name, el->u.radius);
+    break;
+
+  case EFFECTSTACK_EDGES:
+    snprintf(stack->label, sizeof(stack->label), "%s %d%%", name,
+             el->u.strength);
+    break;
 
   default:
     snprintf(stack->label, sizeof(stack->label), "%s", name);
@@ -351,6 +345,25 @@ static void effectstack_pane_layout(effectstack_t *stack)
     wuss_icon_set_bbox(stack->pane, stack->pane_icons[i], &boxes[i]);
 }
 
+static int effectstack_has_settings(effectstack_type_t type)
+{
+  switch (type)
+  {
+  case EFFECTSTACK_CLEAR:
+  case EFFECTSTACK_TONE:
+  case EFFECTSTACK_BLUR:
+  case EFFECTSTACK_HUE:
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+  case EFFECTSTACK_EDGES:
+    return 1;
+
+  default:
+    return 0;
+  }
+}
+
 /* The one selected element, if it has settings to edit, else NULL. */
 static effectstack_element_t *effectstack_editable(effectstack_t *stack)
 {
@@ -360,16 +373,7 @@ static effectstack_element_t *effectstack_editable(effectstack_t *stack)
   if (el == NULL || wuss_gridview_selected_count(stack->list) != 1)
     return NULL;
 
-  switch (el->type)
-  {
-  case EFFECTSTACK_CLEAR:
-  case EFFECTSTACK_TONE:
-  case EFFECTSTACK_BLUR:
-    return el;
-
-  default:
-    return NULL;
-  }
+  return effectstack_has_settings(el->type) ? el : NULL;
 }
 
 /* Set the pane to match the stack: Edit shaded unless one element with
@@ -490,9 +494,16 @@ static void effectstack_list_changed(effectstack_t *stack)
   effectstack_pane_update(stack);
 }
 
-/* Appends an element of the given type, selects it and re-runs. */
-static result_t effectstack_add(effectstack_t     *stack,
-                                effectstack_type_t type)
+static void effectstack_free_element(effectstack_element_t *el)
+{
+  if (el->type == EFFECTSTACK_TONE)
+    tonemap_destroy(el->u.tone);
+}
+
+/* Appends an element of the given type with its default settings. Selects and
+ * runs nothing. */
+static result_t effectstack_append(effectstack_t     *stack,
+                                   effectstack_type_t type)
 {
   effectstack_element_t el;
 
@@ -516,6 +527,20 @@ static result_t effectstack_add(effectstack_t     *stack,
     el.u.blur.amount = 8;
     break;
 
+  case EFFECTSTACK_HUE:
+    el.u.hue.saturation = 100;
+    break;
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    el.u.radius = 2;
+    break;
+
+  case EFFECTSTACK_EDGES:
+    el.u.strength = 100;
+    break;
+
   default:
     break;
   }
@@ -523,13 +548,117 @@ static result_t effectstack_add(effectstack_t     *stack,
   if (array_grow((void **) &stack->elements, sizeof(stack->elements[0]),
                  stack->nelements, &stack->allocated, 1, 8))
   {
-    if (type == EFFECTSTACK_TONE)
-      tonemap_destroy(el.u.tone);
-
+    effectstack_free_element(&el);
     return result_OOM;
   }
 
   stack->elements[stack->nelements++] = el;
+
+  return result_OK;
+}
+
+static void effectstack_free_elements(effectstack_t *stack)
+{
+  int i;
+
+  for (i = 0; i < stack->nelements; i++)
+    effectstack_free_element(&stack->elements[i]);
+  stack->nelements = 0;
+}
+
+result_t effectstack_copy(effectstack_t *stack, const effectstack_t *from)
+{
+  effectstack_element_t el;
+  int                   i;
+
+  stack->level = from->level;
+  for (i = 0; i < from->nelements; i++)
+  {
+    if (array_grow((void **) &stack->elements, sizeof(stack->elements[0]),
+                   stack->nelements, &stack->allocated, 1, 8))
+      return result_OOM;
+
+    el = from->elements[i];
+    if (el.type == EFFECTSTACK_TONE)
+    {
+      el.u.tone = tonemap_copy(el.u.tone);
+      if (el.u.tone == NULL)
+        return result_OOM;
+    }
+    stack->elements[stack->nelements++] = el;
+  }
+  return result_OK;
+}
+
+/* ----- undo ----- */
+
+void effectstack_forget(effectstack_t *stack)
+{
+  if (stack->undo == NULL)
+    return;
+
+  effectstack_free_elements(stack->undo);
+  free(stack->undo->elements);
+  free(stack->undo);
+  stack->undo = NULL;
+}
+
+/* Keep a copy of the stack for effectstack_undo, in place of any before it.
+ * Call it before a change. Without the memory for one, there is no undo. */
+static void effectstack_remember(effectstack_t *stack)
+{
+  effectstack_forget(stack);
+
+  stack->undo = calloc(1, sizeof(*stack->undo));
+  if (stack->undo == NULL)
+    return;
+
+  if (effectstack_copy(stack->undo, stack) != result_OK)
+    effectstack_forget(stack);
+}
+
+/* The elements were replaced: show them, none selected, and re-run. */
+static void effectstack_replaced(effectstack_t *stack)
+{
+  if (stack->list != NULL)
+    wuss_gridview_clear_selection(stack->list);
+  effectstack_list_changed(stack);
+  effectstack_changed(stack, 1);
+}
+
+int effectstack_can_undo(const effectstack_t *stack)
+{
+  return stack->undo != NULL;
+}
+
+void effectstack_undo(effectstack_t *stack)
+{
+  effectstack_t *undo;
+
+  undo = stack->undo;
+  if (undo == NULL)
+    return;
+
+  SWAP(stack->elements, undo->elements);
+  SWAP(stack->nelements, undo->nelements);
+  SWAP(stack->allocated, undo->allocated);
+  SWAP(stack->level, undo->level);
+
+  effectstack_replaced(stack);
+}
+
+/* ----- changes ----- */
+
+/* Appends an element of the given type, selects it and re-runs. */
+static result_t effectstack_add(effectstack_t     *stack,
+                                effectstack_type_t type)
+{
+  result_t rc;
+
+  effectstack_remember(stack);
+  rc = effectstack_append(stack, type);
+  if (rc != result_OK)
+    return rc;
 
   effectstack_list_changed(stack);
   if (stack->list != NULL)
@@ -543,12 +672,6 @@ static result_t effectstack_add(effectstack_t     *stack,
   return result_OK;
 }
 
-static void effectstack_free_element(effectstack_element_t *el)
-{
-  if (el->type == EFFECTSTACK_TONE)
-    tonemap_destroy(el->u.tone);
-}
-
 /* Deletes every selected element. */
 static void effectstack_delete_selected(effectstack_t *stack)
 {
@@ -556,6 +679,8 @@ static void effectstack_delete_selected(effectstack_t *stack)
 
   if (stack->list == NULL || wuss_gridview_selected_count(stack->list) == 0)
     return;
+
+  effectstack_remember(stack);
 
   /* last first, so a delete moves no element still to be tested */
   for (i = stack->nelements - 1; i >= 0; i--)
@@ -574,24 +699,202 @@ static void effectstack_delete_selected(effectstack_t *stack)
   effectstack_changed(stack, 1);
 }
 
-static void effectstack_delete_all(effectstack_t *stack)
+void effectstack_reset(effectstack_t *stack)
+{
+  effectstack_remember(stack);
+  effectstack_free_elements(stack);
+  stack->level = 100;
+  effectstack_replaced(stack);
+}
+
+/* Give el random settings, mild enough to leave the image recognisable. */
+static void effectstack_randomise_element(effectstack_t         *stack,
+                                          effectstack_element_t *el)
+{
+  rng_t         *rng;
+  tonemap_spec_t spec;
+
+  rng = &stack->rng;
+
+  switch (el->type)
+  {
+  case EFFECTSTACK_TONE:
+    tonemap_get_values(el->u.tone, tonemap_CHANNEL_RGB, &spec);
+    spec.gamma      = 60 + rng_range(rng, 121);
+    spec.brightness = 80 + rng_range(rng, 41);
+    spec.contrast   = 80 + rng_range(rng, 81);
+    tonemap_set(el->u.tone, tonemap_CHANNEL_RGB, &spec);
+    break;
+
+  case EFFECTSTACK_BLUR:
+    el->u.blur.method = rng_range(rng, 2) ? effects_blur_BOX
+                                          : effects_blur_GAUSSIAN;
+    el->u.blur.amount = effects_blur_MIN_AMOUNT + rng_range(rng, 11);
+    break;
+
+  case EFFECTSTACK_HUE:
+    el->u.hue.hue        = rng_range(rng, 361) - 180;
+    el->u.hue.saturation = 50 + rng_range(rng, 151);
+    el->u.hue.lightness  = rng_range(rng, 41) - 20;
+    break;
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    el->u.radius = effects_rank_MIN_RADIUS + rng_range(rng, 4);
+    break;
+
+  case EFFECTSTACK_EDGES:
+    el->u.strength = 50 + rng_range(rng, 151);
+    break;
+
+  default:
+    break;
+  }
+}
+
+result_t effectstack_randomise(effectstack_t *stack)
+{
+  result_t     rc;
+  unsigned int used;
+  int          n;
+  int          type;
+
+  effectstack_remember(stack);
+  effectstack_free_elements(stack);
+  stack->level = 100;
+
+  rc   = result_OK;
+  used = 1u << EFFECTSTACK_CLEAR; /* it would hide the image */
+  n    = 2 + rng_range(&stack->rng, 3);
+  while (n > 0 && rc == result_OK)
+  {
+    type = rng_range(&stack->rng, EFFECTSTACK__LIMIT);
+    if (used & (1u << type))
+      continue;
+
+    used |= 1u << type;
+    n--;
+    rc = effectstack_append(stack, (effectstack_type_t) type);
+    if (rc == result_OK)
+      effectstack_randomise_element(stack,
+                                    &stack->elements[stack->nelements - 1]);
+  }
+
+  effectstack_replaced(stack);
+
+  return rc;
+}
+
+/* value moved by up to EFFECTSTACK_MUTATE percent of the range min to max, at
+ * least one, and kept within it. */
+static int effectstack_nudge(effectstack_t *stack,
+                             int            value,
+                             int            min,
+                             int            max)
+{
+  int d;
+
+  d      = MAX(1, (max - min) * EFFECTSTACK_MUTATE / 100);
+  value += rng_range(&stack->rng, 2 * d + 1) - d;
+
+  return CLAMP(value, min, max);
+}
+
+/* Nudge the tone map of the given channels. */
+static void effectstack_mutate_tone(effectstack_t     *stack,
+                                    tonemap_t         *map,
+                                    tonemap_channels_t channels)
+{
+  tonemap_spec_t spec;
+
+  tonemap_get_values(map, channels, &spec);
+  spec.gamma      = effectstack_nudge(stack, spec.gamma, 10, 290);
+  spec.brightness = effectstack_nudge(stack, spec.brightness, 0, 200);
+  spec.contrast   = effectstack_nudge(stack, spec.contrast, 0, 200);
+  tonemap_set(map, channels, &spec);
+}
+
+static void effectstack_mutate_element(effectstack_t         *stack,
+                                       effectstack_element_t *el)
+{
+  unsigned int r, g, b;
+
+  switch (el->type)
+  {
+  case EFFECTSTACK_CLEAR:
+    colour_get_rgb(&el->u.clear, &r, &g, &b);
+    r = (unsigned int) effectstack_nudge(stack, (int) r, 0, 255);
+    g = (unsigned int) effectstack_nudge(stack, (int) g, 0, 255);
+    b = (unsigned int) effectstack_nudge(stack, (int) b, 0, 255);
+    el->u.clear = colour_rgb(r, g, b);
+    break;
+
+  case EFFECTSTACK_TONE:
+    if (tonemap_rgb_in_sync(el->u.tone))
+    {
+      effectstack_mutate_tone(stack, el->u.tone, tonemap_CHANNEL_RGB);
+      break;
+    }
+    effectstack_mutate_tone(stack, el->u.tone, tonemap_CHANNEL_RED);
+    effectstack_mutate_tone(stack, el->u.tone, tonemap_CHANNEL_GREEN);
+    effectstack_mutate_tone(stack, el->u.tone, tonemap_CHANNEL_BLUE);
+    break;
+
+  case EFFECTSTACK_BLUR:
+    el->u.blur.amount = effectstack_nudge(stack, el->u.blur.amount,
+                                          effects_blur_MIN_AMOUNT,
+                                          effects_blur_MAX_AMOUNT);
+    break;
+
+  case EFFECTSTACK_HUE:
+    el->u.hue.hue        = effectstack_nudge(stack, el->u.hue.hue, -180, 180);
+    el->u.hue.saturation = effectstack_nudge(stack, el->u.hue.saturation, 0,
+                                             effects_hue_MAX_SATURATION);
+    el->u.hue.lightness  = effectstack_nudge(stack, el->u.hue.lightness, -100,
+                                             100);
+    break;
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    el->u.radius = effectstack_nudge(stack, el->u.radius,
+                                     effects_rank_MIN_RADIUS,
+                                     effects_rank_MAX_RADIUS);
+    break;
+
+  case EFFECTSTACK_EDGES:
+    el->u.strength = effectstack_nudge(stack, el->u.strength, 0,
+                                       effects_edges_MAX_STRENGTH);
+    break;
+
+  default:
+    break;
+  }
+}
+
+int effectstack_can_mutate(const effectstack_t *stack)
 {
   int i;
 
   for (i = 0; i < stack->nelements; i++)
-    effectstack_free_element(&stack->elements[i]);
-  stack->nelements = 0;
+    if (effectstack_has_settings(stack->elements[i].type))
+      return 1;
 
-  if (stack->list != NULL)
-    wuss_gridview_clear_selection(stack->list);
-  effectstack_list_changed(stack);
-  effectstack_changed(stack, 1);
+  return 0;
 }
 
-void effectstack_reset(effectstack_t *stack)
+void effectstack_mutate(effectstack_t *stack)
 {
-  stack->level = 100;
-  effectstack_delete_all(stack);
+  int i;
+
+  if (!effectstack_can_mutate(stack))
+    return;
+
+  effectstack_remember(stack);
+  for (i = 0; i < stack->nelements; i++)
+    effectstack_mutate_element(stack, &stack->elements[i]);
+  effectstack_changed(stack, 1);
 }
 
 /* Moves element from to position to, shifting those between. */
@@ -616,6 +919,8 @@ static void effectstack_move_selected(effectstack_t *stack, int at)
   int first;
   int end;
   int i;
+
+  effectstack_remember(stack);
 
   /* work outwards from the gap, so a move shifts no element still to be
    * tested */
@@ -778,8 +1083,7 @@ static result_t effectstack_edit_selected(effectstack_t *stack)
                           &stack->base->menu_handle);
   }
 
-  which = el->type == EFFECTSTACK_TONE ? EFFECTSTACK_EDIT_TONE
-                                       : EFFECTSTACK_EDIT_BLUR;
+  which = effectstack_edit_for(el->type);
   rc = effectstack_edit_pre_show(stack->edit, which);
   if (rc != result_OK)
     return rc;
@@ -847,6 +1151,7 @@ result_t effectstack_init(effectstack_t            *stack,
   stack->opaque     = opaque;
   stack->level      = 100;
   stack->drag_index = -1;
+  rng_seed(&stack->rng, (uint32_t) rand());
 
   for (i = 0; i < EFFECTSTACK__LIMIT; i++)
   {
@@ -862,13 +1167,10 @@ result_t effectstack_init(effectstack_t            *stack,
 
 void effectstack_destroy(effectstack_t *stack)
 {
-  int i;
-
-  for (i = 0; i < stack->nelements; i++)
-    effectstack_free_element(&stack->elements[i]);
+  effectstack_forget(stack);
+  effectstack_free_elements(stack);
   free(stack->elements);
-  stack->elements  = NULL;
-  stack->nelements = 0;
+  stack->elements = NULL;
 
   wuss_gridview_destroy(stack->list);
   stack->list = NULL;
@@ -899,8 +1201,6 @@ static result_t effectstack_menu_select(effectstack_t      *stack,
     {
       el->u.clear = colour;
       effectstack_changed(stack, 1);
-      if (stack->list != NULL)
-        (void) wuss_gridview_set_count(stack->list, stack->nelements);
     }
     return result_OK;
   }

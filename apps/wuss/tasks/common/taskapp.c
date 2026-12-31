@@ -353,7 +353,8 @@ static result_t instance_handle(wuss_window_t      *window,
 
 /* wuss_saveas_save_fn_t: opaque is the taskapp_instance_t. Saves through
  * desc->save, else as a snapshot of the main window, then closes the window
- * if the close prompt asked for the save. */
+ * if the close prompt asked for the save. A scrap file for another task does
+ * not count as that save. */
 static result_t instance_save(const char *path, void *opaque)
 {
   result_t            rc;
@@ -367,7 +368,8 @@ static result_t instance_save(const char *path, void *opaque)
     rc = snapshot_save_png(instance->window, instance->desc->handle, instance,
                            path);
   if (rc == result_OK &&
-      (instance->flags & taskapp_instance_FLAG_CLOSE_AFTER_SAVE))
+      (instance->flags & taskapp_instance_FLAG_CLOSE_AFTER_SAVE) &&
+      !wuss_saveas_is_unsafe(instance->saveas))
     instance->flags |= taskapp_instance_FLAG_CLOSE_NOW;
 
   return rc;
@@ -408,7 +410,9 @@ void taskapp_save_row(taskapp_instance_t    *instance,
 
 void taskapp_set_path(taskapp_instance_t *instance, const char *path)
 {
-  snprintf(instance->path, sizeof(instance->path), "%s", path);
+  /* the close prompt's Save passes instance->path itself */
+  if (path != instance->path)
+    snprintf(instance->path, sizeof(instance->path), "%s", path);
   if (instance->saveas != NULL)
     wuss_saveas_set_leafname(instance->saveas, instance->path);
 }
@@ -546,6 +550,83 @@ bool taskapp_edits(const taskapp_desc_t *desc, unsigned short type)
          app_type_listed(desc->edits, type);
 }
 
+/* the instance whose main window is window, or NULL */
+static const taskapp_instance_t *instance_of_window(const wuss_window_t *window)
+{
+  const taskapp_instance_t *instance;
+
+  for (instance = g_instances; instance != NULL; instance = instance->next)
+    if (instance->window == window)
+      break;
+
+  return instance;
+}
+
+#ifdef WUSS_ICONBAR
+static const taskapp_desc_t *desc_under_pointer(void);
+#endif
+
+/* what desc's app does with a file of the given type */
+static wuss_pointer_shape_t app_drop_shape(const taskapp_desc_t *desc,
+                                           filetype_t            type)
+{
+  if (desc->data_load == NULL)
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  /* an unlisted type may still load, as loaders go by content */
+  return taskapp_edits(desc, type.riscos) ? wuss_POINTER_SHAPE_COPY
+                                          : wuss_POINTER_SHAPE_ARROW;
+}
+
+/* what desc's app does with a Save As of the given type */
+static wuss_pointer_shape_t app_save_shape(const taskapp_desc_t *desc,
+                                           filetype_t            type)
+{
+  /* app_data_save refuses a type that opens leaves out */
+  if (desc->opens != NULL && !app_type_listed(desc->opens, type.riscos))
+    return wuss_POINTER_SHAPE_NO_ENTRY;
+
+  return app_drop_shape(desc, type);
+}
+
+wuss_pointer_shape_t taskapp_save_shape(const wuss_window_t *window,
+                                        filetype_t           type)
+{
+  const taskapp_instance_t *instance;
+
+  instance = instance_of_window(window);
+
+  return instance != NULL ? app_save_shape(instance->desc, type)
+                          : wuss_POINTER_SHAPE_ARROW;
+}
+
+wuss_pointer_shape_t taskapp_drop_shape(const wuss_window_t *window,
+                                        filetype_t           type,
+                                        int                  is_dir)
+{
+  const taskapp_instance_t *instance;
+  const taskapp_desc_t     *desc;
+
+#ifdef WUSS_ICONBAR
+  if (wuss_iconbar_is_window(window))
+  {
+    desc = desc_under_pointer();
+    if (desc == NULL)
+      return wuss_POINTER_SHAPE_NO_ENTRY;
+  }
+  else
+#endif
+  {
+    instance = instance_of_window(window);
+    if (instance == NULL)
+      return wuss_POINTER_SHAPE_ARROW;
+    desc = instance->desc;
+  }
+
+  /* taskapp_window_data_load and app_data_load decline directories */
+  return is_dir ? wuss_POINTER_SHAPE_NO_ENTRY : app_drop_shape(desc, type);
+}
+
 #ifdef WUSS_ICONBAR
 
 /* ----- icon bar apps ----------------------------------------------------
@@ -606,6 +687,42 @@ static struct
   app_t *apps; /* every installed app */
 }
 g;
+
+/* the app whose icon bar icon is icon, or NULL */
+static const taskapp_desc_t *desc_of_icon(const wuss_iconbar_icon_t *icon)
+{
+  const app_t *app;
+
+  for (app = g.apps; app != NULL; app = app->next)
+    if (app->icon == icon)
+      return app->desc;
+
+  return NULL;
+}
+
+/* the app whose icon bar icon is under the pointer, or NULL */
+static const taskapp_desc_t *desc_under_pointer(void)
+{
+  const wuss_iconbar_icon_t *icon;
+
+  if (g.apps == NULL)
+    return NULL;
+
+  icon = wuss_get_pointer_iconbar_icon(g.apps->wuss);
+
+  return icon != NULL ? desc_of_icon(icon) : NULL;
+}
+
+wuss_pointer_shape_t taskapp_save_icon_shape(const wuss_iconbar_icon_t *icon,
+                                             filetype_t                 type)
+{
+  const taskapp_desc_t *desc;
+
+  desc = desc_of_icon(icon);
+
+  return desc != NULL ? app_save_shape(desc, type)
+                      : wuss_POINTER_SHAPE_NO_ENTRY;
+}
 
 static void app_label_hide(app_t *app, bool hidden)
 {
@@ -959,9 +1076,12 @@ static void app_menu_update(app_t *app)
 
 static result_t app_menu_open(app_t *app)
 {
-  const wuss_proginfo_desc_t desc =
+  wuss_proginfo_desc_t desc =
     TASK_PROGINFO_DESC(app->desc->name, app->desc->purpose,
                        taskapp_glyph(app->task, app->desc->name));
+
+  if (app->desc->author != NULL)
+    desc.author = app->desc->author;
 
   app->menu_items[APP_MENU_INFO].window = wuss_proginfo_window(app->task,
                                                                &desc);

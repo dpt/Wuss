@@ -23,6 +23,7 @@
 #include "../common/taskapp.h"
 #include "../common/common.h"
 #include "../common/easingmenu.h"
+#include "../common/speedmenu.h"
 
 #define OSCILLATING_POINTS 512 /* samples plotted along the curve */
 #define OSCILLATING_NFREQS 12  /* frequency pairs offered */
@@ -32,7 +33,8 @@
 /* window task: a Lissajous figure x=sin(a*t+phase), y=sin(b*t) plotted as a
  * ring of dots. The phase drifts each idle tick so the figure slowly morphs.
  * SELECT cycles the frequency pair (a,b); ADJUST reverses the drift. The
- * menu's Ratio row picks the frequency pair directly; its Easing row picks
+ * menu's Speed row picks how fast the phase drifts (< and > step it); its
+ * Ratio row picks the frequency pair directly; its Easing row picks
  * the curve for the random backwards runs (None by default); its Decay row
  * picks how many previous frames trail behind, dimmed (Off by default); its
  * Colours
@@ -46,11 +48,12 @@
 typedef struct oscillating_task
 {
   taskapp_instance_t  base;
-  wuss_menu_item_t    menu_items[9]; /* per-instance: a shared static would
+  wuss_menu_item_t    menu_items[10]; /* per-instance: a shared static would
                                        * leak one instance's .window pointer
                                        * into another's menu */
   int                 paused; /* Menu > Pause; idle does nothing while set */
   int                 reversals; /* Menu > Reversals; random backwards runs */
+  speedmenu_t         speeds;
   wuss_menu_item_t    ratio_items[OSCILLATING_NFREQS]; /* one row per pair */
   wuss_menu_t         ratio_menu;
   easingmenu_t        easings;
@@ -82,6 +85,7 @@ enum
   OSCILLATING_MENU_SAVE = 0,
   OSCILLATING_MENU_COLOURS,
   OSCILLATING_MENU_PAUSE,
+  OSCILLATING_MENU_SPEED,
   OSCILLATING_MENU_RATIO,
   OSCILLATING_MENU_REVERSALS,
   OSCILLATING_MENU_EASING,
@@ -130,11 +134,13 @@ static void oscillating_defaults(oscillating_task_t *task)
   task->easing_index = easing_LINEAR; /* row 0, "None" */
   task->decay_index  = 0;             /* row 0, "Off" */
   task->trail_count  = 0;
+  task->speeds.rate  = SPEEDMENU_NORMAL;
 }
 
-/* pick the ratio, easing, decay, drift direction and colours afresh */
+/* pick the speed, ratio, easing, decay, drift direction and colours afresh */
 static void oscillating_randomise(oscillating_task_t *task)
 {
+  task->speeds.rate  = rng_range(&task->rng, SPEEDMENU_NRATES);
   task->freq_index   = rng_range(&task->rng, OSCILLATING_NFREQS);
   task->a            = oscillating_freqs[task->freq_index].a;
   task->b            = oscillating_freqs[task->freq_index].b;
@@ -167,6 +173,8 @@ static result_t oscillating_init(oscillating_task_t *task)
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, OSCILLATING_MENU_PAUSE, "Pause",
                           wuss_MENU_ITEM_DASHED, "SPACE");
+
+  speedmenu_init(&task->speeds, task->menu_items, OSCILLATING_MENU_SPEED);
 
   for (i = 0; i < OSCILLATING_NFREQS; i++)
     WUSS_MENU_ITEM(task->ratio_items, i, oscillating_freqs[i].name,
@@ -279,6 +287,7 @@ static void oscillating_menu_update(oscillating_task_t *lc)
                            lc->paused);
   wuss_menu_tick_item_live(h, &lc->base.menu, OSCILLATING_MENU_REVERSALS,
                            lc->reversals);
+  speedmenu_set(&lc->speeds, h, lc->speeds.rate);
   wuss_menu_tick_exclusive_live(h, &lc->ratio_menu, lc->freq_index);
   wuss_menu_tick_exclusive_live(h, &lc->easings.menu, lc->easing_index);
   wuss_menu_tick_exclusive_live(h, &lc->decay_menu, lc->decay_index);
@@ -325,10 +334,13 @@ static result_t oscillating_mouse(wuss_mouse_action_t action,
   return result_OK;
 }
 
-/* Left/Right step to the previous/next frequency pair. Anything else is
- * passed back unclaimed. */
+/* Left/Right step to the previous/next frequency pair and '<' '>' the speed.
+ * Anything else is passed back unclaimed. */
 static result_t oscillating_key(oscillating_task_t *lc, int code)
 {
+  if (speedmenu_key(&lc->speeds, lc->base.menu_handle, code))
+    return result_OK;
+
   switch (code)
   {
   case wuss_KEY_LEFT:
@@ -348,6 +360,8 @@ static result_t oscillating_key(oscillating_task_t *lc, int code)
 static result_t oscillating_idle(void *task_data)
 {
   oscillating_task_t *lc;
+  double              scale;
+  double              drift;
 
   lc = task_data;
 
@@ -369,9 +383,13 @@ static result_t oscillating_idle(void *task_data)
     lc->trail_count = MIN(lc->trail_count + 1, OSCILLATING_MAX_TRAIL);
   }
 
-  /* 2% of ticks start a 90 degree backwards run, then the drift resumes */
+  scale = speedmenu_scale(&lc->speeds);
+  drift = lc->drift * scale;
+
+  /* 2% of ticks start a 90 degree backwards run, then the drift resumes. The
+   * odds follow the speed, so that runs stay as far apart along the drift */
   if (lc->reversals && lc->reversing <= 0.0 &&
-      rng_range(&lc->rng, 100) < 2)
+      rng_range(&lc->rng, (int) (100 / scale)) < 2)
   {
     lc->reversing    = 1.0;
     lc->reverse_from = lc->phase;
@@ -381,14 +399,14 @@ static result_t oscillating_idle(void *task_data)
   {
     /* same duration as a linear run at the drift rate; the chosen curve
      * shapes it (None is linear) */
-    lc->reversing = MAX(lc->reversing - fabs(lc->drift) / (M_PI / 2.0), 0.0);
+    lc->reversing = MAX(lc->reversing - fabs(drift) / (M_PI / 2.0), 0.0);
     lc->phase     = lc->reverse_from -
                     M_PI / 2.0 * easing((easing_kind_t) lc->easing_index,
                                         easing_IN_OUT, 1.0 - lc->reversing);
   }
   else
   {
-    lc->phase += lc->drift;
+    lc->phase += drift;
   }
 
   if (lc->phase > 2.0 * M_PI)
@@ -429,6 +447,9 @@ static result_t oscillating_menu_select(oscillating_task_t *lc,
     wuss_window_invalidate_visible(lc->base.window);
     return result_OK;
   }
+
+  if (speedmenu_selected(&lc->speeds, lc->base.menu_handle, event))
+    return result_OK;
 
   if (event->data.menu_select.menu == &lc->ratio_menu)
   {

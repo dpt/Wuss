@@ -4,6 +4,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,11 +35,13 @@
 #include "../common/displaymenu.h"
 #include "../common/taskapp.h"
 #include "../common/common.h"
+#include "../texturing/texturing-gen.h"
 
-#define ORBING_NLIGHTS 4
-#define ORBING_NROWS   5 /* control strip slider rows */
-#define ORBING_NCOLOURS 3 /* control strip colour sets */
-#define ORBING_NPRESETS 6 /* rows in orbing_presets */
+#define ORBING_NLIGHTS   4
+#define ORBING_NROWS     7 /* control strip slider rows */
+#define ORBING_NCOLOURS  3 /* control strip colour sets */
+#define ORBING_NPRESETS  7 /* rows in orbing_presets */
+#define ORBING_NTEXTURES 8 /* rows in orbing_textures */
 
 /* icons in the strip: the three frames, label / slider / value per row,
  * then the On option */
@@ -71,9 +74,10 @@ orbing_light_t;
 /* window task: a single sphere, shaded per pixel by up to four coloured lights,
  * in the spirit of Kai's Power Tools' Spheroid Designer. The sphere fills the
  * window beside a left hand pane, a control strip framed in three groups:
- * Background (its colour set), Sphere (ambient, glow and its colour set) and
- * the current light's (its highlight size and sharpness, its level, an On
- * option and its colour set); the sphere scales with the window. Each lit
+ * Background (its colour set), Sphere (ambient, glow, its colour set and the
+ * depth and scale of the bump texture that Menu > Texture picks) and the
+ * current light's (its highlight size and sharpness, its level, an On option
+ * and its colour set); the sphere scales with the window. Each lit
  * light shows as a ring marker (dotted when behind the sphere, filled when current). A
  * SELECT click on a marker makes that light current; anywhere else it moves the
  * current light there (turning it on), and dragging keeps moving it. The arrow
@@ -92,10 +96,13 @@ typedef struct orbing_task
 {
   taskapp_instance_t base;
   wuss_window_t     *pane;          /* holds the control strip */
-  wuss_menu_item_t   menu_items[8]; /* per-instance, not a shared static */
+  wuss_menu_item_t   menu_items[9]; /* per-instance, not a shared static */
   /* "Light" submenu: one row per light */
   wuss_menu_item_t   light_items[ORBING_NLIGHTS];
   wuss_menu_t        light_menu;
+  /* "Texture" submenu: one row per texture */
+  wuss_menu_item_t   texture_items[ORBING_NTEXTURES];
+  wuss_menu_t        texture_menu;
   /* "Presets" submenu: one row per preset */
   wuss_menu_item_t   preset_items[ORBING_NPRESETS];
   wuss_menu_t        preset_menu;
@@ -108,6 +115,15 @@ typedef struct orbing_task
   colour_t           background; /* colour outside the sphere */
   int                ambient;    /* 0..100 */
   int                glow;       /* 0..100: rim light in the surface colour */
+  int                texture;    /* ORBING_TEXTURE_* */
+  int                bump;       /* 0..100: depth of the texture's relief */
+  int                scale;      /* 0..100: size of the texture's features */
+  uint32_t           seed;       /* the texture's */
+  float            (*slopes)[2]; /* the texture's slope along x and y at each
+                                  * texel, or NULL until one is used */
+  int                slopes_texture; /* what slopes was made from */
+  int                slopes_blur;
+  uint32_t           slopes_seed;
   wuss_slider_row_t  rows[ORBING_NROWS];
   wuss_icon_t       *light_frame; /* captioned with the current light */
   wuss_icon_t       *on_icon;     /* the current light's On option */
@@ -140,6 +156,11 @@ orbing_task_t;
  * over the background by the pixel's disc coverage so the edge is
  * anti-aliased.
  *
+ * A texture is a height map from Texturing's generators. It bends N against
+ * the slope of the heights before the shading above (Blinn's bump mapping),
+ * so the outline stays round. The Lambert azimuthal equal-area projection
+ * centred on V wraps it on: that has no seam or pole on the visible side.
+ *
  * A light is placed by pointing at the sphere: inside the disc it takes the
  * surface normal under the pointer. A band ORBING_WRAP radii wide just
  * outside the disc wraps round to the back hemisphere, z falling from 0 at
@@ -157,6 +178,10 @@ orbing_task_t;
 
 #define ORBING_DITHER_TILE 64 /* px; the blue-noise map's size */
 
+#define ORBING_MAX_BLUR 8 /* texels; only a tiny sphere wants more */
+
+#define ORBING_SPEC_STEPS 128 /* highlight table's; it is lerped between */
+
 #define ORBING_MUTATE_SLIDER 15   /* max slider nudge, % of its range */
 #define ORBING_MUTATE_LIGHT  0.35 /* max direction nudge, ~sin(20 deg) */
 #define ORBING_MUTATE_HUE    0.2  /* max hue turn, radians */
@@ -166,8 +191,9 @@ enum
   ORBING_MENU_SAVE = 0,
   ORBING_MENU_DISPLAY,
   ORBING_MENU_LIGHT,
-  ORBING_MENU_LIGHT_COLOUR,
+  ORBING_MENU_TEXTURE,
   ORBING_MENU_PRESETS,
+  ORBING_MENU_LIGHT_COLOUR,
   ORBING_MENU_MUTATE,
   ORBING_MENU_RANDOMISE,
   ORBING_MENU_RESET
@@ -186,6 +212,8 @@ enum
 {
   ORBING_ROW_AMBIENT,
   ORBING_ROW_GLOW,
+  ORBING_ROW_BUMP,      /* this and the next do nothing with no texture */
+  ORBING_ROW_SCALE,
   ORBING_ROW_SIZE,      /* this and the rest are the current light's */
   ORBING_ROW_SHARPNESS,
   ORBING_ROW_INTENSITY /* the current light's */
@@ -201,9 +229,45 @@ orbing_rows[ORBING_NROWS] =
 {
   { "Ambient", 100, NULL   },
   { "Glow",    100, NULL   },
+  { "Bump",    100, NULL   },
+  { "Scale",   100, NULL   },
   { "Size",    100, NULL   },
   { "Sharp",   100, NULL   },
   { "Level",   200, "%d%%" }
+};
+
+/* rows of orbing_textures */
+enum
+{
+  ORBING_TEXTURE_NONE,
+  ORBING_TEXTURE_BRICKED,
+  ORBING_TEXTURE_COBBLED,
+  ORBING_TEXTURE_DIMPLED,
+  ORBING_TEXTURE_HAMMERED,
+  ORBING_TEXTURE_RIPPLED,
+  ORBING_TEXTURE_ROCKY,
+  ORBING_TEXTURE_WRINKLED
+};
+
+/* the bump textures: a Texturing generator whose values are read as heights.
+ * None comes first; the rest are sorted by name */
+static const struct
+{
+  const char *name;
+  int         sunken; /* non-zero if high values are low ground */
+  int         kind;
+  int         params[TEXTURING_NPARAMS];
+}
+orbing_textures[ORBING_NTEXTURES] =
+{
+  { "None",     0, 0,                     { 0                } },
+  { "Bricked",  0, TEXTURING_KIND_BRICKS, { 3,   2,   6,  30 } },
+  { "Cobbled",  0, TEXTURING_KIND_CELLS,  { 3, 100,  80, 100 } },
+  { "Dimpled",  1, TEXTURING_KIND_DOTS,   { 3,  90, 100,   1 } },
+  { "Hammered", 0, TEXTURING_KIND_CELLS,  { 3, 100, 100,   0 } },
+  { "Rippled",  0, TEXTURING_KIND_MARBLE, { 2,   4,   4,   0 } },
+  { "Rocky",    0, TEXTURING_KIND_CLOUDS, { 2, 100,   6,   0 } },
+  { "Wrinkled", 0, TEXTURING_KIND_WOOD,   { 2,  12,   0,   4 } }
 };
 
 /* the Light frame's caption and the Light submenu's rows */
@@ -263,6 +327,8 @@ static const stack_item_t orbing_strip[SS__LIMIT] =
   [SS_LIGHT]    = SS_FRAME(SS_ROOT),
   SS_ROW_ITEMS(ORBING_ROW_AMBIENT,   SS_SPHERE),
   SS_ROW_ITEMS(ORBING_ROW_GLOW,      SS_SPHERE),
+  SS_ROW_ITEMS(ORBING_ROW_BUMP,      SS_SPHERE),
+  SS_ROW_ITEMS(ORBING_ROW_SCALE,     SS_SPHERE),
   SS_ROW_ITEMS(ORBING_ROW_SIZE,      SS_LIGHT),
   SS_ROW_ITEMS(ORBING_ROW_SHARPNESS, SS_LIGHT),
   SS_ROW_ITEMS(ORBING_ROW_INTENSITY, SS_LIGHT),
@@ -363,17 +429,25 @@ static box_t orbing_colour_line(const wuss_t *wuss,
 /* per-redraw constants, worked out once rather than per pixel */
 typedef struct orbing_frame
 {
+  double r;             /* sphere's radius, pixels */
+  double inv_r;
+  double inner2;        /* square of the radius the disc wholly covers */
+  double outer2;        /* square of the radius the disc stops touching */
   double sphere[3];     /* surface colour, 0..1 */
   double background[3]; /* 0..1 */
   int    nlights;       /* only the lights that are on */
   double l[ORBING_NLIGHTS][3]; /* light direction */
   double h[ORBING_NLIGHTS][3]; /* Blinn half-vector, |L + V| */
   double c[ORBING_NLIGHTS][3]; /* colour * intensity, 0..2 */
-  double exponent[ORBING_NLIGHTS];
-  double lo[ORBING_NLIGHTS], hi[ORBING_NLIGHTS]; /* specular smoothstep
-                                                      * edges */
+  double d[ORBING_NLIGHTS][3]; /* c * surface colour */
+  double spec_min[ORBING_NLIGHTS];   /* N.H where the highlight starts */
+  double spec_scale[ORBING_NLIGHTS]; /* from N.H past there to table steps */
+  float  spec[ORBING_NLIGHTS][ORBING_SPEC_STEPS + 1]; /* highlight, 0..1 */
   double ambient;
   double glow;
+  double bump;   /* multiplies slopes; 0 for a smooth sphere */
+  double texels; /* per unit of the projected texture plane */
+  const float (*slopes)[2]; /* only set when bump is non-zero */
 }
 orbing_frame_t;
 
@@ -426,6 +500,7 @@ static const struct
   const char  *name;
   unsigned int sphere, background; /* 0xRRGGBB */
   int          ambient, glow;
+  int          texture, bump, scale;
   struct
   {
     int          on;
@@ -437,32 +512,37 @@ static const struct
 }
 orbing_presets[ORBING_NPRESETS] =
 {
-  { "Default", 0x808080, 0x000000, 10, 15,
+  { "Default", 0x808080, 0x000000, 10, 15, ORBING_TEXTURE_NONE, 50, 50,
     { { 1, -0.5,  0.6,  0.6,  0xFFFFFF, 100, 40, 30 },
       { 1,  0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
-  { "Chrome",  0x303438, 0x202830,  5, 60,
+  { "Chrome",  0x303438, 0x202830,  5, 60, ORBING_TEXTURE_NONE, 50, 50,
     { { 1, -0.4,  0.5,  0.8,  0xFFFFFF, 160, 15, 90 },
       { 1,  0.6, -0.7,  0.4,  0xC0D0FF,  80, 25, 80 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
-  { "Eclipse", 0x181818, 0x000000,  0, 100,
+  { "Eclipse", 0x181818, 0x000000,  0, 100, ORBING_TEXTURE_NONE, 50, 50,
     { { 1,  0.0,  0.3, -0.95, 0xFFE0A0, 200,  0,  0 },
       { 0,  0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
-  { "Pearl",   0xE8E0F0, 0x404050, 30, 40,
+  { "Golf ball", 0xE0E0D8, 0x206028, 15, 10, ORBING_TEXTURE_DIMPLED, 50, 45,
+    { { 1, -0.5,  0.6,  0.6,  0xFFFFFF,  80, 25, 10 },
+      { 0,  0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
+      { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
+      { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
+  { "Pearl",   0xE8E0F0, 0x404050, 30, 40, ORBING_TEXTURE_NONE, 50, 50,
     { { 1, -0.5,  0.6,  0.6,  0xFFE0F0,  80, 80,  0 },
       { 1,  0.7, -0.5,  0.3,  0xA0C0FF,  60, 70,  0 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
-  { "Planet",  0x3060A0, 0x000000,  0, 50,
+  { "Planet",  0x3060A0, 0x000000,  0, 50, ORBING_TEXTURE_NONE, 50, 50,
     { { 1,  1.0,  0.2,  0.2,  0xFFF8E0, 130, 10,  0 },
       { 0, -0.7, -0.6, -0.3,  0x4060FF,  60, 40, 30 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
       { 0, -0.6, -0.6,  0.5,  0x40FF80, 100, 40, 30 } } },
-  { "Plastic", 0xC02020, 0x303030, 15, 10,
+  { "Plastic", 0xC02020, 0x303030, 15, 10, ORBING_TEXTURE_NONE, 50, 50,
     { { 1, -0.5,  0.6,  0.6,  0xFFFFFF, 100, 50, 70 },
       { 1,  0.6, -0.4,  0.7,  0xFFE0C0,  40, 30, 60 },
       { 0,  0.6,  0.6,  0.5,  0xFF8040, 100, 40, 30 },
@@ -491,14 +571,161 @@ static void orbing_preset(orbing_task_t *task, int preset)
   task->background = colour_hex(orbing_presets[preset].background);
   task->ambient    = orbing_presets[preset].ambient;
   task->glow       = orbing_presets[preset].glow;
+  task->texture    = orbing_presets[preset].texture;
+  task->bump       = orbing_presets[preset].bump;
+  task->scale      = orbing_presets[preset].scale;
+  task->seed       = 0;
 }
 
-static void orbing_prepare(const orbing_task_t *task,
-                             orbing_frame_t      *f)
+/* box blur each row of a texture-sized tile, wrapping, into a column of out:
+ * a second call blurs the other way and turns the tile back upright */
+static void orbing_blur(const float *in, float *out, int radius)
 {
+  int   x, y, i;
+  float sum;
+
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      sum = 0.0f;
+      for (i = -radius; i <= radius; i++)
+        sum += in[y * TEXTURING_SIZE + ((x + i) & (TEXTURING_SIZE - 1))];
+      out[x * TEXTURING_SIZE + y] = sum / (2 * radius + 1);
+    }
+}
+
+/* make the task's slopes for its texture, unless it already has them. The
+ * heights are blurred twice by a box of the given radius first: that smooths
+ * out their 8-bit steps and keeps detail finer than a pixel from aliasing.
+ * The slopes are scaled to an RMS of 1, so each texture is as deep as the
+ * next */
+static result_t orbing_make_slopes(orbing_task_t *task, int blur)
+{
+  static const texturing_tone_t tone = { 0, 0 };
+
+  result_t       rc;
+  unsigned char *pixels;
+  float         *heights, *spare;
+  int            i, x, y, m;
+  double         gx, gy, sum, scale;
+
+  if (task->slopes != NULL &&
+      task->slopes_texture == task->texture &&
+      task->slopes_blur == blur &&
+      task->slopes_seed == task->seed)
+    return result_OK;
+
+  if (task->slopes == NULL)
+  {
+    task->slopes = malloc(TEXTURING_NPIXELS * sizeof(*task->slopes));
+    if (task->slopes == NULL)
+      return result_OOM;
+  }
+  task->slopes_texture = ORBING_TEXTURE_NONE; /* until they are made */
+
+  pixels  = malloc(TEXTURING_NPIXELS);
+  heights = malloc(TEXTURING_NPIXELS * sizeof(*heights));
+  spare   = malloc(TEXTURING_NPIXELS * sizeof(*spare));
+  if (pixels == NULL || heights == NULL || spare == NULL)
+  {
+    rc = result_OOM;
+    goto cleanup;
+  }
+
+  rc = texturing_reference(task->seed, orbing_textures[task->texture].kind,
+                           orbing_textures[task->texture].params, &tone,
+                           pixels);
+  if (rc != result_OK)
+    goto cleanup;
+
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+    heights[i] = pixels[i];
+  for (i = 0; i < 2; i++)
+  {
+    orbing_blur(heights, spare, blur);
+    orbing_blur(spare, heights, blur);
+  }
+
+  m   = TEXTURING_SIZE - 1;
+  sum = 0.0;
+  for (y = 0; y < TEXTURING_SIZE; y++)
+    for (x = 0; x < TEXTURING_SIZE; x++)
+    {
+      i  = y * TEXTURING_SIZE;
+      gx = heights[i + ((x + 1) & m)] - heights[i + ((x - 1) & m)];
+      gy = heights[((y + 1) & m) * TEXTURING_SIZE + x] -
+           heights[((y - 1) & m) * TEXTURING_SIZE + x];
+
+      task->slopes[i + x][0] = (float) gx;
+      task->slopes[i + x][1] = (float) gy;
+      sum += gx * gx + gy * gy;
+    }
+
+  scale = 1.0 / sqrt(MAX(sum / TEXTURING_NPIXELS, 1e-6));
+  if (orbing_textures[task->texture].sunken)
+    scale = -scale;
+  for (i = 0; i < TEXTURING_NPIXELS; i++)
+  {
+    task->slopes[i][0] *= (float) scale;
+    task->slopes[i][1] *= (float) scale;
+  }
+
+  task->slopes_texture = task->texture;
+  task->slopes_blur    = blur;
+  task->slopes_seed    = task->seed;
+
+cleanup:
+  free(spare);
+  free(heights);
+  free(pixels);
+
+  return rc;
+}
+
+/* tabulate light n's highlight, smoothstep(N.H ^ e), over the span of N.H in
+ * which it rises from (invisibly near) 0 to 1, so that no pixel needs a pow */
+static void orbing_make_spec(orbing_frame_t *f,
+                             int             n,
+                             int             size,
+                             int             sharpness)
+{
+  double e, w, lo, start, end, t;
+  int    i;
+
+  e  = 2.0 * pow(100.0, (100 - size) / 100.0); /* 200..2 */
+  w  = 1.0 - sharpness * 0.0098;               /* 1..0.02 */
+  lo = 0.5 - w / 2.0;
+
+  start = pow(lo + 0.01 * w, 1.0 / e);
+  end   = pow(lo + w, 1.0 / e);
+
+  f->spec_min[n]   = start;
+  f->spec_scale[n] = ORBING_SPEC_STEPS / (end - start);
+
+  for (i = 0; i <= ORBING_SPEC_STEPS; i++)
+  {
+    t = pow(start + (end - start) * i / ORBING_SPEC_STEPS, e);
+    t = CLAMP((t - lo) / w, 0.0, 1.0);
+    f->spec[n][i] = (float) (t * t * (3.0 - 2.0 * t));
+  }
+}
+
+/* work out the constants for a sphere of radius r pixels */
+static result_t orbing_prepare(orbing_task_t  *task,
+                               double          r,
+                               orbing_frame_t *f)
+{
+  result_t              rc;
+  int                   blur;
   const orbing_light_t *light;
-  double                len, w;
-  int                   i, n;
+  double                len;
+  int                   i, k, n;
+
+  /* a window too small for a sphere can make r zero or less */
+  f->r      = r;
+  f->inv_r  = r > 0.0 ? 1.0 / r : 0.0;
+  f->inner2 = r > 0.5 ? (r - 0.5) * (r - 0.5) : -1.0;
+  f->outer2 = r > -0.5 ? (r + 0.5) * (r + 0.5) : 0.0;
 
   orbing_rgb(task->sphere, 1.0, f->sphere);
   orbing_rgb(task->background, 1.0, f->background);
@@ -523,19 +750,33 @@ static void orbing_prepare(const orbing_task_t *task,
     f->h[n][2] = (light->z + 1.0) / len;
 
     orbing_rgb(light->colour, light->intensity / 100.0, f->c[n]);
+    for (k = 0; k < 3; k++)
+      f->d[n][k] = f->c[n][k] * f->sphere[k];
 
-    /* 200..2 */
-    f->exponent[n] = 2.0 * pow(100.0, (100 - light->size) / 100.0);
-
-    w        = 1.0 - light->sharpness * 0.0098; /* 1..0.02 */
-    f->lo[n] = 0.5 - w / 2.0;
-    f->hi[n] = 0.5 + w / 2.0;
+    orbing_make_spec(f, n, light->size, light->sharpness);
     n++;
   }
   f->nlights = n;
 
   f->ambient = task->ambient / 100.0;
   f->glow    = task->glow / 50.0;
+
+  f->bump = 0.0;
+  if (task->texture == ORBING_TEXTURE_NONE || task->bump == 0 || r < 1.0)
+    return result_OK;
+
+  /* 512..64: the tile repeats every half to every four radii */
+  f->texels = 512.0 * pow(2.0, task->scale * -3.0 / 100.0);
+
+  blur = (int) ceil(f->texels / r / 2.0);
+  rc   = orbing_make_slopes(task, CLAMP(blur, 1, ORBING_MAX_BLUR));
+  if (rc != result_OK)
+    return rc;
+
+  f->bump   = task->bump / 100.0;
+  f->slopes = (const float (*)[2]) task->slopes;
+
+  return result_OK;
 }
 
 /* the sphere's centre and radius for a content area of the given size, in
@@ -555,6 +796,8 @@ static int *orbing_field(orbing_task_t *task, int row, int light)
   {
   case ORBING_ROW_AMBIENT:   return &task->ambient;
   case ORBING_ROW_GLOW:      return &task->glow;
+  case ORBING_ROW_BUMP:      return &task->bump;
+  case ORBING_ROW_SCALE:     return &task->scale;
   case ORBING_ROW_SIZE:      return &task->lights[light].size;
   case ORBING_ROW_SHARPNESS: return &task->lights[light].sharpness;
   default:                     return &task->lights[light].intensity;
@@ -667,15 +910,65 @@ static void orbing_draw_marker(screen_t             *scr,
     screen_fill_circle(scr, x, y, ORBING_MARKER - 2, light->colour);
 }
 
-/* shade the surface point with normal n into rgb (0..1, clamped) */
-static void orbing_shade(const orbing_frame_t *f,
-                         const double          n[3],
-                         double                rgb[3])
+/* bend the sphere's normal n (n[2] >= 0) by the texture's slope there */
+static void orbing_bend(const orbing_frame_t *f, double n[3])
 {
-  double ndl, ndh, spec, t, rim;
-  int    i, k;
+  double       k2, k, u, v, c, dot, len;
+  int          x, y, m, i;
+  const float *a, *b, *p, *q;
+  double       s[2], g[3];
 
-  rim = pow(1.0 - n[2], 3.0) * f->glow;
+  /* the texture plane point (u, v) = k * (n[0], n[1]) */
+  k2 = 2.0 / (1.0 + n[2]);
+  k  = sqrt(k2);
+  u = k * n[0] * f->texels;
+  v = k * n[1] * f->texels;
+
+  /* the slope there, bilinearly */
+  x  = (int) floor(u);
+  y  = (int) floor(v);
+  u -= x;
+  v -= y;
+  m  = TEXTURING_SIZE - 1;
+  a  = f->slopes[(y & m)       * TEXTURING_SIZE + (x & m)];
+  b  = f->slopes[(y & m)       * TEXTURING_SIZE + ((x + 1) & m)];
+  p  = f->slopes[((y + 1) & m) * TEXTURING_SIZE + (x & m)];
+  q  = f->slopes[((y + 1) & m) * TEXTURING_SIZE + ((x + 1) & m)];
+  for (i = 0; i < 2; i++)
+    s[i] = (a[i] * (1.0 - u) + b[i] * u) * (1.0 - v) +
+           (p[i] * (1.0 - u) + q[i] * u) * v;
+
+  /* the height's gradient in space, by the chain rule through u and v, less
+   * its part along n: the gradient on the surface */
+  c    = k * k2 * -0.25; /* dk/dn[2] */
+  g[0] = k * s[0];
+  g[1] = k * s[1];
+  g[2] = c * (n[0] * s[0] + n[1] * s[1]);
+  dot  = g[0] * n[0] + g[1] * n[1] + g[2] * n[2];
+
+  for (i = 0; i < 3; i++)
+    n[i] -= f->bump * (g[i] - dot * n[i]);
+
+  /* n has only gained a part at right angles to it, so is no shorter than 1 */
+  len = 1.0 / sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+  for (i = 0; i < 3; i++)
+    n[i] *= len;
+}
+
+/* shade the surface point with normal n into rgb (0..1, clamped). A texture
+ * bends n first */
+static void orbing_shade(const orbing_frame_t *f, double n[3], double rgb[3])
+{
+  double       rim, ndl, t, spec;
+  int          i, k, step;
+  const float *table;
+
+  if (f->bump > 0.0)
+    orbing_bend(f, n);
+
+  /* a bent normal can face away from the viewer */
+  rim = 1.0 - MAX(n[2], 0.0);
+  rim = rim * rim * rim * f->glow;
   for (k = 0; k < 3; k++)
     rgb[k] = f->sphere[k] * (f->ambient + rim);
 
@@ -685,13 +978,24 @@ static void orbing_shade(const orbing_frame_t *f,
     if (ndl <= 0.0)
       continue;
 
-    ndh  = n[0] * f->h[i][0] + n[1] * f->h[i][1] + n[2] * f->h[i][2];
-    spec = ndh > 0.0 ? pow(ndh, f->exponent[i]) : 0.0;
-    t    = CLAMP((spec - f->lo[i]) / (f->hi[i] - f->lo[i]), 0.0, 1.0);
-    spec = t * t * (3.0 - 2.0 * t);
+    for (k = 0; k < 3; k++)
+      rgb[k] += f->d[i][k] * ndl;
+
+    t = n[0] * f->h[i][0] + n[1] * f->h[i][1] + n[2] * f->h[i][2];
+    t = (t - f->spec_min[i]) * f->spec_scale[i];
+    if (t <= 0.0)
+      continue; /* outside the highlight */
+
+    spec = 1.0;
+    if (t < ORBING_SPEC_STEPS)
+    {
+      step  = (int) t;
+      table = &f->spec[i][step];
+      spec  = table[0] + (table[1] - table[0]) * (t - step);
+    }
 
     for (k = 0; k < 3; k++)
-      rgb[k] += f->c[i][k] * (ndl * f->sphere[k] + spec);
+      rgb[k] += f->c[i][k] * spec;
   }
 
   for (k = 0; k < 3; k++)
@@ -701,18 +1005,26 @@ static void orbing_shade(const orbing_frame_t *f,
 /* the disc coverage and surface normal of the pixel whose centre is (dx, dy)
  * from the sphere's centre; the normal is only set when the coverage is
  * non-zero */
-static double orbing_normal(double dx, double dy, double r, double n[3])
+static double orbing_normal(const orbing_frame_t *f,
+                            double                dx,
+                            double                dy,
+                            double                n[3])
 {
-  double cov, n2, len;
+  double d2, cov, n2, len;
 
-  cov = CLAMP(r - sqrt(dx * dx + dy * dy) + 0.5, 0.0, 1.0);
-  if (cov == 0.0)
-    return cov;
+  d2 = dx * dx + dy * dy;
+  if (d2 >= f->outer2)
+    return 0.0;
+
+  /* only an edge pixel needs its distance */
+  cov = 1.0;
+  if (d2 > f->inner2)
+    cov = CLAMP(f->r - sqrt(d2) + 0.5, 0.0, 1.0);
 
   /* screen y runs down, the model's runs up; an edge pixel whose centre lies
    * just outside the disc is pulled back onto the rim */
-  n[0] =  dx / r;
-  n[1] = -dy / r;
+  n[0] =  dx * f->inv_r;
+  n[1] = -dy * f->inv_r;
   n2   = n[0] * n[0] + n[1] * n[1];
   if (n2 > 1.0)
   {
@@ -1003,10 +1315,15 @@ static result_t orbing_init(orbing_task_t *task)
                   NELEMS(task->light_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, ORBING_MENU_LIGHT, "Light",
-                      wuss_MENU_ITEM_DASHED, &task->light_menu);
+                      wuss_MENU_ITEM_NONE, &task->light_menu);
 
-  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_LIGHT_COLOUR,
-                          "Light colour...", wuss_MENU_ITEM_NONE, "C");
+  for (i = 0; i < ORBING_NTEXTURES; i++)
+    WUSS_MENU_ITEM(task->texture_items, i, orbing_textures[i].name,
+                   wuss_MENU_ITEM_NONE);
+  WUSS_MENU_TITLE(task->texture_menu, "Texture", task->texture_items,
+                  ORBING_NTEXTURES);
+  WUSS_MENU_ITEM_MENU(task->menu_items, ORBING_MENU_TEXTURE, "Texture",
+                      wuss_MENU_ITEM_NONE, &task->texture_menu);
 
   for (i = 0; i < ORBING_NPRESETS; i++)
     WUSS_MENU_ITEM(task->preset_items, i, orbing_presets[i].name,
@@ -1015,6 +1332,9 @@ static result_t orbing_init(orbing_task_t *task)
                   ORBING_NPRESETS);
   WUSS_MENU_ITEM_MENU(task->menu_items, ORBING_MENU_PRESETS, "Presets",
                       wuss_MENU_ITEM_NONE, &task->preset_menu);
+
+  WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_LIGHT_COLOUR,
+                          "Light colour...", wuss_MENU_ITEM_DASHED, "C");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, ORBING_MENU_MUTATE, "Mutate",
                           wuss_MENU_ITEM_NONE, "M");
@@ -1039,6 +1359,7 @@ static void orbing_quit(orbing_task_t *task)
     wuss_colourset_destroy(task->colour_sets[which]);
   wuss_colourpicker_destroy(task->picker);
   free(task->pixels);
+  free(task->slopes);
 }
 
 /* shade the dirty part of the preview into the task's bgra8888 buffer and
@@ -1052,13 +1373,14 @@ static result_t orbing_paint(orbing_task_t        *task,
                              const box_t          *bounds,
                              const orbing_frame_t *f,
                              double                cx,
-                             double                cy,
-                             double                r)
+                             double                cy)
 {
   result_t      rc;
   int           ox, oy, w, h;
   unsigned int *pixels;
-  int           x, y, k;
+  unsigned int  background;
+  int           y, x, k;
+  unsigned int *row;
   double        cov;
   double        n[3], rgb[3];
   bitmap_t      bm;
@@ -1077,23 +1399,27 @@ static result_t orbing_paint(orbing_task_t        *task,
     return result_OOM;
   pixels = task->pixels;
 
+  background = orbing_pack(1.0, f->background);
+
   for (y = content->y0; y < content->y1; y++)
   {
+    row = pixels + (y - oy) * w;
     for (x = content->x0; x < content->x1; x++)
     {
-      cov = orbing_normal(x + 0.5 - cx, y + 0.5 - cy, r, n);
+      cov = orbing_normal(f, x + 0.5 - cx, y + 0.5 - cy, n);
       if (cov == 0.0)
       {
-        pixels[(y - oy) * w + (x - ox)] = orbing_pack(1.0, f->background);
+        row[x - ox] = background;
         continue;
       }
 
       orbing_shade(f, n, rgb);
 
-      for (k = 0; k < 3; k++)
-        rgb[k] = rgb[k] * cov + f->background[k] * (1.0 - cov);
+      if (cov < 1.0)
+        for (k = 0; k < 3; k++)
+          rgb[k] = rgb[k] * cov + f->background[k] * (1.0 - cov);
 
-      pixels[(y - oy) * w + (x - ox)] = orbing_pack(1.0, rgb);
+      row[x - ox] = orbing_pack(1.0, rgb);
     }
   }
 
@@ -1127,13 +1453,15 @@ static result_t orbing_redraw(const wuss_event_t *event,
   content = event->data.redraw.content;
   bounds  = event->data.redraw.bounds;
 
-  orbing_prepare(task, &f);
-
   orbing_layout(box_size(bounds), &cx, &cy, &r);
   cx += bounds->x0;
   cy += bounds->y0;
 
-  rc = orbing_paint(task, scr, content, bounds, &f, cx, cy, r);
+  rc = orbing_prepare(task, r, &f);
+  if (rc != result_OK)
+    return rc;
+
+  rc = orbing_paint(task, scr, content, bounds, &f, cx, cy);
   if (rc != result_OK)
     return rc;
 
@@ -1149,6 +1477,18 @@ static result_t orbing_redraw(const wuss_event_t *event,
   }
 
   return result_OK;
+}
+
+/* tick the current choices, in the menu's data and in the menu if open */
+static void orbing_menu_update(orbing_task_t *task)
+{
+  wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->light_menu,
+                                task->current);
+  wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->texture_menu,
+                                task->texture);
+  wuss_menu_tick_exclusive_live(task->base.menu_handle,
+                                &task->display.dithering,
+                                (int) task->dithering);
 }
 
 /* point the Light frame at the current light: its caption, its sliders, its
@@ -1169,6 +1509,7 @@ static void orbing_sync_light(orbing_task_t *task)
   wuss_icon_set_selected(task->pane, task->on_icon,
                          task->lights[task->current].on);
   orbing_sync_colours(task);
+  orbing_menu_update(task);
 }
 
 /* turn the current light on, as moving it does, ticking its On option */
@@ -1271,8 +1612,8 @@ static void orbing_mutate(orbing_task_t *task)
   orbing_turn_hue(&task->sphere, &task->rng);
 }
 
-/* pick every setting afresh: sliders across their full ranges, which lights
- * are on (at least one), their directions and every colour */
+/* pick every setting afresh: sliders across their full ranges, the texture,
+ * which lights are on (at least one), their directions and every colour */
 static void orbing_randomise(orbing_task_t *task)
 {
   int             row, i, lit;
@@ -1282,6 +1623,9 @@ static void orbing_randomise(orbing_task_t *task)
   for (row = 0; row < ORBING_ROW_SIZE; row++)
     *orbing_field(task, row, 0) = rng_range(&task->rng,
                                               orbing_rows[row].max + 1);
+
+  task->texture = rng_range(&task->rng, ORBING_NTEXTURES);
+  task->seed    = rng_xorshift32(&task->rng);
 
   lit = 0;
   for (i = 0; i < ORBING_NLIGHTS; i++)
@@ -1339,7 +1683,9 @@ static result_t orbing_render(orbing_task_t *task, bitmap_t *bm)
   if (r < 1.0)
     return result_OK; /* window too small to show a sphere */
 
-  orbing_prepare(task, &f);
+  rc = orbing_prepare(task, r, &f);
+  if (rc != result_OK)
+    return rc;
 
   d  = (int) ceil(2.0 * r);
   rc = bitmap_create(NULL, bm, SIZE2D(d, d), pixelfmt_bgra8888, NULL);
@@ -1351,7 +1697,7 @@ static result_t orbing_render(orbing_task_t *task, bitmap_t *bm)
   {
     for (x = 0; x < d; x++)
     {
-      cov = orbing_normal(x + 0.5 - d / 2.0, y + 0.5 - d / 2.0, r, n);
+      cov = orbing_normal(&f, x + 0.5 - d / 2.0, y + 0.5 - d / 2.0, n);
       if (cov == 0.0)
         continue; /* bitmap_create left it transparent */
 
@@ -1445,15 +1791,11 @@ static result_t orbing_mouse(orbing_task_t      *task,
   int    hit;
 
   if (action == wuss_MOUSE_UP)
-  {
     task->dragging = 0;
-    return result_OK;
-  }
 
   if (action == wuss_MOUSE_DOWN && (button & wuss_BUTTON_MENU))
   {
-    wuss_menu_tick_exclusive(&task->light_menu, task->current);
-    wuss_menu_tick_exclusive(&task->display.dithering, (int) task->dithering);
+    orbing_menu_update(task);
 
     return wuss_menu_open_at_pointer(task->base.delegate, &task->base.menu,
                                      &task->base.menu_handle);
@@ -1465,15 +1807,22 @@ static result_t orbing_mouse(orbing_task_t      *task,
   if (action == wuss_MOUSE_DOWN && !(button & wuss_BUTTON_SELECT))
     return result_OK;
 
-  if (action == wuss_MOUSE_MOVE && !task->dragging)
-    return result_OK;
-
   wuss_window_get_content_bounds(window, &content);
   orbing_layout(box_size(&content), &cx, &cy, &r);
+
+  if (action != wuss_MOUSE_DOWN && !task->dragging)
+  {
+    /* a grab over a marker */
+    hit = orbing_hit_marker(task, cx, cy, r, p.x, p.y);
+    wuss_window_set_pointer(window, hit >= 0 ? wuss_POINTER_SHAPE_GRAB
+                                             : wuss_POINTER_SHAPE_ARROW);
+    return result_OK;
+  }
 
   if (action == wuss_MOUSE_DOWN)
   {
     task->dragging = 1;
+    wuss_window_set_pointer(window, wuss_POINTER_SHAPE_GRAB);
 
     hit = orbing_hit_marker(task, cx, cy, r, p.x, p.y);
     if (hit >= 0)
@@ -1602,15 +1951,19 @@ static result_t orbing_menu_select(orbing_task_t      *task,
     return result_OK;
   }
 
+  if (event->data.menu_select.menu == &task->texture_menu)
+  {
+    task->texture = index;
+    orbing_sync_rows(task);
+    orbing_invalidate_preview(task);
+    return result_OK;
+  }
+
   if (event->data.menu_select.menu != &task->light_menu)
     return result_OK;
 
   task->current = index;
   orbing_sync_light(task);
-
-  wuss_menu_tick_exclusive_live(task->base.menu_handle, &task->light_menu,
-                                index);
-
   orbing_invalidate_preview(task);
 
   return result_OK;

@@ -2,6 +2,7 @@
 
 #ifdef WUSS_APP
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,7 @@
 #include "common.h"
 
 #define EDIT_SLIDER_W  128
+#define EDIT_NROWS     5 /* in edit_rows */
 
 typedef struct effectstack_dlg
 {
@@ -36,6 +38,8 @@ struct effectstack_edit
 
   wuss_icon_t        *blur_radio[2];
   wuss_slider_row_t   blur_row;
+
+  wuss_slider_row_t   rows[EDIT_NROWS]; /* as edit_rows */
 
   toneedit_t         *tone; /* its dialogue is dlg[EFFECTSTACK_EDIT_TONE]'s */
 };
@@ -206,6 +210,163 @@ static result_t edit_tone_icon(effectstack_edit_t *edit,
   return toneedit_icon(edit->tone, event);
 }
 
+/* ----- dialogues of nothing but sliders ----- */
+
+/* the sliders, those of each dialogue together */
+static const struct
+{
+  effectstack_edit_which_t which; /* the dialogue it is in */
+  const char              *label;
+  const char              *fmt;
+  int                      min, max;
+  size_t                   offset; /* of its int in effectstack_element_t */
+}
+edit_rows[EDIT_NROWS] =
+{
+  { EFFECTSTACK_EDIT_HUE, "Hue", "%d", -180, 180,
+    offsetof(effectstack_element_t, u.hue.hue) },
+  { EFFECTSTACK_EDIT_HUE, "Saturation", "%d%%", 0, effects_hue_MAX_SATURATION,
+    offsetof(effectstack_element_t, u.hue.saturation) },
+  { EFFECTSTACK_EDIT_HUE, "Lightness", "%d%%", -100, 100,
+    offsetof(effectstack_element_t, u.hue.lightness) },
+  { EFFECTSTACK_EDIT_RADIUS, "Radius", "%d", effects_rank_MIN_RADIUS,
+    effects_rank_MAX_RADIUS, offsetof(effectstack_element_t, u.radius) },
+  { EFFECTSTACK_EDIT_EDGES, "Strength", "%d%%", 0, effects_edges_MAX_STRENGTH,
+    offsetof(effectstack_element_t, u.strength) }
+};
+
+static int *edit_rows_value(effectstack_element_t *el, int row)
+{
+  return (int *) ((char *) el + edit_rows[row].offset);
+}
+
+static result_t edit_rows_fillout(void *opaque)
+{
+  effectstack_dlg_t     *dlg;
+  effectstack_edit_t    *edit;
+  effectstack_element_t *el;
+  result_t               rc;
+  int                    i;
+
+  dlg  = opaque;
+  edit = dlg->edit;
+  el   = effectstack_selected(edit->stack, NULL);
+  if (el == NULL || effectstack_edit_for(el->type) != dlg->which)
+    return result_OK;
+
+  rc = result_OK;
+  for (i = 0; i < EDIT_NROWS && rc == result_OK; i++)
+    if (edit_rows[i].which == dlg->which)
+      rc = wuss_slider_row_set(wuss_dialogue_window(dlg->dialogue),
+                               &edit->rows[i], *edit_rows_value(el, i));
+
+  return rc;
+}
+
+static result_t edit_rows_create(effectstack_edit_t      *edit,
+                                 effectstack_edit_which_t which,
+                                 const char              *title)
+{
+  result_t           rc;
+  effectstack_dlg_t *dlg;
+  wuss_t            *wuss;
+  wuss_icon_spec_t   specs[EDIT_NROWS * 3]; /* label, slider and value */
+  wuss_icon_t       *made[EDIT_NROWS * 3];
+  char               bufs[EDIT_NROWS][WUSS_SLIDER_ROW_BUF];
+  int                label_w, value_w, row_h;
+  int                first, n;
+  int                i, r;
+
+  dlg  = &edit->dlg[which];
+  wuss = edit->stack->base->wuss;
+
+  label_w = 0;
+  value_w = 0;
+  first   = 0;
+  n       = 0;
+  for (r = 0; r < EDIT_NROWS; r++)
+  {
+    if (edit_rows[r].which != which)
+      continue;
+
+    if (n++ == 0)
+      first = r;
+    label_w = MAX(label_w, task_text_width(wuss, edit_rows[r].label));
+    value_w = MAX(value_w,
+                  wuss_slider_row_value_width(wuss, edit_rows[r].fmt,
+                                              edit_rows[r].min,
+                                              edit_rows[r].max));
+  }
+  row_h = wuss_std_height(wuss, wuss_STD_SLIDER) + wuss_STD_GAP;
+
+  rc = wuss_dialogue_create(edit->stack->base->delegate,
+                            SIZE2D(2 * wuss_STD_INSET + label_w +
+                                   EDIT_SLIDER_W + value_w + 2 * wuss_STD_GAP,
+                                   2 * wuss_STD_INSET + n * row_h -
+                                   wuss_STD_GAP),
+                            title, edit_rows_fillout, dlg, &dlg->dialogue);
+  if (rc != result_OK)
+    return rc;
+
+  wuss_dialogue_set_focusable(dlg->dialogue, 0);
+
+  for (i = 0; i < n; i++)
+  {
+    r = first + i;
+    task_slider_row_specs(wuss, &specs[i * 3], &specs[i * 3 + 1],
+                          &specs[i * 3 + 2], wuss_STD_INSET,
+                          wuss_STD_INSET + i * row_h, label_w, EDIT_SLIDER_W,
+                          value_w, edit_rows[r].label, edit_rows[r].min,
+                          edit_rows[r].max, edit_rows[r].min,
+                          edit_rows[r].fmt, bufs[i]);
+  }
+
+  rc = wuss_icon_create_array(wuss_dialogue_window(dlg->dialogue), specs,
+                              n * 3, made);
+  if (rc != result_OK)
+  {
+    wuss_dialogue_destroy(dlg->dialogue);
+    dlg->dialogue = NULL;
+    return rc;
+  }
+
+  for (i = 0; i < n; i++)
+  {
+    r = first + i;
+    wuss_slider_row_bind(&edit->rows[r], made[i * 3 + 1], made[i * 3 + 2],
+                         edit_rows[r].fmt, edit_rows[r].min,
+                         edit_rows[r].max, 0);
+  }
+
+  return result_OK;
+}
+
+static result_t edit_rows_icon(effectstack_edit_t      *edit,
+                               effectstack_edit_which_t which,
+                               const wuss_event_t      *event)
+{
+  effectstack_element_t *el;
+  wuss_window_t         *window;
+  int                    value;
+  int                    i;
+
+  window = wuss_dialogue_window(edit->dlg[which].dialogue);
+  el     = effectstack_selected(edit->stack, NULL);
+  if (el == NULL || effectstack_edit_for(el->type) != which)
+    return result_OK;
+
+  for (i = 0; i < EDIT_NROWS; i++)
+    if (edit_rows[i].which == which &&
+        wuss_slider_row_event(window, &edit->rows[i], event, &value))
+    {
+      *edit_rows_value(el, i) = value;
+      effectstack_changed(edit->stack, 1);
+      break;
+    }
+
+  return result_OK;
+}
+
 /* ----------------------------------------------------------------------- */
 
 result_t effectstack_edit_create(effectstack_t       *stack,
@@ -229,6 +390,12 @@ result_t effectstack_edit_create(effectstack_t       *stack,
   rc = edit_blur_create(edit);
   if (rc == result_OK)
     rc = edit_tone_create(edit);
+  if (rc == result_OK)
+    rc = edit_rows_create(edit, EFFECTSTACK_EDIT_HUE, "Hue");
+  if (rc == result_OK)
+    rc = edit_rows_create(edit, EFFECTSTACK_EDIT_RADIUS, "");
+  if (rc == result_OK)
+    rc = edit_rows_create(edit, EFFECTSTACK_EDIT_EDGES, "Edges");
   if (rc != result_OK)
   {
     effectstack_edit_destroy(edit);
@@ -265,6 +432,29 @@ void effectstack_edit_destroy(effectstack_edit_t *edit)
   free(edit);
 }
 
+effectstack_edit_which_t effectstack_edit_for(effectstack_type_t type)
+{
+  switch (type)
+  {
+  case EFFECTSTACK_TONE:
+    return EFFECTSTACK_EDIT_TONE;
+
+  case EFFECTSTACK_HUE:
+    return EFFECTSTACK_EDIT_HUE;
+
+  case EFFECTSTACK_MEDIAN:
+  case EFFECTSTACK_ERODE:
+  case EFFECTSTACK_DILATE:
+    return EFFECTSTACK_EDIT_RADIUS;
+
+  case EFFECTSTACK_EDGES:
+    return EFFECTSTACK_EDIT_EDGES;
+
+  default:
+    return EFFECTSTACK_EDIT_BLUR;
+  }
+}
+
 wuss_window_t *effectstack_edit_window(const effectstack_edit_t *edit,
                                        effectstack_edit_which_t  which)
 {
@@ -293,16 +483,29 @@ result_t effectstack_edit_icon(effectstack_edit_t      *edit,
   case EFFECTSTACK_EDIT_BLUR:
     return edit_blur_icon(edit, event);
 
-  default:
+  case EFFECTSTACK_EDIT_TONE:
     return edit_tone_icon(edit, event);
+
+  default:
+    return edit_rows_icon(edit, which, event);
   }
 }
 
 result_t effectstack_edit_pre_show(effectstack_edit_t      *edit,
                                    effectstack_edit_which_t which)
 {
+  effectstack_element_t *el;
+
   if (which == EFFECTSTACK_EDIT_TONE)
     edit_tone_target(edit);
+
+  /* three effects share this one, so name the one it is open for */
+  el = effectstack_selected(edit->stack, NULL);
+  if (which == EFFECTSTACK_EDIT_RADIUS && el != NULL)
+    wuss_window_set_title(effectstack_edit_window(edit, which),
+                          el->type == EFFECTSTACK_MEDIAN ? "Median"
+                        : el->type == EFFECTSTACK_ERODE  ? "Erode"
+                                                         : "Dilate");
 
   return wuss_dialogue_handle_pre_show(edit->dlg[which].dialogue);
 }

@@ -12,6 +12,9 @@ typedef enum effectstack_edit_which
 {
   EFFECTSTACK_EDIT_BLUR,
   EFFECTSTACK_EDIT_TONE,
+  EFFECTSTACK_EDIT_HUE,
+  EFFECTSTACK_EDIT_RADIUS, /* for Median, Erode and Dilate */
+  EFFECTSTACK_EDIT_EDGES,
   EFFECTSTACK_EDIT__LIMIT
 }
 effectstack_edit_which_t;
@@ -31,6 +34,9 @@ result_t effectstack_edit_create(effectstack_t       *stack,
 
 /* free the dialogues; safe to pass NULL */
 void effectstack_edit_destroy(effectstack_edit_t *edit);
+
+/* the dialogue for an effect that has one */
+effectstack_edit_which_t effectstack_edit_for(effectstack_type_t type);
 
 /* the dialogue's window, for a menu row to open */
 wuss_window_t *effectstack_edit_window(const effectstack_edit_t *edit,

@@ -8,6 +8,196 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-31
+
+### Added
+
+- Bordering: a new task that makes the edge and corner tiles for the border
+  between two textures dropped on it.
+- Extracting: a new task that cuts a tile out of a photograph dropped on it. It
+  corrects the perspective, evens the light and hides the seams.
+- Sparking: a new task that makes looping particle animations, such as fire and
+  smoke, and saves them as GIFs.
+- Synthesising: a new task that makes a tiling texture, up to 1024 pixels
+  square, from a sample image dropped on it.
+- Texturing: Save > Graph saves the node graph as a `.texture` file, in JSON,
+  and Filing opens it again. Save > Image exports the tile as a PNG, as Save
+  did before. `F3` opens whichever box was used last.
+- Texturing: three new nodes on the graph window's Add > Adjust menu. Curve
+  reshapes values through a repeating curve, Relief lights them as a height
+  field and Warp pushes them about by noise or by another node's values.
+- Texturing: a Move node, on the Add > Adjust menu, which mirrors, turns, twirls
+  or waves values, or makes a kaleidoscope of them.
+- Texturing: a Scatter generator, which strews cones, domes, stars or rings over
+  the tile. With a Relief node its domes make gravel and pebbles.
+- Texturing: a Tiles generator, which draws hexagons, triangles or overlapping
+  scales.
+- Texturing: Turbulence and Water generators. Turbulence draws swirling bands
+  and Water the rings of falling drops.
+- Texturing: a Caustics node, on the Add > Adjust menu, which draws the light on
+  the floor of a pool from the height of its surface.
+- Texturing: five more modes for the Cells generator: Flat, Flagstone, Spots,
+  Vein and Wires.
+- Texturing: a Seamless node, on the Add > Image menu, which makes a picture
+  tile by one of two methods.
+- Texturing: a Normals node, on the Add > Image menu, which turns values into a
+  normal map for a 3D program.
+- Texturing: a Scratches generator, for worn or brushed metal.
+- Texturing: Erosion and Wind nodes, on the Add > Adjust menu. Erosion wears
+  gullies into a height and Wind blows the light parts of a texture into
+  streaks.
+- Texturing: a Regions node, on the Add > Image menu, which gives each brick,
+  tile or other patch of an image its own colour and its own part of the image.
+- Texturing: an Expression node, on the Add > Combine menu, which makes values
+  by a formula that you type, such as `0.5 + 0.5 * sin(4 * x)`.
+- Effecting and Texturing: six new effects. Hue turns the hue and changes the
+  saturation and lightness. Invert swaps light for dark. Median removes specks
+  but keeps edges. Erode grows the dark areas and Dilate the light ones. Edges
+  shows the outlines, light on black.
+- Texturing: six more modes for the Maths node: Average, Add wrap, Overlay, Hard
+  light, Dodge and Burn.
+- Texturing: the graph window's menu can duplicate a node, mute one so that it
+  passes its input through and delete every node that the Output does not depend
+  on. MENU over a node selects it.
+- Texturing: the graph window has a grid behind it, which nodes snap to. Snap to
+  grid on its menu turns that off. `wuss_nodeview_set_snap` does so for any node
+  view.
+- Texturing: the graph window has a legend in its corner that names each type of
+  link, and its title names the document. `wuss_nodeview_set_legend` gives any
+  node view a legend.
+- `wuss_window_set_overlay`: lets a task draw something that stays at the bottom
+  left of a window while its content scrolls.
+- `wuss_nodeview_place`: moves a node to the nearest place clear of the others.
+  Texturing's new nodes no longer land on top of old ones.
+- Flowing: a new toy that runs a fluid simulation drawn in coloured characters,
+  after Yusuke Endoh's 2012 IOCCC winner. Drop a text file on it to turn the
+  text into fluid, with `#` for walls. It has a choice of scenes, and Pixels
+  (`P`) draws the fluid as a surface instead of characters.
+- Dithering: the painted mask scales the strength of the dither at each pixel.
+  Limit strength and Limit palette on the Mask menu turn each of the mask's uses
+  on or off.
+- Dithering: Palette > Computed > K-means refines Wu's palette to fit the image
+  more closely.
+- Filing: Refresh on the menu lists the directory again.
+- Filing: a pin dropped from the Pinboard on a Filing window is copied into its
+  directory.
+- Filing: an item dropped on the icon bar icon is copied into the root directory,
+  or with Shift held moved there. A pin is copied.
+- Lettering: the grid scrolls when a glyph is dragged to its top or bottom edge,
+  as does another face's grid that the glyph is dragged onto.
+- `wuss_get_pointer_window`: the window under the pointer, during a drag too.
+- `wuss_get_pointer_iconbar_icon`: the icon bar icon under the pointer, during a
+  drag too.
+- `wuss_iconbar_is_window`: whether a window is the icon bar.
+- Orbing: a Texture menu with seven bump textures, Bump and Scale sliders for
+  their depth and size, and a Golf ball preset.
+- Effecting: Randomise (`Ctrl-R`), Mutate (`M`) and Reset (`R`) change the whole
+  effect stack, and Undo (`F8`) goes back to the stack before the last change.
+- Effecting: the title is starred while the result has unsaved changes. Closing
+  the window or quitting then asks whether to save.
+- Resizing: Scale view, Fit to screen and Fit to window on the Display menu zoom
+  the view without resizing the image, as do Ctrl-wheel and the `+`, `-` and
+  `1` to `9` keys. The title shows the zoom.
+- Viewing: Pause (`P`) holds an animated GIF on its current frame, or stops the
+  flashing of a ZX Spectrum screenshot.
+- Hexing: a Font submenu to choose a monospaced font for each window.
+- Doughnut, Fireworks, Oscillating and Sofa: a Speed submenu, which the `<` and
+  `>` keys step through.
+- Doughnut: a Presets submenu.
+- Curving: Randomise (`Ctrl-R`) scatters the control points.
+- Gradient: Swap colours exchanges the two end colours.
+- Greebling: Reset (`R`) restores the opening pattern, palettes and size.
+- Reading: the `R` key does Reset.
+- Texturing: Reset origin puts the tiles back where they started.
+- The wheel scrolls a window during a drag, so that a drop target can be brought
+  into view.
+- `wuss_FONTMENU_MONOSPACE`: makes a font menu list only the monospaced fonts.
+- `wuss_saveas_is_unsafe`: tells a save callback that it is writing a scrap file
+  for another task, so the document is still unsaved.
+- The task docs have screenshots. `tools/screenshots.sh` makes them.
+
+### Changed
+
+- Wuss needs DPTLib 0.16.0, for `synth`, `bordertiles`, `quadtile`,
+  `particles` and `filetype_RISCOS_TEXTURE`, among others.
+- Apps: Texturing moves from the Image folder to a new Textures folder, beside
+  Bordering, Extracting and Synthesising.
+- Doughnut: the Info box credits Andy Sloane, who wrote the original `donut.c`.
+- Filing: the Info box shows a file type's number after its name, such as
+  `Text (&FFF)`.
+- Greebling: Random palettes moves from `R` to `P`, as `R` is now Reset.
+- Pinboard: an Open with submenu replaces Open. It lists the apps that open
+  every selected file.
+- Reading and Lettering: the letter and word spacing are set with sliders in a
+  dialogue, in place of the Spacing submenu's four choices.
+- Lettering: the preview's quotations have their own Quotes submenu.
+- Task menus follow one standard order and use the same labels for the same
+  things.
+- Orbing: shading is about two to four times faster.
+- Effecting and Dithering: a drag in the mask editor redraws only what it
+  changes, except for gradients.
+- Dithering: Mask is on the main menu, not in Palette > Computed.
+- Pinboard: the menu's Selection row names the pin when only one is selected,
+  as Filing's does.
+- Lettering: the preview's title names the face.
+- The pointer becomes a grabbing hand over what can be dragged: the file icon in
+  Save as, and the content of Texturing, Viewing and Resizing. It stays one
+  during every core drag, and during a drag of a slider, title bar or scroll
+  bar, or the content of Gradient and Doughnut. It is one both over and during a
+  drag of a node or link in Texturing's graph, a colour ramp's stop, a point in
+  Curving, a ball in Ball, a light in Orbing, an image in Framing, the advance
+  in Lettering, the selection in Painting (the Move tool) and the dog in
+  Configuring. `wuss_window_set_pointer` sets the shape for a
+  window's content, and `wuss_WINDOW_GRAB_SCROLL` asks for a grab while the
+  window can scroll.
+- Seven new pointers. A resize arrow shows over a window's resize icon and during
+  a drag of it. A crosshair shows over Painting's canvas, the mask editor in
+  Effecting and Dithering, and the pixels in Lettering. A pointing hand shows
+  over a glyph in Chars and in Lettering's preview, and over a tag in a tag
+  cloud. A no entry sign shows over Painting's canvas when the layer is locked
+  against the tool, and an eyedropper when the tool is Pick. A horizontal
+  resize arrow shows while Dithering's Compare split follows the pointer.
+  A grab with a plus sign shows during a drag from Filing, the Pinboard or a
+  Save as dialogue where a drop copies or saves, or over a task that takes the
+  file. A no entry sign shows where a drop is known to do nothing, such as
+  the empty icon bar.
+  `wuss_saveas_set_drop_shape_fn` sets how Save as finds out.
+- Filing: the hourglass shows during a copy, move, delete, stamp, count or
+  change of access.
+- `docs/windowing/` is split into `docs/core/` and `docs/tasks/`.
+- New build settings cut about 20% from the size of the executable in the macOS
+  bundle. Clang builds use `-Oz`, fewer DPTLib files use `-O3` and the bundle's
+  executable is stripped, with no export table.
+
+### Fixed
+
+- Effecting and Texturing: a Blur's label in the effect list follows its
+  settings as they are edited.
+- Texturing: Blur and Sharpen in an Effects node wrap round the tile, so they no
+  longer leave a seam at its edges.
+- Texturing: a node names each of its inputs, level with its disc, and labels
+  every setting, such as Warp's Direction.
+- Painting, Texturing, Lettering and Hexing: a document dragged from Save as to
+  another task stays marked as unsaved and keeps its own file name.
+- A slider follows the pointer during a drag wherever it goes, so a fast drag to
+  one end no longer stops short.
+- A fast drag of an icon, such as the one in Save as, no longer fails to start
+  when the pointer leaves the window at once.
+- Hexing: the columns are as wide as their characters, so in Tiny the offsets no
+  longer run into the bytes.
+- A window that scrolls under a drag no longer keeps parts of the drag's box or
+  image.
+- Lettering: in the preview, a click on the last character of a line opens its
+  editor when the line breaks inside a word.
+- Filing, Pinboard: an ADJUST drag of a selected item takes the rest of the
+  selection with it.
+- Filing: a move with Force and Newer set no longer deletes an item that Newer
+  left uncopied. The item stays where it was.
+- Filing: deleting or moving a directory no longer closes a window open on
+  another whose name continues with a dot, such as `sub.bak` for `sub`.
+- Filing: on Windows, opening a directory that already has a window finds that
+  window.
+
 ## [0.31.0] - 2026-12-24
 
 ### Added

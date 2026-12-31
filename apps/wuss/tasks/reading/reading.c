@@ -2,9 +2,9 @@
 
 #ifdef WUSS_APP
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
-
 #include <string.h>
 
 #ifdef FORTIFY
@@ -16,6 +16,7 @@
 #include "framebuf/palettes.h"
 #include "geom/box.h"
 #include "geom/point.h"
+#include "io/fileops.h"
 #include "io/path.h"
 #include "wuss/menu.h"
 #include "wuss/message.h"
@@ -39,81 +40,36 @@ enum
 
 /* ----------------------------------------------------------------------- */
 
-/* read the whole of path into a freshly malloc'd NUL-terminated buffer,
- * less any trailing newlines; caller frees *out_text */
-static result_t reading__load_file(const char *path,
-                                   char      **out_text,
-                                   int        *out_len)
-{
-  result_t rc;
-  FILE    *f;
-  long     len;
-  char    *text;
-
-  *out_text = NULL;
-  *out_len  = 0;
-
-  f = fopen(path, "rb");
-  if (f == NULL)
-    return result_FILE_NOT_FOUND;
-
-  rc = result_FILE_NOT_FOUND;
-  if (fseek(f, 0, SEEK_END) != 0)
-    goto exit;
-
-  len = ftell(f);
-  if (len < 0 || fseek(f, 0, SEEK_SET) != 0)
-    goto exit;
-
-  rc   = result_OOM;
-  text = malloc((size_t) len + 1);
-  if (text == NULL)
-    goto exit;
-
-  if (fread(text, 1, (size_t) len, f) != (size_t) len)
-  {
-    free(text);
-    rc = result_FILE_NOT_FOUND;
-    goto exit;
-  }
-
-  /* a NUL byte means binary data, not text */
-  if (memchr(text, '\0', (size_t) len) != NULL)
-  {
-    free(text);
-    rc = result_BAD_ARG;
-    goto exit;
-  }
-
-  while (len > 0 && text[len - 1] == '\n')
-    len--;
-  text[len] = '\0';
-
-  *out_text = text;
-  *out_len  = (int) len;
-  rc        = result_OK;
-
-exit:
-  fclose(f);
-  return rc;
-}
-
-/* load the file at path into task->md, parsed as Markdown if markdown is
- * set; on failure the previous text stays shown */
+/* load the file at path, less any trailing newlines, into task->md, parsed as
+ * Markdown if markdown is set; on failure the previous text stays shown */
 static result_t reading__load_text(reading_task_t *task,
                                    const char     *path,
                                    bool            markdown)
 {
   result_t rc;
-  char    *raw;
-  int      rawlen;
+  void    *data;
+  size_t   len;
+  char    *text;
 
-  rc = reading__load_file(path, &raw, &rawlen);
+  rc = fileops_load(path, INT_MAX, &data, &len);
   if (rc != result_OK)
     return rc;
+  text = data;
 
-  rc = mdtext_set(&task->md, raw, rawlen, markdown);
-  free(raw);
+  /* a NUL byte means binary data, not text */
+  if (memchr(text, '\0', len) != NULL)
+  {
+    rc = result_BAD_ARG;
+  }
+  else
+  {
+    while (len > 0 && text[len - 1] == '\n')
+      len--;
+    text[len] = '\0';
+    rc = mdtext_set(&task->md, text, (int) len, markdown);
+  }
+
+  free(text);
   return rc;
 }
 
@@ -190,6 +146,18 @@ static void reading_reset(reading_task_t *task)
   wuss_window_invalidate_visible(task->base.window);
 }
 
+/* confdlg_applied_fn_t: the Spacing dialogue changed the style */
+static result_t reading_spacing_applied(reading_task_t *task, int old)
+{
+  NOT_USED(old);
+
+  textstyle_apply(&task->style, &task->md);
+  if (task->base.window != NULL)
+    wuss_window_invalidate_visible(task->base.window);
+
+  return result_OK;
+}
+
 static result_t reading_open_menu(reading_task_t *task)
 {
   return wuss_menu_open_at_pointer(task->base.delegate, &task->top_menu,
@@ -238,7 +206,8 @@ static result_t reading_init(reading_task_t *task)
   task->md.leading = LEADING;
 
   /* Background offers None: the standard window colour */
-  rc = textstyle_init(&task->style, wuss, 1);
+  rc = textstyle_init(&task->style, &task->base, 1,
+                      (confdlg_applied_fn_t) reading_spacing_applied);
   if (rc != result_OK)
     return rc;
   textstyle_apply(&task->style, &task->md);
@@ -256,14 +225,15 @@ static result_t reading_init(reading_task_t *task)
    * wuss_fontmenu_selected keep working */
   WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_FONT, "Font",
                       wuss_MENU_ITEM_PRE_OPEN, menu);
-  WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_SPACING, "Spacing",
-                      wuss_MENU_ITEM_NONE, &task->style.spacing_menu);
+  WUSS_MENU_ITEM_WINDOW(task->top_items, READING_MENU_SPACING, "Spacing",
+                        wuss_MENU_ITEM_PRE_OPEN,
+                        wuss_dialogue_window(task->style.spacing_dlg.dialogue));
   WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_ALIGN, "Alignment",
                       wuss_MENU_ITEM_NONE, &task->style.align_menu);
   WUSS_MENU_ITEM_MENU(task->top_items, READING_MENU_COLOURS, "Colours",
                       wuss_MENU_ITEM_NONE, &task->style.colours_menu);
-  WUSS_MENU_ITEM(task->top_items, READING_MENU_RESET, "Reset",
-                 wuss_MENU_ITEM_DASHED);
+  WUSS_MENU_ITEM_SHORTCUT(task->top_items, READING_MENU_RESET, "Reset",
+                          wuss_MENU_ITEM_DASHED, "R");
 
   WUSS_MENU_TITLE(task->top_menu, "Reading", task->top_items,
                  NELEMS(task->top_items));
@@ -273,7 +243,7 @@ static result_t reading_init(reading_task_t *task)
                                &task_place,
                                sz,
                                "Reading",
-                               (wuss_WINDOW_DEFAULT & ~wuss_WINDOW_HSCROLL) | wuss_WINDOW_NO_RESIZE_BLIT, /* paragraph reflows across the whole window, so a resize must redraw all of it, not just the newly (un)covered edge */
+                               (wuss_WINDOW_DEFAULT & ~wuss_WINDOW_HSCROLL) | wuss_WINDOW_FOCUSABLE | wuss_WINDOW_NO_RESIZE_BLIT, /* paragraph reflows across the whole window, so a resize must redraw all of it, not just the newly (un)covered edge */
                                reading_backdrop(task),
                                SIZE2D(sz.w, 220 * 4),
                                SIZE2D(0, 0),
@@ -473,7 +443,13 @@ static result_t reading_handle(wuss_window_t      *window,
     return task_close_adjust(tcx->base.wuss, tcx->base.delegate, window,
                              tcx->path, event);
 
+  case wuss_EVENT_ICON:
+  case wuss_EVENT_PRE_SHOW:
+  case wuss_EVENT_CLOSE:
+    return confdlg_event(&tcx->style.spacing_dlg, window, event);
+
   case wuss_EVENT_QUIT:
+    (void) confdlg_event(&tcx->style.spacing_dlg, window, event);
     mdfamily_release(tcx->base.wuss, &tcx->md, &tcx->fam);
     mdtext_free(&tcx->md);
     return result_OK;
@@ -489,10 +465,13 @@ static result_t reading_handle(wuss_window_t      *window,
       mdfamily_default(tcx->base.wuss, &tcx->md, &tcx->fam);
       wuss_window_invalidate_visible(window);
     }
-    return result_OK;
+    return confdlg_event(&tcx->style.spacing_dlg, window, event);
 
   case wuss_EVENT_KEY:
-    return result_WUSS_KEY_UNCLAIMED;
+    if (window != tcx->base.window) /* the Spacing dialogue */
+      return result_WUSS_KEY_UNCLAIMED;
+    return wuss_menu_dispatch_shortcut(tcx->base.delegate, &tcx->top_menu,
+                                       event);
 
   default:
     return result_OK;

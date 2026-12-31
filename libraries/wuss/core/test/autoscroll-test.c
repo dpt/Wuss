@@ -60,8 +60,13 @@ result_t wuss_autoscroll_test(const char *resources)
   point_t        bottom;
   int            moves;
   point_t        scroll;
+  int            i;
+  size_t         nbytes;
+  void          *shot;
 
   NOT_USED(resources);
+
+  shot = NULL;
 
   rc = wuss_fixture_open(&fixture, 240, 240);
   if (rc != result_OK)
@@ -178,6 +183,57 @@ result_t wuss_autoscroll_test(const char *resources)
     FAIL("scrolled after stop");
   (void) wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
 
+  printf("test: wuss_get_pointer_window finds the window under the pointer\n");
+
+  wuss_mouse_move(wuss, mid, NULL);
+  if (wuss_get_pointer_window(wuss) != window)
+    FAIL("window under the pointer not found");
+  wuss_mouse_move(wuss, POINT(239, 239), NULL);
+  if (wuss_get_pointer_window(wuss) != NULL)
+    FAIL("found a window over the bare backdrop");
+
+  wuss_window_destroy(window);
+
+  printf("test: scrolling under a drag leaves none of its box behind\n");
+
+  task = mk_task(wuss, paint_handle, &tt);
+  if (task == NULL)
+    goto Failure;
+  rc = wuss_window_create(task, &winbox, "B", wuss_WINDOW_DEFAULT,
+                          wuss_NO_BACKDROP, SIZE2D(400, 400), SIZE2D(0, 0),
+                          &window);
+  if (rc != result_OK)
+    goto Failure;
+
+  wuss_mouse_move(wuss, bottom, NULL);
+  (void) wuss_redraw(wuss);
+  rc = wuss_drag_start(window, SIZE2D(24, 24), POINT(12, 20));
+  if (rc != result_OK)
+    goto Failure;
+  rc = wuss_autoscroll_start(window, wuss_AUTOSCROLL_VERTICAL, &zones, 0);
+  if (rc != result_OK)
+    FAIL("start over painted content");
+  for (i = 0; i < 6; i++)
+  {
+    frame_at(wuss, bottom, 1000);
+    (void) wuss_redraw_dirty(wuss);
+  }
+  if (scroll_of(window).y <= 0)
+    FAIL("did not scroll under the drag");
+  (void) wuss_key(wuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
+  (void) wuss_redraw_dirty(wuss);
+
+  /* what the dirty redraws left must match a redraw from scratch */
+  nbytes = (size_t) fixture.bm.rowbytes * fixture.bm.size.h;
+  shot   = malloc(nbytes);
+  if (shot == NULL)
+    goto Failure;
+  memcpy(shot, fixture.pixels, nbytes);
+  (void) wuss_redraw(wuss);
+  if (memcmp(shot, fixture.pixels, nbytes) != 0)
+    FAIL("parts of the drag box were left behind");
+
+  free(shot);
   wuss_window_destroy(window);
   wuss_fixture_close(&fixture);
 
@@ -186,6 +242,7 @@ result_t wuss_autoscroll_test(const char *resources)
 
 Failure:
   printf("wuss_autoscroll_test: failed (rc=0x%X)\n", rc);
+  free(shot);
   wuss_fixture_close(&fixture);
 
   return result_TEST_FAILED;

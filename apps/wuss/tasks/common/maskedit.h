@@ -7,6 +7,7 @@
 
 #include "framebuf/bitmap.h"
 #include "framebuf/screen.h"
+#include "geom/box.h"
 #include "geom/point.h"
 #include "wuss/component/saveas.h"
 #include "wuss/icon-spec.h"
@@ -53,10 +54,10 @@ enum
   MASKEDIT_ICON__COUNT
 };
 
-/* The mask changed: the owner redraws its image, so that the tint follows.
- * done is non-zero once an edit is complete (not mid-drag), when the owner
- * also reapplies the mask; and when editing starts or ends. */
-typedef void (maskedit_changed_fn_t)(void *opaque, int done);
+/* An edit is complete, or editing started or ended: the owner reapplies the
+ * mask and redraws its image. Not called mid-drag, when the editor itself
+ * redraws the part of the image's window that changed. */
+typedef void (maskedit_changed_fn_t)(void *opaque);
 
 /* An 8bpp (pixelfmt_y8) mask over an owner's image, and the toolbars that
  * paint it, attached to the image's window while editing: the tools outside
@@ -95,6 +96,8 @@ typedef struct maskedit
   int                    paint; /* the grey the press paints, 0..255 */
   point_t                anchor;
   point_t                last;
+  box_t                  drawn; /* of the mask that the dragged shape covers;
+                                 * empty for none */
   point_t               *lasso; /* owned */
   int                    nlasso;
   int                    alasso;

@@ -418,7 +418,8 @@ oom:
 }
 
 /* (Re)build fm from dir's fonts, less any wuss's SYSTEM-class ones unless
- * flags has wuss_FONTMENU_SYSTEM. */
+ * flags has wuss_FONTMENU_SYSTEM, and less the proportional ones if it has
+ * wuss_FONTMENU_MONOSPACE. */
 static result_t fontmenu_build(struct wuss__fontmenu *fm,
                                const char            *dir,
                                const char            *title,
@@ -450,7 +451,10 @@ static result_t fontmenu_build(struct wuss__fontmenu *fm,
   nl.wuss     = (flags & wuss_FONTMENU_SYSTEM) != 0 ? NULL : wuss;
   nl.families = !nested && (flags & wuss_FONTMENU_FAMILIES) != 0;
 
-  rc = bmfont_enumerate(dir, collect_name, &nl);
+  if ((flags & wuss_FONTMENU_MONOSPACE) != 0)
+    rc = bmfont_enumerate_monospace(dir, collect_name, &nl);
+  else
+    rc = bmfont_enumerate(dir, collect_name, &nl);
   if (rc != result_OK)
   {
     fontmenu_names_free(&nl);

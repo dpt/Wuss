@@ -10,16 +10,20 @@
  * Each node is a rounded box titled with its class name and numbered, at the
  * title's right, by its handle plus one, which the graph never reuses, its
  * input ports as discs on its left edge and its output port on its right; a
- * sink (output type nodegraph_NO_OUTPUT) has none. Its body can list its
- * settings; see \ref wuss_nodeview_set_describe. Links are straight lines
- * from output to input. Ports and links can be coloured by type; see \ref
- * wuss_nodeview_set_type_colours.
+ * sink (output type nodegraph_NO_OUTPUT) has none. Its body can name its
+ * inputs, input i being level with line i, and list its settings; see \ref
+ * wuss_nodeview_set_describe. Links are straight lines from output to input.
+ * Ports and links can be coloured by type; see \ref
+ * wuss_nodeview_set_type_colours, and a legend can name the types; see \ref
+ * wuss_nodeview_set_legend. Behind them all is a grid, which nodes can snap
+ * to; see \ref wuss_nodeview_set_snap.
  *
  * SELECT on a node selects it and drags it about. SELECT on an output port
  * drags out a link, made when released over an input port of the same type;
  * SELECT on a linked input port lifts its link off, to drop elsewhere or
  * nowhere. A double-click on a node calls the activate callback. SELECT on
- * empty space clears the selection.
+ * empty space clears the selection. The gadget sets the window's pointer
+ * shape, a grab during a drag and over what can be dragged.
  *
  * The gadget never adds or removes nodes; the task does that, then calls
  * \ref wuss_nodeview_refresh. It does not evaluate the graph either: the
@@ -76,10 +80,11 @@ typedef result_t (wuss_nodeview_changed_fn_t)(wuss_nodeview_t *nodeview,
                                               void            *opaque);
 
 /**
- * Describe callback: fill one line of a node's settings, shown in its body
- * with the label at the left and the value at the right. Called with line 0,
- * 1, ... until it returns 0, and again whenever the node is laid out or
- * drawn, so it must be cheap.
+ * Describe callback: fill one line of a node's body, with the label at the
+ * left and the value at the right. Input i is level with line i, so give a
+ * line naming each input first, then the settings. Called with line 0, 1,
+ * ... until it returns 0, and again whenever the node is laid out or drawn,
+ * so it must be cheap.
  *
  * \param[in]  nodeview The gadget.
  * \param[in]  node     The node.
@@ -160,6 +165,18 @@ void wuss_nodeview_refresh(wuss_nodeview_t *nodeview);
 result_t wuss_nodeview_tidy(wuss_nodeview_t *nodeview);
 
 /**
+ * Move a node, e.g. one just added, to the place nearest its own where it is
+ * inside the document and clear of every other node. It stays put if it is
+ * clear already, or if the document has no room.
+ *
+ * \param[in] nodeview Handle.
+ * \param[in] node     Node to move.
+ * \return \ref result_OK, \ref result_NOT_FOUND or \ref result_OOM.
+ */
+result_t wuss_nodeview_place(wuss_nodeview_t *nodeview,
+                             nodegraph_node_t node);
+
+/**
  * \param[in] nodeview Handle.
  * \return The selected node, or nodegraph_NONE.
  */
@@ -186,6 +203,16 @@ nodegraph_node_t wuss_nodeview_node_at(const wuss_nodeview_t *nodeview,
 void wuss_nodeview_select(wuss_nodeview_t *nodeview, nodegraph_node_t node);
 
 /**
+ * Choose whether a node that a drag, \ref wuss_nodeview_tidy or \ref
+ * wuss_nodeview_place moves lands with its top left on the background's
+ * grid. Off at first. Changing it moves nothing.
+ *
+ * \param[in] nodeview Handle.
+ * \param[in] snap     Non-zero to snap to the grid.
+ */
+void wuss_nodeview_set_snap(wuss_nodeview_t *nodeview, int snap);
+
+/**
  * Colour ports and links by port type: a port or link of type t is drawn in
  * colours[t]. Types outside 0..ncolours-1 use the default colour.
  *
@@ -197,6 +224,21 @@ void wuss_nodeview_select(wuss_nodeview_t *nodeview, nodegraph_node_t node);
 void wuss_nodeview_set_type_colours(wuss_nodeview_t *nodeview,
                                     const colour_t  *colours,
                                     int              ncolours);
+
+/**
+ * Show a legend at the window's bottom left, which stays there as the graph
+ * scrolls: names[t] beside a sample of a link of type t, for each type t
+ * from 0. The gadget draws it as the window's overlay, see \ref
+ * wuss_window_set_overlay. Clicks go through it to the graph.
+ *
+ * \param[in] nodeview Handle.
+ * \param[in] names    Names indexed by port type, or NULL for no legend.
+ *                     Must outlive the gadget, or be replaced first.
+ * \param[in] nnames   Number of names.
+ */
+void wuss_nodeview_set_legend(wuss_nodeview_t   *nodeview,
+                              const char *const *names,
+                              int                nnames);
 
 /**
  * Show each node's settings in its body, as lines from \p describe; the body

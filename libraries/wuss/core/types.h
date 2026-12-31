@@ -17,6 +17,7 @@
 #include "framebuf/screen.h"
 #include "framebuf/bmfont.h"
 #include "framebuf/bmfontcache.h"
+#include "io/filetype.h"
 #include "utils/barith.h"
 
 #include "wuss/wuss.h"
@@ -518,6 +519,10 @@ struct wuss
   /* Opaque; the one Save As dialogue, made with the first wuss_saveas_t and
    * freed with the last (component/saveas.c). */
   struct wuss__saveas       *saveas;
+  /* wuss_saveas_set_drop_shape_fn's callback, or NULL; outlives saveas. */
+  wuss_pointer_shape_t     (*saveas_drop_shape)(const wuss_window_t       *window,
+                                                const wuss_iconbar_icon_t *icon,
+                                                filetype_t                 filetype);
 #endif
 #ifdef WUSS_ICONBAR
   struct
@@ -632,12 +637,15 @@ struct wuss_window
   wuss_fill_t         bg_raw; /* bg.fill as given, symbolic colours kept so a
                                * theme switch can resolve them again */
   wuss_window_flags_t flags;
+  wuss_pointer_shape_t pointer_shape; /* over the content; see
+                                       * wuss_window_set_pointer */
   wuss_stack_t        stack;  /* which wuss_t::z_order list link is on */
   point_t             scroll; /* offset into virtual content space of the
                                * content box's top-left; see wuss_window_set_scroll */
   size2d_t            doc;    /* virtual document extent, set at creation */
   size2d_t            min_doc; /* resize floor, set at creation; see
                                 * wuss__min_content */
+  size2d_t            overlay; /* 0x0 for none; see wuss_window_set_overlay */
   wuss_window_t      *focus_lender; /* gets the focus back when this window
                                      * hides holding it, or NULL; see
                                      * wuss__window_borrow_focus */

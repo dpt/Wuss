@@ -136,16 +136,16 @@ static result_t checker_init(checker_task_t *task)
                  NELEMS(task->pattern_items));
 
   WUSS_MENU_ITEM_MENU(task->menu_items, CHECKER_MENU_PATTERN, "Pattern",
-                      wuss_MENU_ITEM_DASHED, &task->pattern_menu);
+                      wuss_MENU_ITEM_NONE, &task->pattern_menu);
 
   WUSS_MENU_ITEM_MENU(task->menu_items, CHECKER_MENU_COLOURS, "Colours",
                       wuss_MENU_ITEM_NONE, &task->colours.menu);
 
   WUSS_MENU_ITEM(task->menu_items, CHECKER_MENU_SWAP, "Swap colours",
-                 wuss_MENU_ITEM_NONE);
+                 wuss_MENU_ITEM_DASHED);
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, CHECKER_MENU_RANDOMISE,
-                          "Randomise", wuss_MENU_ITEM_DASHED, "^R");
+                          "Randomise", wuss_MENU_ITEM_NONE, "^R");
 
   WUSS_MENU_ITEM_SHORTCUT(task->menu_items, CHECKER_MENU_RESET, "Reset",
                           wuss_MENU_ITEM_NONE, "R");

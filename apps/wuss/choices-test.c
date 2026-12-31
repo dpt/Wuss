@@ -1,4 +1,4 @@
-/* choices-test.c -- choices file parse and format tests */
+/* choices-test.c -- choices file parse, format, save and load tests */
 
 #include <stdio.h>
 #include <string.h>
@@ -10,8 +10,34 @@
 
 #ifdef WUSS_APP
 
-/* the parser and formatter are static: test them in place, with no file */
+#include "io/fileops.h"
+#include "io/path.h"
+
+#define CHOICES_TEST_ROOT "wuss-choices-test-root"
+
+/* Stands in for path_user_config in choices.c, so that no test can touch the
+ * user's own choices file. NULL for no config directory. */
+static const char *choices_test_dir = CHOICES_TEST_ROOT;
+
+static int choices_test_user_config(const char *app, char *out, size_t cap)
+{
+  int n;
+
+  NOT_USED(app);
+
+  if (choices_test_dir == NULL)
+    return 0;
+
+  n = snprintf(out, cap, "%s", choices_test_dir);
+  return n >= 0 && (size_t) n < cap;
+}
+
+#define path_user_config choices_test_user_config
+
+/* the parser and formatter are static: test them in place */
 #include "choices.c"
+
+#undef path_user_config
 
 /* tasks.c is not linked here; choices.c reads only g_tasks.wuss, when a save
  * fails */
@@ -43,8 +69,129 @@ static int choices_test_differ_count(void)
   return n;
 }
 
+/* Set every member of g_choices to a value other than its default. Strings
+ * are as long as their members allow. */
+static void choices_test_change_all(void)
+{
+  int                  i;
+  const choices_key_t *k;
+  char                *p;
+
+  g_choices = choices_defaults;
+  for (i = 0; i < (int) NELEMS(choices_keys); i++)
+  {
+    k = &choices_keys[i];
+    p = (char *) &g_choices + k->offset;
+    switch (k->kind)
+    {
+    case CHOICES_BOOL:
+      *(unsigned int *) p ^= k->bit;
+      break;
+
+    case CHOICES_INT:
+      *(int *) p = (*(int *) p != k->max) ? k->max : k->min;
+      break;
+
+    case CHOICES_DEPTH:
+      *(int *) p = app_DEPTH_GREY256;
+      break;
+
+    case CHOICES_STRING:
+      memset(p, 'x', k->size - 1);
+      p[1]           = ' '; /* a space, '=' and '#' must all survive */
+      p[2]           = '=';
+      p[3]           = '#';
+      p[k->size - 1] = '\0';
+      break;
+    }
+  }
+}
+
+/* Save, load and reset through a real file in CHOICES_TEST_ROOT, which the
+ * caller makes and deletes. */
+static result_t choices_test_file(void)
+{
+  static const int nkeys = (int) NELEMS(choices_keys);
+
+  choices_t            saved;
+  char                 path[DPTLIB_MAXPATH];
+  char                 want[128];
+  char                 got[128];
+  int                  i;
+  const choices_key_t *k;
+
+  printf("test: a missing file loads the defaults\n");
+
+  choices_test_change_all();
+  choices_load(true);
+  if (choices_test_differ_count() != 0 || choices_path() == NULL)
+    return result_TEST_FAILED;
+  strcpy(path, choices_path());
+
+  printf("test: every key survives a save and a load\n");
+
+  choices_test_change_all();
+  if (choices_test_differ_count() != nkeys)
+    return result_TEST_FAILED;
+  saved = g_choices;
+  if (choices_save() != result_OK)
+    return result_TEST_FAILED;
+  choices_load(true);
+  for (i = 0; i < nkeys; i++)
+  {
+    k = &choices_keys[i];
+    choices_format(k, (const char *) &saved + k->offset, want, sizeof(want));
+    choices_format(k, (const char *) &g_choices + k->offset, got,
+                   sizeof(got));
+    if (strcmp(want, got) != 0)
+    {
+      printf("%s: saved \"%s\", loaded \"%s\"\n", k->key, want, got);
+      return result_TEST_FAILED;
+    }
+  }
+
+  printf("test: a member put back to its default leaves the file\n");
+
+  g_choices           = choices_defaults;
+  g_choices.res_width = 1024;
+  if (choices_save() != result_OK)
+    return result_TEST_FAILED;
+  choices_load(true);
+  if (choices_test_differ_count() != 1 || g_choices.res_width != 1024)
+    return result_TEST_FAILED;
+
+  printf("test: without use_file, save and reset leave the file alone\n");
+
+  choices_load(false);
+  if (choices_test_differ_count() != 0 || choices_file_path("Pins") != NULL)
+    return result_TEST_FAILED;
+  g_choices.res_width = 800;
+  if (choices_save() != result_OK)
+    return result_TEST_FAILED;
+  choices_reset();
+  choices_load(true);
+  if (choices_test_differ_count() != 1 || g_choices.res_width != 1024)
+    return result_TEST_FAILED;
+
+  printf("test: reset deletes the file and restores the defaults\n");
+
+  choices_reset();
+  if (choices_test_differ_count() != 0 || path_exists(path))
+    return result_TEST_FAILED;
+
+  printf("test: a save with no config directory reports an error\n");
+
+  choices_test_dir = NULL;
+  if (choices_save() == result_OK)
+    return result_TEST_FAILED;
+
+  return result_TEST_PASSED;
+}
+
 result_t choices_test(const char *resources)
 {
+  result_t rc;
+
   static const struct
   {
     const char *key;
@@ -122,6 +269,16 @@ result_t choices_test(const char *resources)
   }
   g_choices = parsed;
   if (choices_test_differ_count() != 3)
+    goto Failure;
+
+  (void) fileops_delete(CHOICES_TEST_ROOT); /* left by a run that died */
+  if (fileops_mkdir(CHOICES_TEST_ROOT) != result_OK)
+    goto Failure;
+  rc = choices_test_file();
+  choices_test_dir = CHOICES_TEST_ROOT;
+  choices_load(false);
+  (void) fileops_delete(CHOICES_TEST_ROOT);
+  if (rc != result_TEST_PASSED)
     goto Failure;
 
   g_choices = choices_defaults;

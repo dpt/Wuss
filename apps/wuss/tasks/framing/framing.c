@@ -590,6 +590,7 @@ static void framing_drag_end(framing_task_t *task)
     return;
 
   task->dragging = 0;
+  wuss_window_set_pointer(task->base.window, wuss_POINTER_SHAPE_ARROW);
   framing_end(task);
 }
 
@@ -1699,6 +1700,7 @@ static result_t framing_drag(framing_task_t *task, point_t p)
       return rc;
     task->pressed  = 1;
     task->dragging = 1;
+    wuss_window_set_pointer(task->base.window, wuss_POINTER_SHAPE_GRAB);
   }
 
   delta = POINT(p.x - task->press.x - task->dragged.x,
@@ -1775,6 +1777,7 @@ static result_t framing_cancel(framing_task_t *task)
   if (task->dragging)
   {
     task->dragging = 0;
+    wuss_window_set_pointer(task->base.window, wuss_POINTER_SHAPE_ARROW);
     framing_history_cancel(&task->history, &task->doc);
     framing_menu_update(task);
     wuss_window_invalidate_visible(task->base.window);
@@ -1938,6 +1941,14 @@ static result_t framing_press(framing_task_t     *task,
   return result_OK;
 }
 
+/* The pointer is a grab over an image */
+static void framing_hover(framing_task_t *task, point_t p)
+{
+  wuss_window_set_pointer(task->base.window, framing_hit(task, p) >= 0
+                                             ? wuss_POINTER_SHAPE_GRAB
+                                             : wuss_POINTER_SHAPE_ARROW);
+}
+
 static result_t framing_mouse(framing_task_t     *task,
                               const wuss_event_t *event)
 {
@@ -1953,17 +1964,25 @@ static result_t framing_mouse(framing_task_t     *task,
   case wuss_MOUSE_MOVE:
     /* hover moves carry no button state: only a captured move is a drag */
     if (!wuss_is_capturing(task->base.wuss))
+    {
       framing_drag_end(task);
+      framing_hover(task, p);
+    }
     else if (task->band.active)
+    {
       wuss_rubberband_to(&task->band, task->base.window, p);
+    }
     else if (task->pressed)
+    {
       return framing_drag(task, p);
+    }
     return result_OK;
 
   case wuss_MOUSE_UP:
     if (task->band.active)
       framing_band_end(task);
     framing_drag_end(task);
+    framing_hover(task, p);
     return result_OK;
 
   default:

@@ -446,6 +446,25 @@ void wuss_window_set_stack(wuss_window_t *window, wuss_stack_t stack);
 void wuss_window_set_text(wuss_window_t *window, int text);
 
 /**
+ * Set the pointer shape for a window's content, away from its icons. A task
+ * whose content varies calls this from each wuss_MOUSE_MOVE, e.g. with
+ * wuss_POINTER_SHAPE_GRAB over what can be dragged. Until the release of a
+ * press on the content, wuss_POINTER_SHAPE_GRAB applies outside it too. The
+ * pointer shape follows from the next wuss_get_pointer_shape.
+ *
+ * During a core drag (see wuss_drag_start) the shape is a grab everywhere,
+ * unless the window that started the drag has wuss_POINTER_SHAPE_COPY or
+ * wuss_POINTER_SHAPE_NO_ENTRY set, to show what a drop would do. Its task
+ * sets these from wuss_EVENT_IDLE and clears them on wuss_EVENT_DRAG_END.
+ *
+ * \param[in] window Window to change.
+ * \param[in] shape  Shape to give, or wuss_POINTER_SHAPE_ARROW (the initial
+ *                   state) to leave it to the window's flags.
+ */
+void wuss_window_set_pointer(wuss_window_t       *window,
+                             wuss_pointer_shape_t shape);
+
+/**
  * Fetch a window's current visible (on-screen) bounds: its full footprint,
  * including any titlebar/outline furniture, not just its content area.
  *
@@ -531,6 +550,20 @@ void wuss_window_get_scroll(const wuss_window_t *window, point_t *p);
  *                   into view.
  */
 void wuss_window_scroll_by(wuss_window_t *window, point_t delta);
+
+/**
+ * Tell wuss that the task draws something, such as a legend, that stays at
+ * the bottom left of the content area while the document scrolls beneath it.
+ * Scrolling and resizing reuse the pixels already on screen, so wuss then
+ * repaints the overlay's old and new places. The task draws the overlay
+ * itself, last in its redraw. This invalidates nothing, so a redraw can call
+ * it with the size it is about to draw.
+ *
+ * \param[in] window Window with the overlay.
+ * \param[in] size   Overlay's size, measured from the content area's bottom
+ *                   left, or 0 by 0 for none, as at creation.
+ */
+void wuss_window_set_overlay(wuss_window_t *window, size2d_t size);
 
 /**
  * Change a window's background, invalidating its content area so the next

@@ -25,7 +25,8 @@
  * size, e.g. "ptr_caret14" */
 static const char *const g_pointer_shapes[] =
 {
-  "arrow", "caret", "menu", "grab"
+  "arrow", "caret", "menu", "grab", "resize", "cross", "point", "noentry",
+  "dropper", "hresize", "copy"
 };
 
 static const int g_pointer_sizes[POINTER_NSIZES] = { 11, 14, 17, 20, 23 };
@@ -33,6 +34,10 @@ static const int g_pointer_sizes[POINTER_NSIZES] = { 11, 14, 17, 20, 23 };
 /* the menu pointer's hotspot is the left end of its arrow's shaft, this far
  * down, per size */
 static const int g_pointer_menu_y[POINTER_NSIZES] = { 2, 2, 2, 3, 3 };
+
+/* the pointing hand's hotspot is its fingertip, at the top and this far
+ * across, per size */
+static const int g_pointer_point_x[POINTER_NSIZES] = { 3, 4, 4, 4, 4 };
 
 /* g_pointer::flags bits */
 enum
@@ -193,6 +198,14 @@ const bitmap_t *pointer_image(bool busy, point_t *hotspot)
   else if (shape == wuss_POINTER_SHAPE_MENU)
   {
     hotspot->y = g_pointer_menu_y[z];
+  }
+  else if (shape == wuss_POINTER_SHAPE_POINT)
+  {
+    hotspot->x = g_pointer_point_x[z];
+  }
+  else if (shape == wuss_POINTER_SHAPE_EYEDROPPER)
+  {
+    hotspot->y = image->size.h - 1; /* clear, just off the tip */
   }
   else if (shape != wuss_POINTER_SHAPE_ARROW)
   {

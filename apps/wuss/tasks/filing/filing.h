@@ -35,6 +35,7 @@ enum
   FILING_MENU_OPTIONS,
   FILING_MENU_NEW_DIRECTORY,
   FILING_MENU_OPEN_PARENT,
+  FILING_MENU_REFRESH,
 #ifdef __EMSCRIPTEN__
   FILING_MENU_DOWNLOAD,
 #endif
@@ -164,6 +165,34 @@ typedef result_t (*filing_open_with_fn_t)(const char *name,
 void filing_set_open_with_fns(filing_editors_fn_t   editors,
                               filing_open_with_fn_t open);
 
+/* The pointer for a drag of an item over window, which is another task's:
+ * wuss_POINTER_SHAPE_COPY if it takes the item, wuss_POINTER_SHAPE_NO_ENTRY if
+ * it does not, or wuss_POINTER_SHAPE_ARROW, for a plain grab, if that is not
+ * known. type is the item's filetype, for a file. */
+typedef wuss_pointer_shape_t (*filing_drop_shape_fn_t)(const wuss_window_t *window,
+                                                       filetype_t type,
+                                                       int        is_dir);
+
+/* Set the function a Filer calls during a drag over other tasks' windows.
+ * With none set, the pointer stays a grab there.
+ *
+ * \param[in] fn Drop shape function, or NULL for none. */
+void filing_set_drop_shape_fn(filing_drop_shape_fn_t fn);
+
+/* Whether the installed Filer takes a drop on window, the window under the
+ * pointer: it is a directory window, or the icon bar with the pointer over the
+ * Filer's icon. */
+int filing_takes_drop(const wuss_window_t *window);
+
+/* The pointer for another task's drag of the item at path over window, the
+ * window under the pointer. A drop sends a wuss_MESSAGE_DATA_LOAD, which
+ * copies the item into the window's directory, or into the root for the icon
+ * bar icon: wuss_POINTER_SHAPE_COPY, or wuss_POINTER_SHAPE_NO_ENTRY if the
+ * item is already there or is a directory that would go inside itself. It is
+ * wuss_POINTER_SHAPE_ARROW where filing_takes_drop is 0. */
+wuss_pointer_shape_t filing_load_shape(const wuss_window_t *window,
+                                       const char          *path);
+
 /* The most rows the "Open with" submenu shows */
 #define FILING_OPEN_WITH_MAX 16
 
@@ -187,6 +216,27 @@ int filing_editors_common(const filetype_t *types,
                           int              *nspecific,
                           int              *ndefault);
 
+/* ponytail: a selection of more distinct filetypes than this shades Open
+ * with. Raise it if that ever bites */
+#define FILING_OPEN_WITH_TYPES 16
+
+/* Add type to the *ntypes distinct types in types (capacity
+ * FILING_OPEN_WITH_TYPES), if it is not there yet. Returns 0 if types is
+ * full, else 1. */
+int filing_open_with_add_type(filetype_t *types,
+                              int        *ntypes,
+                              filetype_t  type);
+
+/* Fill items (capacity FILING_OPEN_WITH_MAX), the rows of the "Open with"
+ * submenu menu, with the apps that can open every one of the ntypes types.
+ * Each row's text is the app's name. Dividers set the default app (first)
+ * and the apps that take any type (last) apart from the rest. Returns the
+ * number of rows. */
+int filing_open_with_fill(const filetype_t *types,
+                          int               ntypes,
+                          wuss_menu_item_t *items,
+                          wuss_menu_t      *menu);
+
 /* window D's task: a RISC OS-style Filer. A System menu row and an icon bar
  * icon both open (or, if already open, bring to the front) a window on the
  * root directory (see filing_set_root); each subsequent window is opened by
@@ -200,7 +250,8 @@ int filing_editors_common(const filetype_t *types,
  * item out of a window starts a core drag. When it ends over another Filer
  * window the item is copied into that directory, or with Shift held moved;
  * a selected item takes the rest of the selection with it, and an ADJUST
- * drag closes the window it came from.
+ * drag closes the window it came from. The icon bar icon takes drops for the
+ * root directory in the same way, whether or not its window is open.
  * When a file's drag ends over a window of another task, the Filer sends
  * that window a wuss_MESSAGE_DATA_LOAD whose payload is the file's full path
  * as a NUL-terminated string.
@@ -210,9 +261,10 @@ int filing_editors_common(const filetype_t *types,
  * target (see wuss/message.h) it validates the dropped leafname, treats an
  * over-long resulting path as an error, overwrites an existing file of the
  * same name silently, and rescans its listing on DataLoad and whenever a
- * window opens; the drop point within the window is ignored, so a file
- * always lands in that window's own directory regardless of where it was
- * dropped. */
+ * window opens. A DataLoad of an item from elsewhere, such as a pin, copies
+ * it into the directory, as a drag between windows does. The drop point
+ * within the window is ignored, so a file always lands in that window's own
+ * directory regardless of where it was dropped. */
 typedef struct filing_task filing_task_t;
 
 typedef struct filing_window
@@ -246,6 +298,9 @@ struct filing_task
 
   char                   drag_path[DPTLIB_MAXPATH]; /* file being dragged,
                                        * or "" */
+  wuss_window_t         *drag_from; /* window drag_path is dragged from */
+  filetype_t             drag_type; /* of the file at drag_path */
+  int                    drag_is_dir; /* non-zero if drag_path is a directory */
   wuss_window_t         *load_close; /* window to close once load_ref is
                                       * acknowledged */
 
@@ -268,7 +323,6 @@ struct filing_task
   wuss_menu_t            access_menu;
   /* the submenu on FILING_SEL_MENU_OPEN_WITH: one row per app that can open
    * every selected file, rebuilt by filing_menu_update */
-  const char            *open_with_names[FILING_OPEN_WITH_MAX];
   wuss_menu_item_t       open_with_items[FILING_OPEN_WITH_MAX];
   wuss_menu_t            open_with_menu;
   wuss_window_t         *confirm_window; /* window a Delete or Stamp awaits

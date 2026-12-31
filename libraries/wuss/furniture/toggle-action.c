@@ -251,6 +251,7 @@ void wuss__furniture_toggle_size(wuss_window_t *window, int safe)
       wuss__invalidate_clipped(window, &exposed[i]);
     /* furniture always reflows -- repaint it at the new position outright. */
     wuss__furniture_invalidate(window);
+    wuss__overlay_repaint(window, &before_content, dx, dy);
   }
   else
   {

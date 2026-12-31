@@ -186,7 +186,7 @@ static result_t painting_saveas_save(const char *path, void *opaque)
   pt = opaque;
 
   rc = bitmap_save_png(NULL, paintingdoc_bitmap(pt->doc), path);
-  if (rc != result_OK)
+  if (rc != result_OK || wuss_saveas_is_unsafe(pt->base.saveas))
     return rc;
 
   painting_set_path(pt, path);
@@ -516,7 +516,7 @@ static result_t painting_build(painting_task_t            *task,
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PAINTING_EDIT_COPY, "Copy",
                           wuss_MENU_ITEM_NONE, "^C");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PAINTING_EDIT_PASTE, "Paste",
-                          wuss_MENU_ITEM_DASHED, "^V");
+                          wuss_MENU_ITEM_NONE, "^V");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PAINTING_EDIT_FILL, "Fill",
                           wuss_MENU_ITEM_NONE, "F");
   WUSS_MENU_ITEM_SHORTCUT(task->edit_items, PAINTING_EDIT_CLEAR, "Clear",
@@ -589,7 +589,7 @@ static result_t painting_build(painting_task_t            *task,
 
   WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_ADD, "Add foreground",
                  wuss_MENU_ITEM_NONE);
-  WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_EDIT, "Edit colour",
+  WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_EDIT, "Edit colour...",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(task->pal_items, PAINTING_PAL_REMOVE, "Remove colour",
                  wuss_MENU_ITEM_NONE);
@@ -955,6 +955,33 @@ static int painting_locked(const painting_task_t *pt)
   return paintingdoc_layer_get(pt->doc, paintingdoc_layer(pt->doc))->locked;
 }
 
+/* a locked layer takes no paint: only the tools that select or pick act on
+ * it */
+static int painting_tool_barred(const painting_task_t *pt)
+{
+  return painting_locked(pt) && pt->tool != painting_TOOL_PICK &&
+         pt->tool != painting_TOOL_WAND && !painting_is_selector(pt);
+}
+
+/* suit the pointer over the canvas to the tool */
+static void painting_update_pointer(const painting_task_t *pt)
+{
+  wuss_pointer_shape_t shape;
+
+  if (painting_tool_barred(pt))
+    shape = wuss_POINTER_SHAPE_NO_ENTRY;
+  else if (pt->tool == painting_TOOL_PICK)
+    shape = wuss_POINTER_SHAPE_EYEDROPPER;
+  else if (pt->tool != painting_TOOL_MOVE)
+    shape = wuss_POINTER_SHAPE_CROSSHAIR;
+  else if (pt->held || paintingdoc_has_selection(pt->doc))
+    shape = wuss_POINTER_SHAPE_GRAB; /* it drags the selection from anywhere */
+  else
+    shape = wuss_POINTER_SHAPE_ARROW;
+
+  wuss_window_set_pointer(pt->base.window, shape);
+}
+
 /* a MOVE always reports the SELECT button, hovering or not, so a stroke in
  * progress is tracked in pt->held instead */
 static result_t painting_mouse(painting_task_t    *pt,
@@ -1006,10 +1033,7 @@ static result_t painting_mouse(painting_task_t    *pt,
         !(event->data.mouse.button & (wuss_BUTTON_SELECT | wuss_BUTTON_ADJUST)))
       return result_OK;
 
-    /* a locked layer takes no paint: only the tools that select or pick act
-     * on it */
-    if (painting_locked(pt) && pt->tool != painting_TOOL_PICK &&
-        pt->tool != painting_TOOL_WAND && !painting_is_selector(pt))
+    if (painting_tool_barred(pt))
       return result_OK;
 
     pt->held   = (event->data.mouse.button & wuss_BUTTON_SELECT) ?
@@ -1901,6 +1925,10 @@ static result_t painting_handle(wuss_window_t      *window,
     return painting_redraw(pt, event);
 
   case wuss_EVENT_MOUSE:
+  {
+    result_t rc;
+    box_t    dirty;
+
     if (event->data.mouse.action == wuss_MOUSE_DOWN &&
         (event->data.mouse.button & wuss_BUTTON_MENU))
       return window == pt->base.window ? painting_menu_open(pt) : result_OK;
@@ -1909,9 +1937,6 @@ static result_t painting_handle(wuss_window_t      *window,
       return painting_optionbar_mouse(pt, event);
     if (window == pt->layerbar)
     {
-      result_t rc;
-      box_t    dirty;
-
       rc = painting_layerbar_mouse(pt, event, &dirty);
       if (rc == result_OK && !box_is_empty(&dirty))
         rc = painting_changed(pt, paintingdoc_bitmap(pt->doc)->size, &dirty);
@@ -1919,7 +1944,12 @@ static result_t painting_handle(wuss_window_t      *window,
     }
     if (window != pt->base.window)
       return result_OK; /* between the bars' buttons, or on the tone editor */
-    return painting_mouse(pt, event);
+
+    rc = painting_mouse(pt, event);
+    /* here, as a press or release can leave painting_mouse early */
+    painting_update_pointer(pt);
+    return rc;
+  }
 
   case wuss_EVENT_ICON:
     if (window == pt->layerbar)
@@ -1963,8 +1993,9 @@ static result_t painting_handle(wuss_window_t      *window,
     if (event->data.key.code == wuss_KEY_TAB)
       return painting_view_all(pt);
 
-    return painting_key(pt, event->data.key.code,
-                        event->data.key.modifiers);
+    rc = painting_key(pt, event->data.key.code, event->data.key.modifiers);
+    painting_update_pointer(pt); /* it may have changed the tool */
+    return rc;
   }
 
   case wuss_EVENT_MENU_CLOSED:

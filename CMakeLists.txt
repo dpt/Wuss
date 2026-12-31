@@ -12,7 +12,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build, options are: Debug Release RelWithDebInfo MinSizeRel." FORCE)
 endif()
 
-project(Wuss VERSION 0.31.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
+project(Wuss VERSION 0.32.0 DESCRIPTION "Minimal window manager" LANGUAGES C)
 
 # version string for proginfo windows
 add_compile_definitions("WUSS_VERSION=\"${PROJECT_VERSION}\"")
@@ -25,9 +25,15 @@ endif()
 # Release builds optimise for size: -O3 made the code 40% larger for no gain
 # outside the pixel loops. DPTLib's framebuf code gets -O3 back below, after
 # it is fetched. Not on RISC OS, where GCC's -Os crashes (see riscos.cmake).
-# The option comes after CMAKE_C_FLAGS_RELEASE, so it beats its -O3.
+# The option comes after CMAKE_C_FLAGS_RELEASE, so it beats its -O3. Clang's
+# -Oz is a further 8% smaller than its -Os.
 if(NOT TARGET_RISCOS)
-    add_compile_options($<$<CONFIG:Release>:-Os>)
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+        set(WUSS_SIZE_FLAG -Oz)
+    else()
+        set(WUSS_SIZE_FLAG -Os)
+    endif()
+    add_compile_options($<$<CONFIG:Release>:${WUSS_SIZE_FLAG}>)
 endif()
 
 find_program(CCACHE_FOUND ccache)
@@ -69,15 +75,19 @@ endif()
 include(FetchContent)
 FetchContent_Declare(dptlib
                      GIT_REPOSITORY https://github.com/dpt/DPTLib.git
-                     GIT_TAG 0.15.0)
+                     GIT_TAG 0.16.0)
 FetchContent_MakeAvailable(dptlib)
 
 # The pixel loops (framebuf) keep -O3 for speed. Source options come after
-# the directory's -Os, so they win. DPTLib lists its sources relative to its
-# own directory.
+# the directory's size option, so they win. The files excluded here load, save
+# or set up rather than draw. DPTLib lists its sources relative to its own
+# directory.
 if(NOT TARGET_RISCOS)
     get_target_property(dptlib_srcs DPTLib SOURCES)
     list(FILTER dptlib_srcs INCLUDE REGEX "^libraries/framebuf/.*\\.c$")
+    list(FILTER dptlib_srcs EXCLUDE REGEX "/bitmap/(anim|bitmap|compress|content-bounds|load|load-gif|load-jpeg|save|save-gif)\\.c$")
+    list(FILTER dptlib_srcs EXCLUDE REGEX "/bmfont/(cache|enumerate|family)\\.c$")
+    list(FILTER dptlib_srcs EXCLUDE REGEX "/(bordertiles|colour|kmeans|octree|palettes|quadtile)\\.c$|/pixelmap/build\\.c$")
     # relative paths would resolve against this directory, not DPTLib's
     list(TRANSFORM dptlib_srcs PREPEND "${dptlib_SOURCE_DIR}/")
     set_source_files_properties(${dptlib_srcs}
@@ -114,7 +124,7 @@ endif()
 add_library(WussLib)
 
 set_target_properties(WussLib PROPERTIES
-    VERSION 0.31.0
+    VERSION 0.32.0
     DESCRIPTION "Wuss window manager library"
     C_STANDARD 99
     PREFIX ""  # remove 'lib' prefix
@@ -260,11 +270,13 @@ set(WUSS_CORE_SOURCES
     libraries/wuss/core/window/resize.c
     libraries/wuss/core/window/restack.c
     libraries/wuss/core/window/set-stack.c
+    libraries/wuss/core/window/set-pointer.c
     libraries/wuss/core/window/set-text.c
     libraries/wuss/core/window/z-order.c
     libraries/wuss/core/window/set-background.c
     libraries/wuss/core/window/set-doc.c
     libraries/wuss/core/window/set-min-size.c
+    libraries/wuss/core/window/set-overlay.c
     libraries/wuss/core/window/set-hidden.c
     libraries/wuss/core/window/set-scroll.c
     libraries/wuss/core/window/set-title.c
@@ -454,6 +466,7 @@ if(BUILD_TESTS)
     set(TEST_SOURCES
         apps/test/main.c
         libraries/wuss/test/api-test.c
+        libraries/wuss/test/flowing-sim-test.c
         libraries/wuss/test/gridview-bench-test.c
         libraries/wuss/test/hexing-doc-test.c
         libraries/wuss/test/painting-doc-test.c
@@ -476,6 +489,7 @@ if(BUILD_TESTS)
         libraries/wuss/component/test/dcs-test.c
         libraries/wuss/component/test/scaleview-test.c
         libraries/wuss/component/test/error-test.c
+        libraries/wuss/component/test/info-test.c
         libraries/wuss/component/test/colourpicker-test.c
         libraries/wuss/component/test/colourramp-test.c
         libraries/wuss/core/test/pointer-test.c
@@ -500,6 +514,8 @@ if(BUILD_TESTS)
         libraries/wuss/core/test/pane-test.c
         libraries/wuss/furniture/test/furniture-test.c
         libraries/wuss/furniture/test/toolsprites-test.c
+        apps/wuss/tasks/flowing/flowing-sim.c
+        apps/wuss/tasks/flowing/flowing-sim.h
         apps/wuss/tasks/hexing/hexing-doc.c
         apps/wuss/tasks/hexing/hexing-doc.h
         apps/wuss/tasks/lettering/lettering-face.c
@@ -507,8 +523,13 @@ if(BUILD_TESTS)
         apps/wuss/tasks/lettering/lettering-face-test.c
         apps/wuss/tasks/painting/painting-doc.c
         apps/wuss/tasks/painting/painting-doc.h
+        apps/wuss/tasks/texturing/texturing-expr.c
+        apps/wuss/tasks/texturing/texturing-expr.h
+        apps/wuss/tasks/texturing/texturing-file.c
+        apps/wuss/tasks/texturing/texturing-file.h
         apps/wuss/tasks/texturing/texturing-gen.c
         apps/wuss/tasks/texturing/texturing-gen.h
+        apps/wuss/tasks/common/effectstack-apply.c
         apps/wuss/tasks/filing/filing-test.c
         apps/wuss/choices-test.c
         apps/wuss/tasks/common/textstyle-test.c
@@ -531,9 +552,12 @@ if(BUILD_TESTS)
 
         # the shared text style menus, built as in the app, for their test
         list(APPEND TEST_SOURCES
+            apps/wuss/tasks/common/confdlg.c
+            apps/wuss/tasks/common/confdlg.h
             apps/wuss/tasks/common/textstyle.c
             apps/wuss/tasks/common/textstyle.h)
         set_source_files_properties(
+            apps/wuss/tasks/common/confdlg.c
             apps/wuss/tasks/common/textstyle.c
             apps/wuss/tasks/common/textstyle-test.c
             PROPERTIES COMPILE_DEFINITIONS WUSS_APP)
@@ -650,6 +674,9 @@ if(BUILD_APPS)
         apps/wuss/tasks/painting/painting-tools.h
         apps/wuss/tasks/palette/palette.c
         apps/wuss/tasks/fireworks/fireworks.c
+        apps/wuss/tasks/flowing/flowing.c
+        apps/wuss/tasks/flowing/flowing-sim.c
+        apps/wuss/tasks/flowing/flowing-sim.h
         apps/wuss/tasks/pinboard/pinboard.c
         apps/wuss/tasks/framing/framing-arrange.c
         apps/wuss/tasks/framing/framing-arrange.h
@@ -657,8 +684,10 @@ if(BUILD_APPS)
         apps/wuss/tasks/framing/framing-frame.h
         apps/wuss/tasks/framing/framing-history.c
         apps/wuss/tasks/framing/framing-history.h
+        apps/wuss/tasks/extracting/extracting.c
         apps/wuss/tasks/framing/framing.c
         apps/wuss/tasks/hexing/hexing.c
+        apps/wuss/tasks/bordering/bordering.c
         apps/wuss/tasks/hexing/hexing-doc.c
         apps/wuss/tasks/hexing/hexing-doc.h
         apps/wuss/tasks/jottings/jottings.c
@@ -672,13 +701,20 @@ if(BUILD_APPS)
         apps/wuss/tasks/orbing/orbing.c
         apps/wuss/tasks/reading/reading.c
         apps/wuss/tasks/resizing/resizing.c
+        apps/wuss/tasks/sparking/sparking.c
+        apps/wuss/tasks/synthesising/synthesising.c
         apps/wuss/tasks/tagging/tagging.c
         apps/wuss/tasks/texturing/texturing.c
+        apps/wuss/tasks/texturing/texturing-expr.c
+        apps/wuss/tasks/texturing/texturing-expr.h
+        apps/wuss/tasks/texturing/texturing-file.c
+        apps/wuss/tasks/texturing/texturing-file.h
         apps/wuss/tasks/texturing/texturing-gen.c
         apps/wuss/tasks/texturing/texturing-gen.h
         apps/wuss/tasks/common/confdlg.c
         apps/wuss/tasks/common/confdlg.h
         apps/wuss/tasks/common/effectstack.c
+        apps/wuss/tasks/common/effectstack-apply.c
         apps/wuss/tasks/common/effectstack.h
         apps/wuss/tasks/common/effectstack-edit.c
         apps/wuss/tasks/common/effectstack-edit.h
@@ -739,7 +775,9 @@ if(BUILD_APPS)
     if(NOT MSVC)
         target_compile_options(wuss PRIVATE -ffunction-sections -fdata-sections)
         if(APPLE)
-            target_link_options(wuss PRIVATE -Wl,-dead_strip)
+            # nothing looks up the app's symbols, so omit the export table
+            target_link_options(wuss PRIVATE
+                -Wl,-dead_strip -Wl,-no_exported_symbols)
         elseif(NOT EMSCRIPTEN AND NOT TARGET_RISCOS)
             # Not on RISC OS: it strips startup code the SCL stubs need,
             # giving "Branch through zero" before main
@@ -918,8 +956,13 @@ if(BUILD_APPS)
                 DESTINATION ${WUSS_APP_RES}/bmfonts)
         # fixup_bundle copies the dylibs into Contents/Frameworks and
         # rewrites install names, which breaks the linker's ad-hoc
-        # signature, so sign again: arm64 will not run unsigned code
+        # signature, so sign again: arm64 will not run unsigned code. Strip
+        # first, as cmake --install --strip skips bundles. The build
+        # directory's copy keeps its symbols.
         install(CODE "
+            execute_process(COMMAND strip
+                            \"\${CMAKE_INSTALL_PREFIX}/Wuss.app/Contents/MacOS/Wuss\"
+                            COMMAND_ERROR_IS_FATAL ANY)
             include(BundleUtilities)
             set(BU_CHMOD_BUNDLE_ITEMS ON)
             fixup_bundle(\"\${CMAKE_INSTALL_PREFIX}/Wuss.app\" \"\" \"\")

@@ -139,6 +139,51 @@ static result_t mouse_move(wuss_t *wuss, point_t p, wuss_window_t **hit)
   }
 #endif
 
+#ifdef WUSS_ICONS
+  /* A DRAGGABLE starts a core drag once the pointer clears drag_threshold_px
+   * from the DOWN that pressed it; a plain click (no movement past the
+   * threshold) leaves it as an ordinary icon press, released and delivered as
+   * wuss_EVENT_ICON on MOUSE_UP as usual. This comes before any hit test: a
+   * fast pointer can leave the icon's window in a single move. */
+  if (wuss->pressed.icon != NULL &&
+      wuss->pressed.icon->spec.type == wuss_ICON_TYPE_DRAGGABLE)
+  {
+    wuss_icon_t *icon;
+
+    icon = wuss->pressed.icon;
+    win  = wuss->pressed.window;
+
+    if (wuss_drag_past_threshold(wuss, wuss->pressed.point, p))
+    {
+      box_t   box;
+      point_t origin;
+      point_t hotspot;
+
+      box     = icon->spec.bbox;
+      origin  = wuss__screen_to_doc(win, wuss->pressed.point);
+      hotspot = POINT(origin.x - box.x0, origin.y - box.y0);
+
+      wuss__icon_set_state(icon, wuss_ICON_STATE_PRESSED, 0);
+      wuss__icon_invalidate(win, icon);
+      wuss->pressed.icon   = NULL;
+      wuss->pressed.window = NULL;
+
+      /* drag the icon's own image, drawn at its bbox's top-left, so the same
+       * hotspot holds; with no image, the ants of its bbox */
+      if (icon->spec.u.bitmap.image != NULL)
+        (void) wuss_drag_start_bitmap(win, icon->spec.u.bitmap.image,
+                                      hotspot);
+      else
+        (void) wuss_drag_start(win, box_size(&box), hotspot);
+      wuss->drag.button = wuss->pressed.button;
+    }
+
+    if (hit != NULL)
+      *hit = win;
+    return result_OK;
+  }
+#endif
+
   win = wuss__window_at(wuss, p);
   if (hit != NULL)
     *hit = win;
@@ -146,6 +191,23 @@ static result_t mouse_move(wuss_t *wuss, point_t p, wuss_window_t **hit)
   /* Whole-footprint enter/exit tracking, before any furniture/no-handler
    * early return -- a furniture hover still counts as "inside the window". */
   wuss__pointer_set_window(wuss, win);
+
+#ifdef WUSS_ICONS
+  /* a slider drag keeps tracking the pointer wherever it strays, matching a
+   * furniture sausage drag: over other windows, furniture and bare screen */
+  if (wuss->pressed.icon != NULL &&
+      wuss->pressed.icon->spec.type == wuss_ICON_TYPE_SLIDER)
+  {
+    wuss_icon_t *icon;
+
+    icon = wuss->pressed.icon;
+    win  = wuss->pressed.window;
+
+    wuss__icon_set_value(win, icon, wuss__slider_value_for_point(win, icon, p));
+
+    return wuss__icon_deliver(win, icon, wuss_MOUSE_MOVE, wuss_BUTTON_SELECT);
+  }
+#endif
 
   if (win == NULL)
   {
@@ -174,77 +236,10 @@ static result_t mouse_move(wuss_t *wuss, point_t p, wuss_window_t **hit)
   }
 
   {
-    box_t        content;
     point_t      doc_point;
     wuss_event_t event;
 
-    wuss__content_box(win, &content);
     doc_point = wuss__screen_to_doc(win, POINT(x, y));
-
-#ifdef WUSS_ICONS
-    /* a DRAGGABLE starts a core drag once the pointer clears
-     * drag_threshold_px from the DOWN that pressed it; a plain click (no
-     * movement past the threshold) leaves it as an ordinary icon press,
-     * released and delivered as wuss_EVENT_ICON on MOUSE_UP as usual */
-    if (wuss->pressed.icon != NULL && wuss->pressed.window == win &&
-        wuss->pressed.icon->spec.type == wuss_ICON_TYPE_DRAGGABLE)
-    {
-      wuss_icon_t *icon;
-
-      icon = wuss->pressed.icon;
-
-      if (wuss_drag_past_threshold(wuss, wuss->pressed.point, POINT(x, y)))
-      {
-        box_t    box;
-        size2d_t size;
-        point_t  hotspot;
-
-        box     = icon->spec.bbox;
-        size    = box_size(&box);
-        hotspot = POINT(wuss->pressed.point.x - (content.x0 - win->scroll.x + box.x0),
-                        wuss->pressed.point.y - (content.y0 - win->scroll.y + box.y0));
-
-        wuss__icon_set_state(icon, wuss_ICON_STATE_PRESSED, 0);
-        wuss__icon_invalidate(win, icon);
-        wuss->pressed.icon   = NULL;
-        wuss->pressed.window = NULL;
-
-        /* drag the icon's own image, drawn at its bbox's top-left, so the
-         * same hotspot holds; with no image, the ants of its bbox */
-        if (icon->spec.u.bitmap.image != NULL)
-          (void) wuss_drag_start_bitmap(win, icon->spec.u.bitmap.image,
-                                        hotspot);
-        else
-          (void) wuss_drag_start(win, size, hotspot);
-        wuss->drag.button = wuss->pressed.button;
-      }
-
-      if (hit != NULL)
-        *hit = win;
-      return result_OK;
-    }
-
-    /* a slider drag keeps tracking the pointer even once it strays outside
-     * the icon's own bbox, matching a furniture sausage drag */
-    if (wuss->pressed.icon != NULL && wuss->pressed.window == win &&
-        wuss->pressed.icon->spec.type == wuss_ICON_TYPE_SLIDER)
-    {
-      wuss_icon_t *icon;
-
-      icon = wuss->pressed.icon;
-
-      wuss__icon_set_value(win, icon,
-                           wuss__slider_value_for_point(win, icon,
-                                                        POINT(x, y)));
-
-      event.kind             = wuss_EVENT_ICON;
-      event.data.icon.icon   = icon;
-      event.data.icon.action = wuss_MOUSE_MOVE;
-      event.data.icon.button = wuss_BUTTON_SELECT;
-      event.data.icon.value  = icon->value;
-      return wuss__deliver(win->task, win, &event);
-    }
-#endif
 
 #ifdef WUSS_ICONS
     {

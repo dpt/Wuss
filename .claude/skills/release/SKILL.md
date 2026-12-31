@@ -50,8 +50,8 @@ Work in this repo, on `develop`.
      CHANGELOG entries in short form.
    - `README.md`: the task list and the feature text cover new tasks and
      features.
-   - `docs/windowing/`: docs match changed APIs. `wuss-keys.md` matches
-     the `shortcuts[]` table.
+   - `docs/core/` and `docs/tasks/`: docs match changed APIs and tasks.
+     `docs/core/wuss-keys.md` matches the `shortcuts[]` table.
    - The first bullet of `AGENTS.md` still describes the pin form.
    Commit doc changes as `docs: ...`.
 3. `release.py check`. It refuses a pin that is not a DPTLib release tag.

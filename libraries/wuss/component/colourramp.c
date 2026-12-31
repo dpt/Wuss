@@ -241,6 +241,7 @@ static result_t cr_add(wuss_colourramp_t *ramp, unsigned int pos)
     ramp->editing++;
   ramp->selected = i;
   ramp->dragging = 1;
+  wuss_window_set_pointer(ramp->window, wuss_POINTER_SHAPE_GRAB);
 
   return cr_changed(ramp);
 }
@@ -338,6 +339,14 @@ static unsigned int cr_pos(const wuss_colourramp_t *ramp, point_t p)
   return (unsigned int) CLAMP(p.x - ramp->strip.x0, 0, CR_N - 1);
 }
 
+/* the pointer is a grab over a stop */
+static void cr_hover(wuss_colourramp_t *ramp, point_t p)
+{
+  wuss_window_set_pointer(ramp->window, cr_hit_stop(ramp, p) >= 0
+                                        ? wuss_POINTER_SHAPE_GRAB
+                                        : wuss_POINTER_SHAPE_ARROW);
+}
+
 static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
 {
   point_t       p;
@@ -352,10 +361,12 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
   case wuss_MOUSE_MOVE:
     if (ramp->dragging && ramp->selected >= 0)
       return cr_move(ramp, cr_pos(ramp, p));
+    cr_hover(ramp, p);
     return result_OK;
 
   case wuss_MOUSE_UP:
     ramp->dragging = 0;
+    cr_hover(ramp, p);
     return result_OK;
 
   default:
@@ -381,6 +392,7 @@ static result_t cr_mouse(wuss_colourramp_t *ramp, const wuss_event_t *event)
     if (button & wuss_BUTTON_DOUBLE)
       return cr_edit(ramp, hit);
     ramp->dragging = 1;
+    wuss_window_set_pointer(ramp->window, wuss_POINTER_SHAPE_GRAB);
     return result_OK;
   }
 
@@ -739,6 +751,7 @@ result_t wuss_colourramp_open(wuss_colourramp_t   *ramp,
 void wuss_colourramp_close(wuss_colourramp_t *ramp)
 {
   ramp->dragging = 0;
+  wuss_window_set_pointer(ramp->window, wuss_POINTER_SHAPE_ARROW);
   (void) wuss_dialogue_hide(ramp->dialogue);
   if (ramp->picker != NULL)
     wuss_colourpicker_close(ramp->picker);

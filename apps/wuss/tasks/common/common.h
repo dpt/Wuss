@@ -554,4 +554,48 @@ static inline void task_draw_checks(screen_t    *scr,
                      colour_rgb(0xFF, 0xFF, 0xFF));
 }
 
+/* arm length of the crosshair that task_draw_tiles puts at each tile's
+ * top-left */
+#define TASK_CROSS (3)
+
+/* draw a small crosshair centred on p: black, with a white centre line, so
+ * it shows on any image */
+static inline void task_draw_crosshair(screen_t *scr, point_t p)
+{
+  const int r = TASK_CROSS;
+
+  screen_fill_rect(scr, p.x - r, p.y - 1, SIZE2D(2 * r + 1, 3),
+                   colour_rgb(0x00, 0x00, 0x00));
+  screen_fill_rect(scr, p.x - 1, p.y - r, SIZE2D(3, 2 * r + 1),
+                   colour_rgb(0x00, 0x00, 0x00));
+  screen_fill_hline(scr, p.x - r + 1, p.y, 2 * r - 1,
+                    colour_rgb(0xFF, 0xFF, 0xFF));
+  screen_fill_rect(scr, p.x, p.y - r + 1, SIZE2D(1, 2 * r - 1),
+                   colour_rgb(0xFF, 0xFF, 0xFF));
+}
+
+/* fill box with copies of bm, a crosshair marking each one's top-left. base
+ * is the screen position of one tile's top-left, at most one tile right of or
+ * below box's top-left */
+static inline result_t task_draw_tiles(screen_t       *scr,
+                                       const box_t    *box,
+                                       const bitmap_t *bm,
+                                       point_t         base,
+                                       screen_dither_t dithering)
+{
+  result_t rc;
+  int      x, y;
+
+  /* dithered, as the desktop is often 16 colours */
+  rc = screen_copy_bitmap_tiled_dithered(scr, box, bm, base, dithering);
+  if (rc != result_OK)
+    return rc;
+
+  for (y = base.y - bm->size.h; y <= box->y1 + TASK_CROSS; y += bm->size.h)
+    for (x = base.x - bm->size.w; x <= box->x1 + TASK_CROSS; x += bm->size.w)
+      task_draw_crosshair(scr, POINT(x, y));
+
+  return result_OK;
+}
+
 #endif /* TASKS_COMMON_H */

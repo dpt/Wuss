@@ -31,6 +31,9 @@
 #include "../apps.h"
 #include "../common/common.h"
 #include "../common/displaymenu.h"
+#ifdef WUSS_ICONBAR
+#include "../filing/filing.h"
+#endif
 #include "../tasks.h"
 
 #define PINBOARD_CELL_W 96
@@ -94,7 +97,7 @@ enum
 
 enum
 {
-  PINBOARD_SEL_OPEN,
+  PINBOARD_SEL_OPEN_WITH,
   PINBOARD_SEL_REVEAL,
   PINBOARD_SEL_REMOVE,
   PINBOARD_SEL__LIMIT
@@ -102,11 +105,11 @@ enum
 
 enum
 {
+  PINBOARD_MENU_SELECT_ALL,
+  PINBOARD_MENU_CLEAR_SELECTION,
   PINBOARD_MENU_DISPLAY,
   PINBOARD_MENU_BACKDROP,
   PINBOARD_MENU_SELECTION,
-  PINBOARD_MENU_SELECT_ALL,
-  PINBOARD_MENU_CLEAR_SELECTION,
   PINBOARD_MENU_TIDY,
   PINBOARD_MENU__LIMIT
 };
@@ -172,8 +175,15 @@ typedef struct pinboard
   wuss_menu_t        image_menu;
   wuss_menu_item_t   bd_items[PINBOARD_BD__LIMIT];
   wuss_menu_t        bd_menu;
+#ifdef WUSS_ICONBAR
+  /* the submenu on PINBOARD_SEL_OPEN_WITH: one row per app that can open
+   * every selected file, rebuilt by pinboard_menu_update */
+  wuss_menu_item_t   open_with_items[FILING_OPEN_WITH_MAX];
+  wuss_menu_t        open_with_menu;
+#endif
   wuss_menu_item_t   sel_items[PINBOARD_SEL__LIMIT];
   wuss_menu_t        sel_menu;
+  char               sel_text[64]; /* PINBOARD_MENU_SELECTION's label */
   wuss_menu_item_t   menu_items[PINBOARD_MENU__LIMIT];
   wuss_menu_t        menu;
   wuss_menu_handle_t menu_handle;
@@ -587,14 +597,44 @@ static void pinboard_open_bounced(pinboard_t *pb, const wuss_message_t *msg)
                            NULL, NULL);
 }
 
-static void pinboard_open_selection(pinboard_t *pb)
+#ifdef WUSS_ICONBAR
+/* as Filing does: fill the Open with submenu with a row for each app that
+ * can open every selected file, directories skipped. Returns the number of
+ * rows. */
+static int pinboard_open_with_fill(pinboard_t *pb)
 {
-  int i;
+  filetype_t types[FILING_OPEN_WITH_TYPES];
+  int        ntypes;
+  int        i;
 
+  ntypes = 0;
   for (i = 0; i < pb->npins; i++)
-    if (pb->pins[i].selected)
-      pinboard_open(pb, i);
+    if (pb->pins[i].selected && !pb->pins[i].is_dir &&
+        !filing_open_with_add_type(types, &ntypes, pb->pins[i].type))
+    {
+      ntypes = 0; /* too many */
+      break;
+    }
+
+  return filing_open_with_fill(types, ntypes, pb->open_with_items,
+                               &pb->open_with_menu);
 }
+
+/* open every selected file in the app on Open with's row */
+static void pinboard_open_with(pinboard_t *pb, int row)
+{
+  const char *name;
+  int         i;
+
+  if (row < 0 || row >= pb->open_with_menu.nitems)
+    return;
+
+  name = pb->open_with_items[row].text;
+  for (i = 0; i < pb->npins; i++)
+    if (pb->pins[i].selected && !pb->pins[i].is_dir)
+      (void) tasks_open_with(name, pb->pins[i].path);
+}
+#endif
 
 /* open a Filer window on the directory holding each selected pin. A root pin
  * has no such directory, so is skipped. */
@@ -875,6 +915,11 @@ static void pinboard_drag_maybe(pinboard_t *pb, point_t p)
                          pb->hotspot);
   }
 
+  /* an ADJUST press may have deselected the pin, but a drag takes the whole
+   * selection */
+  if (rc == result_OK)
+    pinboard_select(pb, pb->press, 1);
+
   pb->drag  = rc == result_OK ? pb->press : -1;
   pb->press = -1;
 }
@@ -916,10 +961,44 @@ static void pinboard_describe_selection(const pinboard_t       *pb,
   }
 }
 
+int pinboard_is_window(const wuss_window_t *window)
+{
+  return g_pinboard != NULL && g_pinboard->window == window;
+}
+
+/* Once a frame: show what a drop here would do to the dragged pin.
+ * ponytail: the dragged pin speaks for the rest of the selection, as in
+ * Filing */
+static void pinboard_drag_tick(pinboard_t *pb)
+{
+  const wuss_window_t *over;
+  const pin_t         *pin;
+  wuss_pointer_shape_t shape;
+
+  if (pb->drag < 0 || pb->drag >= pb->npins || !wuss_is_dragging(pb->wuss))
+    return;
+
+  over = wuss_get_pointer_window(pb->wuss);
+  pin  = &pb->pins[pb->drag];
+  if (over == NULL)
+    shape = wuss_POINTER_SHAPE_NO_ENTRY;
+  else if (over == pb->window)
+    shape = wuss_POINTER_SHAPE_ARROW; /* moves the pin: the drag's own grab */
+#ifdef WUSS_ICONBAR
+  else if (filing_takes_drop(over))
+    shape = filing_load_shape(over, pin->path);
+#endif
+  else
+    shape = taskapp_drop_shape(over, pin->type, pin->is_dir);
+
+  wuss_window_set_pointer(pb->window, shape);
+}
+
 /* a pin dragged onto the backdrop moves to the cell it was dropped on; onto
  * any other window it is offered to that window as a DataLoad, as a file
- * dragged from Filing is. A selected pin takes the rest of the selection
- * with it, after a wuss_MESSAGE_FILER_SELECTION. */
+ * dragged from Filing is. A Filer window copies the file in, as the Filer's
+ * icon bar icon does into the root, and the pin stays. A selected pin takes
+ * the rest of the selection with it, after a wuss_MESSAGE_FILER_SELECTION. */
 static void pinboard_drag_end(pinboard_t *pb, const wuss_event_t *event)
 {
   int                    i;
@@ -1160,25 +1239,56 @@ static int pinboard_selected_image(const pinboard_t *pb)
   return -1;
 }
 
-/* shade and tick the rows to match the Pinboard, in the descriptions for the
- * next open and in place on any level now open, as an ADJUST pick leaves
- * the menu open */
+/* label the selection row for what is selected, as Filing does: "File 'leaf'"
+ * or "Dir. 'leaf'" for a single pin, else "Selection" */
+static void pinboard_label_selection(pinboard_t *pb, int nselected)
+{
+  const pin_t *pin;
+  int          i;
+
+  pin = NULL;
+  if (nselected == 1)
+    for (i = 0; pin == NULL && i < pb->npins; i++)
+      if (pb->pins[i].selected)
+        pin = &pb->pins[i];
+
+  if (pin != NULL)
+    snprintf(pb->sel_text, sizeof(pb->sel_text), "%s '%s'",
+             pin->is_dir ? "Dir." : "File", path_leaf(pin->path));
+  else
+    snprintf(pb->sel_text, sizeof(pb->sel_text), "Selection");
+
+  wuss_menu_set_item_text_live(pb->menu_handle, &pb->menu,
+                               PINBOARD_MENU_SELECTION, pb->sel_text);
+}
+
+/* label, shade and tick the rows to match the Pinboard, in the descriptions
+ * for the next open and in place on any level now open, as an ADJUST pick
+ * leaves the menu open */
 static void pinboard_menu_update(pinboard_t *pb)
 {
   wuss_menu_handle_t h;
-  int                i, set, no_image;
+  int                i, set, nselected, no_image;
 
   h   = pb->menu_handle;
   set = pb->npins == 0;
   wuss_menu_disable_item_live(h, &pb->menu, PINBOARD_MENU_SELECT_ALL, set);
   wuss_menu_disable_item_live(h, &pb->menu, PINBOARD_MENU_TIDY, set);
 
-  set = pinboard_nselected(pb) == 0;
+  nselected = pinboard_nselected(pb);
+  pinboard_label_selection(pb, nselected);
+  set = nselected == 0;
   wuss_menu_disable_item_live(h, &pb->menu, PINBOARD_MENU_SELECTION, set);
   wuss_menu_disable_item_live(h, &pb->menu, PINBOARD_MENU_CLEAR_SELECTION,
                               set);
   for (i = 0; i < PINBOARD_SEL__LIMIT; i++)
     wuss_menu_disable_item_live(h, &pb->sel_menu, i, set);
+#ifdef WUSS_ICONBAR
+  set = pinboard_open_with_fill(pb) == 0;
+#else
+  set = 1; /* the list of apps is Filing's */
+#endif
+  wuss_menu_disable_item_live(h, &pb->sel_menu, PINBOARD_SEL_OPEN_WITH, set);
 
   wuss_menu_disable_item_live(h, &pb->bd_menu, PINBOARD_BD_CLEAR,
                               pb->image_mode == PINBOARD_IMAGE_NONE);
@@ -1267,11 +1377,13 @@ static result_t pinboard_menu_select(pinboard_t         *pb,
     return result_OK;
   }
 
-  if (wuss_menu_select_is(event, &pb->sel_menu, PINBOARD_SEL_OPEN))
+#ifdef WUSS_ICONBAR
+  if (menu == &pb->open_with_menu)
   {
-    pinboard_open_selection(pb);
+    pinboard_open_with(pb, index);
     return result_OK;
   }
+#endif
 
   if (wuss_menu_select_is(event, &pb->sel_menu, PINBOARD_SEL_REVEAL))
   {
@@ -1539,7 +1651,12 @@ static result_t pinboard_handle(wuss_window_t      *window,
     wuss_window_invalidate_visible(pb->window);
     return result_OK;
 
+  case wuss_EVENT_IDLE:
+    pinboard_drag_tick(pb);
+    return result_OK;
+
   case wuss_EVENT_DRAG_END:
+    wuss_window_set_pointer(pb->window, wuss_POINTER_SHAPE_ARROW);
     if (pb->actor_drag >= 0)
       pinboard_actor_drag_end(pb, event);
     else
@@ -1601,7 +1718,7 @@ static void pinboard_menus(pinboard_t *pb)
                   NELEMS(pb->image_items));
 
   /* the colour row's submenu is the shared colourmenu, opened per use */
-  WUSS_MENU_ITEM_MENU(pb->bd_items, PINBOARD_BD_COLOUR, "Colour",
+  WUSS_MENU_ITEM_MENU(pb->bd_items, PINBOARD_BD_COLOUR, "Colours",
                       wuss_MENU_ITEM_PRE_OPEN |
                       wuss_MENU_ITEM_BORROWED_SUBMENU,
                       wuss_colourmenu_menu(pb->wuss));
@@ -1614,8 +1731,15 @@ static void pinboard_menus(pinboard_t *pb)
   WUSS_MENU_TITLE(pb->bd_menu, "Backdrop", pb->bd_items,
                   NELEMS(pb->bd_items));
 
-  WUSS_MENU_ITEM(pb->sel_items, PINBOARD_SEL_OPEN, "Open",
+#ifdef WUSS_ICONBAR
+  /* its rows are filled by pinboard_menu_update */
+  WUSS_MENU_TITLE(pb->open_with_menu, "Open with", pb->open_with_items, 0);
+  WUSS_MENU_ITEM_MENU(pb->sel_items, PINBOARD_SEL_OPEN_WITH, "Open with",
+                      wuss_MENU_ITEM_NONE, &pb->open_with_menu);
+#else
+  WUSS_MENU_ITEM(pb->sel_items, PINBOARD_SEL_OPEN_WITH, "Open with",
                  wuss_MENU_ITEM_NONE);
+#endif
   WUSS_MENU_ITEM(pb->sel_items, PINBOARD_SEL_REVEAL, "Reveal",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(pb->sel_items, PINBOARD_SEL_REMOVE, "Remove",
@@ -1625,18 +1749,18 @@ static void pinboard_menus(pinboard_t *pb)
 
   displaymenu_init(&pb->display, pb->dithering);
 
-  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_DISPLAY, "Display",
-                      wuss_MENU_ITEM_NONE, &pb->display.menu);
-  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_BACKDROP, "Backdrop",
-                      wuss_MENU_ITEM_NONE, &pb->bd_menu);
-  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_SELECTION, "Selection",
-                      wuss_MENU_ITEM_NONE, &pb->sel_menu);
   WUSS_MENU_ITEM(pb->menu_items, PINBOARD_MENU_SELECT_ALL, "Select all",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_ITEM(pb->menu_items, PINBOARD_MENU_CLEAR_SELECTION,
                  "Clear selection", wuss_MENU_ITEM_NONE);
+  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_DISPLAY, "Display",
+                      wuss_MENU_ITEM_DASHED, &pb->display.menu);
+  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_BACKDROP, "Backdrop",
+                      wuss_MENU_ITEM_NONE, &pb->bd_menu);
+  WUSS_MENU_ITEM_MENU(pb->menu_items, PINBOARD_MENU_SELECTION, pb->sel_text,
+                      wuss_MENU_ITEM_NONE, &pb->sel_menu);
   WUSS_MENU_ITEM(pb->menu_items, PINBOARD_MENU_TIDY, "Tidy",
-                 wuss_MENU_ITEM_NONE);
+                 wuss_MENU_ITEM_DASHED);
   WUSS_MENU_TITLE(pb->menu, "Pinboard", pb->menu_items,
                   NELEMS(pb->menu_items));
 }

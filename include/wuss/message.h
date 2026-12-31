@@ -55,7 +55,7 @@ extern "C"
 /** Core transfer protocol action codes: DataSave -> DataSaveAck -> (saver
  *  writes the file) -> DataLoad -> DataLoadAck, every step a recorded
  *  send, or DataSave -> RamFetch -> RamTransmit -> DataLoadAck to pass a
- *  bitmap with no file. See docs/windowing/drag-save-plan.md. */
+ *  bitmap with no file. See docs/core/drag-save-plan.md. */
 enum
 {
   wuss_MESSAGE_DATA_SAVE,     /**< Saver -> target: offering a save. */
@@ -72,7 +72,7 @@ enum
                                 *   whose path is the payload, a
                                 *   NUL-terminated string, in the first free
                                 *   cell. Bounces if no Pinboard runs. See
-                                *   docs/windowing/backdrop.md. */
+                                *   docs/core/backdrop.md. */
   /** Core -> broadcast: wuss_message_t::sender is being destroyed and is
    *  about to get its QUIT. Delivered at once, not queued, so a task can
    *  drop anything it borrowed from the sender before it is freed. Compare

@@ -96,8 +96,11 @@ result_t hexingdoc_test(const char *resources)
   CHECK(!hexingdoc_modified(doc));
   CHECK(hexingdoc_set(doc, 3, 'Z', 0) == result_OK);
 
-  /* save keeps the history but clears the changes */
+  /* save alone, as for a scrap file, leaves the changes; set_saved clears
+   * them but keeps the history */
   CHECK(hexingdoc_save(doc, path) == result_OK);
+  CHECK(hexingdoc_modified(doc));
+  hexingdoc_set_saved(doc);
   CHECK(!hexingdoc_modified(doc));
   CHECK(hexingdoc_can_undo(doc));
   CHECK(hexingdoc_undo(doc, &offset) == 1);

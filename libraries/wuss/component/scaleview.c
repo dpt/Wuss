@@ -50,7 +50,7 @@ enum
 /* layout items: a VBOX of three rows -- the field and its adjusters, the
  * presets, then Cancel and Scale together at the right. Sizes are filled in
  * from the font. Buttons in a row share a size group so they line up. See
- * docs/windowing/wuss-layout.md */
+ * docs/core/wuss-layout.md */
 enum
 {
   SV_ST_ROOT,

@@ -153,6 +153,10 @@ static int saveas_test_file_exists(const char *path)
   return stat(path, &st) == 0;
 }
 
+/* when set, saveas_test_save asks it whether the save is to a scrap path */
+static const wuss_saveas_t *saveas_test_sa;
+static int                  saveas_test_unsafe;
+
 /* save_fn passed to wuss_saveas_create: opaque is an int* counter, bumped
  * on every call (as colourset_test_changed does for its own callback) --
  * also writes the file so the test can confirm it landed. */
@@ -161,6 +165,8 @@ static result_t saveas_test_save(const char *path, void *opaque)
   FILE *fp;
 
   (*(int *) opaque)++;
+  if (saveas_test_sa != NULL)
+    saveas_test_unsafe = wuss_saveas_is_unsafe(saveas_test_sa);
 
   fp = fopen(path, "wb");
   if (fp == NULL)
@@ -188,6 +194,42 @@ static result_t saveas_test_bitmap(bitmap_t **out, void *opaque)
 
   return bitmap_convert(NULL, &bm, pixelfmt_rgba8888, out);
 }
+
+/* drop shape functions: every window takes a save, or none does */
+static wuss_pointer_shape_t saveas_test_takes(const wuss_window_t       *window,
+                                              const wuss_iconbar_icon_t *icon,
+                                              filetype_t                 filetype)
+{
+  NOT_USED(window);
+  NOT_USED(icon);
+  NOT_USED(filetype);
+
+  return wuss_POINTER_SHAPE_COPY;
+}
+
+static wuss_pointer_shape_t saveas_test_refuses(const wuss_window_t       *window,
+                                                const wuss_iconbar_icon_t *icon,
+                                                filetype_t                 filetype)
+{
+  NOT_USED(window);
+  NOT_USED(icon);
+  NOT_USED(filetype);
+
+  return wuss_POINTER_SHAPE_NO_ENTRY;
+}
+
+#ifdef WUSS_ICONBAR
+/* a drop shape function that takes a save only over an icon bar icon */
+static wuss_pointer_shape_t saveas_test_icon(const wuss_window_t       *window,
+                                             const wuss_iconbar_icon_t *icon,
+                                             filetype_t                 filetype)
+{
+  NOT_USED(window);
+  NOT_USED(filetype);
+
+  return icon != NULL ? wuss_POINTER_SHAPE_COPY : wuss_POINTER_SHAPE_ARROW;
+}
+#endif
 
 typedef struct saveas_recv
 {
@@ -671,6 +713,30 @@ DialogueOK: ;
       ev.data.menu_select.menu  = fmm;
       ev.data.menu_select.index = fam;
       if (wuss_fontmenu_selected(wuss, &ev) != NULL)      goto FontMenuFail;
+    }
+
+    /* wuss_FONTMENU_MONOSPACE leaves out the proportional fonts, and combines
+     * with the flags that group the rows */
+    {
+      int mono;
+
+      dir = pathf("%s/resources/bmfonts", resources);
+      fmm = wuss_fontmenu_menu(wuss, dir, "Font",
+                               wuss_FONTMENU_FAMILIES |
+                               wuss_FONTMENU_MONOSPACE);
+      if (fmm == NULL)                                    goto FontMenuFail;
+
+      mono = 0;
+      for (i = 0; i < fmm->nitems; i++)
+      {
+        if (strcmp(fmm->items[i].text, "RISC-OS-System") == 0 ||
+            strcmp(fmm->items[i].text, "ZX-Spectrum") == 0)
+          mono++;
+        if (strcmp(fmm->items[i].text, "GrongyUI") == 0 ||
+            strcmp(fmm->items[i].text, "ZX-SpectrumProp") == 0)
+          goto FontMenuFail;
+      }
+      if (mono != 2)                                      goto FontMenuFail;
     }
 
     /* missing directory is surfaced by leaving the menu unbuilt, not
@@ -1518,19 +1584,23 @@ ColourSetOK: ;
       if (sa_save_calls != 4) goto SaveAsFail;
       if (strcmp(wuss_saveas_get_path(sa), "renamed") != 0) goto SaveAsFail;
 
-      /* a scrap (unsafe) DataSaveAck saves but keeps the leafname */
+      /* a scrap (unsafe) DataSaveAck saves but keeps the leafname, and the
+       * save_fn can tell */
+      saveas_test_sa   = sa;
       sarecv_tc.unsafe = 1;
       if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
       sarecv_tc.unsafe = 0;
-      if (sa_save_calls != 5) goto SaveAsFail;
+      if (sa_save_calls != 5 || !saveas_test_unsafe) goto SaveAsFail;
+      if (wuss_saveas_is_unsafe(sa)) goto SaveAsFail;
       if (strcmp(wuss_saveas_get_path(sa), "renamed") != 0) goto SaveAsFail;
 
       if (!wuss_saveas_handle_event(sa, sawin, &ev, &sa_rc)) goto SaveAsFail;
       rc = wuss_idle(sawuss);
       if (rc != result_OK) goto SaveAsFail;
-      if (sa_save_calls != 6) goto SaveAsFail;
+      saveas_test_sa = NULL;
+      if (sa_save_calls != 6 || saveas_test_unsafe) goto SaveAsFail;
     }
 
     /* RAM transfer: a receiver that takes a bitmap gets one and no file is
@@ -1595,10 +1665,26 @@ ColourSetOK: ;
     /* opened standalone, the dialogue is centred on the pointer; dragging
      * its file icon drags the icon's image; Escape cancels and closes it */
     {
+      static const struct
+      {
+        int                          over; /* dialogue, receiver or nothing */
+        wuss_saveas_drop_shape_fn_t *fn;
+        wuss_pointer_shape_t         expected;
+      }
+      drops[] =
+      {
+        { 1, saveas_test_takes,   wuss_POINTER_SHAPE_COPY     },
+        { 0, saveas_test_takes,   wuss_POINTER_SHAPE_GRAB     },
+        { 1, saveas_test_refuses, wuss_POINTER_SHAPE_NO_ENTRY },
+        { 1, NULL,                wuss_POINTER_SHAPE_GRAB     },
+        { 2, saveas_test_takes,   wuss_POINTER_SHAPE_NO_ENTRY }
+      };
+
       box_t        content;
       int          cx, cy;
       wuss_icon_t *file;
       point_t      press;
+      int          i;
 
       rc = wuss_mouse_move(sawuss, POINT(100, 100), NULL);
       if (rc == result_OK)
@@ -1622,9 +1708,61 @@ ColourSetOK: ;
           sawuss->drag.opaque != file->spec.u.bitmap.image ||
           sawuss->drag.hotspot.x != 4 || sawuss->drag.hotspot.y != 4)
         goto SaveAsFail;
+
+      /* the pointer shows what a drop would do: a plain grab over the
+       * dialogue, the drop shape function's answer over another window (a
+       * grab with no function) and no entry over nothing */
+      for (i = 0; i < (int) NELEMS(drops); i++)
+      {
+        wuss_saveas_set_drop_shape_fn(sawuss, drops[i].fn);
+        rc = wuss_mouse_move(sawuss, drops[i].over == 0 ? press :
+                                     drops[i].over == 1 ? POINT(12, 40)
+                                                        : POINT(198, 198),
+                             NULL);
+        if (rc == result_OK)
+          rc = wuss_idle(sawuss);
+        if (rc != result_OK) goto SaveAsFail;
+        if (wuss_get_pointer_shape(sawuss) != drops[i].expected)
+        {
+          printf("drop %d: shape %d, expected %d\n", i,
+                 (int) wuss_get_pointer_shape(sawuss), (int) drops[i].expected);
+          goto SaveAsFail;
+        }
+      }
+
+#ifdef WUSS_ICONBAR
+      /* the function is told of an icon bar icon, but not asked about the
+       * rest of the bar, which has nowhere to save to */
+      {
+        wuss_iconbar_icon_spec_t spec;
+        wuss_iconbar_icon_t     *icon;
+
+        memset(&spec, 0, sizeof(spec));
+        spec.text = "Icon";
+        rc = wuss_iconbar_icon_create(sarecv, &spec, &icon);
+        if (rc != result_OK) goto SaveAsFail;
+        wuss_saveas_set_drop_shape_fn(sawuss, saveas_test_icon);
+        rc = wuss_mouse_move(sawuss, POINT(20, 190), NULL);
+        if (rc == result_OK)
+          rc = wuss_idle(sawuss);
+        if (rc != result_OK) goto SaveAsFail;
+        if (wuss_get_pointer_shape(sawuss) != wuss_POINTER_SHAPE_COPY)
+          goto SaveAsFail;
+        rc = wuss_mouse_move(sawuss, POINT(198, 190), NULL);
+        if (rc == result_OK)
+          rc = wuss_idle(sawuss);
+        if (rc != result_OK) goto SaveAsFail;
+        if (wuss_get_pointer_shape(sawuss) != wuss_POINTER_SHAPE_NO_ENTRY)
+          goto SaveAsFail;
+        wuss_iconbar_icon_destroy(icon);
+      }
+#endif
+      wuss_saveas_set_drop_shape_fn(sawuss, NULL);
+
       rc = wuss_key(sawuss, wuss_KEY_ESCAPE, wuss_KEY_MOD_NONE, NULL);
       if (rc != result_OK) goto SaveAsFail;
       if (wuss_is_dragging(sawuss)) goto SaveAsFail;
+      if (sawin->pointer_shape != wuss_POINTER_SHAPE_ARROW) goto SaveAsFail;
 
       ev.kind          = wuss_EVENT_KEY;
       ev.data.key.code = wuss_KEY_ESCAPE;

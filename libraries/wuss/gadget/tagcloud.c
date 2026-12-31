@@ -105,6 +105,9 @@ static void tagcloud_sort(wuss_tagcloud_t *tc)
 {
   int i;
 
+  if (tc->ntags == 0)
+    return; /* order may be NULL, which qsort forbids */
+
   for (i = 0; i < tc->ntags; i++)
     tc->entries[i].group = tc->options.selected_first &&
                            !tc->entries[i].highlighted;
@@ -333,6 +336,10 @@ static void tagcloud_draw_entry(wuss_tagcloud_t        *tc,
 
 static void tagcloud_set_hover(wuss_tagcloud_t *tc, int index)
 {
+  /* even if the hover is the same: new tags reset it but not the pointer */
+  wuss_window_set_pointer(tc->window, index >= 0 ? wuss_POINTER_SHAPE_POINT
+                                                 : wuss_POINTER_SHAPE_ARROW);
+
   if (index == tc->hover)
     return;
 

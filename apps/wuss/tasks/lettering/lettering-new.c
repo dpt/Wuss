@@ -50,7 +50,7 @@ enum
   LN_ICON__COUNT
 };
 
-/* layout items, in creation order. See docs/windowing/wuss-layout.md */
+/* layout items, in creation order. See docs/core/wuss-layout.md */
 enum
 {
   LN_ST_ROOT,

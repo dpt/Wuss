@@ -226,4 +226,9 @@ int wuss_iconbar_icon_count(const wuss_t *wuss)
   return wuss->iconbar.n;
 }
 
+int wuss_iconbar_is_window(const wuss_window_t *window)
+{
+  return window == window->wuss->iconbar.window;
+}
+
 #endif /* WUSS_ICONBAR */

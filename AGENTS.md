@@ -25,7 +25,7 @@ Each config has its own build directory. There is **no** plain `build/`. Never r
 - `build-macos/` — Release, no ASan, `WUSS_MACOS_BUNDLE=ON`. It makes a self-contained `Wuss.app`. If it is missing, follow these steps:
   1. Configure with `cmake -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_APPS=ON -DWUSS_MACOS_BUNDLE=ON -DFETCHCONTENT_SOURCE_DIR_DPTLIB=../DPTLib`.
   2. Build with `cmake --build build-macos --target wuss`.
-  3. Assemble with `cmake --install build-macos --prefix "$PWD/build-macos/dist"`. This step copies `resources/` (without `test` and `sources`) and DPTLib's bmfonts into the bundle. `fixup_bundle` copies the Homebrew dylibs into `Contents/Frameworks`. Then `codesign` signs the bundle ad hoc.
+  3. Assemble with `cmake --install build-macos --prefix "$PWD/build-macos/dist"`. This step copies `resources/` (without `test` and `sources`) and DPTLib's bmfonts into the bundle. `strip` removes the executable's symbols. The copy in the build directory keeps them. `fixup_bundle` copies the Homebrew dylibs into `Contents/Frameworks`. Then `codesign` signs the bundle ad hoc.
   4. Run `open build-macos/dist/Wuss.app`. The app finds its resources in `Contents/Resources` through `SDL_GetBasePath`. `--resources` still overrides that.
 
   Do not turn on `USE_ASAN` here, or `fixup_bundle` also copies the ASan runtime. The bundle is for one architecture and has no Developer ID signature or notarisation. The icon is `apps/wuss/macos/wuss.icns`, made from `resources/wuss-large.png` with `sips` and `iconutil`.
@@ -81,6 +81,8 @@ To drive the real `wuss` app headless:
 1. Write a script. The commands are `move`, `click`, `wheel`, `key`, `wait N`, `dump`, `png FILE` and `quit`. See `apps/wuss/script.h`.
 2. From the repo root, run `SDL_VIDEODRIVER=dummy build-sdl/wuss --script FILE`.
 
+To check that every task still starts, build `build-sdl/wuss` and run `tools/smoke.sh` (about 30 s). It drives each task headless and fails on a crash, a hang, a sanitiser error or a missing window. Name tasks to run only those.
+
 `png` dumps the framebuffer, not the desktop. For the Painting task, see `apps/wuss/AGENTS.md`.
 
 ### Adding a new test
@@ -104,7 +106,7 @@ To drive the real `wuss` app headless:
 
 **Debug and logging.** DPTLib's `base/debug.h` supplies `logf_info/warning/error/fatal/abort`. It also supplies `check(err)` (log, then `goto failure`) and `sentinel` (unreachable-code marker). When `NDEBUG` is set, the compiler removes `check` and `sentinel` entirely. Do not rely on their side effects in release builds.
 
-**Docs.** `docs/windowing/` (start at `wuss.md`), `docs/adr/` for decisions, `CONTEXT.md` for the domain glossary.
+**Docs.** `docs/core/` for the window manager and app-wide standards (start at `wuss.md`), `docs/tasks/` for one doc per task (after a visible change to a task, run `tools/screenshots.sh NAME` to remake its screenshot), `docs/adr/` for decisions, `CONTEXT.md` for the domain glossary.
 
 **RISC OS.** The toolchain file sets `TARGET_RISCOS`. That makes DPTLib fetch and build zlib, libpng and libjpeg-turbo from source. It also links OSLib from `$GCCSDK_INSTALL_ENV` and applies `riscos_set_flags()`. The `wuss` app uses `apps/wuss/frontend-riscos.c` instead of SDL.
 
@@ -148,19 +150,31 @@ A new helper that does not depend on wuss belongs in DPTLib. Put it in the match
 A change can add, remove, rebind or rename a key or a mouse action. The key can be a system chord, a writable field key, a task's menu shortcut or a direct key. In the same change, update these two places, so that the Shortcuts app stays accurate:
 
 - the `shortcuts[]` table in `apps/wuss/tasks/shortcuts/shortcuts.c`
-- `docs/windowing/wuss-keys.md`.
+- `docs/core/wuss-keys.md`.
 
 A new task with keys gets its own group in the table. Leave out a task's key when a system chord shadows it. That key never reaches the task.
 
 ## Menus
 
-Before you build or change any task menu, read `apps/wuss/AGENTS.md` and `docs/windowing/menu-standard.md`.
+Before you build or change any task menu, read `apps/wuss/AGENTS.md` and `docs/core/menu-standard.md`.
+
+## Partial updates
+
+When you add a feature that changes what a window shows, always consider partial updates, and implement them. Redraw only what changed:
+
+- Pass the changed box to `wuss_window_invalidate`. For something that moves or changes size, cover its old box and its new box.
+- Use `wuss_window_invalidate_visible` only when all the content can change (e.g. a new image, scale or palette).
+- Limit the work behind the redraw to the same box where you can (e.g. a cached bitmap or tint).
+- In a scaled view, convert the box with `screen_scale_to_dst` (`framebuf/screen.h`), so that rounding leaves no stale pixels.
+- Check the result against a full redraw: take a `png` of each in the headless app and compare them.
+
+If a partial update is not practical, say why when you report the work.
 
 ## Input focus
 
 A transient dialogue that takes the input focus borrows it with `wuss__window_borrow_focus` (`libraries/wuss/core/windows.h`). This records the old focus owner as the dialogue's focus lender. Hiding the dialogue gives the focus back. Do not save and restore the focus yourself. Do not add a closing hook to clear a saved pointer: `wuss_window_destroy` already forgets a lender that closes.
 
-A window that a menu shows (an item's `window` field, or `wuss_menu_open_window`) already borrows the focus if it has a writable. Do not borrow again in its task. See "Input focus" in `docs/windowing/wuss.md`.
+A window that a menu shows (an item's `window` field, or `wuss_menu_open_window`) already borrows the focus if it has a writable. Do not borrow again in its task. See "Input focus" in `docs/core/wuss.md`.
 
 ## Commit messages
 

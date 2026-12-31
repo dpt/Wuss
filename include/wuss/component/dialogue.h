@@ -264,7 +264,7 @@ result_t wuss_dialogue_handle_pre_show(wuss_dialogue_t *dialogue);
 /**
  * Set whether the dialogue's window can take the input focus. A dialogue is
  * created focusable; clear it for one with no writable icons, which has
- * nothing to type into (see docs/windowing/wuss-layout.md).
+ * nothing to type into (see docs/core/wuss-layout.md).
  *
  * \param[in] dialogue  Handle.
  * \param[in] focusable Non-zero to allow the focus, zero to refuse it.

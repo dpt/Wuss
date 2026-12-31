@@ -38,7 +38,7 @@ enum
 };
 
 /* layout items. A row's items are its box, then its icons in order. See
- * docs/windowing/wuss-layout.md */
+ * docs/core/wuss-layout.md */
 enum
 {
   PA_ST_ROOT,

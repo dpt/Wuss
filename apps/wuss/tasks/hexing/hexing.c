@@ -14,6 +14,7 @@
 #include "base/utils.h"
 #include "framebuf/bmfont.h"
 #include "framebuf/bmfontcache.h"
+#include "framebuf/bmfontfamily.h"
 #include "framebuf/colour.h"
 #include "framebuf/screen.h"
 #include "geom/box.h"
@@ -22,6 +23,7 @@
 #include "io/path.h"
 #include "text/numfmt.h"
 #include "wuss/component/dcs.h"
+#include "wuss/component/fontmenu.h"
 #include "wuss/component/info.h"
 #include "wuss/menu.h"
 #include "wuss/window.h"
@@ -45,6 +47,7 @@
 #define HX_FLOOR    8   /* rows the document has, at least */
 #define HX_STATUS_PAD 2 /* above and below the status text */
 #define HX_DIVIDER  1   /* the rule above the status pane */
+#define HX_FONT     "RISC-OS-System Regular" /* the font a window opens in */
 
 /* character columns: the offset, a gap, the hex bytes with an extra gap
  * after the eighth, a gap, then the characters */
@@ -58,6 +61,7 @@ enum
   HX_MENU_SAVE,
   HX_MENU_UNDO,
   HX_MENU_REDO,
+  HX_MENU_FONT,
   HX_MENU_GOTO,
   HX_MENU_REVERT,
   HX_MENU__COUNT
@@ -84,6 +88,7 @@ typedef struct hexing
   wuss_dcs_t        *revert;    /* Revert's Discard or Cancel */
   bmfont_t          *font;
   int                own_font;  /* font came from the cache */
+  char               font_name[64]; /* its label, or "" for the desktop's */
   int                cw, ch;    /* character cell */
   int                ascent;
   size_t             cursor;
@@ -329,27 +334,45 @@ static void hexing_touch(hexing_t *hx, size_t a, size_t b)
   wuss_window_invalidate_visible(hx->status);
 }
 
-/* scroll so the cursor's row shows */
+/* scroll so the cursor shows. Only a big font on a small screen leaves the
+ * window too narrow for every column */
 static void hexing_show_cursor(hexing_t *hx)
 {
   box_t   content;
   point_t scroll;
+  point_t old;
+  int     w;
   int     h;
+  int     i;
+  int     x;
   int     y;
+  int     cell;
 
   wuss_window_get_content_bounds(hx->base.window, &content);
   wuss_window_get_scroll(hx->base.window, &scroll);
-  h = content.y1 - content.y0;
-  y = hexing_row_y(hx, hx->cursor);
+  old = scroll;
+  w   = content.x1 - content.x0;
+  h   = content.y1 - content.y0;
+  i   = (int) (hx->cursor % HX_ROW);
+  x   = hexing_col_x(hx, hx->chars ? HX_COL_CHARS + i : hexing_hex_col(i));
+  y   = hexing_row_y(hx, hx->cursor);
+
+  cell = hx->chars ? hx->cw : hx->cw * 2;
+
+  if (x + cell <= w)
+    scroll.x = 0; /* bring the offsets back when there is room */
+  else if (x - HX_INSET < scroll.x)
+    scroll.x = x - HX_INSET;
+  else if (x + cell + HX_INSET > scroll.x + w)
+    scroll.x = x + cell + HX_INSET - w;
 
   if (y - HX_INSET < scroll.y)
     scroll.y = y - HX_INSET;
   else if (y + hx->ch + HX_INSET > scroll.y + h)
     scroll.y = y + hx->ch + HX_INSET - h;
-  else
-    return;
 
-  wuss_window_set_scroll(hx->base.window, scroll);
+  if (scroll.x != old.x || scroll.y != old.y)
+    wuss_window_set_scroll(hx->base.window, scroll);
 }
 
 /* move the cursor to offset, clamped to the file */
@@ -365,6 +388,177 @@ static void hexing_move(hexing_t *hx, long offset)
   hx->low    = 0;
   hexing_touch(hx, old, hx->cursor);
   hexing_show_cursor(hx);
+}
+
+/* ----- the font ----- */
+
+/* the document's size in the current font */
+static size2d_t hexing_doc_size(const hexing_t *hx)
+{
+  /* a floor, or a short file leaves too little for the scroll bar */
+  return SIZE2D(hexing_col_x(hx, HX_COLS) + HX_INSET,
+                MAX(hexing_rows(hx), HX_FLOOR) * hx->ch + 2 * HX_INSET);
+}
+
+static int hexing_status_height(const hexing_t *hx)
+{
+  return hx->ch + 2 * HX_STATUS_PAD;
+}
+
+static void hexing_release_font(hexing_t *hx)
+{
+  if (hx->own_font)
+    bmfontcache_release(wuss_get_font_cache(hx->base.wuss), hx->font);
+  hx->own_font = 0;
+  hx->font     = NULL;
+}
+
+/* change to the font labelled name and measure its cell. If that font does
+ * not load, keep the current one, or take the desktop's if there is none */
+static result_t hexing_load_font(hexing_t *hx, const char *name)
+{
+  result_t  rc;
+  wuss_t   *wuss;
+  char      path[DPTLIB_MAXPATH];
+  bmfont_t *font;
+
+  wuss = hx->base.wuss;
+
+  rc = bmfontfamily_label_path(pathf("%s/resources/bmfonts",
+                                     wuss_get_resources(wuss)),
+                               name, path, sizeof(path));
+  if (rc == result_OK)
+    rc = bmfontcache_acquire(wuss_get_font_cache(wuss), path, &font);
+  if (rc == result_OK)
+  {
+    hexing_release_font(hx);
+    hx->font     = font;
+    hx->own_font = 1;
+    snprintf(hx->font_name, sizeof(hx->font_name), "%s", name);
+  }
+  else if (hx->font == NULL)
+  {
+    hx->font = wuss_get_font(wuss);
+  }
+  else
+  {
+    return rc;
+  }
+
+  bmfont_get_info(hx->font, NULL, &hx->ch, &hx->ascent, NULL);
+  hx->cw = bmfont_get_pitch(hx->font);
+
+  return result_OK;
+}
+
+/* move the window left and up by what it needs to grow to size on screen */
+static void hexing_make_room(hexing_t *hx, size2d_t size)
+{
+  box_t    content;
+  box_t    visible;
+  size2d_t scr;
+  int      dx;
+  int      dy;
+
+  wuss_window_get_content_bounds(hx->base.window, &content);
+  wuss_window_get_visible_bounds(hx->base.window, &visible);
+  wuss_get_screen_size(hx->base.wuss, &scr);
+
+  dx = visible.x1 + size.w - (content.x1 - content.x0) - scr.w;
+  dy = visible.y1 + size.h - (content.y1 - content.y0) - scr.h;
+  dx = CLAMP(dx, 0, MAX(visible.x0, 0));
+  dy = CLAMP(dy, 0, MAX(visible.y0, 0));
+  if (dx > 0 || dy > 0)
+    wuss_window_move(hx->base.window, POINT(content.x0 - dx, content.y0 - dy));
+}
+
+/* change to the font labelled name, keeping the number of rows in view */
+static result_t hexing_set_font(hexing_t *hx, const char *name)
+{
+  result_t rc;
+  box_t    content;
+  int      rows;
+  size2d_t doc;
+  size2d_t size;
+  int      status_h;
+
+  if (strcmp(name, hx->font_name) == 0)
+    return result_OK;
+
+  wuss_window_get_content_bounds(hx->base.window, &content);
+  rows = (content.y1 - content.y0 - 2 * HX_INSET) / hx->ch;
+
+  rc = hexing_load_font(hx, name);
+  if (rc != result_OK)
+    return rc;
+
+  doc      = hexing_doc_size(hx);
+  size     = SIZE2D(doc.w, MIN(doc.h, rows * hx->ch + 2 * HX_INSET));
+  status_h = hexing_status_height(hx);
+
+  rc = wuss_window_set_doc(hx->status, SIZE2D(doc.w, status_h));
+  if (rc == result_OK)
+    rc = wuss_window_resize(hx->status, SIZE2D(doc.w, status_h));
+  if (rc == result_OK)
+    rc = wuss_window_set_doc(hx->base.window, doc);
+  if (rc != result_OK)
+    return rc;
+
+  hexing_make_room(hx, size);
+  rc = wuss_window_resize(hx->base.window, size);
+  if (rc != result_OK)
+    return rc;
+
+  /* the screen can be too narrow for every column */
+  wuss_window_get_content_bounds(hx->base.window, &content);
+  rc = wuss_window_set_min_size(hx->base.window,
+                                SIZE2D(MIN(doc.w, content.x1 - content.x0),
+                                       MIN(doc.h, hx->ch * 4)));
+
+  hexing_show_cursor(hx);
+  wuss_window_invalidate_visible(hx->base.window);
+  wuss_window_invalidate_visible(hx->status);
+
+  return rc;
+}
+
+/* the shared font menu, listing the monospaced fonts by family */
+static const wuss_menu_t *hexing_fontmenu(hexing_t *hx)
+{
+  return wuss_fontmenu_menu(hx->base.wuss,
+                            pathf("%s/resources/bmfonts",
+                                  wuss_get_resources(hx->base.wuss)),
+                            "Font",
+                            wuss_FONTMENU_NESTED | wuss_FONTMENU_MONOSPACE);
+}
+
+/* the current font's row in the font menu, or -1 if it is not listed */
+static int hexing_font_row(const hexing_t *hx)
+{
+  int i;
+
+  for (i = 0; i < wuss_fontmenu_count(hx->base.wuss); i++)
+    if (strcmp(wuss_fontmenu_name(hx->base.wuss, i), hx->font_name) == 0)
+      return i;
+
+  return -1;
+}
+
+/* wuss_EVENT_PRE_SUBMENU_OPEN, from the Font row: another task can have
+ * rebuilt the shared menu, so fetch it again and then tick it */
+static result_t hexing_pre_submenu_open(hexing_t           *hx,
+                                        const wuss_event_t *event)
+{
+  const wuss_menu_t *fontmenu;
+
+  fontmenu = hexing_fontmenu(hx);
+  if (fontmenu == NULL)
+    return result_OOM;
+
+  wuss_fontmenu_set_ticked(hx->base.wuss, hexing_font_row(hx));
+  return wuss_menu_open_submenu_now(event->data.pre_submenu_open.handle,
+                                    event->data.pre_submenu_open.index,
+                                    fontmenu);
 }
 
 /* ----- menus ----- */
@@ -521,9 +715,14 @@ static result_t hexing_goto_accept(const char *text, void *opaque)
   return result_OK;
 }
 
-static void hexing_menu_build(hexing_t *hx)
+static result_t hexing_menu_build(hexing_t *hx)
 {
-  wuss_menu_item_t *items;
+  const wuss_menu_t *fontmenu;
+  wuss_menu_item_t  *items;
+
+  fontmenu = hexing_fontmenu(hx);
+  if (fontmenu == NULL)
+    return result_OOM;
 
   items = hx->items;
   WUSS_MENU_ITEM_WINDOW(items, HX_MENU_INFO, "Info", wuss_MENU_ITEM_PRE_OPEN,
@@ -533,17 +732,34 @@ static void hexing_menu_build(hexing_t *hx)
                           "F8");
   WUSS_MENU_ITEM_SHORTCUT(items, HX_MENU_REDO, "Redo", wuss_MENU_ITEM_NONE,
                           "F9");
+  WUSS_MENU_ITEM_MENU(items, HX_MENU_FONT, "Font",
+                      wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_BORROWED_SUBMENU |
+                      wuss_MENU_ITEM_PRE_OPEN, fontmenu);
   WUSS_MENU_ITEM_WINDOW(items, HX_MENU_GOTO, "Goto offset",
-                        wuss_MENU_ITEM_DASHED | wuss_MENU_ITEM_PRE_OPEN,
-                        promptbox_window(hx->go));
+                        wuss_MENU_ITEM_PRE_OPEN, promptbox_window(hx->go));
   items[HX_MENU_GOTO].shortcut = "F5"; /* opens the box on its own */
   WUSS_MENU_ITEM(items, HX_MENU_REVERT, "Revert to saved",
                  wuss_MENU_ITEM_NONE);
   WUSS_MENU_TITLE(hx->base.menu, "Hexing", items, HX_MENU__COUNT);
+
+  return result_OK;
 }
 
 static result_t hexing_menu_select(hexing_t *hx, const wuss_event_t *event)
 {
+  result_t    rc;
+  const char *name;
+
+  name = wuss_fontmenu_selected(hx->base.wuss, event);
+  if (name != NULL)
+  {
+    rc = hexing_set_font(hx, name);
+    /* an ADJUST pick leaves the menu open */
+    wuss_fontmenu_set_ticked_live(hx->base.wuss, hx->base.menu_handle,
+                                  hexing_font_row(hx));
+    return rc;
+  }
+
   if (event->data.menu_select.menu != &hx->base.menu)
     return result_OK;
 
@@ -714,6 +930,7 @@ static result_t hexing_key(hexing_t *hx, const wuss_event_t *event)
     hx->chars = !hx->chars;
     hx->low   = 0;
     hexing_touch(hx, hx->cursor, hx->cursor);
+    hexing_show_cursor(hx);
     break;
   default:
     if (hx->chars ? (code >= 0x20 && code < 0x7F) :
@@ -745,9 +962,7 @@ static void hexing_quit(hexing_t *hx)
   hx->go = NULL;
   wuss_dcs_destroy(hx->revert);
   hx->revert = NULL;
-  if (hx->own_font)
-    bmfontcache_release(wuss_get_font_cache(hx->base.wuss), hx->font);
-  hx->font = NULL;
+  hexing_release_font(hx);
   hexingdoc_destroy(hx->doc);
   hx->doc = NULL;
 }
@@ -796,6 +1011,9 @@ static result_t hexing_handle(wuss_window_t      *window,
     hexing_menu_update(hx);
     return rc;
 
+  case wuss_EVENT_PRE_SUBMENU_OPEN:
+    return hexing_pre_submenu_open(hx, event);
+
   case wuss_EVENT_PRE_SHOW:
     if (hx->info != NULL && window == wuss_info_window(hx->info))
     {
@@ -828,43 +1046,22 @@ static result_t hexing_handle(wuss_window_t      *window,
 
 /* ----------------------------------------------------------------------- */
 
-/* the system font, fixed pitch whatever the theme's font is */
-static void hexing_font(hexing_t *hx)
-{
-  wuss_t        *wuss;
-  const char    *path;
-  int            split;
-  bmfont_width_t w;
-
-  wuss = hx->base.wuss;
-  path = pathf("%s/resources/bmfonts/RISC-OS-System/Regular.png",
-               wuss_get_resources(wuss));
-  hx->own_font = bmfontcache_acquire(wuss_get_font_cache(wuss), path,
-                                     &hx->font) == result_OK;
-  if (!hx->own_font)
-    hx->font = wuss_get_font(wuss);
-
-  bmfont_get_info(hx->font, NULL, &hx->ch, &hx->ascent, NULL);
-  split = 0;
-  (void) bmfont_measure(hx->font, "W", 1, NULL, INT_MAX, &split, &w);
-  hx->cw = w;
-}
-
 /* open the window on hx->doc */
 static result_t hexing_build(hexing_t *hx)
 {
   result_t   rc;
+  size2d_t   doc;
   int        w;
   int        h;
   int        status_h;
   filetype_t type;
 
-  hexing_font(hx);
+  (void) hexing_load_font(hx, HX_FONT); /* falls back, so cannot fail */
 
-  w        = hexing_col_x(hx, HX_COLS) + HX_INSET;
-  /* a floor, or a short file leaves too little for the scroll bar */
-  h        = MAX(hexing_rows(hx), HX_FLOOR) * hx->ch + 2 * HX_INSET;
-  status_h = hx->ch + 2 * HX_STATUS_PAD;
+  doc      = hexing_doc_size(hx);
+  w        = doc.w;
+  h        = doc.h;
+  status_h = hexing_status_height(hx);
 
   /* the pane takes its height, and a divider, from the content */
   rc = wuss_window_create_at(hx->base.delegate, &task_place,
@@ -909,7 +1106,9 @@ static result_t hexing_build(hexing_t *hx)
   type = filetype_from_path(hx->base.path);
   wuss_saveas_set_filetype(hx->base.saveas, &type);
 
-  hexing_menu_build(hx);
+  rc = hexing_menu_build(hx);
+  if (rc != result_OK)
+    return rc;
   hexing_menu_update(hx);
   hexing_title(hx);
   (void) wuss_set_focus(hx->base.wuss, hx->base.window);
@@ -987,6 +1186,10 @@ static result_t hexing_save(const char *path, void *opaque)
     return rc;
   }
 
+  if (wuss_saveas_is_unsafe(hx->base.saveas))
+    return result_OK;
+
+  hexingdoc_set_saved(hx->doc);
   taskapp_set_path(&hx->base, path);
   hexing_changed(hx);
   return result_OK;

@@ -204,4 +204,13 @@ void            wuss__slide_content(wuss_window_t *window,
                                     int            dx,
                                     int            dy);
 
+/* Repaint "window"'s overlay, if it has one, after its content box changed
+ * from "before" or its content slid by (dx, dy): both where the slide left
+ * the old overlay's pixels and where the overlay belongs now. Call this after
+ * any slide. */
+void            wuss__overlay_repaint(wuss_window_t *window,
+                                      const box_t   *before,
+                                      int            dx,
+                                      int            dy);
+
 #endif /* WUSS_CORE_INVALIDATE_H */

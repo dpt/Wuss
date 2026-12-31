@@ -22,12 +22,12 @@
 
 /* window B's task: flows a text file dropped on its icon or window
  * (DataLoad) over its wuss-filled background, one line per bmfont_draw call.
- * A MENU click on the window opens a top-level menu with three submenus --
- * "Font" (the wuss's shared wuss_fontmenu listing the font families
- * under resources/bmfonts, swapping the paragraph's family in place),
- * "Spacing" (swaps the letter/word spacing), "Alignment" (Left, Centre or
- * Right per line) and "Colours" (a submenu of "Foreground"/"Background",
- * each retargeting the wuss's shared wuss_colourmenu on hover) -- whose
+ * A MENU click on the window opens a top-level menu -- "Font" (the wuss's
+ * shared wuss_fontmenu listing the font families under resources/bmfonts,
+ * swapping the paragraph's family in place), "Spacing" (a dialogue for the
+ * letter/word spacing), "Alignment" (Left, Centre or Right per line) and
+ * "Colours" (a submenu of "Foreground"/"Background", each
+ * retargeting the wuss's shared wuss_colourmenu on hover) -- whose
  * "Background" row fills the whole window, white by default, and also offers
  * a "None" chip that puts back the standard window colour. */
 typedef struct reading_task
@@ -46,7 +46,7 @@ typedef struct reading_task
                                    * is loaded */
   mdfamily_t          fam;        /* md's font family */
   textstyle_t         style;      /* spacing, alignment and colours, with
-                                   * their submenus */
+                                   * their dialogue and submenus */
   wuss_menu_item_t    top_items[5]; /* "Font", "Spacing", "Alignment",
                                    * "Colours", "Reset", built once the
                                    * fontmenu exists so items[0].submenu can
